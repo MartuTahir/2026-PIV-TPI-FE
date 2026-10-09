@@ -81,19 +81,19 @@ export const BANK_PAGE_SIZE = 10;
 /** Longest search text the service accepts for the bank (`q`). */
 export const BANK_SEARCH_MAX_LENGTH = 100;
 
-/** Fields the service can order the bank by (`sort=field,dir`). */
+/** Snake_case wire values for `sort=field,dir`; the interceptor does not convert query parameters. */
 export const BANK_SORT_FIELDS = [
-  'itemId',
+  'item_id',
   'statement',
   'type',
-  'versionNumber',
-  'updatedAt',
+  'version_number',
+  'updated_at',
 ] as const;
 
 /** One field the service can order the bank by. */
 export type BankSortField = (typeof BANK_SORT_FIELDS)[number];
 
-/** Order the bank is listed in. `updatedAt` is when the current version was created. */
+/** Order the bank is listed in. `updated_at` is when the current version was created. */
 export interface BankSort {
   field: BankSortField;
   direction: 'asc' | 'desc';
@@ -211,8 +211,7 @@ export interface OpenAnswerCriterion {
  */
 export interface TheoryItemRequest {
   statement: string;
-  itemType: TheoryItemType;
-  type?: TheoryItemType;
+  type: TheoryItemType;
   payload: unknown;
   /** Required by every type but `OPEN_ANSWER`, whose rubric is optional (HU13). */
   criterion?: unknown;
@@ -236,61 +235,78 @@ export interface BackendErrorApi {
 /**
  * Spanish text of each validation key the theoretical-challenge service returns
  * for the editable question types (`ItemRequestDto` and its payload validators).
+ * Each dot-separated code segment is snake_case; the interceptor does not convert message text.
  */
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
-  'Statement must not be blank': 'El enunciado no puede estar vacío',
+  'item.statement.required': 'El enunciado no puede estar vacío',
   'item.type.required': 'El tipo de pregunta es obligatorio',
   'item.type.deferred': 'Este tipo de pregunta está diferido y todavía no se puede usar',
   'item.payload.required': 'La configuración del contenido es obligatoria',
   'item.criterion.required': 'El criterio de corrección es obligatorio',
   'item.payload.inconsistent': 'El contenido no corresponde al tipo de pregunta',
-  'item.payload.multipleChoice.optionsMinSize': 'Debe ingresar al menos 2 opciones',
-  'item.payload.multipleChoice.optionsMustBeText': 'Todas las opciones deben ser texto',
-  'item.payload.multipleChoice.optionsDuplicated': 'Hay opciones repetidas',
-  'item.criterion.multipleChoice.correctIndexRequired': 'Debe marcar la opción correcta',
-  'item.criterion.multipleChoice.correctIndexOutOfRange':
+  'item.payload.multiple_choice.options_min_size': 'Debe ingresar al menos 2 opciones',
+  'item.payload.multiple_choice.options_must_be_text': 'Todas las opciones deben ser texto',
+  'item.payload.multiple_choice.options_duplicated': 'Hay opciones repetidas',
+  'item.criterion.multiple_choice.correct_index_required': 'Debe marcar la opción correcta',
+  'item.criterion.multiple_choice.correct_index_out_of_range':
     'La opción correcta seleccionada no es válida',
-  'item.criterion.multipleChoice.scoringModeInvalid': 'El modo de corrección no es válido',
-  'item.criterion.multipleChoice.weightsMustBeArray': 'Los pesos de las opciones no son válidos',
-  'item.criterion.multipleChoice.weightsCountMismatch': 'Tiene que haber un peso por opción',
-  'item.criterion.multipleChoice.weightsOutOfRange':
+  'item.criterion.multiple_choice.scoring_mode_invalid': 'El modo de corrección no es válido',
+  'item.criterion.multiple_choice.weights_must_be_array':
+    'Los pesos de las opciones no son válidos',
+  'item.criterion.multiple_choice.weights_count_mismatch': 'Tiene que haber un peso por opción',
+  'item.criterion.multiple_choice.weights_out_of_range':
     'Cada peso tiene que ser un número entero entre -100 y 100 %',
-  'item.criterion.multipleChoice.positiveWeightsMustSum100':
+  'item.criterion.multiple_choice.positive_weights_must_sum_100':
     'Las opciones correctas tienen que sumar 100 %',
-  'item.criterion.multipleChoice.correctIndexesRequired': 'Marcá al menos una opción correcta',
-  'item.criterion.multipleChoice.correctIndexesOutOfRange':
+  'item.criterion.multiple_choice.correct_indexes_required': 'Marcá al menos una opción correcta',
+  'item.criterion.multiple_choice.correct_indexes_out_of_range':
     'Una opción marcada como correcta no existe o está repetida',
-  'item.criterion.scoring.mustBeObject': 'La configuración de corrección no es válida',
-  'item.criterion.scoring.floorInvalid': 'La penalización tiene que ser 0 o -100 %',
-  'item.payload.trueFalse.mustBeObject': 'La configuración de verdadero o falso no es válida',
-  'item.criterion.trueFalse.correctValueRequired':
+  'item.criterion.scoring.must_be_object': 'La configuración de corrección no es válida',
+  'item.criterion.scoring.floor_invalid': 'La penalización tiene que ser 0 o -100 %',
+  'item.payload.true_false.must_be_object': 'La configuración de verdadero o falso no es válida',
+  'item.criterion.true_false.correct_value_required':
     'Debe elegir si la afirmación es verdadera o falsa',
-  'item.payload.matching.elementsMustBeText': 'Todos los elementos deben ser texto',
-  'item.payload.matching.leftRequired': 'Debe ingresar al menos un elemento a la izquierda',
-  'item.payload.matching.rightRequired': 'Debe ingresar al menos un elemento a la derecha',
-  'item.payload.matching.duplicateLeftElements':
+  'item.payload.matching.elements_must_be_text': 'Todos los elementos deben ser texto',
+  'item.payload.matching.left_required': 'Debe ingresar al menos un elemento a la izquierda',
+  'item.payload.matching.right_required': 'Debe ingresar al menos un elemento a la derecha',
+  'item.payload.matching.duplicate_left_elements':
     'Existen elementos duplicados en la columna izquierda',
-  'item.payload.matching.duplicateRightElements':
+  'item.payload.matching.duplicate_right_elements':
     'Existen elementos duplicados en la columna derecha',
-  'item.criterion.matching.pairsRequired': 'Debe definir los pares de correspondencia',
-  'item.criterion.matching.duplicateLeft':
+  'item.criterion.matching.pairs_required': 'Debe definir los pares de correspondencia',
+  'item.criterion.matching.duplicate_left':
     'Un elemento izquierdo no puede asociarse a dos derechos',
-  'item.criterion.matching.unknownLeftElement':
+  'item.criterion.matching.unknown_left_element':
     'El par contiene un elemento izquierdo que no existe',
-  'item.criterion.matching.unknownRightElement':
+  'item.criterion.matching.unknown_right_element':
     'El par contiene un elemento derecho que no existe',
-  'item.criterion.matching.unpairedLeftElement':
+  'item.criterion.matching.unpaired_left_element':
     'Todos los elementos izquierdos deben estar emparejados',
-  'item.payload.ordering.itemsMinSize': 'Debe ingresar al menos 2 elementos para ordenar',
-  'item.payload.ordering.itemsMustBeText': 'Todos los elementos deben ser texto',
-  'item.payload.ordering.itemsDuplicated': 'Hay elementos repetidos',
-  'item.criterion.ordering.orderRequired': 'Debe definir el orden correcto',
-  'item.criterion.ordering.unknownElement': 'El orden contiene un elemento que no existe',
-  'item.criterion.ordering.duplicateElement': 'El orden repite un elemento',
-  'item.criterion.ordering.missingElement': 'Al orden le falta un elemento',
-  'item.payload.openAnswer.instructionsRequired': 'Falta la consigna',
-  'item.criterion.openAnswer.mustBeObject': 'La rúbrica no es válida',
-  'item.criterion.openAnswer.rubricMustBeText': 'La rúbrica tiene que ser texto',
+  'item.payload.ordering.items_min_size': 'Debe ingresar al menos 2 elementos para ordenar',
+  'item.payload.ordering.items_must_be_text': 'Todos los elementos deben ser texto',
+  'item.payload.ordering.items_duplicated': 'Hay elementos repetidos',
+  'item.criterion.ordering.order_required': 'Debe definir el orden correcto',
+  'item.criterion.ordering.unknown_element': 'El orden contiene un elemento que no existe',
+  'item.criterion.ordering.duplicate_element': 'El orden repite un elemento',
+  'item.criterion.ordering.missing_element': 'Al orden le falta un elemento',
+  'item.payload.open_answer.instructions_required': 'Falta la consigna',
+  'item.criterion.open_answer.must_be_object': 'La rúbrica no es válida',
+  'item.criterion.open_answer.rubric_must_be_text': 'La rúbrica tiene que ser texto',
+  'item.payload.drag_and_drop_image.image_url_required': 'Falta la imagen de fondo',
+  'item.payload.drag_and_drop_image.image_url_invalid': 'La dirección de la imagen no es válida',
+  // HU48: what an edit cannot do, and the option ids the service keeps per option.
+  'item.edit.option_id_reused':
+    'Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva',
+  'item.edit.teacher_review_in_immediate_content':
+    'La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor',
+  'item.payload.colliding_keys': 'El contenido trae el mismo dato dos veces',
+  'item.criterion.colliding_keys': 'El criterio de corrección trae el mismo dato dos veces',
+  'item.payload.option_ids.must_be_text':
+    'Los identificadores de las opciones tienen que ser texto',
+  'item.payload.option_ids.size_mismatch': 'Tiene que haber un identificador por opción',
+  'item.payload.option_ids.blank': 'Hay una opción sin identificador',
+  'item.payload.option_ids.too_long': 'Un identificador de opción es demasiado largo',
+  'item.payload.option_ids.duplicated': 'Hay identificadores de opción repetidos',
 };
 
 /**

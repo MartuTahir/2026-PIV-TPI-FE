@@ -3,14 +3,18 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, of, switchMap, type Observable } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
 import {
+  CONTENT_LINK_FAILED,
   CourseOverview,
   CourseSummary,
+  MaterialChoices,
   NewActivity,
   NewSection,
   PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
+  SectionSyncState,
 } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -33,7 +37,66 @@ const noop = (): void => undefined;
  * `about:blank`), so the status is the only signal that the course has no roadmap yet.
  */
 function isNotFound(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+  return statusOf(err) === 404;
+}
+
+function statusOf(err: unknown): number | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof err.status === 'number'
+    ? err.status
+    : undefined;
+}
+
+/**
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
+ * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ */
+function syncFailure(err: unknown): SectionSyncState {
+  switch (statusOf(err)) {
+    case 409:
+      return {
+        status: 'error',
+        message: 'La materia está archivada: sus unidades ya no se sincronizan con Materias.',
+        retryable: false,
+      };
+    case 404:
+      return {
+        status: 'error',
+        message:
+          'No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.',
+        retryable: false,
+      };
+    case 403:
+      return {
+        status: 'error',
+        message: 'Solo el profesor a cargo de la materia puede sincronizar sus unidades.',
+        retryable: false,
+      };
+    case 503:
+      return {
+        status: 'error',
+        message: 'Materias no responde, así que las unidades quedaron como estaban.',
+        retryable: true,
+      };
+    default:
+      return {
+        status: 'error',
+        message: 'No se pudieron sincronizar las unidades con Materias.',
+        retryable: true,
+      };
+  }
+}
+
+/**
+ * Whether a port error means "the node was saved, only its material was not linked" (HU-04).
+ * The screen must then show the saved node instead of acting as if nothing had been stored.
+ */
+function isContentLinkFailure(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && 'code' in err && err.code === CONTENT_LINK_FAILED
+  );
 }
 
 @Injectable({ providedIn: 'root' })
@@ -63,20 +126,29 @@ export class RoadmapStore {
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
   readonly sections = computed(() => this._roadmap()?.sections ?? []);
   readonly connections = computed(() => this._roadmap()?.connections ?? []);
+  // Courses files each unit can link to its content nodes (HU-04, T-04.3), by section id. Only
+  // the teacher's editor loads them, with `loadMaterials()`.
+  private readonly _materials = signal<Record<string, SectionMaterials>>({});
+  private readonly _materialsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
+  private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
+  readonly sectionSync = this._sectionSync.asReadonly();
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
   private readonly progressQuery = computed(() => ({
     courseCohortId: this._courseCohortId(),
+    // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
+    studentId: this.studentId,
     tick: this._progressTick(),
     opened: this._hasOpened(),
   }));
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
-      switchMap(({ courseCohortId, opened }) =>
+      switchMap(({ courseCohortId, studentId, opened }) =>
         !opened
           ? of(undefined)
-          : this.port.getProgress(this.studentId, courseCohortId).pipe(
+          : this.port.getProgress(studentId, courseCohortId).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
@@ -168,7 +240,70 @@ export class RoadmapStore {
     this._courseCohortId.set(courseCohortId);
     this._roadmap.set(null);
     this._roadmapMissing.set(false);
+    this._materials.set({});
+    this._materialsStatus.set('idle');
+    this._sectionSync.set({ status: 'idle' });
     this.reload();
+  }
+
+  /**
+   * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
+   * The answer is the roadmap already reconciled, so it replaces the open one without a second
+   * read. A failure is not a toast: the editor shows it next to the button, with a retry.
+   */
+  syncSections(): void {
+    if (this._sectionSync().status === 'syncing') return;
+    const courseCohortId = this.courseCohortId();
+    this._sectionSync.set({ status: 'syncing' });
+    this.port.syncSections(courseCohortId).subscribe({
+      next: roadmap => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._roadmap.set(roadmap);
+        this._roadmapMissing.set(false);
+        this._sectionSync.set({ status: 'idle' });
+        this.feedback.ok('Unidades sincronizadas con Materias ✓');
+      },
+      error: (err: unknown) => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._sectionSync.set(syncFailure(err));
+      },
+    });
+  }
+
+  /**
+   * Reads from Courses the files the units of the open roadmap can link (HU-04, T-04.3). A
+   * failure is not a toast: the editor shows it next to the selector, with a retry.
+   */
+  loadMaterials(): void {
+    const courseCohortId = this.courseCohortId();
+    const sections = this.sections().map(section => ({ id: section.id, name: section.name }));
+    this._materialsStatus.set('loading');
+    this.port.listSectionMaterials(courseCohortId, sections).subscribe({
+      next: materials => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._materials.set(materials);
+        this._materialsStatus.set('ready');
+      },
+      error: () => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._materialsStatus.set('error');
+      },
+    });
+  }
+
+  /** Materials the editor can offer for the content nodes of a unit. */
+  materialChoicesOf(sectionId: string): MaterialChoices {
+    const status = this._materialsStatus();
+    if (status === 'idle' || status === 'loading') return { status: 'loading', materials: [] };
+    if (status === 'error') return { status: 'error', materials: [] };
+    const unit = this._materials()[sectionId];
+    if (!unit?.matched) return { status: 'unmatched', materials: [] };
+    return { status: 'ready', materials: unit.materials };
+  }
+
+  /** Title Courses gives to a linked material; undefined while unknown or no longer listed. */
+  materialTitle(sectionId: string, contentId: string): string | undefined {
+    return this._materials()[sectionId]?.materials.find(m => m.contentId === contentId)?.title;
   }
 
   /**
@@ -261,7 +396,18 @@ export class RoadmapStore {
         this.feedback.ok('Contenido agregado ✓');
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo agregar el contenido')),
+      error: err => {
+        if (isContentLinkFailure(err)) {
+          // The node exists: show it and close the form, so saving again does not duplicate it.
+          this.reload();
+          this.feedback.error(
+            'El nodo se creó, pero no se pudo vincular el material. Editalo para elegirlo de nuevo.',
+          );
+          onOk();
+          return;
+        }
+        this.feedback.error(this.message(err, 'No se pudo agregar el contenido'));
+      },
     });
   }
 
@@ -277,7 +423,15 @@ export class RoadmapStore {
         this.feedback.ok('Contenido guardado ✓');
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo guardar el contenido')),
+      error: err => {
+        if (isContentLinkFailure(err)) {
+          // The rest of the edit is stored: show it. The form stays open to pick the material again.
+          this.reload();
+          this.feedback.error('El nodo se guardó, pero no se pudo cambiar su material.');
+          return;
+        }
+        this.feedback.error(this.message(err, 'No se pudo guardar el contenido'));
+      },
     });
   }
 

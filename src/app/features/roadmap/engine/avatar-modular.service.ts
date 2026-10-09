@@ -66,7 +66,7 @@ export interface AvatarBuild {
 }
 
 /**
- * Assembles the 3D character created in the city for the hexagonal world.
+ * Assembles the 3D character created in the avatar editor for the hexagonal world.
  * Port of the orchestration of `src/assets/roadmap/world-3d/avatar-preview.html`
  * (applyModularParts, applyCosmetics, attachItems, applyPet + pets).
  */
@@ -81,12 +81,12 @@ export class AvatarModularService {
     { hMesh?: THREE.SkinnedMesh; vMesh?: THREE.SkinnedMesh; bMesh?: THREE.SkinnedMesh }
   >();
 
-  /** Config saved by the city; `null` if the student has not created their character yet. */
+  /** Config saved by the avatar editor; `null` if the student has not created their character yet. */
   read(): AvatarModularConfig | null {
     return readConfigModular();
   }
 
-  /** Persists the panel's config (same key the city writes). */
+  /** Persists the panel's config (`modular_character_config`). */
   save(config: AvatarModularConfig): AvatarModularConfig {
     const sanitized = sanitizeConfigModular(config);
     try {

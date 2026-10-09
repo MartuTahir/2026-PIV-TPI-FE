@@ -12,6 +12,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
 
@@ -32,6 +33,7 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
     GenericCard,
     GenericSpinner,
     GenericTitle,
+    ParameterValueComponent,
   ],
   templateUrl: './parameter-history-page.component.html',
   styleUrl: './parameter-history-page.component.css',
@@ -71,18 +73,5 @@ export class ParameterHistoryPageComponent {
 
   reload(): void {
     this.historyResource.reload();
-  }
-
-  formatValue(value: unknown): string {
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    if (typeof value === 'string') {
-      return value;
-    }
-    if (typeof value === 'number' || typeof value === 'boolean') {
-      return value.toString();
-    }
-    return JSON.stringify(value, null, 2);
   }
 }

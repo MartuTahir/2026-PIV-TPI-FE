@@ -196,46 +196,50 @@
             </generic-callout>
           }
 
-          <div class="security-grid">
-            <div class="security-col">
-              <generic-card>
-                <section class="panel" aria-labelledby="profile-password-title">
-                  <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
-                  <p class="lead">{{ 'profile.security.lead' | t }}</p>
-                  <div class="row">
-                    <strong class="who">{{ 'profile.security.password' | t }}</strong>
-                    <generic-button
-                      variant="primary"
-                      size="sm"
-                      (click)="navigate('/change-password')"
-                    >
-                      {{ 'profile.security.changePassword' | t }}
-                    </generic-button>
-                  </div>
-                </section>
-              </generic-card>
+          <!-- How you sign in, who signed in, then the housekeeping: terms and sign out. -->
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-password-title">
+                <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
+                <p class="lead">{{ 'profile.security.lead' | t }}</p>
+                <div class="row">
+                  <strong class="who">{{ 'profile.security.password' | t }}</strong>
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/change-password')"
+                  >
+                    {{ 'profile.security.changePassword' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+            <app-google-account-panel />
+            <app-secondary-email-panel />
+          </div>
 
-              <generic-card>
-                <section class="panel" aria-labelledby="profile-terms-title">
-                  <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
-                  <p class="lead">{{ 'profile.terms.lead' | t }}</p>
-                  <div class="row">
-                    <span class="who">
-                      @if (me.termsVersion) {
-                        <span aria-hidden="true">✓</span>
-                        {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
-                      } @else {
-                        {{ 'profile.terms.pending' | t }}
-                      }
-                    </span>
-                    <generic-button variant="ghost" size="sm" (click)="openTerms()">
-                      {{ 'profile.terms.read' | t }}
-                    </generic-button>
-                  </div>
-                </section>
-              </generic-card>
-            </div>
+          <app-access-history-panel />
 
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-terms-title">
+                <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
+                <p class="lead">{{ 'profile.terms.lead' | t }}</p>
+                <div class="row">
+                  <span class="who">
+                    @if (me.termsVersion) {
+                      <span aria-hidden="true">✓</span>
+                      {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
+                    } @else {
+                      {{ 'profile.terms.pending' | t }}
+                    }
+                  </span>
+                  <generic-button variant="ghost" size="sm" (click)="openTerms()">
+                    {{ 'profile.terms.read' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
             <generic-card>
               <section class="panel danger" aria-labelledby="profile-signout-title">
                 <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>

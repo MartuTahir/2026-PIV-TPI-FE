@@ -251,6 +251,46 @@
       "CONTENT_REFERENCE": "content"
     }
   },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
+      "loadErrorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "emptyTitle": "No badges created yet",
+      "emptyDescription": "Create the first badge for this course using the button above.",
+      "errors": {
+        "title": "The badge could not be created",
+        "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "forbidden": "You do not have edit permissions in this course.",
+        "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+      }
+    },
+    "mine": {
+      "earned": "Earned badges",
+      "pending": "Pending badges",
+      "earnedOn": "Earned on {{ date }}",
+      "emptyTitle": "No badges earned in this course yet",
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges.",
+      "errorTitle": "Could not load badges",
+      "errorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "otherStudentsUnavailable": "Other students' badges are not available yet",
+      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+    },
+    "criteria": {
+      "MIN_XP": "Minimum accumulated XP",
+      "SECTION_NO_LIVES_LOST": "Section completed without losing lives",
+      "NODE_NO_RETRIES": "Node completed without retries",
+      "LIFE_RECOVERED": "Life recovered",
+      "LEVEL_REACHED": "Level reached",
+      "ZONE_P90": "Entered the P90 zone",
+      "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
+      "OPTIONAL_NODE_COMPLETED": "Optional node completed",
+      "SECTION_IN_ONE_DAY": "Section completed in one day",
+      "FIRST_ON_NODE": "First to complete a node"
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {
@@ -345,20 +385,130 @@
       "submit": "Confirm code",
       "submitting": "Verifying…",
       "back": "Back to sign in",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sentToSecondary": "We sent the code to your backup email.",
+      "sendSecondary": "Send to the backup address",
+      "sendInstitutional": "Send to the institutional address",
       "errors": {
         "expired": "The code expired. Sign in again to get a new one.",
         "invalid": "That code isn't the one we sent, or it expired.",
         "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
-        "network": "We couldn't verify the code. Try again."
+        "network": "We couldn't verify the code. Try again.",
+        "secondaryNotVerified": "There is no verified backup address"
       },
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
       }
+    },
+    "passwordReset": {
+      "email": "Institutional email",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sendSecondary": "Send to the backup address",
+      "sentTo": "We sent the link to {{ email }}.",
+      "noAlternate": "There is no verified backup address. Contact support.",
+      "httpError": "We couldn't send the link"
+    },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "errors": {
+        "notLinked": "Sign in with your institutional email and link Google from your profile",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "emailUnusable": "Google reported an address that cannot be used",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We could not complete the action"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirm backup email",
+      "intro": "Press the button to confirm the address. For safety, opening the link does not confirm it.",
+      "confirm": "Confirm email",
+      "confirming": "Confirming…",
+      "success": "The backup email is verified.",
+      "invalid": "The link is invalid, expired or already used.",
+      "missing": "The link has no valid token.",
+      "backToPlatform": "Back to the platform",
+      "login": "Sign in"
     }
   },
   "profile": {
     "loading": "Loading your profile…",
+    "googleAccount": {
+      "title": "Sign in with Google",
+      "emptyTitle": "No Google account linked",
+      "emptyDescription": "Link your Google account to sign in without a password.",
+      "link": "Link Google",
+      "linked": "Linked",
+      "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Google",
+      "unlinkText": "You will no longer be able to sign in with Google. The backup email stays as it is.",
+      "codeSent": "We sent a code to your institutional email. Enter it to finish linking.",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "replaceTitle": "Replace backup email",
+      "replaceText": "You already have another backup email. If you continue, it is replaced by your Google address.",
+      "replaceAccept": "Replace and continue",
+      "linkedToast": "Google is linked.",
+      "unlinkedToast": "We unlinked Google.",
+      "errors": {
+        "alreadyLinked": "Google is already linked",
+        "subjectTaken": "That Google account is already in use",
+        "emailTaken": "That email is already in use",
+        "institutional": "It has to be a personal email",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "notLinked": "Google is not linked",
+        "unknown": "We could not complete the action"
+      }
+    },
+    "secondaryEmail": {
+      "title": "Backup email",
+      "add": "Add email",
+      "replace": "Replace",
+      "remove": "Remove",
+      "resend": "Resend verification",
+      "pending": "Pending",
+      "verified": "Verified",
+      "emptyTitle": "No backup email",
+      "emptyDescription": "Add a personal email as a backup.",
+      "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+      "modalTitle": "Backup email",
+      "emailLabel": "Personal email",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "unchanged": "That email is already verified and nothing was sent.",
+      "removeTitle": "Remove backup email",
+      "removeText": "Do you want to remove the backup email?",
+      "saved": "We saved the email. It still has to be verified from the link.",
+      "savedFromGoogle": "We saved the email. It is already verified with your Google account.",
+      "sentNoticeTitle": "Check your email",
+      "sentNoticeText": "We sent a verification link to {{ email }}.",
+      "sentNoticeClose": "Got it",
+      "resent": "We resent the verification.",
+      "removed": "We removed the backup email.",
+      "fromGoogle": "This address comes from your Google account.",
+      "unlinkNoticeTitle": "This unlinks Google",
+      "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
+      "unlinkNoticeAccept": "Unlink and continue",
+      "errors": {
+        "taken": "That email is already used",
+        "institutional": "It has to be a personal email",
+        "notVerified": "There is no verified backup email",
+        "alreadyVerified": "That email is already verified",
+        "notFound": "There is no backup email",
+        "mismatch": "The email does not match the one you requested",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We couldn't complete the action"
+      }
+    },
     "identity": {
       "verified": "Verified",
       "unverified": "Email not verified",
@@ -540,6 +690,31 @@
       "last": "Last access",
       "first": "First access"
     },
+    "accessHistory": {
+      "title": "Access history",
+      "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
+      "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
+      "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
+      "loading": "Loading history…",
+      "retry": "Try again",
+      "errorTitle": "We couldn't load the history",
+      "errorDescription": "Try again in a few seconds.",
+      "empty": "No sign-ins recorded yet.",
+      "unknownPlace": "Unknown location",
+      "unknownDate": "Unknown date",
+      "noun": "sign-ins",
+      "showing": "Showing",
+      "of": "of",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "columns": {
+        "when": "Date and time",
+        "place": "Location",
+        "ip": "IP address"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Check the data: a field is not valid.",
@@ -680,6 +855,37 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+    }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Back to rooms",
+      "historyNotice": "Sent messages are visible in this session. The server does not yet provide chat history.",
+      "loadingRoom": "Loading room",
+      "errorTitle": "Error",
+      "loadError": "Could not load the room.",
+      "retry": "Retry",
+      "missingChannelTitle": "No room specified",
+      "missingChannelDescription": "Go back to the list and select a room.",
+      "placeholder": "Type a message…",
+      "send": "Send",
+      "editingTitle": "Editing undelivered message",
+      "cancelEdit": "Cancel edit",
+      "saveAndResend": "Save and resend",
+      "unauthenticated": "Sign in to send messages.",
+      "genericSendError": "Could not send message.",
+      "blockedBannerTitle": "Delivery notice",
+      "blockedNotice": "Your message could not be delivered due to community policies.",
+      "statusSending": "Sending…",
+      "statusDelivered": "Delivered",
+      "statusBlocked": "Undelivered",
+      "statusFailed": "Delivery error",
+      "actionRetry": "Retry",
+      "actionEdit": "Edit",
+      "actionDiscard": "Discard",
+      "actionRetryAria": "Retry sending undelivered message",
+      "actionEditAria": "Edit undelivered message",
+      "actionDiscardAria": "Discard undelivered message"
     }
   }
 }

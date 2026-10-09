@@ -3,6 +3,7 @@ import {
   Activity,
   Student,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -12,6 +13,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
   StudentLevel,
 } from './roadmap.models';
@@ -32,6 +34,13 @@ export abstract class RoadmapDataPort {
    * already has a roadmap is left untouched.
    */
   abstract initFromTemplate(courseCohortId: string): Observable<void>;
+  /**
+   * Reconciles the units with the active sections of Courses (HU-37, T-37.2) and returns the
+   * roadmap as it is left — mirrors POST /courses/{courseId}/sections/sync. Idempotent: nodes,
+   * rules and student progress are kept. Fails with 503 when Courses does not answer (nothing is
+   * changed), 409 when the course is archived and 404 when the sync is turned off.
+   */
+  abstract syncSections(courseCohortId: string): Observable<Roadmap>;
   abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,
@@ -80,6 +89,16 @@ export abstract class RoadmapDataPort {
     nodeId: string,
     available: boolean,
   ): Observable<Activity>;
+
+  /**
+   * Materials of Courses each unit can link to its content nodes (HU-04, T-04.3), keyed by the
+   * roadmap section id. Courses owns the material: Roadmap only reads it. A unit that is not
+   * synced with a Courses section comes back with `matched: false`.
+   */
+  abstract listSectionMaterials(
+    courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */
   abstract moveNode(
@@ -144,6 +163,12 @@ export abstract class RoadmapDataPort {
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
+  /**
+   * Real theory material of the course grouped by unit (T-46.2) — mirrors
+   * GET /courses/{courseId}/materials (STUDENT only). The student comes from the session. Fails with
+   * 403 `student.not-enrolled` if the student is not enrolled in the course.
+   */
+  abstract getUnitMaterials(courseCohortId: string): Observable<CourseMaterials>;
   abstract markContentRead(
     studentId: string,
     courseCohortId: string,

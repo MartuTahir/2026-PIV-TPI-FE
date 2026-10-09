@@ -19,6 +19,30 @@
     "httpErrors": 1,
     "javascriptExceptions": 0
   },
+  "commonBiomeRequestedGlbs": [
+    "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+    "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+    "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
+    "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
+    "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
+    "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
+    "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
+    "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
+    "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
+    "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
+    "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
+    "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
+    "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
+    "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
+    "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
+    "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
+  ],
   "biomes": [
     {
       "biome": "Desert",
@@ -39,55 +63,8 @@
       "screenshotSha256": "3b8c1fa653e3c77dc3c6ceea78aba956d80b7365decf854d2e9e343bc35a08b9",
       "observation": {
         "name": "Desert",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
+        "additionalRequestedGlbs": [],
         "requestedGlbCount": 22,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 22,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -128,55 +105,8 @@
       "screenshotSha256": "2181d0b5c68f8cb25720f9fdbe2e8aafc0f72da03f9d1e243b75bbbc4238aad4",
       "observation": {
         "name": "Forest",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
+        "additionalRequestedGlbs": [],
         "requestedGlbCount": 22,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 22,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -212,55 +142,8 @@
       "screenshotSha256": "407b9109054c0d871bfbdad429064e6c52480b994a75e682994ca2cdffa333ce",
       "observation": {
         "name": "Sandstone",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
+        "additionalRequestedGlbs": [],
         "requestedGlbCount": 22,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 22,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -296,55 +179,8 @@
       "screenshotSha256": "c76386a7fbfe0448d5a7f428de8e79399b1bcbfa3dfbb4941cb3e85b4aceafad",
       "observation": {
         "name": "Snow",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
+        "additionalRequestedGlbs": [],
         "requestedGlbCount": 22,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 22,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -380,57 +216,10 @@
       "screenshotSha256": "e8130978530e8a747cfc4607161164da8dedefda51fae38f6881535cdfc0d106",
       "observation": {
         "name": "Nether",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
+        "additionalRequestedGlbs": [
+          "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb"
         ],
         "requestedGlbCount": 23,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 23,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -466,69 +255,16 @@
       "screenshotSha256": "b19675a4869c9f16d4a00eb7a70829f0c23997aaab392951791ada781e893b26",
       "observation": {
         "name": "Space",
-        "requestedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
+        "additionalRequestedGlbs": [
           "/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
           "/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
           "/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
           "/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
           "/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
           "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
+          "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb"
         ],
         "requestedGlbCount": 29,
-        "loadedGlbs": [
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-          "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-          "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-          "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-          "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-          "/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-          "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb"
-        ],
         "loadedGlbCount": 29,
         "failedGlbs": [],
         "failedGlbCount": 0,
@@ -617,1048 +353,584 @@
     "models": [
       {
         "url": "/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb",
-        "loaded": true,
         "meshes": 203,
-        "animations": 3,
-        "durationMs": 185
+        "animations": 3
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 15,
-        "durationMs": 120.5
+        "animations": 15
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 11,
-        "durationMs": 131.5
+        "animations": 11
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Barbarian.glb",
-        "loaded": true,
         "meshes": 7,
-        "animations": 0,
-        "durationMs": 242.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-        "loaded": true,
         "meshes": 9,
-        "animations": 0,
-        "durationMs": 143.10000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mage.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 139.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mannequin.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 0,
-        "durationMs": 70.19999980926514
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Ranger.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 300.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue_Hooded.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 326.80000019073486
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue.glb",
-        "loaded": true,
         "meshes": 7,
-        "animations": 0,
-        "durationMs": 271.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb",
-        "loaded": true,
         "meshes": 9,
-        "animations": 95,
-        "durationMs": 303.89999985694885
+        "animations": 95
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb",
-        "loaded": true,
         "meshes": 9,
-        "animations": 95,
-        "durationMs": 577.6000001430511
+        "animations": 95
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb",
-        "loaded": true,
         "meshes": 10,
-        "animations": 95,
-        "durationMs": 563.5
+        "animations": 95
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb",
-        "loaded": true,
         "meshes": 10,
-        "animations": 95,
-        "durationMs": 508.90000009536743
+        "animations": 95
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-a.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 484
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-b.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 162.90000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-c.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 146.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-d.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 125.60000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-e.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 121.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-f.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 108.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-g.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 107.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-h.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 108
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-i.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 100.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-j.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 78
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-k.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 79.70000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-l.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 76.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-m.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 77.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-n.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 118.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-o.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 111.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-p.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 112.39999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-q.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 115.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-r.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 79.69999980926514
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-s.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 70.79999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-t.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 72
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-u.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 96.89999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/driveway-long.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 86.89999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/driveway-short.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 85.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x2.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 85.10000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x3.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 109.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x4.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 91.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-2x2.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 84.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-2x3.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 90.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-3x2.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 96.89999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-3x3.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 100.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-low.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 96.90000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 95.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-long.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 79.60000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-short.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 50.299999952316284
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-long.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 77.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-messy.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 77.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-short.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 75.19999980926514
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/planter.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 65.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/tree-large.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 89.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/City/Models/GLB format/tree-small.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 98.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 85.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-        "loaded": true,
         "meshes": 24,
-        "animations": 0,
-        "durationMs": 90.10000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_polyfd.glb",
-        "loaded": true,
         "meshes": 428,
-        "animations": 0,
-        "durationMs": 63.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 182.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 57.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-        "loaded": true,
         "meshes": 49,
-        "animations": 0,
-        "durationMs": 165.70000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
-        "loaded": true,
         "meshes": 12,
-        "animations": 0,
-        "durationMs": 145.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-        "loaded": true,
         "meshes": 13,
-        "animations": 0,
-        "durationMs": 154.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-        "loaded": true,
         "meshes": 27,
-        "animations": 0,
-        "durationMs": 284
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-        "loaded": true,
         "meshes": 39,
-        "animations": 0,
-        "durationMs": 284.69999980926514
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-        "loaded": true,
         "meshes": 66,
-        "animations": 0,
-        "durationMs": 323.2000000476837
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 322.7000000476837
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-        "loaded": true,
         "meshes": 27,
-        "animations": 0,
-        "durationMs": 253.70000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 258.60000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Pets/dog-pet.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 199.70000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Pets/Dragonfly-pet.glb",
-        "loaded": true,
         "meshes": 2,
-        "animations": 0,
-        "durationMs": 167.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Pets/Frog-pet.glb",
-        "loaded": true,
         "meshes": 4,
-        "animations": 0,
-        "durationMs": 48.799999952316284
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Pets/Salamander-pet.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 262.2000000476837
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 50.299999952316284
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 374.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 458.2999999523163
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 492
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 444.39999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 168.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 250
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
-        "loaded": true,
         "meshes": 5,
-        "animations": 0,
-        "durationMs": 89.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 194.60000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 118.79999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 58
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 139.90000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 74.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 141.80000019073486
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 143.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 77.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 119.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Structures/Billboard-dec.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 128.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Structures/Gazebo-dec.glb",
-        "loaded": true,
         "meshes": 2,
-        "animations": 0,
-        "durationMs": 62.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-        "loaded": true,
         "meshes": 53,
-        "animations": 0,
-        "durationMs": 69.90000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-        "loaded": true,
         "meshes": 4,
-        "animations": 0,
-        "durationMs": 35.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 0,
-        "durationMs": 119.60000014305115
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb",
-        "loaded": true,
         "meshes": 12,
-        "animations": 0,
-        "durationMs": 59.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 56.89999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world-3d/Dolphin.glb",
-        "loaded": true,
         "meshes": 2,
-        "animations": 1,
-        "durationMs": 49.09999990463257
+        "animations": 1
       },
       {
         "url": "/assets/roadmap/world-3d/Whale.glb",
-        "loaded": true,
         "meshes": 2,
-        "animations": 1,
-        "durationMs": 42.200000047683716
+        "animations": 1
       },
       {
         "url": "/assets/roadmap/world/characters/Barbarian.glb",
-        "loaded": true,
         "meshes": 7,
-        "animations": 0,
-        "durationMs": 156.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/characters/Knight.glb",
-        "loaded": true,
         "meshes": 9,
-        "animations": 0,
-        "durationMs": 159.29999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/characters/Mage.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 145.20000004768372
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/characters/Ranger.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 194.39999985694885
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/characters/Rig_Medium_General.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 15,
-        "durationMs": 107.80000019073486
+        "animations": 15
       },
       {
         "url": "/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb",
-        "loaded": true,
         "meshes": 6,
-        "animations": 11,
-        "durationMs": 111.30000019073486
+        "animations": 11
       },
       {
         "url": "/assets/roadmap/world/characters/Rogue_Hooded.glb",
-        "loaded": true,
         "meshes": 8,
-        "animations": 0,
-        "durationMs": 280.5
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/characters/Rogue.glb",
-        "loaded": true,
         "meshes": 7,
-        "animations": 0,
-        "durationMs": 263.2999999523163
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 278
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 317.19999980926514
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 650.2999999523163
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.glb",
-        "loaded": true,
         "meshes": 5,
-        "animations": 0,
-        "durationMs": 165
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb",
-        "loaded": true,
         "meshes": 9,
-        "animations": 0,
-        "durationMs": 182.79999995231628
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
-        "loaded": true,
         "meshes": 32,
-        "animations": 0,
-        "durationMs": 141.40000009536743
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.glb",
-        "loaded": true,
         "meshes": 3,
-        "animations": 0,
-        "durationMs": 181.09999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tumbleweed_lowpoly.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 314.59999990463257
+        "animations": 0
       },
       {
         "url": "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb",
-        "loaded": true,
         "meshes": 1,
-        "animations": 0,
-        "durationMs": 326.2000000476837
+        "animations": 0
       }
     ],
     "failed": [],
     "observation": {
       "name": "corpus",
-      "requestedGlbs": [
-        "/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Barbarian.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mage.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mannequin.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Ranger.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue_Hooded.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-a.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-b.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-c.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-d.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-e.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-f.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-g.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-h.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-i.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-j.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-k.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-l.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-m.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-n.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-o.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-p.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-q.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-r.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-s.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-t.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-u.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/driveway-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/driveway-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x4.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-2x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-2x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-3x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-3x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-low.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-messy.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-        "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_polyfd.glb",
-        "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
-        "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Dragonfly-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Frog-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Salamander-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/dog-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Billboard-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Gazebo-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb",
-        "/assets/roadmap/world-3d/Dolphin.glb",
-        "/assets/roadmap/world-3d/Whale.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tumbleweed_lowpoly.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb",
-        "/assets/roadmap/world/characters/Barbarian.glb",
-        "/assets/roadmap/world/characters/Knight.glb",
-        "/assets/roadmap/world/characters/Mage.glb",
-        "/assets/roadmap/world/characters/Ranger.glb",
-        "/assets/roadmap/world/characters/Rig_Medium_General.glb",
-        "/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb",
-        "/assets/roadmap/world/characters/Rogue.glb",
-        "/assets/roadmap/world/characters/Rogue_Hooded.glb"
-      ],
       "requestedGlbCount": 115,
-      "loadedGlbs": [
-        "/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Barbarian.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mage.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mannequin.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Ranger.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue_Hooded.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb",
-        "/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-a.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-b.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-c.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-d.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-e.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-f.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-g.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-h.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-i.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-j.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-k.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-l.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-m.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-n.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-o.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-p.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-q.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-r.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-s.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-t.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/building-type-u.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/driveway-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/driveway-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-1x4.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-2x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-2x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-3x2.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-3x3.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence-low.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/fence.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-long.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-messy.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/path-stones-short.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/planter.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-large.glb",
-        "/assets/roadmap/world-3d/Assets/City/Models/GLB%20format/tree-small.glb",
-        "/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_polyfd.glb",
-        "/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
-        "/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
-        "/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
-        "/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Dragonfly-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Frog-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/Salamander-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Pets/dog-pet.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Billboard-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Gazebo-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.glb",
-        "/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb",
-        "/assets/roadmap/world-3d/Dolphin.glb",
-        "/assets/roadmap/world-3d/Whale.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tumbleweed_lowpoly.glb",
-        "/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb",
-        "/assets/roadmap/world/characters/Barbarian.glb",
-        "/assets/roadmap/world/characters/Knight.glb",
-        "/assets/roadmap/world/characters/Mage.glb",
-        "/assets/roadmap/world/characters/Ranger.glb",
-        "/assets/roadmap/world/characters/Rig_Medium_General.glb",
-        "/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb",
-        "/assets/roadmap/world/characters/Rogue.glb",
-        "/assets/roadmap/world/characters/Rogue_Hooded.glb"
-      ],
       "loadedGlbCount": 115,
       "failedGlbs": [],
       "failedGlbCount": 0,
@@ -1667,6 +939,71 @@
       "consoleErrors": [],
       "consoleWarnings": [],
       "javascriptExceptions": []
+    }
+  },
+  "compaction": {
+    "status": "lossless except request order and per-model load durations",
+    "note": "Duplicated lists and intermediate timings were removed to keep the repository small. Every count, error list, console entry, screenshot hash and per-model mesh/animation result is unchanged. The removed detail remains in Git history.",
+    "original": {
+      "path": "docs/performance/evidence/t-08-4/original-results.json",
+      "commit": "73659bf5d0e09c91c4f31e2afb18e92825239fcb",
+      "blob": "9aa4b11aa8ab08d59749e71331c84e1db50415cb",
+      "lines": 1672,
+      "bytes": 81924
+    },
+    "recover": "git show 73659bf5d0e09c91c4f31e2afb18e92825239fcb:docs/performance/evidence/t-08-4/original-results.json",
+    "sharedByEveryCorpusModel": {
+      "loaded": true
+    },
+    "sharedRule": "Every entry of corpus.models had loaded = true; the field was removed.",
+    "requestedGlbsRule": "Each biome requested the URLs in commonBiomeRequestedGlbs plus its own observation.additionalRequestedGlbs. corpus.observation requested exactly the URLs of corpus.models[].url (the same set once URL-decoded). In every observation loadedGlbs was identical to requestedGlbs.",
+    "removedFields": [
+      "biomes[].observation.requestedGlbs (replaced by commonBiomeRequestedGlbs + additionalRequestedGlbs)",
+      "biomes[].observation.loadedGlbs",
+      "corpus.observation.requestedGlbs",
+      "corpus.observation.loadedGlbs",
+      "corpus.models[].loaded",
+      "corpus.models[].durationMs"
+    ],
+    "notRecoverableFromThisFile": "The order in which the URLs were requested, and the load duration of each corpus model.",
+    "hashRule": "SHA-256 of JSON.stringify(value) for the removed value as parsed from the original file.",
+    "requestedGlbsSha256": {
+      "biomes.Desert": {
+        "entries": 22,
+        "sha256": "299ae9cc3de08d05ae39fbce40fb3f2e7ec087dd951f226f04455c36b078f518"
+      },
+      "biomes.Forest": {
+        "entries": 22,
+        "sha256": "299ae9cc3de08d05ae39fbce40fb3f2e7ec087dd951f226f04455c36b078f518"
+      },
+      "biomes.Sandstone": {
+        "entries": 22,
+        "sha256": "299ae9cc3de08d05ae39fbce40fb3f2e7ec087dd951f226f04455c36b078f518"
+      },
+      "biomes.Snow": {
+        "entries": 22,
+        "sha256": "299ae9cc3de08d05ae39fbce40fb3f2e7ec087dd951f226f04455c36b078f518"
+      },
+      "biomes.Nether": {
+        "entries": 23,
+        "sha256": "10107405166ea430d3a78cd89e36a2acde87967d4a686dd67506deced735450b"
+      },
+      "biomes.Space": {
+        "entries": 29,
+        "sha256": "3d99ec381ecb4a32cbf1240c2d298e5d9f85f62a0bc6d70b3c7c85441c716cc0"
+      },
+      "corpus": {
+        "entries": 115,
+        "sha256": "114e60162a6ecb55c5ea46355c32fcbcf81374778a7d07d0a80a5c9b305d800e"
+      }
+    },
+    "requestedGlbsSha256Rule": "entries and sha256 describe the original requestedGlbs array of each observation, in its original order (loadedGlbs was the same array).",
+    "corpusModelDurationsSha256": "6bfb5fee7e46349234ad5bea1415ce7db42fdc862bea9854e633ca3cbbec6397",
+    "corpusModelDurationsSummary": {
+      "entries": 115,
+      "minimumMs": 35.40000009536743,
+      "maximumMs": 650.2999999523163,
+      "totalMs": 19413.89999938011
     }
   }
 }

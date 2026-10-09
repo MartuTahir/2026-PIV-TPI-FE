@@ -2,7 +2,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
-import type { AttachmentMarker, ModulePlaced } from '../../domain/world-gen/world-gen';
+import type {
+  AttachmentMarker,
+  ModulePlaced,
+  NpcSpot,
+  WorldLayout,
+} from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -43,6 +48,7 @@ describe('PlayComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
+              queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
@@ -69,6 +75,190 @@ describe('PlayComponent', () => {
     expect(mockWorld3d.init).toHaveBeenCalled();
   });
 
+  it('forces the biome from ?biome= (preview while the backend does not store it, D4)', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
+              },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    await settle();
+
+    const comp = fixture.componentInstance;
+    expect(comp.biome()).toBe('space');
+    expect(comp.biomeEmoji()).toBe('🚀');
+    expect(mockWorld3d.init).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ biome: 'space' }),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it('space: a keeper hands its annex, brings the student back after reading, then opens the challenge', async () => {
+    const mockWorld3d = {
+      init: vi.fn().mockResolvedValue(undefined),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      startDialogue: vi.fn(),
+      finishDialogue: vi.fn(),
+      npcReact: vi.fn(),
+      startReading: vi.fn(),
+      finishReading: vi.fn(),
+      startCelebration: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'biome' ? 'space' : null),
+              },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const callbacks = mockWorld3d.init.mock.calls[0][3] as {
+      onNearNpc: (npc: NpcSpot | null) => void;
+    };
+    // u1: the video "Introducción de la unidad" is the annex of the theoretical "Teoría" (u1-a2)
+    const keeper = layout.npcs.find(n => n.moduleId === 'u1-a2')!;
+    const tower = layout.modules.find(m => m.moduleId === 'u1-a2')!;
+    expect(keeper.role).toBe('keeper');
+    mockWorld3d.startDialogue.mockReturnValue(keeper);
+    const openChallenge = vi.spyOn(component, 'openChallenge').mockImplementation(() => undefined);
+    const text = (): string => el.querySelector('.npc-dialogue-text')?.textContent?.trim() ?? '';
+    const pick = (label: string): void => {
+      el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click(); // skip the typing
+      fixture.detectChanges();
+      const option = [...el.querySelectorAll<HTMLElement>('.npc-dialogue-options button')].find(b =>
+        b.textContent?.includes(label),
+      );
+      option!.click();
+      fixture.detectChanges();
+    };
+
+    callbacks.onNearNpc(keeper);
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain(keeper.character.name);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+    expect(mockWorld3d.startDialogue).toHaveBeenCalled();
+    expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
+    expect(el.querySelector('.npc-prompt')).toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(mockWorld3d.finishDialogue).toHaveBeenCalled();
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+
+    // Talking again: unit progress, then the annex it hands (no chest on the moon)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+    fixture.detectChanges();
+    pick('Seguir');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('Para completarla');
+    pick('Seguir');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('tenés que ver este anexo');
+    pick('Introducción de la unidad');
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+    // The annex panel (like a chest's) shows, with a way back to the character
+    const back = [...el.querySelectorAll<HTMLElement>('.hud-linkbtn')].find(b =>
+      b.textContent?.includes(`Volver con ${keeper.character.name}`),
+    );
+    expect(back).toBeDefined();
+
+    // Reading it brings the student back: "¡Listo!", where to see it again, and its challenge
+    const annex = layout.attachments.find(x => x.attachmentId === 'u1-a1')!;
+    component.startReading(annex);
+    component.finishReading();
+    fixture.detectChanges();
+    expect(mockWorld3d.startDialogue).toHaveBeenLastCalledWith('u1-a2');
+    el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
+    fixture.detectChanges();
+    expect(text()).toContain('¡Listo! Guardé «Introducción de la unidad» en la Biblioteca');
+
+    // "go" gets a last line and then takes the student to the challenge
+    vi.useFakeTimers();
+    try {
+      pick('Ir al desafío');
+      expect(mockWorld3d.npcReact).toHaveBeenCalledWith('yes');
+      expect(el.querySelector('app-npc-dialogue')).not.toBeNull();
+      expect(openChallenge).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(2000);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
+    expect(openChallenge).toHaveBeenCalledWith(tower, false);
+    expect(el.querySelector('app-npc-dialogue')).toBeNull();
+  });
+
   it('resolves section by numeric index if the id is not an exact id', async () => {
     const mockWorld3d = {
       init: vi.fn().mockResolvedValue(undefined),
@@ -88,6 +278,7 @@ describe('PlayComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
+              queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'unidad-2' : null,
@@ -135,6 +326,7 @@ describe('PlayComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
+              queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
                   key === 'id' ? courseId : key === 'sectionId' ? sectionId : null,
@@ -186,6 +378,7 @@ describe('PlayComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
+              queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
@@ -232,6 +425,7 @@ describe('PlayComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
+              queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
                   key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
@@ -288,6 +482,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
@@ -409,6 +604,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
@@ -530,6 +726,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
@@ -637,6 +834,35 @@ describe('PlayComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/marketplace']);
     });
 
+    it('reaches the Market with Enter when nothing else has the focus', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+
+      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+    });
+
+    it('leaves Enter to a focused link instead of hijacking it for the Market (HU-14, T-14.3)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      const link = document.createElement('a');
+      document.body.appendChild(link);
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      link.dispatchEvent(enter);
+      link.remove();
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(enter.defaultPrevented).toBe(false);
+    });
+
     it('does not hijack the E key when the student is away from the market', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
@@ -672,6 +898,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
@@ -770,6 +997,7 @@ describe('PlayComponent', () => {
             provide: ActivatedRoute,
             useValue: {
               snapshot: {
+                queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
                     key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,

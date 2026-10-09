@@ -251,6 +251,46 @@
       "CONTENT_REFERENCE": "contenido"
     }
   },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
+      "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay insignias creadas",
+      "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
+      "errors": {
+        "title": "No se pudo crear la insignia",
+        "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
+        "forbidden": "No tenés permisos de edición en este curso.",
+        "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+      }
+    },
+    "mine": {
+      "earned": "Insignias obtenidas",
+      "pending": "Insignias pendientes",
+      "earnedOn": "Obtenida el {{ date }}",
+      "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap.",
+      "errorTitle": "No se pudieron cargar las insignias",
+      "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
+      "retry": "Reintentar",
+      "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+    },
+    "criteria": {
+      "MIN_XP": "XP mínimo acumulado",
+      "SECTION_NO_LIVES_LOST": "Sección completada sin perder vidas",
+      "NODE_NO_RETRIES": "Nodo completado sin reintentos",
+      "LIFE_RECOVERED": "Vida recuperada",
+      "LEVEL_REACHED": "Nivel alcanzado",
+      "ZONE_P90": "Entrada a zona P90",
+      "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
+      "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
+      "SECTION_IN_ONE_DAY": "Sección completa en un día",
+      "FIRST_ON_NODE": "Primero en completar un nodo"
+    }
+  },
   "navbar": {
     "language": "Idioma",
     "items": {
@@ -345,20 +385,130 @@
       "submit": "Confirmar código",
       "submitting": "Verificando…",
       "back": "Volver a ingresar",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sentToSecondary": "Enviamos el código al correo secundario.",
+      "sendSecondary": "Enviar al secundario",
+      "sendInstitutional": "Enviar al institucional",
       "errors": {
         "expired": "El código venció. Volvé a ingresar para pedir uno nuevo.",
         "invalid": "Ese código no es el que te mandamos, o ya venció.",
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
-        "network": "No pudimos verificar el código. Probá de nuevo."
+        "network": "No pudimos verificar el código. Probá de nuevo.",
+        "secondaryNotVerified": "No hay un correo secundario verificado"
       },
       "done": {
         "title": "¡Hola de nuevo!",
         "text": "Entrando a tu inicio."
       }
+    },
+    "passwordReset": {
+      "email": "Correo institucional",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sendSecondary": "Enviar al secundario",
+      "sentTo": "Te enviamos el enlace a {{ email }}.",
+      "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
+      "httpError": "No pudimos enviar el enlace"
+    },
+    "google": {
+      "or": "o",
+      "continue": "Continuar con Google",
+      "errors": {
+        "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "emailUnusable": "Google informó un correo que no se puede usar",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirmar correo secundario",
+      "intro": "Presioná el botón para confirmar el correo. Por seguridad, no lo confirmamos al abrir el enlace.",
+      "confirm": "Confirmar correo",
+      "confirming": "Confirmando…",
+      "success": "El correo secundario quedó verificado.",
+      "invalid": "El enlace no es válido, venció o ya se usó.",
+      "missing": "El enlace no tiene un token válido.",
+      "backToPlatform": "Volver a la plataforma",
+      "login": "Iniciar sesión"
     }
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "googleAccount": {
+      "title": "Entrar con Google",
+      "emptyTitle": "Sin cuenta de Google vinculada",
+      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+      "link": "Vincular Google",
+      "linked": "Vinculada",
+      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
+      "unlink": "Desvincular",
+      "unlinkTitle": "Desvincular Google",
+      "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
+      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "replaceTitle": "Reemplazar correo secundario",
+      "replaceText": "Ya tenés otro correo secundario. Si seguís, se reemplaza por el de tu cuenta de Google.",
+      "replaceAccept": "Reemplazar y seguir",
+      "linkedToast": "Google quedó vinculado.",
+      "unlinkedToast": "Desvinculamos Google.",
+      "errors": {
+        "alreadyLinked": "Google ya está vinculado",
+        "subjectTaken": "Esa cuenta de Google ya está usada",
+        "emailTaken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "notLinked": "Google no está vinculado",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmail": {
+      "title": "Correo secundario",
+      "add": "Agregar correo",
+      "replace": "Reemplazar",
+      "remove": "Quitar",
+      "resend": "Reenviar verificación",
+      "pending": "Pendiente",
+      "verified": "Verificado",
+      "emptyTitle": "Sin correo secundario",
+      "emptyDescription": "Agregá un correo personal de respaldo.",
+      "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
+      "modalTitle": "Correo secundario",
+      "emailLabel": "Correo personal",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "unchanged": "Ese correo ya está verificado y no se envió nada.",
+      "removeTitle": "Quitar correo secundario",
+      "removeText": "¿Querés quitar el correo secundario?",
+      "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
+      "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
+      "sentNoticeTitle": "Revisá tu correo",
+      "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
+      "sentNoticeClose": "Entendido",
+      "resent": "Reenviamos la verificación.",
+      "removed": "Quitamos el correo secundario.",
+      "fromGoogle": "Este correo viene de tu cuenta de Google.",
+      "unlinkNoticeTitle": "Esto desvincula Google",
+      "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
+      "unlinkNoticeAccept": "Desvincular y seguir",
+      "errors": {
+        "taken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "notVerified": "No hay un correo secundario verificado",
+        "alreadyVerified": "Ese correo ya está verificado",
+        "notFound": "No hay un correo secundario",
+        "mismatch": "El correo no coincide con el que pediste",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
     "identity": {
       "verified": "Verificado",
       "unverified": "Mail sin verificar",
@@ -540,6 +690,31 @@
       "last": "Último acceso",
       "first": "Primer acceso"
     },
+    "accessHistory": {
+      "title": "Historial de accesos",
+      "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
+      "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
+      "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
+      "loading": "Cargando historial…",
+      "retry": "Reintentar",
+      "errorTitle": "No pudimos traer el historial",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "empty": "Todavía no hay accesos registrados.",
+      "unknownPlace": "Ubicación desconocida",
+      "unknownDate": "Fecha desconocida",
+      "noun": "accesos",
+      "showing": "Mostrando",
+      "of": "de",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "columns": {
+        "when": "Fecha y hora",
+        "place": "Ubicación",
+        "ip": "Dirección IP"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Revisá los datos: algún campo no es válido.",
@@ -680,6 +855,37 @@
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
+    }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Volver a salas",
+      "historyNotice": "Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.",
+      "loadingRoom": "Cargando sala",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar la sala.",
+      "retry": "Reintentar",
+      "missingChannelTitle": "Sala no indicada",
+      "missingChannelDescription": "Volvé al listado y elegí una sala.",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar",
+      "editingTitle": "Editando mensaje no entregado",
+      "cancelEdit": "Cancelar edición",
+      "saveAndResend": "Guardar y reenviar",
+      "unauthenticated": "Iniciá sesión para enviar mensajes.",
+      "genericSendError": "No se pudo enviar el mensaje.",
+      "blockedBannerTitle": "Aviso de entrega",
+      "blockedNotice": "Tu mensaje no pudo ser entregado por las políticas de convivencia.",
+      "statusSending": "Enviando…",
+      "statusDelivered": "Entregado",
+      "statusBlocked": "No entregado",
+      "statusFailed": "Error de envío",
+      "actionRetry": "Reintentar",
+      "actionEdit": "Editar",
+      "actionDiscard": "Descartar",
+      "actionRetryAria": "Reintentar envío de mensaje no entregado",
+      "actionEditAria": "Editar mensaje no entregado",
+      "actionDiscardAria": "Descartar mensaje no entregado"
     }
   }
 }
