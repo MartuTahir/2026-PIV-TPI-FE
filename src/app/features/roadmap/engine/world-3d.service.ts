@@ -156,6 +156,44 @@ const SPACE_PLANETS = [
   { model: `${SPACE}/planet_8.glb`, angle: 4.6, y: 6, scale: 1.2, spin: 0.05 },
 ];
 const STAR_COUNT = 450;
+/** Space sky dome: radius (inside the camera's far plane) and color left when effects are off. */
+const SPACE_SKY_RADIUS = 150;
+const SPACE_SKY_COLOR = 0x020108;
+/** Earth hanging in the moon sky: direction (low over the horizon), distance and size. */
+const EARTH_DIRECTION = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
+const EARTH_DISTANCE = 120;
+const EARTH_RADIUS = 13;
+/** Value noise shared by the sky and the Earth shaders (3D hash + 4-octave fbm in 0..1). */
+const SKY_NOISE_GLSL = `
+  float skyHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float skyNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(skyHash(i), skyHash(i + vec3(1, 0, 0)), f.x),
+          mix(skyHash(i + vec3(0, 1, 0)), skyHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(skyHash(i + vec3(0, 0, 1)), skyHash(i + vec3(1, 0, 1)), f.x),
+          mix(skyHash(i + vec3(0, 1, 1)), skyHash(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
+  float skyFbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int k = 0; k < 4; k++) {
+      v += a * skyNoise(p);
+      p *= 2.03;
+      a *= 0.5;
+    }
+    return v / 0.9375;
+  }`;
+/** `0xRRGGBB` as a GLSL `vec3` body ("r, g, b" in 0..1). */
+const hexToGlsl = (hex: number): string =>
+  [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => (c / 255).toFixed(4)).join(', ');
 /** Moon dust puffs: how many at most, and how long each one lasts (seconds). */
 const MOON_DUST_MAX = 24;
 const MOON_DUST_LIFE = 0.9;
@@ -301,6 +339,10 @@ export class World3dService {
     null;
   private talkingNpc: NpcController | null = null;
   private stars: THREE.Points | null = null;
+  /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
+  private spaceSky: THREE.Group | null = null;
+  private earth: THREE.Mesh | null = null;
+  private skyUniforms = { uSkyTime: { value: 0 }, uSkyOn: { value: 1 } };
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
@@ -741,6 +783,8 @@ export class World3dService {
     if (this.stars) this.stars.visible = on;
     for (const p of this.planets) p.g.visible = on;
     this.voidUniforms.uVoidOn.value = on ? 1 : 0;
+    this.skyUniforms.uSkyOn.value = on ? 1 : 0;
+    if (this.earth) this.earth.visible = on;
     if (!on) for (const d of this.dust) d.s.visible = false;
     if (this.eruptionSparks) this.eruptionSparks.visible = on;
     for (const tw of this.tumbleweeds) tw.visible = on;
@@ -761,16 +805,21 @@ export class World3dService {
     }
   }
 
-  /** Applies the biome atmosphere without overriding the background (the store image is kept). */
+  /**
+   * Applies the biome atmosphere without overriding the background (the store image is kept),
+   * except in space: the board floats in its own sky (`startSpaceSky`), with no table under it.
+   */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
     if (!style || this.biome === 'meadow') return;
-    if (
-      this.biome === 'desert' ||
-      this.biome === 'snow' ||
-      this.biome === 'lava' ||
-      this.biome === 'space'
-    ) {
+    if (this.biome === 'space') {
+      if (this.environmentGroup) this.environmentGroup.visible = false;
+      this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      return;
+    }
+    if (this.biome === 'desert' || this.biome === 'snow' || this.biome === 'lava') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
@@ -839,14 +888,15 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      if (this.currentTheme === 'tabletop') this.scene.background = tex;
+      // In space the sky is the background: the store image arrives later and must not cover it
+      if (this.currentTheme === 'tabletop' && this.biome !== 'space') this.scene.background = tex;
     });
 
     texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade') this.scene.background = tex;
+      if (this.currentTheme === 'arcade' && this.biome !== 'space') this.scene.background = tex;
     });
 
     // Measure the tile's real dimensions
@@ -1213,6 +1263,7 @@ export class World3dService {
       const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
       const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
       this.startStarfield(cx, cz, radius);
+      this.startSpaceSky();
       await this.addPlanets(cx, cz, radius);
     }
 
@@ -1731,6 +1782,7 @@ export class World3dService {
         }
         if (this.biome === 'space') {
           this.voidUniforms.uVoidTime.value = t;
+          this.skyUniforms.uSkyTime.value = t;
           this.updateMoonDust(char.position, dt);
         }
         if (this.embers && this.emberVel) {
@@ -2191,6 +2243,132 @@ export class World3dService {
     mat.map?.dispose();
     mat.dispose();
     this.stars = null;
+  }
+
+  /**
+   * Moon sky (space only): a dome with stars, a faint nebula and a Milky Way band, plus the Earth
+   * low over the horizon. Both are drawn by shader (no assets) and centered on the camera in the
+   * vertex shader, so they never get closer and nothing has to follow the camera. With effects
+   * off the dome is the plain background color and the Earth hides.
+   */
+  private startSpaceSky(): void {
+    this.stopSpaceSky();
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(SPACE_SKY_RADIUS, 48, 24),
+      new THREE.ShaderMaterial({
+        uniforms: this.skyUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vDir;
+          uniform float uSkyTime;
+          uniform float uSkyOn;
+          float starLayer(vec3 d, float density, float threshold, float size) {
+            vec3 p = d * density;
+            vec3 cell = floor(p);
+            float h = skyHash(cell);
+            if (h < threshold) return 0.0;
+            vec3 star = cell + 0.5 + (vec3(skyHash(cell + 1.3), skyHash(cell + 2.9), skyHash(cell + 5.1)) - 0.5) * 0.6;
+            float twinkle = 0.7 + 0.3 * sin(uSkyTime * (1.0 + h * 2.5) + h * 60.0);
+            return smoothstep(size, 0.0, length(p - star)) * twinkle;
+          }
+          void main() {
+            vec3 base = vec3(${hexToGlsl(SPACE_SKY_COLOR)});
+            vec3 d = normalize(vDir);
+            // Milky Way: a soft band around a tilted great circle, with more stars inside it
+            float tilt = dot(d, normalize(vec3(0.35, 1.0, 0.25)));
+            float band = exp(-tilt * tilt * 22.0);
+            float cloud = skyFbm(d * 3.0);
+            vec3 nebula = mix(vec3(0.05, 0.02, 0.09), vec3(0.02, 0.05, 0.12), skyFbm(d * 1.7 + 4.0));
+            vec3 col = base + nebula * cloud * 0.9 + vec3(0.16, 0.12, 0.22) * band * (0.35 + 0.65 * cloud);
+            float stars = starLayer(d, 90.0, 0.93, 0.26) + starLayer(d, 45.0, 0.965, 0.18) * 1.3;
+            stars += starLayer(d, 160.0, 0.9, 0.35) * band * 0.8;
+            vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.92, 0.8), skyHash(floor(d * 90.0)));
+            col += tint * stars;
+            gl_FragColor = vec4(mix(base, col, uSkyOn), 1.0);
+          }`,
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    sky.renderOrder = -2;
+    sky.frustumCulled = false;
+
+    const earth = new THREE.Mesh(
+      new THREE.SphereGeometry(EARTH_RADIUS, 64, 32),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          ...this.skyUniforms,
+          uCenter: { value: EARTH_DIRECTION.clone().multiplyScalar(EARTH_DISTANCE) },
+        },
+        vertexShader: `
+          uniform vec3 uCenter;
+          uniform float uSkyTime;
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            float a = uSkyTime * 0.015;
+            mat3 spin = mat3(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a));
+            vSurface = spin * normalize(position);
+            vNormal = normalize(position);
+            vec3 world = cameraPosition + uCenter + position;
+            vView = normalize(cameraPosition - world);
+            gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            vec3 n = normalize(vNormal);
+            vec3 s = normalize(vSurface);
+            float land = smoothstep(0.5, 0.56, skyFbm(s * 2.2 + 7.0));
+            float ice = smoothstep(0.78, 0.86, abs(s.y));
+            vec3 ocean = mix(vec3(0.02, 0.1, 0.32), vec3(0.04, 0.22, 0.5), skyFbm(s * 6.0));
+            vec3 ground = mix(vec3(0.16, 0.34, 0.12), vec3(0.45, 0.38, 0.22), skyFbm(s * 5.0 + 3.0));
+            vec3 col = mix(mix(ocean, ground, land), vec3(0.92), ice);
+            float clouds = smoothstep(0.55, 0.7, skyFbm(s * 4.0 + 11.0));
+            col = mix(col, vec3(1.0), clouds * 0.8);
+            // Lit from the side: a crescent-like terminator, as seen from the Moon
+            float light = smoothstep(-0.15, 0.35, dot(n, normalize(vec3(0.9, 0.35, 0.6))));
+            col *= 0.04 + 0.96 * light;
+            float rim = pow(1.0 - max(dot(n, vView), 0.0), 3.0);
+            col += vec3(0.25, 0.5, 1.0) * rim * (0.25 + 0.75 * light);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    earth.renderOrder = -1;
+    earth.frustumCulled = false;
+    earth.visible = this.effectsOn;
+
+    this.spaceSky = new THREE.Group();
+    this.spaceSky.add(sky, earth);
+    this.earth = earth;
+    this.scene.add(this.spaceSky);
+  }
+
+  private stopSpaceSky(): void {
+    if (!this.spaceSky) return;
+    this.scene.remove(this.spaceSky);
+    this.spaceSky.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    });
+    this.spaceSky = null;
+    this.earth = null;
   }
 
   /** Planets of the space kit floating around the board (fixed spots, slow spin and bob). */
@@ -3170,6 +3348,7 @@ export class World3dService {
     this.stopSnowfall();
     this.stopEmbers();
     this.stopStarfield();
+    this.stopSpaceSky();
     this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];
