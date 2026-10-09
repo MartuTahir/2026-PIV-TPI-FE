@@ -64,14 +64,19 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
-  it('renders a zero for a star the backend omitted', () => {
-    kpi.set({ ...PLATFORM_KPI, distribution: { '1': 4, '2': 2 } });
-    fixture.detectChanges();
-
+  it('renders the distribution values while the KPI is available', () => {
     const values = Array.from(host().querySelectorAll('.star-row dd')).map(value =>
       (value.textContent ?? '').trim(),
     );
-    expect(values).toEqual(['4', '2', '0', '0', '0']);
+    expect(values).toEqual(['12', '18', '40', '80', '150']);
+  });
+
+  it('hides the distribution while the KPI is hidden by anonymity', () => {
+    kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true });
+    fixture.detectChanges();
+
+    expect(host().querySelector('.kpi-distribution')).toBeNull();
+    expect(host().querySelectorAll('.star-row').length).toBe(0);
   });
 
   it('shows a spinner while the KPIs load without data yet', () => {
