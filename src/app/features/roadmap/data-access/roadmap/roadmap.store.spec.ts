@@ -240,6 +240,99 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('units retired in Courses (HU-37, T-37.3)', () => {
+    /** Opens the seed course and returns it with at least two units, the last one with nodes. */
+    function openSeed(): Roadmap {
+      store.open(COURSE_SEED_ID);
+      const seed = store.roadmap();
+      if (!seed || seed.sections.length < 2) throw new Error('The seed course needs two units');
+      return seed;
+    }
+
+    function syncAnswers(roadmap: Roadmap): void {
+      vi.spyOn(port, 'syncSections').mockReturnValue(of(roadmap));
+      store.syncSections();
+    }
+
+    it('notices the units with nodes that the sync took out', () => {
+      const seed = openSeed();
+      const [kept, ...gone] = seed.sections;
+
+      syncAnswers({ ...seed, sections: [kept] });
+
+      expect(store.retiredUnits()).toEqual(
+        gone
+          .filter(s => s.activities.length > 0)
+          .map(s => ({ id: s.id, name: s.name, nodeCount: s.activities.length })),
+      );
+      expect(store.retiredUnits().length).toBeGreaterThan(0);
+    });
+
+    it('says nothing about a unit that left without nodes', () => {
+      const seed = openSeed();
+      const empty = { ...seed.sections[1], id: 'empty-unit', name: 'Vacía', activities: [] };
+      syncAnswers({ ...seed, sections: [...seed.sections, empty] });
+
+      syncAnswers(seed);
+
+      expect(store.retiredUnits()).toEqual([]);
+    });
+
+    it('says nothing when the sync only renames, reorders or adds units', () => {
+      const seed = openSeed();
+      const renamed = seed.sections.map(s => ({ ...s, name: `${s.name} (Cursos)` })).reverse();
+
+      syncAnswers({ ...seed, sections: renamed });
+
+      expect(store.retiredUnits()).toEqual([]);
+    });
+
+    it('keeps the notice through a later sync, until the teacher dismisses it', () => {
+      const seed = openSeed();
+      const synced = { ...seed, sections: [seed.sections[0]] };
+      syncAnswers(synced);
+      const noticed = store.retiredUnits();
+
+      syncAnswers(synced);
+      expect(store.retiredUnits()).toEqual(noticed);
+
+      store.dismissRetiredUnits();
+      expect(store.retiredUnits()).toEqual([]);
+    });
+
+    it('drops the notice of a unit that Courses reactivated', () => {
+      const seed = openSeed();
+      syncAnswers({ ...seed, sections: [seed.sections[0]] });
+      expect(store.retiredUnits().length).toBeGreaterThan(0);
+
+      syncAnswers(seed);
+
+      expect(store.retiredUnits()).toEqual([]);
+    });
+
+    it('keeps the notice when a later sync fails', () => {
+      const seed = openSeed();
+      syncAnswers({ ...seed, sections: [seed.sections[0]] });
+      const noticed = store.retiredUnits();
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        throwError(() => Object.assign(new Error('sync failed'), { status: 503 })),
+      );
+
+      store.syncSections();
+
+      expect(store.retiredUnits()).toEqual(noticed);
+    });
+
+    it('forgets the notice when another course is opened', () => {
+      const seed = openSeed();
+      syncAnswers({ ...seed, sections: [seed.sections[0]] });
+
+      store.open(OTHER_COURSE);
+
+      expect(store.retiredUnits()).toEqual([]);
+    });
+  });
+
   it('ignores a late answer for a course that is no longer open', () => {
     const late = new Subject<Roadmap>();
     const real = port.getRoadmap.bind(port);

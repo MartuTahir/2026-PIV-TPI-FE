@@ -11,6 +11,7 @@ import {
   NewSection,
   PrerequisiteMode,
   Progress,
+  RetiredUnit,
   Roadmap,
   Section,
   SectionMaterials,
@@ -90,6 +91,27 @@ function syncFailure(err: unknown): SectionSyncState {
 }
 
 /**
+ * Units to warn the teacher about after a sync (HU-37, T-37.3). The answer of the sync does not
+ * name the retired sections, so they are the units with nodes that were open and are no longer
+ * there. A notice still on screen is kept, unless its unit came back (reactivated in Courses).
+ */
+function retiredUnitsAfterSync(
+  before: Roadmap | null,
+  after: Roadmap,
+  noticed: RetiredUnit[],
+): RetiredUnit[] {
+  const kept = new Set(after.sections.map(section => section.id));
+  const gone = (before?.sections ?? [])
+    .filter(section => !kept.has(section.id) && section.activities.length > 0)
+    .map(section => ({
+      id: section.id,
+      name: section.name,
+      nodeCount: section.activities.length,
+    }));
+  return [...noticed.filter(unit => !kept.has(unit.id)), ...gone];
+}
+
+/**
  * Whether a port error means "the node was saved, only its material was not linked" (HU-04).
  * The screen must then show the saved node instead of acting as if nothing had been stored.
  */
@@ -133,6 +155,9 @@ export class RoadmapStore {
   // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
   private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
   readonly sectionSync = this._sectionSync.asReadonly();
+  // Units with nodes a sync took out (HU-37, T-37.3), until the teacher dismisses the notice.
+  private readonly _retiredUnits = signal<RetiredUnit[]>([]);
+  readonly retiredUnits = this._retiredUnits.asReadonly();
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
@@ -228,6 +253,7 @@ export class RoadmapStore {
     this._materials.set({});
     this._materialsStatus.set('idle');
     this._sectionSync.set({ status: 'idle' });
+    this._retiredUnits.set([]);
     this.reload();
   }
 
@@ -243,6 +269,9 @@ export class RoadmapStore {
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
         if (this.courseCohortId() !== courseCohortId) return;
+        this._retiredUnits.set(
+          retiredUnitsAfterSync(this._roadmap(), roadmap, this._retiredUnits()),
+        );
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
@@ -253,6 +282,11 @@ export class RoadmapStore {
         this._sectionSync.set(syncFailure(err));
       },
     });
+  }
+
+  /** Closes the notice of the units retired in Courses (HU-37, T-37.3). */
+  dismissRetiredUnits(): void {
+    this._retiredUnits.set([]);
   }
 
   /**
