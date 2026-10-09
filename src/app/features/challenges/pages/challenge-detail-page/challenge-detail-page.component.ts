@@ -78,7 +78,7 @@ export class ChallengeDetailPageComponent {
   readonly challengeId = input<string>();
 
   /** Background resources */
-  readonly itemsResource = this.service.items;
+  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
   readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
 
   /** Form field signals */
@@ -120,59 +120,30 @@ export class ChallengeDetailPageComponent {
         settings: ChallengeSettings;
         deadline: string | null;
         currentVersion: number;
-        /**
-         * Only ever sourced from the challenges list resource: the versions
-         * history endpoint doesn't carry a challenge's current status.
-         */
+        /** Lifecycle from the identity lookup; the version history does not carry it. */
         status?: ChallengeStatus;
       }
     | undefined
   >(() => {
-    const id = this.challengeId();
-    const statusFromList =
-      id && !this.itemsResource.error()
-        ? this.itemsResource.value()?.content?.find(c => c.id === id)?.status
-        : undefined;
-
     const latestVersion = this.versionsResource.error()
       ? undefined
       : this.versionsResource.value()?.[0];
-    if (latestVersion) {
-      return {
-        title: latestVersion.title,
-        description: latestVersion.description ?? '',
-        difficulty: latestVersion.difficulty,
-        mandatory: latestVersion.mandatory,
-        retries: latestVersion.retries,
-        approvalThreshold: latestVersion.approvalThreshold,
-        settings: resolveChallengeSettings(latestVersion.settings),
-        deadline: latestVersion.dueDate ?? null,
-        currentVersion: latestVersion.versionNumber,
-        status: statusFromList,
-      };
+    if (!latestVersion) {
+      return undefined;
     }
-
-    if (id) {
-      const fromList = this.itemsResource.error()
-        ? undefined
-        : this.itemsResource.value()?.content?.find(c => c.id === id);
-      if (fromList) {
-        return {
-          title: fromList.title,
-          description: fromList.description ?? '',
-          difficulty: fromList.difficulty,
-          mandatory: fromList.mandatory,
-          retries: fromList.retries,
-          approvalThreshold: fromList.approvalThreshold,
-          settings: resolveChallengeSettings(fromList.settings),
-          deadline: fromList.dueDate ?? null,
-          currentVersion: fromList.currentVersion,
-          status: fromList.status,
-        };
-      }
-    }
-
-    return undefined;
+    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
+    return {
+      title: latestVersion.title,
+      description: latestVersion.description ?? '',
+      difficulty: latestVersion.difficulty,
+      mandatory: latestVersion.mandatory,
+      retries: latestVersion.retries,
+      approvalThreshold: latestVersion.approvalThreshold,
+      settings: resolveChallengeSettings(latestVersion.settings),
+      deadline: latestVersion.dueDate ?? null,
+      currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
+      status: catalog?.status,
+    };
   });
 
   /* --- Publicar desafío (HU2/5, Tema 11) --- */
@@ -258,7 +229,7 @@ export class ChallengeDetailPageComponent {
             `Desafío publicado correctamente. Se notificó a ${publishResponse.notifiedCount} alumno(s).`,
           );
           this.versionsResource.reload();
-          this.itemsResource.reload();
+          this.catalogResource.reload();
         },
         error: (err: unknown) => {
           this.publishing.set(false);
@@ -446,7 +417,7 @@ export class ChallengeDetailPageComponent {
         this.settings.set(resolveChallengeSettings(updated.settings));
         this.hasSubmitted.set(false);
         this.versionsResource.reload();
-        this.itemsResource.reload();
+        this.catalogResource.reload();
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

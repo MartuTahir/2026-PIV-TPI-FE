@@ -27,11 +27,6 @@ export class ChallengesService {
   private readonly endpoint = '/engine-challenge/challenges';
 
   /**
-   * Reactive query for the paginated challenges list using Angular 22's native httpResource.
-   */
-  readonly items = this.httpService.resource<ChallengeResponse>(() => this.endpoint);
-
-  /**
    * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
    *
    * @param filtersFn Optional callback returning active signal-based filters.

@@ -14,7 +14,7 @@
     </div>
   </header>
 
-  @if ((versionsResource.isLoading() || itemsResource.isLoading()) && !resolvedChallenge()) {
+  @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
     <generic-spinner label="Cargando datos del desafío..." />
   } @else if (!resolvedChallenge()) {
     <generic-empty-state

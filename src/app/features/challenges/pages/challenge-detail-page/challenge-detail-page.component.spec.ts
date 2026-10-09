@@ -13,7 +13,7 @@ import { DesafioPublishService } from '../../data-access/desafio-publish.service
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
-  ChallengeResponse,
+  ChallengeCatalog,
   ChallengeStatus,
   ChallengeVersion,
   UpdateChallengeRequest,
@@ -62,22 +62,23 @@ class ChallengesServiceStub {
   shouldFailUpdate = false;
   updateError: unknown = { status: 400, error: { detail: 'Error al actualizar desafío.' } };
 
-  readonly itemsValue = signal<ChallengeResponse | undefined>({
-    content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'DRAFT' }],
-    page: 0,
-    size: 20,
-    totalElements: 1,
-    totalPages: 1,
+  readonly catalogValue = signal<ChallengeCatalog | undefined>({
+    id: 'test-challenge-id',
+    status: 'DRAFT',
+    currentVersion: 1,
+    type: 'PRACTICAL',
   });
 
-  readonly items = {
-    value: this.itemsValue,
-    isLoading: signal(false),
-    error: signal<unknown>(null),
-    reload: () => {
-      this.reloadCalls += 1;
-    },
-  } as unknown as HttpResourceRef<ChallengeResponse | undefined>;
+  getChallengeResource(): HttpResourceRef<ChallengeCatalog | undefined> {
+    return {
+      value: this.catalogValue,
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      reload: () => {
+        this.reloadCalls += 1;
+      },
+    } as unknown as HttpResourceRef<ChallengeCatalog | undefined>;
+  }
 
   getChallengeVersionsResource(): HttpResourceRef<ChallengeVersion[] | undefined> {
     return {
@@ -430,12 +431,11 @@ describe('ChallengeDetailPageComponent', () => {
       const root = fixture.nativeElement as HTMLElement;
       expect(root.querySelector('.publish-section')).not.toBeNull();
 
-      serviceStub.itemsValue.set({
-        content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'PUBLISHED' }],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
+      serviceStub.catalogValue.set({
+        id: 'test-challenge-id',
+        status: 'PUBLISHED',
+        currentVersion: 1,
+        type: 'PRACTICAL',
       });
       fixture.detectChanges();
 
