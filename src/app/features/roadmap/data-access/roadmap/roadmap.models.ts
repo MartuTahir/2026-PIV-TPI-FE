@@ -140,6 +140,14 @@ export interface MaterialChoices {
 }
 
 /**
+ * Sync of the units with Courses, as the editor shows it (HU-37, T-37.2). `error` carries what
+ * to tell the teacher and whether asking again can help: Courses being down can, an archived
+ * course cannot.
+ */
+export type SectionSyncState =
+  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+
+/**
  * `code` of the error a port raises when a content node was saved but its material could not be
  * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
  * stored when this fails.

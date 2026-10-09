@@ -1,7 +1,13 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericEmptyState,
+} from '@2026-p4-fe/ui';
 
 import type { Biome } from '../../data-access/roadmap/biomes';
 import type {
@@ -78,6 +84,7 @@ const NODE_ICON: Record<NodeType, string> = {
     RulesWizardComponent,
     RoleSwitchComponent,
     GenericBadge,
+    GenericCallout,
     GenericCard,
     GenericButton,
     GenericEmptyState,
@@ -109,9 +116,31 @@ const NODE_ICON: Record<NodeType, string> = {
         <generic-badge tone="cyan">🔗 {{ counts().prerequisites }} prerrequisitos</generic-badge>
       </div>
 
-      <p class="sections-hint">
-        Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.
-      </p>
+      <div class="sections-bar">
+        <p class="sections-hint">
+          Las unidades se gestionan en Cursos: desde acá solo se editan sus nodos.
+        </p>
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="syncing()"
+          (click)="store.syncSections()"
+        >
+          {{ syncing() ? 'Sincronizando…' : 'Sincronizar con Materias' }}
+        </generic-button>
+      </div>
+
+      @let sync = store.sectionSync();
+      @if (sync.status === 'error') {
+        <generic-callout class="sync-error" tone="danger" title="No se sincronizaron las unidades">
+          <p>{{ sync.message }}</p>
+          @if (sync.retryable) {
+            <generic-button action variant="ghost" size="sm" (click)="store.syncSections()">
+              Reintentar
+            </generic-button>
+          }
+        </generic-callout>
+      }
 
       <!-- Section list (read-only: sections belong to Courses) -->
       <div class="rm-list">
@@ -303,10 +332,22 @@ const NODE_ICON: Record<NodeType, string> = {
       font-weight: 700;
       color: var(--accent-primary);
     }
+    .sections-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
     .sections-hint {
-      margin: 1.25rem 0 0;
+      margin: 0;
       font-size: 0.875rem;
       opacity: 0.7;
+    }
+    .sync-error {
+      display: block;
+      margin-top: 0.75rem;
     }
     .section-row {
       display: flex;
@@ -408,6 +449,9 @@ export class CourseBuilderPageComponent {
   readonly rulesNodeId = signal<string | null>(null);
   /** Retries reported by the Motor for the node being edited (P-23): read-only, never saved. */
   readonly retriesFromMotor = signal<number | null>(null);
+
+  /** True while the units are being synced with Courses (T-37.2): the button waits for it. */
+  readonly syncing = computed(() => this.store.sectionSync().status === 'syncing');
 
   readonly counts = computed(() => {
     const sections = this.store.sections();
