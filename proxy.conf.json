@@ -193,6 +193,15 @@
     "logLevel": "debug"
   },
 
+  "/ws": {
+    "_tema": "Tema 11 - Social y Notificaciones (STOMP WebSocket endpoint puerto 8081)",
+    "target": "http://localhost:8081",
+    "ws": true,
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+
   "/api/chat": {
     "_tema": "Tema 11 - Social y Notificaciones (Chat: GET /rooms, POST /messages, puerto 8081 del módulo chat)",
     "target": "http://localhost:8081",

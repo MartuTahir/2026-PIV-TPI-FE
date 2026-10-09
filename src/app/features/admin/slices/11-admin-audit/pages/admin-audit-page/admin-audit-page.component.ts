@@ -1,17 +1,45 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  LOCALE_ID,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { GenericButton, GenericCallout, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 
-import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import {
+  AuditExport,
+  AuditExportFormat,
+  AuditFilters,
+  EMPTY_AUDIT_FILTERS,
+  MAX_EXPORT_ROWS,
+} from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
+import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
+import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
 
+/** Shown when the export stopped at the cap: the file does not hold every match. */
+export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
+
+/** File name of an export, without extension: one per local day, the zone of the dates inside. */
+export function auditExportFileName(today: Date = new Date()): string {
+  const month = `${today.getMonth() + 1}`.padStart(2, '0');
+  const day = `${today.getDate()}`.padStart(2, '0');
+  return `auditoria-administrativa-${today.getFullYear()}-${month}-${day}`;
+}
+
 /**
- * Administrative audit screen (S2, HU03): the ADMIN filters the history kept
- * by the identity service (T01) through `GET /backoffice/audit` and pages it
- * on the server with `offset` and `nextOffset`.
+ * Administrative audit screen (S2, HU03): the ADMIN filters the history the
+ * Backoffice keeps (FX-03) through `GET /backoffice/audit`, pages it on the
+ * server with `offset` and `nextOffset` and exports it as JSON or CSV (FX-02).
  */
 @Component({
   selector: 'app-admin-audit-page',
@@ -21,6 +49,7 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
     GenericCallout,
     GenericButton,
     GenericTitle,
+    AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
   ],
@@ -30,6 +59,9 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 })
 export class AdminAuditPageComponent {
   private readonly service = inject(AdminAuditService);
+  private readonly exportService = inject(ExportService);
+  private readonly locale = inject(LOCALE_ID);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
@@ -76,8 +108,25 @@ export class AdminAuditPageComponent {
     return total === null ? `Mostrando ${first}–${last}` : `Mostrando ${first}–${last} de ${total}`;
   });
 
-  /** A new search always starts from the first page. */
+  /** True while the history is being read for an export (FX-02). */
+  readonly exporting = signal(false);
+  /** Notice of the last export, e.g. that the cap cut it short. */
+  readonly exportNotice = signal<string | null>(null);
+  /** Why the last export failed, if it did. */
+  readonly exportFailure = signal<AuditErrorView | null>(null);
+
+  /** Nothing to export while the page loads, after a failure or without records. */
+  readonly exportDisabled = computed(
+    () => this.auditResource.isLoading() || this.failure() !== null || this.entries().length === 0,
+  );
+
+  /**
+   * A new search always starts from the first page and drops the notices of
+   * the last export, which no longer describe what is on screen.
+   */
   applyFilters(filters: AuditFilters): void {
+    this.exportNotice.set(null);
+    this.exportFailure.set(null);
     this.appliedFilters.set(filters);
     this.visitedOffsets.set([]);
     this.offset.set(0);
@@ -102,5 +151,43 @@ export class AdminAuditPageComponent {
 
   retry(): void {
     this.auditResource.reload();
+  }
+
+  /**
+   * Downloads every record that matches the applied filters, not only the
+   * page on screen, as JSON (the records as the front reads them, with
+   * camelCase keys) or CSV (the table columns plus the trace and the payload).
+   */
+  exportHistory(format: AuditExportFormat): void {
+    if (this.exporting() || this.exportDisabled()) {
+      return;
+    }
+    this.exporting.set(true);
+    this.exportNotice.set(null);
+    this.exportFailure.set(null);
+    this.service
+      .fetchForExport(this.appliedFilters())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.saveExport(result, format);
+          this.exportNotice.set(result.truncated ? TRUNCATED_EXPORT_NOTICE : null);
+          this.exporting.set(false);
+        },
+        error: (error: unknown) => {
+          this.exportFailure.set(describeAuditError(error));
+          this.exporting.set(false);
+        },
+      });
+  }
+
+  private saveExport(result: AuditExport, format: AuditExportFormat): void {
+    const fileName = auditExportFileName();
+    if (format === 'json') {
+      this.exportService.exportToJson(result.entries, fileName);
+      return;
+    }
+    const rows = result.entries.map(entry => toAuditExportRow(entry, this.locale));
+    this.exportService.exportToCsv(rows, fileName, AUDIT_CSV_COLUMNS);
   }
 }

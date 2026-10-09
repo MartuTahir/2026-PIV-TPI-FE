@@ -31,10 +31,10 @@
         </generic-button>
       </div>
     } @else {
-      <generic-empty-state
-        [title]="'profile.googleAccount.emptyTitle' | t"
-        [description]="'profile.googleAccount.emptyDescription' | t"
-      />
+      <generic-text size="sm">
+        <strong>{{ 'profile.googleAccount.emptyTitle' | t }}.</strong>
+        {{ 'profile.googleAccount.emptyDescription' | t }}
+      </generic-text>
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"

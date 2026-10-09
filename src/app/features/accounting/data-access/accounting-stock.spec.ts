@@ -1,6 +1,7 @@
 import {
   canEquipItem,
   countEquipped,
+  countSlots,
   getAvailableItems,
   getAvailableQuantity,
   groupAvailableItemsByType,
@@ -69,6 +70,16 @@ describe('accounting stock', () => {
     expect(countEquipped(course, 'star')).toBe(2);
     expect(countEquipped(course, 'book')).toBe(1);
     expect(countEquipped(course, 'potion')).toBe(0);
+  });
+
+  it('counts the slots of a course and how many of them hold an item', () => {
+    const course = courseWith([star, null, null], [star, book, null]);
+
+    expect(countSlots(course)).toEqual({ total: 9, equipped: 3 });
+    expect(countSlots(courseWith([null, null, null], [null, null, null]))).toEqual({
+      total: 9,
+      equipped: 0,
+    });
   });
 
   it('derives available = owned - equipped and hides items at 0', () => {

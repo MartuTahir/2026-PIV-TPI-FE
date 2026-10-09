@@ -15,6 +15,7 @@
   <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
     <generic-input
       type="tel"
+      autocomplete="one-time-code"
       [label]="'auth.verify.code' | t"
       [hint]="'auth.verify.codeHint' | t"
       [required]="true"
