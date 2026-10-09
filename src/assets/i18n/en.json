@@ -278,6 +278,91 @@
       "RESULTS_VISIBILITY": "result visibility"
     }
   },
+  "challengeSettings": {
+    "window": {
+      "title": "Window and time",
+      "opensAt": "Attempts open at",
+      "closesAt": "Attempts close at",
+      "timeLimitMinutes": "Time limit (minutes)",
+      "onTimeLimit": "When the time limit is reached",
+      "cooldownMinutes": "Wait between attempts (minutes)",
+      "latePolicy": "Late submissions",
+      "latePenaltyPercent": "Late penalty (%)",
+      "orderError": "Opening must be before closing.",
+      "latePenaltyRequired": "Set the penalty for this policy."
+    },
+    "grading": {
+      "title": "Grading",
+      "gradingMode": "Who grades",
+      "maxScore": "Score scale",
+      "thresholdInclusive": "A score equal to the threshold approves",
+      "scoreRounding": "Score rounding",
+      "countedAttempt": "Attempt that counts",
+      "retryPenaltyPercent": "Retry penalty (%)"
+    },
+    "rewards": {
+      "title": "Rewards",
+      "coins": "Coins on approval",
+      "xpMultiplier": "Experience multiplier",
+      "qualityVariationEnabled": "Apply quality variation (PAR-04)",
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
+    },
+    "items": {
+      "title": "Items",
+      "itemsAllowed": "Allow items",
+      "allowedItemEffects": "Allowed effects",
+      "effectsHint": "Comma separated; empty allows every effect.",
+      "maxItemsPerAttempt": "Max items per attempt"
+    },
+    "lives": {
+      "title": "Lives and variants",
+      "lifeAtStakePolicy": "Life at stake on normal attempts",
+      "recoveryAllowed": "Can serve as a recovery challenge",
+      "llmAllowed": "Admits an LLM variant",
+      "llmComplexity": "LLM complexity (PAR-02)"
+    },
+    "visibility": {
+      "title": "Visibility",
+      "visibleBeforeOpen": "Visible before opening",
+      "resultsVisibility": "When score and verdict are shown"
+    },
+    "options": {
+      "latePolicy": {
+        "ACCEPT": "Accept",
+        "ACCEPT_WITH_PENALTY": "Accept with penalty",
+        "REJECT": "Reject"
+      },
+      "onTimeLimit": {
+        "SUBMIT": "Submit",
+        "CLOSE": "Close",
+        "MARK_LATE": "Mark late"
+      },
+      "gradingMode": {
+        "AUTOMATIC": "Automatic",
+        "MANUAL": "Manual",
+        "MIXED": "Mixed"
+      },
+      "scoreRounding": {
+        "HALF_UP": "Standard rounding",
+        "DOWN": "Round down",
+        "NONE": "No rounding"
+      },
+      "countedAttempt": {
+        "BEST": "Best attempt",
+        "LAST": "Last attempt",
+        "FIRST_PASSED": "First passed"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Never",
+        "LAST_ATTEMPT": "Last attempt",
+        "EVERY_ATTEMPT": "Every attempt"
+      },
+      "resultsVisibility": {
+        "ON_CORRECTION": "On correction",
+        "AFTER_CLOSE": "After closing"
+      }
+    }
+  },
   "navbar": {
     "language": "Language",
     "items": {

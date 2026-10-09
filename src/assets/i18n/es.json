@@ -278,6 +278,91 @@
       "RESULTS_VISIBILITY": "visibilidad de resultados"
     }
   },
+  "challengeSettings": {
+    "window": {
+      "title": "Ventana y tiempo",
+      "opensAt": "Apertura de intentos",
+      "closesAt": "Cierre de intentos",
+      "timeLimitMinutes": "Límite de tiempo (minutos)",
+      "onTimeLimit": "Al vencer el tiempo",
+      "cooldownMinutes": "Espera entre intentos (minutos)",
+      "latePolicy": "Entregas tardías",
+      "latePenaltyPercent": "Penalización por entrega tardía (%)",
+      "orderError": "La apertura debe ser anterior al cierre.",
+      "latePenaltyRequired": "Indicá la penalización para esta política."
+    },
+    "grading": {
+      "title": "Calificación",
+      "gradingMode": "Quién corrige",
+      "maxScore": "Escala de puntaje",
+      "thresholdInclusive": "El umbral aprueba con igualdad",
+      "scoreRounding": "Redondeo del puntaje",
+      "countedAttempt": "Intento que cuenta",
+      "retryPenaltyPercent": "Penalización por reintento (%)"
+    },
+    "rewards": {
+      "title": "Premios",
+      "coins": "Monedas al aprobar",
+      "xpMultiplier": "Multiplicador de experiencia",
+      "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+    },
+    "items": {
+      "title": "Items",
+      "itemsAllowed": "Permitir items",
+      "allowedItemEffects": "Efectos permitidos",
+      "effectsHint": "Separados por coma; vacío habilita todos los efectos.",
+      "maxItemsPerAttempt": "Máximo de items por intento"
+    },
+    "lives": {
+      "title": "Vidas y variantes",
+      "lifeAtStakePolicy": "Vida en juego en intentos normales",
+      "recoveryAllowed": "Sirve como desafío de recuperación",
+      "llmAllowed": "Admite variante LLM",
+      "llmComplexity": "Complejidad LLM (PAR-02)"
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "visibleBeforeOpen": "Visible antes de la apertura",
+      "resultsVisibility": "Momento de ver nota y veredicto"
+    },
+    "options": {
+      "latePolicy": {
+        "ACCEPT": "Aceptar",
+        "ACCEPT_WITH_PENALTY": "Aceptar con penalización",
+        "REJECT": "Rechazar"
+      },
+      "onTimeLimit": {
+        "SUBMIT": "Entregar",
+        "CLOSE": "Cerrar",
+        "MARK_LATE": "Marcar como tardío"
+      },
+      "gradingMode": {
+        "AUTOMATIC": "Automática",
+        "MANUAL": "Manual",
+        "MIXED": "Mixta"
+      },
+      "scoreRounding": {
+        "HALF_UP": "Redondeo estándar",
+        "DOWN": "Hacia abajo",
+        "NONE": "Sin redondeo"
+      },
+      "countedAttempt": {
+        "BEST": "Mejor intento",
+        "LAST": "Último intento",
+        "FIRST_PASSED": "Primer aprobado"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Nunca",
+        "LAST_ATTEMPT": "Último intento",
+        "EVERY_ATTEMPT": "Todos los intentos"
+      },
+      "resultsVisibility": {
+        "ON_CORRECTION": "Al corregir",
+        "AFTER_CLOSE": "Al cerrar"
+      }
+    }
+  },
   "navbar": {
     "language": "Idioma",
     "items": {
