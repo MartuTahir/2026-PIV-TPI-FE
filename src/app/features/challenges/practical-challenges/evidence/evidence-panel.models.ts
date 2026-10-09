@@ -1,5 +1,6 @@
 /**
- * Wire models of the teacher evidence panel, mirroring CON-502 field by field.
+ * Wire models of the teacher evidence panel, mirroring the CON-502 read model.
+ * The per-session `chainVerdict` follows CON open point 13.
  *
  * The practical-challenge backend travels snake_case on the wire, so these
  * camelCase interfaces are converted by the shared case-converter interceptor
