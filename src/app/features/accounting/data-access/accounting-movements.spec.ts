@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+
+import type {
+  BackendCoinsMovement,
+  BackendLivesMovement,
+} from './accounting-http/backend-accounting.dto';
+import {
+  filterMovements,
+  groupMovementsByDay,
+  periodStart,
+  summarizeMovements,
+  toWalletMovements,
+} from './accounting-movements';
+
+const coin = (
+  id: string,
+  amount: number,
+  at: string,
+  description: string | null = null,
+  type?: BackendCoinsMovement['movementType'],
+): BackendCoinsMovement => ({
+  id,
+  amount,
+  balanceAfter: 0,
+  movementType: type ?? (amount >= 0 ? 'CHALLENGE_CREDIT' : 'DIRECT_PURCHASE_DEBIT'),
+  sourceReferenceId: null,
+  description,
+  createdDatetime: at,
+  reversionOfId: null,
+  reversedByEntryId: null,
+});
+
+const life = (id: string, quantity: number, at: string): BackendLivesMovement => ({
+  id,
+  quantity,
+  livesAfter: 0,
+  movementType: 'CHALLENGE_DEDUCT',
+  sourceReferenceId: null,
+  description: null,
+  createdDatetime: at,
+  reversionOfId: null,
+  reversedByEntryId: null,
+});
+
+describe('accounting movements', () => {
+  const movements = toWalletMovements(
+    [
+      coin('a', 20, '2026-10-07T10:00:00', 'Quiz: queries'),
+      coin('b', -500, '2026-10-05T18:00:00', 'Poción'),
+    ],
+    [life('c', -1, '2026-10-06T09:00:00')],
+  );
+
+  it('merges both ledgers newest first', () => {
+    expect(movements.map(m => m.id)).toEqual(['coins-a', 'lives-c', 'coins-b']);
+  });
+
+  it('falls back to the movement kind when there is no description', () => {
+    expect(movements[1].title).toBe('Desafío');
+  });
+
+  it('filters by resource and accent-insensitive query', () => {
+    expect(filterMovements(movements, 'lives', '')).toHaveLength(1);
+    expect(filterMovements(movements, 'all', 'pocion')).toHaveLength(1);
+  });
+
+  it('summarizes gained, spent and lives', () => {
+    expect(summarizeMovements(movements)).toEqual({
+      coinsGained: 20,
+      coinsSpent: -500,
+      livesNet: -1,
+    });
+  });
+
+  it('groups by day naming yesterday', () => {
+    const groups = groupMovementsByDay(movements, new Date('2026-10-08T12:00:00'));
+    expect(groups).toHaveLength(3);
+    expect(groups[0].label).toBe('Ayer');
+  });
+});
+
+describe('summarizeMovements with reversals', () => {
+  const at = '2026-10-07T10:00:00';
+  const summary = (...coins: BackendCoinsMovement[]): ReturnType<typeof summarizeMovements> =>
+    summarizeMovements(toWalletMovements(coins, []));
+
+  it('marks reversals so they can be told apart from plain credits', () => {
+    const [refund, credit] = toWalletMovements(
+      [coin('r', 300, at, null, 'COINS_REVERSAL'), coin('a', 20, at)],
+      [],
+    );
+
+    expect(refund.reversal).toBe(true);
+    expect(credit.reversal).toBe(false);
+  });
+
+  it('nets a refund against what was spent instead of counting it as gained', () => {
+    expect(
+      summary(coin('a', 20, at), coin('b', -500, at), coin('r', 300, at, null, 'COINS_REVERSAL')),
+    ).toEqual({ coinsGained: 20, coinsSpent: -200, livesNet: 0 });
+  });
+
+  it('nets a reversed credit against what was gained', () => {
+    expect(summary(coin('a', 100, at), coin('r', -40, at, null, 'COINS_REVERSAL'))).toEqual({
+      coinsGained: 60,
+      coinsSpent: 0,
+      livesNet: 0,
+    });
+  });
+
+  it('never goes below zero when the reversed movement is outside the period', () => {
+    expect(summary(coin('r', 500, at, null, 'COINS_REVERSAL'))).toEqual({
+      coinsGained: 0,
+      coinsSpent: 0,
+      livesNet: 0,
+    });
+  });
+});
+
+describe('periodStart', () => {
+  /** Local year, month (1-based) and day of an ISO instant, noon-based inputs keep it timezone-proof. */
+  const ymd = (iso: string): [number, number, number] => {
+    const date = new Date(iso);
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  };
+
+  it('goes back the given months keeping the day', () => {
+    expect(ymd(periodStart(3, new Date(2026, 9, 8, 12)))).toEqual([2026, 7, 8]);
+    expect(ymd(periodStart(3, new Date(2026, 0, 31, 12)))).toEqual([2025, 10, 31]);
+  });
+
+  it('clamps to the last day of a shorter month instead of overflowing into the next', () => {
+    expect(ymd(periodStart(1, new Date(2026, 2, 31, 12)))).toEqual([2026, 2, 28]);
+    expect(ymd(periodStart(3, new Date(2026, 4, 31, 12)))).toEqual([2026, 2, 28]);
+  });
+
+  it('clamps a leap day when the target year has no 29th of February', () => {
+    expect(ymd(periodStart(12, new Date(2024, 1, 29, 12)))).toEqual([2023, 2, 28]);
+  });
+});

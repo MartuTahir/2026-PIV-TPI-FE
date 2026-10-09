@@ -3,6 +3,7 @@ import {
   Activity,
   Student,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -32,6 +33,13 @@ export abstract class RoadmapDataPort {
    * already has a roadmap is left untouched.
    */
   abstract initFromTemplate(courseCohortId: string): Observable<void>;
+  /**
+   * Reconciles the units with the active sections of Courses (HU-37, T-37.2) and returns the
+   * roadmap as it is left — mirrors POST /courses/{courseId}/sections/sync. Idempotent: nodes,
+   * rules and student progress are kept. Fails with 503 when Courses does not answer (nothing is
+   * changed), 409 when the course is archived and 404 when the sync is turned off.
+   */
+  abstract syncSections(courseCohortId: string): Observable<Roadmap>;
   abstract addSection(courseCohortId: string, dto: NewSection): Observable<Section>;
   abstract updateSection(
     courseCohortId: string,
@@ -152,6 +160,12 @@ export abstract class RoadmapDataPort {
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
+  /**
+   * Real theory material of the course grouped by unit (T-46.2) — mirrors
+   * GET /courses/{courseId}/materials (STUDENT only). The student comes from the session. Fails with
+   * 403 `student.not-enrolled` if the student is not enrolled in the course.
+   */
+  abstract getUnitMaterials(courseCohortId: string): Observable<CourseMaterials>;
   abstract markContentRead(
     studentId: string,
     courseCohortId: string,

@@ -532,6 +532,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
+    const onControl = tag === 'A' || tag === 'BUTTON';
     // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
     if (this.talk()) {
       if (e.key === 'Escape') this.closeTalk();
@@ -550,7 +552,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } else if (e.key === 'x' || e.key === 'X') {
       this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
+      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
       this.nearMarket() &&
       !this.reading() &&
       !this.challenge()

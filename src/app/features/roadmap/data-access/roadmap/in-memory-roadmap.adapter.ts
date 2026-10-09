@@ -6,6 +6,7 @@ import {
   Activity,
   Student,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -101,6 +102,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       this.save(this.create(courseCohortId));
     }
     return of(void 0);
+  }
+
+  syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The mock has no Courses to reconcile with: the units are left as they are.
+    return this.getRoadmap(courseCohortId);
   }
 
   listCourses(): Observable<CourseSummary[]> {
@@ -505,6 +511,60 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       isMandatory: activity.isMandatory,
       readByMe: (p.readingsContent ?? []).some(reading => reading.nodeId === nodeId),
     });
+  }
+
+  getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
+    if (!this.roadmapOf(courseCohortId)) {
+      return throwError(
+        () => new RoadmapApiError(`No hay roadmap mock para ${courseCohortId}`, 404),
+      );
+    }
+    // Fixed example that covers the four statuses, so any view of the unit material can be developed without a backend.
+    const expires = '2099-12-31T23:59:59Z';
+    return of({
+      courseCohortId,
+      units: [
+        {
+          sectionId: 'mock-unit-1',
+          name: 'Unidad 1',
+          materials: [
+            {
+              nodeId: 'mock-node-1',
+              contentId: 'mock-content-1',
+              status: 'published',
+              title: 'Guía de la unidad',
+              type: 'FILE',
+              accessUrl: '/mock/materials/mock-content-1',
+              accessUrlExpiresAt: expires,
+            },
+            {
+              nodeId: 'mock-node-2',
+              contentId: 'mock-content-2',
+              status: 'published',
+              title: 'Repositorio de práctica',
+              type: 'GITHUB_REPO',
+              accessUrl: '/mock/materials/mock-content-2',
+              accessUrlExpiresAt: expires,
+            },
+            {
+              nodeId: 'mock-node-3',
+              contentId: 'mock-content-3',
+              status: 'draft',
+              title: 'Apunte de repaso',
+              type: 'LINK',
+            },
+          ],
+        },
+        {
+          sectionId: 'mock-unit-2',
+          name: 'Unidad 2',
+          materials: [
+            { nodeId: 'mock-node-4', contentId: 'mock-content-4', status: 'not-available' },
+            { nodeId: 'mock-node-5', contentId: 'mock-content-5', status: 'locked' },
+          ],
+        },
+      ],
+    } satisfies CourseMaterials);
   }
 
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {

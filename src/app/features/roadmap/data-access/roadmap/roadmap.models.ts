@@ -140,6 +140,14 @@ export interface MaterialChoices {
 }
 
 /**
+ * Sync of the units with Courses, as the editor shows it (HU-37, T-37.2). `error` carries what
+ * to tell the teacher and whether asking again can help: Courses being down can, an archived
+ * course cannot.
+ */
+export type SectionSyncState =
+  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+
+/**
  * `code` of the error a port raises when a content node was saved but its material could not be
  * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
  * stored when this fails.
@@ -294,6 +302,42 @@ export interface LockedNodeDetail {
 
 /** Mirror of `GET /courses/{courseId}/nodes/{nodeId}` (HU-05), discriminated by `status`. */
 export type NodeDetail = UnlockedNodeDetail | LockedNodeDetail;
+
+/**
+ * What the student can do with a theory material (T-46.2). `locked`: the unit is not unlocked yet;
+ * `not-available`: Courses does not return it (unpublished, missing or Courses did not answer).
+ */
+export type MaterialStatus = 'published' | 'draft' | 'not-available' | 'locked';
+
+/**
+ * One theory material of a unit. Only `published` and `draft` carry `title`/`type`, and only
+ * `published` carries `accessUrl`: a `locked` or `not-available` material reveals nothing else.
+ */
+export interface UnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: MaterialStatus;
+  title?: string;
+  /** Opaque type from Courses (today FILE, LINK, GITHUB_REPO, QUIZ): never interpreted as a closed set. */
+  type?: string;
+  /** Temporary URL to open the material (kept for T-46.3). */
+  accessUrl?: string;
+  /** ISO instant when `accessUrl` stops working (kept for T-46.3). */
+  accessUrlExpiresAt?: string;
+}
+
+/** Materials of one unit (section), in the order the backend returns them. */
+export interface UnitMaterials {
+  sectionId: string;
+  name: string;
+  materials: UnitMaterial[];
+}
+
+/** Mirror of `GET /courses/{courseId}/materials` (T-46.1): the theory material grouped by unit. */
+export interface CourseMaterials {
+  courseCohortId: string;
+  units: UnitMaterials[];
+}
 
 // In production the BFF consolidates this from Identity — here it comes from the seed (stub).
 export interface Student {

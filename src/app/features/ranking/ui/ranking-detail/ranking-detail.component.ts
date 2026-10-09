@@ -25,6 +25,7 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
 import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
+import { xpBarMaskTransform } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -94,7 +95,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
             <span class="title-font tabular" style="font-size:0.7rem">{{ row().xpTotal }}</span>
           </div>
           <span class="rk-xpbar" aria-hidden="true">
-            <span class="rk-xpbar__fill" [style.width.%]="xpPct()"></span>
+            <span class="rk-xpbar__mask" [style.transform]="xpMaskTransform()"></span>
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
@@ -243,15 +244,23 @@ function isIdentified(f: DetailRow): f is RankingRow {
       display: block;
       width: 100%;
       height: 6px;
-      background: var(--rk-bg);
+      background: repeating-linear-gradient(90deg, #075063 0 3px, var(--rk-cyan) 3px 6px);
       border: 1px solid var(--rk-bg3);
       overflow: hidden;
     }
-    .rk-xpbar__fill {
+    /* A full-width cover slides right to reveal the track. This keeps the stripes anchored and
+       at their real size while progress remains a transform-only animation. */
+    .rk-xpbar__mask {
       display: block;
+      width: 100%;
       height: 100%;
-      background: repeating-linear-gradient(90deg, #075063 0 3px, var(--rk-cyan) 3px 6px);
-      transition: width 0.3s ease;
+      background: var(--rk-bg);
+      transition: transform 0.3s ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rk-xpbar__mask {
+        transition: none;
+      }
     }
 
     .rk-hud {
@@ -528,10 +537,8 @@ export class RankingDetailComponent {
     );
   });
 
-  protected readonly xpPct = computed(() => {
-    const xp = this.row().xpTotal;
-    return Math.round(((xp % 700) / 700) * 100);
-  });
+  /** Slides the cover right to reveal the XP earned in the current level. */
+  protected readonly xpMaskTransform = computed(() => xpBarMaskTransform(this.row().xpTotal));
 
   protected readonly candidate = computed(() => {
     const f = this.identified();

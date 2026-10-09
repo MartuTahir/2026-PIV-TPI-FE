@@ -20,7 +20,7 @@ describe('ContentCatalogService', () => {
     return TestBed.inject(ContentCatalogService);
   };
 
-  const ITEMS = [{ itemVersionId: 10, orden: 1, puntaje: 100 }];
+  const ITEMS = [{ itemVersionId: 10, order: 1, points: 100 }];
 
   describe('compose (HU71)', () => {
     it('sends the scale the professor chose, with the points already on 100', () => {
