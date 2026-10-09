@@ -126,7 +126,7 @@ const NODE_ICON: Record<NodeType, string> = {
           [disabled]="syncing()"
           (click)="store.syncSections()"
         >
-          {{ syncing() ? 'Sincronizando…' : 'Sincronizar con Cursos' }}
+          {{ syncing() ? 'Sincronizando…' : 'Sincronizar con Materias' }}
         </generic-button>
       </div>
 

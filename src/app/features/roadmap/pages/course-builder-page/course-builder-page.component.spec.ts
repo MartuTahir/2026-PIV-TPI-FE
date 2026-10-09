@@ -573,7 +573,7 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
         of({ ...current, sections: [{ ...current.sections[0], name: 'Renombrada en Cursos' }] }),
       );
 
-      click(fixture, 'Sincronizar con Cursos');
+      click(fixture, 'Sincronizar con Materias');
 
       expect(text(fixture)).toContain('1. Renombrada en Cursos');
       expect(fixture.componentInstance.counts().sections).toBe(1);
@@ -587,11 +587,11 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
         pending.asObservable(),
       );
 
-      click(fixture, 'Sincronizar con Cursos');
+      click(fixture, 'Sincronizar con Materias');
 
       const waiting = button(fixture, 'Sincronizando…');
       expect(waiting?.querySelector('button')?.disabled).toBe(true);
-      expect(button(fixture, 'Sincronizar con Cursos')).toBeUndefined();
+      expect(button(fixture, 'Sincronizar con Materias')).toBeUndefined();
     });
 
     it('shows the error with Courses down, keeps the units and syncs on the retry', async () => {
@@ -600,10 +600,10 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const before = fixture.componentInstance.counts().sections;
       failSyncWith(503);
 
-      click(fixture, 'Sincronizar con Cursos');
+      click(fixture, 'Sincronizar con Materias');
 
       expect(text(fixture)).toContain('No se sincronizaron las unidades');
-      expect(text(fixture)).toContain('Cursos no responde');
+      expect(text(fixture)).toContain('Materias no responde');
       expect(fixture.componentInstance.counts().sections).toBe(before);
 
       vi.mocked(port.syncSections).mockRestore();
@@ -617,16 +617,16 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const fixture = await create(COURSE_SEED_ID);
       failSyncWith(409);
 
-      click(fixture, 'Sincronizar con Cursos');
+      click(fixture, 'Sincronizar con Materias');
 
-      expect(text(fixture)).toContain('El curso está archivado');
+      expect(text(fixture)).toContain('La materia está archivada');
       expect(button(fixture, 'Reintentar')).toBeUndefined();
     });
 
     it('offers the sync on a course without roadmap too', async () => {
       const fixture = await create(NEW_COURSE);
 
-      expect(button(fixture, 'Sincronizar con Cursos')).toBeDefined();
+      expect(button(fixture, 'Sincronizar con Materias')).toBeDefined();
     });
   });
 

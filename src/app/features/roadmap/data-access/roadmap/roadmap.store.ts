@@ -58,32 +58,32 @@ function syncFailure(err: unknown): SectionSyncState {
     case 409:
       return {
         status: 'error',
-        message: 'El curso está archivado: sus unidades ya no se sincronizan con Cursos.',
+        message: 'La materia está archivada: sus unidades ya no se sincronizan con Materias.',
         retryable: false,
       };
     case 404:
       return {
         status: 'error',
         message:
-          'No hay nada para sincronizar: la sincronización con Cursos no está habilitada, o el curso todavía no tiene unidades en Cursos.',
+          'No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.',
         retryable: false,
       };
     case 403:
       return {
         status: 'error',
-        message: 'Solo el profesor a cargo del curso puede sincronizar sus unidades.',
+        message: 'Solo el profesor a cargo de la materia puede sincronizar sus unidades.',
         retryable: false,
       };
     case 503:
       return {
         status: 'error',
-        message: 'Cursos no responde, así que las unidades quedaron como estaban.',
+        message: 'Materias no responde, así que las unidades quedaron como estaban.',
         retryable: true,
       };
     default:
       return {
         status: 'error',
-        message: 'No se pudieron sincronizar las unidades con Cursos.',
+        message: 'No se pudieron sincronizar las unidades con Materias.',
         retryable: true,
       };
   }
@@ -246,7 +246,7 @@ export class RoadmapStore {
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
-        this.feedback.ok('Unidades sincronizadas con Cursos ✓');
+        this.feedback.ok('Unidades sincronizadas con Materias ✓');
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
