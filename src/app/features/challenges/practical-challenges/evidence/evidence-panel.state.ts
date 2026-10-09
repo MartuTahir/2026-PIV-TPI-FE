@@ -21,7 +21,11 @@ export interface EvidencePanelInput {
   /** HTTP status of the read; `undefined` means it is still in flight (no value, no error). */
   readonly summaryStatus: number | undefined;
   readonly hasSessions: boolean;
-  /** CON-600 slug of the failure, when there is one. Branch on this, never on the status. */
+  /**
+   * CON-600 slug of the failure, when there is one. The resolution branches on
+   * this slug first and on the HTTP status as a secondary signal; it never reads
+   * the error text.
+   */
   readonly errorType: string | undefined;
 }
 
@@ -106,7 +110,8 @@ export const evidenceErrorSlug = (error: unknown): string | undefined => {
  * Resolves the panel state from the current inputs, in priority order.
  *
  * Priority: no attempt id → loading → CON-600 error → empty → ready. A read is
- * branched on the CON-600 slug, never on the status or the text.
+ * branched on the CON-600 slug with the HTTP status as a secondary signal; the
+ * error text is never read.
  *
  * The state becomes `ready` as soon as the summary proves the attempt has
  * assessment sessions. It must NOT wait for timeline items: those load only once
