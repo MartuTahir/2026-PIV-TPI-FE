@@ -2,8 +2,8 @@
  * Models and pure helpers for the academic content of a cohort (tpi-course):
  * files, links and external videos, in the cohort itself or in one of its sections.
  *
- * The backend speaks snake_case; the case converter interceptor exposes the
- * fields as camelCase.
+ * The backend speaks snake_case; the global case converter interceptor translates
+ * the fields to and from the camelCase names used here.
  */
 
 /** Kind of content: a file stored in the object storage, or an external address. */
@@ -15,44 +15,44 @@ export type CourseContentStatus = 'PENDING' | 'READY';
 /** Content as returned by GET /course-cohorts/{id}/contents. */
 export interface CourseContent {
   id: string;
-  course_cohort_id: string;
+  courseCohortId: string;
   /** Null when the content belongs to the cohort itself. */
-  course_section_id: string | null;
+  courseSectionId: string | null;
   type: CourseContentType;
   title: string;
   /** Only for LINK and VIDEO_EXTERNAL. */
-  external_url: string | null;
+  externalUrl: string | null;
   /** Only for FILE. */
-  file_name: string | null;
+  fileName: string | null;
   /** Only for FILE. */
-  content_type: string | null;
+  contentType: string | null;
   /** Only for FILE, in bytes. */
   size: number | null;
   status: CourseContentStatus;
-  created_datetime: string;
+  createdDatetime: string;
 }
 
 /** Payload of POST /course-cohorts/{id}/contents. */
 export interface CreateCourseContentRequest {
   type: CourseContentType;
   title: string;
-  course_section_id?: string;
+  courseSectionId?: string;
   /** Required for LINK and VIDEO_EXTERNAL. */
-  external_url?: string;
+  externalUrl?: string;
   /** Required for FILE. */
-  file_name?: string;
+  fileName?: string;
   /** Required for FILE. */
-  content_type?: string;
+  contentType?: string;
   /** Required for FILE, in bytes. */
   size?: number;
 }
 
 /** Where and how the browser uploads the bytes of a file. */
 export interface CourseContentUpload {
-  upload_url: string;
+  uploadUrl: string;
   /** The exact Content-Type the PUT must send: it is part of the signature. */
-  content_type: string;
-  expires_at: string;
+  contentType: string;
+  expiresAt: string;
 }
 
 /** Answer of the publish endpoint; `upload` is only present for a FILE. */
@@ -64,7 +64,7 @@ export interface CourseContentCreated {
 /** Short-lived signed URL to read a file. */
 export interface CourseContentDownload {
   url: string;
-  expires_at: string;
+  expiresAt: string;
 }
 
 /** What the publish form hands over: the file or the address, not both. */
@@ -113,9 +113,9 @@ export const CONTENT_FILE_ACCEPT = FILE_TYPES.flatMap(type =>
 ).join(',');
 
 /** Lower-case extension of a file name, or an empty string when it has none. */
-export function extensionOf(file_name: string): string {
-  const dot = file_name.lastIndexOf('.');
-  return dot < 0 || dot === file_name.length - 1 ? '' : file_name.slice(dot + 1).toLowerCase();
+export function extensionOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot < 0 || dot === fileName.length - 1 ? '' : fileName.slice(dot + 1).toLowerCase();
 }
 
 /**
@@ -124,8 +124,8 @@ export function extensionOf(file_name: string): string {
  * Windows report a CSV as `application/vnd.ms-excel`, which the backend rejects,
  * and the same value must be declared, signed and sent in the upload.
  */
-export function mimeTypeFor(file_name: string): string | null {
-  const extension = extensionOf(file_name);
+export function mimeTypeFor(fileName: string): string | null {
+  const extension = extensionOf(fileName);
   return FILE_TYPES.find(type => type.extensions.includes(extension))?.mime ?? null;
 }
 
@@ -201,7 +201,7 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
     case 'LINK':
       return 'link';
     case 'FILE':
-      return item.content_type === 'application/pdf' ? 'pdf' : 'folder';
+      return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
   }
 }
 

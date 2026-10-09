@@ -23,10 +23,10 @@ const FILE_CONTENT_ON_THE_WIRE = {
 
 /**
  * Pins the content wire contract with the real caseConverterInterceptor: the
- * models and the service use the snake_case names of tpi-course as they are, so
- * the interceptor must leave every request and every answer untouched.
+ * models and the service speak camelCase, and the interceptor translates every
+ * request to the snake_case names of tpi-course and every answer back.
  */
-describe('course content wire contract (snake_case)', () => {
+describe('course content wire contract (interceptor conversion)', () => {
   let controller: HttpTestingController;
   let service: CourseContentService;
   let fetchedWith: RequestInit | undefined;
@@ -54,7 +54,7 @@ describe('course content wire contract (snake_case)', () => {
     controller.verify();
   });
 
-  it('sends a link with the snake_case names and reads the answer as it comes', async () => {
+  it('sends a link in snake_case and reads the answer as camelCase', async () => {
     const result = firstValueFrom(
       service.publish('c1', { type: 'LINK', title: 'Guía', url: 'https://example.com/guia' }),
     );
@@ -78,9 +78,9 @@ describe('course content wire contract (snake_case)', () => {
     });
 
     const content = await result;
-    expect(content.external_url).toBe('https://example.com/guia');
-    expect(content.course_cohort_id).toBe('c1');
-    expect('externalUrl' in content).toBe(false);
+    expect(content.externalUrl).toBe('https://example.com/guia');
+    expect(content.courseCohortId).toBe('c1');
+    expect('external_url' in content).toBe(false);
   });
 
   it('sends an external video in a section with course_section_id', async () => {
@@ -103,10 +103,10 @@ describe('course content wire contract (snake_case)', () => {
       content: { ...FILE_CONTENT_ON_THE_WIRE, type: 'VIDEO_EXTERNAL', course_section_id: 's1' },
     });
 
-    expect((await result).course_section_id).toBe('s1');
+    expect((await result).courseSectionId).toBe('s1');
   });
 
-  it('publishes a file: snake_case request, snake_case upload data and snake_case confirmation', async () => {
+  it('publishes a file: snake_case request, camelCase upload data and camelCase confirmation', async () => {
     const file = new File(['hola'], 'informe.pdf');
     const result = firstValueFrom(service.publish('c1', { type: 'FILE', title: 'Informe', file }));
 
@@ -137,12 +137,12 @@ describe('course content wire contract (snake_case)', () => {
     confirm.flush(FILE_CONTENT_ON_THE_WIRE);
 
     const confirmed = await result;
-    expect(confirmed.file_name).toBe('informe.pdf');
-    expect(confirmed.created_datetime).toBe('2026-01-01T00:00:00Z');
-    expect('fileName' in confirmed).toBe(false);
+    expect(confirmed.fileName).toBe('informe.pdf');
+    expect(confirmed.createdDatetime).toBe('2026-01-01T00:00:00Z');
+    expect('file_name' in confirmed).toBe(false);
   });
 
-  it('reads the download URL with the snake_case names of the contract', async () => {
+  it('reads the download URL as camelCase', async () => {
     const result = firstValueFrom(service.getDownloadUrl('k1', true));
 
     const request = controller.expectOne(
@@ -153,8 +153,8 @@ describe('course content wire contract (snake_case)', () => {
 
     const link = await result;
     expect(link.url).toBe('https://s3.example.com/read');
-    expect(link.expires_at).toBe('2026-01-01T00:30:00Z');
-    expect('expiresAt' in link).toBe(false);
+    expect(link.expiresAt).toBe('2026-01-01T00:30:00Z');
+    expect('expires_at' in link).toBe(false);
   });
 
   it('deletes content by id', async () => {

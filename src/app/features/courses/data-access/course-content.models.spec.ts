@@ -21,16 +21,16 @@ function fileOfSize(name: string, size: number): File {
 function content(overrides: Partial<CourseContent>): CourseContent {
   return {
     id: 'k1',
-    course_cohort_id: 'c1',
-    course_section_id: null,
+    courseCohortId: 'c1',
+    courseSectionId: null,
     type: 'FILE',
     title: 'Material',
-    external_url: null,
-    file_name: 'a.pdf',
-    content_type: 'application/pdf',
+    externalUrl: null,
+    fileName: 'a.pdf',
+    contentType: 'application/pdf',
     size: 10,
     status: 'READY',
-    created_datetime: '2026-01-01T00:00:00Z',
+    createdDatetime: '2026-01-01T00:00:00Z',
     ...overrides,
   };
 }
@@ -150,8 +150,8 @@ describe('course-content.models', () => {
     it('picks an icon by type, with a PDF icon for PDF files', () => {
       expect(contentIconName(content({ type: 'VIDEO_EXTERNAL' }))).toBe('video');
       expect(contentIconName(content({ type: 'LINK' }))).toBe('link');
-      expect(contentIconName(content({ content_type: 'application/pdf' }))).toBe('pdf');
-      expect(contentIconName(content({ content_type: 'text/csv' }))).toBe('folder');
+      expect(contentIconName(content({ contentType: 'application/pdf' }))).toBe('pdf');
+      expect(contentIconName(content({ contentType: 'text/csv' }))).toBe('folder');
     });
 
     it('formats sizes in bytes, kilobytes and megabytes', () => {

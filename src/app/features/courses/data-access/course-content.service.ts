@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CourseContent,
@@ -13,13 +12,6 @@ import {
   CreateCourseContentRequest,
   mimeTypeFor,
 } from './course-content.models';
-
-/**
- * tpi-course speaks snake_case and so does this layer: the models keep the names of
- * the contract (`file_name`, `external_url`...), so nothing here must be translated by
- * the case converter interceptor.
- */
-const SNAKE_CASE_WIRE = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
 
 /**
  * Data-access service for the academic content of a cohort (tpi-course).
@@ -32,10 +24,11 @@ const SNAKE_CASE_WIRE = { context: new HttpContext().set(SKIP_CASE_CONVERSION, t
  * - GET    /course/course-contents/{courseContentId}/download-url
  * - DELETE /course/course-contents/{courseContentId}
  *
- * Bodies, answers and query parameters use the snake_case names of the contract, as
- * is. A file never goes through the backend: it is uploaded
- * straight to the object storage with a signed URL, in three steps (ask for the
- * URL, PUT the bytes, confirm).
+ * The models are camelCase; the global case converter interceptor translates them
+ * to and from the snake_case names of the contract. Query parameters are not
+ * translated, so they are written in snake_case here. A file never goes through
+ * the backend: it is uploaded straight to the object storage with a signed URL,
+ * in three steps (ask for the URL, PUT the bytes, confirm).
  */
 @Injectable({ providedIn: 'root' })
 export class CourseContentService {
@@ -68,10 +61,7 @@ export class CourseContentService {
       } else if (includeSections()) {
         query = '?include_sections=true';
       }
-      return {
-        url: `/course/course-cohorts/${cohortId}/contents${query}`,
-        context: SNAKE_CASE_WIRE.context,
-      };
+      return `/course/course-cohorts/${cohortId}/contents${query}`;
     });
   }
 
@@ -89,10 +79,7 @@ export class CourseContentService {
       if (!sectionId) {
         return undefined;
       }
-      return {
-        url: `/course/course-sections/${sectionId}/contents`,
-        context: SNAKE_CASE_WIRE.context,
-      };
+      return `/course/course-sections/${sectionId}/contents`;
     });
   }
 
@@ -110,7 +97,6 @@ export class CourseContentService {
     return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
       `/course/course-cohorts/${courseCohortId}/contents`,
       payload,
-      SNAKE_CASE_WIRE,
     );
   }
 
@@ -151,7 +137,6 @@ export class CourseContentService {
     return this.httpService.post<CourseContent, null>(
       `/course/course-contents/${courseContentId}/confirm`,
       null,
-      SNAKE_CASE_WIRE,
     );
   }
 
@@ -175,8 +160,8 @@ export class CourseContentService {
     return this.create(courseCohortId, {
       type: draft.type,
       title: draft.title,
-      external_url: draft.url,
-      ...(courseSectionId ? { course_section_id: courseSectionId } : {}),
+      externalUrl: draft.url,
+      ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
     }).pipe(map(created => created.content));
   }
 
@@ -190,7 +175,6 @@ export class CourseContentService {
     const disposition = inline ? 'inline' : 'attachment';
     return this.httpService.get<CourseContentDownload>(
       `/course/course-contents/${courseContentId}/download-url?disposition=${disposition}`,
-      SNAKE_CASE_WIRE,
     );
   }
 
@@ -201,10 +185,7 @@ export class CourseContentService {
    * @param courseContentId Identifier of the content.
    */
   deleteContent(courseContentId: string): Observable<void> {
-    return this.httpService.delete<void>(
-      `/course/course-contents/${courseContentId}`,
-      SNAKE_CASE_WIRE,
-    );
+    return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
   }
 
   private publishFile(
@@ -220,17 +201,17 @@ export class CourseContentService {
     return this.create(courseCohortId, {
       type: 'FILE',
       title: draft.title,
-      file_name: file.name,
-      content_type: contentType,
+      fileName: file.name,
+      contentType: contentType,
       size: file.size,
-      ...(courseSectionId ? { course_section_id: courseSectionId } : {}),
+      ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
     }).pipe(
       switchMap(created => {
         const upload = created.upload;
         if (!upload) {
           return throwError(() => new Error('The backend did not return an upload URL.'));
         }
-        return this.uploadBytes(upload.upload_url, file, upload.content_type).pipe(
+        return this.uploadBytes(upload.uploadUrl, file, upload.contentType).pipe(
           catchError((error: unknown) => this.discardAndFail(created.content.id, error)),
           switchMap(() => this.confirm(created.content.id)),
         );
