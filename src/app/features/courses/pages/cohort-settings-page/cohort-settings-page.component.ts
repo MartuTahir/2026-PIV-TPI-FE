@@ -54,7 +54,7 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     return ACTIVATION_ERROR_MESSAGES[backendMessage];
   }
   if (error.status === 403) {
-    return 'No tenés permisos para activar esta cohorte. La operación está reservada al Gestor.';
+    return 'No tenés permisos para activar esta cohorte. La operación está reservada al Gestor y a los profesores con permiso de edición.';
   }
   if (error.status === 409) {
     return 'La cohorte todavía no cumple todos los requisitos para activarse.';
@@ -183,8 +183,10 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
             Activar cohorte
           </generic-button>
 
-          @if (!isManager()) {
-            <span class="action-hint">Solo el Gestor puede realizar esta acción.</span>
+          @if (!canActivate()) {
+            <span class="action-hint">
+              Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.
+            </span>
           } @else if (!isDraft()) {
             <span class="action-hint">La cohorte ya no está en estado Borrador.</span>
           }
@@ -450,11 +452,10 @@ export class CohortSettingsPageComponent {
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
-  readonly isManager = computed(
-    () => this.facade.membership()?.role === 'GESTOR' || this.cohort()?.professorRole === 'GESTOR',
-  );
+  /** The Gestor and professors with write access on the cohort can activate it. */
+  readonly canActivate = computed(() => this.facade.canWrite());
   readonly activationDisabled = computed(
-    () => !this.isDraft() || !this.isManager() || this.isActivating(),
+    () => !this.isDraft() || !this.canActivate() || this.isActivating(),
   );
 
   /** Why the form cannot be edited, or an empty string when it can. */

@@ -300,7 +300,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.errorMessage()).toContain('estudiante activo');
   });
 
-  it('disables activation for users who are not managers', () => {
+  it('enables activation for a professor with write access', () => {
     facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'PROFESSOR' });
     facade.setMembership({
       courseCohortId: cohort.id,
@@ -310,8 +310,16 @@ describe('CohortSettingsPageComponent', () => {
     });
     fixture.detectChanges();
 
+    expect(component.activationDisabled()).toBe(false);
+  });
+
+  it('disables activation for a read-only professor', () => {
+    facade.setCohort({ ...cohort, status: 'DRAFT', professorRole: 'PROFESSOR_READ_ONLY' });
+    withMembership(false);
+    fixture.detectChanges();
+
     expect(component.activationDisabled()).toBe(true);
-    expect(text()).toContain('Solo el Gestor');
+    expect(text()).toContain('Solo el Gestor o un profesor con permiso de edición');
   });
 
   it('tells in the activation card whether the cohort will use AI', () => {
