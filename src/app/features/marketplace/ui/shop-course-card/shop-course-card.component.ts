@@ -175,7 +175,7 @@ import { ShopReach } from '../../data-access/shop-reach';
 
     /* Sober keeps the UI font; the arcade look uses the pixel display font, as the mock does. */
     :host-context(:root:not([data-appearance='sober'])) .wallet-line {
-      font-family: var(--font-display);
+      font-family: var(--font-retro);
       font-weight: 400;
       font-size: var(--fs-h3-px);
     }

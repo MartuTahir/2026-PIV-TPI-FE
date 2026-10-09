@@ -41,6 +41,7 @@ import {
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  fromBackendBiome,
   toBackendSectionBody,
 } from './roadmap-mapper';
 
@@ -147,7 +148,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       switchMap(roadmap =>
         this.http.post<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/sections`,
-          toBackendSectionBody(dto.name, roadmap.sections.length + 1),
+          toBackendSectionBody(dto.name, roadmap.sections.length + 1, dto.biome),
         ),
       ),
       // POST /sections returns the created section itself, not the whole roadmap.
@@ -159,7 +160,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           xpThreshold: dto.xpThreshold,
           order: created.sortOrder,
           activities: created.nodes.map(backendNodeToActivity),
-          biome: dto.biome,
+          // What the backend stored, not what was asked: it is what every student will see
+          biome: fromBackendBiome(created.biome),
         };
       }),
       this.fail('addSection'),
@@ -181,7 +183,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         }
         return this.http.put<ApiResponse<BackendSectionResponse>>(
           `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
-          toBackendSectionBody(dto.name, current.order),
+          // Full replacement: without a biome in the edit, keep the one it has
+          toBackendSectionBody(dto.name, current.order, dto.biome ?? current.biome),
         );
       }),
       // PUT /sections/{id} returns the updated section itself, not the whole roadmap.
@@ -193,7 +196,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           xpThreshold: dto.xpThreshold,
           order: saved.sortOrder,
           activities: saved.nodes.map(backendNodeToActivity),
-          biome: dto.biome,
+          biome: fromBackendBiome(saved.biome),
         };
       }),
       this.fail('updateSection'),
@@ -226,7 +229,8 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         return this.http
           .put<ApiResponse<BackendSectionResponse>>(
             `${ROADMAP_API_PREFIX}/sections/${sectionId}`,
-            toBackendSectionBody(current.name, neighbor.order),
+            // A move is a PUT too (full replacement): send the biome so it is not lost
+            toBackendSectionBody(current.name, neighbor.order, current.biome),
           )
           .pipe(map((): void => undefined));
       }),

@@ -12,9 +12,9 @@ export const MAX_SUMMARY_COURSE_IDS = 50;
  * Batched catalog summary of the cohorts shown by the marketplace cohort
  * picker: one request per page of cards instead of one per card.
  *
- * It does not set `SKIP_CASE_CONVERSION`: the response keys are single words
- * or camelCase today and come back unchanged from the converter, and they
- * keep working if tpi-market switches its wire format to snake_case.
+ * It does not set `SKIP_CASE_CONVERSION`: tpi-market answers in snake_case
+ * (`course_id`, `active_offers`, ...) and the global case-converter interceptor
+ * turns the keys into camelCase.
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogSummaryService {

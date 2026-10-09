@@ -7,9 +7,11 @@ import {
   backendNodeTypeToFront,
   frontIconKeyToBackend,
   frontNodeTypeToBackend,
+  fromBackendBiome,
   toBackendNodeBody,
   toBackendNodePatchBody,
   toBackendRulesBody,
+  toBackendBiome,
   toBackendSectionBody,
   toNodeBlockReason,
 } from './roadmap-mapper';
@@ -166,8 +168,31 @@ describe('roadmap-mapper', () => {
     expect(roadmap.connections).toEqual([]);
   });
 
+  it('round-trips every biome the editor produces, and none = meadow (null)', () => {
+    for (const biome of ['Forest', 'Desert', 'Snow', 'Nether', 'Space'] as const) {
+      expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
+    }
+    expect(toBackendBiome('Nether')).toBe('LAVA');
+    expect(toBackendBiome('Forest')).toBe('MEADOW');
+    // Mock-only biome with no map of its own: drawn and saved as meadow
+    expect(toBackendBiome('Sandstone')).toBe('MEADOW');
+    expect(toBackendBiome(undefined)).toBeNull();
+    expect(fromBackendBiome(null)).toBeUndefined();
+    expect(fromBackendBiome(undefined)).toBeUndefined();
+  });
+
   it('builds backend section and node bodies with known fields only', () => {
-    expect(toBackendSectionBody('Unit', 2)).toEqual({ name: 'Unit', sortOrder: 2 });
+    // The biome always goes (null when none is chosen): the PUT is a full replacement
+    expect(toBackendSectionBody('Unit', 2, undefined)).toEqual({
+      name: 'Unit',
+      sortOrder: 2,
+      biome: null,
+    });
+    expect(toBackendSectionBody('Moon', 3, 'Space')).toEqual({
+      name: 'Moon',
+      sortOrder: 3,
+      biome: 'SPACE',
+    });
     expect(
       toBackendNodeBody(
         { name: 'Lab', type: 'practical-challenge', isMandatory: true, allowedRetries: 2 },

@@ -37,6 +37,7 @@ export interface MarketplaceOffer {
   readonly icon?: string | null;
   readonly badgeLabel?: string | null;
   readonly configuration?: MarketplaceOfferConfiguration | null;
+  readonly publicationExpiresAt?: string | null;
   readonly updatedAt?: string | null;
 }
 

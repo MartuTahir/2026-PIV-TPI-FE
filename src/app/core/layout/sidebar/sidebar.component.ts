@@ -1,9 +1,14 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import { TPipe } from '../../i18n';
-import { RoleNavigation } from '../navigation/navigation';
+import {
+  injectCurrentUrl,
+  isNavItemActive,
+  NavItem,
+  RoleNavigation,
+} from '../navigation/navigation';
 
 /**
  * Full-height icon rail of the shell (desktop): brand, the role's main destinations and,
@@ -13,7 +18,7 @@ import { RoleNavigation } from '../navigation/navigation';
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, RouterLinkActive, TPipe],
+  imports: [NgTemplateOutlet, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
@@ -48,9 +53,7 @@ import { RoleNavigation } from '../navigation/navigation';
       <a
         class="tpi-rail-item"
         [routerLink]="item.path"
-        routerLinkActive
-        ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+        [attr.aria-current]="isActive(item) ? 'page' : null"
         [attr.data-tooltip]="item.labelKey | t"
         [attr.aria-label]="item.labelKey | t"
       >
@@ -64,6 +67,12 @@ import { RoleNavigation } from '../navigation/navigation';
 })
 export class SidebarComponent {
   readonly navigation = input.required<RoleNavigation>();
+
+  private readonly url = injectCurrentUrl();
+
+  protected isActive(item: NavItem): boolean {
+    return isNavItemActive(item, this.url());
+  }
 
   /** The brand links to the role's first destination (its home). */
   protected readonly homePath = computed(() => this.navigation().primary[0]?.path ?? '/dashboard');
