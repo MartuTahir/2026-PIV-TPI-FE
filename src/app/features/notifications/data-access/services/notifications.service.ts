@@ -221,9 +221,7 @@ export class NotificationsService {
     const incoming = event.notification;
     if (event.type === 'NOTIFICATION_RECEIVED') {
       const alreadyExists = this.notificationsState().some(item => item.id === incoming.id);
-      this.notificationsState.update(items =>
-        alreadyExists ? items : [incoming, ...items],
-      );
+      this.notificationsState.update(items => (alreadyExists ? items : [incoming, ...items]));
       if (!alreadyExists) {
         this.handleReceivedNotification(incoming);
       }
