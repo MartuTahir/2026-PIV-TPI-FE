@@ -5,12 +5,14 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
 
 describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { replaceState: ReturnType<typeof vi.fn> };
+  let loadTerms: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -20,6 +22,7 @@ describe('StaffInvitationComponent', () => {
 
   function create(fragment = 'token=private-token'): void {
     location = { replaceState: vi.fn() };
+    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     api = {
       peek: vi.fn(() =>
         of({
@@ -37,6 +40,7 @@ describe('StaffInvitationComponent', () => {
       imports: [StaffInvitationComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
@@ -44,7 +48,7 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { terms: () => of({ version: '2026-1', text: 'Terms' }) },
+          useValue: { terms: loadTerms },
         },
         { provide: StaffInvitationService, useValue: api },
       ],
@@ -60,9 +64,12 @@ describe('StaffInvitationComponent', () => {
     expect(location.replaceState).toHaveBeenCalledWith('/staff-invitation');
     expect(api.peek).toHaveBeenCalledWith('private-token');
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
+      loadTerms.mock.invocationCallOrder[0],
+    );
+    expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
       api.peek.mock.invocationCallOrder[0],
     );
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('gestor');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestor');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
   });
 
@@ -146,6 +153,7 @@ describe('StaffInvitationComponent', () => {
 
   it('uses the same invalid-link message when peek fails', () => {
     location = { replaceState: vi.fn() };
+    loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
     api = {
       peek: vi.fn(() => throwError(() => new Error('invalid'))),
       register: vi.fn(),
@@ -156,6 +164,7 @@ describe('StaffInvitationComponent', () => {
       imports: [StaffInvitationComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: Location, useValue: location },
         {
           provide: ActivatedRoute,
@@ -163,13 +172,19 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { terms: () => of({ version: '2026-1', text: 'Terms' }) },
+          useValue: { terms: loadTerms },
         },
         { provide: StaffInvitationService, useValue: api },
       ],
     });
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+  });
+
+  it('handles malformed fragment encoding without sending a request', () => {
+    create('token=%E0%A4%A');
+    expect(api.peek).not.toHaveBeenCalled();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
   });
 

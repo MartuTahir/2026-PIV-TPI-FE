@@ -101,7 +101,6 @@ export const AUTH_ROUTES: Routes = [
   },
   {
     path: 'staff-invitation',
-    title: 'Invitación de acceso',
     loadComponent: () =>
       import('./pages/staff-invitation-page/staff-invitation.component').then(
         m => m.StaffInvitationComponent,

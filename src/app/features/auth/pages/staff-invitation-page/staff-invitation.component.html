@@ -1,32 +1,37 @@
-<app-auth-shell title="Activá tu acceso" subtitle="Completá tus datos para continuar">
+<app-auth-shell
+  [title]="'auth.staffInvitation.title' | t"
+  [subtitle]="'auth.staffInvitation.subtitle' | t"
+>
   @if (state() === 'loading') {
-    <p role="status" aria-live="polite">Validando invitación…</p>
+    <p role="status" aria-live="polite">{{ 'auth.staffInvitation.loading' | t }}</p>
   } @else if (state() === 'register') {
     <section aria-labelledby="invitation-title">
-      <h1 id="invitation-title">Invitación para {{ roleName() }}</h1>
+      <h2 id="invitation-title">
+        {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
+      </h2>
       @if (invitation(); as invite) {
-        <p>El enlace vence el {{ invite.expiresAt | date: 'medium' }}.</p>
+        <p>{{ 'auth.staffInvitation.expires' | t: { date: expiryText(invite.expiresAt) } }}</p>
         @if (invite.email) {
-          <p>Correo invitado: {{ invite.email }}</p>
+          <p>{{ 'auth.staffInvitation.email' | t }} {{ invite.email }}</p>
         }
       }
       <form [formGroup]="form" (ngSubmit)="submitRegistration()" novalidate>
         <generic-input
-          label="Nombres"
+          [label]="'auth.staffInvitation.firstNames' | t"
           [value]="form.controls.firstNames.value"
           (valueChange)="form.controls.firstNames.setValue($event)"
           (focusout)="form.controls.firstNames.markAsTouched()"
           [error]="fieldError('firstNames')"
         />
         <generic-input
-          label="Apellidos"
+          [label]="'auth.staffInvitation.lastNames' | t"
           [value]="form.controls.lastNames.value"
           (valueChange)="form.controls.lastNames.setValue($event)"
           (focusout)="form.controls.lastNames.markAsTouched()"
           [error]="fieldError('lastNames')"
         />
         <generic-input
-          label="Contraseña"
+          [label]="'auth.staffInvitation.password' | t"
           type="password"
           [value]="form.controls.password.value"
           (valueChange)="form.controls.password.setValue($event)"
@@ -34,47 +39,48 @@
           [error]="fieldError('password')"
         />
         <generic-checkbox
-          label="Acepto los términos y condiciones vigentes."
+          [label]="'auth.staffInvitation.acceptTerms' | t"
           [checked]="acceptedTerms.value"
           (checkedChange)="acceptedTerms.setValue($event)"
           [error]="
-            acceptedTerms.invalid && acceptedTerms.touched ? 'Tenés que aceptar los términos.' : ''
+            acceptedTerms.invalid && acceptedTerms.touched
+              ? ('auth.staffInvitation.errors.acceptTerms' | t)
+              : ''
           "
         />
         @if (message()) {
           <p role="alert">{{ message() }}</p>
         }
         <generic-button type="submit" variant="primary" [disabled]="busy()">
-          Continuar
+          {{ 'auth.staffInvitation.continue' | t }}
         </generic-button>
       </form>
       <p>
-        ¿Ya tenés una cuenta?
-        <a routerLink="/login">Iniciá sesión normalmente</a>
-        .
+        {{ 'auth.staffInvitation.existingAccount' | t }}
+        <a routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
       </p>
     </section>
   } @else if (state() === 'otp') {
     <section aria-labelledby="otp-title">
-      <h1 id="otp-title">Verificá tu correo</h1>
-      <p>Ingresá el código que enviamos a tu correo institucional.</p>
+      <h2 id="otp-title">{{ 'auth.staffInvitation.otp.title' | t }}</h2>
+      <p>{{ 'auth.staffInvitation.otp.description' | t }}</p>
       <form [formGroup]="otpForm" (ngSubmit)="verifyOtp()">
         <generic-input
-          label="Código de verificación"
+          [label]="'auth.staffInvitation.otp.code' | t"
           [value]="otpForm.controls.code.value"
           (valueChange)="otpForm.controls.code.setValue($event)"
           (focusout)="otpForm.controls.code.markAsTouched()"
           [error]="
             otpForm.controls.code.invalid && otpForm.controls.code.touched
-              ? 'Ingresá el código recibido.'
+              ? ('auth.staffInvitation.otp.codeError' | t)
               : ''
           "
         />
         <generic-button type="submit" variant="primary" [disabled]="busy()">
-          Verificar
+          {{ 'auth.staffInvitation.otp.verify' | t }}
         </generic-button>
         <generic-button type="button" variant="secondary" [disabled]="busy()" (click)="resendOtp()">
-          Reenviar código
+          {{ 'auth.staffInvitation.otp.resend' | t }}
         </generic-button>
       </form>
       @if (message()) {
@@ -83,15 +89,15 @@
     </section>
   } @else if (state() === 'login') {
     <section aria-labelledby="login-title">
-      <h1 id="login-title">Tu correo está verificado</h1>
-      <p>Iniciá sesión con tu cuenta y completá la verificación habitual para acceder.</p>
-      <a routerLink="/login">Ir a iniciar sesión</a>
+      <h2 id="login-title">{{ 'auth.staffInvitation.login.title' | t }}</h2>
+      <p>{{ 'auth.staffInvitation.login.description' | t }}</p>
+      <a routerLink="/login">{{ 'auth.staffInvitation.login.action' | t }}</a>
     </section>
   } @else {
     <section aria-labelledby="invalid-title">
-      <h1 id="invalid-title">No se pudo validar la invitación</h1>
-      <p role="alert">El enlace de invitación no es válido o venció.</p>
-      <a routerLink="/login">Iniciá sesión</a>
+      <h2 id="invalid-title">{{ 'auth.staffInvitation.errors.title' | t }}</h2>
+      <p role="alert">{{ message() }}</p>
+      <a routerLink="/login">{{ 'auth.staffInvitation.signIn' | t }}</a>
     </section>
   }
 </app-auth-shell>
