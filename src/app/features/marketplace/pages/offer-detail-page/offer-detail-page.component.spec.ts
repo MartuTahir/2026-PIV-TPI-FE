@@ -157,6 +157,13 @@ describe('OfferDetailPageComponent', () => {
     expect(service.offerIdFn?.()).toBe('9');
   });
 
+  it('uses the trade item route parameter when offerId is absent', () => {
+    fixture.componentRef.setInput('offerId', undefined);
+    fixture.componentRef.setInput('tradeItemId', 'offer-123');
+
+    expect(service.offerIdFn?.()).toBe('offer-123');
+  });
+
   it('shows the spinner while the offer is loading', () => {
     service.isLoading.set(true);
     render();
