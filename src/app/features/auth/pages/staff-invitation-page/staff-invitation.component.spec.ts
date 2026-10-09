@@ -1,0 +1,90 @@
+import { Location } from '@angular/common';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { StaffInvitationService } from '../../data-access/staff-invitation.service';
+import { StaffInvitationComponent } from './staff-invitation.component';
+
+describe('StaffInvitationComponent', () => {
+  let fixture: ComponentFixture<StaffInvitationComponent>;
+  let location: { replaceState: ReturnType<typeof vi.fn> };
+  let api: {
+    peek: ReturnType<typeof vi.fn>;
+    register: ReturnType<typeof vi.fn>;
+    verifyOtp: ReturnType<typeof vi.fn>;
+    resendOtp: ReturnType<typeof vi.fn>;
+  };
+
+  function create(fragment = 'token=private-token'): void {
+    location = { replaceState: vi.fn() };
+    api = {
+      peek: vi.fn(() =>
+        of({
+          role: 'GESTOR',
+          nextStep: 'register',
+          expiresAt: '2026-10-16T00:00:00Z',
+          email: 'staff@example.edu',
+        }),
+      ),
+      register: vi.fn(() => of({ nextStep: 'verify_email' })),
+      verifyOtp: vi.fn(() => of({ nextStep: 'login' })),
+      resendOtp: vi.fn(() => of({ accepted: true })),
+    };
+    TestBed.configureTestingModule({
+      imports: [StaffInvitationComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Location, useValue: location },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { fragment, queryParamMap: convertToParamMap({}) } },
+        },
+        {
+          provide: AuthService,
+          useValue: { terms: () => of({ version: '2026-1', text: 'Terms' }) },
+        },
+        { provide: StaffInvitationService, useValue: api },
+      ],
+    });
+    fixture = TestBed.createComponent(StaffInvitationComponent);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => fixture?.destroy());
+
+  it('removes the fragment before peeking and displays invitation metadata', () => {
+    create();
+    expect(location.replaceState).toHaveBeenCalledWith('/staff-invitation');
+    expect(api.peek).toHaveBeenCalledWith('private-token');
+    expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
+      api.peek.mock.invocationCallOrder[0],
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('gestor');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('staff@example.edu');
+  });
+
+  it('submits the accepted identity fields without requesting an email', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    expect(api.register).toHaveBeenCalledWith({
+      token: 'private-token',
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      termsVersion: '2026-1',
+    });
+  });
+});

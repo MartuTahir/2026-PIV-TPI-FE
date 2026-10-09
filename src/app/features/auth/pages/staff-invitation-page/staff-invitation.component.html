@@ -1,0 +1,82 @@
+<app-auth-shell title="Activá tu acceso" subtitle="Completá tus datos para continuar">
+  @if (state() === 'loading') {
+    <p role="status" aria-live="polite">Validando invitación…</p>
+  } @else if (state() === 'register') {
+    <section aria-labelledby="invitation-title">
+      <h1 id="invitation-title">Invitación para {{ roleName() }}</h1>
+      @if (invitation(); as invite) {
+        <p>El enlace vence el {{ invite.expiresAt | date: 'medium' }}.</p>
+        @if (invite.email) {
+          <p>Correo invitado: {{ invite.email }}</p>
+        }
+      }
+      <form [formGroup]="form" (ngSubmit)="submitRegistration()" novalidate>
+        <generic-input
+          label="Nombres"
+          [value]="form.controls.firstNames.value"
+          (valueChange)="form.controls.firstNames.setValue($event)"
+        />
+        <generic-input
+          label="Apellidos"
+          [value]="form.controls.lastNames.value"
+          (valueChange)="form.controls.lastNames.setValue($event)"
+        />
+        <generic-input
+          label="Contraseña"
+          type="password"
+          [value]="form.controls.password.value"
+          (valueChange)="form.controls.password.setValue($event)"
+        />
+        <generic-checkbox
+          label="Acepto los términos y condiciones vigentes."
+          [checked]="acceptedTerms.value"
+          (checkedChange)="acceptedTerms.setValue($event)"
+        />
+        @if (message()) {
+          <p role="alert">{{ message() }}</p>
+        }
+        <generic-button type="submit" variant="primary" [disabled]="busy()">
+          Continuar
+        </generic-button>
+      </form>
+      <p>
+        ¿Ya tenés una cuenta?
+        <a routerLink="/login">Iniciá sesión normalmente</a>
+        .
+      </p>
+    </section>
+  } @else if (state() === 'otp') {
+    <section aria-labelledby="otp-title">
+      <h1 id="otp-title">Verificá tu correo</h1>
+      <p>Ingresá el código que enviamos a tu correo institucional.</p>
+      <form [formGroup]="otpForm" (ngSubmit)="verifyOtp()">
+        <generic-input
+          label="Código de verificación"
+          [value]="otpForm.controls.code.value"
+          (valueChange)="otpForm.controls.code.setValue($event)"
+        />
+        <generic-button type="submit" variant="primary" [disabled]="busy()">
+          Verificar
+        </generic-button>
+        <generic-button type="button" variant="secondary" [disabled]="busy()" (click)="resendOtp()">
+          Reenviar código
+        </generic-button>
+      </form>
+      @if (message()) {
+        <p role="status" aria-live="polite">{{ message() }}</p>
+      }
+    </section>
+  } @else if (state() === 'login') {
+    <section aria-labelledby="login-title">
+      <h1 id="login-title">Tu correo está verificado</h1>
+      <p>Iniciá sesión con tu cuenta y completá la verificación habitual para acceder.</p>
+      <a routerLink="/login">Ir a iniciar sesión</a>
+    </section>
+  } @else {
+    <section aria-labelledby="invalid-title">
+      <h1 id="invalid-title">No se pudo validar la invitación</h1>
+      <p role="alert">El enlace de invitación no es válido o venció.</p>
+      <a routerLink="/login">Iniciá sesión</a>
+    </section>
+  }
+</app-auth-shell>
