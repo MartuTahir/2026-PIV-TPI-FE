@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { AssetCacheService } from './asset-cache.service';
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider, type FogFrontier } from './character-controller';
+import { NpcController, type NpcReaction } from './npc-controller';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
@@ -12,9 +13,15 @@ import {
   type AttachmentMarker,
   type Avatar,
   type Biome,
+  ADVENTURER_NPC_MODEL,
+  LIBRARY_ID,
   type ModulePlaced,
+  type NpcSpot,
   type WorldLayout,
 } from '../domain/world-gen/world-gen';
+import { AvatarModularService } from './avatar-modular.service';
+import { sanitizeConfigModular } from './avatar-config';
+import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -114,6 +121,128 @@ const SNOW_LIFT: Record<string, number> = {
 };
 const isSnowProp = (m: string): boolean =>
   m.includes('/snowman') || m.includes('/pine_snow') || m.includes('/tree_snow');
+// Space kit (Quaternius) is 4-8x the hexagon pack: scales measured from each .glb's bounding box so
+// mountains match mountain_A's footprint (~1.9u), small rocks ~0.45u and buildings fit a tile.
+const SPACE = `${G}/decoration/space`;
+const SPACE_SCALE: Record<string, number> = {
+  [`${SPACE}/rock_large_1.glb`]: 0.245,
+  [`${SPACE}/rock_large_2.glb`]: 0.2, // tall spire: capped by height, not footprint
+  [`${SPACE}/rock_large_3.glb`]: 0.22,
+  [`${SPACE}/rock_1.glb`]: 0.164,
+  [`${SPACE}/rock_2.glb`]: 0.145,
+  [`${SPACE}/rock_3.glb`]: 0.136,
+  [`${SPACE}/rock_4.glb`]: 0.21,
+  [`${SPACE}/tree_light_1.glb`]: 0.48,
+  [`${SPACE}/solar_panel_ground_1.glb`]: 0.36,
+  [`${SPACE}/solar_panel_structure_1.glb`]: 0.3,
+  [`${SPACE}/geodesic_dome_1.glb`]: 0.176,
+  [`${SPACE}/house_cylinder_1.glb`]: 0.214,
+  [`${SPACE}/rover_1.glb`]: 0.174,
+  [`${SPACE}/round_rover_1.glb`]: 0.155,
+  [`${SPACE}/pickup_crate_1.glb`]: 0.45,
+  // Radar tower (world-gen BIOME_BUILDINGS): 4u wide module → a tower's footprint (~1.15u); its
+  // stilts and roof radar are children, scaled along
+  [`${SPACE}/house_single_1.glb`]: 0.29,
+};
+// Rocks sink a little on purpose (half-buried looks natural); the crate sits centered on its origin.
+const SPACE_LIFT: Record<string, number> = {
+  [`${SPACE}/pickup_crate_1.glb`]: 0.429,
+};
+const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// Planets floating around the board (ambience only: no collision, not part of the seed).
+const SPACE_PLANETS = [
+  { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
+  { model: `${SPACE}/planet_2.glb`, angle: 2.7, y: 7.5, scale: 0.8, spin: -0.12 },
+  { model: `${SPACE}/planet_8.glb`, angle: 4.6, y: 6, scale: 1.2, spin: 0.05 },
+];
+const STAR_COUNT = 450;
+/** Space sky dome: radius (inside the camera's far plane) and color left when effects are off. */
+const SPACE_SKY_RADIUS = 150;
+const SPACE_SKY_COLOR = 0x020108;
+/** Earth hanging in the moon sky: direction (low over the horizon), distance and size. */
+const EARTH_DIRECTION = new THREE.Vector3(-0.62, 0.3, -0.72).normalize();
+const EARTH_DISTANCE = 120;
+const EARTH_RADIUS = 13;
+/** Value noise shared by the sky and the Earth shaders (3D hash + 4-octave fbm in 0..1). */
+const SKY_NOISE_GLSL = `
+  float skyHash(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+  float skyNoise(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mix(skyHash(i), skyHash(i + vec3(1, 0, 0)), f.x),
+          mix(skyHash(i + vec3(0, 1, 0)), skyHash(i + vec3(1, 1, 0)), f.x), f.y),
+      mix(mix(skyHash(i + vec3(0, 0, 1)), skyHash(i + vec3(1, 0, 1)), f.x),
+          mix(skyHash(i + vec3(0, 1, 1)), skyHash(i + vec3(1, 1, 1)), f.x), f.y),
+      f.z);
+  }
+  float skyFbm(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int k = 0; k < 4; k++) {
+      v += a * skyNoise(p);
+      p *= 2.03;
+      a *= 0.5;
+    }
+    return v / 0.9375;
+  }`;
+/** `0xRRGGBB` as a GLSL `vec3` body ("r, g, b" in 0..1). */
+const hexToGlsl = (hex: number): string =>
+  [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255].map(c => (c / 255).toFixed(4)).join(', ');
+/** The student asked the OS/browser for less motion (`prefers-reduced-motion: reduce`). */
+const prefersReducedMotion = (): boolean => {
+  try {
+    return (
+      typeof window !== 'undefined' &&
+      !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+  } catch {
+    return false;
+  }
+};
+/** Moon dust puffs: how many at most, and how long each one lasts (seconds). */
+const MOON_DUST_MAX = 24;
+const MOON_DUST_LIFE = 0.9;
+/** How long the arrow over a character asked for stays up (seconds). */
+const NPC_HIGHLIGHT_SECONDS = 8;
+// Moon characters, all brought to ~1.45u (a bit taller than the student): the alien is ~3.8u
+// tall in the kit, the astronauts ~3.2u and the mechs ~3.5u
+const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
+  alien: 0.38,
+  astronaut: 0.45,
+  mech: 0.41,
+};
+/** The librarian: always the same mage, built like the student's avatar (same KayKit pieces). */
+const LIBRARIAN_LOOK = sanitizeConfigModular({
+  characterClass: 'Mage',
+  headStyle: 'Mage',
+  topStyle: 'Mage',
+  pantsStyle: 'Mage',
+  shoesStyle: 'Mage',
+  hairColor: '#d4d4d8',
+  beardStyle: 'long',
+  beardColor: '#d4d4d8',
+  showCape: false,
+  backItem: 'none',
+  headItem: 'none',
+  pet: 'none',
+  rightHandItem: 'none',
+  leftHandItem: 'none',
+});
+const LIBRARIAN_BOOK =
+  '/assets/roadmap/world-3d/Assets/CharacterV2/Assets/gltf/spellbook_open.gltf';
+/** Animations of the student's avatar rig, shared by the librarian. */
+const ADVENTURER_CLIPS = [
+  '/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb',
+  '/assets/roadmap/world/characters/Rig_Medium_General.glb',
+];
+/** Distance at which "press E to talk" shows up. */
+const NPC_TALK_RADIUS = 2.6;
 
 const BIOME_STYLE: Record<
   Biome,
@@ -123,6 +252,7 @@ const BIOME_STYLE: Record<
   desert: { sky: 0xf2d8a0, hemiGround: 0xc2a06b, sand: 0xd3ac72, road: 0x8a5a2b, water: 0x6b4423 },
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
+  space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
 };
 
 const SNOW_COUNT = 500;
@@ -137,6 +267,8 @@ export interface WorldCallbacks {
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
   onHitFogBarrier: () => void;
+  /** The student entered/left the talking range of a character (space only); null = none. */
+  onNearNpc?: (npc: NpcSpot | null) => void;
   isOpenGroup: (group: string) => boolean;
   unlockedCount: () => number;
   towerIds: () => string[];
@@ -146,6 +278,7 @@ export interface WorldCallbacks {
 export class World3dService {
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
+  private avatarModular = inject(AvatarModularService);
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -182,6 +315,13 @@ export class World3dService {
   private embers: THREE.Points | null = null;
   private emberVel: Float32Array | null = null;
   private magmaMats: THREE.MeshStandardMaterial[] = [];
+  /** Space void shader (see `starryVoid`): time, and 1/0 for the effects toggle. */
+  private voidUniforms = { uVoidTime: { value: 0 }, uVoidOn: { value: 1 } };
+  /** Space: moon dust puffs at the student's feet while walking (pooled sprites). */
+  private dust: { s: THREE.Sprite; age: number; vx: number; vz: number }[] = [];
+  private dustTimer = 0;
+  private dustTex: THREE.Texture | null = null;
+  private lastCharXZ: { x: number; z: number } | null = null;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
   private volcanoes: VolcanoState[] = [];
@@ -201,6 +341,25 @@ export class World3dService {
   private rippleMat: THREE.Material | null = null;
   private nextFishJump = 0;
   private waterCoastData: WaterCoastSpot[] = [];
+  /** Talking characters; `top` is the height of their head (for the highlight arrow). */
+  private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
+  /** Character within talking range (outside a conversation), and the one being talked to. */
+  private nearNpc: { ctl: NpcController; spot: NpcSpot } | null = null;
+  /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
+  private npcArrow: { mesh: THREE.Mesh; npc: NpcController; top: number; until: number } | null =
+    null;
+  private talkingNpc: NpcController | null = null;
+  private stars: THREE.Points | null = null;
+  /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
+  private spaceSky: THREE.Group | null = null;
+  private earth: THREE.Mesh | null = null;
+  private skyUniforms = { uSkyTime: { value: 0 }, uSkyOn: { value: 1 } };
+  /**
+   * The student prefers reduced motion (read when the world is built): the moon scenery (stars,
+   * planets, void, sky, Earth, guide arrow) stays still and there is no dust.
+   */
+  private reducedMotion = false;
+  private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
   private clickCleanups: (() => void)[] = [];
@@ -299,6 +458,61 @@ export class World3dService {
       mat.needsUpdate = true;
       mesh.material = mat;
       this.magmaMats.push(mat);
+    });
+  }
+
+  /**
+   * Space void: near-black with a faint violet-blue nebula and twinkling stars, drawn by the shader from the
+   * world position, so neighbouring tiles join into one sky. Every tile shares `voidUniforms`
+   * (time from the loop; off with the effects, which leaves the plain dark color).
+   */
+  private starryVoid(g: THREE.Group): void {
+    g.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mat.map = null;
+      mat.color.setHex(0x040309); // near-black: the void is deep space, not neon
+      mat.roughness = 1; // matte: the tile's glossy finish turned the black into a lit grey
+      mat.onBeforeCompile = (shader): void => {
+        shader.uniforms['uVoidTime'] = this.voidUniforms.uVoidTime;
+        shader.uniforms['uVoidOn'] = this.voidUniforms.uVoidOn;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vVoidPos;')
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvVoidPos = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vVoidPos;
+            uniform float uVoidTime;
+            uniform float uVoidOn;
+            float voidHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            vec3 voidSky(vec2 p) {
+              float n = 0.5 + 0.5 * sin(p.x * 0.35 + uVoidTime * 0.25) * sin(p.y * 0.3 - uVoidTime * 0.18);
+              vec3 nebula = mix(vec3(0.035, 0.015, 0.06), vec3(0.01, 0.02, 0.055), n);
+              vec2 cell = floor(p * 3.0);
+              vec2 f = fract(p * 3.0) - 0.5;
+              float h = voidHash(cell);
+              float star = 0.0;
+              if (h > 0.82) {
+                vec2 off = vec2(voidHash(cell + 1.7), voidHash(cell + 4.3)) - 0.5;
+                float twinkle = 0.55 + 0.45 * sin(uVoidTime * (1.5 + h * 3.0) + h * 40.0);
+                star = (1.0 - smoothstep(0.0, 0.09, length(f - off * 0.6))) * twinkle;
+              }
+              return nebula + vec3(star);
+            }`,
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            '#include <emissivemap_fragment>\ntotalEmissiveRadiance += voidSky(vVoidPos.xz) * uVoidOn;',
+          );
+      };
+      mat.needsUpdate = true;
+      mesh.material = mat;
     });
   }
 
@@ -491,6 +705,27 @@ export class World3dService {
         rib.rotation.y = Math.PI / 2;
         g.add(rib);
       }
+    } else if (model === 'proc:crater') {
+      // moon crater: darker sunken floor, lighter raised rim; flat enough to walk over
+      const flat = (r: number, color: number, y: number): THREE.Mesh => {
+        const disc = new THREE.Mesh(
+          new THREE.CircleGeometry(r, 20),
+          new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }),
+        );
+        disc.rotation.x = -Math.PI / 2;
+        disc.position.y = y;
+        disc.receiveShadow = true;
+        return disc;
+      };
+      g.add(flat(0.5, 0x8d8f99, 0.012), flat(0.34, 0x6c6e79, 0.016));
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.5, 0.07, 6, 24),
+        new THREE.MeshStandardMaterial({ color: 0xc4c5cd, roughness: 1, flatShading: true }),
+      );
+      rim.rotation.x = -Math.PI / 2;
+      rim.scale.z = 0.55; // low, wide lip
+      rim.position.y = 0.02;
+      g.add(rim);
     }
     return g;
   }
@@ -561,6 +796,12 @@ export class World3dService {
     this.effectsOn = on;
     if (this.snow) this.snow.visible = on;
     if (this.embers) this.embers.visible = on;
+    if (this.stars) this.stars.visible = on;
+    for (const p of this.planets) p.g.visible = on;
+    this.voidUniforms.uVoidOn.value = on ? 1 : 0;
+    this.skyUniforms.uSkyOn.value = on ? 1 : 0;
+    if (this.earth) this.earth.visible = on;
+    if (!on) for (const d of this.dust) d.s.visible = false;
     if (this.eruptionSparks) this.eruptionSparks.visible = on;
     for (const tw of this.tumbleweeds) tw.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
@@ -580,10 +821,20 @@ export class World3dService {
     }
   }
 
-  /** Applies the biome atmosphere without overriding the background (the store image is kept). */
+  /**
+   * Applies the biome atmosphere without overriding the background (the store image is kept),
+   * except in space: the board floats in its own sky (`startSpaceSky`), with no table under it.
+   */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
     if (!style || this.biome === 'meadow') return;
+    if (this.biome === 'space') {
+      if (this.environmentGroup) this.environmentGroup.visible = false;
+      this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      return;
+    }
     if (this.biome === 'desert' || this.biome === 'snow' || this.biome === 'lava') {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
@@ -604,6 +855,7 @@ export class World3dService {
     this.isDestroyed = false;
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
+    this.reducedMotion = prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
     this.volcanoSmoke = [];
@@ -653,14 +905,15 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      if (this.currentTheme === 'tabletop') this.scene.background = tex;
+      // In space the sky is the background: the store image arrives later and must not cover it
+      if (this.currentTheme === 'tabletop' && this.biome !== 'space') this.scene.background = tex;
     });
 
     texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade') this.scene.background = tex;
+      if (this.currentTheme === 'arcade' && this.biome !== 'space') this.scene.background = tex;
     });
 
     // Measure the tile's real dimensions
@@ -729,7 +982,8 @@ export class World3dService {
 
     const snow = this.biome === 'snow';
     const lava = this.biome === 'lava';
-    const tinted = this.biome === 'desert' || snow || lava;
+    const space = this.biome === 'space';
+    const tinted = this.biome === 'desert' || snow || lava || space;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -747,6 +1001,7 @@ export class World3dService {
       const m = await this.assets.load(TILE_WATER);
       m.position.set(x, -0.15, z);
       if (lava) this.magma(m);
+      else if (this.biome === 'space') this.starryVoid(m);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -775,6 +1030,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
+      if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
       if (snow) this.snowcap(m);
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
@@ -853,15 +1109,23 @@ export class World3dService {
     }
 
     for (const m of layout.modules) {
+      // Space: a theoretical challenge is its keeper character, standing on this tile instead
+      if (this.isNpcChallenge(m)) continue;
       const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
       const g = await this.assets.load(m.model);
-      g.position.set(x, 0, z);
+      // Kit pieces that snap onto the building (moon radar tower): children in the kit's own
+      // units, so the building's normalization scales them along
+      for (const part of m.parts ?? []) g.add(await this.assets.load(part));
+      if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
+      g.position.x = x;
+      g.position.z = z;
       g.rotation.y = m.rotY;
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
         this.colliders.push({ x, z, r: this.sx * 0.42 });
-        if (!m.moduleId.startsWith('__market')) this.groupAdd(m.moduleId, g);
+        // Market and Biblioteca live in the start stretch: never fogged
+        if (!m.moduleId.startsWith('__')) this.groupAdd(m.moduleId, g);
       }
       if (m.iconKey) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
@@ -873,11 +1137,12 @@ export class World3dService {
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
       }
-      if (m.moduleId.startsWith('__market')) {
+      if (m.moduleId.startsWith('__market') || m.moduleId === LIBRARY_ID) {
         const topY = new THREE.Box3().setFromObject(g).max.y;
         const my = topY + 0.35;
+        const sign = m.moduleId === LIBRARY_ID ? '📚' : '🏪';
         const spr = new THREE.Sprite(
-          new THREE.SpriteMaterial({ map: this.emojiTexture('🏪'), depthTest: false }),
+          new THREE.SpriteMaterial({ map: this.emojiTexture(sign), depthTest: false }),
         );
         spr.scale.set(0.6, 0.6, 1);
         spr.position.set(x, my, z);
@@ -889,6 +1154,18 @@ export class World3dService {
 
     for (const x of layout.attachments) {
       const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
+      // Space: characters hand the annexes, so their spot only gets scenery (no chest, no emoji)
+      if (layout.annexesByNpc) {
+        const prop = await this.assets.load(x.model);
+        if (isSpaceProp(x.model)) this.normalizeSpaceProp(prop, x.model);
+        prop.position.x += px;
+        prop.position.z += pz;
+        prop.rotation.y = x.rotY;
+        shadowed(prop);
+        this.scene.add(prop);
+        this.groupAdd(x.moduleId, prop);
+        continue;
+      }
       const g = await this.assets.load(x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
@@ -928,6 +1205,8 @@ export class World3dService {
       } else if (isSnowProp(d.model)) {
         g.scale.multiplyScalar(SNOW_SCALE[d.model] ?? 1);
         g.position.y += (SNOW_LIFT[d.model] ?? 0) * g.scale.x;
+      } else if (isSpaceProp(d.model)) {
+        this.normalizeSpaceProp(g, d.model);
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {
@@ -940,6 +1219,29 @@ export class World3dService {
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
     for (const _c of layout.clouds) {
       // noop to keep the view of the table and the store clear
+    }
+
+    // Talking characters: the librarian (every biome) and, on the moon, a keeper per challenge,
+    // patrolling next to its stretch and fogged with it
+    for (const spot of layout.npcs) {
+      const { kind, tint, size } = spot.character;
+      const [model, clips] =
+        kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian()
+          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+      if (kind !== 'adventurer') model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
+      if (tint !== undefined) this.tintNpc(model, tint);
+      shadowed(model);
+      const [ax, az] = this.ax(spot.q, spot.r);
+      const [bx, bz] = this.ax(spot.patrolTo.q, spot.patrolTo.r);
+      const ctl = new NpcController(model, clips, [
+        new THREE.Vector3(ax, 0, az),
+        new THREE.Vector3(bx, 0, bz),
+      ]);
+      const top = new THREE.Box3().setFromObject(model).max.y;
+      this.npcs.push({ ctl, spot, top });
+      this.groupAdd(this.groupKey(spot.moduleId), model);
+      this.scene.add(model);
     }
 
     // Tumbleweeds with wind (desert only, ambience: no collision, no seed)
@@ -968,6 +1270,18 @@ export class World3dService {
       const smokeTex = this.fogTexture();
       this.initVolcanoSystem(volcanoTops, smokeTex);
       this.startEmbers((layout.boundR ?? 14) * this.sx);
+    }
+
+    // Space: twinkling starfield + planets slowly spinning around the board
+    if (space) {
+      // Centered on the island itself: boundR is measured from the spawn, not from the island center
+      const pts = layout.tiles.map(t => this.ax(t.q, t.r));
+      const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+      const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+      const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+      this.startStarfield(cx, cz, radius);
+      this.startSpaceSky();
+      await this.addPlanets(cx, cz, radius);
     }
 
     // Meadow fauna: little fish jumping in the water and a flock of birds
@@ -1151,15 +1465,142 @@ export class World3dService {
     const chest = this.layout?.attachments.find(x => x.attachmentId === attachmentId);
     const char = this.charController?.char;
     if (!chest || !char || !this.callbacks?.isOpenGroup(chest.moduleId)) return false;
-    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
     this.charController?.clearTarget();
+    // Space: no chests; the student goes to the character holding the annex, which waves
+    if (this.layout?.annexesByNpc) {
+      const holder = this.holderOf(chest.moduleId);
+      if (!holder) return false;
+      const n = holder.ctl.root.position;
+      char.position.set(n.x + 0.9, 0, n.z + 0.9);
+      this.highlightNpc(holder.spot.moduleId);
+      return true;
+    }
+    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
     // A small offset: the chest collider pushes the character out to its edge.
     char.position.set(px + 0.05, 0, pz);
     return true;
   }
 
+  /** Space: theoretical challenges are characters, not towers. */
+  private isNpcChallenge(m: ModulePlaced): boolean {
+    return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
+  }
+
+  /** Character who hands the annexes of a stretch: its keeper, or the librarian if it has none. */
+  private holderOf(moduleId: string): (typeof this.npcs)[number] | undefined {
+    return (
+      this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === moduleId) ??
+      this.npcs.find(n => n.spot.role === 'librarian')
+    );
+  }
+
+  /**
+   * Points a character out from afar: an arrow bobs over its head for a few seconds and it waves.
+   * `moduleId` is the challenge it guards (or `LIBRARY_ID`); false if there is no such character.
+   */
+  highlightNpc(moduleId: string): boolean {
+    const npc = this.npcs.find(n => n.spot.moduleId === moduleId);
+    if (!npc) return false;
+    npc.ctl.react('wave');
+    if (!this.npcArrow) {
+      const mesh = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.36, 4),
+        new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false }),
+      );
+      mesh.rotation.x = Math.PI; // tip down, at the character's head
+      mesh.renderOrder = 999;
+      this.scene.add(mesh);
+      this.npcArrow = { mesh, npc: npc.ctl, top: npc.top, until: 0 };
+    }
+    this.npcArrow.npc = npc.ctl;
+    this.npcArrow.top = npc.top;
+    this.npcArrow.until = this.clock.elapsedTime + NPC_HIGHLIGHT_SECONDS;
+    this.npcArrow.mesh.visible = true;
+    return true;
+  }
+
   startReading(): void {
     this.camController?.startReading();
+  }
+
+  /**
+   * Starts a conversation with the character in range: both face each other, the camera frames the
+   * pair and the student cannot move until `finishDialogue`. Null if there is no one to talk to;
+   * otherwise the character's spot (who it is and which challenge it guards). `moduleId` picks a
+   * given character instead, e.g. to come back to it after reading the annex it handed.
+   */
+  startDialogue(moduleId?: string): NpcSpot | null {
+    const char = this.charController?.char;
+    const npc =
+      moduleId === undefined
+        ? this.nearNpc
+        : (this.npcs.find(n => n.spot.moduleId === moduleId) ?? null);
+    if (!npc || !char || !this.camController) return null;
+    // Found the character it was told to talk to: the arrow is done
+    if (this.npcArrow?.npc === npc.ctl) this.npcArrow.until = 0;
+    const n = npc.ctl.root.position;
+    this.charController?.clearTarget();
+    char.rotation.y = Math.atan2(n.x - char.position.x, n.z - char.position.z);
+    this.charController?.setViewFirst(false);
+    npc.ctl.startTalk();
+    this.camController.startDialogue(char, n);
+    this.talkingNpc = npc.ctl;
+    this.nearNpc = null;
+    return npc.spot;
+  }
+
+  finishDialogue(): void {
+    this.talkingNpc?.endTalk();
+    this.talkingNpc = null;
+    this.camController?.finishDialogue();
+    this.charController?.setViewFirst(this.camController?.view === 'first');
+  }
+
+  /** The character being talked to reacts (nodding / shaking its head / waving). */
+  npcReact(reaction: NpcReaction): void {
+    this.talkingNpc?.react(reaction);
+  }
+
+  /**
+   * The librarian, assembled like the student's avatar (same modular service and rig clips) with a
+   * fixed mage look and an open book in the left hand. Sized like the student, a bit taller.
+   */
+  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+    const [build, book, ...clipSets] = await Promise.all([
+      this.avatarModular.buildAvatar(LIBRARIAN_LOOK),
+      this.assets.load(LIBRARIAN_BOOK).catch(() => null),
+      ...ADVENTURER_CLIPS.map(url => this.assets.loadClips(url).catch(() => [])),
+    ]);
+    const g = build.group;
+    const h =
+      build.baseHeight > 0
+        ? build.baseHeight
+        : new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+    let hand: THREE.Object3D | null = null;
+    g.traverse(o => {
+      const n = o.name.toLowerCase();
+      if (!hand && n.includes('handslot') && n.endsWith('l')) hand = o;
+    });
+    if (book && hand) (hand as THREE.Object3D).add(book);
+    return [g, clipSets.flat()];
+  }
+
+  /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */
+  private tintNpc(model: THREE.Object3D, tint: number): void {
+    const color = new THREE.Color(tint);
+    model.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const tinted = (m: THREE.Material): THREE.Material => {
+        const c = m.clone();
+        (c as THREE.MeshStandardMaterial).color?.multiply(color);
+        return c;
+      };
+      mesh.material = Array.isArray(mesh.material)
+        ? mesh.material.map(tinted)
+        : tinted(mesh.material);
+    });
   }
   finishReading(): void {
     this.camController?.finishReading();
@@ -1347,6 +1788,22 @@ export class World3dService {
         if (this.meadowFish.length || this.meadowBirds.length) {
           this.updateMeadowWildlife(t, dt);
         }
+        // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
+        // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
+        // the whole scenery is shown but stays still, and there is no dust.
+        if (this.biome === 'space' && !this.reducedMotion) {
+          if (this.stars) {
+            this.stars.rotation.y += dt * 0.01;
+            (this.stars.material as THREE.PointsMaterial).opacity = 0.75 + Math.sin(t * 1.7) * 0.15;
+          }
+          for (const p of this.planets) {
+            p.g.rotation.y += dt * p.spin;
+            p.g.position.y = p.baseY + Math.sin(t * 0.4 + p.phase) * 0.3;
+          }
+          this.voidUniforms.uVoidTime.value = t;
+          this.skyUniforms.uSkyTime.value = t;
+          this.updateMoonDust(char.position, dt);
+        }
         if (this.embers && this.emberVel) {
           const attr = this.embers.geometry.getAttribute('position') as THREE.BufferAttribute;
           const arr = attr.array as Float32Array;
@@ -1444,7 +1901,7 @@ export class World3dService {
       let bestAttachment: AttachmentMarker | null = null;
       let bd = 1.7 * this.sx * 0.6;
       for (const x of layout.attachments) {
-        if (!this.callbacks?.isOpenGroup(x.moduleId)) continue;
+        if (layout.annexesByNpc || !this.callbacks?.isOpenGroup(x.moduleId)) continue;
         const [px, pz] = this.ax(x.q, x.r, x.ox, x.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < bd) {
@@ -1463,6 +1920,7 @@ export class World3dService {
       let td = 2.2;
       for (const m of layout.modules) {
         if (m.moduleId.startsWith('__') || !this.callbacks?.isOpenGroup(m.moduleId)) continue;
+        if (this.isNpcChallenge(m)) continue;
         const [px, pz] = this.ax(m.q, m.r, m.ox, m.oz);
         const d = Math.hypot(char.position.x - px, char.position.z - pz);
         if (d < td) {
@@ -1492,6 +1950,37 @@ export class World3dService {
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
+      }
+
+      // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
+      // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
+      if (this.npcs.length) {
+        let closest: { ctl: NpcController; spot: NpcSpot } | null = null;
+        let cd = NPC_TALK_RADIUS;
+        for (const npc of this.npcs) {
+          npc.ctl.update(dt, char.position);
+          if (!npc.ctl.root.visible || this.camController.mode !== 'follow') continue;
+          const n = npc.ctl.root.position;
+          const d = Math.hypot(char.position.x - n.x, char.position.z - n.z);
+          if (d < cd) {
+            cd = d;
+            closest = npc;
+          }
+        }
+        if (closest !== this.nearNpc && !this.talkingNpc) {
+          this.nearNpc = closest;
+          this.ngZone.run(() => this.callbacks?.onNearNpc?.(closest?.spot ?? null));
+        }
+      }
+      // Arrow over the character the student was told to talk to: follows it and bobs
+      if (this.npcArrow) {
+        const { mesh, npc, top, until } = this.npcArrow;
+        mesh.visible = t < until && npc.root.visible;
+        const p = npc.root.position;
+        // Reduced motion: the arrow still points at the character, without bobbing or spinning
+        const bob = this.reducedMotion ? 0 : Math.sin(t * 4) * 0.12;
+        mesh.position.set(p.x, top + 0.45 + bob, p.z);
+        mesh.rotation.y = this.reducedMotion ? 0 : t * 2;
       }
 
       // Final castle
@@ -1652,6 +2141,271 @@ export class World3dService {
     mat.dispose();
     this.embers = null;
     this.emberVel = null;
+  }
+
+  /**
+   * Moon dust: while the student walks, small gray puffs rise from their feet, drift, grow and
+   * fade (low gravity: they float up slowly). Sprites are pooled and reused.
+   */
+  private updateMoonDust(pos: THREE.Vector3, dt: number): void {
+    const last = this.lastCharXZ;
+    const speed = last && dt > 0 ? Math.hypot(pos.x - last.x, pos.z - last.z) / dt : 0;
+    this.lastCharXZ = { x: pos.x, z: pos.z };
+    this.dustTimer -= dt;
+    if (speed > 0.6 && this.dustTimer <= 0) {
+      this.dustTimer = 0.07;
+      let puff = this.dust.find(d => !d.s.visible);
+      if (!puff && this.dust.length < MOON_DUST_MAX) {
+        const s = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.dustTexture(),
+            color: 0xf4f4f8,
+            transparent: true,
+            depthWrite: false,
+          }),
+        );
+        this.scene.add(s);
+        puff = { s, age: 0, vx: 0, vz: 0 };
+        this.dust.push(puff);
+      }
+      if (puff) {
+        const a = Math.random() * Math.PI * 2;
+        puff.s.position.set(pos.x + Math.cos(a) * 0.12, 0.05, pos.z + Math.sin(a) * 0.12);
+        puff.vx = Math.cos(a) * 0.25;
+        puff.vz = Math.sin(a) * 0.25;
+        puff.age = 0;
+        puff.s.visible = true;
+      }
+    }
+    for (const d of this.dust) {
+      if (!d.s.visible) continue;
+      d.age += dt;
+      const k = d.age / MOON_DUST_LIFE;
+      if (k >= 1) {
+        d.s.visible = false;
+        continue;
+      }
+      d.s.position.x += d.vx * dt;
+      d.s.position.z += d.vz * dt;
+      d.s.position.y += 0.22 * dt;
+      d.s.scale.setScalar(0.18 + k * 0.4);
+      d.s.material.opacity = 0.85 * (1 - k);
+    }
+  }
+
+  /** Soft round puff for the moon dust (canvas radial gradient, made once). */
+  private dustTexture(): THREE.Texture {
+    if (this.dustTex) return this.dustTex;
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+    this.dustTex = new THREE.CanvasTexture(c);
+    return this.dustTex;
+  }
+
+  /** Brings a space kit model to the hexagon pack's scale (on top of the layout's own `s`). */
+  private normalizeSpaceProp(g: THREE.Group, model: string): void {
+    g.scale.multiplyScalar(SPACE_SCALE[model] ?? 0.2);
+    g.position.y += (SPACE_LIFT[model] ?? 0) * g.scale.x;
+    // The kit's rocks are Mars-brown: moon rock is gray (big ring rocks a shade darker)
+    if (model.includes('/rock_large_')) this.sand(g, 0x7c7f8a, true);
+    else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
+  }
+
+  /** Starfield (space only): points over the island; the loop twinkles and turns it on its center. */
+  private startStarfield(cx: number, cz: number, islandR: number): void {
+    this.stopStarfield();
+    const pos = new Float32Array(STAR_COUNT * 3);
+    const col = new Float32Array(STAR_COUNT * 3);
+    const radius = islandR * 1.3;
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = radius * Math.sqrt(Math.random());
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = 1.5 + Math.random() * 8;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+      // White with a few blue/yellow stars
+      const tint = Math.random();
+      col[i * 3] = tint < 0.15 ? 0.7 : 1;
+      col[i * 3 + 1] = tint > 0.9 ? 0.9 : 1;
+      col[i * 3 + 2] = tint > 0.9 ? 0.6 : 1;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.snowTexture(),
+      size: 0.22,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      sizeAttenuation: true,
+      fog: false,
+    });
+    this.stars = new THREE.Points(geo, mat);
+    this.stars.position.set(cx, 0, cz);
+    this.stars.frustumCulled = false;
+    this.scene.add(this.stars);
+  }
+
+  private stopStarfield(): void {
+    if (!this.stars) return;
+    this.scene.remove(this.stars);
+    this.stars.geometry.dispose();
+    const mat = this.stars.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.stars = null;
+  }
+
+  /**
+   * Moon sky (space only): a dome with stars, a faint nebula and a Milky Way band, plus the Earth
+   * low over the horizon. Both are drawn by shader (no assets) and centered on the camera in the
+   * vertex shader, so they never get closer and nothing has to follow the camera. With effects
+   * off the dome is the plain background color and the Earth hides.
+   */
+  private startSpaceSky(): void {
+    this.stopSpaceSky();
+    this.skyUniforms.uSkyTime.value = 0;
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(SPACE_SKY_RADIUS, 48, 24),
+      new THREE.ShaderMaterial({
+        uniforms: this.skyUniforms,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + position, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vDir;
+          uniform float uSkyTime;
+          uniform float uSkyOn;
+          float starLayer(vec3 d, float density, float threshold, float size) {
+            vec3 p = d * density;
+            vec3 cell = floor(p);
+            float h = skyHash(cell);
+            if (h < threshold) return 0.0;
+            vec3 star = cell + 0.5 + (vec3(skyHash(cell + 1.3), skyHash(cell + 2.9), skyHash(cell + 5.1)) - 0.5) * 0.6;
+            float twinkle = 0.7 + 0.3 * sin(uSkyTime * (1.0 + h * 2.5) + h * 60.0);
+            return (1.0 - smoothstep(0.0, size, length(p - star))) * twinkle;
+          }
+          void main() {
+            vec3 base = vec3(${hexToGlsl(SPACE_SKY_COLOR)});
+            vec3 d = normalize(vDir);
+            // Milky Way: a soft band around a tilted great circle, with more stars inside it
+            float tilt = dot(d, normalize(vec3(0.35, 1.0, 0.25)));
+            float band = exp(-tilt * tilt * 22.0);
+            float cloud = skyFbm(d * 3.0);
+            vec3 nebula = mix(vec3(0.05, 0.02, 0.09), vec3(0.02, 0.05, 0.12), skyFbm(d * 1.7 + 4.0));
+            vec3 col = base + nebula * cloud * 0.9 + vec3(0.16, 0.12, 0.22) * band * (0.35 + 0.65 * cloud);
+            float stars = starLayer(d, 90.0, 0.93, 0.26) + starLayer(d, 45.0, 0.965, 0.18) * 1.3;
+            stars += starLayer(d, 160.0, 0.9, 0.35) * band * 0.8;
+            vec3 tint = mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.92, 0.8), skyHash(floor(d * 90.0)));
+            col += tint * stars;
+            gl_FragColor = vec4(mix(base, col, uSkyOn), 1.0);
+          }`,
+        side: THREE.BackSide,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    sky.renderOrder = -2;
+    sky.frustumCulled = false;
+
+    const earth = new THREE.Mesh(
+      new THREE.SphereGeometry(EARTH_RADIUS, 64, 32),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          ...this.skyUniforms,
+          uCenter: { value: EARTH_DIRECTION.clone().multiplyScalar(EARTH_DISTANCE) },
+        },
+        vertexShader: `
+          uniform vec3 uCenter;
+          uniform float uSkyTime;
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            float a = uSkyTime * 0.015;
+            mat3 spin = mat3(cos(a), 0.0, -sin(a), 0.0, 1.0, 0.0, sin(a), 0.0, cos(a));
+            vSurface = spin * normalize(position);
+            vNormal = normalize(position);
+            vec3 world = cameraPosition + uCenter + position;
+            vView = normalize(cameraPosition - world);
+            gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+          }`,
+        fragmentShader: `${SKY_NOISE_GLSL}
+          varying vec3 vNormal;
+          varying vec3 vSurface;
+          varying vec3 vView;
+          void main() {
+            vec3 n = normalize(vNormal);
+            vec3 s = normalize(vSurface);
+            float land = smoothstep(0.5, 0.56, skyFbm(s * 2.2 + 7.0));
+            float ice = smoothstep(0.78, 0.86, abs(s.y));
+            vec3 ocean = mix(vec3(0.02, 0.1, 0.32), vec3(0.04, 0.22, 0.5), skyFbm(s * 6.0));
+            vec3 ground = mix(vec3(0.16, 0.34, 0.12), vec3(0.45, 0.38, 0.22), skyFbm(s * 5.0 + 3.0));
+            vec3 col = mix(mix(ocean, ground, land), vec3(0.92), ice);
+            float clouds = smoothstep(0.55, 0.7, skyFbm(s * 4.0 + 11.0));
+            col = mix(col, vec3(1.0), clouds * 0.8);
+            // Lit from the side: a crescent-like terminator, as seen from the Moon
+            float light = smoothstep(-0.15, 0.35, dot(n, normalize(vec3(0.9, 0.35, 0.6))));
+            col *= 0.04 + 0.96 * light;
+            float rim = pow(1.0 - max(dot(n, vView), 0.0), 3.0);
+            col += vec3(0.25, 0.5, 1.0) * rim * (0.25 + 0.75 * light);
+            gl_FragColor = vec4(col, 1.0);
+          }`,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+      }),
+    );
+    earth.renderOrder = -1;
+    earth.frustumCulled = false;
+    earth.visible = this.effectsOn;
+
+    this.spaceSky = new THREE.Group();
+    this.spaceSky.add(sky, earth);
+    this.earth = earth;
+    this.scene.add(this.spaceSky);
+  }
+
+  private stopSpaceSky(): void {
+    if (!this.spaceSky) return;
+    this.scene.remove(this.spaceSky);
+    this.spaceSky.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+    });
+    this.spaceSky = null;
+    this.earth = null;
+  }
+
+  /** Planets of the space kit floating around the board (fixed spots, slow spin and bob). */
+  private async addPlanets(cx: number, cz: number, islandR: number): Promise<void> {
+    this.planets = [];
+    for (const [i, p] of SPACE_PLANETS.entries()) {
+      const g = await this.assets.load(p.model);
+      // Just past the island's edge, so they frame the board without covering the road
+      const r = islandR + 5;
+      g.position.set(cx + Math.cos(p.angle) * r, p.y, cz + Math.sin(p.angle) * r);
+      g.scale.setScalar(p.scale);
+      g.visible = this.effectsOn;
+      this.scene.add(g);
+      this.planets.push({ g, baseY: p.y, spin: p.spin, phase: i * 2.1 });
+    }
   }
 
   private sparkTexture(): THREE.Texture {
@@ -2590,6 +3344,15 @@ export class World3dService {
       this.rippleMat = null;
     }
     this.waterCoastData = [];
+    for (const npc of this.npcs) npc.ctl.dispose();
+    this.npcs = [];
+    if (this.npcArrow) {
+      this.npcArrow.mesh.geometry.dispose();
+      (this.npcArrow.mesh.material as THREE.Material).dispose();
+      this.npcArrow = null;
+    }
+    this.nearNpc = null;
+    this.talkingNpc = null;
 
     this.scene.clear();
     this.tabletopBg?.dispose();
@@ -2606,8 +3369,16 @@ export class World3dService {
     this.tumbleweeds = [];
     this.stopSnowfall();
     this.stopEmbers();
+    this.stopStarfield();
+    this.stopSpaceSky();
+    this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];
+    for (const d of this.dust) d.s.material.dispose();
+    this.dust = [];
+    this.dustTex?.dispose();
+    this.dustTex = null;
+    this.lastCharXZ = null;
     this.clickCleanups.forEach(d => d());
     this.clickCleanups = [];
     this.spinners = [];

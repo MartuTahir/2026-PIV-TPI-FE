@@ -34,6 +34,13 @@ export class SectionRestrictionsService {
     });
   }
 
+  /** Retrieves the persisted restrictions for one section as an imperative request. */
+  getRestrictions(sectionId: string): Observable<SectionRestrictionConfiguration> {
+    return this.http.get<SectionRestrictionConfiguration>(
+      `/course/course-sections/${encodeURIComponent(sectionId)}/restrictions`,
+    );
+  }
+
   /** Atomically replaces the selected section's complete restriction set. */
   replaceRestrictions(
     sectionId: string,

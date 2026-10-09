@@ -1,33 +1,29 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { access, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  createContext,
+  runIdFromArgs,
+  verifyCorpus,
+  initializeRun,
+  expectedOutput,
+  assertRunArtifact,
+  noSymlinks,
+} from './corpus-contract.mjs';
+
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '..', '..');
 const assetRoot = path.join(repositoryRoot, 'src', 'assets');
-const evidenceDirectory = path.join(repositoryRoot, 'docs', 'performance', 'evidence', 't-08-3');
-const generatedRoot = path.join(evidenceDirectory, 'generated');
-const analysisJsonPath = path.join(evidenceDirectory, 'corpus-analysis.json');
-const analysisMarkdownPath = path.join(evidenceDirectory, 'classification-proposal.md');
-const loaderPagePath = path.join(evidenceDirectory, 'loader-check.html');
-const manifestPath = path.join(generatedRoot, 'run-manifest.json');
-const gltfTransformConfigPath = path.join(scriptDirectory, 'gltf-transform.config.mjs');
-const correctiveEvidenceDirectory = path.join(
+const loaderPagePath = path.join(
   repositoryRoot,
-  'docs',
-  'performance',
-  'evidence',
-  't-08-3-1',
+  'docs/performance/evidence/t-08-3/loader-check.html',
 );
-const runReportJsonPath = path.join(correctiveEvidenceDirectory, 'run-report.json');
-const runReportMarkdownPath = path.join(correctiveEvidenceDirectory, 'run-report.md');
-const sampleReportPath = path.join(correctiveEvidenceDirectory, 'sample-report.json');
-
-const expectedModelCount = 115;
+const gltfTransformConfigPath = path.join(scriptDirectory, 'gltf-transform.config.mjs');
 const correctiveSampleModels = [
   'src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb',
   'src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb',
@@ -85,7 +81,16 @@ const toolConfiguration = {
   ],
   reportFormatter: `prettier@${reportFormatterVersion}`,
 };
-const configurationSha256 = hashJson({ thresholds, boundsTolerance, toolConfiguration });
+export const configurationSha256 = hashJson({ thresholds, boundsTolerance, toolConfiguration });
+export const scope = await createContext(repositoryRoot, configurationSha256, runIdFromArgs());
+const evidenceDirectory = scope.runRoot;
+const generatedRoot = scope.outputRoot;
+const analysisJsonPath = path.join(evidenceDirectory, 'corpus-analysis.json');
+const analysisMarkdownPath = path.join(evidenceDirectory, 'classification-proposal.md');
+const manifestPath = path.join(evidenceDirectory, 'run-manifest.json');
+const runReportJsonPath = path.join(evidenceDirectory, 'run-report.json');
+const runReportMarkdownPath = path.join(evidenceDirectory, 'run-report.md');
+const sampleReportPath = path.join(evidenceDirectory, 'sample-report.json');
 
 const componentReaders = new Map([
   [5120, { bytes: 1, read: (buffer, offset) => buffer.readInt8(offset) }],
@@ -154,23 +159,12 @@ async function exists(filePath) {
 }
 
 async function writeAtomic(filePath, contents) {
+  await assertRunArtifact(scope, filePath, contents);
   await mkdir(path.dirname(filePath), { recursive: true });
   const temporaryPath = `${filePath}.tmp-${process.pid}`;
+  await noSymlinks(repositoryRoot, temporaryPath);
   await writeFile(temporaryPath, contents, 'utf8');
   await rename(temporaryPath, filePath);
-}
-
-async function discoverGlbs(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const discovered = [];
-  for (const entry of entries) {
-    const absolutePath = path.join(directory, entry.name);
-    if (entry.isDirectory()) discovered.push(...(await discoverGlbs(absolutePath)));
-    else if (entry.isFile() && entry.name.toLowerCase().endsWith('.glb')) {
-      discovered.push(absolutePath);
-    }
-  }
-  return discovered.sort((left, right) => left.localeCompare(right, 'en'));
 }
 
 function parseGlb(fileBuffer, relativePath) {
@@ -681,15 +675,7 @@ function largestGap(values) {
 }
 
 function outputPathFor(modelPath) {
-  const sourcePath = path.resolve(repositoryRoot, modelPath);
-  const relativePath = path.relative(assetRoot, sourcePath);
-  if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {
-    throw new Error(`Source is outside src/assets: ${modelPath}`);
-  }
-  const parsed = path.parse(relativePath);
-  const outputPath = path.join(generatedRoot, parsed.dir, `${parsed.name}.quantized.glb`);
-  assertInside(generatedRoot, outputPath, 'Generated output');
-  return outputPath;
+  return expectedOutput(scope, modelPath);
 }
 
 function temporaryOutputPathFor(modelPath) {
@@ -748,13 +734,11 @@ async function analyzeModel(absolutePath) {
   }
 }
 
-async function analyzeCorpus() {
-  const files = await discoverGlbs(assetRoot);
-  if (files.length !== expectedModelCount) {
-    throw new Error(
-      `Expected ${expectedModelCount} GLB files under src/assets, found ${files.length}`,
-    );
-  }
+export async function analyzeCorpus() {
+  await verifyCorpus(scope);
+  const files = scope.snapshot.models
+    .map(([model]) => path.resolve(repositoryRoot, model))
+    .sort((left, right) => left.localeCompare(right, 'en'));
   const models = [];
   for (const filePath of files) models.push(await analyzeModel(filePath));
   const safeModels = models.filter(model => model.action !== 'manual-review');
@@ -767,7 +751,8 @@ async function analyzeCorpus() {
   return {
     generatedAt: new Date().toISOString(),
     sourceRoot: toRepositoryPath(assetRoot),
-    expectedModels: expectedModelCount,
+    context: scope.context,
+    expectedModels: scope.snapshot.count,
     discoveredModels: models.length,
     totalBytes: models.reduce((total, model) => total + model.fileBytes, 0),
     inventorySha256: hashJson(models.map(({ model, sha256: hash }) => ({ model, sha256: hash }))),
@@ -884,6 +869,7 @@ function printDryRun(result) {
   console.log(
     `T-08.3 dry-run: ${result.discoveredModels} GLB files, ${formatBytes(result.totalBytes)}`,
   );
+  console.log(`Corpus commit: ${scope.snapshot.commit}`);
   console.log(`Inventory SHA-256: ${result.inventorySha256}`);
   console.log(`Configuration SHA-256: ${result.configurationSha256}`);
   for (const model of result.models) {
@@ -1304,61 +1290,22 @@ async function validateWithGltfLoader(pairs) {
   }
 }
 
-async function loadManifest() {
-  if (!(await exists(manifestPath))) {
-    return { configurationSha256, toolConfiguration, outputs: {} };
-  }
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  if (manifest.configurationSha256 !== configurationSha256) {
-    const entries = Object.values(manifest.outputs ?? {});
-    for (const entry of entries) {
-      const staleOutputPath = path.resolve(repositoryRoot, entry.output);
-      assertInside(generatedRoot, staleOutputPath, 'Stale generated output');
-      if (!(await exists(staleOutputPath))) continue;
-      const staleHash = sha256(await readFile(staleOutputPath));
-      if (staleHash !== entry.outputSha256) {
-        throw new Error(
-          `Refusing to remove stale output whose hash is not in the manifest: ${entry.output}`,
-        );
-      }
-      await rm(staleOutputPath, { force: true });
-    }
-    await rm(manifestPath, { force: true });
-    console.log(
-      `Removed ${entries.length} controlled output(s) from obsolete configuration ${manifest.configurationSha256}.`,
-    );
-    return { configurationSha256, toolConfiguration, outputs: {} };
-  }
-  return manifest;
-}
-
 async function persistManifest(manifest) {
   await writeAtomic(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
-async function generateOrReuseOutput(model, manifest) {
+async function generateOutput(model, manifest) {
   const outputPath = outputPathFor(model.model);
   const outputRelativePath = toRepositoryPath(outputPath);
-  const existingEntry = manifest.outputs[model.model];
   if (await exists(outputPath)) {
-    if (!existingEntry) {
-      throw new Error(`${outputRelativePath} exists without a matching manifest entry`);
-    }
-    const outputBuffer = await readFile(outputPath);
-    const outputHash = sha256(outputBuffer);
-    if (
-      existingEntry.originalSha256 !== model.sha256 ||
-      existingEntry.outputSha256 !== outputHash ||
-      existingEntry.output !== outputRelativePath
-    ) {
-      throw new Error(`${outputRelativePath} does not match its manifest entry`);
-    }
-    return { outputPath, outputBuffer, status: 'reused' };
+    throw new Error(`Refusing to overwrite existing output: ${outputRelativePath}`);
   }
 
+  await noSymlinks(repositoryRoot, outputPath);
   await mkdir(path.dirname(outputPath), { recursive: true });
   const temporaryPath = temporaryOutputPathFor(model.model);
   assertInside(generatedRoot, temporaryPath, 'Temporary output');
+  await noSymlinks(repositoryRoot, temporaryPath);
   try {
     await rm(temporaryPath, { force: true });
     await runNpx(quantizeCliArguments(model.model, toRepositoryPath(temporaryPath)));
@@ -1390,6 +1337,7 @@ async function inspectOutput(model, outputPath, outputBuffer) {
 }
 
 async function verifyOriginalsUnchanged(analysis) {
+  await verifyCorpus(scope);
   const changed = [];
   for (const model of analysis.models) {
     const currentHash = sha256(await readFile(path.resolve(repositoryRoot, model.model)));
@@ -1411,7 +1359,7 @@ function buildRunMarkdown(report) {
     model.reductionPercent === null ? '\u2014' : `${model.reductionPercent.toFixed(2)}%`,
     model.status,
   ]);
-  return `# T-08.3.1 corrected optimization run report
+  return `# Approved corpus optimization run report
 
 ## Summary
 
@@ -1435,12 +1383,12 @@ ${markdownTable(
 async function processCandidates(analysis, candidates) {
   await verifyToolVersion();
   await verifyLoaderEnvironment();
-  const manifest = await loadManifest();
+  const manifest = { context: scope.context, configurationSha256, toolConfiguration, outputs: {} };
   const processed = [];
   const loaderPairs = [];
   for (const model of candidates) {
     try {
-      const generated = await generateOrReuseOutput(model, manifest);
+      const generated = await generateOutput(model, manifest);
       const validation = await inspectOutput(model, generated.outputPath, generated.outputBuffer);
       processed.push({ model, generated, validation });
       loaderPairs.push({
@@ -1460,16 +1408,29 @@ async function processCandidates(analysis, candidates) {
   return { processed, loaderResults };
 }
 
+// The sample reproduces the T-08.3.1 corrective check on its three reference models.
+// They are ordinary frontend assets, so they can legitimately disappear from the corpus.
+export function correctiveSampleCandidates(models) {
+  const modelByPath = new Map(models.map(model => [model.model, model]));
+  const missing = correctiveSampleModels.filter(modelPath => !modelByPath.has(modelPath));
+  if (missing.length) {
+    throw new Error(
+      `Sample mode needs the T-08.3.1 reference models, which are no longer in the current corpus: ${missing.join(', ')}. Use "run" for the current corpus, or choose new reference models in correctiveSampleModels.`,
+    );
+  }
+  const unsuitable = correctiveSampleModels.filter(
+    modelPath => modelByPath.get(modelPath).action !== 'quantize',
+  );
+  if (unsuitable.length) {
+    throw new Error(
+      `Sample mode reference models are no longer classified "quantize": ${unsuitable.join(', ')}`,
+    );
+  }
+  return correctiveSampleModels.map(modelPath => modelByPath.get(modelPath));
+}
+
 async function runCorrectiveSample(analysis) {
-  const modelByPath = new Map(analysis.models.map(model => [model.model, model]));
-  const candidates = correctiveSampleModels.map(modelPath => {
-    const model = modelByPath.get(modelPath);
-    if (!model) throw new Error(`Corrective sample model is missing: ${modelPath}`);
-    if (model.action !== 'quantize') {
-      throw new Error(`Corrective sample model is not classified quantize: ${modelPath}`);
-    }
-    return model;
-  });
+  const candidates = correctiveSampleCandidates(analysis.models);
   const { processed, loaderResults } = await processCandidates(analysis, candidates);
   const models = processed.map(({ model, generated, validation }) => {
     const reductionBytes = model.fileBytes - validation.output.fileBytes;
@@ -1487,6 +1448,8 @@ async function runCorrectiveSample(analysis) {
     };
   });
   const report = {
+    context: scope.context,
+    analysisSha256: hashJson(analysis),
     generatedAt: new Date().toISOString(),
     configurationSha256,
     boundsTolerance,
@@ -1560,6 +1523,8 @@ async function runApprovedCandidates(analysis) {
     0,
   );
   const report = {
+    context: scope.context,
+    analysisSha256: hashJson(analysis),
     generatedAt: new Date().toISOString(),
     inventorySha256: analysis.inventorySha256,
     configurationSha256,
@@ -1586,10 +1551,10 @@ async function runApprovedCandidates(analysis) {
 
 function printHelp() {
   console.log(`Usage:
-  node scripts/3d/optimize-glb-corpus.mjs analyze
-  node scripts/3d/optimize-glb-corpus.mjs dry-run
-  node scripts/3d/optimize-glb-corpus.mjs sample --confirm-run
-  node scripts/3d/optimize-glb-corpus.mjs run --confirm-run
+  node scripts/3d/optimize-glb-corpus.mjs analyze --run-id <new-id>
+  node scripts/3d/optimize-glb-corpus.mjs dry-run [--run-id <planned-id>]
+  node scripts/3d/optimize-glb-corpus.mjs sample --confirm-run --run-id <new-id>
+  node scripts/3d/optimize-glb-corpus.mjs run --confirm-run --run-id <new-id>
 
 analyze  Writes compact JSON and Markdown analysis reports. Does not generate GLB files.
 dry-run Prints the exact action planned for every discovered GLB. Writes nothing.
@@ -1597,32 +1562,42 @@ sample   Quantizes and validates only the three T-08.3.1 corrective sample model
 run      Quantizes approved candidates and validates outputs. Requires --confirm-run.`);
 }
 
-const [mode, ...flags] = process.argv.slice(2);
-if (!['analyze', 'dry-run', 'sample', 'run'].includes(mode)) {
-  printHelp();
-  process.exitCode = mode ? 1 : 0;
-} else {
-  const analysis = await analyzeCorpus();
-  if (mode === 'analyze') {
-    await writeAtomic(analysisJsonPath, `${JSON.stringify(analysis, null, 2)}\n`);
-    await writeAtomic(analysisMarkdownPath, buildAnalysisMarkdown(analysis));
-    await formatGeneratedReports([analysisJsonPath, analysisMarkdownPath]);
-    console.log(`Analyzed ${analysis.discoveredModels} GLB files (${analysis.totalBytes} bytes).`);
-    console.log(`Report: ${toRepositoryPath(analysisJsonPath)}`);
-    console.log(`Proposal: ${toRepositoryPath(analysisMarkdownPath)}`);
-    console.log(`Actions: ${JSON.stringify(actionCounts(analysis.models))}`);
-  } else if (mode === 'dry-run') {
-    printDryRun(analysis);
+async function main() {
+  const [mode, ...flags] = process.argv.slice(2);
+  if (!['analyze', 'dry-run', 'sample', 'run'].includes(mode)) {
+    printHelp();
+    process.exitCode = mode ? 1 : 0;
   } else {
-    if (!flags.includes('--confirm-run')) {
+    if (['run', 'sample'].includes(mode) && !flags.includes('--confirm-run')) {
       throw new Error('Refusing to run without the explicit --confirm-run flag');
     }
-    if (mode === 'sample') {
-      const report = await runCorrectiveSample(analysis);
-      console.log(`Corrective sample completed: ${JSON.stringify(report.summary)}`);
+    const analysis = await analyzeCorpus();
+    if (mode === 'sample') correctiveSampleCandidates(analysis.models);
+    if (mode !== 'dry-run') {
+      await initializeRun(scope);
+      await writeAtomic(analysisJsonPath, `${JSON.stringify(analysis, null, 2)}\n`);
+    }
+    if (mode === 'analyze') {
+      await writeAtomic(analysisMarkdownPath, buildAnalysisMarkdown(analysis));
+      await formatGeneratedReports([analysisJsonPath, analysisMarkdownPath]);
+      console.log(
+        `Analyzed ${analysis.discoveredModels} GLB files (${analysis.totalBytes} bytes).`,
+      );
+      console.log(`Report: ${toRepositoryPath(analysisJsonPath)}`);
+      console.log(`Proposal: ${toRepositoryPath(analysisMarkdownPath)}`);
+      console.log(`Actions: ${JSON.stringify(actionCounts(analysis.models))}`);
+    } else if (mode === 'dry-run') {
+      printDryRun(analysis);
     } else {
-      const report = await runApprovedCandidates(analysis);
-      console.log(`Run completed: ${JSON.stringify(report.summary)}`);
+      if (mode === 'sample') {
+        const report = await runCorrectiveSample(analysis);
+        console.log(`Corrective sample completed: ${JSON.stringify(report.summary)}`);
+      } else {
+        const report = await runApprovedCandidates(analysis);
+        console.log(`Run completed: ${JSON.stringify(report.summary)}`);
+      }
     }
   }
 }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main();

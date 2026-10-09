@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+import {
+  DEFAULT_MASKED_SECRET,
+  ProviderCredentialSummary,
+} from '../../data-access/llm-provider.models';
 import { LlmProviderCredentialsTableComponent } from './llm-provider-credentials-table.component';
 
 describe('LlmProviderCredentialsTableComponent', () => {
@@ -14,14 +17,14 @@ describe('LlmProviderCredentialsTableComponent', () => {
       providerKey: 'openai',
       displayName: 'OpenAI Test',
       active: true,
-      maskedSecret: 'sk-****9999',
+      maskedSecret: DEFAULT_MASKED_SECRET,
     },
     {
       id: 'cred-2',
       providerKey: 'anthropic',
       displayName: 'Anthropic Test',
       active: false,
-      maskedSecret: 'sk-****1111',
+      maskedSecret: DEFAULT_MASKED_SECRET,
     },
   ];
 
@@ -41,8 +44,7 @@ describe('LlmProviderCredentialsTableComponent', () => {
     const text = element.textContent ?? '';
     expect(text).toContain('OpenAI Test');
     expect(text).toContain('Anthropic Test');
-    expect(text).toContain('sk-****9999');
-    expect(text).toContain('sk-****1111');
+    expect(text).toContain(DEFAULT_MASKED_SECRET);
   });
 
   it('never renders plaintext API keys in the DOM', () => {
@@ -72,7 +74,7 @@ describe('LlmProviderCredentialsTableComponent', () => {
 
     const element = fixture.nativeElement as HTMLElement;
     const buttons = element.querySelectorAll('generic-button');
-    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Deshabilitar'));
+    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Desactivar'));
 
     expect(disableBtn).toBeDefined();
     (disableBtn as HTMLElement).click();
@@ -80,13 +82,117 @@ describe('LlmProviderCredentialsTableComponent', () => {
     expect(disableSpy).toHaveBeenCalledWith('cred-1');
   });
 
-  it('highlights the selected row when selectedCredentialId is set', () => {
+  it('marks the selected row when selectedCredentialId is set', () => {
     fixture.componentRef.setInput('selectedCredentialId', 'cred-1');
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const selectedRow = element.querySelector('tr.selected');
-    expect(selectedRow).not.toBeNull();
+    const selectedRow = Array.from(element.querySelectorAll('tr')).find(row =>
+      row.textContent?.includes('Seleccionada'),
+    );
+    expect(selectedRow).toBeDefined();
     expect(selectedRow?.textContent).toContain('OpenAI Test');
+  });
+
+  it('prevents event emission when busy input is true', () => {
+    const discoverSpy = vi.fn();
+    const disableSpy = vi.fn();
+    component.discoverModels.subscribe(discoverSpy);
+    component.disableCredential.subscribe(disableSpy);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    component.onDiscover('cred-1');
+    component.onDisable('cred-1');
+
+    expect(discoverSpy).not.toHaveBeenCalled();
+    expect(disableSpy).not.toHaveBeenCalled();
+  });
+
+  function rows(): HTMLTableRowElement[] {
+    const element = fixture.nativeElement as HTMLElement;
+    return Array.from(element.querySelectorAll<HTMLTableRowElement>('tbody tr'));
+  }
+
+  function rowButton(row: HTMLTableRowElement, label: string): HTMLButtonElement | undefined {
+    return Array.from(row.querySelectorAll<HTMLButtonElement>('generic-button button')).find(b =>
+      b.textContent?.includes(label),
+    );
+  }
+
+  it('renders one row per credential with its provider, name, mask and state', () => {
+    const [activeRow, inactiveRow] = rows();
+
+    expect(rows().length).toBe(2);
+    expect(activeRow.querySelector('.cell-sub')?.textContent?.trim()).toBe('openai');
+    expect(activeRow.querySelector('.masked-key')?.textContent?.trim()).toBe(DEFAULT_MASKED_SECRET);
+    expect(activeRow.textContent).toContain('Activa');
+    expect(inactiveRow.querySelector('.cell-sub')?.textContent?.trim()).toBe('anthropic');
+    expect(inactiveRow.textContent).toContain('Inactiva');
+  });
+
+  it('offers Desactivar only on active credentials and discovery only while they are active', () => {
+    const [activeRow, inactiveRow] = rows();
+
+    expect(rowButton(activeRow, 'Desactivar')).toBeDefined();
+    expect(rowButton(inactiveRow, 'Desactivar')).toBeUndefined();
+    expect(rowButton(activeRow, 'Descubrir modelos')?.disabled).toBe(false);
+    expect(rowButton(inactiveRow, 'Descubrir modelos')?.disabled).toBe(true);
+  });
+
+  it('emits the id of the row whose discover button was clicked', () => {
+    const discoverSpy = vi.fn();
+    component.discoverModels.subscribe(discoverSpy);
+
+    rowButton(rows()[0], 'Descubrir modelos')?.click();
+
+    expect(discoverSpy).toHaveBeenCalledTimes(1);
+    expect(discoverSpy).toHaveBeenCalledWith('cred-1');
+  });
+
+  it('disables every action button in the DOM while busy', () => {
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('generic-button button'),
+    );
+    expect(buttons.length).toBe(3);
+    expect(buttons.every(b => b.disabled)).toBe(true);
+  });
+
+  it('shows the models already discovered for each credential as chips', () => {
+    fixture.componentRef.setInput('modelsByCredential', {
+      'cred-1': [{ modelId: 'gpt-4o', displayName: 'GPT-4o' }],
+    });
+    fixture.detectChanges();
+
+    const [activeRow, inactiveRow] = rows();
+    expect(activeRow.textContent).toContain('GPT-4o');
+    expect(inactiveRow.textContent).toContain('Sin descubrir');
+  });
+
+  it('shows an empty message when there are no credentials', () => {
+    fixture.componentRef.setInput('credentials', []);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(rows().length).toBe(0);
+    expect(element.querySelector('.empty')?.textContent).toContain('Todavía no hay credenciales');
+  });
+
+  it('labels every column header', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(element.querySelectorAll('thead th'));
+
+    expect(headers.map(th => th.textContent?.trim())).toEqual([
+      'Credencial',
+      'Clave',
+      'Estado',
+      'Modelos',
+      'Acciones',
+    ]);
   });
 });

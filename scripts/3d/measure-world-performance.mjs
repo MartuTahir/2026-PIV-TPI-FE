@@ -1,8 +1,20 @@
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { scope } from './optimize-glb-corpus.mjs';
+import {
+  loadRunReport,
+  verifyCorpus,
+  appliedHashes,
+  verifyServedCorpus,
+  hashJson,
+  assertRunArtifact,
+  readJson,
+  requireCorpus,
+} from './corpus-contract.mjs';
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '..', '..');
@@ -10,14 +22,7 @@ const targetUrl =
   process.env.T08_5_FRONTEND_URL ?? 'http://127.0.0.1:4200/assets/roadmap/world-3d/index.html';
 const chromePath =
   process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const outputPath = path.join(
-  repositoryRoot,
-  'docs',
-  'performance',
-  'evidence',
-  't-08-5',
-  'browser-remeasurement.json',
-);
+const outputPath = path.join(scope.runRoot, 'measurement', 'browser-remeasurement.json');
 const baselinePath = path.join(
   repositoryRoot,
   'docs',
@@ -25,8 +30,9 @@ const baselinePath = path.join(
   'evidence',
   'browser-baseline.json',
 );
-const sourceAssetRoot = path.join(repositoryRoot, 'src', 'assets', 'roadmap');
-const builtAssetRoot = path.join(repositoryRoot, 'dist', 'app', 'browser', 'assets', 'roadmap');
+// Read-only: the T-08.3 analysis is the path/hash record of the corpus the historical
+// baseline was measured on (T-08.1 reports no additions or removals before it).
+const historicalCorpusSource = 'docs/performance/evidence/t-08-3/corpus-analysis.json';
 const viewport = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
 const biomes = ['Desert', 'Forest', 'Sandstone', 'Snow', 'Nether', 'Space'];
 const sampleCount = 5;
@@ -413,43 +419,68 @@ function summarize(runs) {
   return summary;
 }
 
-async function glbInventory(root) {
-  async function visit(directory) {
-    const entries = await readdir(directory, { withFileTypes: true });
-    const files = [];
-    for (const entry of entries) {
-      const entryPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) files.push(...(await visit(entryPath)));
-      else if (entry.isFile() && entry.name.toLowerCase().endsWith('.glb')) files.push(entryPath);
-    }
-    return files;
-  }
-  const files = await visit(root);
-  const sizes = await Promise.all(files.map(file => stat(file)));
-  return { count: files.length, bytes: sizes.reduce((sum, file) => sum + file.size, 0) };
+// Timings are only attributable to the optimization when both measurements used the
+// same models. The corpus changes with the frontend, so this is reported, never assumed.
+export async function compareWithHistoricalCorpus(currentScope = scope) {
+  requireCorpus(currentScope);
+  const historical = await readJson(path.join(currentScope.root, historicalCorpusSource));
+  const before = new Map(historical.models.map(model => [model.model, model.sha256]));
+  const current = new Map(currentScope.snapshot.models);
+  const added = [...current.keys()].filter(model => !before.has(model));
+  const removed = [...before.keys()].filter(model => !current.has(model));
+  const modified = [...current.keys()].filter(
+    model => before.has(model) && before.get(model) !== current.get(model),
+  );
+  const sameCorpus = !added.length && !removed.length && !modified.length;
+  return {
+    source: historicalCorpusSource,
+    historicalModels: before.size,
+    currentModels: current.size,
+    added,
+    removed,
+    modified,
+    sameCorpus,
+    caveat: sameCorpus
+      ? null
+      : `The measured corpus differs from the historical baseline corpus (${added.length} added, ${removed.length} removed, ${modified.length} modified models); timing differences are not attributable solely to the optimization.`,
+  };
+}
+
+export async function measurementPreflight(currentScope = scope) {
+  const report = await loadRunReport(currentScope);
+  const originalGlbs = await verifyCorpus(currentScope);
+  const optimizedGlbs = await verifyCorpus(currentScope, {
+    assetRoot: path.join(currentScope.root, 'dist/app/browser/assets'),
+    hashes: appliedHashes(report),
+  });
+  return { report, originalGlbs, optimizedGlbs };
 }
 
 async function main() {
   if (process.argv[2] !== '--confirm-run') {
     throw new Error('Usage: node scripts/3d/measure-world-performance.mjs --confirm-run');
   }
+  const { report: optimizationReport, originalGlbs, optimizedGlbs } = await measurementPreflight();
+  const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
+  const baselineCorpus = await compareWithHistoricalCorpus();
+  await verifyServedCorpus(scope, appliedHashes(optimizationReport), targetUrl);
   const health = await fetch(new URL('/healthz', targetUrl));
   if (!health.ok) throw new Error(`Nginx health check failed with HTTP ${health.status}`);
-  const [baseline, originalGlbs, optimizedGlbs] = await Promise.all([
-    readFile(baselinePath, 'utf8').then(JSON.parse),
-    glbInventory(sourceAssetRoot),
-    glbInventory(builtAssetRoot),
-  ]);
-  if (originalGlbs.count !== 115 || optimizedGlbs.count !== 115) {
-    throw new Error(
-      `Expected 115 GLBs in both inventories: ${JSON.stringify({ originalGlbs, optimizedGlbs })}`,
-    );
-  }
   const cold = await measureCold();
   const warmMeasurement = await measureWarm();
   const coldSummary = summarize(cold);
   const warmSummary = summarize(warmMeasurement.results);
   const report = {
+    context: scope.context,
+    optimizationReportSha256: hashJson(optimizationReport),
+    corpus: {
+      commit: scope.snapshot.commit,
+      sha256: scope.context.corpusSha256,
+      models: scope.snapshot.count,
+      bytes: scope.snapshot.bytes,
+    },
+    baselineCorpus,
+    baselineCaveat: baselineCorpus.caveat,
     measuredAt: new Date().toISOString(),
     target: targetUrl,
     methodology: {
@@ -478,6 +509,8 @@ async function main() {
     coldSummary,
     warmSummary,
     comparison: {
+      sameCorpusAsBaseline: baselineCorpus.sameCorpus,
+      caveat: baselineCorpus.caveat,
       cold: {
         beforeMs: baseline.coldSummary.worldUsableMs.median,
         afterMs: coldSummary.worldUsableMs.median,
@@ -498,8 +531,10 @@ async function main() {
       },
     },
   };
+  const contents = `${JSON.stringify(report, null, 2)}\n`;
+  await assertRunArtifact(scope, outputPath, contents);
   await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
+  await writeFile(outputPath, contents, 'utf8');
   console.log(
     JSON.stringify(
       {
@@ -512,6 +547,8 @@ async function main() {
       2,
     ),
   );
+  if (baselineCorpus.caveat) console.warn(`WARNING: ${baselineCorpus.caveat}`);
 }
 
-await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main();

@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { Section } from './world-types';
-import { biomeOf, colorFor, genSectionWorld } from './world-gen';
+import type { WorldLayout } from './world-gen';
+import {
+  SPACE_LANDMARKS,
+  biomeOf,
+  colorFor,
+  genSectionWorld,
+  isWorldBiome,
+  ADVENTURER_NPC_MODEL,
+  BIOME_BUILDINGS,
+  LIBRARY_ID,
+  spaceNpcModel,
+} from './world-gen';
+import { LIBRARIAN, castFor } from '../npc/npc-dialogue';
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: 'u1',
@@ -119,9 +131,11 @@ describe('world-gen v2 (world per section)', () => {
     // no road has grass underneath
     for (const k of roadKeys) expect(grassKeys.has(k)).toBe(false);
 
+    // The Biblioteca is placed last, on grass next to the start road (a road of its own would move
+    // the whole layout): see 'the Biblioteca in every biome'
     const buildings = [
       ...w.modules
-        .filter(m => !m.moduleId.startsWith('__flag'))
+        .filter(m => !m.moduleId.startsWith('__flag') && m.moduleId !== LIBRARY_ID)
         .map(m => ({ ...m, group: m.moduleId.startsWith('__market') ? '__start' : m.moduleId })),
       ...w.attachments.map(x => ({ ...x, group: x.moduleId })),
       { ...w.castle, group: '__end' },
@@ -479,5 +493,156 @@ describe('world-gen v2 (world per section)', () => {
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);
     const wP = genSectionWorld(section(), 'a1');
     expect(wP.decor.some(d => d.model === 'proc:huesos')).toBe(false);
+  });
+
+  it('space: deterministic moon biome, no green, only space kit decor and a moon base landmark', () => {
+    expect(biomeOf({ biome: 'space' })).toBe('space');
+    const wS1 = genSectionWorld(section({ biome: 'space' }), 'a1');
+    const wS2 = genSectionWorld(section({ biome: 'space' }), 'a1');
+    expect(wS1).toEqual(wS2);
+    expect(wS1.biome).toBe('space');
+    // Ring and free-tile decor come only from the space kit (no meadow trees, grass or tents)
+    expect(wS1.ridge.every(m => /decoration\/space\/rock_large_[123]\.glb$/.test(m.model))).toBe(
+      true,
+    );
+    // Besides the kit, only 3 procedural craters on distinct free tiles (none off the moon)
+    const craters = wS1.decor.filter(d => d.model === 'proc:crater');
+    expect(craters).toHaveLength(3);
+    expect(new Set(craters.map(c => `${c.q},${c.r}`)).size).toBe(3);
+    const roadKeys = new Set(wS1.roads.map(r => `${r.q},${r.r}`));
+    expect(craters.some(c => roadKeys.has(`${c.q},${c.r}`))).toBe(false);
+    expect(genSectionWorld(section(), 'a1').decor.some(d => d.model === 'proc:crater')).toBe(false);
+    const decor = wS1.decor.map(d => d.model).filter(m => m !== 'proc:crater');
+    expect(decor.every(m => m.includes('/decoration/space/'))).toBe(true);
+    expect(SPACE_LANDMARKS.some(l => decor.includes(l))).toBe(true);
+    // Assets must be lowercase .glb (an uppercase path 404s silently and leaves an empty tile)
+    const fileNames = [...decor, ...wS1.ridge.map(m => m.model)].map(m => m.split('/').at(-1)!);
+    expect(fileNames.every(f => f === f.toLowerCase() && f.endsWith('.glb'))).toBe(true);
+    // Layout is shared with meadow: same towers, houses, Biblioteca and road for the same seed
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wS1.modules.map(m => [m.q, m.r])).toEqual(wP.modules.map(m => [m.q, m.r]));
+    expect(wS1.roads.map(r => [r.q, r.r, r.model])).toEqual(wP.roads.map(r => [r.q, r.r, r.model]));
+    expect(wP.decor.some(d => d.model.includes('/decoration/space/'))).toBe(false);
+  });
+
+  it('space NPCs: a keeper per challenge plus the librarian, each by its own stretch', () => {
+    // m1 theoretical, m2 practical
+    const mixed = (over: Partial<Section> = {}): Section => {
+      const s = section(over);
+      const kinds = ['theoretical', 'practical'] as const;
+      return { ...s, modules: s.modules.map((m, i) => ({ ...m, challenge: kinds[i] })) };
+    };
+    const w = genSectionWorld(mixed({ biome: 'space' }), 'a1');
+    expect(w.annexesByNpc).toBe(true);
+    expect(w.npcs.map(n => [n.role, n.moduleId])).toEqual([
+      ['keeper', 'm1'],
+      ['keeper', 'm2'],
+      ['librarian', LIBRARY_ID],
+    ]);
+    const [theory, practice, library] = w.npcs;
+    expect(theory.character).toBe(castFor(0));
+    expect(practice.character).toBe(castFor(1));
+    expect(library.character).toBe(LIBRARIAN);
+    expect(w.npcs.every(n => n.model === spaceNpcModel(n.character))).toBe(true);
+    const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const roadsOf = (group: string): typeof w.roads =>
+      w.roads.filter(r => (r.group ?? '__start') === group);
+    // The theoretical keeper *is* its challenge: on the tower's tile, walking to its door
+    const m1 = w.modules.find(m => m.moduleId === 'm1')!;
+    expect([theory.q, theory.r]).toEqual([m1.q, m1.r]);
+    expect(roadsOf('m1').some(r => r.q === theory.patrolTo.q && r.r === theory.patrolTo.r)).toBe(
+      true,
+    );
+    // The practical keeper and the librarian patrol free tiles next to their stretch
+    const taken = [...w.roads, ...w.decor, ...w.modules, ...w.attachments];
+    for (const [npc, group] of [
+      [practice, 'm2'],
+      [library, '__start'],
+    ] as const) {
+      expect(hexDist(npc, npc.patrolTo)).toBe(1);
+      expect(roadsOf(group).some(r => hexDist(r, npc) === 1)).toBe(true);
+      for (const spot of [npc, npc.patrolTo]) {
+        expect(taken.some(t => t.q === spot.q && t.r === spot.r)).toBe(false);
+      }
+    }
+    // No two characters share a tile
+    const spots = w.npcs.flatMap(n => [n, n.patrolTo]);
+    expect(new Set(spots.map(s => `${s.q},${s.r}`)).size).toBe(spots.length);
+    // The Biblioteca: a building by the start road, away from the market, with the librarian at it
+    const building = w.modules.find(m => m.moduleId === LIBRARY_ID)!;
+    expect(building.model).toContain('building_church');
+    expect(roadsOf('__start').some(r => hexDist(r, building) === 1)).toBe(true);
+    const market = w.modules.find(m => m.moduleId.startsWith('__market'))!;
+    expect(hexDist(building, market)).toBeGreaterThanOrEqual(2);
+    expect(
+      Math.min(hexDist(library, building), hexDist(library.patrolTo, building)),
+    ).toBeLessThanOrEqual(2);
+    expect(library.model).toBe(ADVENTURER_NPC_MODEL);
+  });
+
+  it('space NPCs: content-only towers get no keeper (the librarian has them)', () => {
+    const contentOnly = genSectionWorld(section({ biome: 'space' }), 'a1');
+    expect(contentOnly.npcs.map(n => n.role)).toEqual(['librarian']);
+  });
+
+  it('node buildings per biome: the moon has its own, any biome without them stays medieval', () => {
+    const towersOf = (w: WorldLayout): WorldLayout['modules'] =>
+      w.modules.filter(m => !m.moduleId.startsWith('__'));
+    const moon = genSectionWorld(section({ biome: 'space' }), 'a1');
+    const space = BIOME_BUILDINGS.space!;
+    expect(towersOf(moon).every(t => t.model === space.tower!.model)).toBe(true);
+    expect(towersOf(moon).every(t => t.parts === space.tower!.parts)).toBe(true);
+    expect(moon.attachments.map(x => x.model)).toEqual(
+      moon.attachments.map((_, i) => space.annexes![i % space.annexes!.length]),
+    );
+    // Kit files must be lowercase .glb (an uppercase path 404s silently)
+    const kitFiles = [space.tower!.model, ...space.tower!.parts!, ...space.annexes!];
+    expect(kitFiles.every(f => /\/decoration\/space\/[a-z0-9_]+\.glb$/.test(f))).toBe(true);
+    for (const biome of ['meadow', 'desert', 'snow', 'lava'] as const) {
+      expect(BIOME_BUILDINGS[biome]).toBeUndefined();
+      const w = genSectionWorld(section({ biome }), 'a1');
+      expect(towersOf(w).every(t => t.model.includes('/buildings/green/building_tower_A_'))).toBe(
+        true,
+      );
+      expect(towersOf(w).every(t => t.parts === undefined)).toBe(true);
+      expect(w.attachments.every(x => x.model.includes('/buildings/green/building_'))).toBe(true);
+      // Same seed, same layout: only the models change with the biome
+      expect(w.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    }
+  });
+
+  it('the Biblioteca in every biome: its building and the librarian, but keepers only on the moon', () => {
+    const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const theory = section({
+      modules: section().modules.map(m => ({ ...m, challenge: 'theoretical' as const })),
+    });
+    for (const biome of ['meadow', 'desert', 'snow', 'lava'] as const) {
+      const w = genSectionWorld({ ...theory, biome }, 'a1');
+      // Chests stay and no keeper shows up: the librarian is the only character
+      expect(w.annexesByNpc).toBe(false);
+      expect(w.npcs.map(n => [n.role, n.character])).toEqual([['librarian', LIBRARIAN]]);
+      const building = w.modules.find(m => m.moduleId === LIBRARY_ID)!;
+      expect(building.model).toContain('building_church');
+      // On grass next to the start road, never on a road, decor or another building
+      const startRoads = w.roads.filter(r => (r.group ?? '__start') === '__start');
+      expect(startRoads.some(r => hexDist(r, building) === 1)).toBe(true);
+      const taken = [
+        ...w.roads,
+        ...w.decor,
+        ...w.attachments,
+        ...w.modules.filter(m => m !== building),
+      ];
+      expect(taken.some(t => t.q === building.q && t.r === building.r)).toBe(false);
+    }
+  });
+
+  it('isWorldBiome narrows only the known world biomes', () => {
+    expect(isWorldBiome('space')).toBe(true);
+    expect(isWorldBiome('lava')).toBe(true);
+    expect(isWorldBiome('Space')).toBe(false);
+    expect(isWorldBiome('moon')).toBe(false);
+    expect(isWorldBiome(null)).toBe(false);
   });
 });

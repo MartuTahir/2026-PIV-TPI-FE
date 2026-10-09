@@ -121,8 +121,13 @@ fixed per-model galleries are the authoritative visual comparison for the 37 can
   sweeps.
 - `visual-review.json`: exact visual status for all 37 candidates.
 - `comparison-results.json`: compact pixel diagnostics for six biomes and four candidate galleries.
-- `isolated-r160-results.json` and `isolated-r186-results.json`: bounds and complete node transform
-  records for the controlled sample.
+- `isolated-r160-results.json` and `isolated-r186-results.json`: bounds, node and mesh counts, and
+  the local/world matrix comparisons for the controlled sample. The per-node transform records were
+  later removed to keep the repository small; each file keeps a `nodeRecordDetail` block with the
+  recomputed maximum deltas and the hashes, commit and blob needed to check the removed records
+  against Git history. The node list is stored once, in `isolated-r160-results.json`.
+- [`README.md`](./evidence/README.md) in the evidence directory explains how the JSON files were
+  compacted and how to recover each complete original from Git.
 - `captures/isolated`: directly comparable r160 and 0.186.0 captures.
 - `captures/original` and `captures/optimized`: source screenshots.
 - `captures/comparisons`: original/optimized side-by-side images.

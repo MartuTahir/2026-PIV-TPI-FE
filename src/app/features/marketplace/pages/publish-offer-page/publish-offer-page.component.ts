@@ -12,6 +12,8 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { OfferEditorHeadComponent } from '../../ui/offer-editor-head/offer-editor-head.component';
 import { OfferFormComponent } from '../../ui/offer-form/offer-form.component';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { CourseClosedNoticeComponent } from '../../ui/course-closed-notice';
@@ -21,6 +23,7 @@ import {
   CatalogManageService,
   mapApiError,
 } from '../../data-access/catalog-manage.service';
+import { togglePayload } from '../../data-access/catalog-manage-update';
 import {
   isCourseClosedError,
   isMarketForbidden,
@@ -34,7 +37,9 @@ import {
 
 /**
  * Container for publishing a new catalog offer.
- * Submits the create request to tpi-market via `CatalogManageService`.
+ * Submits the create request to tpi-market via `CatalogManageService`; once it
+ * succeeds it goes back to the catalog and says so with a toast. A closed course
+ * or a read-only professor gets a notice instead of the form.
  */
 @Component({
   selector: 'app-publish-offer-page',
@@ -43,6 +48,7 @@ import {
     GenericCallout,
     GenericButton,
     GenericSpinner,
+    OfferEditorHeadComponent,
     OfferFormComponent,
     ManageForbiddenStateComponent,
     CourseClosedNoticeComponent,
@@ -51,29 +57,17 @@ import {
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="publish-offer-page">
-        <header class="page-header">
-          <div>
-            <h2>Publicar oferta</h2>
-            <p>Sumá una oferta nueva al catálogo del curso.</p>
-          </div>
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            ← Volver al catálogo
-          </generic-button>
-        </header>
-
-        @if (isSubmitting()) {
-          <generic-spinner label="Publicando oferta..." />
-        }
-
-        @if (createdOffer(); as offer) {
-          <generic-callout tone="green" title="Oferta publicada">
-            <p>La oferta "{{ offer.customName }}" (#{{ offer.id }}) se publicó correctamente.</p>
-          </generic-callout>
-        }
+      <section class="editor-page">
+        <app-offer-editor-head
+          [courseId]="courseId()"
+          [cohortName]="courseName()"
+          title="Publicar oferta"
+          [subtitle]="subtitle()"
+          [disabled]="isSubmitting()"
+        />
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="red" title="No pudimos publicar la oferta">
+          <generic-callout tone="danger" title="No pudimos publicar la oferta">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
           </generic-callout>
@@ -81,10 +75,25 @@ import {
 
         @if (closed()) {
           <app-course-closed-notice audience="professor" />
-        } @else if (templates.isLoading()) {
-          <generic-spinner label="Cargando plantillas..." />
+        } @else if (professorReadOnly()) {
+          <generic-callout tone="info" title="Solo lectura">
+            Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
+            <p>Sin eso no sabemos si podés publicar ofertas acá.</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        } @else if (!canMutate() || templates.isLoading()) {
+          <div class="loading-box">
+            <generic-spinner
+              [label]="canMutate() ? 'Cargando plantillas...' : 'Cargando la cohorte...'"
+            />
+          </div>
         } @else if (templatesError(); as message) {
-          <generic-callout tone="red" title="No pudimos cargar las plantillas">
+          <generic-callout tone="danger" title="No pudimos cargar las plantillas">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="templates.reload()">
               Reintentar
@@ -95,39 +104,47 @@ import {
             mode="create"
             [templates]="templates.value() ?? []"
             [serverErrors]="fieldErrors()"
+            [saving]="isSubmitting()"
+            (activeChosen)="setPublishActive($event)"
             (formSubmit)="onSubmit($event)"
+            (cancelled)="goBack()"
           />
         }
       </section>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+      box-sizing: border-box;
+      min-width: 0;
+    }
 
-      .publish-offer-page {
-        display: grid;
-        gap: 1.5rem;
-      }
+    /* ponytail: the redesigned shell's main.content already pads the page like the mock;
+       drop this and the host padding once that shell lands in core. */
+    :host-context(main.content) {
+      padding: 0;
+    }
 
-      .page-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        flex-wrap: wrap;
-        gap: 1rem;
-      }
-    `,
-  ],
+    .editor-page {
+      display: grid;
+      gap: 1.25rem;
+    }
+
+    .loading-box {
+      display: flex;
+      justify-content: center;
+      padding: 3rem;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PublishOfferPageComponent {
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+  private readonly toast = inject(ToastService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -136,6 +153,25 @@ export class PublishOfferPageComponent {
 
   /** Courses archived the course: its catalog is read-only, so the form is not offered. */
   private readonly courseClosed = this.context.courseClosed(() => this.courseId());
+
+  /** The professor holds read-only access to this cohort. */
+  readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+
+  /** Fails closed: nothing is published until the cohort context says it may be. */
+  readonly canMutate = this.context.canMutate(() => this.courseId());
+
+  readonly courseName = this.context.courseName(() => this.courseId());
+
+  /** The cohort lookup failed: without it nobody knows what may be changed here. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
+
+  readonly subtitle = computed(
+    () => `Sumá una oferta nueva a la vitrina de ${this.courseName() ?? 'la cohorte'}.`,
+  );
 
   /** Set when tpi-market itself rejects the request as `course-closed` (the cohort said open). */
   private readonly closedByServer = signal(false);
@@ -165,7 +201,6 @@ export class PublishOfferPageComponent {
   });
 
   readonly isSubmitting = signal(false);
-  readonly createdOffer = signal<CourseCatalogManageOffer | undefined>(undefined);
   readonly errorDetail = signal<string | undefined>(undefined);
   readonly fieldErrors = signal<ApiFieldErrors>({});
 
@@ -178,6 +213,11 @@ export class PublishOfferPageComponent {
     });
   }
 
+  /** Whether the offer should go live; the form reports it right before it submits. */
+  setPublishActive(active: boolean): void {
+    this.publishActive = active;
+  }
+
   goBack(): void {
     void this.router.navigate(['/marketplace/manage', this.courseId()]);
   }
@@ -185,8 +225,10 @@ export class PublishOfferPageComponent {
   /** Last request payload, kept so the error callout can retry it. */
   private lastPayload: CatalogOfferPublishRequest | undefined;
 
+  private publishActive = true;
+
   onSubmit(payload: CatalogOfferPublishRequest | CatalogOfferUpdateRequest): void {
-    if (this.isSubmitting()) {
+    if (this.isSubmitting() || !this.canMutate()) {
       return;
     }
     const request = payload as CatalogOfferPublishRequest;
@@ -200,16 +242,52 @@ export class PublishOfferPageComponent {
     }
   }
 
+  private inCohort(): string {
+    const name = this.courseName();
+    return name ? ` de ${name}` : '';
+  }
+
+  /**
+   * Two-step publish for an offer the professor wants saved but not live: the publish API
+   * has no `active` field and creates every offer active, so it is paused right after.
+   * Simplify to a single request once the backend accepts `active` on publish.
+   * The offer exists whatever the pause answers, so the page always goes back to the catalog:
+   * staying on the form would invite publishing a duplicate.
+   */
+  private pause(offer: CourseCatalogManageOffer): void {
+    const { customName } = offer;
+    this.manageService.update(this.courseId(), offer.id, togglePayload(offer, false)).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.toast.success(
+          `"${customName}" quedó guardada en la vitrina${this.inCohort()}, sin publicar.`,
+        );
+        this.goBack();
+      },
+      error: () => {
+        this.isSubmitting.set(false);
+        this.toast.error(
+          `Publicamos "${customName}", pero no pudimos pausarla. Pausala desde el catálogo.`,
+        );
+        this.goBack();
+      },
+    });
+  }
+
   private sendPublish(payload: CatalogOfferPublishRequest): void {
     this.isSubmitting.set(true);
-    this.createdOffer.set(undefined);
     this.errorDetail.set(undefined);
     this.fieldErrors.set({});
 
     this.manageService.publish(this.courseId(), payload).subscribe({
       next: offer => {
-        this.createdOffer.set(offer);
-        this.isSubmitting.set(false);
+        if (this.publishActive) {
+          this.isSubmitting.set(false);
+          this.toast.success(`"${offer.customName}" ya está en la vitrina${this.inCohort()}.`);
+          this.goBack();
+        } else {
+          this.pause(offer);
+        }
       },
       error: (error: unknown) => {
         if (isCourseClosedError(error)) {
