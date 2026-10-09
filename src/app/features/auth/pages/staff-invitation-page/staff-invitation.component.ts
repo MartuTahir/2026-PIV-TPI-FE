@@ -46,7 +46,7 @@ export class StaffInvitationComponent {
     ? decodeURIComponent(this.route.snapshot.fragment.slice(6))
     : '';
   protected readonly state = signal<InvitationState>(this.token ? 'loading' : 'error');
-  protected readonly message = signal('El enlace de invitación no es válido o venció.');
+  protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
   protected readonly form = this.fb.nonNullable.group({
@@ -66,6 +66,14 @@ export class StaffInvitationComponent {
     code: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(8)]],
   });
   protected readonly acceptedTerms = this.form.controls.acceptedTerms;
+
+  protected fieldError(control: 'firstNames' | 'lastNames' | 'password'): string {
+    const field = this.form.controls[control];
+    if (!field.invalid || !field.touched) return '';
+    if (control === 'firstNames') return 'Ingresá tus nombres.';
+    if (control === 'lastNames') return 'Ingresá tus apellidos.';
+    return 'Usá al menos 12 caracteres con mayúscula, minúscula y número.';
+  }
 
   constructor() {
     if (!this.token) return;

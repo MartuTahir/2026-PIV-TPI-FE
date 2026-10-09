@@ -15,22 +15,31 @@
           label="Nombres"
           [value]="form.controls.firstNames.value"
           (valueChange)="form.controls.firstNames.setValue($event)"
+          (focusout)="form.controls.firstNames.markAsTouched()"
+          [error]="fieldError('firstNames')"
         />
         <generic-input
           label="Apellidos"
           [value]="form.controls.lastNames.value"
           (valueChange)="form.controls.lastNames.setValue($event)"
+          (focusout)="form.controls.lastNames.markAsTouched()"
+          [error]="fieldError('lastNames')"
         />
         <generic-input
           label="Contraseña"
           type="password"
           [value]="form.controls.password.value"
           (valueChange)="form.controls.password.setValue($event)"
+          (focusout)="form.controls.password.markAsTouched()"
+          [error]="fieldError('password')"
         />
         <generic-checkbox
           label="Acepto los términos y condiciones vigentes."
           [checked]="acceptedTerms.value"
           (checkedChange)="acceptedTerms.setValue($event)"
+          [error]="
+            acceptedTerms.invalid && acceptedTerms.touched ? 'Tenés que aceptar los términos.' : ''
+          "
         />
         @if (message()) {
           <p role="alert">{{ message() }}</p>
@@ -54,6 +63,12 @@
           label="Código de verificación"
           [value]="otpForm.controls.code.value"
           (valueChange)="otpForm.controls.code.setValue($event)"
+          (focusout)="otpForm.controls.code.markAsTouched()"
+          [error]="
+            otpForm.controls.code.invalid && otpForm.controls.code.touched
+              ? 'Ingresá el código recibido.'
+              : ''
+          "
         />
         <generic-button type="submit" variant="primary" [disabled]="busy()">
           Verificar

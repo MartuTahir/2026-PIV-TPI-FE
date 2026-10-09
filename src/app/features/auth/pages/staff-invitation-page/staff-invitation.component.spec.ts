@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -86,5 +86,98 @@ describe('StaffInvitationComponent', () => {
       password: 'StrongPassword42',
       termsVersion: '2026-1',
     });
+  });
+
+  it('submits registration, verifies OTP, and shows the login step', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      otpForm: { controls: { code: { setValue(value: string): void } } };
+      verifyOtp(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Verificá tu correo');
+    expect(api.register).toHaveBeenCalledWith({
+      token: 'private-token',
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      termsVersion: '2026-1',
+    });
+
+    component.otpForm.controls.code.setValue('123456');
+    component.verifyOtp();
+    fixture.detectChanges();
+    expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir a iniciar sesión');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('lobby');
+  });
+
+  it('resends only with the invitation token and uses a generic response', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      resendOtp(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    component.resendOtp();
+    fixture.detectChanges();
+    expect(api.resendOtp).toHaveBeenCalledWith('private-token');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'recibirás un nuevo código',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('staff@example.edu');
+  });
+
+  it('uses the same invalid-link message when peek fails', () => {
+    location = { replaceState: vi.fn() };
+    api = {
+      peek: vi.fn(() => throwError(() => new Error('invalid'))),
+      register: vi.fn(),
+      verifyOtp: vi.fn(),
+      resendOtp: vi.fn(),
+    };
+    TestBed.configureTestingModule({
+      imports: [StaffInvitationComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Location, useValue: location },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { fragment: 'token=bad', queryParamMap: convertToParamMap({}) } },
+        },
+        {
+          provide: AuthService,
+          useValue: { terms: () => of({ version: '2026-1', text: 'Terms' }) },
+        },
+        { provide: StaffInvitationService, useValue: api },
+      ],
+    });
+    fixture = TestBed.createComponent(StaffInvitationComponent);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+  });
+
+  it('shows Spanish inline validation messages after an incomplete submit', () => {
+    create();
+    const component = fixture.componentInstance as unknown as { submitRegistration(): void };
+    component.submitRegistration();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ingresá tus nombres.');
   });
 });
