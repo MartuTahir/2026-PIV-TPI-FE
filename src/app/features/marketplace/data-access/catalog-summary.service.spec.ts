@@ -55,14 +55,14 @@ describe('CatalogSummaryService · summaryResource', () => {
     req.flush([]);
   });
 
-  it('reads both the current camelCase and a snake_case wire format', async () => {
+  it('reads the snake_case wire format as camelCase and re-fetches when the ids change', async () => {
     const appRef = TestBed.inject(ApplicationRef);
     const ids = signal(['c-1']);
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(ids));
     TestBed.tick();
     http
       .expectOne(r => r.url.startsWith(SUMMARY_URL))
-      .flush([{ courseId: 'c-1', activeOffers: 2, inactiveOffers: 1, lastUpdatedAt: null }]);
+      .flush([{ course_id: 'c-1', active_offers: 2, inactive_offers: 1, last_updated_at: null }]);
     await appRef.whenStable();
     expect(resource.value()?.[0]?.activeOffers).toBe(2);
 
@@ -70,13 +70,20 @@ describe('CatalogSummaryService · summaryResource', () => {
     TestBed.tick();
     http
       .expectOne(r => r.url.startsWith(SUMMARY_URL))
-      .flush([{ course_id: 'c-2', active_offers: 5, inactive_offers: 0, last_updated_at: null }]);
+      .flush([
+        {
+          course_id: 'c-2',
+          active_offers: 5,
+          inactive_offers: 0,
+          last_updated_at: '2026-10-04T10:00:00',
+        },
+      ]);
     await appRef.whenStable();
     expect(resource.value()?.[0]).toEqual({
       courseId: 'c-2',
       activeOffers: 5,
       inactiveOffers: 0,
-      lastUpdatedAt: null,
+      lastUpdatedAt: '2026-10-04T10:00:00',
     });
   });
 });

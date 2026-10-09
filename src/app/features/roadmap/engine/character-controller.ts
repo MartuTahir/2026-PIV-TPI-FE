@@ -127,7 +127,7 @@ export class CharacterController {
       this.body = g;
       h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     } else {
-      // Modular character created in the city: it already comes assembled.
+      // Modular character created in the avatar editor: it already comes assembled.
       this.avatarBuild = avatar;
       g = avatar.group;
       this.body = avatar.body;

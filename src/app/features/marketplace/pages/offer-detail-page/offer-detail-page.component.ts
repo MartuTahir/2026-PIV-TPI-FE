@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { marketProblemOf } from '../../data-access/market-api-error';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { isMarketForbidden, marketProblemOf } from '../../data-access/market-api-error';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
@@ -23,10 +25,12 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
   selector: 'app-offer-detail-page',
   standalone: true,
   imports: [
+    RouterLink,
     OfferDetailComponent,
     GenericSpinner,
     GenericCallout,
     GenericButton,
+    GenericEmptyState,
     CourseMarketHeaderComponent,
     DevGodModePanelComponent,
   ],
@@ -40,11 +44,14 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     }
     @switch (failure()) {
       @case ('unavailable') {
-        <div role="alert">
-          <generic-callout tone="cyan" [title]="'Oferta no disponible'">
-            <p>Esta oferta ya no está disponible.</p>
-          </generic-callout>
-        </div>
+        <generic-empty-state
+          title="Oferta no disponible"
+          description="Esta oferta no existe o ya no se encuentra disponible."
+        >
+          <generic-button action variant="secondary" size="sm" [routerLink]="storefrontLink()">
+            Volver a la vitrina
+          </generic-button>
+        </generic-empty-state>
       }
       @case ('forbidden') {
         <div role="alert">
@@ -99,6 +106,11 @@ export class OfferDetailPageComponent {
 
   protected readonly offerResource = this.service.detail(() => this.offerId());
 
+  protected readonly storefrontLink = computed(() => {
+    const courseId = this.courseId();
+    return courseId ? ['/marketplace', 'course', courseId] : ['/marketplace'];
+  });
+
   /**
    * Why the offer cannot be shown. The backend reads the offer by id only, so an
    * offer of another course than the one in the URL is reported as unavailable
@@ -111,14 +123,15 @@ export class OfferDetailPageComponent {
       const courseId = this.courseId();
       return offer && courseId && offer.courseId !== courseId ? 'unavailable' : undefined;
     }
-    switch (marketProblemOf(error)?.status) {
-      case 404:
-        return 'unavailable';
-      case 403:
-        return 'forbidden';
-      default:
-        return 'failed';
+    const problem = marketProblemOf(error);
+    const slug = error instanceof ApiError ? (error.slug as string | null) : null;
+    if (problem?.status === 404 || slug === 'item-not-found' || slug === 'offer-not-available') {
+      return 'unavailable';
     }
+    if (problem?.status === 403 || isMarketForbidden(error)) {
+      return 'forbidden';
+    }
+    return 'failed';
   });
 
   /** Only read while there is no failure: a resource in error state throws on `value()`. */

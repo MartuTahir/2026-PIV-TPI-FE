@@ -12,6 +12,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
 } from './roadmap.models';
 
@@ -79,6 +80,16 @@ export abstract class RoadmapDataPort {
     nodeId: string,
     available: boolean,
   ): Observable<Activity>;
+
+  /**
+   * Materials of Courses each unit can link to its content nodes (HU-04, T-04.3), keyed by the
+   * roadmap section id. Courses owns the material: Roadmap only reads it. A unit that is not
+   * synced with a Courses section comes back with `matched: false`.
+   */
+  abstract listSectionMaterials(
+    courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>>;
 
   /** Relocates a node in the graphic editor (posicion_x/posicion_y, 05 §5/§6). */
   abstract moveNode(

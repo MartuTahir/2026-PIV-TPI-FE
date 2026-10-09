@@ -52,14 +52,20 @@
                 @if (entry.version > 1) {
                   <div class="diff-row">
                     <span class="k">Valor</span>
-                    <code class="diff-old">{{ formatValue(entry.previousValue) }}</code>
+                    <div class="value-box diff-col previous diff-old">
+                      <app-parameter-value [value]="entry.previousValue" [parameterKey]="key()" />
+                    </div>
                     <span aria-hidden="true">→</span>
-                    <code class="diff-new">{{ formatValue(entry.value) }}</code>
+                    <div class="value-box diff-col current diff-new">
+                      <app-parameter-value [value]="entry.value" [parameterKey]="key()" />
+                    </div>
                   </div>
                 } @else {
                   <div class="diff-row">
                     <span class="k">Valor inicial</span>
-                    <code class="diff-new">{{ formatValue(entry.value) }}</code>
+                    <div class="value-box diff-col current diff-new">
+                      <app-parameter-value [value]="entry.value" [parameterKey]="key()" />
+                    </div>
                   </div>
                 }
               </div>
