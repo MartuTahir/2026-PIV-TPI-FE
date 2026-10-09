@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
+import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
 import { Role } from '../../../../core/models/auth.model';
@@ -16,6 +17,7 @@ class StubAppealsService {
   readonly mockIsLoading: WritableSignal<boolean> = signal(false);
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCallCount = 0;
+  resolveAppeal = (): unknown => of({});
 
   getAppealsResource(): HttpResourceRef<AppealQueueItem[] | undefined> {
     return {
@@ -144,5 +146,48 @@ describe('ProfessorAppealsInboxComponent (T05)', () => {
 
     component.refreshAppeals();
     expect(appealsService.reloadCallCount).toBe(1);
+  });
+
+  it('opens resolution modal with ACCEPTED verdict when onAcceptAppeal is triggered', async () => {
+    await createComponent(true);
+    component.onAcceptAppeal(sampleAppeal);
+
+    expect(component.isResolutionModalOpen()).toBe(true);
+    expect(component.selectedAppeal()).toEqual(sampleAppeal);
+    expect(component.selectedAction()).toBe('ACCEPTED');
+  });
+
+  it('opens resolution modal with REJECTED verdict when onRejectAppeal is triggered', async () => {
+    await createComponent(true);
+    component.onRejectAppeal(sampleAppeal);
+
+    expect(component.isResolutionModalOpen()).toBe(true);
+    expect(component.selectedAppeal()).toEqual(sampleAppeal);
+    expect(component.selectedAction()).toBe('REJECTED');
+  });
+
+  it('reloads queue and resets selected state when modal resolves', async () => {
+    await createComponent(true);
+    component.onAcceptAppeal(sampleAppeal);
+
+    component.onAppealResolved({
+      appealId: 'app-1',
+      status: 'ACCEPTED',
+      resolvedAt: '2026-10-09T20:00:00Z',
+    });
+
+    expect(component.selectedAppeal()).toBeNull();
+    expect(component.selectedAction()).toBeNull();
+    expect(appealsService.reloadCallCount).toBe(1);
+  });
+
+  it('resets selected state when modal cancellation is received', async () => {
+    await createComponent(true);
+    component.onRejectAppeal(sampleAppeal);
+
+    component.onResolutionModalCancelled();
+
+    expect(component.selectedAppeal()).toBeNull();
+    expect(component.selectedAction()).toBeNull();
   });
 });

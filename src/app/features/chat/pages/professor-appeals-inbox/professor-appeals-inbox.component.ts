@@ -5,17 +5,25 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
-import type { AppealQueueItem } from '../../data-access/appeals.models';
+import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
 import { AppealCardComponent } from '../../ui/appeal-card/appeal-card.component';
+import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal/appeal-resolution-modal.component';
 
 /**
  * Smart container component displaying the teacher's pending moderation appeals queue
- * with adjacent message context and resolution controls (HU 4/7 - T05).
+ * with adjacent message context and resolution controls (HU 4/7 - T05 & T06).
  */
 @Component({
   selector: 'app-professor-appeals-inbox',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, AppealCardComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    AppealCardComponent,
+    AppealResolutionModalComponent,
+  ],
   template: `
     <section class="appeals-inbox" aria-labelledby="inbox-title">
       <!-- Section Header -->
@@ -118,6 +126,15 @@ import { AppealCardComponent } from '../../ui/appeal-card/appeal-card.component'
           }
         </ul>
       }
+
+      <!-- Appeal Resolution Modal (T06) -->
+      <app-appeal-resolution-modal
+        [(open)]="isResolutionModalOpen"
+        [appeal]="selectedAppeal()"
+        [action]="selectedAction()"
+        (resolved)="onAppealResolved($event)"
+        (cancelled)="onResolutionModalCancelled()"
+      />
     </section>
   `,
   styles: `
@@ -268,6 +285,15 @@ export class ProfessorAppealsInboxComponent {
     return this.appealsResource.value() ?? [];
   });
 
+  /** Controls visibility of the resolution modal (T06). */
+  readonly isResolutionModalOpen = signal<boolean>(false);
+
+  /** Currently selected appeal item to be resolved in the modal. */
+  readonly selectedAppeal = signal<AppealQueueItem | null>(null);
+
+  /** Currently selected verdict action for the modal. */
+  readonly selectedAction = signal<'ACCEPTED' | 'REJECTED' | null>(null);
+
   /** Updates the selected course id from user input. */
   onCourseIdChange(event: Event): void {
     const target = event.target as HTMLInputElement;
@@ -281,19 +307,34 @@ export class ProfessorAppealsInboxComponent {
 
   /**
    * Action triggered when teacher selects "Aceptar (Habilitar)".
-   * Provides the integration point for T06 resolution modal.
+   * Opens the resolution modal with ACCEPTED verdict.
    */
-  onAcceptAppeal(_appeal: AppealQueueItem): void {
-    // T06 will attach the resolution dialog. Log or emit event for now.
-    // Dispatches action context.
+  onAcceptAppeal(appeal: AppealQueueItem): void {
+    this.selectedAppeal.set(appeal);
+    this.selectedAction.set('ACCEPTED');
+    this.isResolutionModalOpen.set(true);
   }
 
   /**
    * Action triggered when teacher selects "Rechazar (Mantener bloqueo)".
-   * Provides the integration point for T06 resolution modal.
+   * Opens the resolution modal with REJECTED verdict.
    */
-  onRejectAppeal(_appeal: AppealQueueItem): void {
-    // T06 will attach the resolution dialog. Log or emit event for now.
-    // Dispatches action context.
+  onRejectAppeal(appeal: AppealQueueItem): void {
+    this.selectedAppeal.set(appeal);
+    this.selectedAction.set('REJECTED');
+    this.isResolutionModalOpen.set(true);
+  }
+
+  /** Callback when appeal is successfully resolved. */
+  onAppealResolved(_result: AppealResolutionResult): void {
+    this.selectedAppeal.set(null);
+    this.selectedAction.set(null);
+    this.refreshAppeals();
+  }
+
+  /** Callback when modal is cancelled or closed. */
+  onResolutionModalCancelled(): void {
+    this.selectedAppeal.set(null);
+    this.selectedAction.set(null);
   }
 }
