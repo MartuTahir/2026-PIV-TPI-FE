@@ -10,10 +10,11 @@
         class="field-input"
         type="datetime-local"
         [value]="from()"
-        [attr.max]="to() || now"
+        [attr.max]="to() || now()"
         [attr.aria-invalid]="fromError() ? 'true' : null"
         [attr.aria-describedby]="fromError() ? 'audit-from-error' : null"
         (input)="from.set(readDate($event))"
+        (focus)="refreshNow()"
       />
       @if (fromError()) {
         <small id="audit-from-error" class="field-error" role="alert">{{ fromError() }}</small>
@@ -27,10 +28,11 @@
         type="datetime-local"
         [value]="to()"
         [attr.min]="from()"
-        [attr.max]="now"
+        [attr.max]="now()"
         [attr.aria-invalid]="toError() ? 'true' : null"
         [attr.aria-describedby]="toError() ? 'audit-to-error' : null"
         (input)="to.set(readDate($event))"
+        (focus)="refreshNow()"
       />
       @if (toError()) {
         <small id="audit-to-error" class="field-error" role="alert">{{ toError() }}</small>

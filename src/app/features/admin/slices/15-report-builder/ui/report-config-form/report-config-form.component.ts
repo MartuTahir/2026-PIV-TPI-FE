@@ -162,8 +162,8 @@ export class ReportConfigFormComponent {
   readonly from = linkedSignal(() => this.preset()?.from ?? '');
   readonly to = linkedSignal(() => this.preset()?.to ?? '');
 
-  /** Local today (`yyyy-MM-dd`): caps the pickers and rejects a future day. */
-  readonly today = todayIsoDate();
+  /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
+  readonly today = signal(todayIsoDate());
 
   /** Errors are shown only after the first attempt; loading a template starts over. */
   readonly attempted = linkedSignal(() => {
@@ -303,6 +303,11 @@ export class ReportConfigFormComponent {
     return (event.target as HTMLInputElement).value;
   }
 
+  /** Refreshes the today cap, so a form left open across midnight keeps working. */
+  refreshToday(): void {
+    this.today.set(todayIsoDate());
+  }
+
   /** Live error of a period field: a future day wins over an inverted pair. */
   private fieldError(
     value: string,
@@ -313,7 +318,7 @@ export class ReportConfigFormComponent {
     if (value === '') {
       return '';
     }
-    if (value > this.today) {
+    if (value > todayIsoDate()) {
       return FUTURE_DATE_MESSAGE;
     }
     if (other === '') {

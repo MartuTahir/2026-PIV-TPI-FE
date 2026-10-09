@@ -1,5 +1,6 @@
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import {
@@ -116,5 +117,23 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.resource()).toBe('');
     expect(component.from()).toBe('');
     expect(emitted).toEqual([EMPTY_AUDIT_FILTERS]);
+  });
+
+  it('fromError_clockMovedAfterTheScreenOpened_usesTheLiveClock', () => {
+    // GIVEN a value that is future now and becomes past later
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 9, 9, 10, 0, 0));
+    component.from.set('2026-10-09T10:20');
+    const whileFuture = component.fromError();
+
+    // WHEN the clock advances and the value is set again
+    vi.setSystemTime(new Date(2026, 9, 9, 10, 30, 0));
+    component.from.set('2026-10-09T10:25');
+
+    // THEN the validation follows the live clock, not the value frozen at open
+    expect(whileFuture).toBe(FUTURE_DATE_TIME_MESSAGE);
+    expect(component.fromError()).toBe('');
+
+    vi.useRealTimers();
   });
 });

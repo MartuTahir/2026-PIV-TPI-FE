@@ -37,8 +37,8 @@ export class AdminAuditFiltersComponent {
   readonly from = signal('');
   readonly to = signal('');
 
-  /** Local now (`yyyy-MM-ddTHH:mm`): caps the pickers and rejects a future instant. */
-  readonly now = nowLocalDateTime();
+  /** Local now (`yyyy-MM-ddTHH:mm`): caps the pickers; refreshed when a date field takes focus. */
+  readonly now = signal(nowLocalDateTime());
 
   // Plain string comparison is enough: both values are zero-padded
   // `yyyy-MM-ddTHH:mm` in the same local time zone, so lexicographic order
@@ -47,14 +47,17 @@ export class AdminAuditFiltersComponent {
     this.from() !== '' && this.to() !== '' && this.from() > this.to() ? INVERTED_RANGE_MESSAGE : '',
   );
 
-  /** Live error of the start field: a future instant. */
-  readonly fromError = computed(() =>
-    this.from() !== '' && this.from() > this.now ? FUTURE_DATE_TIME_MESSAGE : '',
-  );
+  /** Live error of the start field: a future instant wins over an inverted range. */
+  readonly fromError = computed(() => {
+    if (this.from() !== '' && this.from() > nowLocalDateTime()) {
+      return FUTURE_DATE_TIME_MESSAGE;
+    }
+    return this.rangeError();
+  });
 
   /** Live error of the end field: a future instant wins over an inverted range. */
   readonly toError = computed(() => {
-    if (this.to() !== '' && this.to() > this.now) {
+    if (this.to() !== '' && this.to() > nowLocalDateTime()) {
       return FUTURE_DATE_TIME_MESSAGE;
     }
     return this.rangeError();
@@ -66,6 +69,11 @@ export class AdminAuditFiltersComponent {
   /** Reads the value of a native date control that fired an input event. */
   readDate(event: Event): string {
     return (event.target as HTMLInputElement).value;
+  }
+
+  /** Refreshes the now cap, so a screen left open keeps working. */
+  refreshNow(): void {
+    this.now.set(nowLocalDateTime());
   }
 
   apply(): void {
