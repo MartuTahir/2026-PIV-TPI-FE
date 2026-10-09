@@ -38,6 +38,8 @@ function setUp(role: Role): {
         useValue: {
           me: (): Observable<MeResponse> => of(me),
           myEnrollments: (): Observable<never[]> => of([]),
+          notificationPreferences: () => of({ preferences: [] }),
+          updateNotificationPreference: () => of({ key: 'STAFF_ACCESS_REQUESTED', enabled: true }),
           profileDetailsResource: (): object => ({
             hasValue: (): boolean => false,
             value: (): undefined => undefined,

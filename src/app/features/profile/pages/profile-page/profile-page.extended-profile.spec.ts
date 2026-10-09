@@ -74,6 +74,14 @@ class ProfileServiceStub {
     this.updateCalls.push(body);
     return this.update$;
   }
+
+  notificationPreferences(): Observable<{ preferences: [] }> {
+    return of({ preferences: [] });
+  }
+
+  updateNotificationPreference(): Observable<{ key: string; enabled: boolean }> {
+    return of({ key: 'STAFF_ACCESS_REQUESTED', enabled: true });
+  }
 }
 
 describe('ProfilePageComponent (extended profile)', () => {

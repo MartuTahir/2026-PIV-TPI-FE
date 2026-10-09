@@ -27,6 +27,7 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   ThemeName,
@@ -52,6 +53,10 @@ import {
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
+import {
+  defaultNotificationPreferences,
+  NotificationPreferenceKey,
+} from '../../data-access/notification-preferences.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
@@ -102,6 +107,7 @@ function formatDateTime(value: string | null | undefined): string | null {
     GenericModal,
     GenericSegmented,
     GenericSpinner,
+    GenericSwitch,
     GenericTabs,
     TPipe,
     LanguageSwitcherComponent,
@@ -138,6 +144,10 @@ export class ProfilePageComponent {
   protected readonly enrollmentsLoading = signal(false);
   /** Pending whitelist requests for admins; `null` while unknown. */
   protected readonly pendingRequests = signal<number | null>(null);
+  protected readonly notificationPreferences = signal(defaultNotificationPreferences());
+  protected readonly notificationPreferencesLoading = signal(true);
+  protected readonly notificationPreferenceSaving = signal<NotificationPreferenceKey | null>(null);
+  protected readonly notificationPreferencesError = signal('');
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -218,6 +228,8 @@ export class ProfilePageComponent {
       this.activeTab.set(requestedTab);
     }
 
+    this.loadNotificationPreferences();
+
     // An unsaved accent preview must not outlive the appearance tab or the page.
     effect(() => {
       if (this.activeTab() !== 'appearance') untracked(() => this.accentService.discardPreview());
@@ -248,6 +260,53 @@ export class ProfilePageComponent {
           ),
         );
     }
+  }
+
+  protected changeNotificationPreference(key: NotificationPreferenceKey, enabled: boolean): void {
+    if (this.notificationPreferenceSaving()) return;
+    const previous = this.notificationPreferences()[key];
+    this.notificationPreferences.update(current => ({ ...current, [key]: enabled }));
+    this.notificationPreferencesError.set('');
+    this.notificationPreferenceSaving.set(key);
+    this.profileService.updateNotificationPreference(key, enabled).subscribe({
+      next: preference => {
+        this.notificationPreferences.update(current => ({ ...current, [key]: preference.enabled }));
+        this.notificationPreferenceSaving.set(null);
+      },
+      error: (error: unknown) => {
+        this.notificationPreferences.update(current => ({ ...current, [key]: previous }));
+        this.notificationPreferenceSaving.set(null);
+        this.notificationPreferencesError.set(this.notificationPreferenceError(error, false));
+      },
+    });
+  }
+
+  private loadNotificationPreferences(): void {
+    this.profileService.notificationPreferences().subscribe({
+      next: response => {
+        const preferences = { ...defaultNotificationPreferences() };
+        for (const preference of response.preferences) {
+          preferences[preference.key] = preference.enabled;
+        }
+        this.notificationPreferences.set(preferences);
+        this.notificationPreferencesLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.notificationPreferencesLoading.set(false);
+        this.notificationPreferencesError.set(this.notificationPreferenceError(error, true));
+      },
+    });
+  }
+
+  private notificationPreferenceError(error: unknown, isLoad: boolean): string {
+    if (error instanceof ApiError && error.problem.type.split('/').pop() === 'validation') {
+      return this.i18n.t('profile.notificationPreferences.errors.invalid');
+    }
+    return this.i18n.t(
+      isLoad
+        ? 'profile.notificationPreferences.errors.load'
+        : 'profile.notificationPreferences.errors.save',
+    );
   }
 
   protected setTheme(theme: string): void {
