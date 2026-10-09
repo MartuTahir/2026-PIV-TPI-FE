@@ -11,6 +11,7 @@ import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/bad
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
+import { xpBarMaskTransform } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -368,13 +369,8 @@ export class RankingDetailComponent {
     return this.catalogBadges().filter(i => ids.has(i.badgeId));
   });
 
-  protected readonly xpPct = computed(() => {
-    const xp = this.row().xpTotal;
-    return Math.round(((xp % 700) / 700) * 100);
-  });
-
-  /** Slides the cover right to reveal `xpPct` percent without moving or scaling the stripes. */
-  protected readonly xpMaskTransform = computed(() => `translateX(${this.xpPct()}%)`);
+  /** Slides the cover right to reveal the XP earned in the current level. */
+  protected readonly xpMaskTransform = computed(() => xpBarMaskTransform(this.row().xpTotal));
 
   protected readonly candidate = computed(() => {
     const f = this.identified();

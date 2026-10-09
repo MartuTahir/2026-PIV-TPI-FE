@@ -116,11 +116,11 @@
 /* The bar is always full width and grows by scaling, so filling it never triggers layout. */
 .progress i {
   display: block;
+  transform: scaleX(0);
+  transform-origin: left center;
   width: 100%;
   height: 100%;
   background: var(--accent-primary-fill);
-  transform: scaleX(0);
-  transform-origin: left center;
   animation: fill var(--done-ms, 1200ms) linear forwards;
 }
 
