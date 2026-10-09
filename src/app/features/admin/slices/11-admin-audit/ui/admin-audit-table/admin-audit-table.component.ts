@@ -20,13 +20,6 @@ import { AuditEntry } from '../../data-access/admin-audit.models';
 import { MISSING_VALUE, toAuditExportRow } from '../../data-access/audit-entry.view';
 import { eventLabel, eventTone } from '../audit-event-types';
 
-// The row helpers live in data-access, shared with the export (FX-02).
-export {
-  AUDIT_TIMESTAMP_FORMAT,
-  MISSING_VALUE,
-  resourceOf,
-} from '../../data-access/audit-entry.view';
-
 const COLUMNS: GenericTableColumn[] = [
   { key: 'occurredAt', header: 'Cuándo', sortable: true },
   { key: 'action', header: 'Evento', sortable: true },

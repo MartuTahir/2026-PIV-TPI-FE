@@ -34,6 +34,39 @@ describe('AdminAuditExportComponent', () => {
     );
   });
 
+  function innerButtons(): HTMLButtonElement[] {
+    return Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        'generic-button button',
+      ),
+    );
+  }
+
+  it('click_eachButton_emitsItsOwnFormat', () => {
+    // GIVEN
+    fixture.detectChanges();
+    const [json, csv] = innerButtons();
+
+    // WHEN
+    csv.click();
+    json.click();
+
+    // THEN
+    expect(requested).toEqual(['csv', 'json']);
+  });
+
+  it('click_disabled_emitsNothing', () => {
+    // GIVEN
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // WHEN
+    innerButtons().forEach(button => button.click());
+
+    // THEN
+    expect(requested).toEqual([]);
+  });
+
   it('request_enabled_emitsThePickedFormat', () => {
     // GIVEN
     fixture.detectChanges();

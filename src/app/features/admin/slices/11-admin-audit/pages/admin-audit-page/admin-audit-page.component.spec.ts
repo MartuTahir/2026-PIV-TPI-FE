@@ -278,7 +278,7 @@ describe('AdminAuditPageComponent', () => {
     // THEN
     expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
   });
-  it('exportHistory_json_downloadsEveryFilteredRecordAsReceived', async () => {
+  it('exportHistory_json_downloadsEveryFilteredRecordWithTheFrontKeys', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
     const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' };
@@ -356,6 +356,78 @@ describe('AdminAuditPageComponent', () => {
     expect(exportService.exportToCsv).not.toHaveBeenCalled();
   });
 
+  it('exportButtons_click_downloadEachFormat', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    // WHEN
+    button('Exportar CSV')?.querySelector('button')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+    expect(exportService.exportToJson).not.toHaveBeenCalled();
+
+    // WHEN
+    button('Exportar JSON')?.querySelector('button')?.click();
+
+    // THEN
+    expect(exportService.exportToJson).toHaveBeenCalledWith([entry], auditExportFileName());
+    expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+  });
+
+  it('exportDisabled_whileThePageLoads_isTrue', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null }, isLoading: true });
+
+    // THEN
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
+  });
+
+  it('exportDisabled_afterTheHistoryFailed_isTrue', async () => {
+    // GIVEN / WHEN
+    await createFixture({ error: backendError(503, 'Service Unavailable') });
+
+    // THEN
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
+    fixture.componentInstance.exportHistory('csv');
+    expect(exportFilters).toEqual([]);
+  });
+
+  it('applyFilters_afterATruncatedExport_dropsThePartialNotice', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 5000, nextOffset: 20 } });
+    exportResult = of({ entries: [entry], truncated: true });
+    fixture.componentInstance.exportHistory('csv');
+    fixture.detectChanges();
+    expect(element().textContent).toContain(TRUNCATED_EXPORT_NOTICE);
+
+    // WHEN
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-01' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.exportNotice()).toBeNull();
+    expect(element().textContent).not.toContain(TRUNCATED_EXPORT_NOTICE);
+  });
+
+  it('applyFilters_afterAFailedExport_dropsTheError', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    exportResult = throwError(() => backendError(503, 'Service Unavailable'));
+    fixture.componentInstance.exportHistory('json');
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No se pudo exportar la auditoría');
+
+    // WHEN
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-01' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.exportFailure()).toBeNull();
+    expect(element().textContent).not.toContain('No se pudo exportar la auditoría');
+  });
+
   it('exportHistory_emptyHistory_isDisabledAndDoesNothing', async () => {
     // GIVEN
     await createFixture({ value: { items: [], total: 0, nextOffset: null } });
@@ -370,9 +442,20 @@ describe('AdminAuditPageComponent', () => {
 
   it('auditExportFileName_givenDay_namesTheFileAfterIt', () => {
     // GIVEN / WHEN
-    const name = auditExportFileName(new Date('2026-10-07T12:00:00Z'));
+    const name = auditExportFileName(new Date(2026, 9, 7, 12, 0));
 
     // THEN
     expect(name).toBe('auditoria-administrativa-2026-10-07');
+  });
+
+  it('auditExportFileName_lateAtNight_usesTheLocalDay', () => {
+    // GIVEN 23:30 local time, already the next day in UTC west of Greenwich
+    const lateAtNight = new Date(2026, 9, 8, 23, 30);
+
+    // WHEN
+    const name = auditExportFileName(lateAtNight);
+
+    // THEN
+    expect(name).toBe('auditoria-administrativa-2026-10-08');
   });
 });

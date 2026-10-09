@@ -11,7 +11,6 @@ import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audi
  */
 @Component({
   selector: 'app-admin-audit-export',
-  standalone: true,
   imports: [GenericButton],
   template: `
     <div class="audit-export" role="group" aria-label="Exportar la auditoría filtrada">

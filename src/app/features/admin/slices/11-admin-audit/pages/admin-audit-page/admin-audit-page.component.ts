@@ -29,9 +29,11 @@ import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 export const TRUNCATED_EXPORT_NOTICE = `Se exportaron los primeros ${MAX_EXPORT_ROWS} registros. Acotá los filtros para exportar el resto.`;
 
-/** File name of an export, without extension: one per day. */
+/** File name of an export, without extension: one per local day, the zone of the dates inside. */
 export function auditExportFileName(today: Date = new Date()): string {
-  return `auditoria-administrativa-${today.toISOString().slice(0, 10)}`;
+  const month = `${today.getMonth() + 1}`.padStart(2, '0');
+  const day = `${today.getDate()}`.padStart(2, '0');
+  return `auditoria-administrativa-${today.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -118,8 +120,13 @@ export class AdminAuditPageComponent {
     () => this.auditResource.isLoading() || this.failure() !== null || this.entries().length === 0,
   );
 
-  /** A new search always starts from the first page. */
+  /**
+   * A new search always starts from the first page and drops the notices of
+   * the last export, which no longer describe what is on screen.
+   */
   applyFilters(filters: AuditFilters): void {
+    this.exportNotice.set(null);
+    this.exportFailure.set(null);
     this.appliedFilters.set(filters);
     this.visitedOffsets.set([]);
     this.offset.set(0);
@@ -148,8 +155,8 @@ export class AdminAuditPageComponent {
 
   /**
    * Downloads every record that matches the applied filters, not only the
-   * page on screen, as JSON (the records as the backend sends them) or CSV
-   * (the table columns plus the payload).
+   * page on screen, as JSON (the records as the front reads them, with
+   * camelCase keys) or CSV (the table columns plus the trace and the payload).
    */
   exportHistory(format: AuditExportFormat): void {
     if (this.exporting() || this.exportDisabled()) {
