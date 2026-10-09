@@ -55,6 +55,7 @@ import {
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
@@ -107,6 +108,7 @@ function formatDateTime(value: string | null | undefined): string | null {
     LinkedProvidersComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
