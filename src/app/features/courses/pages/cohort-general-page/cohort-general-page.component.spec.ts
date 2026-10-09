@@ -244,6 +244,13 @@ describe('CohortGeneralPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
   });
 
+  it('hides the marketplace management of an archived cohort', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Gestionar vitrina');
+  });
+
   it('renders the integrated section workspace with backend section data', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const hostEl = compiled.querySelector('.sections-workspace');
