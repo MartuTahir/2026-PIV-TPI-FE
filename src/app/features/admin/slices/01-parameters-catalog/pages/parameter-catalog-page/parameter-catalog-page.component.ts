@@ -27,8 +27,19 @@ import {
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
+import {
+  ExportFormat,
+  ExportToolsComponent,
+} from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import {
+  ExportedParameter,
+  PARAMETER_CSV_COLUMNS,
+  parameterExportFilename,
+  toExportedParameter,
+} from '../../data-access/parameters-export.models';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Rows per page of the catalog table. */
@@ -73,6 +84,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
     GenericTitle,
     ParameterEditModalComponent,
     ParameterValueComponent,
+    ExportToolsComponent,
   ],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
@@ -83,6 +95,7 @@ export class ParameterCatalogPageComponent {
   private readonly mutationService = inject(ParameterMutationService);
   private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
+  private readonly exportService = inject(ExportService);
 
   readonly parametersResource = this.parametersService.parametersResource();
 
@@ -107,8 +120,17 @@ export class ParameterCatalogPageComponent {
       : null,
   );
 
+  /**
+   * Rows the registry holds. `value()` throws while the request is in the
+   * error state, so it is only read once the registry has a value; a failed
+   * request leaves the page on its error notice instead of breaking it.
+   */
+  private readonly registry = computed<GlobalParameter[]>(() =>
+    this.parametersResource.hasValue() ? this.parametersResource.value() : [],
+  );
+
   readonly allParameters = computed<GlobalParameter[]>(() => {
-    const combined = [...(this.parametersResource.value() ?? [])];
+    const combined = [...this.registry()];
     // The backend holds the confirmed and candidate parameters; the static ones fill the gaps.
     for (const external of EXTERNAL_PARAMETERS) {
       if (!combined.some(param => param.key === external.key)) {
@@ -182,8 +204,31 @@ export class ParameterCatalogPageComponent {
     }
   }
 
+  /**
+   * Rows of the JSON and CSV export: the whole catalog as the table lists it,
+   * whatever the search or the tab. None until the registry has loaded, so a
+   * failed request never exports the static parameters alone.
+   */
+  readonly exportableParameters = computed<ExportedParameter[]>(() =>
+    this.parametersResource.hasValue() ? this.allParameters().map(toExportedParameter) : [],
+  );
+
   loadCatalog(): void {
     this.parametersResource.reload();
+  }
+
+  /** Downloads the catalog, built in the browser, in the format the admin chose. */
+  exportCatalog(format: ExportFormat): void {
+    const rows = this.exportableParameters();
+    if (rows.length === 0) {
+      return;
+    }
+    const filename = parameterExportFilename();
+    if (format === 'json') {
+      this.exportService.exportToJson(rows, filename);
+    } else {
+      this.exportService.exportToCsv(rows, filename, PARAMETER_CSV_COLUMNS);
+    }
   }
 
   openEditModal(param: GlobalParameter): void {
