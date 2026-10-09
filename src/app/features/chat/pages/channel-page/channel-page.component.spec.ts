@@ -15,6 +15,7 @@ try {
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatRoom, LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
@@ -71,6 +72,7 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
   let chatServiceMock: MockChatService;
   let authServiceMock: MockAuthService;
   let channelStateMock: MockChatChannelStateService;
+  let toastMock: { success: ReturnType<typeof vi.fn> };
   let currentRouteChannelId: string | null = 'room-1';
 
   beforeEach(async () => {
@@ -79,6 +81,7 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
     chatServiceMock = new MockChatService();
     authServiceMock = new MockAuthService();
     channelStateMock = new MockChatChannelStateService();
+    toastMock = { success: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [ChannelPageComponent],
@@ -99,6 +102,7 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
         { provide: ChatService, useValue: chatServiceMock },
         { provide: AuthService, useValue: authServiceMock },
         { provide: ChatChannelStateService, useValue: channelStateMock },
+        { provide: ToastService, useValue: toastMock },
       ],
     }).compileComponents();
 
@@ -306,6 +310,41 @@ describe('ChannelPageComponent (HU 4/4 & RF-CHT-12 UI Verification)', () => {
       );
       expect(component.appealMessage()).toBeNull();
       expect(component.appealSubmitting()).toBe(false);
+      expect(component.isAppealPending('server-msg-2')).toBe(true);
+      expect(toastMock.success).toHaveBeenCalledWith(
+        'Tu solicitud de apelación fue enviada al profesor a cargo',
+      );
+      expect(component.appealAnnouncement()).toBe(
+        'Tu solicitud de apelación fue enviada al profesor a cargo',
+      );
+    });
+
+    it('replaces the appeal button with an in-review badge after a successful appeal', () => {
+      component.submitAppeal({
+        messageId: 'server-msg-2',
+        reason: 'Solicito revisión del bloqueo.',
+      });
+      fixture.detectChanges();
+
+      expect(compiled.textContent).toContain('En revisión por el profesor');
+      expect(compiled.textContent).not.toContain('Pedir revisión');
+      expect(compiled.querySelector('generic-badge')?.textContent).toContain(
+        'En revisión por el profesor',
+      );
+      expect(compiled.querySelector('.thread__sr-status')?.textContent).toContain(
+        'Tu solicitud de apelación fue enviada al profesor a cargo',
+      );
+    });
+
+    it('does not open the appeal modal again for a message already under review', () => {
+      component.submitAppeal({
+        messageId: 'server-msg-2',
+        reason: 'Solicito revisión del bloqueo.',
+      });
+
+      component.openAppeal(blockedMessage);
+
+      expect(component.appealMessage()).toBeNull();
     });
 
     it('keeps the appeal modal open and shows an error when submit fails', () => {
