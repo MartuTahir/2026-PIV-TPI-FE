@@ -1,6 +1,7 @@
+import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
   AttachmentMarker,
@@ -10,6 +11,7 @@ import type {
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
+import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -472,12 +474,13 @@ describe('PlayComponent', () => {
   describe('content chest detail (HU-05)', () => {
     async function openSection(
       sectionId: string,
+      adapter: Type<RoadmapDataPort> = InMemoryRoadmapAdapter,
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
-          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          { provide: RoadmapDataPort, useClass: adapter },
           {
             provide: ActivatedRoute,
             useValue: {
@@ -566,6 +569,205 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Este contenido existe, pero está bloqueado.');
       expect(html.textContent).not.toContain('Introducción de la unidad');
       expect(html.textContent).not.toContain('Leer');
+    });
+
+    /** In-memory port whose unlocked node details carry the material the test queues. */
+    function adapterServing(materials: (NodeMaterial | undefined)[]): Type<RoadmapDataPort> {
+      let calls = 0;
+      return class extends InMemoryRoadmapAdapter {
+        override getNodeDetail(courseId: string, nodeId: string): Observable<NodeDetail> {
+          const material = materials[Math.min(calls++, materials.length - 1)];
+          return super
+            .getNodeDetail(courseId, nodeId)
+            .pipe(
+              map(detail =>
+                detail.status === 'unlocked'
+                  ? { ...detail, material, resourceUrl: 'https://local.example/resource-url' }
+                  : detail,
+              ),
+            );
+        }
+      };
+    }
+
+    const fresh = (accessUrl: string): NodeMaterial => ({
+      contentId: 'c-1',
+      status: 'published',
+      title: 'Guía de Courses',
+      type: 'FILE',
+      accessUrl,
+      accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+    });
+
+    function externalLinks(html: HTMLElement): string[] {
+      return Array.from(html.querySelectorAll('a[target="_blank"]')).map(
+        link => link.getAttribute('href') ?? '',
+      );
+    }
+
+    it('opens the material with the Courses URL and never the local resourceUrl (T-42.3)', async () => {
+      const fixture = await openSection(
+        'u1',
+        adapterServing([fresh('https://files.example/courses-guide')]),
+      );
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Guía de Courses');
+      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+
+      fixture.componentInstance.startReading(chestOf('u1-a1', 'u1'));
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html.querySelector('.hud-panel-reading')).not.toBeNull();
+      expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
+      expect(html.innerHTML).not.toContain('local.example');
+    });
+
+    it('shows no material block for a chest without material', async () => {
+      const fixture = await openSection('u1', adapterServing([undefined]));
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Pendiente');
+      expect(html.querySelector('app-material-access section')).toBeNull();
+      expect(externalLinks(html)).toEqual([]);
+    });
+
+    it('does not break on a material the front does not know', async () => {
+      const fixture = await openSection(
+        'u1',
+        adapterServing([{ contentId: 'c-1', status: 'not-available' }]),
+      );
+
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      expect(html.textContent).toContain('Material no disponible por ahora');
+      expect(html.textContent).toContain('Leer');
+    });
+
+    it('fetches the detail again when the URL is expired and opens the new one', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+      const expired = {
+        ...fresh('https://files.example/old'),
+        accessUrlExpiresAt: '2000-01-01T00:00:00Z',
+      };
+      const fixture = await openSection(
+        'u1',
+        adapterServing([expired, fresh('https://files.example/new')]),
+      );
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      await settle();
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open).toHaveBeenCalledWith('https://files.example/new', '_blank');
+      open.mockRestore();
+    });
+
+    describe('when the student walks away while the URL is being renewed', () => {
+      /**
+       * Details have an expired URL until `armed`; from then on they carry a fresh one and wait
+       * for `release`. Other callers (the unit content list) also ask for details, so the switch is
+       * flipped by the test right before the click instead of counting calls.
+       */
+      function slowRenewalAdapter(
+        release: Subject<void>,
+        state: { armed: boolean },
+      ): Type<RoadmapDataPort> {
+        return class extends InMemoryRoadmapAdapter {
+          override getNodeDetail(courseId: string, nodeId: string): Observable<NodeDetail> {
+            const armed = state.armed;
+            const material = armed
+              ? fresh('https://files.example/new')
+              : {
+                  ...fresh('https://files.example/old'),
+                  accessUrlExpiresAt: '2000-01-01T00:00:00Z',
+                };
+            return super.getNodeDetail(courseId, nodeId).pipe(
+              delayWhen(() => (armed ? release : of(undefined))),
+              map(detail => (detail.status === 'unlocked' ? { ...detail, material } : detail)),
+            );
+          }
+        };
+      }
+
+      async function startRenewal(release: Subject<void>): Promise<{
+        fixture: ComponentFixture<HexWorldPageComponent>;
+        html: HTMLElement;
+      }> {
+        const state = { armed: false };
+        const fixture = await openSection('u1', slowRenewalAdapter(release, state));
+        const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        state.armed = true;
+        html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+        fixture.detectChanges();
+        await settle();
+        return { fixture, html };
+      }
+
+      it('keeps the detail and its link on screen while the URL is renewed', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const release = new Subject<void>();
+        const { fixture, html } = await startRenewal(release);
+
+        expect(html.querySelector('a[target="_blank"]')).not.toBeNull();
+
+        release.next();
+        await settle();
+        fixture.detectChanges();
+
+        expect(open).toHaveBeenCalledWith('https://files.example/new', '_blank');
+        open.mockRestore();
+      });
+
+      it('opens nothing if it moved away from the chest before the new URL arrived', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const release = new Subject<void>();
+        const { fixture, html } = await startRenewal(release);
+
+        fixture.componentInstance.near.set(null);
+        fixture.detectChanges();
+        await settle();
+        release.next();
+        await settle();
+        // Back at the chest: the old renewal must not fire by itself.
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        release.next();
+        await settle();
+        fixture.detectChanges();
+
+        expect(open).not.toHaveBeenCalled();
+        expect(html.textContent).not.toContain('No pudimos abrir el material');
+        open.mockRestore();
+      });
+    });
+
+    it('says it could not open the material when the new URL is still expired', async () => {
+      const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+      const expired = {
+        ...fresh('https://files.example/old'),
+        accessUrlExpiresAt: '2000-01-01T00:00:00Z',
+      };
+      const fixture = await openSection('u1', adapterServing([expired]));
+      const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+      html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(open).not.toHaveBeenCalled();
+      expect(html.textContent).toContain('No pudimos abrir el material, intentá de nuevo');
+      open.mockRestore();
     });
 
     it('the chest counter shows the chests read on this island over its total', async () => {

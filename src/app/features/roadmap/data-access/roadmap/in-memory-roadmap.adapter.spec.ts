@@ -252,7 +252,38 @@ describe('InMemoryRoadmapAdapter', () => {
         type: 'theory',
         isMandatory: theory.isMandatory,
         readByMe: false,
+        material: detail.status === 'unlocked' ? detail.material : undefined,
       });
+      expect(detail.status === 'unlocked' && detail.material?.status).toBe('published');
+    });
+
+    it('serves the example link of the seed as a published material (T-42.3)', async () => {
+      const withLink = seed.sections[0].activities.find(a => a.type === 'theory' && a.resourceUrl);
+      if (!withLink) throw new Error('The seed has no unlocked theory node with a link');
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, withLink.id));
+
+      expect(detail.status === 'unlocked' && detail.material).toMatchObject({
+        status: 'published',
+        title: withLink.name,
+        accessUrl: withLink.resourceUrl,
+      });
+    });
+
+    it('has no material when the node has no link', async () => {
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, seed.sections[0].id, {
+          name: 'Sin enlace',
+          type: 'theory',
+          isMandatory: false,
+          allowedRetries: 0,
+        }),
+      );
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, created.id));
+
+      expect(detail.status).toBe('unlocked');
+      expect(detail.status === 'unlocked' && detail.material).toBeFalsy();
     });
 
     it('reports the node as read once the student marked it', async () => {

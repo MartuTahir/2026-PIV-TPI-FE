@@ -175,6 +175,21 @@ export interface BackendNodeDetail {
   type?: BackendNodeType;
   mandatory?: boolean;
   readByMe?: boolean;
+  /** Courses material of an unlocked content node (T-42.2); null/absent when none is linked. */
+  material?: BackendNodeMaterial | null;
+}
+
+/**
+ * `material` block of the node detail. Same rules as {@link BackendUnitMaterial}: `status` is a
+ * plain `string` so an unknown value degrades to "not available".
+ */
+export interface BackendNodeMaterial {
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
 }
 
 /**

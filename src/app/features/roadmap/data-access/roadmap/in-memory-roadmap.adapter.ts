@@ -11,6 +11,8 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeMaterial,
+  UnlockedNodeDetail,
   NodeRules,
   PrerequisiteMode,
   Progress,
@@ -512,14 +514,34 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (activity.available === false || status === 'locked') {
       return of({ id: nodeId, status: 'locked' });
     }
-    return of({
+    const detail: UnlockedNodeDetail = {
       id: nodeId,
       status: 'unlocked',
       title: activity.name,
       type: activity.type,
       isMandatory: activity.isMandatory,
       readByMe: (p.readingsContent ?? []).some(reading => reading.nodeId === nodeId),
-    });
+    };
+    // Like the backend, the material is optional: only a node with an example link has one.
+    const material = this.exampleMaterialOf(activity);
+    if (material) detail.material = material;
+    return of(detail);
+  }
+
+  /**
+   * Mock of the `material` block (T-42.3): the example link of the seed, served as a published
+   * material that never expires. A video link reads as `LINK`; any other as `FILE`.
+   */
+  private exampleMaterialOf(activity: Activity): NodeMaterial | undefined {
+    if (!activity.resourceUrl) return undefined;
+    return {
+      contentId: `mock-content-${activity.id}`,
+      status: 'published',
+      title: activity.name,
+      type: activity.resourceType === 'video' ? 'LINK' : 'FILE',
+      accessUrl: activity.resourceUrl,
+      accessUrlExpiresAt: '2099-12-31T23:59:59Z',
+    };
   }
 
   getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
