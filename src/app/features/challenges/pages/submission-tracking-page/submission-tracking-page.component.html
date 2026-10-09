@@ -135,7 +135,14 @@
               <span class="numeric">{{ startedLabel(rowFor(value)) }}</span>
             </ng-template>
             <ng-template genericTableCell="score" let-value>
-              <span class="numeric">{{ scoreLabel(rowFor(value)) }}</span>
+              @let row = rowFor(value);
+              <span class="numeric">{{ scoreLabel(row) }}</span>
+              @if (rawScoreLabel(row); as raw) {
+                <span class="student-detail">{{ raw }}</span>
+              }
+              @if (row.attempt?.late) {
+                <span class="student-detail">{{ 'submissionTracking.late' | t }}</span>
+              }
             </ng-template>
             <ng-template genericTableCell="action" let-value>
               @let row = rowFor(value);

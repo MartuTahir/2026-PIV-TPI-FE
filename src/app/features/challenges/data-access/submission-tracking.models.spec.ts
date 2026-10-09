@@ -22,8 +22,10 @@ const attempt = (overrides: Partial<TrackingAttempt> = {}): TrackingAttempt => (
   submittedAt: null,
   completedAt: null,
   score: null,
+  effectiveScore: null,
   verdict: null,
   closureReason: null,
+  late: false,
   ...overrides,
 });
 const enrollment = (overrides: Partial<EnrollmentResponse> = {}): EnrollmentResponse => ({
@@ -42,17 +44,8 @@ const snapshot = (overrides: Partial<TrackingSnapshot> = {}): TrackingSnapshot =
   challenge: {
     id: 'challenge-1',
     title: 'Test challenge',
-    authorId: 'teacher',
-    type: 'PRACTICAL',
-    status: 'PUBLISHED',
-    incomplete: false,
     currentVersion: 1,
-    description: '',
-    difficulty: 'BASIC',
-    mandatory: true,
-    retries: 3,
-    approvalThreshold: 70,
-    createdAt: '2026-10-01',
+    type: 'PRACTICAL',
   },
   cohort: {
     id: 'cohort-1',
@@ -171,6 +164,12 @@ describe('submission tracking projection', () => {
       }),
     );
     expect(trackingSummary(rows)).toMatchObject({ total: 1, pending: 1, finished: 0 });
+  });
+  it('treats an attempt awaiting a manual grade as pending', () => {
+    const rows = trackingRows(snapshot({ attempts: [attempt({ status: 'PENDING_MANUAL' })] }));
+
+    expect(trackingState(rows[0].attempt)).toBe('awaitingCorrection');
+    expect(trackingSummary(rows)).toMatchObject({ total: 1, pending: 1 });
   });
   it('keeps attempts of former students without claiming they are actively enrolled', () => {
     const rows = trackingRows(snapshot({ enrollments: [] }));

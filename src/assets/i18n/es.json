@@ -123,11 +123,13 @@
     "annulled": "Intento anulado correctamente.",
     "closedError": "El intento ya está cerrado. Cerrá este diálogo y actualizá la página para consultar su estado.",
     "annulError": "No se pudo anular el intento. El cambio no fue confirmado. Conservamos el motivo para que puedas reintentar.",
+    "rawScore": "Original: {{ score }}",
+    "late": "Entrega tardía",
     "columns": {
       "student": "Alumno",
       "state": "Estado",
       "started": "Inicio",
-      "score": "Puntaje del corrector",
+      "score": "Puntaje",
       "action": "Acción"
     },
     "types": {

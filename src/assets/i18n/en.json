@@ -123,11 +123,13 @@
     "annulled": "Attempt cancelled successfully.",
     "closedError": "This attempt is already closed. Close this dialog and refresh the page to see its status.",
     "annulError": "The attempt could not be cancelled. The change was not confirmed. Your reason has been kept so you can retry.",
+    "rawScore": "Raw: {{ score }}",
+    "late": "Late submission",
     "columns": {
       "student": "Student",
       "state": "Status",
       "started": "Started",
-      "score": "Grader score",
+      "score": "Score",
       "action": "Action"
     },
     "types": {

@@ -45,8 +45,10 @@ type AttemptHistoryItem = Pick<TrackingAttempt, 'attemptId' | 'status'> &
       | 'submittedAt'
       | 'completedAt'
       | 'score'
+      | 'effectiveScore'
       | 'verdict'
       | 'closureReason'
+      | 'late'
     >
   >;
 
@@ -156,8 +158,10 @@ export class SubmissionTrackingService {
                 submittedAt: item.submittedAt ?? null,
                 completedAt: item.completedAt ?? null,
                 score: item.score ?? null,
+                effectiveScore: item.effectiveScore ?? null,
                 verdict: item.verdict ?? null,
                 closureReason: item.closureReason ?? null,
+                late: item.late ?? false,
               })),
             )
             .sort(

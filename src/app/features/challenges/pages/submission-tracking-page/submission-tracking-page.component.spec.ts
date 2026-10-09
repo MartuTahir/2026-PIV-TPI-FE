@@ -16,18 +16,9 @@ const data: TrackingSnapshot = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
   challenge: {
     id: 'challenge-1',
-    authorId: 'teacher',
     title: 'Test challenge',
-    description: '',
     currentVersion: 2,
     type: 'PRACTICAL',
-    status: 'PUBLISHED',
-    incomplete: false,
-    difficulty: 'BASIC',
-    mandatory: true,
-    retries: 2,
-    approvalThreshold: 70,
-    createdAt: '2026-10-01',
   },
   cohort: {
     id: 'cohort-1',
@@ -62,8 +53,10 @@ const data: TrackingSnapshot = {
       attemptNumber: 1,
       status: 'STARTED',
       score: null,
+      effectiveScore: null,
       verdict: null,
       closureReason: null,
+      late: false,
       startedAt: '2026-10-03T10:00:00',
       submittedAt: null,
       completedAt: null,
@@ -134,6 +127,16 @@ describe('SubmissionTrackingPageComponent', () => {
     response.set({ ...data, attempts: [{ ...data.attempts[0], score: 0 }] });
     const page = render().componentInstance;
     expect(page.scoreLabel(page.rows()[0])).toBe('0');
+  });
+  it('shows the effective score and keeps the original when the retry penalty applied', () => {
+    response.set({
+      ...data,
+      attempts: [{ ...data.attempts[0], score: 8, effectiveScore: 6.4 }],
+    });
+    const page = render().componentInstance;
+
+    expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
+    expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
   });
   it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
     const page = render().componentInstance;

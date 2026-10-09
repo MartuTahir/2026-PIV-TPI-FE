@@ -211,10 +211,24 @@ export class SubmissionTrackingPageComponent {
         }).format(parsed);
   }
 
+  /** Score that counts (G09-HU41): the effective one when the engine reports it. */
   scoreLabel(row: TrackingRow): string {
-    const score = row.attempt?.score;
+    const attempt = row.attempt;
+    const score = attempt?.effectiveScore ?? attempt?.score;
     // Motor returns a raw corrector score, not a guaranteed /100 scale.
-    return score == null ? '—' : new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return score == null ? '—' : this.formatScore(score);
+  }
+
+  /** Original score, shown only when the retry penalty changed it. */
+  rawScoreLabel(row: TrackingRow): string {
+    const attempt = row.attempt;
+    if (attempt?.effectiveScore == null || attempt.score == null) return '';
+    if (attempt.effectiveScore === attempt.score) return '';
+    return this.i18n.t('submissionTracking.rawScore', { score: this.formatScore(attempt.score) });
+  }
+
+  private formatScore(score: number): string {
+    return new Intl.NumberFormat(this.i18n.lang()).format(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */
