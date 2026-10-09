@@ -55,13 +55,15 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
       transform: translateX(-50%);
       animation: market-access-bounce 1s infinite;
     }
+    /* Bounces with a transform so it never triggers layout. Each step repeats the
+       horizontal centering of .market-access, which the animation would otherwise replace. */
     @keyframes market-access-bounce {
       0%,
       100% {
-        bottom: 5.25rem;
+        transform: translate(-50%, -0.25rem);
       }
       50% {
-        bottom: 5rem;
+        transform: translate(-50%, 0);
       }
     }
     .market-access-icon {
