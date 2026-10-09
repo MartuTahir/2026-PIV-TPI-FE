@@ -51,4 +51,21 @@ describe('EconomyBreadcrumbComponent', () => {
 
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  it('carries the course query param in the wallet and inventory links', () => {
+    fixture.componentRef.setInput('course', 'Angular Avanzado');
+    fixture.componentRef.setInput('courseId', 'course-node-api');
+    fixture.componentRef.setInput('section', {
+      label: 'Inventario',
+      href: '/accounting/inventory',
+    });
+    fixture.detectChanges();
+
+    const links = host.querySelectorAll<HTMLAnchorElement>('generic-breadcrumb a');
+    const hrefs = Array.from(links).map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      '/accounting?course=course-node-api',
+      '/accounting/inventory?course=course-node-api',
+    ]);
+  });
 });

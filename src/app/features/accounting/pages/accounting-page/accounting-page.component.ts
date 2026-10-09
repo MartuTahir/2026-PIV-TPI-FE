@@ -141,12 +141,16 @@ export class AccountingPageComponent {
       this.livesResource.value()?.content ?? [],
     ),
   );
-  /** The page size when either ledger was cut, so the list can say it is partial. */
-  protected readonly truncatedAt = computed(() =>
-    isCut(this.coinsResource.value()) || isCut(this.livesResource.value())
-      ? MOVEMENTS_PAGE_SIZE
-      : null,
-  );
+  /** The count received when either ledger was cut, so the list states how many were shown. */
+  protected readonly truncatedAt = computed(() => {
+    const coins = this.coinsResource.value();
+    const lives = this.livesResource.value();
+    const cuts = [
+      isCut(coins) ? coins!.content.length : 0,
+      isCut(lives) ? lives!.content.length : 0,
+    ].filter(len => len > 0);
+    return cuts.length > 0 ? Math.max(...cuts) : null;
+  });
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
   );

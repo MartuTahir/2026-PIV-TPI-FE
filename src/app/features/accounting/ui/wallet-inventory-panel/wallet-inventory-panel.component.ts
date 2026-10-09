@@ -64,10 +64,10 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
                 <button
                   type="button"
                   class="pick"
-                  [class.selected]="selected()?.id === item.id"
-                  [attr.aria-pressed]="selected()?.id === item.id"
+                  [class.selected]="pickedId() === item.id"
+                  [attr.aria-pressed]="pickedId() === item.id"
                   [attr.aria-label]="item.name"
-                  (click)="selected.set(item)"
+                  (click)="pickedId.set(item.id)"
                 >
                   <app-accounting-item-slot
                     [item]="item"
@@ -123,13 +123,18 @@ export class WalletInventoryPanelComponent {
   /** A computed so the reset below only follows the id, not every refresh of the course object. */
   private readonly courseId = computed(() => this.course().courseId);
 
-  /** The picked item; it resets when the student moves to another course, not when it refreshes. */
-  protected readonly selected = linkedSignal<string, AccountingItem | null>({
+  /** The picked item id; it resets when the student moves to another course, not when it refreshes. */
+  protected readonly pickedId = linkedSignal<string, string | null>({
     source: this.courseId,
     computation: () => null,
   });
 
   protected readonly available = computed(() => getAvailableItems(this.course()));
+
+  /** The picked item if it is still available in the course stock. */
+  protected readonly selected = computed<AccountingItem | null>(
+    () => this.available().find(item => item.id === this.pickedId()) ?? null,
+  );
 
   protected readonly totalItems = computed(() =>
     this.course().unlockedItems.reduce((total, item) => total + item.quantity, 0),

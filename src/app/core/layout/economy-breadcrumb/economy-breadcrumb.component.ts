@@ -35,12 +35,21 @@ export class EconomyBreadcrumbComponent {
   /** Name of the selected course, when the screen is scoped to one. */
   readonly course = input<string | null>(null);
 
+  /** Course id to keep in wallet and inventory links. */
+  readonly courseId = input<string | null>(null);
+
   protected readonly items = computed<GenericBreadcrumbItem[]>(() => {
     const { label, href } = this.section();
     const course = this.course();
+    const courseId = this.courseId();
+    const withCourse = (path: string): string =>
+      path.startsWith('/accounting') && courseId
+        ? `${path}?course=${encodeURIComponent(courseId)}`
+        : path;
+
     return [
-      { id: 'economy', label: 'Economía', href: '/accounting' },
-      { id: 'section', label, href },
+      { id: 'economy', label: 'Economía', href: withCourse('/accounting') },
+      { id: 'section', label, href: withCourse(href) },
       ...(course ? [{ id: 'course', label: course }] : []),
     ];
   });

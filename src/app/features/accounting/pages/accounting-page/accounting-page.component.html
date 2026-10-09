@@ -1,5 +1,9 @@
 <section class="page">
-  <app-economy-breadcrumb [section]="section()" [course]="course()?.courseName ?? null" />
+  <app-economy-breadcrumb
+    [section]="section()"
+    [course]="course()?.courseName ?? null"
+    [courseId]="course()?.courseId ?? null"
+  />
 
   <header class="page-header">
     <generic-title [level]="1">Economía</generic-title>

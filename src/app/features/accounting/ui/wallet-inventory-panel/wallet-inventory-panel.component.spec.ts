@@ -72,4 +72,14 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.querySelector('button.pick.selected')).toBeNull();
     expect(detail()).toContain('Tocá un ítem');
   });
+
+  it('clears the detail when the picked item is no longer available in the course', () => {
+    pickFirstItem();
+    expect(detail()).not.toContain('Tocá un ítem');
+
+    showCourse({ ...first, unlockedItems: [] });
+
+    expect(host.querySelector('button.pick.selected')).toBeNull();
+    expect(detail()).toContain('Tocá un ítem');
+  });
 });

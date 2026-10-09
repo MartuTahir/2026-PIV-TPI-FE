@@ -220,21 +220,29 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the Billetera and Inventario tabs of the nav', async () => {
+    it('keeps the course in the Billetera and Inventario tabs of the nav and breadcrumb', async () => {
       const { host } = await open(`/accounting?course=${second.courseId}`);
 
       expect(link(host, 'Billetera')?.getAttribute('href')).toContain(`course=${second.courseId}`);
       expect(link(host, 'Inventario')?.getAttribute('href')).toContain(`course=${second.courseId}`);
+
+      const crumbLinks = host.querySelectorAll<HTMLAnchorElement>(
+        'app-economy-breadcrumb generic-breadcrumb a',
+      );
+      for (const a of crumbLinks) {
+        expect(a.getAttribute('href')).toContain(`course=${second.courseId}`);
+      }
     });
   });
 
   describe('truncated movements', () => {
-    it('warns when a ledger has more movements than were loaded', async () => {
+    it('warns with the count of movements actually loaded when cut by the backend', async () => {
+      const items = Array.from({ length: 50 }, (_, i) => coin(String(i)));
       const { host } = await open('/accounting', {
-        coins: movementsPage([coin('a')], 350),
+        coins: movementsPage(items, 350),
       });
 
-      expect(host.querySelector('.notice')?.textContent).toContain('200');
+      expect(host.querySelector('.notice')?.textContent).toContain('50');
     });
 
     it('stays quiet when every movement of the period was loaded', async () => {
