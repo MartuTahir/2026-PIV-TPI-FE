@@ -19,7 +19,7 @@ describe('AttemptPageComponent', () => {
     items: [],
   };
   const view = {
-    contenidoId: 'c-1',
+    contentId: 'c-1',
     questions: [
       {
         itemVersionId: 7,
@@ -110,7 +110,7 @@ describe('AttemptPageComponent', () => {
         ...open,
         status: 'GRADED',
         submitted: true,
-        correction: 'INMEDIATA',
+        correction: 'IMMEDIATE',
         grade: 100,
         items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
       }),
@@ -155,7 +155,7 @@ describe('AttemptPageComponent', () => {
 
     it('still offers to submit, without saving, so the attempt gets closed', () => {
       service.submit.mockReturnValue(
-        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'INMEDIATA' }),
+        of({ ...open, status: 'NO_ANSWERS', submitted: true, correction: 'IMMEDIATE' }),
       );
       const page = render();
       expect(pageText()).toContain('Entregar');
@@ -174,7 +174,7 @@ describe('AttemptPageComponent', () => {
 
   it('shows the professor is grading and keeps the answers read-only (UNDER_REVIEW)', () => {
     service.result.mockReturnValue(
-      of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DIFERIDA' }),
+      of({ ...open, status: 'UNDER_REVIEW', submitted: true, correction: 'DEFERRED' }),
     );
     const page = render();
 
@@ -190,9 +190,36 @@ describe('AttemptPageComponent', () => {
     expect(page.loadError()).toBe('Este intento no es tuyo.');
   });
 
+  it('shows partial scores without a final grade after a deferred submission (HU33)', () => {
+    service.submit.mockReturnValue(
+      of({
+        ...open,
+        status: 'UNDER_REVIEW',
+        submitted: true,
+        correction: 'DEFERRED',
+        items: [
+          { itemVersionId: 7, pointsObtained: 25, pointsPossible: 25 },
+          { itemVersionId: 8, pointsObtained: null, pointsPossible: 75 },
+        ],
+      }),
+    );
+    const page = render();
+    page.submit();
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('En corrección');
+    expect(pageText()).toContain('Corrección parcial');
+    expect(pageText()).toContain('25,00 / 25,00');
+    expect(pageText()).toContain('— / 75,00');
+    expect(pageText()).not.toContain('Tu nota');
+    expect(pageText()).not.toContain('Incorrecta');
+    expect(pageText()).not.toContain('Entregar');
+    expect(page.canAnswer()).toBe(false);
+  });
+
   it('autosaves multipleAnswers question answers with selectedIndexes in the draft (HU70 #3473)', () => {
     const multipleChoiceView = {
-      contenidoId: 'c-2',
+      contentId: 'c-2',
       questions: [
         {
           itemVersionId: 42,
@@ -227,7 +254,7 @@ describe('AttemptPageComponent', () => {
     TestBed.tick();
     const page = fixture.componentInstance;
 
-    expect(page.view()?.contenidoId).toBe('dev-content');
+    expect(page.view()?.contentId).toBe('dev-content');
     expect(page.view()?.questions[0].payload).toEqual({
       options: ['Java', 'TypeScript', 'Python', 'Go'],
       multipleAnswers: true,
@@ -243,5 +270,30 @@ describe('AttemptPageComponent', () => {
     expect(page.result()?.status).toBe('GRADED');
     expect(page.result()?.grade).toBe(100);
     expect(page.result()?.items.length).toBe(2);
+  });
+
+  it('shows the points and the grade in the scale of the content (HU71, CA5)', () => {
+    service.view.mockReturnValue(of({ ...view, gradeScale: 10 }));
+    service.result.mockReturnValue(
+      of({
+        ...open,
+        status: 'GRADED',
+        submitted: true,
+        correction: 'IMMEDIATE',
+        grade: 87.55,
+        items: [{ itemVersionId: 7, pointsObtained: 87.55, pointsPossible: 100 }],
+        gradeScale: 10,
+      }),
+    );
+    render();
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('10,00 pts');
+    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.result-row .points')
+        ?.textContent?.trim(),
+    ).toBe('8,76 / 10,00 pts');
   });
 });

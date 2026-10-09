@@ -62,6 +62,11 @@ export class LlmProvidersService {
   readonly selectedCredentialId = signal<string | null>(null);
 
   /**
+   * Models already discovered, by credential id. The credentials table shows them as chips.
+   */
+  readonly modelsByCredential = signal<Record<string, DiscoveredModel[]>>({});
+
+  /**
    * Models discovered for the currently selected credential.
    */
   readonly discoveredModels = signal<DiscoveredModel[]>([]);
@@ -219,6 +224,7 @@ export class LlmProvidersService {
         tap(models => {
           this.selectedCredentialId.set(credentialId);
           this.discoveredModels.set(models);
+          this.modelsByCredential.update(current => ({ ...current, [credentialId]: models }));
         }),
       );
   }

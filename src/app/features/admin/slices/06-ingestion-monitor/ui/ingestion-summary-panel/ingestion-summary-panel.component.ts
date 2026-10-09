@@ -38,7 +38,7 @@ export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
       label: `Desactualizado · ${stats.minutesSinceLastEvent} min (umbral ${stats.thresholdMinutes} min)`,
     };
   }
-  return { tone: 'green', label: `Al día · hace ${stats.minutesSinceLastEvent} min` };
+  return { tone: 'success', label: `Al día · hace ${stats.minutesSinceLastEvent} min` };
 }
 
 /**
@@ -61,7 +61,7 @@ export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
           <generic-card>
             <div class="source-card">
               <header class="source-header">
-                <h4>{{ card.stats.sourceTeam }}</h4>
+                <h3>{{ card.stats.sourceTeam }}</h3>
                 <generic-badge [tone]="card.freshness.tone" size="sm">
                   {{ card.freshness.label }}
                 </generic-badge>
@@ -73,19 +73,24 @@ export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
                 } @else {
                   —
                 }
+                · se espera al menos uno cada {{ card.stats.thresholdMinutes }} min (PAR-23).
               </p>
               <div class="counters">
                 <generic-stat
                   label="Procesados"
                   [value]="card.stats.eventsProcessed"
-                  tone="green"
+                  tone="success"
                 />
                 <generic-stat
                   label="Duplicados"
                   [value]="card.stats.duplicatesDiscarded"
-                  tone="cyan"
+                  tone="neutral"
                 />
-                <generic-stat label="DLT" [value]="card.stats.deadLettered" tone="red" />
+                <generic-stat
+                  label="En DLT"
+                  [value]="card.stats.deadLettered"
+                  [tone]="card.stats.deadLettered > 0 ? 'danger' : 'neutral'"
+                />
               </div>
             </div>
           </generic-card>
@@ -118,13 +123,13 @@ export function describeFreshness(stats: SourceIngestionStats): FreshnessBadge {
         gap: 0.5rem;
       }
 
-      .source-header h4 {
+      .source-header h3 {
         margin: 0;
       }
 
       .last-event {
         margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
+        color: var(--tpi-text-secondary);
       }
 
       .counters {

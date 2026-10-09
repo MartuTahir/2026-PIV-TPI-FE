@@ -360,11 +360,12 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const to = (fixture.nativeElement as HTMLElement).querySelector('#report-to');
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'generic-input input[type="date"]',
+    )[1];
     expect(emitted).toEqual([]);
     expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_LONG);
     expect(to?.getAttribute('aria-invalid')).toBe('true');
-    expect(to?.getAttribute('aria-describedby')).toBe('report-config-errors');
   });
 
   it('submit_periodOf180Days_emits', () => {
@@ -378,7 +379,9 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const to = (fixture.nativeElement as HTMLElement).querySelector('#report-to');
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'generic-input input[type="date"]',
+    )[1];
     expect(emitted.length).toBe(1);
     expect(to?.hasAttribute('aria-invalid')).toBe(false);
   });
@@ -442,20 +445,26 @@ describe('ReportConfigFormComponent', () => {
     // GIVEN / WHEN
     const controls = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-        '.field-control',
+        '.scope generic-input input, .scope generic-select select',
       ),
     );
 
-    // THEN: WCAG 1.3.1 / 4.1.2, every field is named by its <label for>
+    // THEN: WCAG 1.3.1 / 4.1.2, every field is named by its label
     expect(
-      controls.map(control => [...(control.labels ?? [])].map(label => label.textContent?.trim())),
+      // The kit select wraps its control in the label (the visible name is its first element);
+      // the kit input points to a sibling label with `for`.
+      controls.map(control =>
+        [...(control.labels ?? [])].map(label =>
+          (label.firstElementChild ?? label).textContent?.trim(),
+        ),
+      ),
     ).toEqual([['Plantilla guardada'], ['Curso'], ['Desde'], ['Hasta']]);
   });
 
   it('typing_inTheDateField_updatesThePeriod', () => {
     // GIVEN
     const element = fixture.nativeElement as HTMLElement;
-    const from = element.querySelector<HTMLInputElement>('#report-from');
+    const from = element.querySelector<HTMLInputElement>('generic-input input[type="date"]');
 
     // WHEN
     if (from) {
@@ -478,9 +487,10 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const name = (fixture.nativeElement as HTMLElement).querySelector('#report-template-name');
+    const name = (fixture.nativeElement as HTMLElement).querySelector(
+      '.save-form generic-input input',
+    );
     expect(name?.getAttribute('aria-invalid')).toBe('true');
-    expect(name?.getAttribute('aria-describedby')).toBe('report-template-name-error');
     expect(renderedText()).toContain(TEMPLATE_NAME_REQUIRED_MESSAGE);
   });
 

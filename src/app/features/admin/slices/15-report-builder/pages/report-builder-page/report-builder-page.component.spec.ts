@@ -743,7 +743,7 @@ describe('ReportBuilderPageComponent flows over real HTTP', () => {
     reload.flush([SAVED_TEMPLATE]);
     await settle();
     expect(text()).toContain('Plantilla «Aprobación semanal» guardada.');
-    expect(element().querySelector('#report-template')?.textContent).toContain(
+    expect(element().querySelector('.template-picker select')?.textContent).toContain(
       'Aprobación semanal',
     );
   });

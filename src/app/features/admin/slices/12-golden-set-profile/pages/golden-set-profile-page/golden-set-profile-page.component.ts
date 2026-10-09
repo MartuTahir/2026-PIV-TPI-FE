@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import {
   CalibrationNotice,
@@ -23,7 +29,14 @@ import { CalibrationProfileService } from '../../data-access/calibration-profile
 @Component({
   selector: 'app-golden-set-profile-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner, RouterLink],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    GenericTitle,
+    RouterLink,
+  ],
   templateUrl: './golden-set-profile-page.component.html',
   styleUrl: './golden-set-profile-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

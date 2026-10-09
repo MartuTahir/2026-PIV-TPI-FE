@@ -14,6 +14,22 @@ export type NodeStatus = 'locked' | 'enabled' | 'completed' | 'failed';
 export type NodeType =
   'theory' | 'theoretical-challenge' | 'practical-challenge' | 'boss' | 'milestone';
 
+// Lives policy of a challenge node (mirror of the backend's LivesPolicy, T-15.4).
+export type LivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+// Closed catalog of icons a challenge can show (HU-43, P-15): same keys as GENERIC_ICONS
+// (ui/badge-icons/generic-icons.ts) — kept as plain strings here so this data-access layer
+// does not depend on that UI registry; roadmap-mapper.ts maps to/from the backend's IconKey.
+export type IconKey =
+  | 'generic_star'
+  | 'generic_gem'
+  | 'generic_sword'
+  | 'generic_book'
+  | 'generic_lightning'
+  | 'generic_medal'
+  | 'generic_key'
+  | 'generic_skull';
+
 // Type of external resource the teacher uploads for a 'theory' node — the project has no
 // file-upload backend, so the "content" is always a link (YouTube,
 // Google Drive, OneDrive, etc.), never a file of its own.
@@ -46,6 +62,26 @@ export function defaultDescription(type: NodeType): string {
   }
 }
 
+// Icon the student's journey views show when the teacher did not pick one for the node
+// (HU-43, T-43.4, CA4) — one per NodeType, picked for thematic fit with the icon shapes in
+// icon-3d-geometries.ts.
+export function defaultIconKeyOf(type: NodeType): IconKey {
+  switch (type) {
+    case 'theory':
+      return 'generic_book';
+    case 'theoretical-challenge':
+      return 'generic_gem';
+    case 'practical-challenge':
+      return 'generic_sword';
+    case 'boss':
+      return 'generic_skull';
+    case 'milestone':
+      return 'generic_medal';
+    default:
+      return 'generic_star';
+  }
+}
+
 export interface Activity {
   id: string;
   name: string;
@@ -57,7 +93,7 @@ export interface Activity {
   // Evaluated and awards XP (every type except 'milestone' and 'theory').
   difficulty?: Difficulty;
   // Only for type 'theory': external link to the material (PDF/video/PPT) and its type, to
-  // know how to embed it in the student's map (see resource-embed.util.ts).
+  // know how to show it to the student.
   resourceUrl?: string;
   resourceType?: ResourceTheoryType;
   // Position of the node in the teacher's graphic editor (05-design-system.md §5/§6). The
@@ -68,11 +104,55 @@ export interface Activity {
   // Optional so nodes saved before this field keep working: read it through
   // `prerequisiteModeOf()`, which treats absent as 'AND' (backend default).
   prerequisiteMode?: PrerequisiteMode;
-  // Life-recovery challenge (mirror of the backend's `lifeRecovery`). Absent means false.
-  lifeRecovery?: boolean;
+  // Lives policy (mirror of the backend's `livesPolicy`, T-15.4). Absent means STANDARD.
+  livesPolicy?: LivesPolicy;
   // Visible but not startable when false (backend T-01.4). Absent means available.
   available?: boolean;
+  // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
+  iconKey?: IconKey;
+  // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
+  contentId?: string;
 }
+
+/** A Courses file a content node can be linked to (HU-04). */
+export interface LinkableMaterial {
+  contentId: string;
+  title: string;
+}
+
+/**
+ * Linkable materials of one unit. `matched` is false when the unit could not be paired with a
+ * Courses section (it is not synced with Courses), so there is nothing to offer for it.
+ */
+export interface SectionMaterials {
+  matched: boolean;
+  materials: LinkableMaterial[];
+}
+
+/**
+ * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
+ * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
+ * has no Courses section, and `ready` with the files of the unit (possibly none).
+ */
+export interface MaterialChoices {
+  status: 'loading' | 'error' | 'unmatched' | 'ready';
+  materials: LinkableMaterial[];
+}
+
+/**
+ * Sync of the units with Courses, as the editor shows it (HU-37, T-37.2). `error` carries what
+ * to tell the teacher and whether asking again can help: Courses being down can, an archived
+ * course cannot.
+ */
+export type SectionSyncState =
+  { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+
+/**
+ * `code` of the error a port raises when a content node was saved but its material could not be
+ * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
+ * stored when this fails.
+ */
+export const CONTENT_LINK_FAILED = 'node.content-link-failed';
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
@@ -116,6 +196,14 @@ export interface NewActivity {
   // Required by the backend for challenge types (theoretical/practical); it validates it
   // against the Motor catalog, degrading gracefully if Motor is unreachable.
   challengeId?: string;
+  // Lives policy for challenge nodes (T-15.4, T-41.1). Absent means keep/standard.
+  livesPolicy?: LivesPolicy;
+  // Visible but not startable when false (T-41.3, backend T-01.4). Absent means keep/available.
+  available?: boolean;
+  // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
+  iconKey?: IconKey;
+  // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
+  contentId?: string | null;
 }
 
 export interface Section {
@@ -153,9 +241,24 @@ export interface Connection {
   nodeDestinationId: string;
 }
 
+/**
+ * Why a node is not enabled for the student (HU-14). Mirror of the backend's `NodeBlockReason`;
+ * `unknown` stands for any value the front does not know yet (e.g. the future "other group" one).
+ */
+export type NodeBlockReason =
+  | 'not_enrolled'
+  | 'course_archived'
+  | 'content_not_read'
+  | 'prerequisite_pending'
+  | 'no_lives'
+  | 'node_unavailable'
+  | 'unknown';
+
 export interface NodeProgress {
   nodeId: string;
   status: NodeStatus;
+  /** Only meaningful when `status` is 'locked'; absent otherwise or when the backend omits it. */
+  blockReason?: NodeBlockReason;
 }
 
 export interface Progress {

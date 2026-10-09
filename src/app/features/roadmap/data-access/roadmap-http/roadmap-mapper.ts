@@ -8,8 +8,12 @@
 import {
   Activity,
   Connection,
+  IconKey,
+  LivesPolicy,
   NewActivity,
+  NodeBlockReason,
   NodeDetail,
+  NodeProgress,
   NodeRules,
   NodeType,
   PrerequisiteMode,
@@ -18,8 +22,12 @@ import {
   Section,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 import {
+  BackendBiome,
+  BackendIconKey,
   BackendNodeDetail,
+  BackendNodePatch,
   BackendNodeRequest,
   BackendNodeResponse,
   BackendNodeType,
@@ -58,6 +66,38 @@ export function backendNodeTypeToFront(type: BackendNodeType): NodeType {
   return BACKEND_TO_FRONT_TYPE[type];
 }
 
+const FRONT_TO_BACKEND_ICON_KEY: Record<IconKey, BackendIconKey> = {
+  generic_star: 'GENERIC_STAR',
+  generic_gem: 'GENERIC_GEM',
+  generic_sword: 'GENERIC_SWORD',
+  generic_book: 'GENERIC_BOOK',
+  generic_lightning: 'GENERIC_LIGHTNING',
+  generic_medal: 'GENERIC_MEDAL',
+  generic_key: 'GENERIC_KEY',
+  generic_skull: 'GENERIC_SKULL',
+};
+
+const BACKEND_TO_FRONT_ICON_KEY: Record<BackendIconKey, IconKey> = {
+  GENERIC_STAR: 'generic_star',
+  GENERIC_GEM: 'generic_gem',
+  GENERIC_SWORD: 'generic_sword',
+  GENERIC_BOOK: 'generic_book',
+  GENERIC_LIGHTNING: 'generic_lightning',
+  GENERIC_MEDAL: 'generic_medal',
+  GENERIC_KEY: 'generic_key',
+  GENERIC_SKULL: 'generic_skull',
+};
+
+/** Front icon key -> backend icon key (HU-43). */
+export function frontIconKeyToBackend(iconKey: IconKey): BackendIconKey {
+  return FRONT_TO_BACKEND_ICON_KEY[iconKey];
+}
+
+/** Backend icon key -> front icon key (HU-43); absent stays absent (CA4, default by type). */
+export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): IconKey | undefined {
+  return iconKey ? BACKEND_TO_FRONT_ICON_KEY[iconKey] : undefined;
+}
+
 /**
  * Backend node -> front activity. Fields the backend does not own (D4:
  * description, difficulty, allowedRetries, resourceUrl/Type, positionX/Y)
@@ -74,18 +114,52 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     positionX: 0,
     positionY: 0,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
-    lifeRecovery: node.lifeRecovery,
+    livesPolicy: node.livesPolicy,
     available: node.available ?? true,
+    iconKey: backendIconKeyToFront(node.iconKey),
+    contentId: node.contentId ?? undefined,
   };
 }
 
-/** Backend section -> front section (xpThreshold/biome are front-only, D4). */
+/**
+ * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
+ * The editor only produces Forest (meadow), Desert, Snow, Nether (lava) and Space, so those
+ * round-trip; Sandstone (mock data only) has no map of its own and is saved as meadow.
+ */
+const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
+  Forest: 'MEADOW',
+  Sandstone: 'MEADOW',
+  Desert: 'DESERT',
+  Snow: 'SNOW',
+  Nether: 'LAVA',
+  Space: 'SPACE',
+};
+const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
+  MEADOW: 'Forest',
+  DESERT: 'Desert',
+  SNOW: 'Snow',
+  LAVA: 'Nether',
+  SPACE: 'Space',
+};
+
+/** Front biome -> backend biome; none chosen goes as null (meadow). */
+export function toBackendBiome(biome: Biome | undefined): BackendBiome | null {
+  return biome ? TO_BACKEND_BIOME[biome] : null;
+}
+
+/** Backend biome -> front biome; null, absent or unknown means none chosen (meadow). */
+export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome | undefined {
+  return biome ? FROM_BACKEND_BIOME[biome] : undefined;
+}
+
+/** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
   return {
     id: section.id,
     name: section.name,
     xpThreshold: 0,
     order: section.sortOrder,
+    biome: fromBackendBiome(section.biome),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -122,32 +196,51 @@ export function backendRoadmapToRoadmap(
   };
 }
 
-/** Front section draft -> backend create/update body. */
-export function toBackendSectionBody(name: string, sortOrder: number): BackendSectionRequest {
-  return { name, sortOrder };
+/**
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
+ * full replacement, so leaving it out would turn the section back to meadow.
+ */
+export function toBackendSectionBody(
+  name: string,
+  sortOrder: number,
+  biome: Biome | undefined,
+): BackendSectionRequest {
+  return { name, sortOrder, biome: toBackendBiome(biome) };
 }
 
 /** Front activity draft -> backend create body (known fields only, D4). */
 export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendNodeRequest {
-  return {
+  const body: BackendNodeRequest = {
     type: frontNodeTypeToBackend(dto.type),
     name: dto.name,
     sortOrder,
     mandatory: dto.isMandatory,
     challengeId: dto.challengeId,
   };
+  if (dto.livesPolicy !== undefined) body.livesPolicy = dto.livesPolicy;
+  if (dto.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(dto.iconKey);
+  return body;
 }
 
-/** Current front activity -> backend update body (known fields only, D4). */
-export function toBackendNodeUpdateBody(activity: Activity, sortOrder: number): BackendNodeRequest {
-  return {
-    type: frontNodeTypeToBackend(activity.type),
-    name: activity.name,
-    sortOrder,
-    challengeId: activity.challengeId,
-    mandatory: activity.isMandatory,
-    lifeRecovery: activity.lifeRecovery,
-  };
+/** Partial changes -> backend `PATCH /nodes/{id}` body (T-41.1): omits undefined. */
+export function toBackendNodePatchBody(changes: {
+  type?: NodeType;
+  name?: string;
+  sortOrder?: number;
+  challengeId?: string;
+  mandatory?: boolean;
+  livesPolicy?: LivesPolicy;
+  iconKey?: IconKey;
+}): BackendNodePatch {
+  const body: BackendNodePatch = {};
+  if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
+  if (changes.name !== undefined) body.name = changes.name;
+  if (changes.sortOrder !== undefined) body.sortOrder = changes.sortOrder;
+  if (changes.challengeId !== undefined) body.challengeId = changes.challengeId;
+  if (changes.mandatory !== undefined) body.mandatory = changes.mandatory;
+  if (changes.livesPolicy !== undefined) body.livesPolicy = changes.livesPolicy;
+  if (changes.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(changes.iconKey);
+  return body;
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -186,8 +279,29 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
     courseCohortId: dto.courseId,
     xpTotal: dto.xpTotal,
     currentLives: dto.currentLives,
-    nodes: dto.nodes.map(node => ({ nodeId: node.nodeId, status: node.status })),
+    nodes: dto.nodes.map((node): NodeProgress => {
+      const blockReason =
+        node.status === 'locked' ? toNodeBlockReason(node.blockReason) : undefined;
+      return blockReason
+        ? { nodeId: node.nodeId, status: node.status, blockReason }
+        : { nodeId: node.nodeId, status: node.status };
+    }),
   };
+}
+
+const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
+  'not_enrolled',
+  'course_archived',
+  'content_not_read',
+  'prerequisite_pending',
+  'no_lives',
+  'node_unavailable',
+]);
+
+/** Backend block reason -> front one: absent stays absent, an unrecognized value becomes `unknown`. */
+export function toNodeBlockReason(raw: string | null | undefined): NodeBlockReason | undefined {
+  if (raw === null || raw === undefined) return undefined;
+  return KNOWN_BLOCK_REASONS.has(raw) ? (raw as NodeBlockReason) : 'unknown';
 }
 
 /**

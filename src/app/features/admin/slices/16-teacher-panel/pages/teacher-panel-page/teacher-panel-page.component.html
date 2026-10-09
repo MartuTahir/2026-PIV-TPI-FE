@@ -1,7 +1,7 @@
 <section class="teacher-panel-page">
   <header class="page-header">
     <div>
-      <h2>Panel docente</h2>
+      <generic-title [level]="2">Panel docente</generic-title>
       <p class="context">
         Los alumnos del curso con su nivel de riesgo, para saber a quién acompañar primero.
       </p>
@@ -44,7 +44,7 @@
   } @else if (failure(); as problem) {
     <!-- Red callouts use an empty kit title: its default "Error" fails WCAG AA contrast on the
          dark theme, so the message carries its own bold heading instead. -->
-    <generic-callout tone="red" title="">
+    <generic-callout tone="danger" title="">
       <p role="alert">
         <strong>{{ problem.title }}.</strong>
         {{ problem.message }}
@@ -63,7 +63,7 @@
     />
 
     @if (directoryUnavailable()) {
-      <generic-callout tone="gold" title="Alumnos sin nombre">
+      <generic-callout tone="warning" title="Alumnos sin nombre">
         <p>
           No se pudo leer el directorio de usuarios, así que los alumnos se muestran por su
           identificador.

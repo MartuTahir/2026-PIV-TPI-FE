@@ -9,7 +9,7 @@
 }
 
 .direct-card {
-  margin: 1.5rem 0 2rem;
+  margin: 0 0 1rem;
 }
 
 .direct-card generic-title {
@@ -28,6 +28,14 @@
   .direct-form {
     flex-direction: row;
     align-items: flex-end;
+  }
+
+  .direct-submit {
+    font-family: var(--font-arcade), sans-serif;
+    font-size: 1rem;
+    line-height: normal;
+    height: calc(1lh + 1rem + 2 * var(--border-width, 2px) - var(--press-y, 4px));
+    margin-bottom: var(--press-y, 4px);
   }
 }
 
@@ -160,9 +168,12 @@ td.actions {
 }
 
 .request-reason {
-  margin-top: 0.25rem;
+  margin: 0.75rem 0 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-control, 6px);
+  background: var(--bg-surface-alt, rgb(0 0 0 / 6%));
   font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
+  color: var(--tpi-text, #1a1a2e);
 }
 
 generic-textarea {
@@ -173,8 +184,8 @@ generic-textarea {
 .request-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.5rem;
-  margin-top: 1rem;
 }
 
 .resolved-title {
@@ -186,4 +197,73 @@ generic-textarea {
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: 0.5rem;
+}
+
+.tabs {
+  display: block;
+  margin: 1.25rem 0 1rem;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.request-reason-text {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.reject-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.reject-box generic-textarea {
+  width: 100%;
+  margin-top: 0;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.filters .search {
+  flex: 1 1 16rem;
+}
+
+.admins-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.admin-count {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.cell-sub {
+  font-size: 0.75rem;
+  color: var(--tpi-text-secondary, #666);
 }

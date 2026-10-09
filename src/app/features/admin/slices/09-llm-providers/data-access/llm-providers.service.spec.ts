@@ -253,6 +253,25 @@ describe('LlmProvidersService', () => {
     expect(service.discoveredModels().length).toBe(2);
   });
 
+  it('keeps the discovered models of each credential for the table', () => {
+    service.credentials.set([
+      {
+        id: 'cred-openai',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+
+    service.discoverModels('cred-openai').subscribe();
+    httpTesting
+      .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-openai/discover-models')
+      .flush([{ modelId: 'gpt-4o', name: 'GPT-4o (Omni)', contextWindow: 128000 }]);
+
+    expect(service.modelsByCredential()['cred-openai'].map(m => m.modelId)).toEqual(['gpt-4o']);
+  });
+
   it('throws error when discovering models for non-existent credential in Spanish', () => {
     let errorCaught = '';
     service.discoverModels('non-existent-id').subscribe({

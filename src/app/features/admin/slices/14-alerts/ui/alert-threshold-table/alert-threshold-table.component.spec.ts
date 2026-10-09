@@ -53,7 +53,7 @@ describe('AlertThresholdTableComponent', () => {
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;
-    const rows = root.querySelectorAll('.threshold-row');
+    const rows = root.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
   });
 
@@ -67,7 +67,7 @@ describe('AlertThresholdTableComponent', () => {
     });
 
     const root = fixture.nativeElement as HTMLElement;
-    const editBtn = root.querySelector<HTMLButtonElement>('.threshold-row generic-button button')!;
+    const editBtn = root.querySelector<HTMLButtonElement>('tbody tr generic-button button')!;
     editBtn.click();
 
     expect(editedThreshold).toEqual(mockThresholds[0]);

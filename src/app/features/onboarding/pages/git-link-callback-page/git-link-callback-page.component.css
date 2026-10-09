@@ -1,37 +1,10 @@
-.onboarding-step {
-  max-width: 28rem;
-  margin: 3rem auto;
-  padding: 2rem;
-  background: var(--tpi-surface, #fff);
-  color: var(--tpi-text, #16130f);
-  border: 1px solid var(--tpi-border, #ddd);
-  border-radius: 0.5rem;
-  box-shadow: 0 4px 6px rgb(0 0 0 / 15%);
-}
-
-.subtitle {
-  font-size: 0.875rem;
-  margin-bottom: 1.5rem;
-  color: var(--tpi-text-secondary, #666);
+:host {
+  display: block;
+  padding: 2rem 1rem;
 }
 
 .working {
+  margin: 0;
   text-align: center;
-  font-size: 1rem;
   color: var(--tpi-text-secondary, #666);
-}
-
-.alert {
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-}
-
-.alert-danger {
-  color: var(--tpi-danger, #b42318);
-  background: color-mix(in srgb, currentcolor 10%, transparent);
-}
-
-.submit {
-  width: 100%;
-  margin-top: 1.5rem;
 }

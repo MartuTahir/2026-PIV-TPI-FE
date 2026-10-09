@@ -1,107 +1,86 @@
 :host {
   display: block;
-  padding: 1.5rem;
+  min-width: 0;
 }
 
-.placeholder-page {
+.catalog {
   display: grid;
-  gap: 1.5rem;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--tpi-text);
 }
 
-.page-title-row {
+.catalog > * {
+  min-width: 0;
+}
+
+.page-head {
+  margin-bottom: 0.5rem;
+}
+
+.page-head p {
+  margin: 0.5rem 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.catalog-topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
 
-.page-title-row h2 {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: var(--tpi-text, #f3f4f6);
+.catalog-topbar generic-tabs {
+  flex: 1;
+  min-width: 0;
 }
 
-.context {
-  margin: 0;
-  color: var(--tpi-text-secondary, #4b5563);
-}
-
-.items-list {
+.toolbar {
   display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
   gap: 1rem;
-  padding: 0;
-  list-style: none;
+  align-items: end;
 }
 
-.item-card {
-  margin: 0;
-  padding: 1rem;
-  border: 1px solid var(--tpi-border, #e5e7eb);
-  border-radius: var(--tpi-radius-md, 0.375rem);
-  background: var(--tpi-surface, #fff);
-  overflow-x: auto;
+.toolbar > * {
+  min-width: 0;
 }
 
-.my-challenges-container {
+.advanced {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 1rem;
-  margin-top: 1rem;
-}
-
-.section-header {
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
 }
 
-.my-challenges-container h3 {
+.advanced a {
+  color: var(--tpi-primary);
+  text-underline-offset: 0.2em;
+}
+
+.page-hint,
+.result-count {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--tpi-text, #f3f4f6);
 }
 
-.pagination-info {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--tpi-text-secondary, #9ca3af);
-}
-
-.challenges-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 1.25rem;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  align-items: stretch;
-}
-
-.challenges-grid li {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.challenges-grid li app-challenge-card {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  height: 100%;
-  width: 100%;
+.result-count {
+  margin-bottom: 1rem;
 }
 
 @media (width <= 640px) {
-  .page-title-row {
-    flex-direction: column;
+  .toolbar {
+    grid-template-columns: 1fr;
+  }
+
+  .catalog-topbar {
     align-items: stretch;
   }
 
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
+  .catalog-topbar generic-tabs {
+    flex-basis: 100%;
+    overflow-x: auto;
   }
 }

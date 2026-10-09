@@ -16,6 +16,20 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
 3. **Commit Integrity**:
    - Conventional Commits ONLY (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
    - NEVER add `Co-Authored-By` or AI attribution lines to Git commits.
+4. **Design Skill for Any UI Work (MANDATORY)**:
+   - Before creating or modifying any template, component stylesheet, or presentational component, read and follow [`docs/design/SKILL.md`](./docs/design/SKILL.md).
+   - It requires the [Impeccable](https://github.com/pbakaus/impeccable) skill (`npx impeccable install`), enforces the accessibility rules (WCAG 2.2 AA: keyboard navigation, screen readers, ARIA, color blindness, contrast, reduced motion), and mandates consuming every generic component from `@2026-p4-fe/ui` — opening an issue in the UI kit repository when a component is missing.
+   - A UI change that skips this skill is treated as a critical violation (see FORBIDDEN #11 and #13).
+
+---
+
+## 🎨 Design & Accessibility Skill (`docs/design/`)
+
+The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **single source of truth for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. In short:
+
+1. **Impeccable** drives the design process (`/impeccable shape`, `audit`, `polish`, ...), using `PRODUCT.md` as product context.
+2. **Generic components come only from `@2026-p4-fe/ui`.** If the component (or a variant/input of it) does not exist, open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) using the template in the skill instead of building a local copy.
+3. **Accessibility is a release criterion**: every screen must be usable with only a keyboard, with a screen reader, without perceiving color, and at 200% zoom. The skill's Definition of Done checklist must be satisfied before a UI PR is marked ready for review.
 
 ---
 
@@ -82,6 +96,15 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Do NOT create custom buttons, badges, spinners, modals, cards, or tables inside features.
     - **Mandatory**: Always consume institutional components from [`@2026-p4-fe/ui`](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT), importing the `Generic*` classes (`GenericButton`, `GenericBadge`, `GenericSpinner`, `GenericModal`, `GenericCard`, `GenericEmptyState`, ...) from its single package entry point — there are no secondary entry points.
     - There is no dedicated confirmation-modal or error-state component: build a confirmation flow with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
+    - **Missing component?** Open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) so it is added to the library (template in [`docs/design/SKILL.md`](./docs/design/SKILL.md#when-the-component-you-need-does-not-exist--open-an-issue)). Never build a local replacement.
+12. **FORBIDDEN: Importing the translation library directly**:
+    - Never import `@jsverse/transloco` outside `src/app/core/i18n/` (enforced by ESLint `no-restricted-imports`).
+    - In templates use the `t` pipe (`{{ 'navbar.items.dashboard' | t }}`); in code inject `I18nPort`. Both come from `core/i18n`. Swapping the library only touches the adapter and `provideI18n()`.
+    - Dictionaries live in `src/assets/i18n/{es,en}.json` with English, nested, camelCase keys per domain (`navbar.items.aiTutor`). Every key must exist in both files (enforced by `dictionaries.spec.ts`).
+    - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
+13. **FORBIDDEN: Shipping Inaccessible UI**:
+    - Never use `<div (click)>` instead of `<button>`/`<a>`, icon-only controls without a translated `aria-label`, `tabindex` > 0, `outline: none` without a visible `:focus-visible` replacement, or color as the only way to convey information.
+    - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`docs/design/SKILL.md`](./docs/design/SKILL.md#3-accessibility-rules-wcag-22-aa).
 
 ---
 
@@ -119,7 +142,7 @@ The library `@2026-p4-fe/ui` is strictly a presentational UI component library (
   - In CI (GitHub Actions), authentication is handled transparently via `GITHUB_TOKEN` with `packages: read` permissions.
 - **Component Import (flat, single entry point)**:
   - Every component is exported as a `Generic*` class directly from the package root: `import { GenericButton, GenericBadge, GenericSpinner, GenericModal, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';` (see `types/2026-p4-fe-ui.d.ts` in the installed package for the full list — over 50 components, e.g. `GenericTable`, `GenericTabs`, `GenericDrawer`, `GenericNavbar`).
-  - Buttons use `variant` values `'cyan' | 'magenta' | 'gold' | 'green' | 'ghost'` (not `'primary'/'secondary'/'danger'`), and `size` values `'sm' | 'md' | 'lg'`.
+  - Buttons use `variant` values `'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'ghost' | 'quiet' | 'link'` (since 0.5.0; the legacy `'cyan' | 'magenta' | 'green'` still map to `primary`/`secondary`/`success` but must not be used in new code), and `size` values `'sm' | 'md' | 'lg'`.
   - No dedicated confirmation-modal or error-state component exists yet: build a confirmation step with `GenericModal`/inline markup plus two `GenericButton`s, and reuse `GenericEmptyState` for both empty and error placeholders (see `user-delete-page` and `users-list-page` for the pattern).
   - Design Tokens: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` backward-compat aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) for component-scoped CSS, as already used by `core/layout` and the `auth` feature.
 - **No Tailwind, no global utility classes**: the project has no CSS utility framework. Component layout (flex/grid/spacing) is plain CSS in each component's own `.css` file, scoped by Angular's view encapsulation — never global utility classes, never inline Tailwind-style class names.

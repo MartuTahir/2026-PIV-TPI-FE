@@ -3,33 +3,37 @@
 
   <generic-card tone="magenta" padding="md" class="card">
     <generic-title [level]="2">Cambiar rol</generic-title>
-    <p class="lead">Elegí el nuevo conjunto de roles para este usuario.</p>
+    <p class="lead" id="role-label">Elegí el nuevo rol para este usuario.</p>
 
-    <div class="roles">
+    <div class="roles" role="radiogroup" aria-labelledby="role-label">
       @for (role of allRoles(); track role) {
         <button
           type="button"
           class="role-chip"
-          [class.selected]="selectedRoles().includes(role)"
-          (click)="toggleRole(role)"
+          role="radio"
+          [attr.aria-checked]="selectedRole() === role"
+          [attr.tabindex]="selectedRole() === role || (selectedRole() === null && $first) ? 0 : -1"
+          [class.selected]="selectedRole() === role"
+          (click)="selectRole(role)"
+          (keydown)="onRoleKeydown($event, role)"
         >
-          {{ role }}
+          {{ role | roleLabel }}
         </button>
       }
     </div>
 
     @if (errorMessage()) {
-      <div class="alert alert-danger">{{ errorMessage() }}</div>
+      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
     }
 
     <generic-button
       variant="magenta"
       size="lg"
-      [disabled]="selectedRoles().length === 0 || loading()"
+      [disabled]="selectedRole() === null || loading()"
       class="submit"
       (click)="submit()"
     >
-      {{ loading() ? 'Guardando…' : 'Guardar roles' }}
+      {{ loading() ? 'Guardando…' : 'Guardar rol' }}
     </generic-button>
   </generic-card>
 </div>

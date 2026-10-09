@@ -20,6 +20,7 @@ import {
   GenericTable,
   GenericTableAction,
   GenericTableRow,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
@@ -71,6 +72,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
     GenericEmptyState,
     GenericSpinner,
     GenericTable,
+    GenericTitle,
     TeacherPanelCourseFormComponent,
     TeacherPanelFilterMenuComponent,
     TeacherPanelRiskSummaryComponent,

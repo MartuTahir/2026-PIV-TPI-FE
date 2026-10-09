@@ -124,9 +124,9 @@ describe('MyQuizzesPageComponent', () => {
 
   it('renders quiz list table when items exist', () => {
     const summaryItem: ContentSummary = {
-      contenidoId: 'content-1',
-      puntajeTotal: 100,
-      correccion: 'INMEDIATA',
+      contentId: 'content-1',
+      totalPoints: 100,
+      correction: 'IMMEDIATE',
       itemCount: 5,
       createdAt: '2026-03-01T00:00:00Z',
     };

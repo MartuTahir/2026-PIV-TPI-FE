@@ -1,8 +1,23 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
-import { ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+import { DiscoveredModel, ProviderCredentialSummary } from '../../data-access/llm-provider.models';
+
+const COLUMNS: GenericTableColumn[] = [
+  { key: 'credential', header: 'Credencial' },
+  { key: 'masked', header: 'Clave' },
+  { key: 'active', header: 'Estado' },
+  { key: 'models', header: 'Modelos' },
+  { key: 'actions', header: 'Acciones' },
+];
 
 /**
  * Presentational table displaying configured LLM provider credentials.
@@ -11,7 +26,7 @@ import { ProviderCredentialSummary } from '../../data-access/llm-provider.models
 @Component({
   selector: 'app-llm-provider-credentials-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton],
+  imports: [GenericBadge, GenericButton, GenericTable, GenericTableCell],
   templateUrl: './llm-provider-credentials-table.component.html',
   styleUrl: './llm-provider-credentials-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +43,11 @@ export class LlmProviderCredentialsTableComponent {
   readonly selectedCredentialId = input<string | null>(null);
 
   /**
+   * Models already discovered, by credential id.
+   */
+  readonly modelsByCredential = input<Record<string, DiscoveredModel[]>>({});
+
+  /**
    * Whether an action is in progress, preventing duplicate clicks.
    */
   readonly busy = input<boolean>(false);
@@ -42,17 +62,35 @@ export class LlmProviderCredentialsTableComponent {
    */
   readonly disableCredential = output<string>();
 
-  onDiscover(credentialId: string): void {
+  readonly columns = COLUMNS;
+
+  readonly rows = computed<GenericTableRow[]>(() =>
+    this.credentials().map(credential => ({
+      id: credential.id,
+      name: credential.displayName,
+      provider: credential.providerKey,
+      masked: credential.maskedSecret,
+      active: credential.active,
+      selected: credential.id === this.selectedCredentialId(),
+      models: (this.modelsByCredential()[credential.id] ?? []).map(m => m.displayName).join('|'),
+    })),
+  );
+
+  onDiscover(credentialId: unknown): void {
     if (this.busy()) {
       return;
     }
-    this.discoverModels.emit(credentialId);
+    this.discoverModels.emit(String(credentialId));
   }
 
-  onDisable(credentialId: string): void {
+  chips(models: unknown): string[] {
+    return String(models).split('|').filter(Boolean);
+  }
+
+  onDisable(credentialId: unknown): void {
     if (this.busy()) {
       return;
     }
-    this.disableCredential.emit(credentialId);
+    this.disableCredential.emit(String(credentialId));
   }
 }

@@ -6,21 +6,25 @@
 } @else {
   <div class="alerts-container">
     @for (alert of alerts(); track alert.id) {
-      <div class="alert-card" [class.alert-resolved]="alert.status === 'RESOLVED'">
+      <generic-card
+        class="alert-card"
+        padding="md"
+        [class.alert-resolved]="alert.status === 'RESOLVED'"
+      >
         <div class="alert-header">
           <div class="alert-title-group">
             <span class="indicator-title">{{ getIndicatorLabel(alert) }}</span>
             @if (alert.courseId) {
-              <generic-badge tone="cyan">{{ alert.courseId }}</generic-badge>
+              <generic-badge tone="primary" size="sm">{{ alert.courseId }}</generic-badge>
             } @else {
-              <generic-badge tone="neutral">Global</generic-badge>
+              <generic-badge tone="neutral" size="sm">Global</generic-badge>
             }
           </div>
           <div class="alert-status-badge">
             @if (alert.status === 'ACTIVE') {
-              <generic-badge tone="red">ACTIVA</generic-badge>
+              <generic-badge tone="danger" size="sm">Activa</generic-badge>
             } @else {
-              <generic-badge tone="green">RESUELTA</generic-badge>
+              <generic-badge tone="success" size="sm">Resuelta</generic-badge>
             }
           </div>
         </div>
@@ -49,12 +53,12 @@
 
         @if (alert.status === 'ACTIVE') {
           <div class="alert-footer">
-            <generic-button variant="green" size="sm" (click)="resolve.emit(alert)">
-              Marcar como Resuelta
+            <generic-button variant="success" size="sm" (click)="resolve.emit(alert)">
+              Marcar como resuelta
             </generic-button>
           </div>
         }
-      </div>
+      </generic-card>
     }
   </div>
 }

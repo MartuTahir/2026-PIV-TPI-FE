@@ -7,13 +7,16 @@ import {
   signal,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, Observable, of, Subscription } from 'rxjs';
+import { catchError, map, Observable, of, Subscription } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import {
+  AdminUser,
   ReviewWhitelistRequest,
   WhitelistableRole,
   WhitelistEntry,
@@ -21,12 +24,19 @@ import {
 } from '../../data-access/admin-users.model';
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCard,
   GenericInput,
+  GenericSearchField,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -60,17 +70,43 @@ function whitelistProblem(
   };
 }
 
+const ROLE_FILTER_OPTIONS: GenericSegmentedOption[] = [
+  { value: '', label: 'Todos' },
+  { value: 'PROFESSOR', label: 'Profesores' },
+  { value: 'GESTOR', label: 'Gestores' },
+];
+
+const BREADCRUMB: GenericBreadcrumbItem[] = [
+  { id: 'backoffice', label: 'Backoffice' },
+  { id: 'access', label: 'Accesos' },
+];
+
+type AccessTab = 'pending' | 'enabled' | 'admins';
+
+const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
+  PENDING: 'Pendiente',
+  APPROVED: 'Aprobada',
+  REJECTED: 'Rechazada',
+  EXPIRED: 'Vencida',
+};
+
 @Component({
   selector: 'app-whitelist-admin-page',
   standalone: true,
   imports: [
     CommonModule,
+    RouterLink,
+    RoleLabelPipe,
     GenericSpinner,
     GenericBadge,
+    GenericBreadcrumb,
     GenericButton,
     GenericCard,
     GenericInput,
+    GenericSearchField,
+    GenericSegmented,
     GenericSelect,
+    GenericTabs,
     GenericTextarea,
     GenericTitle,
   ],
@@ -80,10 +116,15 @@ function whitelistProblem(
 })
 export class WhitelistAdminPageComponent {
   protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly roleFilterOptions = ROLE_FILTER_OPTIONS;
+  protected readonly breadcrumb = BREADCRUMB;
+  private readonly router = inject(Router);
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private entriesRequest?: Subscription;
+  /** A deadline rejection is authoritative even before the scheduler updates stored status. */
+  private readonly confirmedExpiredIds = new Set<string>();
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly processingId = signal<string | null>(null);
@@ -107,6 +148,32 @@ export class WhitelistAdminPageComponent {
     () => this.canNavigate() && this.page() < this.totalPages() - 1,
   );
 
+  protected readonly tab = signal<AccessTab>('pending');
+  protected readonly rejectingId = signal<string | null>(null);
+  protected readonly search = signal('');
+  protected readonly roleFilter = signal('');
+  protected readonly admins = signal<AdminUser[] | null | undefined>(undefined);
+
+  /** Search and role filter apply to the page of entries already loaded. */
+  protected readonly visibleEntries = computed(() => {
+    const term = this.search().trim().toLowerCase();
+    const role = this.roleFilter();
+    return (this.entries() ?? []).filter(
+      entry =>
+        (!role || entry.role === role) && (!term || entry.email.toLowerCase().includes(term)),
+    );
+  });
+
+  protected readonly activeAdmins = computed(
+    () => (this.admins() ?? []).filter(admin => admin.accountStatus === 'ACTIVE').length,
+  );
+
+  protected readonly tabs = computed<GenericTabItem[]>(() => [
+    { id: 'pending', label: 'Pendientes', icon: 'clock', count: this.pending().length },
+    { id: 'enabled', label: 'Habilitados', icon: 'check' },
+    { id: 'admins', label: 'Administradores', icon: 'lock' },
+  ]);
+
   protected readonly pending = computed(
     () => this.requests()?.filter(r => r.status === 'PENDING') ?? [],
   );
@@ -117,6 +184,32 @@ export class WhitelistAdminPageComponent {
   constructor() {
     this.load();
     this.loadEntries();
+  }
+
+  protected selectTab(id: string): void {
+    this.tab.set(id as AccessTab);
+    if (id === 'admins' && this.admins() === undefined) this.loadAdmins();
+  }
+
+  protected onBreadcrumb(id: string): void {
+    if (id === 'backoffice') void this.router.navigateByUrl('/admin');
+  }
+
+  protected loadAdmins(): void {
+    this.admins.set(undefined);
+    this.adminService
+      .listUsers()
+      .pipe(
+        map(users => users.filter(user => user.role === 'ADMIN')),
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(list => this.admins.set(list));
+  }
+
+  /** First click opens the reason box; the rejection itself is confirmed from it. */
+  protected toggleReject(request: WhitelistRequest): void {
+    this.rejectingId.update(current => (current === request.id ? null : request.id));
   }
 
   protected addDirect(email: string): void {
@@ -134,7 +227,7 @@ export class WhitelistAdminPageComponent {
         next: () => {
           this.adding.set(false);
           this.directEmail.set('');
-          this.toast.success('Email habilitado en la whitelist');
+          this.toast.success('Email habilitado en la lista blanca');
           this.page.set(0);
           this.loadEntries();
         },
@@ -154,7 +247,7 @@ export class WhitelistAdminPageComponent {
       .subscribe({
         next: () => {
           this.removingId.set(null);
-          this.toast.success('Email quitado de la whitelist');
+          this.toast.success('Email quitado de la lista blanca');
           if (this.entries()?.length === 1 && this.page() > 0) {
             this.page.update(page => page - 1);
           }
@@ -229,7 +322,7 @@ export class WhitelistAdminPageComponent {
   }
 
   protected statusLabel(status: WhitelistRequest['status']): string {
-    return status === 'APPROVED' ? 'Aprobada' : status === 'REJECTED' ? 'Rechazada' : 'Pendiente';
+    return STATUS_LABELS[status];
   }
 
   protected approve(request: WhitelistRequest): void {
@@ -246,7 +339,7 @@ export class WhitelistAdminPageComponent {
   }
 
   private review(request: WhitelistRequest, body: ReviewWhitelistRequest): void {
-    if (this.processingId()) return;
+    if (this.processingId() || request.status !== 'PENDING') return;
     this.processingId.set(request.id);
     this.adminService
       .reviewWhitelistRequest(request.id, body)
@@ -257,6 +350,7 @@ export class WhitelistAdminPageComponent {
           this.processingId.set(null);
           this.toast.success(body.approve ? 'Solicitud aprobada' : 'Solicitud rechazada');
           this.setRejectionReason(request.id, '');
+          this.rejectingId.set(null);
           this.requests.update(
             current =>
               current?.map(item =>
@@ -275,8 +369,15 @@ export class WhitelistAdminPageComponent {
             this.loadEntries(false, true);
           }
         },
-        error: () => {
+        error: (error: unknown) => {
           this.processingId.set(null);
+          if (error instanceof ApiError && error.slug === 'whitelist-request-expired') {
+            this.confirmedExpiredIds.add(request.id);
+            this.setRejectionReason(request.id, '');
+            this.toast.error('La solicitud venció y ya no puede aprobarse ni rechazarse.');
+            this.load();
+            return;
+          }
           this.toast.error('No pudimos actualizar la solicitud');
         },
       });
@@ -296,6 +397,14 @@ export class WhitelistAdminPageComponent {
         catchError(() => of(null)),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(list => this.requests.set(list));
+      .subscribe(list =>
+        this.requests.set(
+          list?.map(request =>
+            request.status === 'PENDING' && this.confirmedExpiredIds.has(request.id)
+              ? { ...request, status: 'EXPIRED' }
+              : request,
+          ) ?? null,
+        ),
+      );
   }
 }

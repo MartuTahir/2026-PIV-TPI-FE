@@ -1,90 +1,367 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericChat,
+  GenericChatMessage,
+  GenericEmptyState,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
+import { LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 
+/**
+ * Conversation page for an active chat room.
+ *
+ * Implements HU 4/4 and RF-CHT-12:
+ * - Neutral blocked message display (Strict Opacity).
+ * - Author remediation controls (Retry, Edit, Discard).
+ * - Real-time state synchronization via ChatChannelStateService.
+ * - WCAG 2.2 AA compliant announcements and keyboard navigation.
+ */
 @Component({
   selector: 'app-channel-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    RouterLink,
+    TPipe,
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    GenericChat,
+    GenericInput,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Channel Chat</h2>
-        <p>Chat placeholder data. Replace this example once the real API contract exists.</p>
+    <section class="thread">
+      <header class="thread__header">
+        <generic-button variant="ghost" size="sm" type="button" routerLink="/chat">
+          {{ 'chat.channel.backToRooms' | t }}
+        </generic-button>
+        <h2 class="thread__title">{{ roomName() }}</h2>
+        <p class="thread__lead">
+          {{ 'chat.channel.historyNotice' | t }}
+        </p>
       </header>
 
-      @if (channelId(); as currentContext) {
-        <p class="context">Channel context: {{ currentContext }}</p>
-      }
-
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
+      @if (roomsResource.isLoading() && !roomName()) {
+        <generic-spinner [label]="'chat.channel.loadingRoom' | t" />
+      } @else if (roomsResource.error()) {
+        <generic-callout tone="red" [title]="'chat.channel.errorTitle' | t">
+          <p>{{ 'chat.channel.loadError' | t }}</p>
+          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
+            {{ 'chat.channel.retry' | t }}
           </generic-button>
         </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+      } @else if (!channelId()) {
         <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          [title]="'chat.channel.missingChannelTitle' | t"
+          [description]="'chat.channel.missingChannelDescription' | t"
         />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
+        <generic-chat
+          class="thread__chat"
+          [name]="roomName()"
+          tone="primary"
+          [status]="chatStatus()"
+          [messages]="chatMessages()"
+        >
+          @if (blockedMessages().length > 0) {
+            <div
+              class="thread__blocked-container"
+              role="region"
+              [attr.aria-label]="'chat.channel.blockedBannerTitle' | t"
+            >
+              @for (blocked of blockedMessages(); track blocked.clientMessageId) {
+                <div class="thread__blocked-card" role="alert" aria-live="polite">
+                  <generic-callout tone="gold" [title]="'chat.channel.blockedBannerTitle' | t">
+                    <p class="thread__blocked-notice">
+                      {{ blocked.displayMessage ?? ('chat.channel.blockedNotice' | t) }}
+                    </p>
+                    <div class="thread__blocked-actions">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'chat.channel.actionRetryAria' | t"
+                        (click)="retry(blocked.clientMessageId)"
+                      >
+                        {{ 'chat.channel.actionRetry' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'chat.channel.actionEditAria' | t"
+                        (click)="startEditing(blocked)"
+                      >
+                        {{ 'chat.channel.actionEdit' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="danger"
+                        size="sm"
+                        type="button"
+                        [attr.aria-label]="'chat.channel.actionDiscardAria' | t"
+                        (click)="discard(blocked.clientMessageId)"
+                      >
+                        {{ 'chat.channel.actionDiscard' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                </div>
+              }
+            </div>
           }
-        </ul>
+        </generic-chat>
+
+        @if (!authorId()) {
+          <generic-callout tone="red" [title]="'chat.channel.errorTitle' | t">
+            <p>{{ 'chat.channel.unauthenticated' | t }}</p>
+          </generic-callout>
+        }
+
+        @if (editingMessage()) {
+          <div class="thread__editing-bar" role="status">
+            <span class="thread__editing-label">
+              {{ 'chat.channel.editingTitle' | t }}
+            </span>
+            <generic-button
+              variant="quiet"
+              size="sm"
+              type="button"
+              [attr.aria-label]="'chat.channel.cancelEdit' | t"
+              (click)="cancelEditing()"
+            >
+              {{ 'chat.channel.cancelEdit' | t }}
+            </generic-button>
+          </div>
+        }
+
+        <form
+          class="thread__composer"
+          (submit)="$event.preventDefault(); send()"
+          (keydown.escape)="cancelEditing()"
+        >
+          <generic-input
+            [placeholder]="'chat.channel.placeholder' | t"
+            [value]="draft()"
+            (valueChange)="draft.set($event)"
+          />
+          <generic-button
+            type="submit"
+            [variant]="editingMessage() ? 'secondary' : 'primary'"
+            [disabled]="!canSend()"
+          >
+            {{ (editingMessage() ? 'chat.channel.saveAndResend' : 'chat.channel.send') | t }}
+          </generic-button>
+        </form>
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .thread {
+      display: grid;
+      gap: 1rem;
+      max-width: 48rem;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .thread__header {
+      display: grid;
+      gap: 0.5rem;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .thread__title,
+    .thread__lead {
+      margin: 0;
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .thread__lead {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .thread__chat {
+      display: block;
+    }
+
+    .thread__blocked-container {
+      display: grid;
+      gap: 0.75rem;
+      padding: 1rem;
+      background-color: var(--tpi-surface, #ffffff);
+      border-top: 1px solid var(--tpi-border, #e5e7eb);
+    }
+
+    .thread__blocked-card {
+      display: block;
+    }
+
+    .thread__blocked-notice {
+      margin: 0 0 0.75rem 0;
+      color: var(--tpi-text, #111827);
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    .thread__blocked-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .thread__editing-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0.75rem;
+      background-color: var(--tpi-surface, #f9fafb);
+      border: 1px solid var(--tpi-border, #e5e7eb);
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+    }
+
+    .thread__editing-label {
+      color: var(--tpi-text-secondary, #4b5563);
+      font-weight: 500;
+    }
+
+    .thread__composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
+      align-items: end;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelPageComponent {
-  private readonly service = inject(ChatService);
+  private readonly chat = inject(ChatService);
+  private readonly auth = inject(AuthService);
+  private readonly channelState = inject(ChatChannelStateService);
+  private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute, { optional: true });
 
-  readonly channelId = input<string>();
-  readonly itemsResource = this.service.items;
+  readonly channelId = input<string | undefined>(
+    this.route?.snapshot.paramMap.get('channelId') ?? undefined,
+  );
+  readonly roomsResource = this.chat.rooms;
+  readonly draft = signal('');
+  readonly editingClientMessageId = signal<string | null>(null);
+
+  readonly authorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
+  readonly blockedMessages = this.channelState.blockedMessages;
+
+  readonly roomName = computed<string>(() => {
+    const id = this.channelId();
+    const rooms = this.roomsResource.value() ?? [];
+    return rooms.find(room => room.id === id)?.name ?? 'Sala';
+  });
+
+  readonly editingMessage = computed<LocalChatMessage | null>(() => {
+    const id = this.editingClientMessageId();
+    if (!id) return null;
+    return this.channelState.messages().find(m => m.clientMessageId === id) ?? null;
+  });
+
+  readonly chatStatus = computed<string>(() => {
+    const blocked = this.channelState.blockedMessages().length;
+    if (blocked > 0) {
+      return `${blocked} ${this.i18n.t('chat.channel.statusBlocked')}`;
+    }
+    const pending = this.channelState.pendingCount();
+    if (pending > 0) {
+      return this.i18n.t('chat.channel.statusSending');
+    }
+    return '';
+  });
+
+  readonly chatMessages = computed<GenericChatMessage[]>(() => {
+    const list = this.channelState.messages();
+    return list.map(m => {
+      let displayText = m.text;
+      if (m.status === 'BLOCKED') {
+        displayText = m.displayMessage ?? this.i18n.t('chat.channel.blockedNotice');
+      } else if (m.status === 'SENDING') {
+        displayText = `${m.text} (${this.i18n.t('chat.channel.statusSending')})`;
+      }
+      return {
+        id: m.id || m.clientMessageId,
+        text: displayText,
+        from: m.from,
+      };
+    });
+  });
+
+  readonly canSend = computed<boolean>(
+    () => Boolean(this.draft().trim()) && Boolean(this.authorId()) && Boolean(this.channelId()),
+  );
+
+  constructor() {
+    effect(() => {
+      const id = this.channelId();
+      if (id) {
+        this.channelState.initializeChannel(id);
+      }
+    });
+  }
+
+  send(): void {
+    const body = this.draft().trim();
+    const authorId = this.authorId();
+    const roomId = this.channelId();
+    if (!body || !authorId || !roomId) {
+      return;
+    }
+
+    const editingId = this.editingClientMessageId();
+    if (editingId) {
+      this.channelState.editMessage(editingId, body);
+      this.cancelEditing();
+      return;
+    }
+
+    this.channelState.sendMessage(authorId, body);
+    this.draft.set('');
+  }
+
+  retry(clientMessageId: string): void {
+    this.channelState.retryMessage(clientMessageId);
+  }
+
+  startEditing(msg: LocalChatMessage): void {
+    this.editingClientMessageId.set(msg.clientMessageId);
+    this.draft.set(msg.text);
+  }
+
+  cancelEditing(): void {
+    this.editingClientMessageId.set(null);
+    this.draft.set('');
+  }
+
+  discard(clientMessageId: string): void {
+    if (this.editingClientMessageId() === clientMessageId) {
+      this.cancelEditing();
+    }
+    this.channelState.discardMessage(clientMessageId);
+  }
 }

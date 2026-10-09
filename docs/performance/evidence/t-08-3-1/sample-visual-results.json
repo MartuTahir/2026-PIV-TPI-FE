@@ -1,0 +1,219 @@
+{
+  "threeVersion": "186",
+  "requestedVersion": "0.186.0",
+  "camera": {
+    "fov": 34,
+    "aspect": 2.4,
+    "near": 0.01,
+    "far": 100,
+    "position": [2.4, 1.8, 3.4],
+    "quaternion": [-0.1931966, 0.29623664, 0.06131822, 0.93335899]
+  },
+  "lighting": {
+    "hemisphere": {
+      "sky": 16777215,
+      "ground": 3359061,
+      "intensity": 2.2
+    },
+    "directional": {
+      "color": 16777215,
+      "intensity": 3,
+      "position": [3, 5, 4]
+    }
+  },
+  "models": [
+    {
+      "model": "desert_voxel_low_poly.glb",
+      "paths": {
+        "name": "desert_voxel_low_poly.glb",
+        "original": "/src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
+        "quantized": "/docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.quantized.glb"
+      },
+      "commonTransform": {
+        "scale": 0.16363636363636364,
+        "position": [0, -0.36000000818181815, 0]
+      },
+      "original": {
+        "bounds": {
+          "min": [-5.5, -0.5, -5],
+          "max": [5.5, 4.9000001, 5],
+          "center": [0, 2.20000005, 0],
+          "size": [11, 5.4000001, 10]
+        },
+        "nodes": 35,
+        "meshes": 24
+      },
+      "quantized": {
+        "bounds": {
+          "min": [-5.5, -0.49995361, -4.99980163],
+          "max": [5.5, 4.90006001, 4.99980163],
+          "center": [0, 2.2000532, 0],
+          "size": [11, 5.40001362, 9.99960326]
+        },
+        "nodes": 35,
+        "meshes": 24
+      },
+      "comparisons": {
+        "localMatrix": {
+          "compared": 35,
+          "maximum": 4.5
+        },
+        "worldMatrix": {
+          "compared": 35,
+          "maximum": 4.5
+        }
+      }
+    },
+    {
+      "model": "earth-dec.glb",
+      "paths": {
+        "name": "earth-dec.glb",
+        "original": "/src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
+        "quantized": "/docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/earth-dec.quantized.glb"
+      },
+      "commonTransform": {
+        "scale": 0.004001778507131573,
+        "position": [0.45458006512457744, 0.06150893428509031, 1.0743062723332946]
+      },
+      "original": {
+        "bounds": {
+          "min": [-302.2137146, -206.77349854, -493.35720825],
+          "max": [75.02469635, 176.03269958, -43.55720139],
+          "center": [-113.59450912, -15.37039948, -268.45720482],
+          "size": [377.23841095, 382.80619812, 449.80000687]
+        },
+        "nodes": 8,
+        "meshes": 5
+      },
+      "quantized": {
+        "bounds": {
+          "min": [-302.21713163, -206.77349854, -493.35876859],
+          "max": [75.02811338, 176.03269958, -43.55957061],
+          "center": [-113.59450912, -15.37039948, -268.4591696],
+          "size": [377.24524502, 382.80619812, 449.79919798]
+        },
+        "nodes": 8,
+        "meshes": 5
+      },
+      "comparisons": {
+        "localMatrix": {
+          "compared": 8,
+          "maximum": 305.20345306
+        },
+        "worldMatrix": {
+          "compared": 8,
+          "maximum": 305.20345306
+        }
+      }
+    },
+    {
+      "model": "snowman.glb",
+      "paths": {
+        "name": "snowman.glb",
+        "original": "/src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
+        "quantized": "/docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.quantized.glb"
+      },
+      "commonTransform": {
+        "scale": 1.4886823421168018,
+        "position": [-0.0485001393075854, -0.02953888163698422, -0.06835195652888769]
+      },
+      "original": {
+        "bounds": {
+          "min": [-0.50163323, -0.58471918, -0.37437171],
+          "max": [0.56679171, 0.62440377, 0.4662005],
+          "center": [0.03257924, 0.0198423, 0.0459144],
+          "size": [1.06842494, 1.20912296, 0.84057221]
+        },
+        "nodes": 37,
+        "meshes": 32
+      },
+      "quantized": {
+        "bounds": {
+          "min": [-0.50163323, -0.58473091, -0.37436681],
+          "max": [0.56680267, 0.62440377, 0.4662005],
+          "center": [0.03258472, 0.01983643, 0.04591684],
+          "size": [1.0684359, 1.20913468, 0.84056731]
+        },
+        "nodes": 37,
+        "meshes": 32
+      },
+      "comparisons": {
+        "localMatrix": {
+          "compared": 37,
+          "maximum": 0.98070464
+        },
+        "worldMatrix": {
+          "compared": 37,
+          "maximum": 0.98070464
+        }
+      }
+    }
+  ],
+  "capturedAt": "2026-10-04T15:19:21.664Z",
+  "url": "http://127.0.0.1:43182/docs/performance/evidence/t-08-4/isolated-r186.html",
+  "screenshot": "docs/performance/evidence/t-08-4/captures/isolated/r186.png",
+  "screenshotSha256": "594733b452486356def3c3531a63de58c9f0b07c869e3e41fd5ad7098a9fffbd",
+  "nodeRecordDetail": {
+    "status": "removed",
+    "note": "The per-node transform records (models[].original.records and models[].quantized.records) were removed to keep the repository small. Bounds, node and mesh counts and the matrix comparisons above are unchanged. Every value in this block was computed from the removed records, whose hashes are recorded so they can be checked against Git history at the commit and blob below.",
+    "original": {
+      "path": "docs/performance/evidence/t-08-3-1/sample-visual-results.json",
+      "commit": "fcaad90da205d980f8126901c2e9bd41ac3f1354",
+      "blob": "692ee2f8ac4905eb020b812c024de2fa50f94826",
+      "lines": 2075,
+      "bytes": 76683
+    },
+    "removedFields": ["models[].original.records", "models[].quantized.records"],
+    "recordFields": [
+      "path",
+      "name",
+      "type",
+      "position",
+      "quaternion",
+      "scale",
+      "matrix",
+      "matrixWorld"
+    ],
+    "hashRule": "SHA-256 of JSON.stringify(value) for the removed value as parsed from the original file.",
+    "models": {
+      "desert_voxel_low_poly.glb": {
+        "records": 35,
+        "recordsByType": {
+          "Group": 10,
+          "Object3D": 1,
+          "Mesh": 24
+        },
+        "identicalOriginalAndQuantizedRecords": false,
+        "maximumLocalMatrixDelta": 4.5,
+        "maximumWorldMatrixDelta": 4.5,
+        "originalRecordsSha256": "ced250268169ff095639e4ebf6913bb639c7c8627fbd0bdfa06f1113c958f073",
+        "quantizedRecordsSha256": "a3463f6e87d4ad8898af59eb5dc576bfa2687f03a968bb41075c8a627f1eca54"
+      },
+      "earth-dec.glb": {
+        "records": 8,
+        "recordsByType": {
+          "Group": 3,
+          "Mesh": 5
+        },
+        "identicalOriginalAndQuantizedRecords": false,
+        "maximumLocalMatrixDelta": 305.20345306,
+        "maximumWorldMatrixDelta": 305.20345306,
+        "originalRecordsSha256": "1c84c63f10f6122cad40647e8442e93dada4b9e337ddf13d383e40469e5fc315",
+        "quantizedRecordsSha256": "c80482fa979515f8a30f70897e0841eca42374ca2c66cf73caf85666cb2ba676"
+      },
+      "snowman.glb": {
+        "records": 37,
+        "recordsByType": {
+          "Group": 5,
+          "Mesh": 32
+        },
+        "identicalOriginalAndQuantizedRecords": false,
+        "maximumLocalMatrixDelta": 0.98070464,
+        "maximumWorldMatrixDelta": 0.98070464,
+        "originalRecordsSha256": "ec5e9ebdd02d16f2a34170cd60b77bfcbdb66c217d0c94b2a3178ecb69a89c52",
+        "quantizedRecordsSha256": "83a521da6a0910536796c49d17647955df1014cbcab11d95ebde248805a05753"
+      }
+    },
+    "nodeListSource": "docs/performance/evidence/t-08-4/isolated-r160-results.json (nodeRecordDetail.models[].nodes): the node list of each model is identical in this file."
+  }
+}

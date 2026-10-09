@@ -43,13 +43,13 @@
     />
 
     @if (
-      getFieldError('criterion.correctValue') ||
+      getFieldError('criterion.correct_value') ||
       getFieldError('criterion.scoring.floor') ||
       getFieldError('criterion')
     ) {
       <div class="field-error-banner">
         {{
-          getFieldError('criterion.correctValue') ||
+          getFieldError('criterion.correct_value') ||
             getFieldError('criterion.scoring.floor') ||
             getFieldError('criterion')
         }}
@@ -186,16 +186,16 @@
 
       @if (
         getFieldError('criterion.weights') ||
-        getFieldError('criterion.correctIndexes') ||
-        getFieldError('criterion.correctIndex') ||
+        getFieldError('criterion.correct_indexes') ||
+        getFieldError('criterion.correct_index') ||
         getFieldError('criterion.scoring.floor') ||
         getFieldError('criterion')
       ) {
         <div class="field-error-banner">
           {{
             getFieldError('criterion.weights') ||
-              getFieldError('criterion.correctIndexes') ||
-              getFieldError('criterion.correctIndex') ||
+              getFieldError('criterion.correct_indexes') ||
+              getFieldError('criterion.correct_index') ||
               getFieldError('criterion.scoring.floor') ||
               getFieldError('criterion')
           }}
@@ -407,6 +407,35 @@
           + Agregar Elemento
         </generic-button>
       </div>
+    </fieldset>
+  }
+
+  <!-- 5. OPEN_ANSWER (HU13) -->
+  @case ('OPEN_ANSWER') {
+    <fieldset class="form-section">
+      <legend class="section-legend">Consigna y rúbrica</legend>
+      <p class="section-desc">
+        El alumno responde con un texto libre y la respuesta la corregís vos: el cuestionario que
+        incluya esta pregunta se corrige en diferido.
+      </p>
+
+      <generic-textarea
+        label="Consigna"
+        placeholder="Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»"
+        [rows]="3"
+        [value]="openInstructions()"
+        (valueChange)="openInstructions.set($event)"
+        [error]="getFieldError('payload.instructions') || getFieldError('payload')"
+      />
+
+      <generic-textarea
+        label="Rúbrica (opcional)"
+        placeholder="Qué vas a mirar al corregir. El alumno no la ve."
+        [rows]="4"
+        [value]="openRubric()"
+        (valueChange)="openRubric.set($event)"
+        [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
+      />
     </fieldset>
   }
 }

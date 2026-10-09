@@ -1,5 +1,5 @@
 <generic-card padding="md" class="report-export-card">
-  <h2 class="panel-title">Exportar reportes</h2>
+  <generic-title class="panel-title" [level]="3">Exportar reportes</generic-title>
   <p class="panel-description">
     El archivo se genera en el servidor. Cuando esté listo te avisamos acá y vas a poder descargarlo
     durante 24 horas.
@@ -8,7 +8,7 @@
   @if (readyJob(); as ready) {
     <!-- Live region: the notice appears while the admin may be looking elsewhere (#299). -->
     <div class="ready-notice" role="status" aria-live="polite">
-      <generic-callout tone="green" title="Tu archivo está listo">
+      <generic-callout tone="success" title="Tu archivo está listo">
         <p>
           {{ reportLabel(ready) }} · {{ ready.courseId ?? 'Toda la plataforma' }} ({{
             ready.format
@@ -19,7 +19,7 @@
         </p>
         <div class="ready-actions">
           <generic-button
-            variant="green"
+            variant="success"
             size="sm"
             [disabled]="downloadingJobId() !== null"
             (click)="download(ready)"
@@ -35,53 +35,38 @@
   }
 
   <form class="export-form" (submit)="$event.preventDefault(); submit()">
-    <label class="field">
-      Reporte
-      <select [value]="selectedType()" (change)="onTypeChange($event)">
-        @for (option of options; track option.type) {
-          <option [value]="option.type">{{ option.label }}</option>
-        }
-      </select>
-    </label>
+    <generic-select
+      label="Reporte"
+      [options]="typeOptions"
+      [value]="selectedType()"
+      (valueChange)="onTypeChange($event)"
+    />
 
-    <label class="field">
-      Curso {{ courseRequired() ? '(obligatorio)' : '(opcional: vacío es toda la plataforma)' }}
-      <input
-        type="text"
-        placeholder="CURS-2W2"
-        [value]="courseId()"
-        [attr.aria-invalid]="courseError() !== null"
-        [attr.aria-describedby]="courseError() ? 'course-error' : null"
-        (input)="onCourseInput($event)"
+    <generic-input
+      [label]="
+        'Curso ' + (courseRequired() ? '(obligatorio)' : '(opcional: vacío es toda la plataforma)')
+      "
+      placeholder="CURS-2W2"
+      [required]="courseRequired()"
+      [error]="courseError() ?? ''"
+      [value]="courseId()"
+      (valueChange)="onCourseInput($event)"
+    />
+
+    <div class="format-field">
+      <generic-radio-group
+        name="export-format"
+        label="Formato"
+        [options]="formatOptions"
+        [value]="selectedFormat()"
+        (valueChange)="onFormatChange($event)"
       />
-      @if (courseError(); as message) {
-        <small id="course-error" class="field-error">{{ message }}</small>
-      }
-    </label>
-
-    <fieldset class="field format-field" aria-describedby="format-hint">
-      <legend>Formato</legend>
-      <div class="format-options">
-        @for (option of formats; track option.format) {
-          <label class="format-option" [class.unavailable]="!option.available">
-            <input
-              type="radio"
-              name="export-format"
-              [value]="option.format"
-              [checked]="selectedFormat() === option.format"
-              [disabled]="!option.available"
-              (change)="selectedFormat.set(option.format)"
-            />
-            {{ option.label }}
-          </label>
-        }
-      </div>
       <small id="format-hint" class="format-hint">
         PDF todavía no: el servidor por ahora solo genera CSV.
       </small>
-    </fieldset>
+    </div>
 
-    <generic-button type="submit" variant="cyan" size="md" [disabled]="submitting()">
+    <generic-button type="submit" variant="primary" size="md" [disabled]="submitting()">
       <span class="submit-content">
         @if (submitting()) {
           <generic-spinner size="sm" label="Generando el archivo" />
@@ -94,7 +79,7 @@
   </form>
 
   @if (error(); as message) {
-    <generic-callout tone="red" title="No se pudo completar el export">
+    <generic-callout tone="danger" title="No se pudo completar el export">
       <p>{{ message }}</p>
     </generic-callout>
   }

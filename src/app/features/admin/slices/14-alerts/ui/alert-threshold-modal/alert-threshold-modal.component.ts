@@ -7,9 +7,15 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericInput,
+  GenericModal,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
 
 import {
   ALERT_INDICATORS,
@@ -26,7 +32,14 @@ import {
 @Component({
   selector: 'app-alert-threshold-modal',
   standalone: true,
-  imports: [FormsModule, GenericButton, GenericCallout, GenericModal],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericModal,
+    GenericSelect,
+    GenericSwitch,
+  ],
   templateUrl: './alert-threshold-modal.component.html',
   styleUrl: './alert-threshold-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -49,6 +62,12 @@ export class AlertThresholdModalComponent {
 
   readonly indicators = ALERT_INDICATORS;
   readonly indicatorLabels = ALERT_INDICATOR_LABELS;
+
+  /** Indicators as options of the indicator select. */
+  readonly indicatorOptions: GenericSelectOption[] = ALERT_INDICATORS.map(item => ({
+    value: item,
+    label: ALERT_INDICATOR_LABELS[item],
+  }));
 
   readonly isEditing = computed(() => this.initialThreshold() !== null);
 
@@ -83,6 +102,42 @@ export class AlertThresholdModalComponent {
     this.minValue.set(null);
     this.maxValue.set(null);
     this.enabled.set(true);
+  }
+
+  /** Minimum limit as the text of its field. */
+  readonly minText = computed(() => (this.minValue() === null ? '' : String(this.minValue())));
+
+  /** Maximum limit as the text of its field. */
+  readonly maxText = computed(() => (this.maxValue() === null ? '' : String(this.maxValue())));
+
+  /**
+   * Keeps the indicator when the select reports a known one.
+   *
+   * @param value value reported by the select.
+   */
+  onIndicatorChange(value: string): void {
+    const known = this.indicators.find(item => item === value);
+    if (known) {
+      this.indicator.set(known);
+    }
+  }
+
+  /**
+   * Reads the minimum limit from its field; an empty field means no limit.
+   *
+   * @param value text typed in the field.
+   */
+  onMinChange(value: string): void {
+    this.minValue.set(value.trim() === '' ? null : Number(value));
+  }
+
+  /**
+   * Reads the maximum limit from its field; an empty field means no limit.
+   *
+   * @param value text typed in the field.
+   */
+  onMaxChange(value: string): void {
+    this.maxValue.set(value.trim() === '' ? null : Number(value));
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');

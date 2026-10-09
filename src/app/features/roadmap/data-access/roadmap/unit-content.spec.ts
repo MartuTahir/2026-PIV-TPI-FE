@@ -2,13 +2,14 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
-import type { NodeDetail, Roadmap } from './roadmap.models';
+import type { Activity, NodeDetail, Progress, Roadmap, Section } from './roadmap.models';
 import {
   contentNodeIdsOf,
   isUnitLocked,
   loadUnitContent,
   readingSummaryOf,
   UnitNotFoundError,
+  unitNodeEntriesOf,
 } from './unit-content';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 
@@ -100,5 +101,89 @@ describe('unit content (HU-05, T-05.4)', () => {
     expect(readingSummaryOf(nodes)).toEqual({ read: 1, available: 2 });
     expect(isUnitLocked(nodes)).toBe(false);
     expect(isUnitLocked([])).toBe(false);
+  });
+});
+
+describe('unitNodeEntriesOf (HU-14)', () => {
+  const act = (id: string, type: Activity['type']): Activity => ({
+    id,
+    name: `Name ${id}`,
+    type,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+  });
+  const section: Section = {
+    id: 's-1',
+    name: 'Unit',
+    xpThreshold: 0,
+    order: 1,
+    activities: [act('c-1', 'theory'), act('q-1', 'theoretical-challenge'), act('p-1', 'boss')],
+  };
+  const progress = (nodes: Progress['nodes']): Progress => ({
+    studentId: 's',
+    courseCohortId: 'c',
+    xpTotal: 0,
+    currentLives: 3,
+    nodes,
+  });
+
+  it('lists every node of the unit, not only the content ones, in order', () => {
+    const entries = unitNodeEntriesOf(section, progress([]), []);
+
+    expect(entries.map(e => e.id)).toEqual(['c-1', 'q-1', 'p-1']);
+  });
+
+  it('keeps the reason of a locked node and never its title', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([{ nodeId: 'q-1', status: 'locked', blockReason: 'no_lives' }]),
+      [],
+    );
+
+    expect(entries[1]).toMatchObject({ status: 'locked', blockReason: 'no_lives' });
+    expect(entries[1].title).toBeUndefined();
+  });
+
+  it('falls back to unknown when a locked node arrives without reason or progress row', () => {
+    const entries = unitNodeEntriesOf(section, progress([{ nodeId: 'q-1', status: 'locked' }]), []);
+
+    expect(entries[1].blockReason).toBe('unknown');
+    expect(entries[2]).toMatchObject({ status: 'locked', blockReason: 'unknown' });
+  });
+
+  it('gives enabled and completed nodes a title and no reason', () => {
+    const entries = unitNodeEntriesOf(
+      section,
+      progress([
+        { nodeId: 'c-1', status: 'completed' },
+        { nodeId: 'q-1', status: 'enabled' },
+      ]),
+      [
+        {
+          id: 'c-1',
+          status: 'unlocked',
+          title: 'Read me',
+          type: 'theory',
+          isMandatory: true,
+          readByMe: true,
+        },
+      ],
+    );
+
+    expect(entries[0]).toMatchObject({ status: 'completed', title: 'Read me', readByMe: true });
+    expect(entries[1]).toMatchObject({ status: 'enabled', title: 'Name q-1' });
+    expect(entries[0].blockReason).toBeUndefined();
+    expect(entries[1].blockReason).toBeUndefined();
+  });
+
+  it('treats a content node as locked when its detail says so (HU-05 CA2)', () => {
+    const entries = unitNodeEntriesOf(section, progress([{ nodeId: 'c-1', status: 'enabled' }]), [
+      { id: 'c-1', status: 'locked' },
+    ]);
+
+    expect(entries[0]).toMatchObject({ status: 'locked', blockReason: 'unknown' });
+    expect(entries[0].title).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 <section class="golden-set-profile-page" [attr.aria-busy]="profile.isLoading()">
-  <header class="page-header">
-    <h2>Perfil de calibración institucional</h2>
+  <header class="page-head">
+    <generic-title [level]="2">Perfil de calibración institucional</generic-title>
     <p class="page-subtitle">
       Golden set y rúbrica con los que T07 calibra los modelos. Es de solo lectura: T07 los define y
       el Backoffice solo muestra lo que T07 responde.
@@ -11,7 +11,7 @@
     <generic-spinner />
   } @else if (failure(); as problem) {
     <generic-callout
-      [tone]="problem.expected ? 'gold' : 'red'"
+      [tone]="problem.expected ? 'warning' : 'danger'"
       [title]="
         problem.expected ? 'T07 no disponible' : 'No se pudo cargar el perfil de calibración'
       "

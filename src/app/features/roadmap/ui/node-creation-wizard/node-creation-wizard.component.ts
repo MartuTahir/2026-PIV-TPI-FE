@@ -69,6 +69,12 @@ const TYPE_DESCRIPTION: Record<NodeType, string> = {
 
 const DIFFICULTIES: Difficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
+const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  BASIC: 'Básico',
+  MEDIUM: 'Intermedio',
+  ADVANCED: 'Avanzado',
+};
+
 const NAME_MIN = 3;
 const NAME_MAX = 80;
 
@@ -261,7 +267,7 @@ const NAME_MAX = 80;
                 </div>
                 <div>
                   <dt>Dificultad</dt>
-                  <dd>{{ difficulty() }} ({{ xpPreview() }} XP)</dd>
+                  <dd>{{ DIFFICULTY_LABEL[difficulty()] }} ({{ xpPreview() }} XP)</dd>
                 </div>
               }
             </dl>
@@ -327,6 +333,7 @@ const NAME_MAX = 80;
 })
 export class NodeCreationWizardComponent implements OnInit {
   protected readonly TYPE_LABEL = TYPE_LABEL;
+  protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
 
   /** Units to choose the destination from. */
@@ -412,7 +419,10 @@ export class NodeCreationWizardComponent implements OnInit {
   );
 
   readonly difficultyOptions = computed(() =>
-    DIFFICULTIES.map(d => ({ value: d, label: `${d} · ${XP_BY_DIFFICULTY[d]} XP` })),
+    DIFFICULTIES.map(d => ({
+      value: d,
+      label: `${DIFFICULTY_LABEL[d]} · ${XP_BY_DIFFICULTY[d]} XP`,
+    })),
   );
 
   get difficultyValue(): string {

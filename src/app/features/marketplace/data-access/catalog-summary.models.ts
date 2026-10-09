@@ -21,22 +21,6 @@ export type CohortCatalogSummaryState = CohortCatalogSummary | null | undefined;
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** `3 ofertas activas`, `1 oferta activa`, `Sin ofertas publicadas`. */
-export function activeOffersLabel(activeOffers: number): string {
-  if (activeOffers <= 0) {
-    return 'Sin ofertas publicadas';
-  }
-  return activeOffers === 1 ? '1 oferta activa' : `${activeOffers} ofertas activas`;
-}
-
-/** `1 pausada o vencida`, `3 pausadas o vencidas`; empty when there are none. */
-export function inactiveOffersLabel(inactiveOffers: number): string {
-  if (inactiveOffers <= 0) {
-    return '';
-  }
-  return inactiveOffers === 1 ? '1 pausada o vencida' : `${inactiveOffers} pausadas o vencidas`;
-}
-
 /**
  * Relative age of the last catalog change, by calendar day: `Actualizada hoy`,
  * `Actualizada ayer`, `Actualizada hace N días`, or the date after a month.

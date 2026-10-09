@@ -15,45 +15,8 @@
 }
 
 .field {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 0.375rem;
-}
-
-.field-label {
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.field-control {
-  min-height: 2.5rem;
-  padding: 0.5rem 0.75rem;
-  font: inherit;
-  color: var(--tpi-text);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: 0.375rem;
-}
-
-.field-control:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.field-control:disabled {
-  opacity: 0.7;
-}
-
-.field-control[aria-invalid='true'] {
-  border-color: var(--tpi-danger);
-}
-
-/* Text in the body color: --tpi-danger on the dark surface is 3.92:1, below WCAG AA. */
-.field-error {
-  padding-left: 0.5rem;
-  font-weight: 600;
-  color: var(--tpi-text);
-  border-left: 3px solid var(--tpi-danger);
 }
 
 .templates-error {
@@ -66,12 +29,6 @@
 .sections {
   border: 1px solid var(--tpi-border);
   border-radius: 0.5rem;
-}
-
-/* The kit's tab strip scrolls on both axes but is 2px taller than its box, which draws a
-   vertical scrollbar; only horizontal scrolling is wanted (narrow screens). */
-.sections ::ng-deep [role='tablist'] {
-  overflow-y: hidden;
 }
 
 .tab-panel {

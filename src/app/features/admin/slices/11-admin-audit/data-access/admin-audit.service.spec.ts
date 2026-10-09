@@ -1,9 +1,15 @@
-import { HttpResourceRef, HttpResourceRequest, provideHttpClient } from '@angular/common/http';
+import {
+  HttpResourceRef,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { AuditQuery, EMPTY_AUDIT_FILTERS } from './admin-audit.models';
 import {
@@ -200,5 +206,99 @@ describe('toIsoInstant', () => {
     expect(toIsoInstant('   ')).toBeNull();
     expect(toIsoInstant('2026-99-99T99:99')).toBeNull();
     expect(toIsoInstant('', true)).toBeNull();
+  });
+});
+
+describe('AdminAuditService wire contract', () => {
+  let httpTesting: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('auditResource_snakeCaseResponse_readsCamelCaseFields', async () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+    const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
+    const resource = TestBed.runInInjectionContext(() => service.auditResource(() => query));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting
+      .expectOne(candidate => candidate.url === '/api/backoffice/audit')
+      .flush({
+        items: [
+          {
+            event_id: 'evt-1',
+            event_type: 'PARAMETER_CHANGED',
+            occurred_at: '2026-10-01T10:00:00Z',
+            correlation_id: 'corr-1',
+            actor_id: 'usr-admin-1',
+            role: 'ADMIN',
+            source: 'backoffice-service',
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.value()).toEqual({
+      items: [
+        {
+          eventId: 'evt-1',
+          eventType: 'PARAMETER_CHANGED',
+          occurredAt: '2026-10-01T10:00:00Z',
+          correlationId: 'corr-1',
+          actorId: 'usr-admin-1',
+          role: 'ADMIN',
+          source: 'backoffice-service',
+        },
+      ],
+      total: 1,
+      nextOffset: null,
+    });
+  });
+
+  // The audit `payload` is a free map written by the producer of the event. The interceptor
+  // converts its keys too, and `resourceOf` reads `payload.targetKey`, so the table depends
+  // on `target_key` arriving as `targetKey`.
+  it('auditResource_payloadWithSnakeCaseKey_readsTheKeyAsCamelCase', async () => {
+    // GIVEN
+    const service = TestBed.inject(AdminAuditService);
+    const query: AuditQuery = { filters: EMPTY_AUDIT_FILTERS, offset: 0 };
+    const resource = TestBed.runInInjectionContext(() => service.auditResource(() => query));
+    TestBed.tick();
+
+    // WHEN
+    httpTesting
+      .expectOne(candidate => candidate.url === '/api/backoffice/audit')
+      .flush({
+        items: [
+          {
+            event_id: 'evt-2',
+            event_type: 'PARAMETER_CHANGED',
+            occurred_at: '2026-10-01T10:00:00Z',
+            payload: { target_key: 'PAR-01' },
+          },
+        ],
+        total: 1,
+        next_offset: null,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN
+    expect(resource.value()?.items?.[0].payload).toEqual({ targetKey: 'PAR-01' });
   });
 });

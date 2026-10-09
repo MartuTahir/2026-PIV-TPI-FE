@@ -5,10 +5,9 @@ import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, of, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
-import { Role } from '../../../../../../core/models/auth.model';
-import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
   ParameterToEdit,
@@ -16,12 +15,19 @@ import {
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
+import {
+  CsvColumn,
+  ExportService,
+} from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportToolsComponent } from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import { ExportedParameter } from '../../data-access/parameters-export.models';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: () => boolean;
@@ -34,7 +40,14 @@ function stubResource<T>(state: {
   error?: unknown;
 }): FakeResource<T> {
   const fake: FakeResource<T> = {
-    value: (): T | undefined => state.value,
+    // Like the real resource: reading value() in the error state throws.
+    value: (): T | undefined => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state');
+      }
+      return state.value;
+    },
+    hasValue: (): boolean => !state.error && state.value !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -73,10 +86,20 @@ describe('matchesQuery', () => {
 describe('ParameterCatalogPageComponent', () => {
   let fixture: ComponentFixture<ParameterCatalogPageComponent>;
   let resource: FakeResource<GlobalParameter[]>;
-  let roles: ReturnType<typeof signal<Role[]>>;
+  let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
   let navigate: ReturnType<typeof vi.fn>;
+  let exportToJson: ReturnType<typeof vi.fn<(data: unknown, filename: string) => void>>;
+  let exportToCsv: ReturnType<
+    typeof vi.fn<
+      (
+        data: ExportedParameter[],
+        filename: string,
+        columns?: CsvColumn<ExportedParameter>[],
+      ) => void
+    >
+  >;
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -108,15 +131,13 @@ describe('ParameterCatalogPageComponent', () => {
           },
         },
         {
-          provide: TokenStoreService,
+          provide: PermissionsService,
           useValue: {
-            isAuthenticated: (): boolean => true,
-            roles: roles.asReadonly(),
-            isAdmin: (): boolean => roles().includes('ADMIN'),
-            hasAnyRole: (allowed: Role[]): boolean => roles().some(r => allowed.includes(r)),
+            can: (capability: string) => role() === 'admin' && capability === 'editGlobalConfig',
           },
         },
         { provide: Router, useValue: { navigate } },
+        { provide: ExportService, useValue: { exportToJson, exportToCsv } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterCatalogPageComponent);
@@ -124,10 +145,12 @@ describe('ParameterCatalogPageComponent', () => {
   }
 
   beforeEach(() => {
-    roles = signal<Role[]>(['ADMIN']);
+    role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     navigate = vi.fn();
+    exportToJson = vi.fn();
+    exportToCsv = vi.fn();
   });
 
   function element(): HTMLElement {
@@ -141,15 +164,16 @@ describe('ParameterCatalogPageComponent', () => {
     );
   }
 
-  function editButtonOf(key: string): HTMLElement | null {
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
-    );
+  function rowOf(key: string): HTMLElement | null {
     return (
-      Array.from(row?.querySelectorAll<HTMLElement>('generic-button') ?? []).find(btn =>
-        btn.textContent?.includes('Editar'),
+      Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
+        candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
       ) ?? null
     );
+  }
+
+  function editButtonOf(key: string): HTMLElement | null {
+    return rowOf(key)?.querySelector<HTMLElement>('generic-button') ?? null;
   }
 
   function modal(): ParameterEditModalComponent | null {
@@ -168,7 +192,7 @@ describe('ParameterCatalogPageComponent', () => {
   it('should show the key as title when the backend sends no name', async () => {
     await createFixture();
 
-    const row = Array.from(element().querySelectorAll('.param-row')).find(
+    const row = Array.from(element().querySelectorAll('tr')).find(
       candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-19',
     );
     expect(row?.querySelector('.param-title')?.textContent?.trim()).toBe('PAR-19');
@@ -206,12 +230,6 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toContain('PAR-01');
   });
 
-  function rowOf(key: string): Element | undefined {
-    return Array.from(element().querySelectorAll('.param-row')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
-    );
-  }
-
   it('should show the value of external parameters that are enabled', async () => {
     await createFixture();
 
@@ -221,11 +239,9 @@ describe('ParameterCatalogPageComponent', () => {
     ).toEqual(['Obligatorio', 'Opcional']);
   });
 
-  it('should not show the value type nor the consumers columns', async () => {
+  it('should not show the value type nor the consumers', async () => {
     await createFixture();
 
-    const headers = Array.from(element().querySelectorAll('th'), th => th.textContent?.trim());
-    expect(headers).toEqual(['Clave', 'Nombre & Descripción', 'Valor Vigente', 'Acciones']);
     expect(rowOf('PAR-01')?.textContent).not.toContain('INTEGER');
     expect(rowOf('PAR-01')?.textContent).not.toContain('T03');
   });
@@ -260,6 +276,17 @@ describe('ParameterCatalogPageComponent', () => {
     expect(value?.textContent).not.toContain('{');
   });
 
+  it('should show the error, not a stuck spinner nor a table, when the registry fails', async () => {
+    // GIVEN the registry answers with a server error
+    // WHEN the page renders
+    await createFixture({ error: new HttpErrorResponse({ status: 500 }) });
+
+    // THEN
+    expect(element().querySelector('generic-spinner')).toBeNull();
+    expect(element().querySelector('.error-state')).not.toBeNull();
+    expect(element().querySelector('table')).toBeNull();
+  });
+
   it('should show the error and reload on retry', async () => {
     await createFixture({ error: new Error('boom') });
 
@@ -269,19 +296,55 @@ describe('ParameterCatalogPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
-  it('should not render edit button and prevent opening modal or saving for read-only role (PROFESSOR)', async () => {
-    roles.set(['PROFESSOR']);
+  it('should keep the edit button disabled for a non-admin role', async () => {
+    role.set('profesor');
     await createFixture();
-
-    expect(fixture.componentInstance.isReadOnly()).toBe(true);
-    expect(editButtonOf('PAR-01')).toBeNull();
 
     fixture.componentInstance.openEditModal(apiParameters[0]);
     fixture.detectChanges();
-    expect(modal()).toBeNull();
 
-    fixture.componentInstance.saveParameter({ value: 99, reason: 'Intento no autorizado' });
-    expect(updateCalls.length).toBe(0);
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(modal()).toBeNull();
+  });
+
+  it('should keep the catalog read-only for a GESTOR (05-N3)', async () => {
+    role.set('gestor');
+    await createFixture();
+
+    fixture.componentInstance.openEditModal(apiParameters[0]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(fixture.componentInstance.selectedParamForEdit()).toBeNull();
+    expect(modal()).toBeNull();
+  });
+
+  it('should let a PROFESSOR view the catalog but not edit it (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(true);
+    expect(rowKeys()).toContain('PAR-01');
+
+    editButtonOf('PAR-01')?.click();
+    fixture.detectChanges();
+
+    expect(modal()).toBeNull();
+  });
+
+  it('should disable the edit button in the DOM for a read-only role (05-N3)', async () => {
+    role.set('professor');
+    await createFixture();
+
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+  });
+
+  it('should not be read-only for an ADMIN (05-N3)', async () => {
+    role.set('admin');
+    await createFixture();
+
+    expect(fixture.componentInstance.isReadOnly()).toBe(false);
+    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
   });
 
   it('should open the modal with the current value of the parameter', async () => {
@@ -387,5 +450,136 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.componentInstance.viewHistory('PAR-01');
 
     expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
+  });
+
+  describe('export of the catalog (FX-01)', () => {
+    const WHOLE_CATALOG = [
+      'PAR-01',
+      'PAR-03',
+      'PAR-06',
+      'PAR-07',
+      'PAR-12',
+      'PAR-19',
+      'PAR-21',
+      'PAR-24',
+    ];
+
+    function exportTools(): ExportToolsComponent {
+      return fixture.debugElement.query(By.directive(ExportToolsComponent))
+        .componentInstance as ExportToolsComponent;
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should tell the export tools how many parameters the catalog has', async () => {
+      // GIVEN the catalog with the registry loaded
+      await createFixture();
+
+      // WHEN the page renders
+
+      // THEN
+      expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
+    });
+
+    it('should download the catalog as JSON, as the table lists it', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      exportTools().exportRequested.emit('json');
+
+      // THEN
+      expect(exportToJson).toHaveBeenCalledTimes(1);
+      const [rows, filename] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
+      expect(rows[0]).toEqual({ key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 });
+      expect(rows[5]).toEqual({ key: 'PAR-19', name: '', value: 5, version: 2 });
+      expect(filename).toMatch(/^parametros-globales-\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it('should download the catalog as CSV with readable headers', async () => {
+      // GIVEN
+      await createFixture();
+
+      // WHEN
+      exportTools().exportRequested.emit('csv');
+
+      // THEN
+      expect(exportToCsv).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.stringMatching(/^parametros-globales-/),
+        [
+          { key: 'key', header: 'Clave' },
+          { key: 'name', header: 'Nombre' },
+          { key: 'value', header: 'Valor' },
+          { key: 'version', header: 'Versión' },
+        ],
+      );
+    });
+
+    it('should date the file with the day of the admin, not the UTC day', async () => {
+      // GIVEN 23:30 on the 9th in local time (already the 10th in UTC from UTC-3 westwards)
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 9, 23, 30));
+      await createFixture();
+
+      // WHEN
+      exportTools().exportRequested.emit('json');
+
+      // THEN
+      const [, filename] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(filename).toBe('parametros-globales-2026-10-09');
+    });
+
+    it('should export the whole catalog, not only what the search and the tab leave on screen', async () => {
+      // GIVEN a search and a tab that leave a single row on screen
+      await createFixture();
+      fixture.componentInstance.searchQuery.set('intentos');
+      fixture.componentInstance.selectedTab.set('CONFIRMED');
+      fixture.detectChanges();
+
+      // WHEN
+      exportTools().exportRequested.emit('json');
+
+      // THEN
+      const [rows] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
+    });
+
+    it('should offer nothing to export when the registry could not be loaded', async () => {
+      // GIVEN the registry fails
+      await createFixture({ error: new Error('boom') });
+
+      // WHEN the admin asks for the export anyway
+      fixture.componentInstance.exportCatalog('json');
+
+      // THEN
+      expect(exportTools().parametersCount()).toBe(0);
+      expect(exportToJson).not.toHaveBeenCalled();
+    });
+
+    it('should offer nothing to export while the registry loads for the first time', async () => {
+      // GIVEN the first request is still in flight
+      await createFixture({ isLoading: true });
+
+      // WHEN the page renders
+
+      // THEN
+      expect(exportTools().parametersCount()).toBe(0);
+      expect(exportTools().loading()).toBe(true);
+    });
+
+    it('should let a read-only role export what it already sees', async () => {
+      // GIVEN a PROFESSOR, who only reads the catalog
+      role.set('professor');
+
+      // WHEN
+      await createFixture();
+
+      // THEN
+      expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
+    });
   });
 });

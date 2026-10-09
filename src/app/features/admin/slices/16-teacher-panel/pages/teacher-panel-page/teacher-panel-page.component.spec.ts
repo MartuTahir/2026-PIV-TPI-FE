@@ -169,7 +169,9 @@ describe('TeacherPanelPageComponent', () => {
   /** Opens the menu called `menu` ("Riesgo" or "Evolución") and picks the item whose text contains `text`. */
   function pickFilter(text: string, menu = 'Riesgo'): void {
     const trigger = Array.from(
-      element().querySelectorAll<HTMLElement>('app-teacher-panel-filter-menu button.trigger'),
+      element().querySelectorAll<HTMLElement>(
+        'app-teacher-panel-filter-menu button[aria-haspopup="menu"]',
+      ),
     ).find(candidate => candidate.textContent?.trim().startsWith(menu));
     trigger?.click();
     fixture.detectChanges();
@@ -181,9 +183,9 @@ describe('TeacherPanelPageComponent', () => {
   }
 
   const filterMenus = (): string[] =>
-    Array.from(element().querySelectorAll('app-teacher-panel-filter-menu button.trigger')).map(
-      button => button.textContent?.trim() ?? '',
-    );
+    Array.from(
+      element().querySelectorAll('app-teacher-panel-filter-menu button[aria-haspopup="menu"]'),
+    ).map(button => button.textContent?.trim() ?? '');
 
   /** Clicks the Detail button of the student listed at `position` (0-based). */
   function openDetailOf(position: number): void {
@@ -432,7 +434,7 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel());
     openDetailOf(0);
 
-    dialog()?.querySelector<HTMLButtonElement>('button.x')?.click();
+    dialog()?.querySelector<HTMLButtonElement>('.tpi-modal-head button')?.click();
     fixture.detectChanges();
 
     expect(dialog()).toBeNull();
@@ -473,8 +475,8 @@ describe('TeacherPanelPageComponent', () => {
     const values = Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(
       item => item.textContent?.replace(/\s+/g, ' ').trim(),
     );
-    expect(values).toContain('▼ Empeoraron 1');
-    expect(values).toContain('▲ Mejoraron 0');
+    expect(values).toContain('Empeoraron 1');
+    expect(values).toContain('Mejoraron 0');
   });
 
   it('should offer an evolution filter next to the risk filter', async () => {
@@ -531,13 +533,20 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Moves the kit table to the next page, as the user would. */
   function nextPage(): void {
-    const buttons = element().querySelectorAll<HTMLButtonElement>('generic-table .pager button');
+    const buttons = element().querySelectorAll<HTMLButtonElement>(
+      'generic-table button.tpi-pg-arrow',
+    );
     buttons[1].click();
     fixture.detectChanges();
   }
 
-  const pageStatus = (): string =>
-    element().querySelector('generic-table .pager span')?.textContent?.trim() ?? '';
+  /** Current page and last page of the kit pagination, e.g. `2 / 3`; empty when it is not shown. */
+  const pageStatus = (): string => {
+    const numbers = Array.from(element().querySelectorAll('generic-table button.tpi-num'));
+    const current = numbers.find(button => button.getAttribute('aria-current') === 'page');
+    const last = numbers[numbers.length - 1];
+    return current && last ? `${current.textContent?.trim()} / ${last.textContent?.trim()}` : '';
+  };
 
   it('should go back to the first page of the table when the filter leaves fewer rows', async () => {
     // GIVEN: 25 students on a table of ten per page, and the user looking at page 3
@@ -638,7 +647,9 @@ describe('TeacherPanelPageComponent', () => {
 
     // THEN: the risk menu counts only that student, like the table shows
     expect(filterMenus()[0]).toBe('Riesgo: Todos (1)');
-    element().querySelector<HTMLElement>('app-teacher-panel-filter-menu button.trigger')?.click();
+    element()
+      .querySelector<HTMLElement>('app-teacher-panel-filter-menu button[aria-haspopup="menu"]')
+      ?.click();
     fixture.detectChanges();
     const labels = Array.from(element().querySelectorAll('[role="menuitem"]')).map(item =>
       item.textContent?.trim(),

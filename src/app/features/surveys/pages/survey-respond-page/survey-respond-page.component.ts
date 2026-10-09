@@ -7,10 +7,10 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <section>
-      <h2>Respond to Survey</h2>
+      <h2>Responder encuesta</h2>
       @if (true) {
         <form>
-          <p>Rate from 1 to 5 stars</p>
+          <p>Calificá de 1 a 5 estrellas</p>
         </form>
       }
     </section>

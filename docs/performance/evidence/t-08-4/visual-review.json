@@ -1,0 +1,56 @@
+{
+  "status": "failed-visual-equivalence",
+  "reviewMethod": "Side-by-side review of deterministic galleries rendered in the production world page with its Three.js r160 import map and GLTFLoader",
+  "summary": {
+    "quantizedCandidates": 37,
+    "visuallyEquivalent": 20,
+    "visualMismatches": 17
+  },
+  "visualMismatches": [
+    "src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Structures/Billboard-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb",
+    "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb"
+  ],
+  "visuallyEquivalent": [
+    "src/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Pets/dog-pet.glb",
+    "src/assets/roadmap/world-3d/Assets/Pets/Dragonfly-pet.glb",
+    "src/assets/roadmap/world-3d/Assets/Pets/Frog-pet.glb",
+    "src/assets/roadmap/world-3d/Assets/Pets/Salamander-pet.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Structures/Gazebo-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
+    "src/assets/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.glb",
+    "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.glb",
+    "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb",
+    "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.glb"
+  ],
+  "notes": [
+    "All 115 GLBs loaded successfully in both passes.",
+    "The mismatch group shows displaced, reoriented, flattened, missing, or incorrectly assembled parts in the frontend loader.",
+    "The same failures reproduce in isolated Three.js r160 and 0.186.0 environments.",
+    "The T-08.3 custom config loads the CommonJS functions build into an ESM CLI, causing transformMeshParents() instanceof checks to skip corrective node transforms."
+  ]
+}

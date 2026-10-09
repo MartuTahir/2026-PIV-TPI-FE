@@ -55,10 +55,17 @@ describe('OfferDetailComponent', () => {
   it('shows the offer name as the page heading and the item type in a badge', () => {
     expect(host.querySelector('h1')?.textContent?.trim()).toBe('Escudo Rúnico de Laboratorio');
     expect(host.querySelector('generic-badge')?.textContent?.trim()).toBe('Escudo');
+    expect(host.querySelector('generic-item-icon')).not.toBeNull();
 
     show(offer({ itemType: 'BOOST_COINS', configuration: {} }));
 
     expect(host.querySelector('generic-badge')?.textContent?.trim()).toBe('Potenciador de monedas');
+  });
+
+  it('prefers badgeLabel over itemTypeLabel when provided', () => {
+    show(offer({ badgeLabel: 'Destacada' }));
+
+    expect(host.querySelector('generic-badge')?.textContent?.trim()).toBe('Destacada');
   });
 
   it('shows the description when the offer has one', () => {
@@ -139,6 +146,14 @@ describe('OfferDetailComponent', () => {
     show(offer({ configuration: { charges: 2, effectSummary: '  ' } }));
 
     expect(definitionOf('Resumen')).toBeUndefined();
+  });
+
+  it('shows the publication expiration when present and omits it otherwise', () => {
+    expect(definitionOf('Vigencia')).toBeUndefined();
+
+    show(offer({ publicationExpiresAt: '2026-11-30T23:59:59Z' }));
+
+    expect(definitionOf('Vigencia')).toBe('Disponible hasta 30/11/2026');
   });
 
   it('does not leave a static title attribute on any element, which browsers show as a tooltip', () => {
