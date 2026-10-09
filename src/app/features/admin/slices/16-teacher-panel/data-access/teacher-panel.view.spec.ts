@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
 
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
@@ -332,8 +333,18 @@ describe('toStudentRows', () => {
     // THEN
     expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
     expect(row.riskTone).toBe('neutral');
-    expect(row.progressTone).toBe('cyan');
+    expect(row.progressTone).toBe('primary');
   });
+
+  // Known gap (HU12, follow-up task pending): `severityOf` gives -1 to a level the screen does not know, so that
+  // student sorts before the RED ones and can count as "Mejoró" or "Empeoró". Left pending
+  // instead of pinning today's order and evolution.
+  it.todo(
+    'sortStudentsByUrgency_levelTheScreenDoesNotKnow_isNotOrderedBeforeTheRedOnes (HU12, follow-up task pending)',
+  );
+  it.todo(
+    'toStudentRows_levelTheScreenDoesNotKnow_countsNeitherAsImprovedNorAsWorsened (HU12, follow-up task pending)',
+  );
 
   it('toStudentRows_riskLostAfterAPreviousOne_hasNoReferenceAndSaysNotComputed', () => {
     // GIVEN: there was a level before, but there is none now
@@ -857,12 +868,31 @@ describe('describePanelFailure', () => {
     }
   });
 
-  it('describePanelFailure_theFourKindsOfFailure_haveDifferentTitlesAndMessages', () => {
+  it('describePanelFailure_theFourKindsOfFailure_haveTheirOwnTitleAndMessage', () => {
     // GIVEN / WHEN
-    const results = [400, 403, 404, 500].map(status => describePanelFailure(failure(status)));
+    const texts = [400, 403, 404, 500].map(status => {
+      const result = describePanelFailure(failure(status));
+      return [status, result.title, result.message];
+    });
 
     // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
-    expect(new Set(results.map(result => result.title)).size).toBe(4);
-    expect(new Set(results.map(result => result.message)).size).toBe(4);
+    expect(texts).toEqual([
+      [
+        400,
+        'Identificador de curso inválido',
+        'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
+      ],
+      [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
+      [
+        404,
+        'Curso no encontrado',
+        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+      ],
+      [
+        500,
+        'No se pudo cargar el panel',
+        'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
+      ],
+    ]);
   });
 });

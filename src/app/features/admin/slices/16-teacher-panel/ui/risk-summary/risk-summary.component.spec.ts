@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericCard } from '@2026-p4-fe/ui';
+import { GenericStat } from '@2026-p4-fe/ui';
 
 import { RiskLevel } from '../../../../data-access/reports.models';
 import { TeacherPanelRiskSummaryComponent } from './risk-summary.component';
@@ -44,28 +44,19 @@ describe('TeacherPanelRiskSummaryComponent', () => {
 
   const cards = (): HTMLElement[] => Array.from(element().querySelectorAll<HTMLElement>('li'));
 
+  /** Value of a stat, as the kit renders it (`.tpi-v` is the value line of GenericStat). */
   const valueOf = (position: number): string =>
-    cards()[position].querySelector('.value')?.textContent?.trim() ?? '';
+    cards()[position].querySelector('.tpi-v')?.textContent?.trim() ?? '';
 
-  /** Every card as one line of text: its label (with the decoration) and its value. */
+  /** Every stat as one line of text, as it is read: its label and its value. */
   const cardTexts = (): string[] =>
-    cards().map((card, position) => {
-      const label = (card.querySelector('.label')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-      return `${label} ${valueOf(position)}`;
-    });
+    cards().map(card => (card.textContent ?? '').replace(/\s+/g, ' ').trim());
 
-  /** Label of a card as a screen reader says it: without what is hidden from it. */
-  function spokenLabelOf(position: number): string {
-    const label = cards()[position].querySelector('.label')?.cloneNode(true) as HTMLElement;
-    label.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
-    return (label.textContent ?? '').replace(/\s+/g, ' ').trim();
-  }
-
-  /** Tone each card of the kit was given, in the order they are on screen. */
+  /** Tone each stat of the kit was given, in the order they are on screen. */
   const cardTones = (): string[] =>
     fixture.debugElement
-      .queryAll(By.directive(GenericCard))
-      .map(card => (card.componentInstance as GenericCard).tone());
+      .queryAll(By.directive(GenericStat))
+      .map(stat => (stat.componentInstance as GenericStat).tone());
 
   it('should be a named list, so a screen reader announces what the numbers are about', () => {
     show();
@@ -80,12 +71,12 @@ describe('TeacherPanelRiskSummaryComponent', () => {
 
     expect(cardTexts()).toEqual([
       'Alumnos 32',
-      '🔴 Riesgo alto 4',
-      '🟡 Riesgo medio 8',
-      '🟢 Riesgo bajo 20',
+      'Riesgo alto 4',
+      'Riesgo medio 8',
+      'Riesgo bajo 20',
       'Tasa de aprobación 46,67 %',
-      '▼ Empeoraron 3',
-      '▲ Mejoraron 5',
+      'Empeoraron 3',
+      'Mejoraron 5',
     ]);
   });
 
@@ -102,9 +93,9 @@ describe('TeacherPanelRiskSummaryComponent', () => {
 
     expect(cardTexts().slice(0, 5)).toEqual([
       'Alumnos 0',
-      '🔴 Riesgo alto 0',
-      '🟡 Riesgo medio 0',
-      '🟢 Riesgo bajo 0',
+      'Riesgo alto 0',
+      'Riesgo medio 0',
+      'Riesgo bajo 0',
       'Tasa de aprobación Sin datos',
     ]);
   });
@@ -117,32 +108,12 @@ describe('TeacherPanelRiskSummaryComponent', () => {
     expect(valueOf(0)).toBe('3');
   });
 
-  it('should name every level in words and hide the semaphore from screen readers', () => {
-    show();
-
-    expect([1, 2, 3].map(spokenLabelOf)).toEqual(['Riesgo alto', 'Riesgo medio', 'Riesgo bajo']);
-    const semaphores = [1, 2, 3].map(
-      position => cards()[position].querySelector('[aria-hidden="true"]')?.textContent,
-    );
-    expect(semaphores).toEqual(['🔴', '🟡', '🟢']);
-  });
-
-  it('should name the evolution cards in words and hide their arrows from screen readers', () => {
-    show();
-
-    expect([5, 6].map(spokenLabelOf)).toEqual(['Empeoraron', 'Mejoraron']);
-    const arrows = [5, 6].map(
-      position => cards()[position].querySelector('[aria-hidden="true"]')?.textContent,
-    );
-    expect(arrows).toEqual(['▼', '▲']);
-  });
-
-  it('should give each level the color of its semaphore, red to who got worse and green to who got better', () => {
+  it('should give each level the tone of its severity, danger to who got worse and success to who got better', () => {
     show();
 
     const tones = cardTones();
-    expect(tones.slice(1, 4)).toEqual(['red', 'gold', 'green']);
-    expect(tones.slice(5)).toEqual(['red', 'green']);
+    expect(tones.slice(1, 4)).toEqual(['danger', 'gold', 'success']);
+    expect(tones.slice(5)).toEqual(['danger', 'success']);
   });
 
   it('should count nobody as worse or better when it is not told', () => {
@@ -171,12 +142,12 @@ describe('TeacherPanelRiskSummaryComponent', () => {
 
     expect(cardTexts()).toEqual([
       'Alumnos 9',
-      '🔴 Riesgo alto 9',
-      '🟡 Riesgo medio 0',
-      '🟢 Riesgo bajo 0',
+      'Riesgo alto 9',
+      'Riesgo medio 0',
+      'Riesgo bajo 0',
       'Tasa de aprobación 100 %',
-      '▼ Empeoraron 2',
-      '▲ Mejoraron 1',
+      'Empeoraron 2',
+      'Mejoraron 1',
     ]);
   });
 });

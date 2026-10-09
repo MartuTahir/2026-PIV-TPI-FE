@@ -728,10 +728,9 @@ describe('TeacherPanelPageComponent', () => {
 
   /** Every card of the summary as one line of text: its label and its value. */
   const summaryCards = (): string[] =>
-    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(item => {
-      const label = (item.querySelector('.label')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-      return `${label} ${item.querySelector('.value')?.textContent?.trim()}`;
-    });
+    Array.from(element().querySelectorAll('app-teacher-panel-risk-summary li')).map(item =>
+      (item.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
 
   /** Academic status shown in the table, in order. */
   const listedStatuses = (): string[] =>
@@ -964,9 +963,9 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(summaryCards().slice(0, 4)).toEqual([
       'Alumnos 3',
-      '🔴 Riesgo alto 7',
-      '🟡 Riesgo medio 2',
-      '🟢 Riesgo bajo 0',
+      'Riesgo alto 7',
+      'Riesgo medio 2',
+      'Riesgo bajo 0',
     ]);
   });
 
@@ -1056,6 +1055,8 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
     await answer(panel());
 
+    // Calls the component only because the kit table renders no other action to click.
+    // Not a pattern to copy: every other spec of this page drives the DOM.
     fixture.componentInstance.onTableAction({
       row: { id: 'red-0001' },
       action: { id: 'another-action', label: 'Another' },

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
 
@@ -226,8 +227,8 @@ describe('TeacherPanelStudentDetailComponent', () => {
     StudentRowView['riskTone'],
     StudentRowView['progressTone'],
   ])[] = [
-    ['Riesgo alto', 'red', 'red'],
-    ['Sin calcular', 'neutral', 'cyan'],
+    ['Riesgo alto', 'danger', 'danger'],
+    ['Sin calcular', 'neutral', 'primary'],
   ];
 
   for (const [words, tone, barTone] of riskCases) {
@@ -239,6 +240,12 @@ describe('TeacherPanelStudentDetailComponent', () => {
       expect(progressTone()).toBe(barTone);
     });
   }
+
+  // Known gap (HU12, follow-up task pending): a null `riskComputedAt` reuses the "Sin actividad" label, so the
+  // risk block reads "Calculado el Sin actividad". Left pending instead of pinning that text.
+  it.todo(
+    'should not say "Calculado el Sin actividad" for a student whose risk is not computed (HU12, follow-up task pending)',
+  );
 
   it('should name the progress bar with how many challenges were passed', () => {
     show(student());
@@ -279,7 +286,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should give the close button a name that says what it closes', () => {
     show(student());
 
-    expect(dialog()?.querySelector('button.x')?.getAttribute('aria-label')).toBe(
+    expect(dialog()?.querySelector('.tpi-modal-head button')?.getAttribute('aria-label')).toBe(
       'Cerrar el detalle del alumno',
     );
   });
@@ -351,7 +358,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
         email: 'bruno@alumnos.frc.utn.edu.ar',
         legajo: '100002',
         riskWords: 'Riesgo bajo',
-        riskTone: 'green',
+        riskTone: 'success',
         factorList: ['Aprobación del 70 % o más'],
       }),
     );
