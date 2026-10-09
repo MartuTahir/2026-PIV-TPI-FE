@@ -110,7 +110,41 @@ export interface Activity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
+  // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
+  contentId?: string;
 }
+
+/** A Courses file a content node can be linked to (HU-04). */
+export interface LinkableMaterial {
+  contentId: string;
+  title: string;
+}
+
+/**
+ * Linkable materials of one unit. `matched` is false when the unit could not be paired with a
+ * Courses section (it is not synced with Courses), so there is nothing to offer for it.
+ */
+export interface SectionMaterials {
+  matched: boolean;
+  materials: LinkableMaterial[];
+}
+
+/**
+ * What the editor can offer to link to the content nodes of one unit (HU-04, T-04.3):
+ * `loading` and `error` while Courses is being read or did not answer, `unmatched` when the unit
+ * has no Courses section, and `ready` with the files of the unit (possibly none).
+ */
+export interface MaterialChoices {
+  status: 'loading' | 'error' | 'unmatched' | 'ready';
+  materials: LinkableMaterial[];
+}
+
+/**
+ * `code` of the error a port raises when a content node was saved but its material could not be
+ * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
+ * stored when this fails.
+ */
+export const CONTENT_LINK_FAILED = 'node.content-link-failed';
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
 export type PrerequisiteMode = 'AND' | 'OR';
@@ -160,6 +194,8 @@ export interface NewActivity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
   iconKey?: IconKey;
+  // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
+  contentId?: string | null;
 }
 
 export interface Section {

@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
@@ -48,6 +48,7 @@ interface Editing {
   livesPolicy?: LivesPolicy;
   available?: boolean;
   iconKey?: IconKey;
+  contentId?: string;
 }
 
 const SECTION_COLOR = '#6366f1';
@@ -159,6 +160,9 @@ const NODE_ICON: Record<NodeType, string> = {
                     <generic-badge tone="neutral" appearance="outline" size="sm">
                       {{ no.isMandatory ? 'Obligatoria' : 'Opcional' }}
                     </generic-badge>
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      Material: {{ materialLabel(un.id, no.contentId) }}
+                    </generic-badge>
                   }
                   @if (no.difficulty) {
                     <generic-badge tone="gold" appearance="outline" size="sm">
@@ -253,9 +257,12 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
           [initialAvailable]="e.available ?? true"
           [initialIconKey]="e.iconKey"
+          [initialContentId]="e.contentId"
+          [materials]="store.materialChoicesOf(e.sectionId)"
           [isNew]="e.isNew"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
+          (retryMaterials)="store.loadMaterials()"
           (saveResult)="onSave($event)"
         />
       }
@@ -411,9 +418,32 @@ export class CourseBuilderPageComponent {
     };
   });
 
+  /** Units as Courses pairs them (id and name): the materials are read again when they change. */
+  private readonly unitsKey = computed(() =>
+    this.store
+      .sections()
+      .map(section => `${section.id}:${section.name}`)
+      .join('|'),
+  );
+
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.store.open(id);
+    // The Courses files each unit can link (HU-04, T-04.3) depend only on the units, not on
+    // their nodes: editing a node does not read them again.
+    effect(() => {
+      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
+    });
+  }
+
+  /** Title Courses gives to the material of a reading node, or why there is none to show. */
+  materialLabel(sectionId: string, contentId: string | undefined): string {
+    if (!contentId) return 'Sin material';
+    const title = this.store.materialTitle(sectionId, contentId);
+    if (title) return title;
+    return this.store.materialChoicesOf(sectionId).status === 'loading'
+      ? 'cargando…'
+      : 'no disponible en Materias';
   }
 
   biomeInfo(biome?: Biome): { icon: string; label: string } {
@@ -459,6 +489,7 @@ export class CourseBuilderPageComponent {
       livesPolicy: node.livesPolicy,
       available: node.available,
       iconKey: node.iconKey,
+      contentId: node.contentId,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }
