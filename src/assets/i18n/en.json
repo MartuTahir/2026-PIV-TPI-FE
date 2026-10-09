@@ -882,10 +882,29 @@
       "statusFailed": "Delivery error",
       "actionRetry": "Retry",
       "actionEdit": "Edit",
+      "actionAppeal": "Request review",
       "actionDiscard": "Discard",
       "actionRetryAria": "Retry sending undelivered message",
       "actionEditAria": "Edit undelivered message",
+      "actionAppealAria": "Request teacher review for the undelivered message",
       "actionDiscardAria": "Discard undelivered message"
+    },
+    "appeal": {
+      "title": "Request review",
+      "subtitle": "A teacher will review why the message was blocked.",
+      "reviewNoticeTitle": "Before sending",
+      "reviewNotice": "Briefly explain why you think the message should be reviewed. Do not include sensitive data.",
+      "reasonLabel": "Review reason",
+      "reasonPlaceholder": "Example: The message was part of an academic explanation and was not meant to break the rules.",
+      "help": "Use between 10 and 500 characters. You can submit with Ctrl + Enter.",
+      "cancel": "Cancel",
+      "submit": "Send review",
+      "submitting": "Sending...",
+      "errorTitle": "Could not request review",
+      "errorTooShort": "Write at least 10 characters.",
+      "errorTooLong": "The reason can be up to 500 characters.",
+      "errorConflict": "A pending review already exists for this message.",
+      "errorGeneric": "Could not send the request. Try again."
     }
   }
 }
