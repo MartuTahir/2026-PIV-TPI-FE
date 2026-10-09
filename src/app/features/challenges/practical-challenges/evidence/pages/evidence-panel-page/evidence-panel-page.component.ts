@@ -138,13 +138,6 @@ export class EvidencePanelPageComponent {
   private exhausted = false;
 
   /**
-   * Generation of the current query (attempt + filters). A response whose
-   * generation no longer matches is discarded, so a slow page from a previous
-   * filter never pollutes the new one.
-   */
-  private generation = 0;
-
-  /**
    * The panel state, resolved from the summary resource. The resource value is
    * only read when it has one: reading `value()` in an error state throws (see
    * `attempt-workspace-page.ts`), which would break the error states themselves.
@@ -209,13 +202,13 @@ export class EvidencePanelPageComponent {
       this.exhausted = this.cursor === null;
       this.hasMore.set(!this.exhausted);
       this.loading.set(false);
-      // If searching for a specific event, check if it is now loaded
+      // If searching for a specific event, check if it is now loaded. Once it is,
+      // the child's highlight effect scrolls to it when the appended items reach
+      // its input; only the page fetch continues here.
       if (this.searchTargetEventId) {
         const found = this.items().some(item => item.eventId === this.searchTargetEventId);
         if (found) {
-          const target = this.searchTargetEventId;
           this.searchTargetEventId = null;
-          this.timeline()?.scrollToEvent(target);
         } else if (!this.exhausted) {
           this.loadNextPage();
         } else {
@@ -268,11 +261,12 @@ export class EvidencePanelPageComponent {
   }
 
   /**
-   * Resets the timeline state and starts a new query generation, so any page still
-   * in flight for the previous query is discarded on arrival.
+   * Resets the timeline state and starts a new query. A stale page from the
+   * previous query cannot pollute the new one: `httpResource` clears the value
+   * stream whenever the request (cursor or filters) changes, so the append
+   * effect below only ever sees the page of the current request.
    */
   private resetTimeline(): void {
-    this.generation++;
     this.items.set([]);
     this.cursor = null;
     this.exhausted = false;
@@ -308,10 +302,10 @@ export class EvidencePanelPageComponent {
   }
 
   /**
-   * Handles a flag click: scrolls to the first evidence event of the flag. If
-   * the event is already loaded, scrolls immediately. Otherwise, starts a
-   * search that fetches pages until the event is found or the timeline is
-   * exhausted.
+   * Handles a flag click: highlights and scrolls to the first evidence event of
+   * the flag. If the event is already loaded, the timeline highlights it
+   * immediately; otherwise a search fetches pages until the event is found or
+   * the timeline is exhausted.
    * @param flag the flag that was clicked
    */
   onFlagClicked(flag: EvidenceFlag): void {
@@ -320,14 +314,12 @@ export class EvidencePanelPageComponent {
       return;
     }
     this.highlightEventId.set(targetEventId);
-    const index = this.items().findIndex(item => item.eventId === targetEventId);
-    if (index !== -1) {
-      this.timeline()?.scrollToEvent(targetEventId);
-      return;
-    }
     // The event is not loaded yet; start a search. The constructor's effect
-    // watches for page responses and continues the search after each append.
-    this.searchTargetEventId = targetEventId;
-    this.loadNextPage();
+    // watches for page responses and continues the search after each append;
+    // the timeline highlights the event once it reaches its input.
+    if (this.items().findIndex(item => item.eventId === targetEventId) === -1) {
+      this.searchTargetEventId = targetEventId;
+      this.loadNextPage();
+    }
   }
 }

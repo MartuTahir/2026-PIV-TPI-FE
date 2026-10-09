@@ -131,6 +131,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       <article
         *cdkVirtualFor="let row of rows(); trackBy: trackRow"
         class="timeline__row"
+        [class.timeline__row--highlighted]="isRowHighlighted(row.item.eventId)"
+        [attr.aria-current]="isRowHighlighted(row.item.eventId) ? 'true' : null"
         [attr.tabindex]="0"
         [attr.aria-label]="rowLabel(row)"
       >
@@ -211,6 +213,10 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       outline: 2px solid var(--accent, #2563eb);
       outline-offset: -2px;
     }
+    .timeline__row--highlighted {
+      background: color-mix(in srgb, var(--tpi-primary, #2563eb) 12%, var(--tpi-surface, #ffffff));
+      box-shadow: inset 3px 0 0 var(--tpi-primary, #2563eb);
+    }
     .timeline__meta {
       display: flex;
       gap: 0.5rem;
@@ -275,7 +281,11 @@ export class EvidenceTimelineComponent {
   /** Whether the last page request failed. */
   readonly pageFailed = input(false);
 
-  /** The event id to highlight and scroll to, set by the container when a flag is clicked. */
+  /**
+   * The event id to highlight and scroll to. The container sets it when a flag
+   * is clicked (#6443); an effect below applies the highlight and scrolls once
+   * the matching item is present in the loaded items.
+   */
   readonly highlightEventId = input<string | null>(null);
 
   /** Emitted when a filter changes; the container resets the cursor. */
@@ -346,6 +356,16 @@ export class EvidenceTimelineComponent {
     return item.flagCodes.includes('CLOCK_SKEW');
   }
 
+  /**
+   * Whether the given event id is the row selected by a flag (#6443). Backed by
+   * the `highlightEventId` signal, so it stays reactive in the template.
+   * @param eventId the event id of the row
+   * @returns true when the row must be highlighted
+   */
+  isRowHighlighted(eventId: string): boolean {
+    return eventId === this.highlightEventId();
+  }
+
   /** The virtual scroll viewport, used to scroll to a specific event. */
   readonly viewport = viewChild<CdkVirtualScrollViewport>('viewport');
 
@@ -369,6 +389,25 @@ export class EvidenceTimelineComponent {
         });
       }
     });
+    // Highlight and scroll to a flag's evidence event (#6443). The items input
+    // arrives one change-detection after the container writes its signal, so
+    // the index is resolved against the freshly-received items and the scroll
+    // is deferred one frame, mirroring the restore effect above.
+    effect(() => {
+      const target = this.highlightEventId();
+      const items = this.items();
+      if (!target || items.length === 0) {
+        return;
+      }
+      const index = items.findIndex(item => item.eventId === target);
+      if (index === -1) {
+        return;
+      }
+      const viewport = this.viewport();
+      requestAnimationFrame(() => {
+        viewport?.scrollToIndex(index, 'smooth');
+      });
+    });
   }
 
   /**
@@ -382,19 +421,6 @@ export class EvidenceTimelineComponent {
     if (this.hasMore() && !this.loading() && remaining <= PREFETCH_THRESHOLD_ROWS) {
       this.loadMore.emit();
     }
-  }
-
-  /**
-   * Scrolls to and highlights the event with the given id. If the event is not
-   * in the loaded items (e.g. on a later page), the scroll is skipped silently.
-   * @param eventId the event id to scroll to
-   */
-  scrollToEvent(eventId: string): void {
-    const index = this.items().findIndex(item => item.eventId === eventId);
-    if (index === -1) {
-      return;
-    }
-    this.viewport()?.scrollToIndex(index, 'smooth');
   }
 
   /**

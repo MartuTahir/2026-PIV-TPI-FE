@@ -136,6 +136,25 @@ describe('EvidenceTimelineComponent', () => {
     expect(component.hasClockSkew(item({ flagCodes: ['CLOCK_SKEW'] }))).toBe(true);
   });
 
+  it('highlights the flag-selected event row, not by colour alone (#6443)', () => {
+    render([item({ eventId: 'evt-1' }), item({ eventId: 'evt-2' })]);
+    expect(component.isRowHighlighted('evt-1')).toBe(false);
+
+    fixture.componentRef.setInput('highlightEventId', 'evt-2');
+    fixture.detectChanges();
+
+    expect(component.isRowHighlighted('evt-2')).toBe(true);
+    expect(component.isRowHighlighted('evt-1')).toBe(false);
+  });
+
+  it('does not highlight an event that is not part of the loaded rows', () => {
+    render([item({ eventId: 'evt-1' })]);
+    fixture.componentRef.setInput('highlightEventId', 'evt-99');
+    fixture.detectChanges();
+
+    expect(component.rows().every(row => !component.isRowHighlighted(row.item.eventId))).toBe(true);
+  });
+
   it('carries the active confidence filter when the type changes', () => {
     render([]);
     fixture.componentRef.setInput('confidenceFilter', 'ATTESTED');

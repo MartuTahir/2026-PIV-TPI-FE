@@ -1,15 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 
 /**
- * Flag-to-evidence linking (#6443): clicking a flag in the summary header
- * scrolls the timeline to the first evidence event of that flag.
+ * Flag-to-evidence linking (#6443): clicking a flag in the summary header makes
+ * the timeline highlight and scroll to the first evidence event of that flag.
  */
 describe('EvidencePanelPageComponent flag linking', () => {
+  const timeline = (): EvidenceTimelineComponent | null => {
+    const debug = fixture.debugElement.query(By.directive(EvidenceTimelineComponent));
+    return debug ? (debug.componentInstance as EvidenceTimelineComponent) : null;
+  };
   const summary = {
     attemptId: 'intento-1',
     sessions: [
@@ -81,7 +87,7 @@ describe('EvidencePanelPageComponent flag linking', () => {
     expect(component.highlightEventId()).toBeNull();
   });
 
-  it('scrolls to the event when it is already loaded', () => {
+  it('highlights the event row when it is already loaded', () => {
     fixture.detectChanges();
 
     // Simulate that evt-1 is already in the loaded items.
@@ -104,18 +110,23 @@ describe('EvidencePanelPageComponent flag linking', () => {
     ]);
 
     component.onFlagClicked(summary.flags[0]);
-
-    expect(component.highlightEventId()).toBe('evt-1');
-  });
-
-  it('does not scroll when the event is not loaded and timeline is exhausted', () => {
     fixture.detectChanges();
 
-    // Simulate exhausted timeline with no items.
+    expect(component.highlightEventId()).toBe('evt-1');
+    expect(timeline()?.isRowHighlighted('evt-1')).toBe(true);
+  });
+
+  it('does not highlight an event that is not loaded', () => {
+    fixture.detectChanges();
+
+    // Simulate an empty timeline: the event of the flag lives on a later page.
     component.items.set([]);
 
     component.onFlagClicked(summary.flags[1]);
 
+    // The signal is armed for the search, but no row can be highlighted yet.
     expect(component.highlightEventId()).toBe('evt-2');
+    const rows = timeline()?.rows() ?? [];
+    expect(rows.every(row => !timeline()?.isRowHighlighted(row.item.eventId))).toBe(true);
   });
 });
