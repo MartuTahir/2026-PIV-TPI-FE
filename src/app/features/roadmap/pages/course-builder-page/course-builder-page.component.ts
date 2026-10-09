@@ -142,6 +142,31 @@ const NODE_ICON: Record<NodeType, string> = {
         </generic-callout>
       }
 
+      @let retired = store.retiredUnits();
+      @if (retired.length > 0) {
+        <generic-callout
+          class="retired-units"
+          tone="warning"
+          title="Unidades dadas de baja en Materias"
+        >
+          <p>
+            Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que
+            tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.
+          </p>
+          <ul class="retired-list">
+            @for (unit of retired; track unit.id) {
+              <li>
+                {{ unit.name }} —
+                {{ unit.nodeCount === 1 ? '1 nodo' : unit.nodeCount + ' nodos' }}
+              </li>
+            }
+          </ul>
+          <generic-button action variant="ghost" size="sm" (click)="store.dismissRetiredUnits()">
+            Entendido
+          </generic-button>
+        </generic-callout>
+      }
+
       <!-- Section list (read-only: sections belong to Courses) -->
       <div class="rm-list">
         @for (un of store.sections(); track un.id) {
@@ -345,9 +370,14 @@ const NODE_ICON: Record<NodeType, string> = {
       font-size: 0.875rem;
       opacity: 0.7;
     }
-    .sync-error {
+    .sync-error,
+    .retired-units {
       display: block;
       margin-top: 0.75rem;
+    }
+    .retired-list {
+      margin: 0.5rem 0 0;
+      padding-left: 1.25rem;
     }
     .section-row {
       display: flex;
