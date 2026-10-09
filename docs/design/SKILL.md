@@ -1,11 +1,11 @@
 ---
 name: design
-description: Entry point for any UI work in the TPI 2026 frontend — requires Impeccable, mandates consuming every generic component from `@2026-p4-fe/ui` (opening a UI-kit issue when one is missing) and routes to the companion skills in `docs/skills` (accessibility, Nielsen heuristics, overlays & disclosure, list views).
+description: Entry point for any UI work in the TPI 2026 frontend — requires Impeccable, mandates consuming every generic component from `@2026-p4-fe/ui` (opening a UI-kit issue when one is missing) and routes to the companion skills in `docs/skills` (accessibility/WCAG 2.2 AA/keyboard focus/screen readers, Nielsen heuristics, overlays & disclosure, list views).
 ---
 
 # Design Skill — TPI 2026 Frontend
 
-Use this skill **before touching any template (`.html`), component stylesheet (`.css`) or presentational component (`ui/`)**. It complements `AGENTS.md`; when both apply, the stricter rule wins.
+Use this skill **before touching any template (`.html`), component stylesheet (`.css`) or presentational component (`ui/`)**. It complements `AGENTS.md`. Priority order when rules conflict, here and across the companion skills: see §3.
 
 The pillars, in order:
 

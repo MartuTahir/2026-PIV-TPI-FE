@@ -13,14 +13,14 @@ A modal blocks the whole app, hides context, is hard on small screens and is the
 
 ### Decision order — stop at the first one that fits
 
-| #   | Need                                                  | Use                                                                                                                                  |
-| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Create / edit / see detail of an entity               | **A routed page** (`/things/new`, `/things/:id/edit`) with `GenericBackLink` / `GenericBreadcrumb`. URL is shareable and Back works. |
-| 2   | Quick edit or detail while keeping the list in sight  | **`GenericDrawer`** (`side="right"`), non-blocking feel, still focus-managed.                                                        |
-| 3   | Optional secondary info or a small form inside a page | **Inline**: `GenericDisclosure` (see §2) or an inline panel/`GenericCard`.                                                           |
-| 4   | Result or status feedback                             | `GenericToast` (non-critical) or `GenericCallout` (persistent, in context). Never a modal "OK".                                      |
-| 5   | Help / explanation                                    | `GenericTooltip` for a short hint, `GenericDisclosure` or `GenericCallout` for more.                                                 |
-| 6   | Destructive confirmation → **only allowed exception** | `GenericModal`, see §1.2.                                                                                                            |
+| #   | Need                                                                               | Use                                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Create / edit / see detail of an entity                                            | **A routed page** (`/things/new`, `/things/:id/edit`) with `GenericBackLink` / `GenericBreadcrumb`. URL is shareable and Back works. |
+| 2   | Quick edit or detail while keeping the list in sight                               | **`GenericDrawer`** (`side="right"`), non-blocking feel, still focus-managed.                                                        |
+| 3   | Optional secondary info or a small form inside a page                              | **Inline**: `GenericDisclosure` (see §2) or an inline panel/`GenericCard`.                                                           |
+| 4   | Result or status feedback                                                          | `GenericToast` (non-critical) or `GenericCallout` (persistent, in context). Never a modal "OK".                                      |
+| 5   | Help / explanation                                                                 | `GenericTooltip` for a short hint, `GenericDisclosure` or `GenericCallout` for more.                                                 |
+| 6   | Destructive confirmation or blocking decision → **only allowed exceptions** (§1.1) | `GenericModal`, see §1.2.                                                                                                            |
 
 ### 1.1 Allowed exceptions (modal is permitted)
 
@@ -37,11 +37,9 @@ Everything else — forms, "create X", "edit X", history, detail, file pickers w
 - Two `GenericButton`s: the safe action is the visual default (`variant="secondary"`/`ghost`), the destructive one is `variant="danger"` with a verb label (“Delete”, not “Yes”). Never a lone “OK”.
 - Never open on page load or on a timer. Never stack modals.
 - Keep `dismissable` true unless the decision is truly blocking; `Esc`, backdrop and the close button must all work.
-- Accessibility (mandatory, see `accessibility` §3): focus moves in, is trapped, `Esc` closes, focus returns to the trigger, title is the accessible name, background is inert.
-- Focus handling comes from **`OverlayFocusDirective`** (`core/a11y/overlay-focus.directive.ts`, pending — see note below): import it in the component and it is applied automatically to every `<generic-modal>` and `<generic-drawer>` in its template (initial focus, focus trap, focus returned to the trigger on close). Do not add `cdkTrapFocus` wrappers by hand. Mark the safe default with `cdkFocusInitial` (e.g. the cancel button of a destructive confirmation). The library overlays do not manage focus themselves yet (ui kit 0.7.0), so the directive carries a `TODO(ui-kit)`.
-
-> **Pending**: `OverlayFocusDirective` is not in `develop` yet; it ships with the modal/drawer migration PR. Until that PR merges, keep using `cdkTrapFocus` manually per the [`accessibility`](../accessibility/SKILL.md) rules and switch to the directive once it lands.
-
+- Accessibility (mandatory, see `accessibility` [§1.2](../accessibility/SKILL.md#12-keyboard-navigation-tabbing) and [§2.2](../accessibility/SKILL.md#22-overlays-and-disclosures-see-overlays-and-disclosure)): focus moves in, is trapped, `Esc` closes, focus returns to the trigger, title is the accessible name, background is inert.
+- Focus handling comes from **`OverlayFocusDirective`** (`core/a11y/overlay-focus.directive.ts`): import it in the component and it is applied automatically to every `<generic-modal>` and `<generic-drawer>` in its template (initial focus, focus trap, focus returned to the trigger on close). Mark the safe default with `cdkFocusInitial` (e.g. the cancel button of a destructive confirmation). The library overlays do not manage focus themselves yet (ui kit 0.7.0), so the directive carries a `TODO(ui-kit)`.
+  - **Pending**: the directive is not in `develop` yet; it ships with the modal/drawer migration PR. Until that PR merges, hand-roll `cdkTrapFocus` per the [`accessibility`](../accessibility/SKILL.md#12-keyboard-navigation-tabbing) rules instead, and switch every overlay to the directive (removing the manual wrapper) once it lands — don't keep both.
 - Loading state: disable the confirm button and swap the label (`GenericButton` has no `loading` input); announce the result with a live region/toast.
 
 ## 2. Use disclosures when there is a lot of information

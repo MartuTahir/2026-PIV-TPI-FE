@@ -25,7 +25,7 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
 
 - **List view** → `GenericTable` (+ `GenericTableCell`, `GenericCellName`) for tabular/dense data, or a `<ul>` of rows for narrative items. Same data, same actions, same order in both views — a view is a presentation change only.
 - **Default view**: `cards` for visual/browsing content (courses, marketplace, challenges); `list` is allowed as default for dense admin data (audit, accounts, whitelist). State the default in the page’s JSDoc.
-- **Remember the choice** per screen as a UI preference: `localStorage` key `tpi.view.<feature>.<screen>`, wrapped in `try/catch`, validated against `'cards' | 'list'`, falling back to the default. Preferences only — never tokens or user data. Put it in a small store/signal, not in the template.
+- **Remember the choice** per screen as a UI preference: `localStorage` key `tpi.view.<feature>.<screen>`, wrapped in `try/catch`, validated against `'cards' | 'list'`, falling back to the default. This is allowed under `AGENTS.md` rule 10, which only forbids `localStorage` for auth tokens/roles — same precedent as [`core/i18n/lang-preference.ts`](../../../src/app/core/i18n/lang-preference.ts) (read/write pair, try/catch, validated). There is no shared view-preference helper yet, so each screen writes its own small read/write pair following that pattern; put it in a small store/signal, not in the template.
 - Both views keep: same filters, sort, page and selection when toggled (don’t reset to page 1 on toggle).
 - If a screen genuinely needs a third mode (grid-compact), **open a UI-kit issue** to extend `ViewMode`; don’t fake it locally.
 
@@ -46,10 +46,12 @@ Complements [`docs/design/SKILL.md`](../../design/SKILL.md), [`accessibility`](.
 
   If the library’s internal layout (summary line + size select + pager) can’t be centered through its host, **open a UI-kit issue** (“GenericPagination: expose centered layout”) and leave `// TODO(ui-kit#N)`.
 
-- Bind every input; none of the labels may be left at its default if the default isn’t translated. `common.pagination.*` below is illustrative — those keys don't exist yet in `es.json`/`en.json`; add them (in both files, or `dictionaries.spec.ts` fails) the first time you wire up `GenericPagination`:
+- Bind every input; none of the labels may be left at its default if the default isn’t translated. **Pending**: `common.pagination.*` below doesn't exist yet in `es.json`/`en.json`; add it (in both files, or `dictionaries.spec.ts` fails) the first time you wire up `GenericPagination`:
 
   ```html
-  @if (total() > 0) {
+  <!-- Hide only when everything fits on one page AND there's no size select to offer
+       (§2 below); passing pageSizeOptions, as here, means it stays visible. -->
+  @if (total() > pageSize() || pageSizeOptions.length > 0) {
   <div class="pagination">
     <generic-pagination
       [(page)]="page"
