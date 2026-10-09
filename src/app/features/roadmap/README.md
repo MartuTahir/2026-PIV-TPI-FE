@@ -75,6 +75,12 @@ modo claro/oscuro de la navbar aplica solo.
 Las unidades (secciones) son de Cursos: el editor de lista (`pages/course-builder-page`) las muestra de solo
 lectura y enlaza a `/courses/:cohortId/sections` (T-37.1). No ofrece alta, renombre, orden ni baja de unidades.
 
+El botón «Sincronizar con Cursos» (T-37.2) llama a `POST /roadmap/courses/:cohortId/sections/sync` (HU-36) y
+reemplaza el roadmap abierto por el que responde, sin volver a leerlo. Un fallo se muestra junto al botón, no
+como toast: con Cursos caído (503) ofrece «Reintentar»; con el curso archivado (409), la sincronización apagada
+o sin unidades en Cursos (404) o sin permiso (403) solo lo explica, porque reintentar daría lo mismo. El mock
+(`InMemoryRoadmapAdapter`) no tiene Cursos con qué reconciliar y devuelve el roadmap como está.
+
 - **Pendiente — bioma de la unidad**: el bioma es un dato propio del roadmap (no viene de Cursos) y **debe poder
   editarse**. Hasta T-37.1 se cambiaba desde el diálogo «Editar unidad», junto con el nombre; al quitar ese diálogo
   el editor de lista quedó sin forma de cambiarlo. Falta un control que edite solo el bioma, sin tocar nombre ni

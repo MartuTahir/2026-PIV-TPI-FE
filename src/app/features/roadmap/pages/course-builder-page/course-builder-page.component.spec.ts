@@ -2,11 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
-import { Section } from '../../data-access/roadmap/roadmap.models';
+import { Roadmap, Section } from '../../data-access/roadmap/roadmap.models';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
@@ -540,6 +540,93 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
       expect(sectionsSnapshot()).toEqual(before);
       expect(sectionNames(fixture).length).toBe(component.counts().sections);
+    });
+  });
+
+  describe('sync with Courses (HU-37, T-37.2)', () => {
+    type Fixture = ComponentFixture<CourseBuilderPageComponent>;
+
+    function button(fixture: Fixture, label: string): HTMLElement | undefined {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).find(b => b.textContent?.includes(label));
+    }
+
+    function click(fixture: Fixture, label: string): void {
+      const target = button(fixture, label);
+      if (!target) throw new Error(`no "${label}" button to click`);
+      target.click();
+      fixture.detectChanges();
+    }
+
+    function failSyncWith(status: number): void {
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        throwError(() => Object.assign(new Error('sync failed'), { status })),
+      );
+    }
+
+    it('shows the units Courses answers after syncing', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const current = fixture.componentInstance.store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...current.sections[0], name: 'Renombrada en Cursos' }] }),
+      );
+
+      click(fixture, 'Sincronizar con Cursos');
+
+      expect(text(fixture)).toContain('1. Renombrada en Cursos');
+      expect(fixture.componentInstance.counts().sections).toBe(1);
+      expect(text(fixture)).not.toContain('No se sincronizaron las unidades');
+    });
+
+    it('disables the button and says it is syncing while Courses answers', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const pending = new Subject<Roadmap>();
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        pending.asObservable(),
+      );
+
+      click(fixture, 'Sincronizar con Cursos');
+
+      const waiting = button(fixture, 'Sincronizando…');
+      expect(waiting?.querySelector('button')?.disabled).toBe(true);
+      expect(button(fixture, 'Sincronizar con Cursos')).toBeUndefined();
+    });
+
+    it('shows the error with Courses down, keeps the units and syncs on the retry', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const port = TestBed.inject(RoadmapDataPort);
+      const before = fixture.componentInstance.counts().sections;
+      failSyncWith(503);
+
+      click(fixture, 'Sincronizar con Cursos');
+
+      expect(text(fixture)).toContain('No se sincronizaron las unidades');
+      expect(text(fixture)).toContain('Cursos no responde');
+      expect(fixture.componentInstance.counts().sections).toBe(before);
+
+      vi.mocked(port.syncSections).mockRestore();
+      click(fixture, 'Reintentar');
+
+      expect(text(fixture)).not.toContain('No se sincronizaron las unidades');
+      expect(button(fixture, 'Reintentar')).toBeUndefined();
+    });
+
+    it('explains an archived course without offering a retry', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      failSyncWith(409);
+
+      click(fixture, 'Sincronizar con Cursos');
+
+      expect(text(fixture)).toContain('El curso está archivado');
+      expect(button(fixture, 'Reintentar')).toBeUndefined();
+    });
+
+    it('offers the sync on a course without roadmap too', async () => {
+      const fixture = await create(NEW_COURSE);
+
+      expect(button(fixture, 'Sincronizar con Cursos')).toBeDefined();
     });
   });
 
