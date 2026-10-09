@@ -1,0 +1,841 @@
+{
+  "measuredAt": "2026-10-04T20:01:25.567Z",
+  "target": "http://127.0.0.1:4200/assets/roadmap/world-3d/index.html",
+  "methodology": {
+    "cold": "Five independent Chrome profiles/processes with Network.setCacheDisabled=true.",
+    "warm": "One persistent Chrome profile, one unmeasured priming navigation, then five navigations with cache enabled. Local/session storage cleared before each navigation.",
+    "workload": "Existing setSections postMessage contract with six empty sections: Desert, Forest, Sandstone, Snow, Nether, Space.",
+    "primaryMetric": "Median first tutorialScene message with ready=true and busy=false.",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 1,
+      "mobile": false
+    },
+    "throttling": "No network or CPU throttling."
+  },
+  "glbInventory": {
+    "baseline": {
+      "count": 115,
+      "bytes": 53136652
+    },
+    "optimizedMix": {
+      "count": 115,
+      "bytes": 51051564
+    },
+    "reductionBytes": 2085088,
+    "reductionPercent": 3.924010869183102
+  },
+  "baseline": {
+    "source": "docs/performance/evidence/browser-baseline.json",
+    "coldWorldUsableMedianMs": 41656.60000002384,
+    "warmWorldUsableMedianMs": 7528.900000095367
+  },
+  "cold": [
+    {
+      "label": "cold-1",
+      "cacheDisabled": true,
+      "wallDurationMs": 13014.7911,
+      "domContentLoadedMs": 1431.5999999046326,
+      "loadMs": 1538.6999998092651,
+      "responseEndMs": 146.29999995231628,
+      "resourceCount": 49,
+      "resourceTransferSize": 12064845,
+      "resourceEncodedBodySize": 12051345,
+      "resourceDecodedBodySize": 12100922,
+      "canvasVisibleMs": 1581.5,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 1580.2999999523163,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 1898.5,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 12373.899999856949,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 12373.899999856949,
+        "firstUsableMs": 12373.899999856949
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 12480211,
+      "cacheRequestCount": 0,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "cold-2",
+      "cacheDisabled": true,
+      "wallDurationMs": 12590.5068,
+      "domContentLoadedMs": 1168.5,
+      "loadMs": 1264.8999998569489,
+      "responseEndMs": 82.89999985694885,
+      "resourceCount": 49,
+      "resourceTransferSize": 12064845,
+      "resourceEncodedBodySize": 12051345,
+      "resourceDecodedBodySize": 12100922,
+      "canvasVisibleMs": 1290,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 1288.1999998092651,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 1469.2999999523163,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 11792.699999809265,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 11792.699999809265,
+        "firstUsableMs": 11792.699999809265
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 12480269,
+      "cacheRequestCount": 0,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "cold-3",
+      "cacheDisabled": true,
+      "wallDurationMs": 12326.087799999998,
+      "domContentLoadedMs": 1297.5,
+      "loadMs": 1396.3999998569489,
+      "responseEndMs": 105.59999990463257,
+      "resourceCount": 49,
+      "resourceTransferSize": 12064845,
+      "resourceEncodedBodySize": 12051345,
+      "resourceDecodedBodySize": 12100922,
+      "canvasVisibleMs": 1422.3999998569489,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 1421.7000000476837,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 1673.7999999523163,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 11585.099999904633,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 11585.099999904633,
+        "firstUsableMs": 11585.099999904633
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 12480319,
+      "cacheRequestCount": 0,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "cold-4",
+      "cacheDisabled": true,
+      "wallDurationMs": 24123.648599999993,
+      "domContentLoadedMs": 1376.8000001907349,
+      "loadMs": 1469.3000001907349,
+      "responseEndMs": 151.80000019073486,
+      "resourceCount": 49,
+      "resourceTransferSize": 12064845,
+      "resourceEncodedBodySize": 12051345,
+      "resourceDecodedBodySize": 12100922,
+      "canvasVisibleMs": 1495.7000000476837,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 1494.7000000476837,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 1759.7000000476837,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 23357.800000190735,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 23357.800000190735,
+        "firstUsableMs": 23357.800000190735
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 12480273,
+      "cacheRequestCount": 0,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "cold-5",
+      "cacheDisabled": true,
+      "wallDurationMs": 28077.103299999988,
+      "domContentLoadedMs": 2955.5,
+      "loadMs": 3080,
+      "responseEndMs": 887.7000000476837,
+      "resourceCount": 49,
+      "resourceTransferSize": 12064845,
+      "resourceEncodedBodySize": 12051345,
+      "resourceDecodedBodySize": 12100922,
+      "canvasVisibleMs": 3116.4000000953674,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 3115.2999999523163,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 3630,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 27426.200000047684,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 27426.200000047684,
+        "firstUsableMs": 27426.200000047684
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 12480192,
+      "cacheRequestCount": 0,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    }
+  ],
+  "warmPrime": {
+    "label": "warm-prime",
+    "cacheDisabled": false,
+    "wallDurationMs": 17717.936899999986,
+    "domContentLoadedMs": 1366.2999999523163,
+    "loadMs": 1601.6999998092651,
+    "responseEndMs": 79.5,
+    "resourceCount": 47,
+    "resourceTransferSize": 11617601,
+    "resourceEncodedBodySize": 12027777,
+    "resourceDecodedBodySize": 12077354,
+    "canvasVisibleMs": 1474.1999998092651,
+    "tutorial": {
+      "tutorialMessages": [
+        {
+          "at": 1473.2999999523163,
+          "ready": false,
+          "busy": false,
+          "zone": "city"
+        },
+        {
+          "at": 4269.099999904633,
+          "ready": false,
+          "busy": false,
+          "zone": "city"
+        },
+        {
+          "at": 16958.89999985695,
+          "ready": true,
+          "busy": false,
+          "zone": "city"
+        }
+      ],
+      "firstReadyMs": 16958.89999985695,
+      "firstUsableMs": 16958.89999985695
+    },
+    "requestCount": 186,
+    "modelRequestCount": 32,
+    "cdpTransferredBytes": 12031719,
+    "cacheRequestCount": 5,
+    "httpErrors": [],
+    "networkFailures": [],
+    "consoleWarningsAndErrors": [
+      {
+        "type": "error",
+        "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+      },
+      {
+        "type": "warning",
+        "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+      }
+    ],
+    "exceptions": []
+  },
+  "warm": [
+    {
+      "label": "warm-1",
+      "cacheDisabled": false,
+      "wallDurationMs": 12225.396100000013,
+      "domContentLoadedMs": 1072.7999999523163,
+      "loadMs": 1082.9000000953674,
+      "responseEndMs": 933.7999999523163,
+      "resourceCount": 49,
+      "resourceTransferSize": 0,
+      "resourceEncodedBodySize": 12119473,
+      "resourceDecodedBodySize": 12169050,
+      "canvasVisibleMs": 1117,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 1091.5999999046326,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 1682.7000000476837,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 11346.299999952316,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 11346.299999952316,
+        "firstUsableMs": 11346.299999952316
+      },
+      "requestCount": 187,
+      "modelRequestCount": 33,
+      "cdpTransferredBytes": 100506,
+      "cacheRequestCount": 49,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "warm-2",
+      "cacheDisabled": false,
+      "wallDurationMs": 7690.9563999999955,
+      "domContentLoadedMs": 518.2999999523163,
+      "loadMs": 526.2000000476837,
+      "responseEndMs": 387.2000000476837,
+      "resourceCount": 49,
+      "resourceTransferSize": 0,
+      "resourceEncodedBodySize": 12119473,
+      "resourceDecodedBodySize": 12169050,
+      "canvasVisibleMs": 537.5999999046326,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 537.2000000476837,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 897.7999999523163,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 6917.899999856949,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 6917.899999856949,
+        "firstUsableMs": 6917.899999856949
+      },
+      "requestCount": 187,
+      "modelRequestCount": 33,
+      "cdpTransferredBytes": 100506,
+      "cacheRequestCount": 49,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "warm-3",
+      "cacheDisabled": false,
+      "wallDurationMs": 6092.701700000005,
+      "domContentLoadedMs": 726.2000000476837,
+      "loadMs": 734.8999998569489,
+      "responseEndMs": 602.8999998569489,
+      "resourceCount": 52,
+      "resourceTransferSize": 300,
+      "resourceEncodedBodySize": 12086161,
+      "resourceDecodedBodySize": 12135738,
+      "canvasVisibleMs": 747,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 746.3999998569489,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 2235.899999856949,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 5369.399999856949,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 5369.399999856949,
+        "firstUsableMs": 5369.399999856949
+      },
+      "requestCount": 199,
+      "modelRequestCount": 34,
+      "cdpTransferredBytes": 100887,
+      "cacheRequestCount": 51,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "warm-4",
+      "cacheDisabled": false,
+      "wallDurationMs": 5036.386899999983,
+      "domContentLoadedMs": 468.39999985694885,
+      "loadMs": 476.2000000476837,
+      "responseEndMs": 245.20000004768372,
+      "resourceCount": 50,
+      "resourceTransferSize": 0,
+      "resourceEncodedBodySize": 12063857,
+      "resourceDecodedBodySize": 12113434,
+      "canvasVisibleMs": 485.2000000476837,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 484.5,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 679.5999999046326,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 4309.299999952316,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 4309.299999952316,
+        "firstUsableMs": 4309.299999952316
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 100506,
+      "cacheRequestCount": 50,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    },
+    {
+      "label": "warm-5",
+      "cacheDisabled": false,
+      "wallDurationMs": 6192.6109,
+      "domContentLoadedMs": 716.7999999523163,
+      "loadMs": 728.3999998569489,
+      "responseEndMs": 454.5,
+      "resourceCount": 50,
+      "resourceTransferSize": 0,
+      "resourceEncodedBodySize": 12063857,
+      "resourceDecodedBodySize": 12113434,
+      "canvasVisibleMs": 738.8999998569489,
+      "tutorial": {
+        "tutorialMessages": [
+          {
+            "at": 738.5999999046326,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 981.5999999046326,
+            "ready": false,
+            "busy": false,
+            "zone": "city"
+          },
+          {
+            "at": 5329.899999856949,
+            "ready": true,
+            "busy": false,
+            "zone": "city"
+          }
+        ],
+        "firstReadyMs": 5329.899999856949,
+        "firstUsableMs": 5329.899999856949
+      },
+      "requestCount": 203,
+      "modelRequestCount": 32,
+      "cdpTransferredBytes": 100506,
+      "cacheRequestCount": 50,
+      "httpErrors": [],
+      "networkFailures": [],
+      "consoleWarningsAndErrors": [
+        {
+          "type": "error",
+          "text": "[overlap] \"billboard de racha\" pisa otro colisionador en (4.6, 2.6)"
+        },
+        {
+          "type": "warning",
+          "text": "[overlap] \"trofeo\" y \"podio\" se intersectan: {\"minX\":5.321895391844985,\"maxX\":6.678104608155015,\"minZ\":-0.9701156925116426,\"maxZ\":0.9701156925116426,\"label\":\"trofeo\"} vs {\"minX\":5.153759004356119,\"maxX\":6.846240995643882,\"minZ\":0.8455233505751131,\"maxZ\":4.354476649424887,\"label\":\"podio\"}"
+        }
+      ],
+      "exceptions": []
+    }
+  ],
+  "coldSummary": {
+    "domContentLoadedMs": {
+      "count": 5,
+      "min": 1168.5,
+      "max": 2955.5,
+      "average": 1645.9800000190735,
+      "median": 1376.8000001907349
+    },
+    "loadMs": {
+      "count": 5,
+      "min": 1264.8999998569489,
+      "max": 3080,
+      "average": 1749.8599999427795,
+      "median": 1469.3000001907349
+    },
+    "canvasVisibleMs": {
+      "count": 5,
+      "min": 1290,
+      "max": 3116.4000000953674,
+      "average": 1781.2,
+      "median": 1495.7000000476837
+    },
+    "requestCount": {
+      "count": 5,
+      "min": 203,
+      "max": 203,
+      "average": 203,
+      "median": 203
+    },
+    "modelRequestCount": {
+      "count": 5,
+      "min": 32,
+      "max": 32,
+      "average": 32,
+      "median": 32
+    },
+    "cdpTransferredBytes": {
+      "count": 5,
+      "min": 12480192,
+      "max": 12480319,
+      "average": 12480252.8,
+      "median": 12480269
+    },
+    "resourceTransferSize": {
+      "count": 5,
+      "min": 12064845,
+      "max": 12064845,
+      "average": 12064845,
+      "median": 12064845
+    },
+    "resourceEncodedBodySize": {
+      "count": 5,
+      "min": 12051345,
+      "max": 12051345,
+      "average": 12051345,
+      "median": 12051345
+    },
+    "resourceDecodedBodySize": {
+      "count": 5,
+      "min": 12100922,
+      "max": 12100922,
+      "average": 12100922,
+      "median": 12100922
+    },
+    "worldReadyMs": {
+      "count": 5,
+      "min": 11585.099999904633,
+      "max": 27426.200000047684,
+      "average": 17307.13999996185,
+      "median": 12373.899999856949
+    },
+    "worldUsableMs": {
+      "count": 5,
+      "min": 11585.099999904633,
+      "max": 27426.200000047684,
+      "average": 17307.13999996185,
+      "median": 12373.899999856949
+    }
+  },
+  "warmSummary": {
+    "domContentLoadedMs": {
+      "count": 5,
+      "min": 468.39999985694885,
+      "max": 1072.7999999523163,
+      "average": 700.4999999523163,
+      "median": 716.7999999523163
+    },
+    "loadMs": {
+      "count": 5,
+      "min": 476.2000000476837,
+      "max": 1082.9000000953674,
+      "average": 709.7199999809266,
+      "median": 728.3999998569489
+    },
+    "canvasVisibleMs": {
+      "count": 5,
+      "min": 485.2000000476837,
+      "max": 1117,
+      "average": 725.139999961853,
+      "median": 738.8999998569489
+    },
+    "requestCount": {
+      "count": 5,
+      "min": 187,
+      "max": 203,
+      "average": 195.8,
+      "median": 199
+    },
+    "modelRequestCount": {
+      "count": 5,
+      "min": 32,
+      "max": 34,
+      "average": 32.8,
+      "median": 33
+    },
+    "cdpTransferredBytes": {
+      "count": 5,
+      "min": 100506,
+      "max": 100887,
+      "average": 100582.2,
+      "median": 100506
+    },
+    "resourceTransferSize": {
+      "count": 5,
+      "min": 0,
+      "max": 300,
+      "average": 60,
+      "median": 0
+    },
+    "resourceEncodedBodySize": {
+      "count": 5,
+      "min": 12063857,
+      "max": 12119473,
+      "average": 12090564.2,
+      "median": 12086161
+    },
+    "resourceDecodedBodySize": {
+      "count": 5,
+      "min": 12113434,
+      "max": 12169050,
+      "average": 12140141.2,
+      "median": 12135738
+    },
+    "worldReadyMs": {
+      "count": 5,
+      "min": 4309.299999952316,
+      "max": 11346.299999952316,
+      "average": 6654.559999895096,
+      "median": 5369.399999856949
+    },
+    "worldUsableMs": {
+      "count": 5,
+      "min": 4309.299999952316,
+      "max": 11346.299999952316,
+      "average": 6654.559999895096,
+      "median": 5369.399999856949
+    }
+  },
+  "comparison": {
+    "cold": {
+      "beforeMs": 41656.60000002384,
+      "afterMs": 12373.899999856949,
+      "improvementMs": 29282.700000166893,
+      "improvementPercent": 70.29546338431398
+    },
+    "warm": {
+      "beforeMs": 7528.900000095367,
+      "afterMs": 5369.399999856949,
+      "improvementMs": 2159.5000002384186,
+      "improvementPercent": 28.68280891247147
+    }
+  },
+  "sharedByEveryRun": {
+    "canvas": {
+      "width": 1440,
+      "height": 900,
+      "clientWidth": 1440,
+      "clientHeight": 900
+    },
+    "webgl": {
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "vendor": "WebKit",
+      "renderer": "WebKit WebGL",
+      "unmaskedVendor": "Google Inc. (Intel)",
+      "unmaskedRenderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x00009BC4) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+    },
+    "biomes": ["Desert", "Forest", "Sandstone", "Snow", "Nether", "Space"],
+    "navigationDecodedBodySize": 369511,
+    "navigationTransferSize": 100318
+  },
+  "sharedByEveryRunRule": "These values were identical in all 11 runs (cold, warmPrime and warm) and were moved here from each run.",
+  "duplicatedFieldsDetail": {
+    "status": "removed",
+    "note": "Every run stored tutorialMessages, firstReadyMs and firstUsableMs twice: at the top level of the run and inside its tutorial object, with identical values. The top-level copies were removed; the tutorial object and every other value are unchanged.",
+    "original": {
+      "path": "docs/performance/evidence/t-08-5/browser-remeasurement.json",
+      "commit": "be86e3896410628ee66f18ab7f95275d4559645d",
+      "blob": "144350fa3bd333e10fa069b2b8b23b24d73c339b",
+      "lines": 1222,
+      "bytes": 36768
+    },
+    "removedFields": [
+      "cold[].tutorialMessages, warmPrime.tutorialMessages, warm[].tutorialMessages",
+      "cold[].firstReadyMs, warmPrime.firstReadyMs, warm[].firstReadyMs",
+      "cold[].firstUsableMs, warmPrime.firstUsableMs, warm[].firstUsableMs"
+    ],
+    "restoreRule": "run.<field> = run.tutorial.<field>",
+    "runs": 11
+  }
+}

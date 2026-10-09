@@ -6,7 +6,7 @@
     <p class="lead">
       Este alta es solo para cuentas ADMIN. Profesores, gestores y alumnos se dan de alta solos: a
       profesores y gestores agregalos a la
-      <a routerLink="/admin/whitelist">whitelist</a>
+      <a routerLink="/admin/whitelist">lista blanca</a>
       y el resto lo completan ellos mismos en su primer inicio de sesión.
     </p>
 
@@ -61,7 +61,7 @@
       />
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">

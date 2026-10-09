@@ -19,8 +19,9 @@ export interface AdminUser {
   createdAt?: string;
 }
 
+/** Body of `PATCH /api/users/{id}/role` (users-service `RoleChangeRequest`, one role per account). */
 export interface ChangeRoleRequest {
-  roles: Role[];
+  role: Role;
 }
 
 export interface DeleteUserRequest {
@@ -29,7 +30,7 @@ export interface DeleteUserRequest {
   usernameConfirmation: string;
 }
 
-export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type WhitelistRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 
 export interface WhitelistRequest {
   id: string;
@@ -40,6 +41,7 @@ export interface WhitelistRequest {
   rejectionReason?: string;
   createdAt?: string;
   reviewedAt?: string;
+  expiresAt?: string;
 }
 
 export interface CreateWhitelistRequest {

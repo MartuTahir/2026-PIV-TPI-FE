@@ -54,6 +54,6 @@ describe('LlmModelStatusBadgeComponent', () => {
     fixture.componentRef.setInput('status', 'RESERVE');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('RESERVE');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Reserva');
   });
 });

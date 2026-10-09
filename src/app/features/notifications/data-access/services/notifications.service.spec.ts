@@ -2,6 +2,7 @@ import { HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import {
   HttpGenericService,
@@ -295,13 +296,15 @@ describe('NotificationsService', () => {
     service.fetchUnreadCount();
 
     const remote = new BroadcastChannel('notifications_channel');
-    remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 0);
-    });
-    remote.close();
+    try {
+      remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
 
-    expect(service.notifications()[0]?.isRead).toBe(true);
-    expect(service.unreadCount()).toBe(2);
+      await vi.waitFor(() => {
+        expect(service.notifications()[0]?.isRead).toBe(true);
+        expect(service.unreadCount()).toBe(2);
+      });
+    } finally {
+      remote.close();
+    }
   });
 });

@@ -1,13 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCallout,
+  GenericSpinner,
+  GenericStatusTone,
+  Tone,
+} from '@2026-p4-fe/ui';
 
-import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
+import { OrderStatusEvent, isFinalOrderStatus } from '../../data-access/order-status.models';
 
 /** Student-facing description of an order status, ready to render. */
 export interface OrderStatusView {
-  /** Kit tone shared by the badge and the callout. */
-  readonly tone: 'cyan' | 'green' | 'red';
+  /** Kit tone of the status badge. */
+  readonly badgeTone: Extract<Tone, 'primary' | 'success' | 'danger'>;
+  /** Kit tone of the callout. */
+  readonly calloutTone: Extract<GenericStatusTone, 'info' | 'success' | 'danger'>;
   /** Short badge text. */
   readonly label: string;
   /** Callout title. */
@@ -21,33 +29,85 @@ export interface OrderStatusView {
 /** Market only debits coins on confirmation, so no failed order was ever charged. */
 const GENERIC_FAILURE_DETAIL = 'No pudimos completar la compra. No se te cobró nada.';
 
-const STATUS_VIEWS: Record<OrderStatus, OrderStatusView> = {
-  PROCESSING: {
-    tone: 'cyan',
-    label: 'En proceso',
-    title: 'Compra en proceso',
-    detail: 'Tu compra está en proceso…',
-    busy: true,
-  },
-  CONFIRMED: {
-    tone: 'green',
-    label: 'Confirmada',
-    title: '¡Compra confirmada!',
-    detail: 'El ítem ya está en tu inventario.',
-    busy: false,
-  },
-  FAILED: {
-    tone: 'red',
-    label: 'Rechazada',
-    title: 'La compra fue rechazada',
-    detail: GENERIC_FAILURE_DETAIL,
-    busy: false,
-  },
+const PROCESSING_VIEW: OrderStatusView = {
+  badgeTone: 'primary',
+  calloutTone: 'info',
+  label: 'En proceso',
+  title: 'Compra en proceso',
+  detail: 'Tu compra está en proceso…',
+  busy: true,
+};
+
+const CONFIRMED_VIEW: OrderStatusView = {
+  badgeTone: 'success',
+  calloutTone: 'success',
+  label: 'Confirmada',
+  title: '¡Compra confirmada!',
+  detail: 'El ítem ya está en tu inventario.',
+  busy: false,
+};
+
+/** Rejected, cancelled and expired orders all end without the purchase being completed. */
+const REJECTED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Rechazada',
+  title: 'La compra fue rechazada',
+  detail: GENERIC_FAILURE_DETAIL,
+  busy: false,
+};
+
+const EXPIRED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Expirada',
+  title: 'La reserva expiró',
+  detail: 'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
+  busy: false,
+};
+
+const CANCELLED_HOLD_NOT_SETTLED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se completó y no se descontaron monedas.',
+  busy: false,
+};
+
+const CANCELLED_PROVISION_FAILED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
+  busy: false,
+};
+
+const CANCELLED_GENERIC_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se pudo completar. Podés intentar de nuevo.',
+  busy: false,
+};
+
+/** Coins were debited but the item was not credited, so the "nothing charged" copy would be false. */
+const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cobrada sin ítem',
+  title: 'No pudimos entregarte el ítem',
+  detail: 'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente.',
+  busy: false,
 };
 
 const FAILURE_DETAILS: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'No te alcanzan las monedas. No se te cobró nada.',
+  ITEM_PROVISION_FAILED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   ITEM_PROVISION_FAILED_FUNDS_RELEASED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
+  HOLD_NOT_SETTLED: 'La compra no se completó y no se descontaron monedas.',
 };
 
 function failureDetail(reason: string | undefined): string {
@@ -65,17 +125,51 @@ function failureDetail(reason: string | undefined): string {
  * needs them, extract them to a `*.text.ts` file like `data-access/offer-effect.text.ts`.
  */
 export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
-  const view = STATUS_VIEWS[event.status];
-  return event.status === 'FAILED' ? { ...view, detail: failureDetail(event.reason) } : view;
+  if (event.status === 'CONFIRMED') {
+    return CONFIRMED_VIEW;
+  }
+  if (event.status === 'SETTLED_UNCREDITED') {
+    return SETTLED_UNCREDITED_VIEW;
+  }
+  if (!isFinalOrderStatus(event.status)) {
+    return PROCESSING_VIEW;
+  }
+  if (event.status === 'EXPIRED') {
+    return EXPIRED_VIEW;
+  }
+  if (event.status === 'CANCELLED') {
+    const isHoldNotSettled =
+      event.reason === 'HOLD_NOT_SETTLED' ||
+      (event.message != null &&
+        (event.message.includes('no se descontaron monedas') ||
+          event.message.includes('HOLD_NOT_SETTLED')));
+    if (isHoldNotSettled) {
+      return CANCELLED_HOLD_NOT_SETTLED_VIEW;
+    }
+
+    const isProvisionFailed =
+      event.reason === 'ITEM_PROVISION_FAILED' ||
+      event.reason === 'ITEM_PROVISION_FAILED_FUNDS_RELEASED' ||
+      (event.message != null &&
+        (event.message.includes('devolvieron las monedas') ||
+          event.message.includes('ITEM_PROVISION_FAILED')));
+    if (isProvisionFailed) {
+      return CANCELLED_PROVISION_FAILED_VIEW;
+    }
+
+    return CANCELLED_GENERIC_VIEW;
+  }
+  return { ...REJECTED_VIEW, detail: failureDetail(event.reason) };
 }
 
 /**
  * Shows the status of a Marketplace order in plain language (US-138).
  *
  * The polite live region is always rendered, even without an event, so screen
- * readers announce every status change. The badge and the spinner are hidden from
- * assistive technology: the callout title already states the status, and the
- * spinner's own `role="status"` would duplicate the announcement.
+ * readers announce every status change. It is the only region exposed to assistive
+ * technology: the badge, the spinner and the callout are visual only, because the
+ * spinner and the callout carry their own `role="status"`/`role="alert"`, which would
+ * duplicate the announcement. A visually hidden paragraph states the title and detail.
  *
  * Presentational component: the container feeds it the latest order status event.
  */
@@ -86,25 +180,29 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   template: `
     <div class="order-status" aria-live="polite" aria-atomic="true">
       @if (view(); as v) {
-        <!-- Visual only: the callout title already announces the status, and the spinner's
-             own role="status" would duplicate the announcement. -->
-        <div class="order-status__header" aria-hidden="true">
-          <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
-          <generic-badge [tone]="v.tone" appearance="outline" size="sm">
-            {{ v.label }}
-          </generic-badge>
-          @if (v.busy) {
-            <generic-spinner size="sm" />
-          }
+        <!-- Visual only: the spinner and the callout carry their own live roles, which would
+             duplicate the announcement of this region. -->
+        <div class="order-status__visual" aria-hidden="true">
+          <div class="order-status__header">
+            <!-- Outline keeps the badge secondary: the tinted callout below carries the emphasis. -->
+            <generic-badge [tone]="v.badgeTone" appearance="outline" size="sm">
+              {{ v.label }}
+            </generic-badge>
+            @if (v.busy) {
+              <generic-spinner size="sm" />
+            }
+          </div>
+          <generic-callout [tone]="v.calloutTone" [title]="v.title">
+            <p>{{ v.detail }}</p>
+          </generic-callout>
         </div>
-        <generic-callout [tone]="v.tone" [title]="v.title">
-          <p>{{ v.detail }}</p>
-        </generic-callout>
+        <p class="visually-hidden">{{ v.title }}. {{ v.detail }}</p>
       }
     </div>
   `,
   styles: `
-    .order-status {
+    .order-status,
+    .order-status__visual {
       display: grid;
       gap: 0.5rem;
     }
@@ -117,6 +215,18 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
 
     p {
       margin: 0;
+    }
+
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

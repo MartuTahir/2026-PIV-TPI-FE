@@ -1,0 +1,484 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericInput, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+
+import {
+  CorrectionHistoryEntry,
+  PendingByContent,
+  PendingCorrection,
+} from '../../data-access/manual-correction.models';
+import {
+  CORRECTION_HISTORY_AVAILABLE,
+  ManualCorrectionService,
+} from '../../data-access/manual-correction.service';
+import {
+  gradeError,
+  reasonError,
+  ManualCorrectionPageComponent,
+} from './manual-correction-page.component';
+
+const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
+  correctionId: 'corr-1',
+  contentId: 'content-1',
+  statement: 'Explique la herencia',
+  instructions: 'Maximo 10 lineas',
+  rubric: 'Menciona polimorfismo',
+  points: 25,
+  answer: 'La herencia permite\nreusar comportamiento',
+  gradeScale: 100,
+  ...overrides,
+});
+
+describe('ManualCorrectionPageComponent', () => {
+  const pendingValue = signal<PendingCorrection[] | undefined>(undefined);
+  const pendingLoading = signal(false);
+  const pendingError = signal<Error | undefined>(undefined);
+  const countValue = signal<PendingByContent[] | undefined>(undefined);
+
+  const service = {
+    pending: { value: pendingValue, isLoading: pendingLoading, error: pendingError },
+    pendingByContent: { value: countValue },
+    settle: vi.fn(),
+    history: vi.fn(),
+    reload: vi.fn(),
+  };
+
+  const render = (): ComponentFixture<ManualCorrectionPageComponent> => {
+    const fixture = TestBed.createComponent(ManualCorrectionPageComponent);
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const text = (fixture: ComponentFixture<ManualCorrectionPageComponent>): string =>
+    (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const typeGrade = (
+    fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    value: string,
+  ): void => {
+    const input = fixture.debugElement.query(By.directive(GenericInput))
+      .componentInstance as GenericInput;
+    input.value.set(value);
+    fixture.detectChanges();
+  };
+
+  const typeReason = (
+    fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    value: string,
+  ): void => {
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      ?.componentInstance as GenericTextarea | undefined;
+    if (textarea) {
+      textarea.value.set(value);
+      fixture.detectChanges();
+    }
+  };
+
+  const clickSettle = (fixture: ComponentFixture<ManualCorrectionPageComponent>): void => {
+    const button = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(element => element.textContent?.includes('Asentar nota')) as HTMLElement;
+    button.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+
+  /** The back does not answer the history yet; these specs exercise the modal behind the flag. */
+  const enableHistory = (): void => {
+    TestBed.overrideProvider(CORRECTION_HISTORY_AVAILABLE, { useValue: true });
+  };
+
+  const clickHistory = (fixture: ComponentFixture<ManualCorrectionPageComponent>): void => {
+    const button = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(element => element.textContent?.includes('Historial')) as HTMLElement;
+    button?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    pendingValue.set(undefined);
+    pendingLoading.set(false);
+    pendingError.set(undefined);
+    countValue.set(undefined);
+    service.settle.mockReset();
+    service.history.mockReset();
+    service.reload.mockReset();
+
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: ManualCorrectionService, useValue: service }],
+    });
+  });
+
+  it('HU36 CA1: shows each pending answer with its statement, instructions, rubric and full answer', () => {
+    pendingValue.set([answer(), answer({ correctionId: 'corr-2', statement: 'Defina interfaz' })]);
+    countValue.set([
+      { contentId: 'content-1', pending: 1 },
+      { contentId: 'content-2', pending: 1 },
+    ]);
+
+    const fixture = render();
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-correction]');
+
+    expect(cards.length).toBe(2);
+    expect(cards[0]?.textContent).toContain('Explique la herencia');
+    expect(cards[1]?.textContent).toContain('Defina interfaz');
+    expect(text(fixture)).toContain('Maximo 10 lineas');
+    expect(text(fixture)).toContain('Menciona polimorfismo');
+    expect(text(fixture)).toContain('La herencia permite\nreusar comportamiento');
+    expect(text(fixture)).toContain('2 respuestas en 2 cuestionarios');
+  });
+
+  it('HU56: never shows who wrote the answer, even if the response carried it', () => {
+    const leaked = {
+      ...answer(),
+      studentId: 'alumno-secreto-42',
+      studentName: 'Ada Lovelace',
+      attemptId: 'intento-99',
+    } as PendingCorrection;
+    pendingValue.set([leaked]);
+
+    const fixture = render();
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+
+    expect(html).not.toContain('alumno-secreto-42');
+    expect(html).not.toContain('Ada Lovelace');
+    expect(html).not.toContain('intento-99');
+    expect(text(fixture)).toContain('No se muestra quién las escribió');
+  });
+
+  it('shows an empty state when there is nothing to grade', () => {
+    pendingValue.set([]);
+
+    const fixture = render();
+
+    expect(text(fixture)).toContain('No tenés respuestas para corregir');
+  });
+
+  it('HU36 CA2: settles the typed grade and reloads the queue', () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 17.5, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '17,5');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith('corr-1', 17.5);
+    expect(service.reload).toHaveBeenCalled();
+    expect(text(fixture)).toContain('la nota del desafío ya quedó calculada');
+  });
+
+  it('HU36 CA2: says the challenge grade waits while other open answers remain', () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: false }),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('la nota del desafío se calcula con la última');
+  });
+
+  it('HU71: with scale 10 shows the maximum in that scale and sends the grade out of 100', () => {
+    pendingValue.set([answer({ points: 25, gradeScale: 10 })]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 22.5, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    expect(text(fixture)).toContain('Vale 2,50 / 10');
+    typeGrade(fixture, '2,25');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith('corr-1', 22.5);
+  });
+
+  it('HU71: with scale 10 a 33,34-point question tops at 3,33, the same maximum the card shows', () => {
+    pendingValue.set([answer({ points: 33.34, gradeScale: 10 })]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 33.3, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    expect(text(fixture)).toContain('Vale 3,33 / 10');
+    typeGrade(fixture, '3,33');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith('corr-1', 33.3);
+  });
+
+  it('rejects an out-of-range grade on screen and sends nothing', () => {
+    pendingValue.set([answer()]);
+
+    const fixture = render();
+    typeGrade(fixture, '30');
+    clickSettle(fixture);
+
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('La nota tiene que estar entre 0 y 25,00.');
+  });
+
+  it("HU36 CA3: a 403 for someone else's content shows the service message and reloads", () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { message: 'la correccion es de un contenido ajeno' },
+          }),
+      ),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
+    expect(text(fixture)).toContain('la correccion es de un contenido ajeno');
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('keeps a 400 from the service under the answer, without reloading', () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { message: 'la nota tiene que estar entre 0 y 25.00' },
+          }),
+      ),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('la nota tiene que estar entre 0 y 25.00');
+    expect(service.reload).not.toHaveBeenCalled();
+  });
+
+  it('HU34 CA1: renders settled badge and reason textarea when the grade was already settled', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+
+    expect(text(fixture)).toContain('Nota previa: 60,00');
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea));
+    expect(textarea).not.toBeNull();
+  });
+
+  it('HU34 CA1: does not render reason textarea on a first correction without settled grade', () => {
+    pendingValue.set([answer({ currentScore: null })]);
+
+    const fixture = render();
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea));
+    expect(textarea).toBeNull();
+  });
+
+  it('HU34 CA2 (Escenario 2): blocks submission and shows error on reason field when modifying settled grade without reason', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    clickSettle(fixture);
+
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('Escribí el motivo de la modificación.');
+  });
+
+  it('HU34 CA2: blocks submission when reason is shorter than 10 characters', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'corto');
+    clickSettle(fixture);
+
+    expect(service.settle).not.toHaveBeenCalled();
+    expect(text(fixture)).toContain('El motivo tiene que tener al menos 10 caracteres.');
+  });
+
+  it('HU34 CA1 (Escenario 1): submits grade and reason when modifying an already settled grade', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 75, challengeGraded: true }),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'se contempló el desarrollo del punto 3');
+    clickSettle(fixture);
+
+    expect(service.settle).toHaveBeenCalledWith(
+      'corr-1',
+      75,
+      'se contempló el desarrollo del punto 3',
+    );
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('HU34 CA2: sets 400 error about motivo on the reason control', () => {
+    pendingValue.set([answer({ currentScore: 60, points: 100, gradeScale: 100 })]);
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 400,
+            error: { message: 'El motivo es obligatorio al modificar una nota' },
+          }),
+      ),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '75');
+    typeReason(fixture, 'motivo valido de prueba');
+    clickSettle(fixture);
+
+    const textarea = fixture.debugElement.query(By.directive(GenericTextarea))
+      ?.componentInstance as GenericTextarea;
+    expect(textarea.error()).toBe('El motivo es obligatorio al modificar una nota');
+  });
+
+  it('HU34: hides the Historial action while the service does not answer the history', () => {
+    pendingValue.set([answer()]);
+
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).not.toContain('Historial');
+    expect(service.history).not.toHaveBeenCalled();
+    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+  });
+
+  it('HU34 (Task #4802): opens modal and fetches history when clicking Historial', () => {
+    pendingValue.set([answer()]);
+    const historyEntries: CorrectionHistoryEntry[] = [
+      {
+        correctionId: 'corr-1',
+        previousScore: null,
+        newScore: 60,
+        reason: null,
+        professorId: 'prof-1',
+        createdAt: '2026-10-04T12:00:00Z',
+      },
+      {
+        correctionId: 'corr-1',
+        previousScore: 60,
+        newScore: 75,
+        reason: 'se contempló el punto 3',
+        professorId: 'prof-1',
+        createdAt: '2026-10-05T14:30:00Z',
+      },
+    ];
+    service.history.mockReturnValue(of(historyEntries));
+
+    enableHistory();
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(service.history).toHaveBeenCalledWith('corr-1');
+    const modal = fixture.debugElement.query(By.directive(GenericModal));
+    expect(modal).not.toBeNull();
+    expect(text(fixture)).toContain('Historial auditado de corrección');
+    expect(text(fixture)).toContain('Primera corrección');
+    expect(text(fixture)).toContain('60,00');
+    expect(text(fixture)).toContain('75,00');
+    expect(text(fixture)).toContain('se contempló el punto 3');
+  });
+
+  it('HU34 (Task #4802): shows empty state when correction has no history records', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(of([]));
+
+    enableHistory();
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).toContain('Sin historial registrado');
+  });
+
+  it('HU34 (Task #4802): shows error callout when history fetch fails', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(throwError(() => new Error('Network error')));
+
+    enableHistory();
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
+  });
+
+  it('HU34 (Task #4802): closes modal when close button is clicked', () => {
+    pendingValue.set([answer()]);
+    service.history.mockReturnValue(of([]));
+
+    enableHistory();
+    const fixture = render();
+    clickHistory(fixture);
+
+    expect(fixture.debugElement.query(By.directive(GenericModal))).not.toBeNull();
+
+    const closeBtn = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    ].find(element => element.textContent?.includes('Cerrar')) as HTMLElement;
+    closeBtn?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+  });
+});
+
+describe('gradeError', () => {
+  it('accepts 0, the maximum and a comma as decimal separator', () => {
+    expect(gradeError('0', answer())).toBeNull();
+    expect(gradeError('25', answer())).toBeNull();
+    expect(gradeError('12,75', answer())).toBeNull();
+  });
+
+  it('rejects empty, negative, non numeric, above the maximum and more than 2 decimals', () => {
+    expect(gradeError(' ', answer())).toBe('Escribí la nota.');
+    expect(gradeError('-1', answer())).toContain('entre 0 y 25');
+    expect(gradeError('abc', answer())).toContain('entre 0 y 25');
+    expect(gradeError('25.01', answer())).toContain('entre 0 y 25');
+    expect(gradeError('1.234', answer())).toBe('Usá hasta 2 decimales.');
+  });
+});
+
+describe('reasonError (HU34)', () => {
+  it('allows empty reason when grade is not previously settled', () => {
+    expect(reasonError('', false)).toBeNull();
+    expect(reasonError(null, false)).toBeNull();
+    expect(reasonError('   ', false)).toBeNull();
+  });
+
+  it('requires reason when grade is already settled', () => {
+    expect(reasonError('', true)).toBe('Escribí el motivo de la modificación.');
+    expect(reasonError('   ', true)).toBe('Escribí el motivo de la modificación.');
+  });
+
+  it('requires at least 10 characters', () => {
+    expect(reasonError('cambio', true)).toBe('El motivo tiene que tener al menos 10 caracteres.');
+  });
+
+  it('rejects meaningless punctuation only reason', () => {
+    expect(reasonError('..........', true)).toBe(
+      'Escribí un motivo válido con una explicación clara.',
+    );
+  });
+
+  it('accepts valid reason with letters and 10+ characters', () => {
+    expect(reasonError('se contempló el desarrollo del punto 3', true)).toBeNull();
+  });
+});

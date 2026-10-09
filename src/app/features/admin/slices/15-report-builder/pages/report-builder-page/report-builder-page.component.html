@@ -1,6 +1,6 @@
 <section class="report-builder-page">
-  <header>
-    <h2>Reportes dinámicos</h2>
+  <header class="page-head">
+    <generic-title [level]="2">Reportes dinámicos</generic-title>
     <p class="context">
       Elegí las métricas, cómo agruparlas y el período. Cada reporte muestra solo datos agregados
       del curso que te corresponde, nunca comparaciones entre docentes.
@@ -11,7 +11,7 @@
     @if (metricsResource.isLoading()) {
       <generic-spinner label="Cargando el catálogo de métricas..." />
     } @else if (metricsResource.error()) {
-      <generic-callout tone="red" title="">
+      <generic-callout tone="danger" title="">
         <p><strong>No se pudo cargar el catálogo de métricas.</strong></p>
         <generic-button variant="ghost" size="sm" (click)="metricsResource.reload()">
           Reintentar
@@ -41,14 +41,14 @@
 
   <div aria-live="polite">
     @if (saveMessage()) {
-      <generic-callout tone="green" title="Plantilla guardada">
+      <generic-callout tone="success" title="Plantilla guardada">
         <p>{{ saveMessage() }}</p>
       </generic-callout>
     }
   </div>
 
   @if (saveError()) {
-    <generic-callout tone="red" title="">
+    <generic-callout tone="danger" title="">
       <p role="alert">
         <strong>No se pudo guardar la plantilla:</strong>
         {{ saveError() }}
@@ -57,7 +57,7 @@
   }
 
   @if (runError()) {
-    <generic-callout tone="red" title="">
+    <generic-callout tone="danger" title="">
       <p role="alert">
         <strong>No se pudo generar el reporte:</strong>
         {{ runError() }}

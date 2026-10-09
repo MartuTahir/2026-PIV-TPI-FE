@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort } from './roadmap-data.port';
+import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
   Student,
@@ -14,6 +15,7 @@ import {
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
 } from './roadmap.models';
 import {
@@ -99,6 +101,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       this.save(this.create(courseCohortId));
     }
     return of(void 0);
+  }
+
+  syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The mock has no Courses to reconcile with: the units are left as they are.
+    return this.getRoadmap(courseCohortId);
   }
 
   listCourses(): Observable<CourseSummary[]> {
@@ -253,6 +260,44 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(void 0);
   }
 
+  /**
+   * Marks a node available or not (T-41.3, mirror of PATCH /nodes/{nodeId}/availability).
+   */
+  override updateAvailability(
+    courseCohortId: string,
+    nodeId: string,
+    available: boolean,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const activity = roadmap && this.node(roadmap, nodeId);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
+    activity.available = available;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
+  /**
+   * Mock of the Courses material (HU-04, T-04.3): every unit offers two sample files, with ids
+   * derived from the unit so a linked node keeps pointing at the same one after a refresh.
+   */
+  override listSectionMaterials(
+    _courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>> {
+    const bySection: Record<string, SectionMaterials> = {};
+    for (const section of sections) {
+      bySection[section.id] = {
+        matched: true,
+        materials: [
+          { contentId: `mat-${section.id}-1`, title: `Guía de lectura — ${section.name}` },
+          { contentId: `mat-${section.id}-2`, title: `Apunte teórico — ${section.name}` },
+        ],
+      };
+    }
+    return of(bySection);
+  }
+
   moveNode(
     courseCohortId: string,
     sectionId: string,
@@ -377,11 +422,28 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
 
   private readonly subjectProgress = new BehaviorSubject<Progress>(this.loadProgress('stu-01'));
 
-  getProgress(studentId: string, _courseCohortId: string): Observable<Progress> {
+  getProgress(studentId: string, courseCohortId: string): Observable<Progress> {
     if (studentId === 'stu-01') {
-      return this.subjectProgress.asObservable();
+      return this.subjectProgress.pipe(map(p => this.withBlockReasons(courseCohortId, p)));
     }
-    return of(structuredClone(this.loadProgress(studentId)));
+    return of(this.withBlockReasons(courseCohortId, structuredClone(this.loadProgress(studentId))));
+  }
+
+  /**
+   * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly. It is not
+   * persisted: it depends on the roadmap's current rules, so it is derived on each read.
+   */
+  private withBlockReasons(courseCohortId: string, progress: Progress): Progress {
+    const roadmap = this.roadmapOf(courseCohortId);
+    if (!roadmap) return progress;
+    const nodes = progress.nodes.map(node => {
+      if (node.status !== 'locked') return node;
+      const section = roadmap.sections.find(s => s.activities.some(a => a.id === node.nodeId));
+      const activity = section?.activities.find(a => a.id === node.nodeId);
+      if (!section || !activity) return node;
+      return { ...node, blockReason: blockReasonOf(roadmap, section, activity, progress) };
+    });
+    return { ...progress, nodes };
   }
 
   registerProgress(
@@ -559,7 +621,17 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
+      livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
+      available: dto.available ?? previous?.available ?? true,
+      iconKey: dto.iconKey ?? previous?.iconKey,
+      contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };
+  }
+
+  /** Linked material after an edit (HU-04): null unlinks, absent keeps the previous one. */
+  private contentIdOf(dto: NewActivity, previous?: Activity): string | undefined {
+    if (dto.contentId === undefined) return previous?.contentId;
+    return dto.contentId ?? undefined;
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {

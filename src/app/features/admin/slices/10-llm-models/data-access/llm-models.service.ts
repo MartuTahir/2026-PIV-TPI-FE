@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { CreateLlmModelRequest, LlmModel } from './llm-model.models';
 
@@ -13,8 +12,9 @@ export const LLM_MODELS_ENDPOINT = '/backoffice/llm/models';
 /**
  * Data-access service of the LLM models slice: the model catalog and the
  * lifecycle actions (create, activate, retire) over the Backoffice facade,
- * which delegates to llm-service (T07). The Backoffice is camelCase end to
- * end, so mutations skip the case converter.
+ * which delegates to llm-service (T07). The facade speaks snake_case on the
+ * wire (BE #115), so every call goes through the global case converter while
+ * the code keeps camelCase.
  */
 @Injectable({ providedIn: 'root' })
 export class LlmModelsService {
@@ -36,9 +36,7 @@ export class LlmModelsService {
    * @returns the deployed model.
    */
   create(request: CreateLlmModelRequest): Observable<LlmModel> {
-    return this.httpService.post<LlmModel, CreateLlmModelRequest>(LLM_MODELS_ENDPOINT, request, {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-    });
+    return this.httpService.post<LlmModel, CreateLlmModelRequest>(LLM_MODELS_ENDPOINT, request);
   }
 
   /**
@@ -51,7 +49,6 @@ export class LlmModelsService {
     return this.httpService.post<LlmModel, void>(
       `${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}/activate`,
       undefined,
-      { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) },
     );
   }
 
@@ -61,8 +58,6 @@ export class LlmModelsService {
    * @param modelId the model id.
    */
   retire(modelId: string): Observable<void> {
-    return this.httpService.delete<void>(`${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}`, {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-    });
+    return this.httpService.delete<void>(`${LLM_MODELS_ENDPOINT}/${encodeURIComponent(modelId)}`);
   }
 }

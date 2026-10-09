@@ -1,41 +1,22 @@
-import { HttpContext, HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { HttpGenericService, RequestOptions } from '../../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import {
   ReportConfig,
   ReportRunRequest,
   ReportTemplate,
 } from '../../../data-access/reports.models';
-import { configRunRequest } from './report-builder.models';
+import { DEFAULT_PAGE_SIZE, configRunRequest } from './report-builder.models';
 import { ReportBuilderService } from './report-builder.service';
 
-interface CapturedPost {
-  endpoint: string;
-  body: unknown;
-  options: RequestOptions | undefined;
-}
-
-class HttpGenericServiceStub {
-  readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
-  readonly capturedPosts: CapturedPost[] = [];
-
-  resource<T>(
-    urlOrRequestFn: () => string | HttpResourceRequest | undefined,
-  ): HttpResourceRef<T | undefined> {
-    this.capturedRequestFns.push(urlOrRequestFn);
-    return {} as HttpResourceRef<T | undefined>;
-  }
-
-  post<T, B>(endpoint: string, body: B, options?: RequestOptions): Observable<T> {
-    this.capturedPosts.push({ endpoint, body, options });
-    return of(body as unknown as T);
-  }
-}
+const API_RUN = '/api/backoffice/reports/run';
+const API_TEMPLATES = '/api/backoffice/reports/templates';
 
 const CONFIG: ReportConfig = {
   courseId: 'CURS-2W2',
@@ -46,85 +27,152 @@ const CONFIG: ReportConfig = {
   to: '2026-09-30',
 };
 
-const skipsCaseConversion = (context: HttpContext | undefined): boolean =>
-  context?.get(SKIP_CASE_CONVERSION) === true;
+/** A run response exactly as the Backoffice report engine sends it on the snake_case wire (Backoffice #115). */
+const SNAKE_RUN_RESPONSE = {
+  metrics: ['APPROVAL_RATE'],
+  group_by: ['WEEK'],
+  rows: [{ dimensions: { COURSE: 'CURS-2W2' }, values: { WEEKLY_ACTIVITY: 12 } }],
+  unavailable_metrics: ['AVG_SCORE'],
+  page: 0,
+  size: DEFAULT_PAGE_SIZE,
+  total_elements: 1,
+  freshness: {
+    as_of: '2026-09-30T12:00:00Z',
+    stale: false,
+    threshold_minutes: 60,
+    sources: [
+      {
+        source_team: 'THEME-02',
+        status: 'OK',
+        last_event_at: '2026-09-30T11:55:00Z',
+        minutes_since_last_event: 5,
+      },
+    ],
+  },
+};
 
 describe('ReportBuilderService', () => {
-  let httpService: HttpGenericServiceStub;
   let service: ReportBuilderService;
+  let httpTesting: HttpTestingController;
 
   beforeEach(() => {
-    httpService = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        ReportBuilderService,
+      ],
     });
+
     service = TestBed.inject(ReportBuilderService);
+    httpTesting = TestBed.inject(HttpTestingController);
   });
 
-  it('metricsResource_called_queriesTheMetricsCatalog', () => {
-    // GIVEN / WHEN
-    service.metricsResource();
+  afterEach(() => httpTesting.verify());
 
-    // THEN: HttpGenericService prepends "/api"
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/metrics');
+  it('metricsResource_called_queriesTheMetricsCatalog', () => {
+    // WHEN
+    TestBed.runInInjectionContext(() => service.metricsResource());
+    TestBed.tick();
+
+    // THEN
+    const req = httpTesting.expectOne('/api/backoffice/reports/metrics');
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 
   it('templatesResource_called_queriesTheCallerTemplates', () => {
-    // GIVEN / WHEN
-    service.templatesResource();
+    // WHEN
+    TestBed.runInInjectionContext(() => service.templatesResource());
+    TestBed.tick();
 
     // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/reports/templates');
+    const req = httpTesting.expectOne(API_TEMPLATES);
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 
   it('runResource_withoutRequest_doesNotCallTheBackend', () => {
-    // GIVEN
-    const request = signal<ReportRunRequest | undefined>(undefined);
-
     // WHEN
-    service.runResource(request);
+    TestBed.runInInjectionContext(() =>
+      service.runResource(signal<ReportRunRequest | undefined>(undefined)),
+    );
+    TestBed.tick();
 
     // THEN: an undefined request keeps the resource idle
-    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
+    httpTesting.expectNone(API_RUN);
   });
 
-  it('runResource_withRequest_postsItInCamelCase', () => {
+  it('runResource_withRequest_postsTheConfigInSnakeCaseAndReadsTheRunBack', async () => {
     // GIVEN
-    const runRequest = configRunRequest(CONFIG);
-    const request = signal<ReportRunRequest | undefined>(runRequest);
+    const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
 
     // WHEN
-    service.runResource(request);
-    const sent = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    const resource = TestBed.runInInjectionContext(() => service.runResource(request));
+    TestBed.tick();
 
-    // THEN
-    expect(sent.url).toBe('/backoffice/reports/run');
-    expect(sent.method).toBe('POST');
-    expect(sent.body).toEqual(runRequest);
-    expect(skipsCaseConversion(sent.context)).toBe(true);
+    // THEN: the wire carries the names ReportRunRequestDto/ReportConfigDto read (Backoffice #115)
+    const req = httpTesting.expectOne(API_RUN);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      template_id: null,
+      config: {
+        course_id: 'CURS-2W2',
+        metrics: ['APPROVAL_RATE'],
+        group_by: ['WEEK'],
+        risk_levels: [],
+        from: '2026-09-01',
+        to: '2026-09-30',
+      },
+      page: 0,
+      size: DEFAULT_PAGE_SIZE,
+    });
+
+    // AND the snake_case response is read back in camelCase, keeping the UPPER_SNAKE data keys
+    req.flush(SNAKE_RUN_RESPONSE);
+    await TestBed.inject(ApplicationRef).whenStable();
+    const value = resource.value();
+    expect(value?.unavailableMetrics).toEqual(['AVG_SCORE']);
+    expect(value?.totalElements).toBe(1);
+    expect(value?.freshness?.asOf).toBe('2026-09-30T12:00:00Z');
+    expect(value?.rows[0].dimensions.COURSE).toBe('CURS-2W2');
+    expect(value?.rows[0].values.WEEKLY_ACTIVITY).toBe(12);
   });
 
   it('runResource_requestChanges_sendsTheNewRequest', () => {
     // GIVEN
     const request = signal<ReportRunRequest | undefined>(configRunRequest(CONFIG));
-    service.runResource(request);
+    TestBed.runInInjectionContext(() => service.runResource(request));
+    TestBed.tick();
+    httpTesting.expectOne(API_RUN).flush(SNAKE_RUN_RESPONSE);
 
     // WHEN
     request.set(configRunRequest(CONFIG, 2));
-    const sent = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    TestBed.tick();
 
     // THEN
-    expect((sent.body as ReportRunRequest).page).toBe(2);
+    const req = httpTesting.expectOne(API_RUN);
+    expect((req.request.body as { page: number }).page).toBe(2);
+    req.flush(SNAKE_RUN_RESPONSE);
   });
 
-  it('saveTemplate_called_postsTheTemplateInCamelCase', () => {
+  it('saveTemplate_postsTheTemplateInSnakeCase', () => {
     // GIVEN
     const template: ReportTemplate = {
       id: null,
-      name: 'Aprobación semanal',
+      name: 'Reporte semanal',
       courseId: 'CURS-2W2',
       config: CONFIG,
       favorite: false,
+    };
+    const snakeConfig = {
+      course_id: 'CURS-2W2',
+      metrics: ['APPROVAL_RATE'],
+      group_by: ['WEEK'],
+      risk_levels: [],
+      from: '2026-09-01',
+      to: '2026-09-30',
     };
     let saved: ReportTemplate | undefined;
 
@@ -132,10 +180,24 @@ describe('ReportBuilderService', () => {
     service.saveTemplate(template).subscribe(result => (saved = result));
 
     // THEN
-    expect(httpService.capturedPosts.length).toBe(1);
-    expect(httpService.capturedPosts[0].endpoint).toBe('/backoffice/reports/templates');
-    expect(httpService.capturedPosts[0].body).toEqual(template);
-    expect(skipsCaseConversion(httpService.capturedPosts[0].options?.context)).toBe(true);
-    expect(saved).toEqual(template);
+    const req = httpTesting.expectOne(API_TEMPLATES);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      id: null,
+      name: 'Reporte semanal',
+      course_id: 'CURS-2W2',
+      config: snakeConfig,
+      favorite: false,
+    });
+
+    req.flush({
+      id: 7,
+      name: 'Reporte semanal',
+      course_id: 'CURS-2W2',
+      config: snakeConfig,
+      favorite: false,
+    });
+    expect(saved?.id).toBe(7);
+    expect(saved?.courseId).toBe('CURS-2W2');
   });
 });

@@ -27,6 +27,8 @@ export interface CohortSettings {
   enrollmentStartDate: string;
   enrollmentDeadline: string;
   maxStudents: number | null;
+  tags: string[];
+  visibility: 'PUBLIC' | 'PRIVATE';
 }
 
 /**
@@ -75,6 +77,12 @@ export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: strin
   { value: 'HYBRID', label: 'Híbrida' },
 ];
 
+/** Visibility policies offered for a cohort. PRIVATE (Solo profesores) is the default. */
+export const COHORT_VISIBILITY_OPTIONS: { value: 'PUBLIC' | 'PRIVATE'; label: string }[] = [
+  { value: 'PRIVATE', label: 'Solo profesores' },
+  { value: 'PUBLIC', label: 'Profesores y alumnos' },
+];
+
 const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 
 /** Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values. */
@@ -87,6 +95,18 @@ export function readCohortSettings(
   };
   const modality = text('modality');
   const maxStudents = settings?.['maxStudents'];
+  const rawTags = settings?.['tags'];
+  let tags: string[] = [];
+  if (Array.isArray(rawTags)) {
+    tags = rawTags.map(t => String(t).trim()).filter(Boolean);
+  } else if (typeof rawTags === 'string' && rawTags.trim()) {
+    tags = rawTags
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
+  }
+  const rawVisibility = text('visibility');
+  const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   return {
     displayName: text('displayName'),
     description: text('description'),
@@ -101,6 +121,8 @@ export function readCohortSettings(
       typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
         ? maxStudents
         : null,
+    tags,
+    visibility,
   };
 }
 

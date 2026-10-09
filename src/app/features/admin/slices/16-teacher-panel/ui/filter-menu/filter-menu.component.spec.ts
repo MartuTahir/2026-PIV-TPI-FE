@@ -32,7 +32,7 @@ describe('TeacherPanelFilterMenuComponent', () => {
   }
 
   const trigger = (): HTMLButtonElement => {
-    const button = element().querySelector<HTMLButtonElement>('button.trigger');
+    const button = element().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
     if (!button) {
       throw new Error('The kit menu button was not rendered');
     }

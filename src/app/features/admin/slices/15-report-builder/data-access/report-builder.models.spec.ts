@@ -1,5 +1,3 @@
-import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
-
 import { ReportConfig, ReportTemplate } from '../../../data-access/reports.models';
 import {
   DEFAULT_PAGE_SIZE,
@@ -8,7 +6,6 @@ import {
   METRIC_LABELS,
   MIN_PAGE_SIZE,
   RISK_LEVEL_LABELS,
-  camelCaseBody,
   configRunRequest,
   newTemplate,
   rowsLabel,
@@ -38,14 +35,6 @@ describe('report-builder.models', () => {
     expect(MIN_PAGE_SIZE).toBe(1);
     expect(MAX_PAGE_SIZE).toBe(100);
     expect(DEFAULT_PAGE_SIZE).toBe(50);
-  });
-
-  it('camelCaseBody_called_skipsTheCaseConverter', () => {
-    // GIVEN / WHEN
-    const context = camelCaseBody();
-
-    // THEN
-    expect(context.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('METRIC_LABELS_everyMetric_hasALabel', () => {

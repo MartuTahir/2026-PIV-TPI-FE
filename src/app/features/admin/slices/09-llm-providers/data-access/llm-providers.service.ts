@@ -4,6 +4,7 @@ import { catchError, map, Observable, tap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../../core/interceptors/case-converter.interceptor';
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import {
   CreateProviderCredentialRequest,
   DiscoveredModel,
@@ -28,9 +29,11 @@ export const LLM_PROVIDERS_ENDPOINT = '/backoffice/llm/providers';
 export const LLM_CREDENTIALS_ENDPOINT = '/backoffice/llm/provider-credentials';
 
 /**
- * HTTP context options to bypass case conversion interceptor (backoffice expects camelCase).
+ * HTTP options that skip the global case converter. Only the credential creation uses them:
+ * its `configuration` and `secrets` maps have data as keys (`apiKey`), which the converter
+ * would rename (`api_key`). That request is built in snake_case by hand instead.
  */
-export const LLM_MUTATION_OPTIONS = {
+export const KEEP_MAP_KEYS_OPTIONS = {
   context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
 };
 
@@ -57,6 +60,11 @@ export class LlmProvidersService {
    * Currently selected credential for model discovery / connectivity test.
    */
   readonly selectedCredentialId = signal<string | null>(null);
+
+  /**
+   * Models already discovered, by credential id. The credentials table shows them as chips.
+   */
+  readonly modelsByCredential = signal<Record<string, DiscoveredModel[]>>({});
 
   /**
    * Models discovered for the currently selected credential.
@@ -147,21 +155,22 @@ export class LlmProvidersService {
       return throwError(() => new Error('La API key es obligatoria.'));
     }
 
+    // Built in the snake_case of the wire: the case converter is skipped so the keys of
+    // `configuration` and `secrets` travel exactly as given.
     const payload = {
-      providerKey: request.providerKey.trim(),
-      displayName: request.displayName.trim(),
+      provider_key: request.providerKey.trim(),
+      display_name: request.displayName.trim(),
       configuration: request.configuration ?? {},
       secrets: request.secrets ?? { apiKey: request.apiKey.trim() },
     };
 
     return this.http
-      .post<RawCredentialDto, typeof payload>(
-        LLM_CREDENTIALS_ENDPOINT,
-        payload,
-        LLM_MUTATION_OPTIONS,
-      )
+      .post<unknown, typeof payload>(LLM_CREDENTIALS_ENDPOINT, payload, KEEP_MAP_KEYS_OPTIONS)
       .pipe(
-        map(dto => toProviderCredentialSummary(dto)),
+        // The converter was skipped, so the snake_case answer is read here.
+        map(dto =>
+          toProviderCredentialSummary(transformKeys(dto, snakeToCamel) as RawCredentialDto),
+        ),
         tap(created => {
           this.credentials.update(current => [...current, created]);
         }),
@@ -175,10 +184,7 @@ export class LlmProvidersService {
    */
   disableCredential(credentialId: string): Observable<void> {
     return this.http
-      .delete<void>(
-        `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}`,
-        LLM_MUTATION_OPTIONS,
-      )
+      .delete<void>(`${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}`)
       .pipe(
         tap(() => {
           this.credentials.update(list =>
@@ -212,13 +218,13 @@ export class LlmProvidersService {
       .post<RawDiscoveredModelDto[]>(
         `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/discover-models`,
         {},
-        LLM_MUTATION_OPTIONS,
       )
       .pipe(
         map(items => (items ?? []).map(toDiscoveredModel)),
         tap(models => {
           this.selectedCredentialId.set(credentialId);
           this.discoveredModels.set(models);
+          this.modelsByCredential.update(current => ({ ...current, [credentialId]: models }));
         }),
       );
   }
@@ -247,7 +253,6 @@ export class LlmProvidersService {
       .post<RawTestModelResponseDto, TestModelRequest>(
         `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/test-model`,
         payload,
-        LLM_MUTATION_OPTIONS,
       )
       .pipe(map(toTestModelResponse));
   }

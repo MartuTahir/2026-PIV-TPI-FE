@@ -1,43 +1,19 @@
 <ul class="summary" aria-label="Resumen del curso">
   <li>
-    <generic-card padding="md">
-      <p class="label">Alumnos</p>
-      <p class="value">{{ total() }}</p>
-    </generic-card>
+    <generic-stat label="Alumnos" [value]="total()" />
   </li>
   @for (card of levels(); track card.level) {
     <li>
-      <generic-card [tone]="card.tone" padding="md">
-        <p class="label">
-          <span aria-hidden="true">{{ card.semaphore }}</span>
-          {{ card.words }}
-        </p>
-        <p class="value">{{ card.count }}</p>
-      </generic-card>
+      <generic-stat [label]="card.words" [value]="card.count" [tone]="card.tone" />
     </li>
   }
   <li>
-    <generic-card tone="cyan" padding="md">
-      <p class="label">Tasa de aprobación</p>
-      <p class="value">{{ approvalText() }}</p>
-    </generic-card>
+    <generic-stat label="Tasa de aprobación" [value]="approvalText()" tone="primary" />
   </li>
   <li>
-    <generic-card tone="red" padding="md">
-      <p class="label">
-        <span aria-hidden="true">▼</span>
-        Empeoraron
-      </p>
-      <p class="value">{{ worsened() }}</p>
-    </generic-card>
+    <generic-stat label="Empeoraron" [value]="worsened()" tone="danger" />
   </li>
   <li>
-    <generic-card tone="green" padding="md">
-      <p class="label">
-        <span aria-hidden="true">▲</span>
-        Mejoraron
-      </p>
-      <p class="value">{{ improved() }}</p>
-    </generic-card>
+    <generic-stat label="Mejoraron" [value]="improved()" tone="success" />
   </li>
 </ul>

@@ -1,0 +1,1773 @@
+{
+  "generatedAt": "2026-10-04T15:24:44.858Z",
+  "inventorySha256": "78011356498af87a2fb85f888bc86239a5792f994efc7ee0b5eabee2c924dc83",
+  "configurationSha256": "601431fb802cca15dc315259edc300c331478158d42be9bb2a83a8a38b69efb8",
+  "toolConfiguration": {
+    "executable": "npx",
+    "package": "@gltf-transform/cli",
+    "version": "4.5.1",
+    "loader": {
+      "package": "three",
+      "version": "0.186.0"
+    },
+    "command": "quantize-conservative",
+    "config": "scripts/3d/gltf-transform.config.mjs",
+    "moduleIntegration": "ESM @gltf-transform/functions entry colocated with the pinned CLI",
+    "arguments": [
+      "--pattern",
+      "{POSITION,NORMAL,TEXCOORD_*,COLOR_*}",
+      "--quantize-position",
+      "14",
+      "--quantize-normal",
+      "10",
+      "--quantize-texcoord",
+      "12",
+      "--quantize-color",
+      "8",
+      "--quantization-volume",
+      "mesh"
+    ],
+    "cleanup": "dispose only original accessors replaced and orphaned by quantization",
+    "explicitlyExcluded": [
+      "WEIGHTS_*",
+      "simplify",
+      "texture compression or conversion",
+      "animation resampling",
+      "join",
+      "flatten",
+      "prune",
+      "weld",
+      "Draco",
+      "Meshopt",
+      "KTX2"
+    ],
+    "reportFormatter": "prettier@3.9.8"
+  },
+  "summary": {
+    "discovered": 115,
+    "quantized": 37,
+    "skipped": 13,
+    "manualReview": 65,
+    "processedOriginalBytes": 6677108,
+    "processedOutputBytes": 4592020,
+    "reductionBytes": 2085088,
+    "reductionPercent": 31.22741162790837,
+    "originalsUnchanged": true
+  },
+  "models": [
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb",
+      "action": "manual-review",
+      "originalSha256": "be997ea6627575f2faed1fef6de8c9efb5f05db670ecdf37554039efd437e23f",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_General.glb",
+      "action": "manual-review",
+      "originalSha256": "5f725c0f745f36078c7238968cd5c04843cbc6260689eb6e7f5e2bbd7ffdd7ad",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb",
+      "action": "manual-review",
+      "originalSha256": "11422afd50abf7e8c92ea107e2e0bc94abd38023d6d15f55ad580347efbfa29e",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Barbarian.glb",
+      "action": "manual-review",
+      "originalSha256": "d37824a1d6e8e8af57ef9ae4a87e9271c3986210fbc432fb44670749a577ccac",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Knight.glb",
+      "action": "manual-review",
+      "originalSha256": "e484370733824a0740683e7f6040aae0d20e5efd4107dde1175d6a2ad7e2f199",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mage.glb",
+      "action": "manual-review",
+      "originalSha256": "1f7d891bde50b879c70965f155b7b765b166dc3f8518e5abb86c0002f191a26e",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Mannequin.glb",
+      "action": "manual-review",
+      "originalSha256": "368a4c0733280bc810c004b81f31408f43c00e307cf914061e80f192ba25685b",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Ranger.glb",
+      "action": "manual-review",
+      "originalSha256": "3a0b0166b9d61d58dcaaa739c3cc0538be46e00d2928dd5cb513d9a41770d2e9",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue_Hooded.glb",
+      "action": "manual-review",
+      "originalSha256": "e8f3233c6db190506fbef3ad855683e6cb8bd7350de637d923e14a08aef088dc",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Rogue.glb",
+      "action": "manual-review",
+      "originalSha256": "cae5d9b2f08d53f7b4ab2617d9f42f021c546eb10920455fdcd82a110867fae4",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Mage.glb",
+      "action": "manual-review",
+      "originalSha256": "e05b0f5cfa395271c9f75fd07c0a0613c56f401ece4ab644e080001a79971075",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Minion.glb",
+      "action": "manual-review",
+      "originalSha256": "6ffc003f895bed0b074791e0e490846210a2e2f8fc7da300aba53cc185f95968",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Rogue.glb",
+      "action": "manual-review",
+      "originalSha256": "4003f2b77891bb56f7e0de7d555abcb497aebbcaee35b614211f16275f9ccae3",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb",
+      "action": "manual-review",
+      "originalSha256": "178b6fda810b814c250d8a2010c24dfd9b458b9006dd323353e620b7ff118bbe",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-a.glb",
+      "action": "manual-review",
+      "originalSha256": "49f32e20b9dcd24b1c8f6d6488807b8c8cb684cbb595bfb0bb36ad903e470faa",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-b.glb",
+      "action": "manual-review",
+      "originalSha256": "a964a10c51bb334be677657fd8fa483531974dd15b4243575990192818e2300e",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-c.glb",
+      "action": "manual-review",
+      "originalSha256": "86a69f30f1a09461283e158514945ae5cc9d56357b0ddc83a9a3f0eecd113591",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-d.glb",
+      "action": "manual-review",
+      "originalSha256": "a41cd28265b2b224e700373c3a8356562619699998b7fa4d70ed41de629a6731",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-e.glb",
+      "action": "manual-review",
+      "originalSha256": "9ec43994c8c332b1ae5b058d8b9646255831fd91047c1a35b1fc1ecae4c082fc",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-f.glb",
+      "action": "manual-review",
+      "originalSha256": "6f778f50d7f03c86f9a018e428cf8ffdd9e918df09954c0651d1c9559584a22b",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-g.glb",
+      "action": "manual-review",
+      "originalSha256": "f497a7bc3a8e6b6273ba99f090042d1cfb3141da57d3c51998c57a479a0ece11",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-h.glb",
+      "action": "manual-review",
+      "originalSha256": "b8b8eb7a50f85fa20b4862723e133157f553d69a0daad39b850ddbd2099ebb84",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-i.glb",
+      "action": "manual-review",
+      "originalSha256": "798bb0f1eb644b64a19584e6765da23750f04a86c3703704ce56bc63e5512b39",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-j.glb",
+      "action": "manual-review",
+      "originalSha256": "fbdce9cb6bb6cf60a861bab36a896403aff604afbf2cb2b86676ae6f49fa2de3",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-k.glb",
+      "action": "manual-review",
+      "originalSha256": "c1b819a526bbcf9663bc40c98e22337cded7fff7c50c14679132d5d98d75f583",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-l.glb",
+      "action": "manual-review",
+      "originalSha256": "5f03bf2e65a3a795afc18f7e56a5da891908d59d937e660be8478b66905d2cee",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-m.glb",
+      "action": "manual-review",
+      "originalSha256": "36d31f4e45498f6229805b6a7a1577ef00230daeea4c6a4469481e9d5a0fdb7c",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-n.glb",
+      "action": "manual-review",
+      "originalSha256": "f2a29ececcca4a27bbef187caba0e7bb0e35de7a0de9742a8b8440ce6874c48c",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-o.glb",
+      "action": "manual-review",
+      "originalSha256": "aa256fa55613bb4c5fbdf379123454e4f98cde4d07a68bc826bb143d287ae0c1",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-p.glb",
+      "action": "manual-review",
+      "originalSha256": "561b2eff15bd2bfe2799a8a049cafc70a1c7bfb6e35f3b2a4d95c8f4f376458c",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-q.glb",
+      "action": "manual-review",
+      "originalSha256": "9b56037cab0de804e308766cc5e69b95b3576ffb444084c9016a0748cbcaca04",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-r.glb",
+      "action": "manual-review",
+      "originalSha256": "9b76ee3b9061b680ca14fd8cc838d1d5ca91b959e02833254f15d9236b8b20b7",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-s.glb",
+      "action": "manual-review",
+      "originalSha256": "56dfd278f10bea2546cb0946f48659dde5876bc9ce100ea1fbe37c0cc94bf9e6",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-t.glb",
+      "action": "manual-review",
+      "originalSha256": "3b729b473fc995a632ebc4d96cc8f18ef9d43bdc1a6c26010a02ec0b298c34e7",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/building-type-u.glb",
+      "action": "manual-review",
+      "originalSha256": "fb259246fc73bdce626eed8b7167d5e97bd63651890551661ec4507311eba279",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/driveway-long.glb",
+      "action": "manual-review",
+      "originalSha256": "d6fc46e8a5363c87b616eaa65c5dbcffa9026b8af47f979dc6c38cfa91f53459",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/driveway-short.glb",
+      "action": "manual-review",
+      "originalSha256": "7c7e81602cd6b1024fc98f3f32803db2e21222a3e30cfc838fb7f2282f593823",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x2.glb",
+      "action": "manual-review",
+      "originalSha256": "54dd8d87f4ee0fd4d945b694a10a74eb7b20b1bd7468e09fd21fc32fb2b78397",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x3.glb",
+      "action": "manual-review",
+      "originalSha256": "b4f1b79a844381c29199df417dc4fe17c2eaa1b8aa719aaaa24a7f61687a3ca9",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-1x4.glb",
+      "action": "manual-review",
+      "originalSha256": "f63d17e1bb8f83416cffefdc0a90615ddd5b2cb69d8ea721cebdd663f9b2c4fc",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-2x2.glb",
+      "action": "manual-review",
+      "originalSha256": "91862d7ee50b70763b45498fc61401cd3a7f150d337b0815d50b9ce2e2dc3612",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-2x3.glb",
+      "action": "manual-review",
+      "originalSha256": "1a8270c40f650c9a2e58785945aad457fd58d42cc979b862b347e05a5f0a2f6f",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-3x2.glb",
+      "action": "manual-review",
+      "originalSha256": "a14090e53a25bc55bede6197edd39983519d995aa831ff2f640d4d636d090a2b",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-3x3.glb",
+      "action": "manual-review",
+      "originalSha256": "8b4f5c808ea8fdea656bb79171cf489bf469a295cdb737c449ed8d387b5242e4",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence-low.glb",
+      "action": "manual-review",
+      "originalSha256": "fe0272d73820bb4c8db3bed408a28cbd5c042da1373142bd13122a1ac9d1a168",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/fence.glb",
+      "action": "manual-review",
+      "originalSha256": "073bd2000ac51879516d49f835d5156dac4d5038085380b1232858fc3f562d02",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-long.glb",
+      "action": "manual-review",
+      "originalSha256": "af6869e19f9922e84df23a48795618f03565587dc2c397bd84cf1f066cfa39d5",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-short.glb",
+      "action": "manual-review",
+      "originalSha256": "0f657ebadf8c56adcd54335b8da2e54120f539918ea50509812731790ef99c2b",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-long.glb",
+      "action": "manual-review",
+      "originalSha256": "cbd73ca5746f2290f44a2e1fc6f0759076c2c5fcdb3cb3f1e3acd74d5751d114",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-messy.glb",
+      "action": "manual-review",
+      "originalSha256": "5493589dfac443ecbc0ad5563d9bb98edcefdaa972a0dc65fa65575609fbcd92",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/path-stones-short.glb",
+      "action": "manual-review",
+      "originalSha256": "63148e02c35d4ad249ee1dcbb0c5ee921cd719f501b25eb8b66bc0e1b20ce28c",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/planter.glb",
+      "action": "manual-review",
+      "originalSha256": "a876e87d908f0397dcaf94b7705835447825c4c5b39195319535415386542c17",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/tree-large.glb",
+      "action": "manual-review",
+      "originalSha256": "16d1f95c149bc727a953a473cf20bf21de9bf1a88747c4f9d2eeb4ac7d43e291",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/City/Models/GLB format/tree-small.glb",
+      "action": "manual-review",
+      "originalSha256": "5f63359e5f392609d7617cc98070855ca1ffd4f4b4bc3978a5ff56ece88a58d6",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Decoration/Bench-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "43a937c10028a5163d776f95f94d38bbdf1aadc786d4e7ef91cb5e6865840c38",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "7e369bdc1ce9bf53c972fd5a6d305e3de965a505f1cc6b179b0eaed52a9e22d4",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_poly.quantized.glb",
+      "outputBytes": 79184,
+      "outputSha256": "5e9430bade604f2dcdfdd8b2f7bd3c77fad6ff75125598ff075c4126dbeead69",
+      "reductionBytes": 36452,
+      "reductionPercent": 31.523055103946866,
+      "status": "reused",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00158164471684
+        },
+        "delta": {
+          "center": [0, 0.00005315167, 0],
+          "size": [0, 0.0000135222999997, 0.000396740619999],
+          "effectiveScaleDelta": 0.000246220799999,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "163a36b6c79e1a61",
+        "loaded": true,
+        "nodes": 35,
+        "meshes": 24,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Desert/desert_voxel_low_polyfd.glb",
+      "action": "skip-low-yield",
+      "originalSha256": "3f612c24bb99d4072e8d9baafb84c6a278edbdff29a481973901885b77172c2b",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.glb",
+      "action": "quantize",
+      "originalSha256": "0aa8a36842a50b39d2e1f28dbea70db305d29247a32f84c3e6bbd8f5869f389b",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Desert/Pyramid-dec.quantized.glb",
+      "outputBytes": 10996,
+      "outputSha256": "65e47e4d3111d3bfbb41f22cb05235243151a4fce4cdfcc46f71755cdd81c0ca",
+      "reductionBytes": 4960,
+      "reductionPercent": 31.085485083980945,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00257213804915
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.000157683499999, 0, 0.000157683499999],
+          "effectiveScaleDelta": 0.0001814564,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "fc406bdf88067224",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.glb",
+      "action": "quantize",
+      "originalSha256": "148a8c9f9c970d590e08956dce7cf56caf83b8ae7d499efc1c103c0d68946292",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Forest/mayantemple-dec.quantized.glb",
+      "outputBytes": 11736,
+      "outputSha256": "33e72f835420c610291a72c5e83602a380906ee9716275e1fa53e7f2b70d0b3c",
+      "reductionBytes": 4248,
+      "reductionPercent": 26.576576576576578,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0001
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.000019818823, 0.000037289732, 0],
+          "effectiveScaleDelta": 3.5079899996e-7,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "0119f8f304d81e10",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "248ced181ea1db8cae6c3c9aef3f07f3173eaf9323ea7c44d01c0a3fa1ae19d7",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Forest/wooden_garden_house_low_poly.quantized.glb",
+      "outputBytes": 813236,
+      "outputSha256": "078e8efe0ae44d0d056259cf68ff20ffabeaa7439521c3cd61d782a244678d04",
+      "reductionBytes": 500992,
+      "reductionPercent": 38.12063051464434,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0020922225183
+        },
+        "delta": {
+          "center": [0, 0.0000153374799998, 0],
+          "size": [0, 0.0000306749600014, 0],
+          "effectiveScaleDelta": 0.0000145073999995,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "730c1f9bd30c80df",
+        "loaded": true,
+        "nodes": 63,
+        "meshes": 49,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.glb",
+      "action": "quantize",
+      "originalSha256": "d4e87ef5cfc2c03c0e8fbbba1a3113cbb10dd6cbc99cbc60a1dc526d3f600aa3",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Nether/portal_nether_no_background.quantized.glb",
+      "outputBytes": 95900,
+      "outputSha256": "19a361be5494803f81a74ad10dcd2a6599a077bf88d347143c87e84ac72c0c6f",
+      "reductionBytes": 44288,
+      "reductionPercent": 31.591862356264443,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00134583273162
+        },
+        "delta": {
+          "center": [0, 0.00006668265, 0],
+          "size": [0, 0.00013336529, 0.00042725913],
+          "effectiveScaleDelta": 0.0001513831,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "547fa66552feea9a",
+        "loaded": true,
+        "nodes": 16,
+        "meshes": 12,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "2e6b1eeeae2b988af4b3a9a29453227d9af851fbe46e92cb6e1c81ebb0084c38",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Podium/golden_trophy_minecraft_low_poly.quantized.glb",
+      "outputBytes": 112120,
+      "outputSha256": "8f4e0ab740a37490015694a5e6b59ef1e83b4f3ceab11fc7051c5ee46c307bdb",
+      "reductionBytes": 64644,
+      "reductionPercent": 36.57079495824942,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000765716178986
+        },
+        "delta": {
+          "center": [0, 0.0000340811900004, 0],
+          "size": [0.00015259255, 0.00005942645, 0.00003135604],
+          "effectiveScaleDelta": 0.0000353448099997,
+          "maxExtentDelta": 0.00005942645
+        }
+      },
+      "loader": {
+        "token": "7026ec8d77aa7699",
+        "loaded": true,
+        "nodes": 19,
+        "meshes": 13,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "440b201b7dffc1fcf92149de67019f9c649e5a715499ada7e7f80916d8b2be34",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Podium/podium_banners_minecraft_low_poly.quantized.glb",
+      "outputBytes": 107836,
+      "outputSha256": "f8711f08f67e7595ffa3a9006d4e64e8db8ece586d79658631e0ba2a2579b198",
+      "reductionBytes": 53384,
+      "reductionPercent": 33.11251705743704,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00138469791012
+        },
+        "delta": {
+          "center": [0, 0.0000419763899999, 0.000118379007],
+          "size": [0, 0.000152312559999, 0.000447129069999],
+          "effectiveScaleDelta": 0.000229661800001,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "198ba34ef7a83fcb",
+        "loaded": true,
+        "nodes": 37,
+        "meshes": 27,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "25503a0181c9ecb782772f0c97ebdd3ea90712826db992612dbceca397f13389",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Sandstone/portal_sandstone_floral_low_poly.quantized.glb",
+      "outputBytes": 555984,
+      "outputSha256": "1c567832895290de2f87906fedc5894e29ddd26b0ce6da381c3e7d7d218882d1",
+      "reductionBytes": 329536,
+      "reductionPercent": 37.21384045532569,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00143181579868
+        },
+        "delta": {
+          "center": [0, 0.0000621376599996, 0],
+          "size": [0, 0.0001000059, 0.00016663277],
+          "effectiveScaleDelta": 0.0001165724,
+          "maxExtentDelta": 0.0001000059
+        }
+      },
+      "loader": {
+        "token": "5db7fa200d18fc18",
+        "loaded": true,
+        "nodes": 53,
+        "meshes": 39,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "bd2af618b71784cf1c20a4bce2f1b0adfb979c602a5f859f540b8bd9f3c834a7",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Shop/market_stall_minecraft_low_poly.quantized.glb",
+      "outputBytes": 272956,
+      "outputSha256": "99fc79f200abd0ff31750783a0e3904fc04d7f2aa9b0096fcae0c66eb0f4428b",
+      "reductionBytes": 142696,
+      "reductionPercent": 34.33064197934811,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00102322789983
+        },
+        "delta": {
+          "center": [0, 0.0000346824799999, 0.00009833322],
+          "size": [0, 0.000102013189999, 0.00013453135],
+          "effectiveScaleDelta": 0.0000932792999997,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "6a3d0d6f95f5d8b3",
+        "loaded": true,
+        "nodes": 91,
+        "meshes": 66,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Snow/Igloo-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "d0def321e53bfd4e237855a19b1fcbd600f02d5fd67f707d1f85b049e8dfeca7",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.glb",
+      "action": "quantize",
+      "originalSha256": "6dcdc4614171e26d2947971a059edf8c90e42233304c8c5d3c208c1c425d5059",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Snow/snow_igloo_minecraft_low_poly.quantized.glb",
+      "outputBytes": 89492,
+      "outputSha256": "d15cd7b4c90a524efc86c7ba835ed11494b706165389eac9e4561f4ef5016d49",
+      "reductionBytes": 43576,
+      "reductionPercent": 32.74716686205549,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00170220628873
+        },
+        "delta": {
+          "center": [0, 0.00013882316, 0],
+          "size": [0.000518814699999, 0.00027764631, 0],
+          "effectiveScaleDelta": 0.000254113099999,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "2a6dcbf4737943cb",
+        "loaded": true,
+        "nodes": 36,
+        "meshes": 27,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/House/Space/Lander-dec.glb",
+      "action": "quantize",
+      "originalSha256": "45ffdad9cfb511290b8d7bdc349606f92725bf52da9e0c1f2b056e96e9f9e0ad",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/House/Space/Lander-dec.quantized.glb",
+      "outputBytes": 74220,
+      "outputSha256": "2ab6eaca1865bb62af724b836dc49322777131a4db415cdea1afb02b87584135",
+      "reductionBytes": 24168,
+      "reductionPercent": 24.56397121600195,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000225885528178
+        },
+        "delta": {
+          "center": [0, 1.29710000518e-8, 2.28423999993e-8],
+          "size": [0.0000127081700001, 0.00003132073, 2.1900001812e-9],
+          "effectiveScaleDelta": 0.00000746874999979,
+          "maxExtentDelta": 2.1900001812e-9
+        }
+      },
+      "loader": {
+        "token": "f51cb9c1069b151c",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Pets/dog-pet.glb",
+      "action": "quantize",
+      "originalSha256": "f92cfe7bee8efe80c6cdea460a781c5753e60490c24b0324c72ca82fac876ad9",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Pets/dog-pet.quantized.glb",
+      "outputBytes": 9264,
+      "outputSha256": "ed23d8bf99e3213269bae2369e45a7a0e82561a785582a98f74e8e24d51a1ecd",
+      "reductionBytes": 2648,
+      "reductionPercent": 22.229684351914038,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0838951180157
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.002543178, 0.050627324, 0],
+          "effectiveScaleDelta": 0.030005954,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "f4ae22f33a0281b9",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Pets/Dragonfly-pet.glb",
+      "action": "quantize",
+      "originalSha256": "b2ed0a68fdb80e6f40e1171b3681756fb8465a130c4ef31cef0ddc7322fc6942",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Pets/Dragonfly-pet.quantized.glb",
+      "outputBytes": 21884,
+      "outputSha256": "262e83d3f047d37c7acd389b5658f921e0b40e34c4e1bb1510d93f7e02e580b1",
+      "reductionBytes": 10428,
+      "reductionPercent": 32.272839811834615,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00169903236174
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0.00048074525, 0.000726857269999],
+          "effectiveScaleDelta": 0.000523080800001,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "7640f6e956534d64",
+        "loaded": true,
+        "nodes": 4,
+        "meshes": 2,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Pets/Frog-pet.glb",
+      "action": "quantize",
+      "originalSha256": "e44b56e8d23fde06d2dd6d1d700b55731ba338115bb3cba3360e6c0518e1a440",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Pets/Frog-pet.quantized.glb",
+      "outputBytes": 20412,
+      "outputSha256": "a98e2b20fc2eb52fddbe4430df8bf0919d7ef56c6d8b21eac2ca3d3d662cd402",
+      "reductionBytes": 7668,
+      "reductionPercent": 27.307692307692307,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00266912689958
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.0003529303, 0.0003882498, 0],
+          "effectiveScaleDelta": 0.000372242500003,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "425da8f9cee95f77",
+        "loaded": true,
+        "nodes": 6,
+        "meshes": 4,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Pets/Salamander-pet.glb",
+      "action": "quantize",
+      "originalSha256": "e97696c9898392f908cfea1627028fea2769a25c56bf1fa9061fe74c56bbcdf0",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Pets/Salamander-pet.quantized.glb",
+      "outputBytes": 27784,
+      "outputSha256": "b2520c2a710e8471fe9de397ab330cc960d71da4f03687ccfbab47d941676af3",
+      "reductionBytes": 13924,
+      "reductionPercent": 33.38448259326748,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0136757941802
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.006061109, 0.0080251828, 0],
+          "effectiveScaleDelta": 0.003951696,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "0d557606b2eca205",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.glb",
+      "action": "quantize",
+      "originalSha256": "5d7fa9e29b5da9b54a0b348806541fa83d1707040d151ec35504b838ddcb26cd",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Decoration/asteroid-dec.quantized.glb",
+      "outputBytes": 15572,
+      "outputSha256": "522acfc48aaf29974c4d7e646eb8fd035df72aaec53615cb947b63e7fbb836fb",
+      "reductionBytes": 7604,
+      "reductionPercent": 32.80980324473594,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000275987035353
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0.0000994803800001, 8.06430000111e-7],
+          "effectiveScaleDelta": 0.0000548486700001,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "cde22f45b3e33a63",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/asteroids-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "f3efc0c737625225639f9a0ab13d27e656b48010344a8f641486b620c3befe03",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/Blackhole-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "53f351bd7ccfe5b8a3d859a36713f1c90a9ce3a8dfa473e0360e6ccc1d45b2d2",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/Comet-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "b11f7ac330ecb0cd254b621e9701ce523497c73f37170f02d906f8349ad8edca",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "0be87943c2cf54e3b928e5650ebb8f2fd5cdd1dca12fec442f0ee4cc3033d0c4",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.glb",
+      "action": "quantize",
+      "originalSha256": "71cef237df3ba95544a98e5a73b0bdd7d92fa61ab5c8e25ba90f439cd915881f",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Decoration/spaceship-dec.quantized.glb",
+      "outputBytes": 16428,
+      "outputSha256": "fd6da674e4bf1135a8a88be1091cdf97ac54b5b00e505e6c91c535d27d190553",
+      "reductionBytes": 7228,
+      "reductionPercent": 30.55461616503213,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0596073967374
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0.000714264999999, 0.026425146],
+          "effectiveScaleDelta": 0.014502259,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "5d5a2c6e7854d905",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Decoration/UFO-dec.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "2f1ccd5fff1761815c5e7cc307c503c4f7445f49854b7477fa520b3482dfc0ec",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/earth-dec.glb",
+      "action": "quantize",
+      "originalSha256": "169d562a07fd2f9033640563f778af2edf22bcd66cd41f245a7b79d6b3c2f53f",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/earth-dec.quantized.glb",
+      "outputBytes": 41720,
+      "outputSha256": "b5af8e087cc011a32a049d55de701be4e33c7fe303110872946296a5ec253bd4",
+      "reductionBytes": 15792,
+      "reductionPercent": 27.45861733203505,
+      "status": "reused",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0700837983208
+        },
+        "delta": {
+          "center": [0, 0, 0.00196478299995],
+          "size": [0.00683406799999, 0, 0.000808890999963],
+          "effectiveScaleDelta": 0.00315945,
+          "maxExtentDelta": 0.000808890999963
+        }
+      },
+      "loader": {
+        "token": "a1c97c2d01e26d54",
+        "loaded": true,
+        "nodes": 8,
+        "meshes": 5,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.glb",
+      "action": "quantize",
+      "originalSha256": "c4582f5e3d4a34c7c4b16eaf738f393ef5f22914b47a8b68189c580d29d5df44",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/Jupiter-dec.quantized.glb",
+      "outputBytes": 10988,
+      "outputSha256": "9be516bc8fa81bf2f58b50aa8f401e55de701e9d8cb12fc66b10a20755dd20b4",
+      "reductionBytes": 3860,
+      "reductionPercent": 25.99676724137931,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0360347004633
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.00552218199999, 0.003442019, 0],
+          "effectiveScaleDelta": 0.00513936299996,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "03ce0c4ad75ad68e",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.glb",
+      "action": "quantize",
+      "originalSha256": "4ae005787b4bc4bf1878ee1d4c17e6e8ba614a28e94fe37bc5519ad66401d512",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/Jupiter2-dec.quantized.glb",
+      "outputBytes": 45432,
+      "outputSha256": "138a3975fa0f3c37cbec44d58672bfe5055b935ba99c956f6e5697680f8af45e",
+      "reductionBytes": 23696,
+      "reductionPercent": 34.27843999537091,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.00294147152539
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0.0009975631, 0.000671080900002],
+          "effectiveScaleDelta": 0.000962750699998,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "7495fbf8920faedf",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.glb",
+      "action": "quantize",
+      "originalSha256": "db0f8c45c856170f6b6e5592337c3f3125ed5164269829fdf5d60206147d4201",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/lavaPlanet-dec.quantized.glb",
+      "outputBytes": 61072,
+      "outputSha256": "538b5fc697a42d1e9c38875d257f2d99be0fb750d5102933a17256eda16d7ac1",
+      "reductionBytes": 25240,
+      "reductionPercent": 29.24274724256187,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000982165028218
+        },
+        "delta": {
+          "center": [0, 5.86385939805e-9, 1.88052862171e-9],
+          "size": [0.0000233054400001, 0.000202134529999, 6.90000057091e-10],
+          "effectiveScaleDelta": 0.000103442529999,
+          "maxExtentDelta": 6.90000057091e-10
+        }
+      },
+      "loader": {
+        "token": "a47975f80f257d79",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.glb",
+      "action": "quantize",
+      "originalSha256": "cb962e31e1643eac69e8ff643f92c8d69309778421f3b6afbc6622f9ebbae3b5",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/Moon-dec.quantized.glb",
+      "outputBytes": 94964,
+      "outputSha256": "aa0bf2517b5c0366c57950357ecd343ea5040cf9ff06653edaf50ff67ba3729c",
+      "reductionBytes": 36236,
+      "reductionPercent": 27.61890243902439,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0129426318921
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.00444817110001, 0.00251409670001, 0],
+          "effectiveScaleDelta": 0.00398820799998,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "a0b35a25efcfb934",
+        "loaded": true,
+        "nodes": 2,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.glb",
+      "action": "quantize",
+      "originalSha256": "4d3d5d2a1cb0684fc9c8b297dc62ba777808b4b5d5c179b91e33950caa747e47",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/Neptune-dec.quantized.glb",
+      "outputBytes": 100872,
+      "outputSha256": "7ac397acda84cca60f2f0e92a57c28d650065422f86b9e154ab522850cccea5a",
+      "reductionBytes": 44128,
+      "reductionPercent": 30.433103448275862,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 55.1347942478
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [4.65501400002, 0, 7.83888699999],
+          "effectiveScaleDelta": 1.82602899999,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "51f2c128b55d40d1",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.glb",
+      "action": "quantize",
+      "originalSha256": "38c6c8cc0856c9fa088bee93a92d750ac4b7fdcf20596ef9498a46c004277611",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/purple-Planet.quantized.glb",
+      "outputBytes": 32976,
+      "outputSha256": "20a52894c561178c9c8f08aabd4c9c8a9cd41e3d5020156927836ec8bbfa51df",
+      "reductionBytes": 12248,
+      "reductionPercent": 27.08296479745268,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000632415104212
+        },
+        "delta": {
+          "center": [0, 6.60926999978e-10, 4.80710000018e-9],
+          "size": [0.00018668893, 1.15000000633e-8, 0.00012069947],
+          "effectiveScaleDelta": 0.00017330346,
+          "maxExtentDelta": 1.15000000633e-8
+        }
+      },
+      "loader": {
+        "token": "27019c00ddb2efec",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.glb",
+      "action": "quantize",
+      "originalSha256": "83b6fd9000a8b210bb6f9e62b3e8a401958e01d2d4f153d79f5080754c76db6c",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/saturnPlanet-dec.quantized.glb",
+      "outputBytes": 63556,
+      "outputSha256": "a4d8d92a5425e278d73fd0f93c67b6214ba2d58b65fe90867faf465c23422d3e",
+      "reductionBytes": 25140,
+      "reductionPercent": 28.344006494092177,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000936617742751
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0.0000849196099999, 8.58810000004e-7],
+          "effectiveScaleDelta": 0.0000419447699986,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "57e14146cdc2c50a",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.glb",
+      "action": "quantize",
+      "originalSha256": "5d84df8df04bc7ceaad572958a95882f2e108bcf9e8184727c4e032ce3ccf7af",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/waterPlanet-dec.quantized.glb",
+      "outputBytes": 203548,
+      "outputSha256": "138258e6b28d248cae92905456e5e751c120fa7e105abc2ae89ea82d47c79fdf",
+      "reductionBytes": 79268,
+      "reductionPercent": 28.028117221090742,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000663087094547
+        },
+        "delta": {
+          "center": [0, 7.60975000028e-9, 2.91280000033e-9],
+          "size": [0.0000344691800001, 0.00014237896, 6.16999962233e-9],
+          "effectiveScaleDelta": 0.00010195151,
+          "maxExtentDelta": 6.16999962233e-9
+        }
+      },
+      "loader": {
+        "token": "dbeb7c12c5c19ec9",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.glb",
+      "action": "quantize",
+      "originalSha256": "cd82db8ade5349da5184d25530e5698bb44764ab8a712dfe5d679056ff4645c3",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Space/Nodes/whitePlanet-dec.quantized.glb",
+      "outputBytes": 47204,
+      "outputSha256": "04a247e56887395b928874dfe41eeedee14cd3c6573a5dc6ec2ba58220dee5da",
+      "reductionBytes": 17928,
+      "reductionPercent": 27.525640238285327,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000656913641427
+        },
+        "delta": {
+          "center": [0, 9.16031361875e-10, 8.58010000201e-9],
+          "size": [0, 0.0000530443, 0.0000350202299999],
+          "effectiveScaleDelta": 0.00000994495999951,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "c3c932a2b455e456",
+        "loaded": true,
+        "nodes": 3,
+        "meshes": 1,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Structures/Billboard-dec.glb",
+      "action": "quantize",
+      "originalSha256": "1bc96fa773685a4a98245a34d5db32fd91abc7f1f775b983c35cc6ab9204b55f",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Structures/Billboard-dec.quantized.glb",
+      "outputBytes": 77152,
+      "outputSha256": "8a87bfa074f25f61d691717146703a8bca329b7f5dd357ed109bf6fecc1f99a3",
+      "reductionBytes": 31804,
+      "reductionPercent": 29.189764675648888,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.101246584995
+        },
+        "delta": {
+          "center": [0.0090039402, 0.004981757, 0],
+          "size": [0.00613045699998, 0.009963513, 0],
+          "effectiveScaleDelta": 0.00392809000004,
+          "maxExtentDelta": 0.009963513
+        }
+      },
+      "loader": {
+        "token": "d35faa4696a77a0e",
+        "loaded": true,
+        "nodes": 4,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Structures/Gazebo-dec.glb",
+      "action": "quantize",
+      "originalSha256": "ec646df4341d7e1180a33b5fd00473152d13616901e60c4224c50f4311575e6c",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Structures/Gazebo-dec.quantized.glb",
+      "outputBytes": 84348,
+      "outputSha256": "dca1b54b213cf2aeca62a4f3ec320a1a17b77f289f165e0c53bf35fbb5d789d2",
+      "reductionBytes": 30056,
+      "reductionPercent": 26.27180867801825,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0010566162859
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.00039534919, 0, 0.000394633929999],
+          "effectiveScaleDelta": 0.000434054000001,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "afb2d728f774f831",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 2,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Structures/Temple-dec.glb",
+      "action": "quantize",
+      "originalSha256": "c85dfe2dd2467725f65e7e791c944fdf93ec8eaab1b6e67f97fd73f516e3bfb1",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Structures/Temple-dec.quantized.glb",
+      "outputBytes": 333416,
+      "outputSha256": "3fe4512194e362a9d46af7b0e575ed4a65317db0932468f59a5e5e69bc17ebb9",
+      "reductionBytes": 85700,
+      "reductionPercent": 20.447799654510924,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000368844519986
+        },
+        "delta": {
+          "center": [0, 0.00000866408700001, 0],
+          "size": [0, 0.0000431483600001, 1.19210000094e-7],
+          "effectiveScaleDelta": 0.0000216097999997,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "24cad334496ff192",
+        "loaded": true,
+        "nodes": 55,
+        "meshes": 53,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Structures/Trapdoor-dec.glb",
+      "action": "quantize",
+      "originalSha256": "16a875363a31f82c4b57c2c777ace3e55f3c938f1dac3eacafd278b4737988d8",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Structures/Trapdoor-dec.quantized.glb",
+      "outputBytes": 23000,
+      "outputSha256": "e1de6b787ab85a37641201920d9402c1a66d772c8ca6a47271c0681954c8ecd4",
+      "reductionBytes": 9332,
+      "reductionPercent": 28.86304589879995,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000235663260882
+        },
+        "delta": {
+          "center": [0, 1.66300000021e-8, 3.63999997678e-12],
+          "size": [0, 0.000035603481, 0.00000845595999999],
+          "effectiveScaleDelta": 0.00000239521000012,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "e53e789edbe6d6c2",
+        "loaded": true,
+        "nodes": 7,
+        "meshes": 4,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb",
+      "action": "manual-review",
+      "originalSha256": "270fff44a9c97f0f5038b0776f9a9b661961ff2098109a9ce614b645cc5e0d20",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Vehicles/Ship-veh.glb",
+      "action": "quantize",
+      "originalSha256": "797c86a5d558e543a623b7e963982f2c447941d79eeff19ee5ac77a4f02dc8ea",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Vehicles/Ship-veh.quantized.glb",
+      "outputBytes": 151656,
+      "outputSha256": "7cd568829c87bdc290e0225195765b4ee0fd9822d43cb403ff42686570c6870a",
+      "reductionBytes": 62808,
+      "reductionPercent": 29.286034019695613,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000763804030859
+        },
+        "delta": {
+          "center": [0, 2.76400000665e-8, 9.9997787828e-13],
+          "size": [0.0000232580299999, 0.00005472425, 1.00000008274e-11],
+          "effectiveScaleDelta": 0.0000224205399997,
+          "maxExtentDelta": 1.00000008274e-11
+        }
+      },
+      "loader": {
+        "token": "afcf87ccc3cf49ad",
+        "loaded": true,
+        "nodes": 18,
+        "meshes": 12,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.glb",
+      "action": "quantize",
+      "originalSha256": "47b55a7fc11e046db0c286d7d67667d3b801b61ad6737d003d893cf7aa1842bf",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world-3d/Assets/Vehicles/Spaceship-veh.quantized.glb",
+      "outputBytes": 14396,
+      "outputSha256": "1d480ce4b4ba695f4ab79f9827059a96943866f83776f20082b6486df53476df",
+      "reductionBytes": 6208,
+      "reductionPercent": 30.130071830712485,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0822233790674
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.00745188899998, 0.009756017, 0],
+          "effectiveScaleDelta": 0.00136975700002,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "3ac9111499bc3cbd",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Dolphin.glb",
+      "action": "manual-review",
+      "originalSha256": "3c8bdc0440b5585c15c753a6b6a07f57a80ce3f33f58333c804069c714dd9993",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world-3d/Whale.glb",
+      "action": "manual-review",
+      "originalSha256": "153d6814c67039378fce22d4c347ed35d7febf2bedac866de91cf9b5dd7945f2",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Barbarian.glb",
+      "action": "manual-review",
+      "originalSha256": "d37824a1d6e8e8af57ef9ae4a87e9271c3986210fbc432fb44670749a577ccac",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Knight.glb",
+      "action": "manual-review",
+      "originalSha256": "e484370733824a0740683e7f6040aae0d20e5efd4107dde1175d6a2ad7e2f199",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Mage.glb",
+      "action": "manual-review",
+      "originalSha256": "1f7d891bde50b879c70965f155b7b765b166dc3f8518e5abb86c0002f191a26e",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Ranger.glb",
+      "action": "manual-review",
+      "originalSha256": "3a0b0166b9d61d58dcaaa739c3cc0538be46e00d2928dd5cb513d9a41770d2e9",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Rig_Medium_General.glb",
+      "action": "manual-review",
+      "originalSha256": "5f725c0f745f36078c7238968cd5c04843cbc6260689eb6e7f5e2bbd7ffdd7ad",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Rig_Medium_MovementBasic.glb",
+      "action": "manual-review",
+      "originalSha256": "11422afd50abf7e8c92ea107e2e0bc94abd38023d6d15f55ad580347efbfa29e",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Rogue_Hooded.glb",
+      "action": "manual-review",
+      "originalSha256": "e8f3233c6db190506fbef3ad855683e6cb8bd7350de637d923e14a08aef088dc",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/characters/Rogue.glb",
+      "action": "manual-review",
+      "originalSha256": "cae5d9b2f08d53f7b4ab2617d9f42f021c546eb10920455fdcd82a110867fae4",
+      "status": "manual-review"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_1.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "b8f6ab1db16f3d1a898b12a99b0588cb26ddf9094248bc9e70f67ff8227d518a",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_2.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "b8f6ab1db16f3d1a898b12a99b0588cb26ddf9094248bc9e70f67ff8227d518a",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "be7cdbcf0858fbc7f3ec9be2e4b1a323a2da04b192bafbf62407017b252bf84b",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.glb",
+      "action": "quantize",
+      "originalSha256": "a8bcb3bbb97cbfed91f8041a9deaaae3105c438e0f43c29a7457d34a3fd1c913",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_4.quantized.glb",
+      "outputBytes": 187388,
+      "outputSha256": "62200af4bc8315b86fc60f555d8d74b5fb788a267dbeea49daeb1909e608024b",
+      "reductionBytes": 80796,
+      "reductionPercent": 30.127076932255463,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0001
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.000017164161, 0, 0.000021995094],
+          "effectiveScaleDelta": 0.000012255775,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "d57a84999d4d8995",
+        "loaded": true,
+        "nodes": 7,
+        "meshes": 5,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.glb",
+      "action": "quantize",
+      "originalSha256": "61b38e32864e54405105dce9900df0b86766980a33f25600201e76ff57667c62",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/pine_snow.quantized.glb",
+      "outputBytes": 21044,
+      "outputSha256": "a20751ce042ba669c394a10a370415a0a76e53698fdf7ad66d7146114067fd3c",
+      "reductionBytes": 5236,
+      "reductionPercent": 19.923896499238968,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0001
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0, 0, 8.94069999702e-8],
+          "effectiveScaleDelta": 3.85260000568e-8,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "1018318aac5764c5",
+        "loaded": true,
+        "nodes": 14,
+        "meshes": 9,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.glb",
+      "action": "quantize",
+      "originalSha256": "74ba4eae375ea10c1ddbfd25905d342359e4ea1a888627b15d074117fe19b869",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/snowman.quantized.glb",
+      "outputBytes": 139528,
+      "outputSha256": "6821d9338fe37d1e44cd1af5b0ef833f0cc5b52556330d3c099b72f7145791fa",
+      "reductionBytes": 36628,
+      "reductionPercent": 20.792933536183835,
+      "status": "reused",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.000181937224209
+        },
+        "delta": {
+          "center": [0.0000054775656, 0.0000058640001, 0.0000024470447],
+          "size": [0.0000109551299998, 0.000011728, 0.00000489408899995],
+          "effectiveScaleDelta": 0.0000119666,
+          "maxExtentDelta": 0.000011728
+        }
+      },
+      "loader": {
+        "token": "2c801408d16a5ef8",
+        "loaded": true,
+        "nodes": 37,
+        "meshes": 32,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.glb",
+      "action": "quantize",
+      "originalSha256": "c85d3f3c7d310be3e0095fc2ed0ae9fd53322edaa2c5c590362edce2b9c94cd0",
+      "output": "docs/performance/evidence/t-08-3/generated/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tree_snow.quantized.glb",
+      "outputBytes": 522756,
+      "outputSha256": "93de05a46f368be87d68c4bfa603ce47ea37babbe35f7ab7b978b9f230bfaacc",
+      "reductionBytes": 154540,
+      "reductionPercent": 22.817202522973705,
+      "status": "generated",
+      "bounds": {
+        "tolerance": {
+          "relative": 0.0001,
+          "absolute": 0.00001,
+          "component": 0.0001
+        },
+        "delta": {
+          "center": [0, 0, 0],
+          "size": [0.000051678274, 0, 0.000055315984],
+          "effectiveScaleDelta": 0.000044079938,
+          "maxExtentDelta": 0
+        }
+      },
+      "loader": {
+        "token": "3d82f933683680b7",
+        "loaded": true,
+        "nodes": 5,
+        "meshes": 3,
+        "animations": 0,
+        "animationNames": []
+      }
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/tumbleweed_lowpoly.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "0046f355994aeae75c53dde3ff312c9ab7a8597942cc456adf5dc8e54db42b54",
+      "status": "skipped"
+    },
+    {
+      "model": "src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/volcano.glb",
+      "action": "skip-texture-dominated",
+      "originalSha256": "987c01a16c48249717a9f50e782f8c2db52e2cba455660a68e8cea525433c6c5",
+      "status": "skipped"
+    }
+  ],
+  "compaction": {
+    "status": "lossless except raw bounds",
+    "note": "Repeated values were factored out of models[] and the raw original/output bounds of each quantized model were removed, to keep the repository small. Tolerances, bounds deltas, hashes, sizes, validator and loader results are unchanged. Everything except the raw bounds is rebuilt exactly by the rules below; the raw bounds remain in Git history.",
+    "original": {
+      "path": "docs/performance/evidence/t-08-3-1/run-report.json",
+      "commit": "fcaad90da205d980f8126901c2e9bd41ac3f1354",
+      "blob": "9b2ddcd654c446c5bca73f53cd22b9f23e4851b1",
+      "lines": 4666,
+      "bytes": 169730
+    },
+    "recover": "git show fcaad90da205d980f8126901c2e9bd41ac3f1354:docs/performance/evidence/t-08-3-1/run-report.json",
+    "identityFieldsSource": "docs/performance/evidence/t-08-3/corpus-analysis.json",
+    "identityFieldsRule": "profile, reason and originalBytes were removed from models[]. They equal profile, reason and fileBytes of the same model in the corpus analysis, which also records the same action and SHA-256.",
+    "nonQuantizedRule": "A model whose action is not \"quantize\" has output, outputBytes, outputSha256, reductionBytes and reductionPercent equal to null, and no validator, structuralChecks, loader or skinning.",
+    "sharedByEveryQuantizedModel": {
+      "validator": {
+        "errors": 0,
+        "warnings": 0,
+        "infos": 0,
+        "hints": 0
+      },
+      "structuralChecks": {
+        "verticesEqual": true,
+        "trianglesEqual": true,
+        "primitivesEqual": true,
+        "meshNamesPreserved": true,
+        "nodeNamesPreserved": true,
+        "materialsPreserved": true,
+        "embeddedImagesPreserved": true,
+        "animationsPreserved": true,
+        "skinJointSetsPreserved": true,
+        "weightComponentTypesPreserved": true,
+        "weightValuesPreserved": true,
+        "quantizationExtensionRequired": true,
+        "boundsCenterPreserved": true,
+        "boundsSizePreserved": true,
+        "effectiveScalePreserved": true
+      },
+      "loaderVersion": "0.186.0"
+    },
+    "sharedRule": "Every quantized model has exactly this validator result, every one of these structural checks true, and this loader version.",
+    "loaderRule": "models[].loader holds the token plus the GLTFLoader result, which was identical for the original and the output of every quantized model (loader.original = loader.output).",
+    "defaults": {
+      "skinning": {
+        "originalSkins": 0,
+        "outputSkins": 0,
+        "originalJoints": 0,
+        "outputJoints": 0
+      }
+    },
+    "defaultsRule": "A quantized model that omits skinning has this value.",
+    "boundsRule": "models[].bounds holds structuralChecks.bounds. Its centerPreserved, sizePreserved and effectiveScalePreserved flags duplicated the structural checks of the same name and are recomputed as: every delta.center <= tolerance.component; every delta.size <= tolerance.component; delta.effectiveScaleDelta and delta.maxExtentDelta <= tolerance.component.",
+    "removedFields": [
+      "models[].structuralChecks.bounds.original",
+      "models[].structuralChecks.bounds.output"
+    ],
+    "removedFieldsContent": "minimum, maximum, center, size, effectiveScale, maxExtent and positionCount of the original and of the quantized output of each of the 37 quantized models.",
+    "hashRule": "SHA-256 of JSON.stringify(value) for the removed value as parsed from the original file.",
+    "removedRawBoundsSha256": "7d900dc2810090787b878cee10641bbb197e8fffcfaeca424de0a82505685325",
+    "removedRawBoundsShape": "{ \"<model>\": { \"original\": <bounds.original>, \"output\": <bounds.output> } } in models[] order",
+    "stillAvailable": "The complete raw bounds of the three corrective-sample models remain in docs/performance/evidence/t-08-3-1/sample-report.json."
+  }
+}

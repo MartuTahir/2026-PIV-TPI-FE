@@ -11,11 +11,7 @@ import {
   TemplateSyncRequest,
 } from './challenge-authoring.models';
 import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
-import {
-  PRACTICAL_CHALLENGE_API_PATH,
-  SKIP_CASE_CONVERSION_OPTIONS,
-  challengeEndpoint,
-} from './practical-challenges.service';
+import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import {
   WriteHttpError,
   WriteHttpErrorDetails,
@@ -170,17 +166,18 @@ export class ChallengeAuthoringService {
     return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
   }
 
-  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
-  // skip the case-converter interceptor (see #18) while still going through
-  // HttpGenericService, so the auth interceptor applies. Failures are
+  // The practical-challenge backend travels snake_case on the wire (org
+  // convention), so every call goes through the shared case-converter
+  // interceptor: this code keeps camelCase. Requests still go through
+  // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a ChallengeAuthoringWriteError so callers keep branching
   // on 400/409.
   private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
     const operation = `${method} ${path}`;
     const request$ =
       method === 'POST'
-        ? this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS)
-        : this.httpService.patch<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS);
+        ? this.httpService.post<T>(path, body)
+        : this.httpService.patch<T>(path, body);
     return request$.pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {

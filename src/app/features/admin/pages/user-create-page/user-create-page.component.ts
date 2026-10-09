@@ -61,7 +61,7 @@ export class UserCreatePageComponent {
         } else if (error instanceof ApiError && error.slug === 'validation') {
           this.errorMessage.set('Revisá los datos ingresados.');
         } else if (error instanceof ApiError) {
-          this.errorMessage.set(error.problem.detail);
+          this.errorMessage.set(error.message);
         } else {
           this.errorMessage.set('No pudimos crear el usuario. Probá de nuevo.');
         }

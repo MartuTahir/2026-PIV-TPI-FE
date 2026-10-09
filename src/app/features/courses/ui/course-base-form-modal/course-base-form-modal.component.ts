@@ -19,35 +19,51 @@ import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
       [open]="true"
       title="Crear curso base"
       subtitle="Definí la información común para las futuras cohortes."
-      tone="cyan"
+      tone="primary"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo crear el curso">
+          <generic-callout tone="danger" title="No se pudo crear el curso">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-input
-          label="Nombre"
+          label="Nombre corto / Sigla (opcional)"
+          placeholder="Ej: TPI-2026, PROG4"
+          [error]="shortNameError()"
+          [disabled]="submitting()"
+          [(value)]="shortName"
+        />
+
+        <generic-input
+          label="Nombre completo *"
           placeholder="Programación IV"
           [error]="nameError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
 
+        <generic-input
+          label="Descripción corta (opcional)"
+          placeholder="Resumen para tarjetas y listados (máx. 255 caracteres)"
+          [error]="shortDescriptionError()"
+          [disabled]="submitting()"
+          [(value)]="shortDescription"
+        />
+
         <generic-textarea
-          label="Descripción"
-          placeholder="Descripción opcional del curso base"
+          label="Descripción larga / detallada (opcional)"
+          placeholder="Objetivos, temario, metodología y requisitos..."
           [rows]="5"
           [showCount]="true"
-          [maxLength]="1000"
-          [error]="descriptionError()"
+          [maxLength]="4000"
+          [error]="longDescriptionError()"
           [disabled]="submitting()"
-          [(value)]="description"
+          [(value)]="longDescription"
         />
 
         <div class="actions">
@@ -59,7 +75,7 @@ import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
           >
             Cancelar
           </generic-button>
-          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+          <generic-button type="submit" variant="primary" [disabled]="submitting()">
             {{ submitting() ? 'Creando...' : 'Crear curso base' }}
           </generic-button>
         </div>
@@ -98,9 +114,17 @@ export class CourseBaseFormModalComponent {
   readonly submitted = output<CreateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
+  readonly shortName = signal('');
   readonly name = signal('');
-  readonly description = signal('');
+  readonly shortDescription = signal('');
+  readonly longDescription = signal('');
   readonly hasSubmitted = signal(false);
+
+  readonly shortNameError = computed(() => {
+    if (!this.hasSubmitted()) return '';
+    const sName = this.shortName().trim();
+    return sName.length <= 50 ? '' : 'El nombre corto puede tener hasta 50 caracteres.';
+  });
 
   readonly nameError = computed(() => {
     if (!this.hasSubmitted()) return '';
@@ -109,21 +133,39 @@ export class CourseBaseFormModalComponent {
     return name.length <= 200 ? '' : 'El nombre puede tener hasta 200 caracteres.';
   });
 
-  readonly descriptionError = computed(() => {
-    if (!this.hasSubmitted() || this.description().length <= 1000) return '';
-    return 'La descripción puede tener hasta 1000 caracteres.';
+  readonly shortDescriptionError = computed(() => {
+    if (!this.hasSubmitted()) return '';
+    return this.shortDescription().length <= 255
+      ? ''
+      : 'La descripción corta puede tener hasta 255 caracteres.';
+  });
+
+  readonly longDescriptionError = computed(() => {
+    if (!this.hasSubmitted() || this.longDescription().length <= 4000) return '';
+    return 'La descripción larga puede tener hasta 4000 caracteres.';
   });
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
     this.hasSubmitted.set(true);
-    if (this.nameError() || this.descriptionError()) return;
+    if (
+      this.shortNameError() ||
+      this.nameError() ||
+      this.shortDescriptionError() ||
+      this.longDescriptionError()
+    )
+      return;
 
-    const description = this.description().trim();
+    const sName = this.shortName().trim();
+    const shortDesc = this.shortDescription().trim();
+    const longDesc = this.longDescription().trim();
+
     this.submitted.emit({
       institutionId: this.institutionId(),
+      ...(sName ? { shortName: sName } : {}),
       name: this.name().trim(),
-      ...(description ? { description } : {}),
+      ...(shortDesc ? { shortDescription: shortDesc } : {}),
+      ...(longDesc ? { longDescription: longDesc } : {}),
     });
   }
 }

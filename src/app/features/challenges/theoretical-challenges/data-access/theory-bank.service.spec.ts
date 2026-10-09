@@ -111,14 +111,14 @@ describe('TheoryBankService', () => {
     expect(listing().params).toEqual({ page: 0, size: 10, type: 'ORDERING', q: 'pila' });
 
     service.goToPage(1);
-    service.sortBy({ field: 'updatedAt', direction: 'desc' });
-    expect(service.sort()).toEqual({ field: 'updatedAt', direction: 'desc' });
+    service.sortBy({ field: 'updated_at', direction: 'desc' });
+    expect(service.sort()).toEqual({ field: 'updated_at', direction: 'desc' });
     expect(listing().params).toEqual({
       page: 0,
       size: 10,
       type: 'ORDERING',
       q: 'pila',
-      sort: 'updatedAt,desc',
+      sort: 'updated_at,desc',
     });
 
     service.sortBy(undefined);
@@ -146,7 +146,7 @@ describe('TheoryBankService', () => {
     const service = TestBed.inject(TheoryBankService);
     const request: TheoryItemRequest = {
       statement: 'Test statement',
-      itemType: 'MULTIPLE_CHOICE',
+      type: 'MULTIPLE_CHOICE',
       payload: { options: ['A', 'B'] },
       criterion: { correctIndex: 0 },
     };
