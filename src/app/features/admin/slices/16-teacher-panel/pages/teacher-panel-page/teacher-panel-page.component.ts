@@ -101,8 +101,9 @@ export class TeacherPanelPageComponent {
   readonly myCoursesResource = this.teacherPanel.myCoursesResource();
 
   /**
-   * Options of the course picker. Empty while they load and when they could not be read: the form
-   * then keeps the typed identifier, so a failure here never blocks the panel.
+   * Options of the course picker. Empty while they load, when they could not be read and for a
+   * role T02 does not list cohorts to (an ADMIN today): the form then keeps the typed identifier,
+   * so none of that ever blocks the panel.
    */
   readonly courseOptions = computed(() =>
     toCourseOptions(

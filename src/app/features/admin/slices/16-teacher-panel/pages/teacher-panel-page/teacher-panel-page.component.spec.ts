@@ -5,6 +5,9 @@ import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { meWithRole } from '../../../../../../testing/me-with-role.testing';
+
 import {
   CourseCohortPageResponse,
   MyCohortSummary,
@@ -755,7 +758,24 @@ describe('TeacherPanelPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/admin/reports/teacher', 'CURS-9']);
   });
 
+  it('should not ask an ADMIN for their cohorts, which T02 answers with a 403', async () => {
+    // GIVEN
+    TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
+
+    // WHEN
+    await settle();
+
+    // THEN: no request at all, so no error toast; the course is typed as before
+    http.expectNone(req => req.url.startsWith(MY_COURSES_URL));
+    expect(element().querySelector('app-teacher-panel-course-form generic-input')).not.toBeNull();
+  });
+
   describe('course picker', () => {
+    // A role T02 serves `/course-cohorts/me` to.
+    beforeEach(() => {
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
+    });
+
     /** Texts of the options of the kit select, without its placeholder. */
     const optionTexts = (): string[] =>
       Array.from(element().querySelectorAll('generic-select option'))

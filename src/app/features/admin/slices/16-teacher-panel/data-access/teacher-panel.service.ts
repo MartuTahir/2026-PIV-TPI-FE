@@ -3,14 +3,17 @@ import { Injectable, inject } from '@angular/core';
 
 import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortPageResponse } from '../../../../courses/data-access/course-cohort.models';
-import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { AdminUser } from '../../../data-access/admin-users.model';
 import { TeacherPanel, teacherPanelEndpoint } from './teacher-panel.models';
 
 /** Cohorts offered in the course picker: one page, more than a person teaches or runs at once. */
 export const MY_COURSES_PAGE_SIZE = 100;
+
+/** First page of the user's cohorts in every status, as `CoursesService.getMyCohorts` asks for it. */
+export const MY_COURSES_ENDPOINT = `/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`;
 
 /**
  * Data access of the teacher panel (HU12). The backend scopes the answer to the caller: an ADMIN
@@ -19,19 +22,18 @@ export const MY_COURSES_PAGE_SIZE = 100;
 @Injectable({ providedIn: 'root' })
 export class TeacherPanelService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly courses = inject(CoursesService);
+  private readonly permissions = inject(PermissionsService);
 
   /**
-   * Cohorts of the signed-in user, from the courses module (T02 `GET /course/course-cohorts/me`),
-   * to pick the course of the panel from a list. It only lists the user's own cohorts: an ADMIN who
-   * teaches none gets an empty page and keeps typing the course id, until T02 exposes a listing of
-   * every cohort (tpi-course#75).
+   * Cohorts of the signed-in user (T02 `GET /course/course-cohorts/me`), to pick the course of the
+   * panel from a list. T02 answers that endpoint with a 403 to an ADMIN, and the auth interceptor
+   * turns an unhandled error into a toast, so it is only asked for by a role T02 serves
+   * (`listOwnCohorts`). Everyone else keeps typing the course id, until T02 lets an ADMIN list the
+   * cohorts (tpi-course#75).
    */
   myCoursesResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
-    return this.courses.getMyCohortsResource(
-      undefined,
-      () => 0,
-      () => MY_COURSES_PAGE_SIZE,
+    return this.httpService.resource<CourseCohortPageResponse>(() =>
+      this.permissions.can('listOwnCohorts') ? MY_COURSES_ENDPOINT : undefined,
     );
   }
 
