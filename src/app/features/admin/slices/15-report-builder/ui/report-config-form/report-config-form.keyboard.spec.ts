@@ -108,11 +108,39 @@ describe('ReportConfigFormComponent keyboard', () => {
     return found;
   }
 
-  function typeInto(selector: string, value: string): void {
-    const field = query<HTMLInputElement>(selector);
-    field.value = value;
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+  /**
+   * Visible name of a kit field, read from its `<label>`. GenericSelect wraps the
+   * control in the label (the name is its first element); GenericInput points a
+   * sibling label at the control with `for`.
+   */
+  function fieldName(control: HTMLElement): string {
+    const label = (control as HTMLInputElement | HTMLSelectElement).labels?.[0];
+    return ((label?.firstElementChild ?? label)?.textContent ?? '').trim();
+  }
+
+  /** The text, date or select control a label names. The kit generates the ids, so none is stable. */
+  function field<T extends HTMLInputElement | HTMLSelectElement = HTMLInputElement>(
+    name: string,
+  ): T {
+    const found = Array.from(
+      element.querySelectorAll<T>('generic-input input, generic-select select'),
+    ).find(control => fieldName(control) === name);
+    if (!found) {
+      throw new Error(`No field "${name}"`);
+    }
+    return found;
+  }
+
+  function typeInto(name: string, value: string): void {
+    const control = field(name);
+    control.value = value;
+    control.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
+  }
+
+  /** Name of a kit checkbox: the first line of its text, without the description under it. */
+  function checkboxName(box: Element | null | undefined): string {
+    return (box?.querySelector('.tpi-check-text')?.firstElementChild?.textContent ?? '').trim();
   }
 
   function checkboxInput(label: string): HTMLInputElement {
@@ -134,9 +162,9 @@ describe('ReportConfigFormComponent keyboard', () => {
 
   function fillValidDefinition(): void {
     pressSpaceOn(checkboxInput('Tasa de aprobación'));
-    typeInto('#report-course', 'CURS-2W2');
-    typeInto('#report-from', '2026-09-01');
-    typeInto('#report-to', '2026-09-30');
+    typeInto('Curso', 'CURS-2W2');
+    typeInto('Desde', '2026-09-01');
+    typeInto('Hasta', '2026-09-30');
   }
 
   function pressKey(target: EventTarget, key: string): boolean {
@@ -204,21 +232,20 @@ describe('ReportConfigFormComponent keyboard', () => {
 
   function panelChoices(): string[] {
     return Array.from(element.querySelectorAll<HTMLElement>('.tab-panel generic-checkbox')).map(
-      box => (box.querySelector('.name')?.textContent ?? '').trim(),
+      checkboxName,
     );
   }
 
   /** A short name for a tabbable element, so the expected order reads like the screen. */
   function describeControl(control: HTMLElement): string {
-    if (control.id) {
-      return `#${control.id}`;
-    }
     if (control.getAttribute('role') === 'tab') {
       return `tab:${(control.textContent ?? '').trim()}`;
     }
     if (control instanceof HTMLInputElement && control.type === 'checkbox') {
-      const name = control.closest('generic-checkbox')?.querySelector('.name')?.textContent;
-      return `checkbox:${(name ?? '').trim()}`;
+      return `checkbox:${checkboxName(control.closest('generic-checkbox'))}`;
+    }
+    if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
+      return `field:${fieldName(control)}`;
     }
     return `button:${control.getAttribute('aria-label') ?? (control.textContent ?? '').trim()}`;
   }
@@ -265,7 +292,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       fillValidDefinition();
 
       // WHEN
-      pressEnter(query('#report-course'));
+      pressEnter(field('Curso'));
 
       // THEN
       expect(emitted).toEqual([VALID_CONFIG]);
@@ -274,10 +301,10 @@ describe('ReportConfigFormComponent keyboard', () => {
 
     it('enter_inAFieldOfAnInvalidDefinition_emitsNothingAndShowsTheErrors', () => {
       // GIVEN: a course but no metric nor period
-      typeInto('#report-course', 'CURS-2W2');
+      typeInto('Curso', 'CURS-2W2');
 
       // WHEN
-      pressEnter(query('#report-course'));
+      pressEnter(field('Curso'));
 
       // THEN
       const errors = query('#report-config-errors');
@@ -285,7 +312,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       expect(errors.getAttribute('role')).toBe('alert');
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.NO_METRICS);
       expect(errors.textContent).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_MISSING);
-      expect(query<HTMLInputElement>('#report-course').value).toBe('CURS-2W2');
+      expect(field('Curso').value).toBe('CURS-2W2');
     });
 
     it('enter_whileAReportIsRunning_emitsNothingBecauseTheDefaultButtonIsDisabled', () => {
@@ -295,7 +322,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       fixture.detectChanges();
 
       // WHEN
-      pressEnter(query('#report-to'));
+      pressEnter(field('Hasta'));
 
       // THEN
       expect(query<HTMLButtonElement>('form.report-config button[type="submit"]').disabled).toBe(
@@ -309,10 +336,10 @@ describe('ReportConfigFormComponent keyboard', () => {
       // its single text field. Not asserted: a submit button in the form must keep this spec green.
       fillValidDefinition();
       openSaveDialog();
-      typeInto('#report-template-name', 'Mi plantilla');
+      typeInto('Nombre de la plantilla', 'Mi plantilla');
 
       // WHEN
-      pressEnter(query('#report-template-name'));
+      pressEnter(field('Nombre de la plantilla'));
 
       // THEN
       expect(saveRequests).toEqual([
@@ -413,19 +440,19 @@ describe('ReportConfigFormComponent keyboard', () => {
       // GIVEN: an open dialog with a name already typed
       fillValidDefinition();
       openSaveDialog();
-      typeInto('#report-template-name', 'Mi plantilla');
+      typeInto('Nombre de la plantilla', 'Mi plantilla');
       expect(query('[role="dialog"]')).toBeTruthy();
 
       // WHEN
-      pressKey(query('#report-template-name'), 'Escape');
+      pressKey(field('Nombre de la plantilla'), 'Escape');
 
       // THEN
       expect(element.querySelector('generic-modal')).toBeNull();
       expect(saveRequests).toEqual([]);
       expect(emitted).toEqual([]);
-      expect(query<HTMLInputElement>('#report-course').value).toBe('CURS-2W2');
-      expect(query<HTMLInputElement>('#report-from').value).toBe('2026-09-01');
-      expect(query<HTMLInputElement>('#report-to').value).toBe('2026-09-30');
+      expect(field('Curso').value).toBe('CURS-2W2');
+      expect(field('Desde').value).toBe('2026-09-01');
+      expect(field('Hasta').value).toBe('2026-09-30');
       expect(checkboxInput('Tasa de aprobación').checked).toBe(true);
       expect(element.querySelector('#report-config-errors')).toBeNull();
     });
@@ -434,20 +461,20 @@ describe('ReportConfigFormComponent keyboard', () => {
       // GIVEN: a dialog dismissed with a name typed
       fillValidDefinition();
       openSaveDialog();
-      typeInto('#report-template-name', 'Mi plantilla');
-      pressKey(query('#report-template-name'), 'Escape');
+      typeInto('Nombre de la plantilla', 'Mi plantilla');
+      pressKey(field('Nombre de la plantilla'), 'Escape');
 
       // WHEN
       openSaveDialog();
 
       // THEN
-      expect(query<HTMLInputElement>('#report-template-name').value).toBe('');
+      expect(field('Nombre de la plantilla').value).toBe('');
       expect(saveRequests).toEqual([]);
     });
   });
 
   /**
-   * Known gap, not a guarantee: `GenericModal` (@2026-p4-fe/ui 0.4.0) does not
+   * Known gap, not a guarantee: `GenericModal` (@2026-p4-fe/ui 0.7.0) does not
    * manage focus. It does not move focus into the dialog when it opens, does not
    * trap Tab inside it and does not give focus back to the trigger when it
    * closes, so a keyboard user who opens "Guardar como plantilla" keeps the
@@ -455,7 +482,7 @@ describe('ReportConfigFormComponent keyboard', () => {
    * This form does not make up for it either. Tracked in 2026-PIV-TPI-UI-KIT#56.
    *
    * Nothing here pins today's behavior, so the fix, in the kit or here by
-   * focusing `#report-template-name` on open and the trigger on close, turns no
+   * focusing the name field on open and the trigger on close, turns no
    * spec red. The pending specs only keep the gap visible in the runner: write
    * them when it is closed.
    */
@@ -473,10 +500,10 @@ describe('ReportConfigFormComponent keyboard', () => {
 
       // THEN: scope row, the active tab, its choices (the unavailable one is disabled), actions
       expect(tabOrder(form)).toEqual([
-        '#report-template',
-        '#report-course',
-        '#report-from',
-        '#report-to',
+        'field:Plantilla guardada',
+        'field:Curso',
+        'field:Desde',
+        'field:Hasta',
         'tab:Métricas · 0',
         'checkbox:Alumnos activos',
         'checkbox:Tasa de aprobación',
@@ -534,7 +561,7 @@ describe('ReportConfigFormComponent keyboard', () => {
       // THEN
       expect(tabOrder(dialog)).toEqual([
         'button:Cerrar',
-        '#report-template-name',
+        'field:Nombre de la plantilla',
         'checkbox:Marcar como favorita',
         'button:Cancelar',
         'button:Guardar plantilla',
