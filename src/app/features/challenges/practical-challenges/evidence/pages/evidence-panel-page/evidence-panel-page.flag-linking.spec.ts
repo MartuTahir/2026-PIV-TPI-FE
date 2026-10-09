@@ -127,6 +127,8 @@ describe('EvidencePanelPageComponent flag linking', () => {
     // The signal is armed for the search, but no row can be highlighted yet.
     expect(component.highlightEventId()).toBe('evt-2');
     const rows = timeline()?.rows() ?? [];
-    expect(rows.every(row => !timeline()?.isRowHighlighted(row.item.eventId))).toBe(true);
+    expect(
+      rows.every(row => row.kind !== 'item' || !timeline()?.isRowHighlighted(row.item.eventId)),
+    ).toBe(true);
   });
 });

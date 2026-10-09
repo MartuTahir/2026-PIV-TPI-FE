@@ -11,15 +11,31 @@ import {
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { ConfidenceLabel, TimelineItem } from '../../evidence-panel.models';
+import { ConfidenceLabel, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceEntryDetailActionComponent } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
+import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 
-/** One rendered row of the timeline. */
-interface TimelineRow {
-  readonly kind: 'item';
-  readonly item: TimelineItem;
-}
+/** One rendered row of the timeline: an event, or an explicit gap block (DSH-003). */
+type TimelineRow =
+  | { readonly kind: 'item'; readonly item: TimelineItem }
+  | { readonly kind: 'gap'; readonly gap: EvidenceGap };
+
+/**
+ * Resolves the temporal anchor of a gap, if the wire reports one. A
+ * HEARTBEAT_GAP carries it in `fromAt`/`toAt`; a SEQ_GAP reports both as null,
+ * so it has no anchor to interleave and is rendered after the events.
+ * @param gap the gap
+ * @returns the epoch millis of the anchor, or null when the gap has none
+ */
+const gapTimeAnchor = (gap: EvidenceGap): number | null => {
+  const at = gap.toAt ?? gap.fromAt;
+  if (at === null) {
+    return null;
+  }
+  const parsed = Date.parse(at);
+  return Number.isNaN(parsed) ? null : parsed;
+};
 
 /**
  * The event types of the assessment catalog, offered as filters.
@@ -85,7 +101,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
  * Virtualised, keyboard-navigable timeline (DSH-003, DSH-009, DSH-010, #6578). It
  * renders only the visible window, so a 20.000-event session stays responsive,
  * loads pages as the user approaches the end without dropping or duplicating
- * items, and keeps the focus and the active filters while it appends.
+ * items, and keeps the focus and the active filters while it appends. The gaps of
+ * the attempt are interleaved as explicit blocks (DSH-003).
  */
 @Component({
   selector: 'app-evidence-timeline',
@@ -93,6 +110,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     ScrollingModule,
     ConfidenceLabelComponent,
     EvidenceEntryDetailActionComponent,
+    EvidenceGapBlockComponent,
     GenericButton,
     GenericCallout,
     GenericSpinner,
@@ -131,38 +149,49 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       <article
         *cdkVirtualFor="let row of rows(); trackBy: trackRow"
         class="timeline__row"
-        [class.timeline__row--highlighted]="isRowHighlighted(row.item.eventId)"
-        [attr.aria-current]="isRowHighlighted(row.item.eventId) ? 'true' : null"
+        [class.timeline__row--gap]="row.kind === 'gap'"
+        [class.timeline__row--highlighted]="
+          row.kind === 'item' && isRowHighlighted(row.item.eventId)
+        "
+        [attr.aria-current]="
+          row.kind === 'item' && isRowHighlighted(row.item.eventId) ? 'true' : null
+        "
         [attr.tabindex]="0"
         [attr.aria-label]="rowLabel(row)"
       >
-        <div class="timeline__meta">
-          <span class="timeline__time">{{ row.item.serverTs }}</span>
-          <span class="timeline__type">{{ row.item.type }}</span>
-        </div>
-        <p class="timeline__summary">{{ row.item.summary }}</p>
-        <div class="timeline__labels">
-          <app-confidence-label
-            [label]="row.item.confidence"
-            [explanation]="row.item.confidenceExplanation"
-          />
-          @if (hasClockSkew(row.item)) {
-            <span class="timeline__skew">Hora del equipo: {{ row.item.clientTs }}</span>
-          }
-          @if (row.item.flagCodes.length > 0) {
-            <span class="timeline__flag">{{ row.item.flagCodes.length }} señal(es)</span>
-          }
-          @if (row.item.payloadErased) {
-            <span class="timeline__payload timeline__payload--erased">Contenido borrado</span>
-          } @else if (row.item.payloadAvailable) {
-            <span class="timeline__payload">Contenido disponible</span>
-          }
-          <app-evidence-entry-detail-action
-            class="timeline__detail"
-            [available]="row.item.payloadAvailable && !row.item.payloadErased"
-            (detailRequested)="detailRequested.emit(row.item)"
-          />
-        </div>
+        @if (row.kind === 'gap') {
+          <div class="timeline__block">
+            <app-evidence-gap-block [gap]="row.gap" />
+          </div>
+        } @else {
+          <div class="timeline__meta">
+            <span class="timeline__time">{{ row.item.serverTs }}</span>
+            <span class="timeline__type">{{ row.item.type }}</span>
+          </div>
+          <p class="timeline__summary">{{ row.item.summary }}</p>
+          <div class="timeline__labels">
+            <app-confidence-label
+              [label]="row.item.confidence"
+              [explanation]="row.item.confidenceExplanation"
+            />
+            @if (hasClockSkew(row.item)) {
+              <span class="timeline__skew">Hora del equipo: {{ row.item.clientTs }}</span>
+            }
+            @if (row.item.flagCodes.length > 0) {
+              <span class="timeline__flag">{{ row.item.flagCodes.length }} señal(es)</span>
+            }
+            @if (row.item.payloadErased) {
+              <span class="timeline__payload timeline__payload--erased">Contenido borrado</span>
+            } @else if (row.item.payloadAvailable) {
+              <span class="timeline__payload">Contenido disponible</span>
+            }
+            <app-evidence-entry-detail-action
+              class="timeline__detail"
+              [available]="row.item.payloadAvailable && !row.item.payloadErased"
+              (detailRequested)="detailRequested.emit(row.item)"
+            />
+          </div>
+        }
       </article>
     </cdk-virtual-scroll-viewport>
 
@@ -217,6 +246,15 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       background: color-mix(in srgb, var(--tpi-primary, #2563eb) 12%, var(--tpi-surface, #ffffff));
       box-shadow: inset 3px 0 0 var(--tpi-primary, #2563eb);
     }
+    .timeline__row--gap {
+      display: flex;
+      align-items: center;
+      border-bottom-style: dashed;
+      background: color-mix(in srgb, var(--tpi-surface, #ffffff) 55%, transparent);
+    }
+    .timeline__block {
+      width: 100%;
+    }
     .timeline__meta {
       display: flex;
       gap: 0.5rem;
@@ -265,6 +303,9 @@ const PREFETCH_THRESHOLD_ROWS = 10;
 export class EvidenceTimelineComponent {
   /** The accumulated items of the timeline. */
   readonly items = input.required<readonly TimelineItem[]>();
+
+  /** The gaps of the attempt, interleaved between the events (DSH-003). */
+  readonly gaps = input<readonly EvidenceGap[]>([]);
 
   /** The active type filter. */
   readonly typeFilter = input<string | null>(null);
@@ -315,8 +356,42 @@ export class EvidenceTimelineComponent {
   /** Fixed row height for the viewport. */
   readonly rowHeight = ROW_HEIGHT_PX;
 
-  /** The rows to render, one per item. */
-  readonly rows = computed<TimelineRow[]>(() => this.items().map(item => ({ kind: 'item', item })));
+  /**
+   * The rows to render: one per event, with the time-anchored gaps interleaved
+   * where their window falls. A HEARTBEAT_GAP reports `fromAt`/`toAt`, so it is
+   * anchored between the events around the silence. A SEQ_GAP reports both as
+   * null on the current wire, so no event can anchor it: its block is appended
+   * after the events instead (DSH-003 requires the block; the read does not
+   * expose the per-item sequence number that would interleave it).
+   */
+  readonly rows = computed<TimelineRow[]>(() => {
+    const items = this.items();
+    const anchored = this.gaps()
+      .flatMap(gap => {
+        const anchor = gapTimeAnchor(gap);
+        return anchor === null ? [] : [{ anchor, row: { kind: 'gap', gap } as const }];
+      })
+      .sort((a, b) => a.anchor - b.anchor);
+    const rows: TimelineRow[] = [];
+    let cursor = 0;
+    for (const item of items) {
+      const itemAt = Date.parse(item.serverTs);
+      while (cursor < anchored.length && anchored[cursor].anchor <= itemAt) {
+        rows.push(anchored[cursor].row);
+        cursor += 1;
+      }
+      rows.push({ kind: 'item', item });
+    }
+    for (; cursor < anchored.length; cursor += 1) {
+      rows.push(anchored[cursor].row);
+    }
+    for (const gap of this.gaps()) {
+      if (gapTimeAnchor(gap) === null) {
+        rows.push({ kind: 'gap', gap });
+      }
+    }
+    return rows;
+  });
 
   /** The loaded-count message, distinct while a page is loading or when finished. */
   readonly loadedMessage = computed(() => {
@@ -330,13 +405,18 @@ export class EvidenceTimelineComponent {
   });
 
   /**
-   * Tracks a row by its event id, never by index: with 20.000 items, index
-   * tracking breaks the focus and the virtual scroll (DSH-010).
+   * Tracks a row by its own key, never by index: with 20.000 items, index
+   * tracking breaks the focus and the virtual scroll (DSH-010). Events are keyed
+   * by their event id; a gap is keyed by its kind, range, window and status so
+   * two silences of the same session never collide.
    * @param _index the row index, unused
    * @param row the row
    * @returns the track key
    */
-  trackRow = (_index: number, row: TimelineRow): string => row.item.eventId;
+  trackRow = (_index: number, row: TimelineRow): string =>
+    row.kind === 'item'
+      ? row.item.eventId
+      : `gap-${row.gap.kind}-${row.gap.from}-${row.gap.to}-${row.gap.fromAt ?? ''}-${row.gap.toAt ?? ''}-${row.gap.status}`;
 
   /**
    * The accessible label of a row.
@@ -344,6 +424,15 @@ export class EvidenceTimelineComponent {
    * @returns the label
    */
   rowLabel(row: TimelineRow): string {
+    if (row.kind === 'gap') {
+      const gap = row.gap;
+      const kindLabel = gap.kind === 'HEARTBEAT_GAP' ? 'por latido' : 'de secuencia';
+      const range =
+        gap.kind === 'HEARTBEAT_GAP'
+          ? `${gap.fromAt ?? '?'} a ${gap.toAt ?? '?'}`
+          : `del ${gap.from} al ${gap.to}`;
+      return `Hueco ${kindLabel} (${range}), ${gap.status}`;
+    }
     return `${row.item.type} ${row.item.summary}`;
   }
 

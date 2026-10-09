@@ -58,6 +58,26 @@ describe('EvidenceSummaryHeaderComponent', () => {
     expect(render(summary)).toContain('s-1');
   });
 
+  it('shows the per-session chain verdict, distinct from the aggregate (CON open point 13)', () => {
+    const text = render({
+      ...summary,
+      sessions: [
+        { ...summary.sessions[0], chainVerdict: 'OK' },
+        {
+          sessionId: 's-2',
+          state: 'ACTIVE',
+          startedAt: '2026-01-01T01:05:00Z',
+          endedAt: null,
+          chainVerdict: 'BREAK',
+        },
+      ],
+    });
+
+    // The aggregate verdict stays 'OK', so 'BREAK' can only come from the badge
+    // of the second session.
+    expect(text).toContain('BREAK');
+  });
+
   it('shows an honest empty state when there are no sessions', () => {
     expect(render({ ...summary, sessions: [] })).toContain('no tiene sesiones');
   });

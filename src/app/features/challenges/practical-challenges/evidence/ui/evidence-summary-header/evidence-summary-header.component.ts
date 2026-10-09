@@ -54,7 +54,16 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
         } @else {
           <ul class="summary__sessions">
             @for (session of summary().sessions; track session.sessionId) {
-              <li>{{ session.sessionId }} · {{ session.state }} · {{ session.startedAt }}</li>
+              <li>
+                {{ session.sessionId }} · {{ session.state }} · {{ session.startedAt }}
+                <generic-badge
+                  [tone]="session.chainVerdict === 'OK' ? 'green' : 'red'"
+                  appearance="outline"
+                  size="sm"
+                >
+                  {{ session.chainVerdict }}
+                </generic-badge>
+              </li>
             }
           </ul>
         }

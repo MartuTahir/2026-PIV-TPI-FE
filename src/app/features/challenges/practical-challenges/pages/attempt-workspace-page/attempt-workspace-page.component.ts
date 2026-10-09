@@ -609,6 +609,10 @@ export class AttemptWorkspacePageComponent {
 
   /**
    * Whether the challenge modality is one the workspace can currently host.
+   *
+   * `ready` requires this to be true (see {@link resolveWorkspaceState}), so the
+   * evidence entry link — rendered only inside the ready workspace — always opens
+   * a supported coding attempt with captured data; no extra gate is needed there.
    */
   readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
 

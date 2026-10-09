@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TimelineItem } from '../../evidence-panel.models';
+import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
 
 /** One timeline item, minimal but complete. */
@@ -18,6 +18,17 @@ const item = (overrides: Partial<TimelineItem> = {}): TimelineItem => ({
   payloadAvailable: false,
   payloadErased: false,
   flagCodes: [],
+  ...overrides,
+});
+
+/** One gap, a time-anchored silence by default. */
+const gap = (overrides: Partial<EvidenceGap> = {}): EvidenceGap => ({
+  kind: 'HEARTBEAT_GAP',
+  from: 0,
+  to: 0,
+  fromAt: '2026-01-01T00:10:00Z',
+  toAt: '2026-01-01T00:15:00Z',
+  status: 'UNEXPLAINED',
   ...overrides,
 });
 
@@ -152,7 +163,84 @@ describe('EvidenceTimelineComponent', () => {
     fixture.componentRef.setInput('highlightEventId', 'evt-99');
     fixture.detectChanges();
 
-    expect(component.rows().every(row => !component.isRowHighlighted(row.item.eventId))).toBe(true);
+    expect(
+      component
+        .rows()
+        .every(row => row.kind !== 'item' || !component.isRowHighlighted(row.item.eventId)),
+    ).toBe(true);
+  });
+
+  it('interleaves a time-anchored gap between the events around its window (DSH-003)', () => {
+    render([
+      item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' }),
+      item({ eventId: 'evt-b', serverTs: '2026-01-01T00:20:00Z' }),
+    ]);
+    fixture.componentRef.setInput('gaps', [gap()]);
+    fixture.detectChanges();
+
+    expect(component.rows()).toEqual([
+      { kind: 'item', item: item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' }) },
+      { kind: 'gap', gap: gap() },
+      { kind: 'item', item: item({ eventId: 'evt-b', serverTs: '2026-01-01T00:20:00Z' }) },
+    ]);
+  });
+
+  it('places a gap whose window closes before every event at the start', () => {
+    render([item({ serverTs: '2026-01-01T00:20:00Z' })]);
+    fixture.componentRef.setInput('gaps', [gap({ toAt: '2026-01-01T00:10:00Z' })]);
+    fixture.detectChanges();
+
+    expect(component.rows()).toEqual([
+      { kind: 'gap', gap: gap({ toAt: '2026-01-01T00:10:00Z' }) },
+      { kind: 'item', item: item({ serverTs: '2026-01-01T00:20:00Z' }) },
+    ]);
+  });
+
+  it('appends a sequence gap, which carries no window, after the events', () => {
+    render([item({ eventId: 'evt-a' })]);
+    fixture.componentRef.setInput('gaps', [
+      gap({ kind: 'SEQ_GAP', from: 5, to: 9, fromAt: null, toAt: null }),
+    ]);
+    fixture.detectChanges();
+
+    expect(component.rows()).toEqual([
+      { kind: 'item', item: item({ eventId: 'evt-a' }) },
+      { kind: 'gap', gap: gap({ kind: 'SEQ_GAP', from: 5, to: 9, fromAt: null, toAt: null }) },
+    ]);
+  });
+
+  it('keeps one row per event when the gap list is empty', () => {
+    render([item({ eventId: 'evt-a' }), item({ eventId: 'evt-b' })]);
+
+    expect(component.rows().every(row => row.kind === 'item')).toBe(true);
+    expect(component.rows().length).toBe(2);
+  });
+
+  it('tracks a gap row by its kind, range, window and status', () => {
+    const seqGap = gap({ kind: 'SEQ_GAP', from: 5, to: 9, fromAt: null, toAt: null });
+    const silenceB = gap({ fromAt: '2026-01-01T00:30:00Z', toAt: '2026-01-01T00:35:00Z' });
+
+    expect(component.trackRow(0, { kind: 'gap', gap: seqGap })).toBe(
+      'gap-SEQ_GAP-5-9---UNEXPLAINED',
+    );
+    expect(component.trackRow(1, { kind: 'gap', gap: silenceB })).toBe(
+      'gap-HEARTBEAT_GAP-0-0-2026-01-01T00:30:00Z-2026-01-01T00:35:00Z-UNEXPLAINED',
+    );
+  });
+
+  it('labels a gap row accessibly with its kind, range and status', () => {
+    const silence = component.rowLabel({ kind: 'gap', gap: gap() });
+
+    expect(silence).toBe(
+      'Hueco por latido (2026-01-01T00:10:00Z a 2026-01-01T00:15:00Z), UNEXPLAINED',
+    );
+
+    const seq = component.rowLabel({
+      kind: 'gap',
+      gap: gap({ kind: 'SEQ_GAP', from: 5, to: 9, fromAt: null, toAt: null }),
+    });
+
+    expect(seq).toBe('Hueco de secuencia (del 5 al 9), UNEXPLAINED');
   });
 
   it('carries the active confidence filter when the type changes', () => {

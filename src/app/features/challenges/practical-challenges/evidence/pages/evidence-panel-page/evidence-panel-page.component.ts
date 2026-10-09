@@ -78,6 +78,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
         }
         <app-evidence-timeline
           [items]="items()"
+          [gaps]="summary()?.gaps ?? []"
           [typeFilter]="typeFilter()"
           [confidenceFilter]="confidenceFilter()"
           [loading]="loading()"
