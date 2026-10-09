@@ -253,6 +253,11 @@
   },
   "badges": {
     "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
+      "loadErrorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "emptyTitle": "No badges created yet",
+      "emptyDescription": "Create the first badge for this course using the button above.",
       "errors": {
         "title": "The badge could not be created",
         "duplicateName": "A badge with this name already exists in the course. Choose another name.",
@@ -266,7 +271,12 @@
       "pending": "Pending badges",
       "earnedOn": "Earned on {{ date }}",
       "emptyTitle": "No badges earned in this course yet",
-      "emptyDescription": "They are earned by completing roadmap nodes and challenges."
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges.",
+      "errorTitle": "Could not load badges",
+      "errorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "otherStudentsUnavailable": "Other students' badges are not available yet",
+      "openFromCourse": "Open the ranking from one of your courses to see your badges"
     },
     "criteria": {
       "MIN_XP": "Minimum accumulated XP",

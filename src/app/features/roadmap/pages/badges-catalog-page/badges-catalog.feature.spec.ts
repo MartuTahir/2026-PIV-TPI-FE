@@ -2,7 +2,8 @@ import { Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -54,7 +55,10 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideRouter([]),
+        provideRouter([
+          { path: 'roadmap/badges/:id', component: BadgesCatalogPageComponent },
+          { path: 'badges/:id', component: BadgesCatalogPageComponent },
+        ]),
         provideSpanishI18n(),
         HttpBadgesAdapter,
         { provide: BadgesDataPort, useExisting: HttpBadgesAdapter },
@@ -67,27 +71,17 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
           useValue: {
             courseCohortId: signal(COURSE_ID),
             sections: signal([]),
-          },
-        },
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              paramMap: {
-                get: (key: string): string | null => (key === 'id' ? COURSE_ID : null),
-              },
-              queryParamMap: { get: (): string | null => null },
-            },
+            open: (): void => undefined,
           },
         },
       ],
     }).compileComponents();
 
     httpTesting = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(BadgesCatalogPageComponent);
-    component = fixture.componentInstance;
+    const harness = await RouterTestingHarness.create();
+    component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
 
-    // Flush initial catalog query triggered on component creation
+    // Flush initial catalog query triggered on navigation
     const initReq = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
     expect(initReq.request.method).toBe('GET');
     const envelope: ApiResponse<BackendBadgeResponse[]> = {
@@ -96,6 +90,11 @@ describe('Feature: Badges Catalog (BDD)', (): void => {
       timestamp: '2026-10-06T00:00:00Z',
     };
     initReq.flush(envelope);
+
+    fixture = {
+      detectChanges: (): void => harness.detectChanges(),
+      nativeElement: harness.routeNativeElement,
+    } as unknown as ComponentFixture<BadgesCatalogPageComponent>;
     fixture.detectChanges();
   });
 

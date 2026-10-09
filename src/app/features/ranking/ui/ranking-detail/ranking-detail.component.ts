@@ -1,10 +1,15 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 
-import { catchError, of, switchMap } from 'rxjs';
+import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
-import { GenericAchievementBadge, GenericBadgeShowcase, GenericEmptyState } from '@2026-p4-fe/ui';
+import {
+  GenericAchievementBadge,
+  GenericBadgeShowcase,
+  GenericButton,
+  GenericEmptyState,
+} from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -39,6 +44,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
   selector: 'app-ranking-detail',
   imports: [
     GenericBadgeShowcase,
+    GenericButton,
     GenericEmptyState,
     StreakComponent,
     LivesComponent,
@@ -123,7 +129,17 @@ function isIdentified(f: DetailRow): f is RankingRow {
           <div class="rk-audit__grid">
             <div class="rk-stat">
               <span class="rk-stat__label">INSIGNIAS</span>
-              <span class="rk-stat__value tabular">{{ earnedBadges().length }}</span>
+              <span class="rk-stat__value tabular">
+                @if (isMe()) {
+                  @if (noCourse() || hasBadgesError()) {
+                    —
+                  } @else {
+                    {{ earnedBadges().length }}
+                  }
+                } @else {
+                  —
+                }
+              </span>
             </div>
             <div class="rk-stat">
               <span class="rk-stat__label">VIDAS PERD.</span>
@@ -149,24 +165,56 @@ function isIdentified(f: DetailRow): f is RankingRow {
           </div>
 
           <!-- Badges (HU-22). TODO(ui-kit#59): GenericBadgeShowcase read-only mode and translatable labels -->
-          <section class="rk-badges" aria-labelledby="rk-badges-earned">
-            <span id="rk-badges-earned" class="rk-stat__label">{{ 'badges.mine.earned' | t }}</span>
-            @if (earnedShowcase().length > 0) {
-              <generic-badge-showcase [badges]="earnedShowcase()" />
+          @if (isMe()) {
+            @if (noCourse()) {
+              <section class="rk-badges" aria-labelledby="rk-badges-no-course">
+                <span id="rk-badges-no-course" class="rk-stat__label">
+                  {{ 'badges.mine.openFromCourse' | t }}
+                </span>
+              </section>
+            } @else if (hasBadgesError()) {
+              <section class="rk-badges" aria-labelledby="rk-badges-earned">
+                <span id="rk-badges-earned" class="rk-stat__label">
+                  {{ 'badges.mine.earned' | t }}
+                </span>
+                <generic-empty-state
+                  [title]="'badges.mine.errorTitle' | t"
+                  [description]="'badges.mine.errorDescription' | t"
+                >
+                  <generic-button action variant="secondary" size="sm" (click)="retryBadges()">
+                    {{ 'badges.mine.retry' | t }}
+                  </generic-button>
+                </generic-empty-state>
+              </section>
             } @else {
-              <generic-empty-state
-                [title]="'badges.mine.emptyTitle' | t"
-                [description]="'badges.mine.emptyDescription' | t"
-              />
-            }
-          </section>
+              <section class="rk-badges" aria-labelledby="rk-badges-earned">
+                <span id="rk-badges-earned" class="rk-stat__label">
+                  {{ 'badges.mine.earned' | t }}
+                </span>
+                @if (earnedShowcase().length > 0) {
+                  <generic-badge-showcase [badges]="earnedShowcase()" />
+                } @else {
+                  <generic-empty-state
+                    [title]="'badges.mine.emptyTitle' | t"
+                    [description]="'badges.mine.emptyDescription' | t"
+                  />
+                }
+              </section>
 
-          @if (pendingShowcase().length > 0) {
-            <section class="rk-badges" aria-labelledby="rk-badges-pending">
-              <span id="rk-badges-pending" class="rk-stat__label">
-                {{ 'badges.mine.pending' | t }}
+              @if (pendingShowcase().length > 0) {
+                <section class="rk-badges" aria-labelledby="rk-badges-pending">
+                  <span id="rk-badges-pending" class="rk-stat__label">
+                    {{ 'badges.mine.pending' | t }}
+                  </span>
+                  <generic-badge-showcase [badges]="pendingShowcase()" />
+                </section>
+              }
+            }
+          } @else {
+            <section class="rk-badges" aria-labelledby="rk-badges-other">
+              <span id="rk-badges-other" class="rk-stat__label">
+                {{ 'badges.mine.otherStudentsUnavailable' | t }}
               </span>
-              <generic-badge-showcase [badges]="pendingShowcase()" />
             </section>
           }
         </div>
@@ -379,48 +427,85 @@ export class RankingDetailComponent {
   protected readonly anon = computed(() => this.row() as RankingAnonRow);
   private readonly route = inject(ActivatedRoute, { optional: true });
 
-  // Course from the URL only: RoadmapStore is providedIn root but needs RoadmapDataPort, which
-  // /ranking does not provide at root level, so injecting it crashed the whole detail.
-  private readonly courseCohortId = computed(
-    () =>
-      this.route?.snapshot.paramMap.get('id') ??
-      this.route?.snapshot.paramMap.get('courseId') ??
-      this.route?.snapshot.queryParamMap.get('courseId') ??
-      '',
-  );
+  private readonly paramMap = this.route?.paramMap
+    ? toSignal(this.route.paramMap, { initialValue: this.route.snapshot?.paramMap })
+    : signal(this.route?.snapshot?.paramMap ?? null);
+  private readonly queryParamMap = this.route?.queryParamMap
+    ? toSignal(this.route.queryParamMap, { initialValue: this.route.snapshot?.queryParamMap })
+    : signal(this.route?.snapshot?.queryParamMap ?? null);
+
+  // The course comes only from the URL (/ranking/:courseId). There is no silent fallback to the
+  // seed course: the real backend would reject it. Without a course, no badges are requested.
+  protected readonly courseCohortId = computed(() => {
+    const params = this.paramMap();
+    const query = this.queryParamMap();
+    return params?.get('courseId') ?? params?.get('id') ?? query?.get('courseId') ?? null;
+  });
+  protected readonly noCourse = computed(() => !this.courseCohortId());
+
+  protected readonly isMe = computed(() => {
+    const f = this.identified();
+    if (!f) return false;
+    const currentId = this.auth.currentUser()?.id;
+    return f.studentId === CURRENT_STUDENT_ID || (!!currentId && f.studentId === currentId);
+  });
 
   private readonly badgesQuery = computed(() => {
     const courseId = this.courseCohortId();
     const f = this.identified();
-    if (!courseId || !f) {
+    if (!courseId || !f || !this.isMe()) {
       return null;
     }
-    // ponytail: ranking rows are mock ids until the ranking HTTP adapter exists
-    const studentId =
-      f.studentId === CURRENT_STUDENT_ID
-        ? (this.auth.currentUser()?.id ?? f.studentId)
-        : f.studentId;
+    const studentId = this.auth.currentUser()?.id ?? f.studentId;
     return { courseId, studentId };
   });
 
-  private readonly studentBadges = toSignal(
-    toObservable(this.badgesQuery).pipe(
-      switchMap(query =>
-        query
-          ? this.badgesData
-              .getStudentBadges(query.courseId, query.studentId)
-              .pipe(
-                catchError(() =>
-                  of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
-                ),
-              )
-          : of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
-      ),
+  protected readonly reloadCount = signal(0);
+
+  private readonly studentBadgesState = toSignal(
+    combineLatest([toObservable(this.badgesQuery), toObservable(this.reloadCount)]).pipe(
+      switchMap(([query]) => {
+        if (!query) {
+          return of({
+            loading: false,
+            error: false,
+            data: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] },
+          });
+        }
+        return this.badgesData.getStudentBadges(query.courseId, query.studentId).pipe(
+          map(data => ({ loading: false, error: false, data })),
+          catchError(() =>
+            of({
+              loading: false,
+              error: true,
+              data: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] },
+            }),
+          ),
+          startWith({
+            loading: true,
+            error: false,
+            data: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] },
+          }),
+        );
+      }),
     ),
-    { initialValue: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] } },
+    {
+      initialValue: {
+        loading: false,
+        error: false,
+        data: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] },
+      },
+    },
   );
 
-  protected readonly earnedBadges = computed(() => this.studentBadges().earned);
+  protected readonly badgesLoading = computed(() => this.studentBadgesState().loading);
+  protected readonly hasBadgesError = computed(() => this.studentBadgesState().error);
+  protected readonly earnedBadges = computed(() => this.studentBadgesState().data.earned);
+
+  protected retryBadges(): void {
+    this.reloadCount.update(c => c + 1);
+  }
+
   /** Earned badges for the UI kit's showcase, with the award date as their description. */
   protected readonly earnedShowcase = computed(() => {
     this.i18n.lang(); // re-translate the descriptions when the language changes
@@ -436,7 +521,7 @@ export class RankingDetailComponent {
   /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
   protected readonly pendingShowcase = computed(() => {
     this.i18n.lang();
-    return this.studentBadges().pending.map(badge =>
+    return this.studentBadgesState().data.pending.map(badge =>
       this.toShowcase(badge, false, this.criterionText(badge)),
     );
   });
@@ -467,7 +552,6 @@ export class RankingDetailComponent {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
-      timeZone: 'UTC',
     }).format(date);
   }
 

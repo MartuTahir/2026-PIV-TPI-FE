@@ -53,9 +53,18 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
   // by passing the specified node. In the backend's BadgeEvaluator.java, SPECIFIC_MANDATORY_NODE
   // evaluates `checks.completedNode(studentId, badge.getNodeId())`, matching the exact completion
   // behavior of PER_NODE while satisfying the @NotNull constraint.
-  const criterion =
-    dto.criterion ?? (dto.type === 'PER_NODE' ? 'SPECIFIC_MANDATORY_NODE' : 'MIN_XP');
+  if (dto.type === 'CROSS_CUTTING' && !dto.criterion) {
+    throw new Error('Criterion is required for CROSS_CUTTING badges');
+  }
 
+  const criterion =
+    dto.criterion ?? (dto.type === 'PER_NODE' ? 'SPECIFIC_MANDATORY_NODE' : undefined);
+
+  if (!criterion) {
+    throw new Error('Criterion could not be determined for badge');
+  }
+
+  // ponytail: la descripcion de la insignia se arma en espanol fijo y queda guardada asi en el back; propuesta futura = que el back guarde la descripcion como clave i18n o que el front no la envie.
   return {
     name: dto.name.trim(),
     description: describeBadge(dto),

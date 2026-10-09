@@ -253,6 +253,11 @@
   },
   "badges": {
     "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
+      "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay insignias creadas",
+      "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
       "errors": {
         "title": "No se pudo crear la insignia",
         "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
@@ -266,7 +271,12 @@
       "pending": "Insignias pendientes",
       "earnedOn": "Obtenida el {{ date }}",
       "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
-      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap."
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap.",
+      "errorTitle": "No se pudieron cargar las insignias",
+      "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
+      "retry": "Reintentar",
+      "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
     },
     "criteria": {
       "MIN_XP": "XP mínimo acumulado",

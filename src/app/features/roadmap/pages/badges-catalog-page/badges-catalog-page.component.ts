@@ -1,8 +1,11 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { distinctUntilChanged, skip } from 'rxjs';
+
+import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -54,13 +57,16 @@ function createErrorKey(err: unknown): string {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     TPipe,
   ],
   template: `
     <div class="catalog-bar">
       <div class="catalog-title-row">
         <h2 class="rm-bar-title title-font">CATÁLOGO DE INSIGNIAS</h2>
-        <span class="catalog-count ui-font">{{ badges().length }} en total</span>
+        @if (!loadError() && !loading()) {
+          <span class="catalog-count ui-font">{{ badges().length }} en total</span>
+        }
       </div>
       <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
         ◀ Volver al editor
@@ -215,6 +221,20 @@ function createErrorKey(err: unknown): string {
 
     @if (loading()) {
       <p class="dim">Cargando...</p>
+    } @else if (loadError()) {
+      <generic-empty-state
+        [title]="'badges.catalog.loadErrorTitle' | t"
+        [description]="'badges.catalog.loadErrorDescription' | t"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="retry()">
+          {{ 'badges.catalog.retry' | t }}
+        </generic-button>
+      </generic-empty-state>
+    } @else if (badges().length === 0) {
+      <generic-empty-state
+        [title]="'badges.catalog.emptyTitle' | t"
+        [description]="'badges.catalog.emptyDescription' | t"
+      />
     } @else {
       <div class="catalog-grid">
         @for (i of badges(); track i.badgeId) {
@@ -403,11 +423,60 @@ export class BadgesCatalogPageComponent {
   protected readonly roles = inject(RoadmapRoleService);
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
-  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly route = inject(ActivatedRoute);
 
-  private readonly _badges = signal<BadgeCatalog[] | undefined>(undefined);
-  protected readonly loading = computed(() => this._badges() === undefined);
-  protected readonly badges = computed(() => this._badges() ?? []);
+  private readonly paramMap = this.route.paramMap
+    ? toSignal(this.route.paramMap, {
+        initialValue: this.route.snapshot?.paramMap,
+      })
+    : signal(this.route.snapshot?.paramMap ?? null);
+
+  protected readonly courseCohortId = computed(() => {
+    return this.paramMap()?.get('id') ?? '';
+  });
+
+  private readonly _badges = signal<BadgeCatalog[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal(false);
+  protected readonly badges = this._badges.asReadonly();
+
+  constructor() {
+    this.load();
+    if (this.route.paramMap) {
+      toObservable(this.courseCohortId)
+        .pipe(skip(1), distinctUntilChanged())
+        .subscribe(() => this.load());
+    }
+  }
+
+  load(): void {
+    const id = this.courseCohortId();
+    if (!id) {
+      this._badges.set([]);
+      this.loading.set(false);
+      this.loadError.set(true);
+      return;
+    }
+    this.loadError.set(false);
+    this.loading.set(true);
+    this.store.open(id);
+    this.data.getCatalog(id).subscribe({
+      next: list => {
+        this._badges.set(list);
+        this.loading.set(false);
+        this.loadError.set(false);
+      },
+      error: () => {
+        this._badges.set([]);
+        this.loading.set(false);
+        this.loadError.set(true);
+      },
+    });
+  }
+
+  protected retry(): void {
+    this.load();
+  }
 
   // ── creation ("＋ New badge") ──────────────────────────────
   protected readonly showForm = signal(false);
@@ -450,18 +519,6 @@ export class BadgesCatalogPageComponent {
     return !!this.nodeId();
   });
 
-  protected get courseCohortId(): string {
-    return (
-      this.route?.snapshot.paramMap.get('id') ??
-      this.route?.snapshot.queryParamMap.get('courseId') ??
-      this.store.courseCohortId()
-    );
-  }
-
-  constructor() {
-    this.load();
-  }
-
   protected create(e: Event): void {
     e.preventDefault();
     if (!this.formValid()) return;
@@ -477,7 +534,7 @@ export class BadgesCatalogPageComponent {
 
     this.saving.set(true);
     this.errorKey.set(null);
-    this.data.create(this.courseCohortId, dto).subscribe({
+    this.data.create(this.courseCohortId(), dto).subscribe({
       next: () => {
         this.saving.set(false);
         this.cancelForm();
@@ -528,22 +585,17 @@ export class BadgesCatalogPageComponent {
 
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {
     const code = i.code;
+    const lower = code?.toLowerCase();
     return (
       BADGE_ICONS[code] ??
+      (lower ? BADGE_ICONS[lower] : undefined) ??
       GENERIC_ICONS[code] ??
-      GENERIC_ICONS[code?.toLowerCase()] ??
+      (lower ? GENERIC_ICONS[lower] : undefined) ??
       GENERIC_ICONS['generic_star']
     );
   }
 
   protected typeLabel(i: BadgeCatalog): string {
     return i.type === 'PER_NODE' ? 'por nodo' : 'transversal';
-  }
-
-  private load(): void {
-    this.data.getCatalog(this.courseCohortId).subscribe({
-      next: list => this._badges.set(list),
-      error: () => this._badges.set([]),
-    });
   }
 }
