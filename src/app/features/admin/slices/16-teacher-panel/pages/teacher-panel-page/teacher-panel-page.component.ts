@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  LOCALE_ID,
   computed,
   effect,
   inject,
@@ -42,6 +43,7 @@ import {
   STUDENT_TABLE_COLUMNS,
   describePanelFailure,
   riskFilterItems,
+  toCourseOptions,
   toRiskFilter,
   toStudentRows,
   toTableRows,
@@ -84,6 +86,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
 export class TeacherPanelPageComponent {
   private readonly router = inject(Router);
   private readonly teacherPanel = inject(TeacherPanelService);
+  private readonly locale = inject(LOCALE_ID);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
   readonly courseId = input<string | undefined>(undefined);
@@ -95,6 +98,21 @@ export class TeacherPanelPageComponent {
   });
 
   readonly panelResource = this.teacherPanel.panelResource(() => this.course());
+
+  /** The user's own courses, to pick the course from a list instead of typing its id. */
+  readonly myCoursesResource = this.teacherPanel.myCoursesResource();
+
+  /**
+   * Options of the course picker. Empty while they load, when they could not be read and for a
+   * role T02 does not list cohorts to (an ADMIN today): the form then keeps the typed identifier,
+   * so none of that ever blocks the panel.
+   */
+  readonly courseOptions = computed(() =>
+    toCourseOptions(
+      this.myCoursesResource.hasValue() ? (this.myCoursesResource.value()?.content ?? []) : [],
+      this.locale,
+    ),
+  );
 
   // value() throws while a resource is in error, so it is only read once hasValue() says so.
   readonly panel = computed(() =>
