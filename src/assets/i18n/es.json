@@ -722,6 +722,12 @@
       }
     }
   },
+  "levelHud": {
+    "level": "Nivel",
+    "max": "Nivel máximo",
+    "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
+    "missingOne": "Falta 1 XP para el nivel {{ next }}"
+  },
   "myQuiz": {
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

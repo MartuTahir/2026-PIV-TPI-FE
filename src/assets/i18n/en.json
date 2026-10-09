@@ -722,6 +722,12 @@
       }
     }
   },
+  "levelHud": {
+    "level": "Level",
+    "max": "Max level",
+    "missing": "{{ xp }} XP left to level {{ next }}",
+    "missingOne": "1 XP left to level {{ next }}"
+  },
   "myQuiz": {
     "back": "Challenge catalog",
     "title": "My quiz",
