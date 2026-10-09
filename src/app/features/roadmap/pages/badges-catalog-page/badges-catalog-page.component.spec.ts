@@ -27,7 +27,7 @@ interface BadgesCatalogInternals {
 interface BadgesDataPortMock {
   getCatalog: ReturnType<typeof vi.fn>;
   create: ReturnType<typeof vi.fn>;
-  getEarnedByStudent: ReturnType<typeof vi.fn>;
+  getStudentBadges: ReturnType<typeof vi.fn>;
 }
 
 describe('BadgesCatalogPageComponent', () => {
@@ -52,7 +52,7 @@ describe('BadgesCatalogPageComponent', () => {
     badgesDataMock = {
       getCatalog: vi.fn(() => of([SAMPLE_BADGE])),
       create: vi.fn(() => of(SAMPLE_BADGE)),
-      getEarnedByStudent: vi.fn(() => of([])),
+      getStudentBadges: vi.fn(() => of({ earned: [], pending: [] })),
     };
 
     const roleServiceMock = {

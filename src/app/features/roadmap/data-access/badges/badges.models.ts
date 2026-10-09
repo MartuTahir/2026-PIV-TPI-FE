@@ -59,13 +59,26 @@ export interface BadgeCatalog {
 }
 
 /**
- * Badge EARNED by a student — same shape as the `Insignia` schema of
- * `GET /api/roadmap/alumnos/{aid}/insignias`. To display it you need to cross it with the
- * catalog by `badgeId` (name/icon do not travel here).
+ * Badge of a student (earned or pending) from GET /courses/{courseId}/students/{studentId}/badges.
+ * Self-contained: carries name, icon code and criterion, so it does not require crossing with the catalog.
  */
-export interface GrantedBadge {
+export interface StudentBadge {
   badgeId: string;
-  grantedIn: string;
+  /** Internal stable key / icon code (mapped from backend iconCode). */
+  code: string;
+  name: string;
+  description: string;
+  type: BadgeType;
+  criterion?: BadgeCriterion;
+  valueCriterion?: number;
+  nodeId?: string;
+  /** ISO-8601 instant when the badge was awarded; undefined when pending. */
+  grantedIn?: string;
+}
+
+export interface StudentBadges {
+  earned: StudentBadge[];
+  pending: StudentBadge[];
 }
 
 /** Creation body (`POST /api/roadmap/courses/{courseId}/badges`). */

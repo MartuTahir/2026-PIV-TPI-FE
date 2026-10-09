@@ -2,11 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { firstValueFrom } from 'rxjs';
-
 import { ApiResponse } from '../../../../core/models/api-response.model';
-import { NewBadge } from '../badges/badges.models';
-import { BackendBadgeResponse } from './backend-badges.dto';
+import { NewBadge, StudentBadges } from '../badges/badges.models';
+import { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
 import { BadgesApiError, HttpBadgesAdapter } from './http-badges.adapter';
 
 describe('HttpBadgesAdapter', () => {
@@ -260,10 +258,105 @@ describe('HttpBadgesAdapter', () => {
     });
   });
 
-  describe('getEarnedByStudent', () => {
-    it('delegates to earnedBadgesSeed (T-22.2 fallback)', async () => {
-      const badges = await firstValueFrom(adapter.getEarnedByStudent('student-1'));
-      expect(Array.isArray(badges)).toBe(true);
+  describe('getStudentBadges', () => {
+    const STUDENT_ID = 'student-uuid-456';
+
+    it('fetches from /api/roadmap/courses/{courseId}/students/{studentId}/badges and maps earned and pending badges', () => {
+      const mockResponse: BackendStudentBadges = {
+        earned: [
+          {
+            badgeId: 'b-earned-1',
+            name: 'Paso Firme',
+            description: 'Completar sección',
+            iconCode: 'GENERIC_STAR',
+            type: 'CROSS_CUTTING',
+            criterion: 'SECTION_NO_LIVES_LOST',
+            criterionValue: null,
+            nodeId: null,
+            awardedAt: '2026-10-06T12:00:00Z',
+          },
+        ],
+        pending: [
+          {
+            badgeId: 'b-pending-1',
+            name: 'Maestro del Algoritmo',
+            description: 'Insignia por nodo',
+            iconCode: 'GENERIC_GEM',
+            type: 'PER_NODE',
+            criterion: 'SPECIFIC_MANDATORY_NODE',
+            criterionValue: null,
+            nodeId: 'node-uuid-789',
+            awardedAt: null,
+          },
+        ],
+      };
+
+      const envelope: ApiResponse<BackendStudentBadges> = {
+        success: true,
+        data: mockResponse,
+        timestamp: '2026-10-06T00:00:00Z',
+      };
+
+      let result: StudentBadges | undefined;
+      adapter.getStudentBadges(COURSE_ID, STUDENT_ID).subscribe(badges => {
+        result = badges;
+      });
+
+      const req = httpTesting.expectOne(
+        `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(envelope);
+
+      expect(result).toEqual({
+        earned: [
+          {
+            badgeId: 'b-earned-1',
+            code: 'GENERIC_STAR',
+            name: 'Paso Firme',
+            description: 'Completar sección',
+            type: 'CROSS_CUTTING',
+            criterion: 'SECTION_NO_LIVES_LOST',
+            valueCriterion: undefined,
+            nodeId: undefined,
+            grantedIn: '2026-10-06T12:00:00Z',
+          },
+        ],
+        pending: [
+          {
+            badgeId: 'b-pending-1',
+            code: 'GENERIC_GEM',
+            name: 'Maestro del Algoritmo',
+            description: 'Insignia por nodo',
+            type: 'PER_NODE',
+            criterion: 'SPECIFIC_MANDATORY_NODE',
+            valueCriterion: undefined,
+            nodeId: 'node-uuid-789',
+            grantedIn: undefined,
+          },
+        ],
+      });
+    });
+
+    it('wraps a 403 into BadgesApiError', () => {
+      let apiError: BadgesApiError | undefined;
+      adapter.getStudentBadges(COURSE_ID, STUDENT_ID).subscribe({
+        next: () => fail('should have failed with 403'),
+        error: (err: unknown) => {
+          apiError = err as BadgesApiError;
+        },
+      });
+
+      const req = httpTesting.expectOne(
+        `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
+      );
+      req.flush(
+        { detail: 'student.not-enrolled', title: 'Forbidden' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(apiError instanceof BadgesApiError).toBe(true);
+      expect(apiError?.status).toBe(403);
     });
   });
 });

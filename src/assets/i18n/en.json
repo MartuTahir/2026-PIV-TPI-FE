@@ -260,6 +260,25 @@
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
       }
+    },
+    "mine": {
+      "earned": "Earned badges",
+      "pending": "Pending badges",
+      "earnedOn": "Earned on {{ date }}",
+      "emptyTitle": "No badges earned in this course yet",
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges."
+    },
+    "criteria": {
+      "MIN_XP": "Minimum accumulated XP",
+      "SECTION_NO_LIVES_LOST": "Section completed without losing lives",
+      "NODE_NO_RETRIES": "Node completed without retries",
+      "LIFE_RECOVERED": "Life recovered",
+      "LEVEL_REACHED": "Level reached",
+      "ZONE_P90": "Entered the P90 zone",
+      "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
+      "OPTIONAL_NODE_COMPLETED": "Optional node completed",
+      "SECTION_IN_ONE_DAY": "Section completed in one day",
+      "FIRST_ON_NODE": "First to complete a node"
     }
   },
   "navbar": {

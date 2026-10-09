@@ -1,5 +1,4 @@
-import { BadgeCatalog, GrantedBadge } from '../badges/badges.models';
-import { cohortMock } from '../../../ranking/data-access/mocks/ranking.seed';
+import { BadgeCatalog } from '../badges/badges.models';
 
 /**
  * The 14 badges of the catalog (pixel-art-arcade-icons skill, references/pixel-grids.md):
@@ -135,30 +134,4 @@ export function catalogBadgesSeed(): BadgeCatalog[] {
       pendingIcon: false,
     },
   ];
-}
-
-function hash(text: string): number {
-  let h = 0;
-  for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-/**
- * Badges earned by a student. There is no real endpoint yet (see `BadgesDataPort`),
- * so it is derived from `cohortMock()`: it uses the count that student already has in
- * `RankingRow.badges` (so as not to show a different number in ranking vs. here) and picks
- * a stable subset of the catalog with a simple hash — same student, same result
- * always, no real random.
- */
-export function earnedBadgesSeed(studentId: string): GrantedBadge[] {
-  const row = cohortMock().find(f => f.studentId === studentId);
-  const catalog = catalogBadgesSeed();
-  const count = Math.min(row?.badges ?? 0, catalog.length);
-
-  const sorted = [...catalog].sort((a, b) => hash(studentId + a.code) - hash(studentId + b.code));
-
-  return sorted.slice(0, count).map((badge, i) => ({
-    badgeId: badge.badgeId,
-    grantedIn: new Date(2026, 2, 1 + ((hash(studentId + badge.code) + i) % 60)).toISOString(),
-  }));
 }

@@ -1,7 +1,28 @@
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
-import type { BadgeCatalog, NewBadge } from '../badges/badges.models';
+import type { BadgeCatalog, NewBadge, StudentBadge } from '../badges/badges.models';
 import { describeBadge } from '../badges/badges.models';
-import type { BackendBadgeRequest, BackendBadgeResponse } from './backend-badges.dto';
+import type {
+  BackendBadgeRequest,
+  BackendBadgeResponse,
+  BackendStudentBadge,
+} from './backend-badges.dto';
+
+/**
+ * Maps a backend student badge to the front-facing StudentBadge interface.
+ */
+export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): StudentBadge {
+  return {
+    badgeId: dto.badgeId,
+    code: dto.iconCode,
+    name: dto.name,
+    description: dto.description,
+    type: dto.type,
+    criterion: dto.criterion ?? undefined,
+    valueCriterion: dto.criterionValue ?? undefined,
+    nodeId: dto.nodeId ?? undefined,
+    grantedIn: dto.awardedAt ?? undefined,
+  };
+}
 
 /**
  * Maps a backend BadgeResponse to the front-facing BadgeCatalog interface.

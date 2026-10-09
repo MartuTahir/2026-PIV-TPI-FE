@@ -4,16 +4,21 @@ import { ActivatedRoute } from '@angular/router';
 
 import { catchError, of, switchMap } from 'rxjs';
 
+import { GenericAchievementBadge, GenericBadgeShowcase, GenericEmptyState } from '@2026-p4-fe/ui';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
 import { RankingRow, RankingAnonRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
-import { BadgeCatalog, GrantedBadge } from '../../../roadmap/data-access/badges/badges.models';
-import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import {
+  CRITERIA_WITH_VALUE,
+  StudentBadge,
+} from '../../../roadmap/data-access/badges/badges.models';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
-import { BADGE_ICONS, type BadgeIcon } from '../../../roadmap/ui/badge-icons/badge-icons';
-import { GENERIC_ICONS } from '../../../roadmap/ui/badge-icons/generic-icons';
+import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
-import { PixelIconComponent } from '../../../roadmap/ui/pixel-icon/pixel-icon.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 
 type DetailRow = RankingRow | RankingAnonRow;
@@ -32,7 +37,14 @@ function isIdentified(f: DetailRow): f is RankingRow {
  */
 @Component({
   selector: 'app-ranking-detail',
-  imports: [PixelIconComponent, StreakComponent, LivesComponent, AvatarSpriteComponent],
+  imports: [
+    GenericBadgeShowcase,
+    GenericEmptyState,
+    StreakComponent,
+    LivesComponent,
+    AvatarSpriteComponent,
+    TPipe,
+  ],
   template: `
     <div class="rk-hud">
       <!-- Profile: hexagonal shield + identity -->
@@ -111,21 +123,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
           <div class="rk-audit__grid">
             <div class="rk-stat">
               <span class="rk-stat__label">INSIGNIAS</span>
-              <div
-                style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;min-height:18px"
-                [attr.aria-label]="earnedBadges().length + ' insignias'"
-              >
-                @for (i of earnedBadges(); track i.badgeId) {
-                  <app-pixel-icon
-                    [grid]="icon(i).grid"
-                    [colors]="icon(i).colors"
-                    [size]="18"
-                    [attr.title]="i.name"
-                  />
-                } @empty {
-                  <span class="dim-50 tabular" style="font-size:0.7rem">—</span>
-                }
-              </div>
+              <span class="rk-stat__value tabular">{{ earnedBadges().length }}</span>
             </div>
             <div class="rk-stat">
               <span class="rk-stat__label">VIDAS PERD.</span>
@@ -149,6 +147,28 @@ function isIdentified(f: DetailRow): f is RankingRow {
               <span class="rk-mark rk-mark--none">REGULAR</span>
             }
           </div>
+
+          <!-- Badges (HU-22). TODO(ui-kit#59): GenericBadgeShowcase read-only mode and translatable labels -->
+          <section class="rk-badges" aria-labelledby="rk-badges-earned">
+            <span id="rk-badges-earned" class="rk-stat__label">{{ 'badges.mine.earned' | t }}</span>
+            @if (earnedShowcase().length > 0) {
+              <generic-badge-showcase [badges]="earnedShowcase()" />
+            } @else {
+              <generic-empty-state
+                [title]="'badges.mine.emptyTitle' | t"
+                [description]="'badges.mine.emptyDescription' | t"
+              />
+            }
+          </section>
+
+          @if (pendingShowcase().length > 0) {
+            <section class="rk-badges" aria-labelledby="rk-badges-pending">
+              <span id="rk-badges-pending" class="rk-stat__label">
+                {{ 'badges.mine.pending' | t }}
+              </span>
+              <generic-badge-showcase [badges]="pendingShowcase()" />
+            </section>
+          }
         </div>
       }
     </div>
@@ -334,6 +354,13 @@ function isIdentified(f: DetailRow): f is RankingRow {
       height: 66%;
       background: #b9840c;
     }
+
+    .rk-badges {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-top: 0.4rem;
+    }
   `,
 })
 export class RankingDetailComponent {
@@ -342,49 +369,76 @@ export class RankingDetailComponent {
   readonly total = input<number>(0);
 
   private readonly badgesData = inject(BadgesDataPort);
+  private readonly auth = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly identified = computed(() => {
     const f = this.row();
     return isIdentified(f) ? f : null;
   });
   protected readonly anon = computed(() => this.row() as RankingAnonRow);
-  private readonly store = inject(RoadmapStore, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
 
-  private readonly courseCohortId = computed(() => {
-    return (
+  // Course from the URL only: RoadmapStore is providedIn root but needs RoadmapDataPort, which
+  // /ranking does not provide at root level, so injecting it crashed the whole detail.
+  private readonly courseCohortId = computed(
+    () =>
       this.route?.snapshot.paramMap.get('id') ??
+      this.route?.snapshot.paramMap.get('courseId') ??
       this.route?.snapshot.queryParamMap.get('courseId') ??
-      this.store?.courseCohortId() ??
-      ''
-    );
+      '',
+  );
+
+  private readonly badgesQuery = computed(() => {
+    const courseId = this.courseCohortId();
+    const f = this.identified();
+    if (!courseId || !f) {
+      return null;
+    }
+    // ponytail: ranking rows are mock ids until the ranking HTTP adapter exists
+    const studentId =
+      f.studentId === CURRENT_STUDENT_ID
+        ? (this.auth.currentUser()?.id ?? f.studentId)
+        : f.studentId;
+    return { courseId, studentId };
   });
 
-  private readonly catalogBadges = toSignal(
-    toObservable(this.courseCohortId).pipe(
-      switchMap(courseId =>
-        courseId
-          ? this.badgesData.getCatalog(courseId).pipe(catchError(() => of([] as BadgeCatalog[])))
-          : of([] as BadgeCatalog[]),
+  private readonly studentBadges = toSignal(
+    toObservable(this.badgesQuery).pipe(
+      switchMap(query =>
+        query
+          ? this.badgesData
+              .getStudentBadges(query.courseId, query.studentId)
+              .pipe(
+                catchError(() =>
+                  of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
+                ),
+              )
+          : of({ earned: [] as StudentBadge[], pending: [] as StudentBadge[] }),
       ),
     ),
-    { initialValue: [] as BadgeCatalog[] },
-  );
-  // toObservable instead of reading this.identified() here directly: an input.required() has no
-  // bound value yet during the component's construction (NG0951) — toObservable
-  // defers the first read until later, when the input is already set.
-  private readonly granted = toSignal(
-    toObservable(this.identified).pipe(
-      switchMap(f =>
-        f ? this.badgesData.getEarnedByStudent(f.studentId) : of([] as GrantedBadge[]),
-      ),
-    ),
-    { initialValue: [] as GrantedBadge[] },
+    { initialValue: { earned: [] as StudentBadge[], pending: [] as StudentBadge[] } },
   );
 
-  protected readonly earnedBadges = computed(() => {
-    const ids = new Set(this.granted().map(o => o.badgeId));
-    return this.catalogBadges().filter(i => ids.has(i.badgeId));
+  protected readonly earnedBadges = computed(() => this.studentBadges().earned);
+  /** Earned badges for the UI kit's showcase, with the award date as their description. */
+  protected readonly earnedShowcase = computed(() => {
+    this.i18n.lang(); // re-translate the descriptions when the language changes
+    return this.earnedBadges().map(badge => {
+      const date = this.formatDate(badge.grantedIn);
+      return this.toShowcase(
+        badge,
+        true,
+        date ? this.i18n.t('badges.mine.earnedOn', { date }) : undefined,
+      );
+    });
+  });
+  /** Pending badges, greyed out by the showcase, with the criterion that earns them. */
+  protected readonly pendingShowcase = computed(() => {
+    this.i18n.lang();
+    return this.studentBadges().pending.map(badge =>
+      this.toShowcase(badge, false, this.criterionText(badge)),
+    );
   });
 
   protected readonly xpPct = computed(() => {
@@ -405,13 +459,38 @@ export class RankingDetailComponent {
     return String(n).padStart(2, '0');
   }
 
-  protected icon(i: BadgeCatalog): BadgeIcon {
-    const code = i.code;
-    return (
-      BADGE_ICONS[code] ??
-      GENERIC_ICONS[code] ??
-      GENERIC_ICONS[code?.toLowerCase()] ??
-      BADGE_ICONS['badge_first_try']
-    );
+  /** Award date in the active language (dd/mm/yyyy in Spanish); empty when unknown. */
+  private formatDate(isoDate?: string): string {
+    const date = isoDate ? new Date(isoDate) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat(this.i18n.lang() === 'en' ? 'en-US' : 'es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  }
+
+  private toShowcase(
+    badge: StudentBadge,
+    earned: boolean,
+    description: string | undefined,
+  ): GenericAchievementBadge {
+    return {
+      id: badge.badgeId,
+      label: badge.name,
+      art: insigniaArtOf(badge.code),
+      earned,
+      description,
+    };
+  }
+
+  private criterionText(badge: StudentBadge): string {
+    const key = `badges.criteria.${badge.criterion}`;
+    if (!badge.criterion || !this.i18n.has(key)) return badge.description || '';
+    const label = this.i18n.t(key);
+    return CRITERIA_WITH_VALUE.has(badge.criterion) && badge.valueCriterion != null
+      ? `${label}: ${badge.valueCriterion}`
+      : label;
   }
 }
