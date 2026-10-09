@@ -36,6 +36,8 @@ describe('ParameterHistoryPageComponent', () => {
     isLoading?: boolean;
     error?: unknown;
     users?: AdminUser[];
+    usersLoading?: boolean;
+    usersError?: unknown;
   }): Promise<void> {
     resource = {
       value: (): ParameterHistoryEntry[] | undefined => state.value,
@@ -50,8 +52,8 @@ describe('ParameterHistoryPageComponent', () => {
     };
     usersResource = {
       value: (): AdminUser[] | undefined => state.users,
-      isLoading: (): boolean => false,
-      error: (): unknown => null,
+      isLoading: (): boolean => state.usersLoading ?? false,
+      error: (): unknown => state.usersError ?? null,
       reload: (): boolean => true,
       reloadCalls: 0,
       hasValue: (): boolean => state.users !== undefined,
@@ -297,6 +299,25 @@ describe('ParameterHistoryPageComponent', () => {
 
     const meta = element().querySelector('.version-meta');
     expect(meta?.textContent).toContain('usr-admin-1');
+  });
+
+  it('should show a loading label instead of the raw identifier while the directory loads', async () => {
+    await createFixture({ value: [entry], users: undefined, usersLoading: true });
+
+    expect(element().querySelector('.version-meta')?.textContent).toContain('Cargando autor…');
+    expect(element().querySelector('.version-meta')?.textContent).not.toContain('usr-admin-1');
+  });
+
+  it('should keep the author identifier and show no error when the directory fails', async () => {
+    await createFixture({
+      value: [entry],
+      users: undefined,
+      usersError: new HttpErrorResponse({ status: 500, error: { message: 'Caída' } }),
+    });
+
+    expect(element().querySelector('.version-meta')?.textContent).toContain('usr-admin-1');
+    expect(element().querySelector('generic-callout')).toBeNull();
+    expect(element().textContent).toContain('Ajuste por calibración');
   });
 
   it('should display Sistema when changedBy is SYSTEM or SYSTEM_SEED', async () => {

@@ -19,10 +19,8 @@ import {
   HistoryVersionView,
   ParameterHistoryEntry,
 } from '../../data-access/parameter-history.model';
-import {
-  formatHistoryAuthor,
-  ParameterHistoryService,
-} from '../../data-access/parameter-history.service';
+import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { formatHistoryAuthor } from '../../data-access/parameter-history.view';
 
 /**
  * Change history of a single parameter (Slice 04, HU01). The `key` route
@@ -81,7 +79,14 @@ export class ParameterHistoryPageComponent {
   readonly versions = computed<HistoryVersionView[]>(() =>
     [...this.historyEntries()]
       .sort((a, b) => b.version - a.version)
-      .map(entry => ({ ...entry, author: formatHistoryAuthor(entry.changedBy, this.userMap()) })),
+      .map(entry => ({
+        ...entry,
+        author: formatHistoryAuthor(
+          entry.changedBy,
+          this.userMap(),
+          this.usersResource.isLoading(),
+        ),
+      })),
   );
 
   readonly subtitle = computed(() => {

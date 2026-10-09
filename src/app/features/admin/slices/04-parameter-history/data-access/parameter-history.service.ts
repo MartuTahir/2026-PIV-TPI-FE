@@ -1,43 +1,16 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { API } from '../../../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { HttpGenericService } from '../../../../../core/http';
 
 import { AdminUser } from '../../../data-access/admin-users.model';
-import { HistoryAuthorInfo, HistoryUser, ParameterHistoryEntry } from './parameter-history.model';
+import { ParameterHistoryEntry } from './parameter-history.model';
 
 /** Builds the history endpoint of a parameter, or `undefined` when there is no key yet. */
 export function buildHistoryUrl(key: string): string | undefined {
   return key ? `/backoffice/parameters/${encodeURIComponent(key)}/history` : undefined;
-}
-
-/**
- * Resolves author identifier to human-readable information (full name, email and tooltip).
- */
-export function formatHistoryAuthor(
-  changedBy: string | null | undefined,
-  userMap?: Map<string, HistoryUser>,
-): HistoryAuthorInfo {
-  if (!changedBy) {
-    return { displayName: 'Sistema', tooltip: 'SYSTEM' };
-  }
-  if (changedBy === 'SYSTEM' || changedBy === 'SYSTEM_SEED') {
-    return { displayName: 'Sistema', tooltip: changedBy };
-  }
-  const user = userMap?.get(changedBy);
-  if (user) {
-    return {
-      displayName: user.fullName,
-      // The directory falls back to the email when a user has no names: show it only once.
-      email: user.email !== user.fullName ? user.email : undefined,
-      tooltip: changedBy,
-    };
-  }
-  return {
-    displayName: changedBy,
-    tooltip: changedBy,
-  };
 }
 
 /**
@@ -60,8 +33,13 @@ export class ParameterHistoryService {
 
   /**
    * Users directory of T01, to resolve authors' names and emails for history entries.
+   * It is optional: when it fails, the history keeps showing the author identifiers and
+   * no global toast is raised for it.
    */
   usersDirectoryResource(): HttpResourceRef<AdminUser[] | undefined> {
-    return this.httpService.resource<AdminUser[]>(() => API.users);
+    return this.httpService.resource<AdminUser[]>(() => ({
+      url: API.users,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    }));
   }
 }
