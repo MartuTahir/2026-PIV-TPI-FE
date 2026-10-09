@@ -607,7 +607,6 @@
       "listLabel": "Active sessions",
       "current": "Current session",
       "close": "Close",
-      "closeNamed": "Close session for {{ session }}",
       "location": "Location",
       "locationUnavailable": "Location unavailable",
       "ip": "IP",

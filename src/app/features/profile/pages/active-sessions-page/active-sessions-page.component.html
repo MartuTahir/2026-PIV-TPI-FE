@@ -20,7 +20,7 @@
     }
   </header>
 
-  @if (sessionsResource.isLoading()) {
+  @if (sessionsResource.isLoading() && !sessionsResource.hasValue()) {
     <div class="loading" aria-busy="true">
       <generic-spinner size="md" [label]="'profile.sessions.loading' | t" />
     </div>
@@ -53,7 +53,6 @@
                   variant="danger"
                   size="sm"
                   [disabled]="closing()"
-                  [attr.aria-label]="closeSessionLabel(session)"
                   (click)="requestClose(session)"
                 >
                   {{ 'profile.sessions.close' | t }} {{ sessionLabel(session) }}

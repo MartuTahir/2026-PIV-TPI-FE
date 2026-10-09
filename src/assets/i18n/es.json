@@ -607,7 +607,6 @@
       "listLabel": "Sesiones activas",
       "current": "Sesión actual",
       "close": "Cerrar",
-      "closeNamed": "Cerrar sesión de {{ session }}",
       "location": "Ubicación",
       "locationUnavailable": "Ubicación no disponible",
       "ip": "IP",

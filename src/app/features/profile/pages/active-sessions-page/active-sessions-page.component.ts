@@ -66,15 +66,13 @@ export class ActiveSessionsPageComponent {
   protected formatDateTime(value: string | null | undefined): string {
     if (!value) return this.i18n.t('profile.sessions.noData');
     const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return this.i18n.t('profile.sessions.noData');
+    if (date.getTime() <= 0 || Number.isNaN(date.getTime())) {
+      return this.i18n.t('profile.sessions.noData');
+    }
     return date.toLocaleString(this.i18n.lang() === 'es' ? 'es-AR' : 'en-US', {
       dateStyle: 'medium',
       timeStyle: 'short',
     });
-  }
-
-  protected closeSessionLabel(session: ActiveSession): string {
-    return this.i18n.t('profile.sessions.closeNamed', { session: this.sessionLabel(session) });
   }
 
   protected closeDialogTitle(): string {

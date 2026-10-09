@@ -42,11 +42,13 @@ describe('ActiveSessionsPageComponent', () => {
   let closeSession: ReturnType<typeof vi.fn>;
   let closeOtherSessions: ReturnType<typeof vi.fn>;
   let reload: ReturnType<typeof vi.fn>;
+  let isLoading: ReturnType<typeof signal<boolean>>;
 
   beforeEach(() => {
     closeSession = vi.fn((): Observable<void> => of(undefined));
     closeOtherSessions = vi.fn((): Observable<void> => of(undefined));
     reload = vi.fn();
+    isLoading = signal(false);
 
     TestBed.configureTestingModule({
       imports: [ActiveSessionsPageComponent],
@@ -58,7 +60,8 @@ describe('ActiveSessionsPageComponent', () => {
           useValue: {
             activeSessionsResource: (): object => ({
               value: signal(sessions),
-              isLoading: signal(false),
+              isLoading,
+              hasValue: (): boolean => true,
               error: signal(null),
               reload,
             }),
@@ -90,6 +93,22 @@ describe('ActiveSessionsPageComponent', () => {
         button.textContent?.includes('Cerrar Windows · Chrome'),
       ),
     ).toBe(false);
+  });
+
+  it('keeps the current sessions visible while reloading', () => {
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Android · Chrome');
+    expect(host.querySelector('.loading')).toBeNull();
+  });
+
+  it('shows no data for epoch dates', () => {
+    const component = fixture.componentInstance as unknown as {
+      formatDateTime(value: string): string;
+    };
+
+    expect(component.formatDateTime('1970-01-01T00:00:00Z')).toBe('Sin datos');
   });
 
   it('confirms and closes one remote session', () => {
