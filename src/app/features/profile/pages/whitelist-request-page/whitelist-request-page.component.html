@@ -31,7 +31,7 @@
       />
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button variant="cyan" type="submit" [disabled]="loading()" class="submit">

@@ -5,10 +5,12 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { throwError } from 'rxjs';
 import { vi } from 'vitest';
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
@@ -16,6 +18,8 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import {
   WhitelistEntry,
@@ -49,6 +53,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
   let errors: string[];
   let successes: string[];
   let information: string[];
+  let actorRoles: ReturnType<typeof signal<Role[]>>;
   const outOfRangeProblem = {
     type: 'https://tpi.utn.edu.ar/errors/validation',
     title: 'Invalid request',
@@ -68,6 +73,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     errors = [];
     successes = [];
     information = [];
+    actorRoles = signal<Role[]>(['ADMIN']);
     vi.spyOn(window, 'scrollTo').mockReturnValue(undefined);
     await TestBed.configureTestingModule({
       imports: [WhitelistAdminPageComponent],
@@ -75,6 +81,13 @@ describe('WhitelistAdminPageComponent pagination', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            hasAnyRole: (allowed: Role[]) => actorRoles().some(role => allowed.includes(role)),
+            isAdmin: () => actorRoles().includes('ADMIN'),
+          },
+        },
         provideSpanishI18n(),
         { provide: AuthService, useValue: {} },
         {
@@ -93,6 +106,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
         },
       ],
     }).compileComponents();
+    setRole('ADMIN');
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
     compiled = fixture.nativeElement as HTMLElement;
@@ -137,6 +151,27 @@ describe('WhitelistAdminPageComponent pagination', () => {
     element!.triggerEventHandler('click', undefined);
     fixture.detectChanges();
   }
+
+  function setRole(role: 'ADMIN' | 'GESTOR' | 'PROFESSOR'): void {
+    actorRoles.set([role]);
+  }
+
+  function roleOptions(): { value: string; label: string }[] {
+    const select = fixture.debugElement.query(By.css('generic-select'))
+      .componentInstance as GenericSelect;
+    return select.options();
+  }
+
+  it('offers ADMIN, GESTOR, and PROFESSOR targets only to ADMIN', () => {
+    loadPage(0);
+    expect(roleOptions().map(option => option.value)).toEqual(['ADMIN', 'GESTOR', 'PROFESSOR']);
+    setRole('GESTOR');
+    fixture.detectChanges();
+    expect(roleOptions().map(option => option.value)).toEqual(['GESTOR', 'PROFESSOR']);
+    setRole('PROFESSOR');
+    fixture.detectChanges();
+    expect(roleOptions()).toEqual([]);
+  });
 
   it('requests page zero with size ten and renders only its content and totals', () => {
     loadPage(0);
@@ -208,7 +243,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       .query(By.css('generic-input'))
       .triggerEventHandler('valueChange', 'new@example.com');
     fixture.detectChanges();
-    button('Habilitar').click();
+    button('Invitar').click();
     const request = http.expectOne(
       request => request.url === API.whitelist && request.method === 'POST',
     );
@@ -395,7 +430,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       .query(By.css('generic-input'))
       .triggerEventHandler('valueChange', 'new@example.com');
     fixture.detectChanges();
-    click('Habilitar');
+    click('Invitar');
     http
       .expectOne(request => request.url === API.whitelist && request.method === 'POST')
       .flush({ id: 'new-entry' });
@@ -448,7 +483,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
           .query(By.css('generic-input'))
           .triggerEventHandler('valueChange', 'new@example.com');
         fixture.detectChanges();
-        click('Habilitar');
+        click('Invitar');
         request = http.expectOne(item => item.url === API.whitelist && item.method === 'POST');
       } else if (action === 'delete') {
         click('Quitar');

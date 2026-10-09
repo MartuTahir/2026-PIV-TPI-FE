@@ -37,6 +37,7 @@ export const API = {
   notificationPreferences: `${API_BASE}/api/users/me/notification-preferences`,
   notificationPreference: (key: string) =>
     `${API_BASE}/api/users/me/notification-preferences/${key}`,
+  staffInvitationResend: (id: string) => `${API_BASE}/api/users/staff-invitations/${id}/resend`,
   activate: `${API_BASE}/api/users/public/registration/activate`,
   secondaryEmailConfirm: `${API_BASE}/api/users/public/registration/secondary-email/confirm`,
   alternateCode: `${API_BASE}/api/users/public/auth/2fa/alternate`,

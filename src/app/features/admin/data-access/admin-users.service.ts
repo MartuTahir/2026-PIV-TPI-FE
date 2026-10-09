@@ -54,6 +54,11 @@ export class AdminUsersService {
     return this.http.delete<void>(`${API.whitelist}/${id}`);
   }
 
+  /** Reissues an expired invitation for an existing whitelist entry. */
+  resendStaffInvitation(id: string): Observable<unknown> {
+    return this.http.post<unknown>(API.staffInvitationResend(id), {});
+  }
+
   /** ADMIN review queue — GET /api/users/whitelist/requests (DEC-29). */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return this.http.get<WhitelistRequest[]>(API.whitelistRequests);

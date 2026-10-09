@@ -55,11 +55,14 @@ export class WhitelistRequestPageComponent {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        if (error instanceof ApiError && error.slug === 'validation') {
-          this.errorMessage.set('Revisá el email ingresado.');
-        } else {
-          this.errorMessage.set('No pudimos enviar la solicitud. Probá de nuevo.');
-        }
+        const problemType = error instanceof ApiError ? error.problem.type.split('/').pop() : null;
+        this.errorMessage.set(
+          problemType === 'validation'
+            ? 'Revisá el email ingresado.'
+            : problemType === 'access-denied'
+              ? 'No tenés permisos para enviar esta solicitud.'
+              : 'No pudimos enviar la solicitud. Probá de nuevo.',
+        );
       },
     });
   }

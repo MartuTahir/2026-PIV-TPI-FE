@@ -15,6 +15,7 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   AdminUser,
   ReviewWhitelistRequest,
@@ -42,8 +43,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 const ROLE_OPTIONS: GenericSelectOption[] = [
-  { value: 'PROFESSOR', label: 'Profesor' },
+  { value: 'ADMIN', label: 'Administrador' },
   { value: 'GESTOR', label: 'Gestor' },
+  { value: 'PROFESSOR', label: 'Profesor' },
 ];
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
@@ -115,7 +117,13 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
   styleUrl: './whitelist-admin-page.component.css',
 })
 export class WhitelistAdminPageComponent {
-  protected readonly roleOptions = ROLE_OPTIONS;
+  protected readonly permissions = inject(PermissionsService);
+  protected readonly roleOptions = computed(() => {
+    if (!this.permissions.can('manageWhitelist')) return [];
+    return ROLE_OPTIONS.filter(
+      option => option.value !== 'ADMIN' || this.permissions.can('createUsers'),
+    );
+  });
   protected readonly roleFilterOptions = ROLE_FILTER_OPTIONS;
   protected readonly breadcrumb = BREADCRUMB;
   private readonly router = inject(Router);
@@ -214,6 +222,13 @@ export class WhitelistAdminPageComponent {
 
   protected addDirect(email: string): void {
     const value = email.trim();
+    if (
+      !this.permissions.can('manageWhitelist') ||
+      (this.directRole() === 'ADMIN' && !this.permissions.can('createUsers'))
+    ) {
+      this.toast.error('No tenés permisos para habilitar ese rol.');
+      return;
+    }
     if (!value) {
       this.toast.error('Ingresá un email');
       return;
@@ -227,13 +242,41 @@ export class WhitelistAdminPageComponent {
         next: () => {
           this.adding.set(false);
           this.directEmail.set('');
-          this.toast.success('Email habilitado en la lista blanca');
+          this.toast.success(
+            'La invitación se creó. La persona recibirá un enlace para continuar.',
+          );
           this.page.set(0);
           this.loadEntries();
         },
         error: () => {
           this.adding.set(false);
-          this.toast.error('No pudimos habilitar el email');
+          this.toast.error('No pudimos crear la invitación para ese email.');
+        },
+      });
+  }
+
+  protected setDirectRole(role: string): void {
+    if (role === 'ADMIN' || role === 'GESTOR' || role === 'PROFESSOR') {
+      this.directRole.set(role);
+    }
+  }
+
+  protected resendInvitation(entry: WhitelistEntry): void {
+    const invitation = entry.invitation;
+    if (invitation?.state !== 'EXPIRED' || this.adding()) return;
+    this.adding.set(true);
+    this.adminService
+      .resendStaffInvitation(invitation.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.adding.set(false);
+          this.toast.success('Si la invitación sigue disponible, se enviará un nuevo enlace.');
+          this.loadEntries();
+        },
+        error: () => {
+          this.adding.set(false);
+          this.toast.success('Si la invitación sigue disponible, se enviará un nuevo enlace.');
         },
       });
   }

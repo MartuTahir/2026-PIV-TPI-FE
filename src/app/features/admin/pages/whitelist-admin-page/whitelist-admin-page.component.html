@@ -144,20 +144,20 @@
     <generic-card padding="sm" class="direct-card">
       <div class="direct-form">
         <generic-input
-          label="Habilitar email"
+          label="Invitar por email"
           type="email"
           placeholder="docente@frc.utn.edu.ar"
-          hint="Entra directo, sin esperar a que lo pida."
+          hint="La persona recibirá un enlace para completar el alta."
           class="direct-email"
           [value]="directEmail()"
           (valueChange)="directEmail.set($event)"
         />
         <generic-select
           label="Rol"
-          [options]="roleOptions"
+          [options]="roleOptions()"
           class="direct-role"
           [value]="directRole()"
-          (valueChange)="directRole.set($any($event))"
+          (valueChange)="setDirectRole($event)"
         />
         <generic-button
           variant="primary"
@@ -166,7 +166,7 @@
           [disabled]="adding()"
           (click)="addDirect(directEmail())"
         >
-          {{ adding() ? 'Agregando…' : 'Habilitar' }}
+          {{ adding() ? 'Enviando…' : 'Invitar' }}
         </generic-button>
       </div>
     </generic-card>
@@ -215,6 +215,7 @@
                 <tr>
                   <th>Email</th>
                   <th>Rol</th>
+                  <th>Invitación</th>
                   <th>Agregado</th>
                   <th class="actions-col">Acción</th>
                 </tr>
@@ -225,6 +226,23 @@
                     <td class="primary break">{{ entry.email }}</td>
                     <td>
                       <generic-badge tone="cyan">{{ entry.role | roleLabel }}</generic-badge>
+                    </td>
+                    <td>
+                      @if (entry.invitation; as invitation) {
+                        {{ invitation.state }}
+                        @if (invitation.state === 'EXPIRED') {
+                          <generic-button
+                            variant="secondary"
+                            size="sm"
+                            [disabled]="adding()"
+                            (click)="resendInvitation(entry)"
+                          >
+                            Reenviar enlace
+                          </generic-button>
+                        }
+                      } @else {
+                        <span>Sin invitación activa</span>
+                      }
                     </td>
                     <td class="muted">
                       @if (entry.createdAt) {
