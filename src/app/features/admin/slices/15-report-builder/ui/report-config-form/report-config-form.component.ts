@@ -74,8 +74,8 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
     return info.note;
   }
   return info.availability === 'AWAITING_CONTRACT'
-    ? `Espera el contrato con ${info.sourceTeam}.`
-    : 'La fuente no provee este dato.';
+    ? 'Próximamente disponible (integración en curso).'
+    : 'Dato no suministrado por la fuente actual.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -193,6 +193,16 @@ export class ReportConfigFormComponent {
       disabled: info.availability !== 'AVAILABLE',
       description: metricUnavailableReason(info),
     })),
+  );
+
+  /** Metrics currently supported and selectable in the builder. */
+  readonly availableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => !choice.disabled),
+  );
+
+  /** Metrics pending integration or contract agreement, displayed grouped and disabled. */
+  readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => choice.disabled),
   );
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({

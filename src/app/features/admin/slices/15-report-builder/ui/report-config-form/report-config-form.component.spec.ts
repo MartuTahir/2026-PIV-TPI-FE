@@ -523,17 +523,22 @@ describe('ReportConfigFormComponent', () => {
 
       const box = metricCheckbox('CSAT: % satisfechos');
       expect(box.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-      expect(box.textContent).toContain('Espera el contrato con T02.');
+      expect(box.textContent).toContain('Próximamente disponible (integración en curso).');
+      expect(renderedText()).toContain('No disponibles todavía');
     });
 
     it('prefers the note of the backend as the reason', () => {
       fixture.componentRef.setInput('metrics', [
-        { ...AWAITING, availability: 'NOT_PROVIDED', note: 'T02 no publica encuestas.' },
+        {
+          ...AWAITING,
+          availability: 'NOT_PROVIDED',
+          note: 'Encuestas no habilitadas para este período.',
+        },
       ]);
       fixture.detectChanges();
 
       expect(metricCheckbox('CSAT: % satisfechos').textContent).toContain(
-        'T02 no publica encuestas.',
+        'Encuestas no habilitadas para este período.',
       );
     });
 

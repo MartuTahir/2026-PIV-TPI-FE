@@ -47,6 +47,21 @@
   gap: 0.25rem 1rem;
 }
 
+.unavailable-metrics-section {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--tpi-border);
+}
+
+.metric-group-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tpi-text-secondary);
+}
+
 .hint {
   margin: 0.5rem 0 0;
   font-size: 0.875rem;
