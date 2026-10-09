@@ -361,6 +361,44 @@
         "text": "Taking you to your dashboard."
       }
     },
+    "staffInvitation": {
+      "title": "Activate your access",
+      "subtitle": "Complete your details to continue.",
+      "loading": "Validating invitation…",
+      "registerTitle": "Invitation for {{ role }}",
+      "expires": "The link expires on {{ date }}.",
+      "email": "Invited email:",
+      "firstNames": "First names",
+      "lastNames": "Last names",
+      "password": "Password",
+      "acceptTerms": "I accept the current terms and conditions.",
+      "continue": "Continue",
+      "existingAccount": "Already have an account?",
+      "signIn": "Sign in normally",
+      "errors": {
+        "title": "We couldn't validate the invitation",
+        "invalid": "The invitation link is invalid or expired.",
+        "firstNames": "Enter your first names.",
+        "lastNames": "Enter your last names.",
+        "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "acceptTerms": "You must accept the terms.",
+        "termsUnavailable": "We couldn't load the current terms. Reload the page."
+      },
+      "otp": {
+        "title": "Verify your email",
+        "description": "Enter the code we sent to your institutional email.",
+        "code": "Verification code",
+        "codeError": "Enter the code you received.",
+        "verify": "Verify",
+        "resend": "Resend code",
+        "resendGeneric": "If the invitation is still valid, you'll receive a new code."
+      },
+      "login": {
+        "title": "Your email is verified",
+        "description": "Sign in with your account and complete the usual verification to continue.",
+        "action": "Go to sign in"
+      }
+    },
     "passwordReset": {
       "email": "Institutional email",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
@@ -391,6 +429,34 @@
       "missing": "The link has no valid token.",
       "backToPlatform": "Back to the platform",
       "login": "Sign in"
+    }
+  },
+  "admin": {
+    "whitelist": {
+      "inviteLabel": "Invite by email",
+      "inviteHint": "The person will receive a link to complete registration.",
+      "invite": "Invite",
+      "inviting": "Sending…",
+      "invitationColumn": "Invitation",
+      "entriesTable": "Whitelisted emails",
+      "noActiveInvitation": "No active invitation",
+      "resendInvitation": "Resend link",
+      "invitationCreated": "The invitation was created. The person will receive a link to continue.",
+      "resendGeneric": "If the invitation is still available, a new link will be sent.",
+      "errors": {
+        "roleDenied": "You don't have permission to grant that role.",
+        "invitationCreate": "We couldn't create the invitation for that email."
+      },
+      "invitationStates": {
+        "ISSUED": "Sent",
+        "REGISTERING": "Registration in progress",
+        "OTP_PENDING": "Awaiting verification",
+        "VERIFIED": "Verified",
+        "SUPERSEDED": "Completed",
+        "REVOKED": "Revoked",
+        "EXPIRED": "Expired",
+        "LOCKED": "Locked"
+      }
     }
   },
   "profile": {
@@ -532,6 +598,13 @@
       "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
       "action": "Request access"
     },
+    "whitelistRequest": {
+      "errors": {
+        "validation": "Check the email address you entered.",
+        "accessDenied": "You don't have permission to send this request.",
+        "generic": "We couldn't send the request. Try again."
+      }
+    },
     "admin": {
       "title": "Platform access",
       "lead": "Approve pending requests and enable teacher emails without waiting for them to ask.",
@@ -588,6 +661,21 @@
       "changePassword": "Change password",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "notificationPreferences": {
+      "title": "Access request notifications",
+      "lead": "Choose which request updates you want to receive.",
+      "requested": "Pending access requests",
+      "requestedHint": "Notify me when a new request needs review.",
+      "approved": "Approved requests",
+      "approvedHint": "Notify me when a request I submitted is approved.",
+      "rejected": "Rejected requests",
+      "rejectedHint": "Notify me when a request I submitted is rejected.",
+      "errors": {
+        "invalid": "The preference couldn't be saved. Check the option and try again.",
+        "load": "We couldn't load notification preferences.",
+        "save": "We couldn't save notification preferences. Try again."
+      }
     },
     "terms": {
       "title": "Terms and conditions",
