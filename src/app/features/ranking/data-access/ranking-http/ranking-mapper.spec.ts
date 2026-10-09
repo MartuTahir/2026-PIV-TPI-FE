@@ -91,6 +91,16 @@ describe('toRankingView — student view', () => {
     expect(view.list[1]).toMatchObject({ studentId: ME, name: 'Camila' });
   });
 
+  it('keeps the view without an own row when the response brings none', () => {
+    const view = toRankingView(
+      studentView({ me: null, list: [row(1), row(2)] }),
+      SELF,
+    ) as StudentRankingView;
+
+    expect(view.me).toBeNull();
+    expect(view.list.every(r => 'pseudonym' in r)).toBe(true);
+  });
+
   it('maps stats, level and the tiebreak criterion', () => {
     const tied = row(1, {
       stats: {

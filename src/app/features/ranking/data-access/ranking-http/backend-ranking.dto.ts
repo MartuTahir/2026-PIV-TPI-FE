@@ -33,7 +33,8 @@ export interface BackendRankingRow {
 
 export interface BackendStudentRankingView {
   role: 'STUDENT';
-  me: BackendRankingRow;
+  /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
+  me: BackendRankingRow | null;
   top3: BackendRankingRow[];
   bottom3: BackendRankingRow[];
   cutoffs: { p90: BackendRankingRow; p10: BackendRankingRow } | null;

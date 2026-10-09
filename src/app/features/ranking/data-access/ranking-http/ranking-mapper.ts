@@ -81,10 +81,10 @@ export function toRankingView(view: BackendRankingView, self: SelfProfile): Rank
     };
   }
   // In the student view the only identified row is the caller's own one.
-  const own: SelfProfile = { ...self, id: view.me.studentId ?? self.id };
+  const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
   return {
     role: 'STUDENT',
-    me: toIdentified(view.me, own.id ?? '', own),
+    me: view.me ? toIdentified(view.me, own.id ?? '', own) : null,
     top3: view.top3.map(toAnonymous),
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
