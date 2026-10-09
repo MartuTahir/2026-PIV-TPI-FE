@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { I18nPort } from '../../../../core/i18n';
 import { ProfileService } from '../../data-access/profile.service';
 
 @Component({
@@ -32,6 +33,7 @@ export class WhitelistRequestPageComponent {
   private readonly fb = inject(FormBuilder);
   private readonly profileService = inject(ProfileService);
   private readonly location = inject(Location);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly form = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
@@ -58,10 +60,10 @@ export class WhitelistRequestPageComponent {
         const problemType = error instanceof ApiError ? error.problem.type.split('/').pop() : null;
         this.errorMessage.set(
           problemType === 'validation'
-            ? 'Revisá el email ingresado.'
+            ? this.i18n.t('profile.whitelistRequest.errors.validation')
             : problemType === 'access-denied'
-              ? 'No tenés permisos para enviar esta solicitud.'
-              : 'No pudimos enviar la solicitud. Probá de nuevo.',
+              ? this.i18n.t('profile.whitelistRequest.errors.accessDenied')
+              : this.i18n.t('profile.whitelistRequest.errors.generic'),
         );
       },
     });

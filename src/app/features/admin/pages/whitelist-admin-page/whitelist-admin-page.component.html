@@ -144,10 +144,10 @@
     <generic-card padding="sm" class="direct-card">
       <div class="direct-form">
         <generic-input
-          label="Invitar por email"
+          [label]="'admin.whitelist.inviteLabel' | t"
           type="email"
           placeholder="docente@frc.utn.edu.ar"
-          hint="La persona recibirá un enlace para completar el alta."
+          [hint]="'admin.whitelist.inviteHint' | t"
           class="direct-email"
           [value]="directEmail()"
           (valueChange)="directEmail.set($event)"
@@ -166,7 +166,7 @@
           [disabled]="adding()"
           (click)="addDirect(directEmail())"
         >
-          {{ adding() ? 'Enviando…' : 'Invitar' }}
+          {{ (adding() ? 'admin.whitelist.inviting' : 'admin.whitelist.invite') | t }}
         </generic-button>
       </div>
     </generic-card>
@@ -210,14 +210,14 @@
       } @else {
         <generic-card tone="default" padding="none" class="table-card">
           <div class="table-scroll">
-            <table>
+            <table [attr.aria-label]="'admin.whitelist.entriesTable' | t">
               <thead>
                 <tr>
-                  <th>Email</th>
-                  <th>Rol</th>
-                  <th>Invitación</th>
-                  <th>Agregado</th>
-                  <th class="actions-col">Acción</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">{{ 'admin.whitelist.invitationColumn' | t }}</th>
+                  <th scope="col">Agregado</th>
+                  <th scope="col" class="actions-col">Acción</th>
                 </tr>
               </thead>
               <tbody>
@@ -229,7 +229,7 @@
                     </td>
                     <td>
                       @if (entry.invitation; as invitation) {
-                        {{ invitation.state }}
+                        {{ invitationStateLabel(invitation.state) }}
                         @if (invitation.state === 'EXPIRED') {
                           <generic-button
                             variant="secondary"
@@ -237,11 +237,11 @@
                             [disabled]="adding()"
                             (click)="resendInvitation(entry)"
                           >
-                            Reenviar enlace
+                            {{ 'admin.whitelist.resendInvitation' | t }}
                           </generic-button>
                         }
                       } @else {
-                        <span>Sin invitación activa</span>
+                        <span>{{ 'admin.whitelist.noActiveInvitation' | t }}</span>
                       }
                     </td>
                     <td class="muted">

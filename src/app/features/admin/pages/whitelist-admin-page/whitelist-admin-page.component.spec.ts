@@ -81,6 +81,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: TokenStoreService,
           useValue: {
@@ -88,7 +89,6 @@ describe('WhitelistAdminPageComponent pagination', () => {
             isAdmin: () => actorRoles().includes('ADMIN'),
           },
         },
-        provideSpanishI18n(),
         { provide: AuthService, useValue: {} },
         {
           provide: ToastService,
@@ -558,6 +558,7 @@ describe('WhitelistAdminPageComponent · expiration', () => {
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
       ],

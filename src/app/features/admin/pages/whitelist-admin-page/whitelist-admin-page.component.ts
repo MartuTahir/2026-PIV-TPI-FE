@@ -15,6 +15,7 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   AdminUser,
@@ -43,9 +44,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 const ROLE_OPTIONS: GenericSelectOption[] = [
-  { value: 'ADMIN', label: 'Administrador' },
-  { value: 'GESTOR', label: 'Gestor' },
-  { value: 'PROFESSOR', label: 'Profesor' },
+  { value: 'ADMIN', label: '' },
+  { value: 'GESTOR', label: '' },
+  { value: 'PROFESSOR', label: '' },
 ];
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
@@ -111,6 +112,7 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
     GenericTabs,
     GenericTextarea,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',
@@ -118,11 +120,16 @@ const STATUS_LABELS: Record<WhitelistRequest['status'], string> = {
 })
 export class WhitelistAdminPageComponent {
   protected readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
   protected readonly roleOptions = computed(() => {
+    this.i18n.lang();
     if (!this.permissions.can('manageWhitelist')) return [];
     return ROLE_OPTIONS.filter(
       option => option.value !== 'ADMIN' || this.permissions.can('createUsers'),
-    );
+    ).map(option => ({
+      ...option,
+      label: this.i18n.t(`navbar.roles.${option.value}`),
+    }));
   });
   protected readonly roleFilterOptions = ROLE_FILTER_OPTIONS;
   protected readonly breadcrumb = BREADCRUMB;
@@ -226,7 +233,7 @@ export class WhitelistAdminPageComponent {
       !this.permissions.can('manageWhitelist') ||
       (this.directRole() === 'ADMIN' && !this.permissions.can('createUsers'))
     ) {
-      this.toast.error('No tenés permisos para habilitar ese rol.');
+      this.toast.error(this.i18n.t('admin.whitelist.errors.roleDenied'));
       return;
     }
     if (!value) {
@@ -242,15 +249,13 @@ export class WhitelistAdminPageComponent {
         next: () => {
           this.adding.set(false);
           this.directEmail.set('');
-          this.toast.success(
-            'La invitación se creó. La persona recibirá un enlace para continuar.',
-          );
+          this.toast.success(this.i18n.t('admin.whitelist.invitationCreated'));
           this.page.set(0);
           this.loadEntries();
         },
         error: () => {
           this.adding.set(false);
-          this.toast.error('No pudimos crear la invitación para ese email.');
+          this.toast.error(this.i18n.t('admin.whitelist.errors.invitationCreate'));
         },
       });
   }
@@ -271,14 +276,20 @@ export class WhitelistAdminPageComponent {
       .subscribe({
         next: () => {
           this.adding.set(false);
-          this.toast.success('Si la invitación sigue disponible, se enviará un nuevo enlace.');
+          this.toast.success(this.i18n.t('admin.whitelist.resendGeneric'));
           this.loadEntries();
         },
         error: () => {
           this.adding.set(false);
-          this.toast.success('Si la invitación sigue disponible, se enviará un nuevo enlace.');
+          this.toast.success(this.i18n.t('admin.whitelist.resendGeneric'));
         },
       });
+  }
+
+  protected invitationStateLabel(
+    state: NonNullable<WhitelistEntry['invitation']>['state'],
+  ): string {
+    return this.i18n.t(`admin.whitelist.invitationStates.${state}`);
   }
 
   protected removeEntry(entry: WhitelistEntry): void {
