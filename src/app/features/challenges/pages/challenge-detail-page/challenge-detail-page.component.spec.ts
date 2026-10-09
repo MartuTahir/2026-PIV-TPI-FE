@@ -17,6 +17,7 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
 
@@ -281,17 +282,17 @@ describe('ChallengeDetailPageComponent', () => {
     expect(serviceStub.updateCalls).toBe(0);
   });
 
-  it('validates retries outside valid range [0, 3]', () => {
-    component.retries.set('9');
+  it('rejects negative retries', () => {
+    component.retries.set('-1');
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero entre 0 y 3 inclusive.',
+      'Los reintentos deben ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.updateCalls).toBe(0);
   });
 
-  it('validates approval threshold outside valid range [0, 100]', () => {
+  it('validates the approval threshold against the loaded score scale', () => {
     component.approvalThreshold.set('120');
     component.onSubmit();
 
@@ -299,6 +300,23 @@ describe('ChallengeDetailPageComponent', () => {
       'El puntaje debe ser un número entero entre 0 y 100 inclusive.',
     );
     expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  it('uses the score scale of the loaded version for the threshold', () => {
+    serviceStub.mockVersions.set([
+      {
+        ...serviceStub.mockVersions()![0],
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 },
+      },
+    ]);
+    TestBed.tick();
+
+    expect(component.maximumThreshold()).toBe(200);
+    component.approvalThreshold.set('150');
+    component.onSubmit();
+
+    expect(component.approvalThresholdError()).toBe('');
+    expect(serviceStub.updateCalls).toBe(1);
   });
 
   it('submits valid PUT payload with baseVersion and shows success message', () => {

@@ -32,6 +32,7 @@ import {
   ChallengeStatus,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { PublishDesafioRequest } from '../../types/desafio-publish.model';
 import {
   ChallengePublishMessageComponent,
@@ -106,6 +107,7 @@ export class ChallengeDetailPageComponent {
         mandatory: boolean;
         retries: number;
         approvalThreshold: number;
+        maxScore: number;
         currentVersion: number;
         /**
          * Only ever sourced from the challenges list resource: the versions
@@ -132,6 +134,7 @@ export class ChallengeDetailPageComponent {
         mandatory: latestVersion.mandatory,
         retries: latestVersion.retries,
         approvalThreshold: latestVersion.approvalThreshold,
+        maxScore: latestVersion.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
         currentVersion: latestVersion.versionNumber,
         status: statusFromList,
       };
@@ -149,6 +152,7 @@ export class ChallengeDetailPageComponent {
           mandatory: fromList.mandatory,
           retries: fromList.retries,
           approvalThreshold: fromList.approvalThreshold,
+          maxScore: fromList.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
           currentVersion: fromList.currentVersion,
           status: fromList.status,
         };
@@ -318,11 +322,16 @@ export class ChallengeDetailPageComponent {
       return 'La cantidad de reintentos es requerida.';
     }
     const num = Number(val);
-    if (!Number.isInteger(num) || num < 0 || num > 3) {
-      return 'Los reintentos deben ser un número entero entre 0 y 3 inclusive.';
+    if (!Number.isInteger(num) || num < 0) {
+      return 'Los reintentos deben ser un número entero mayor o igual a 0.';
     }
     return '';
   });
+
+  /** Score scale of the loaded version: the engine rejects a threshold above it. */
+  readonly maximumThreshold = computed(
+    () => this.resolvedChallenge()?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+  );
 
   readonly approvalThresholdError = computed<string>(() => {
     if (!this.hasSubmitted()) {
@@ -332,9 +341,10 @@ export class ChallengeDetailPageComponent {
     if (val === '') {
       return 'El puntaje de aprobación es requerido.';
     }
+    const maximum = this.maximumThreshold();
     const num = Number(val);
-    if (!Number.isInteger(num) || num < 0 || num > 100) {
-      return 'El puntaje debe ser un número entero entre 0 y 100 inclusive.';
+    if (!Number.isInteger(num) || num < 0 || num > maximum) {
+      return `El puntaje debe ser un número entero entre 0 y ${maximum} inclusive.`;
     }
     return '';
   });
@@ -443,157 +453,36 @@ export class ChallengeDetailPageComponent {
     });
   }
 
-  onRetriesKeydown(event: KeyboardEvent): void {
-    if (
-      event.key === 'Backspace' ||
-      event.key === 'Delete' ||
-      event.key === 'Tab' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      (event.ctrlKey && (event.key === 'a' || event.key === 'c' || event.key === 'v'))
-    ) {
-      return;
-    }
-    if (!/^[0-3]$/.test(event.key)) {
-      event.preventDefault();
-      return;
-    }
-    const target = event.target as HTMLInputElement | null;
-    if (target) {
-      let start = 0;
-      let end = 0;
-      try {
-        start = target.selectionStart ?? 0;
-        end = target.selectionEnd ?? 0;
-      } catch {
-        // Fallback
-      }
-      const selectionLength = end - start;
-      if (target.value.length >= 1 && selectionLength === 0) {
-        event.preventDefault();
-      }
-    }
-  }
-
+  /** Keeps retries as a non-negative integer. */
   onRetriesInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     if (!target) {
       return;
     }
-    const raw = target.value.trim();
-    if (raw.startsWith('-')) {
-      target.value = '0';
-      this.retries.set('0');
-      return;
-    }
-    const clean = raw.replace(/[^0-9]/g, '');
+    const clean = target.value.replace(/[^0-9]/g, '');
     if (clean === '') {
       target.value = '';
       this.retries.set('');
       return;
     }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 3) {
-      num = 3;
-    }
-    target.value = String(num);
-    this.retries.set(String(num));
+    target.value = String(parseInt(clean, 10));
+    this.retries.set(target.value);
   }
 
-  onRetriesPaste(event: ClipboardEvent): void {
-    const paste = event.clipboardData?.getData('text') ?? '';
-    const clean = paste.replace(/[^0-9]/g, '');
-    if (!clean) {
-      event.preventDefault();
-      return;
-    }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 3) {
-      num = 3;
-    }
-    event.preventDefault();
-    this.retries.set(String(num));
-  }
-
-  onApprovalThresholdKeydown(event: KeyboardEvent): void {
-    if (
-      event.key === 'Backspace' ||
-      event.key === 'Delete' ||
-      event.key === 'Tab' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      (event.ctrlKey && (event.key === 'a' || event.key === 'c' || event.key === 'v'))
-    ) {
-      return;
-    }
-    if (!/^[0-9]$/.test(event.key)) {
-      event.preventDefault();
-      return;
-    }
-    const target = event.target as HTMLInputElement | null;
-    if (target) {
-      let start = 0;
-      let end = 0;
-      try {
-        start = target.selectionStart ?? 0;
-        end = target.selectionEnd ?? 0;
-      } catch {
-        // Fallback
-      }
-      const val = target.value;
-      const nextVal = val.slice(0, start) + event.key + val.slice(end);
-      const num = parseInt(nextVal, 10);
-      if (!isNaN(num) && num > 100) {
-        event.preventDefault();
-      }
-    }
-  }
-
+  /** Keeps the threshold as an integer inside the loaded score scale. */
   onApprovalThresholdInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     if (!target) {
       return;
     }
-    const raw = target.value.trim();
-    if (raw.startsWith('-')) {
-      target.value = '0';
-      this.approvalThreshold.set('0');
-      return;
-    }
-    const clean = raw.replace(/[^0-9]/g, '');
+    const clean = target.value.replace(/[^0-9]/g, '');
     if (clean === '') {
       target.value = '';
       this.approvalThreshold.set('');
       return;
     }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 100) {
-      num = 100;
-    }
-    target.value = String(num);
-    this.approvalThreshold.set(String(num));
-  }
-
-  onApprovalThresholdPaste(event: ClipboardEvent): void {
-    const paste = event.clipboardData?.getData('text') ?? '';
-    const clean = paste.replace(/[^0-9]/g, '');
-    if (!clean) {
-      event.preventDefault();
-      return;
-    }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 100) {
-      num = 100;
-    }
-    event.preventDefault();
-    this.approvalThreshold.set(String(num));
+    const maximum = this.maximumThreshold();
+    target.value = String(Math.min(parseInt(clean, 10), maximum));
+    this.approvalThreshold.set(target.value);
   }
 }

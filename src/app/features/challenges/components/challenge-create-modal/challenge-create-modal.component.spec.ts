@@ -88,24 +88,34 @@ describe('ChallengeCreateModalComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates retries range between 0 and 3', () => {
+  it('rejects negative retries', () => {
     component.title.set('Algoritmos');
-    component.retries.set('5');
+    component.retries.set('-1');
     component.onSubmit();
 
     expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero entre 0 y 3 inclusive.',
+      'Los reintentos deben ser un número entero mayor o igual a 0.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates approval threshold range between 0 and 100', () => {
+  it('accepts retries above three, which PAR-13 now allows', () => {
+    component.title.set('Algoritmos');
+    component.retries.set('5');
+    component.onSubmit();
+
+    expect(component.retriesError()).toBe('');
+    expect(serviceStub.callCount).toBe(1);
+    expect(serviceStub.lastPayload?.retries).toBe(5);
+  });
+
+  it('validates approval threshold range between 0 and the score scale', () => {
     component.title.set('Algoritmos');
     component.approvalThreshold.set('150');
     component.onSubmit();
 
     expect(component.approvalThresholdError()).toBe(
-      'El porcentaje de aprobación debe ser un número entero entre 0 y 100.',
+      'El puntaje de aprobación debe ser un número entero entre 0 y 100.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
@@ -150,54 +160,7 @@ describe('ChallengeCreateModalComponent', () => {
     expect(component.title()).toBe('');
   });
 
-  it('blocks keydown for keys other than 0, 1, 2, 3 in retries input', () => {
-    let prevented = false;
-    const event = {
-      key: '5',
-      ctrlKey: false,
-      metaKey: false,
-      target: null,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as KeyboardEvent;
-
-    component.onRetriesKeydown(event);
-
-    expect(prevented).toBe(true);
-  });
-
-  it('allows keydown for valid retries digit (0, 1, 2, 3) when empty', () => {
-    component.retries.set('');
-    let prevented = false;
-    const event = {
-      key: '2',
-      ctrlKey: false,
-      metaKey: false,
-      target: null,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as KeyboardEvent;
-
-    component.onRetriesKeydown(event);
-
-    expect(prevented).toBe(false);
-  });
-
-  it('clamps retries input in onRetriesInput to maximum of 3', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '9';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onRetriesInput(event);
-
-    expect(inputElement.value).toBe('3');
-    expect(component.retries()).toBe('3');
-  });
-
-  it('clamps retries input in onRetriesInput to minimum of 0', () => {
+  it('keeps the retries input as a non-negative integer', () => {
     const inputElement = document.createElement('input');
     inputElement.value = '-2';
     const event = new Event('input');
@@ -205,27 +168,11 @@ describe('ChallengeCreateModalComponent', () => {
 
     component.onRetriesInput(event);
 
-    expect(inputElement.value).toBe('0');
-    expect(component.retries()).toBe('0');
+    expect(inputElement.value).toBe('2');
+    expect(component.retries()).toBe('2');
   });
 
-  it('prevents pasting invalid retries values in onRetriesPaste', () => {
-    let prevented = false;
-    const event = {
-      clipboardData: {
-        getData: () => '99',
-      },
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as ClipboardEvent;
-
-    component.onRetriesPaste(event);
-
-    expect(prevented).toBe(true);
-  });
-
-  it('clamps approval threshold to 100 on input', () => {
+  it('clamps the approval threshold input to the score scale', () => {
     const inputElement = document.createElement('input');
     inputElement.value = '150';
     const event = new Event('input');
@@ -237,104 +184,15 @@ describe('ChallengeCreateModalComponent', () => {
     expect(component.approvalThreshold()).toBe('100');
   });
 
-  it('clamps approval threshold to 0 on negative input', () => {
+  it('strips non-digit characters from the approval threshold input', () => {
     const inputElement = document.createElement('input');
-    inputElement.value = '-10';
+    inputElement.value = '7a0';
     const event = new Event('input');
     Object.defineProperty(event, 'target', { value: inputElement });
 
     component.onApprovalThresholdInput(event);
 
-    expect(inputElement.value).toBe('0');
-    expect(component.approvalThreshold()).toBe('0');
-  });
-
-  it('clamps approval threshold to 0 when negative value like -1058 is input', () => {
-    const inputElement = document.createElement('input');
-    inputElement.value = '-1058';
-    const event = new Event('input');
-    Object.defineProperty(event, 'target', { value: inputElement });
-
-    component.onApprovalThresholdInput(event);
-
-    expect(inputElement.value).toBe('0');
-    expect(component.approvalThreshold()).toBe('0');
-  });
-
-  it('blocks keydown in approval threshold for non-digit keys', () => {
-    let prevented = false;
-    const event = {
-      key: '-',
-      ctrlKey: false,
-      metaKey: false,
-      target: null,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as KeyboardEvent;
-
-    component.onApprovalThresholdKeydown(event);
-
-    expect(prevented).toBe(true);
-  });
-
-  it('blocks keydown in approval threshold when resulting number exceeds 100', () => {
-    let prevented = false;
-    const inputElement = document.createElement('input');
-    inputElement.value = '10';
-    inputElement.selectionStart = 2;
-    inputElement.selectionEnd = 2;
-
-    const event = {
-      key: '5',
-      ctrlKey: false,
-      metaKey: false,
-      target: inputElement,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as KeyboardEvent;
-
-    component.onApprovalThresholdKeydown(event);
-
-    expect(prevented).toBe(true);
-  });
-
-  it('allows keydown in approval threshold when resulting number is within [0, 100]', () => {
-    let prevented = false;
-    const inputElement = document.createElement('input');
-    inputElement.value = '7';
-    inputElement.selectionStart = 1;
-    inputElement.selectionEnd = 1;
-
-    const event = {
-      key: '5',
-      ctrlKey: false,
-      metaKey: false,
-      target: inputElement,
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as KeyboardEvent;
-
-    component.onApprovalThresholdKeydown(event);
-
-    expect(prevented).toBe(false);
-  });
-
-  it('prevents pasting invalid approval threshold in onApprovalThresholdPaste', () => {
-    let prevented = false;
-    const event = {
-      clipboardData: {
-        getData: () => '250',
-      },
-      preventDefault: () => {
-        prevented = true;
-      },
-    } as unknown as ClipboardEvent;
-
-    component.onApprovalThresholdPaste(event);
-
-    expect(prevented).toBe(true);
+    expect(inputElement.value).toBe('70');
+    expect(component.approvalThreshold()).toBe('70');
   });
 });

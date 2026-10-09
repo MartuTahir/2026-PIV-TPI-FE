@@ -72,11 +72,9 @@
         <div class="form-col">
           <generic-input
             type="text"
-            label="Reintentos permitidos (0 a 3) *"
+            label="Reintentos permitidos *"
             placeholder="2"
             [(value)]="retries"
-            (keydown)="onRetriesKeydown($event)"
-            (paste)="onRetriesPaste($event)"
             (input)="onRetriesInput($event)"
             [error]="retriesError()"
             [disabled]="isSubmitting()"
@@ -86,11 +84,9 @@
         <div class="form-col">
           <generic-input
             type="text"
-            label="Porcentaje de aprobación (0 a 100) *"
+            [label]="'Puntaje de aprobación (0 a ' + maximumThreshold() + ') *'"
             placeholder="70"
             [(value)]="approvalThreshold"
-            (keydown)="onApprovalThresholdKeydown($event)"
-            (paste)="onApprovalThresholdPaste($event)"
             (input)="onApprovalThresholdInput($event)"
             [error]="approvalThresholdError()"
             [disabled]="isSubmitting()"
