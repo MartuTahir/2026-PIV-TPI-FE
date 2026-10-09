@@ -446,8 +446,10 @@ export class RankingDetailComponent {
   protected readonly isMe = computed(() => {
     const f = this.identified();
     if (!f) return false;
-    const currentId = this.auth.currentUser()?.id;
-    return f.studentId === CURRENT_STUDENT_ID || (!!currentId && f.studentId === currentId);
+    const user = this.auth.currentUser();
+    // Staff would request badges with their own id and get 403 student.not-enrolled.
+    if (user && user.role.toLowerCase() !== 'student') return false;
+    return f.studentId === CURRENT_STUDENT_ID || f.studentId === user?.id;
   });
 
   private readonly badgesQuery = computed(() => {

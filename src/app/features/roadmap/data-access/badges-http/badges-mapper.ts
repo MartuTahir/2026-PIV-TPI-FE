@@ -64,7 +64,8 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     throw new Error('Criterion could not be determined for badge');
   }
 
-  // ponytail: la descripcion de la insignia se arma en espanol fijo y queda guardada asi en el back; propuesta futura = que el back guarde la descripcion como clave i18n o que el front no la envie.
+  // The description is built in fixed Spanish and stored as-is by the backend.
+  // Future: have the backend store an i18n key instead, or stop sending it from the front.
   return {
     name: dto.name.trim(),
     description: describeBadge(dto),

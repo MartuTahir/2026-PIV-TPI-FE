@@ -25,7 +25,7 @@ const ART: Record<string, InsigniaKind> = {
   generic_lightning: 'bolt',
   generic_medal: 'trophy',
   generic_key: 'shield',
-  generic_potion: 'heart',
+  generic_skull: 'target',
 };
 
 /** Art for a badge code; codes arrive in either case from the backend. Unknown codes get a shield. */

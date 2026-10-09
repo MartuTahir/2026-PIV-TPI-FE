@@ -149,6 +149,18 @@ describe('RankingDetailComponent', () => {
     expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, CURRENT_STUDENT_ID);
   });
 
+  it('does NOT fetch badges when a teacher opens the mock CURRENT_STUDENT_ID row (would 403)', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
+    badgesDataMock.getStudentBadges.mockClear();
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: CURRENT_STUDENT_ID });
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+  });
+
   it('does NOT fetch badges or send mock student IDs for other students (e.g. stu-07)', () => {
     badgesDataMock.getStudentBadges.mockClear();
 
