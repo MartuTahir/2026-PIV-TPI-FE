@@ -52,32 +52,30 @@ describe('describeAuditError', () => {
     });
   });
 
-  it('describeAuditError_502_explainsIdentityServiceFailureWithDetailAndRetry', () => {
+  it('describeAuditError_502_explainsBackofficeFailureWithDetailAndRetry', () => {
     // GIVEN
-    const error = backendError(502, 'The identity service does not expose the audit history');
+    const error = backendError(502, 'Bad Gateway');
 
     // WHEN
     const view = describeAuditError(error);
 
     // THEN
     expect(view).toEqual({
-      message: 'El servicio de identidad no pudo devolver el historial de auditoría.',
-      detail: 'The identity service does not expose the audit history',
+      message: 'El Backoffice no pudo devolver el historial de auditoría.',
+      detail: 'Bad Gateway',
       retryable: true,
     });
   });
 
-  it('describeAuditError_503_reportsUnavailableIdentityServiceWithRetry', () => {
+  it('describeAuditError_503_reportsUnavailableBackofficeWithRetry', () => {
     // GIVEN
-    const error = backendError(503, 'The identity service is not available');
+    const error = backendError(503, 'Service Unavailable');
 
     // WHEN
     const view = describeAuditError(error);
 
     // THEN
-    expect(view.message).toBe(
-      'El servicio de identidad no está disponible. Reintentá en unos minutos.',
-    );
+    expect(view.message).toBe('El Backoffice no está disponible. Reintentá en unos minutos.');
     expect(view.retryable).toBe(true);
   });
 
