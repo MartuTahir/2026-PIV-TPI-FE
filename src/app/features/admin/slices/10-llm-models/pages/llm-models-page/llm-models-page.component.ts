@@ -10,6 +10,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
@@ -67,6 +68,9 @@ export class LlmModelsPageComponent {
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
+
+  /** In-flight discovery, cancelled when another credential is picked. */
+  private discoverySubscription?: Subscription;
 
   /**
    * Full model catalog, loaded from the Backoffice facade.
@@ -164,9 +168,9 @@ export class LlmModelsPageComponent {
   });
 
   /**
-   * True once a model is picked: the name and the version come from it and cannot be edited.
+   * True once a model is picked: the name is its id and cannot be edited.
    */
-  readonly modelFieldsLocked = computed(() => this.selectedModel() !== null);
+  readonly modelNameLocked = computed(() => this.selectedModel() !== null);
 
   /**
    * Error text of the max-tokens field, with the ceiling the picked model imposes.
@@ -399,11 +403,13 @@ export class LlmModelsPageComponent {
     credentialId: string,
     preselectedModelId: string | null = null,
   ): void {
+    // A slower answer from a previously picked credential must not win: cancel it.
+    this.discoverySubscription?.unsubscribe();
     this.discoveredModels.set([]);
     this.selectedModel.set(null);
     this.discoverFailed.set(false);
     this.isDiscovering.set(true);
-    this.providersService
+    this.discoverySubscription = this.providersService
       .discoverModels(credentialId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -425,14 +431,15 @@ export class LlmModelsPageComponent {
   }
 
   /**
-   * Picks a model: the name and version become read-only and the token cap follows the model.
+   * Picks a model: the name becomes read-only (its id is what T07 deploys) and
+   * the token cap follows the model.
    *
    * @param model the model picked.
    */
   private applyModel(model: DiscoveredModel): void {
     this.selectedModel.set(model);
-    this.form.controls.modelName.setValue(model.displayName);
-    this.form.controls.modelVersion.setValue(model.modelId);
+    // T07 deploys the model by id (contract v3 `{ model_id }`): the visible name is only a label.
+    this.form.controls.modelName.setValue(model.modelId);
     const limit = this.maxTokensLimit();
     this.form.controls.maxTokens.setValidators([
       Validators.required,
@@ -456,6 +463,19 @@ export class LlmModelsPageComponent {
       Validators.max(MAX_TOKENS_PER_CALL),
     ]);
     this.form.controls.maxTokens.updateValueAndValidity();
+  }
+
+  /**
+   * Clears the model picker back to its initial state, so the form is ready for
+   * another registration (a previous picked model left it locked and capped).
+   */
+  private resetModelPicker(): void {
+    this.discoverySubscription?.unsubscribe();
+    this.selectedModel.set(null);
+    this.discoveredModels.set([]);
+    this.discoverFailed.set(false);
+    this.isDiscovering.set(false);
+    this.restoreMaxTokensValidator();
   }
 
   /**
@@ -506,6 +526,7 @@ export class LlmModelsPageComponent {
             temperature: 0.2,
             maxTokens: 800,
           });
+          this.resetModelPicker();
           this.models.reload();
         },
         error: error => {

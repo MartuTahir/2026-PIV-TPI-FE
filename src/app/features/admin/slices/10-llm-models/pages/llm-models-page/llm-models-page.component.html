@@ -40,19 +40,18 @@
       <generic-input
         label="Nombre del modelo"
         placeholder="Elegilo de la lista"
-        hint="Se completa al elegir un modelo."
+        hint="Se completa con el id del modelo elegido."
         [required]="true"
-        [disabled]="modelFieldsLocked()"
+        [disabled]="modelNameLocked()"
         [error]="fieldError('modelName', 'Ingresá el nombre del modelo.')"
         [value]="form.controls.modelName.value ?? ''"
         (valueChange)="form.controls.modelName.setValue($event)"
       />
       <generic-input
         label="Versión"
-        placeholder="Elegila de la lista"
-        hint="Se completa al elegir un modelo."
+        placeholder="2026-06"
+        hint="El descubrimiento no la trae: escribí la versión del proveedor."
         [required]="true"
-        [disabled]="modelFieldsLocked()"
         [error]="fieldError('modelVersion', 'Ingresá la versión del modelo.')"
         [value]="form.controls.modelVersion.value ?? ''"
         (valueChange)="form.controls.modelVersion.setValue($event)"

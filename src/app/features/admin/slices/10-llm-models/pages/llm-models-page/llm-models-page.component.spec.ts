@@ -708,10 +708,7 @@ describe('LlmModelsPageComponent', () => {
         '.create-form generic-input input[placeholder="Elegilo de la lista"]',
         VALID_FORM.modelName,
       );
-      fill(
-        '.create-form generic-input input[placeholder="Elegila de la lista"]',
-        VALID_FORM.modelVersion,
-      );
+      fill('.create-form generic-input input[placeholder="2026-06"]', VALID_FORM.modelVersion);
       fill('.create-form generic-select:nth-of-type(3) select', VALID_FORM.function);
       fill('.create-form generic-input:nth-of-type(3) input', String(VALID_FORM.temperature));
       fill('.create-form generic-input:nth-of-type(4) input', String(VALID_FORM.maxTokens));
@@ -782,16 +779,34 @@ describe('LlmModelsPageComponent', () => {
       expect(component.modelOptions()[0].value).toBe('gpt-4o');
     });
 
-    it('fills the read-only name and version and caps the tokens when a model is picked', async () => {
+    it('fills the read-only name from the model id and caps the tokens when a model is picked', async () => {
       await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
       component.onCredentialChange(CREDENTIALS[0].id);
 
       component.onModelChange('gpt-4o');
 
-      expect(component.form.controls.modelName.value).toBe('GPT-4o');
-      expect(component.form.controls.modelVersion.value).toBe('gpt-4o');
-      expect(component.modelFieldsLocked()).toBe(true);
+      // T07 deploys by id: the name is the model id, not the visible label
+      expect(component.form.controls.modelName.value).toBe('gpt-4o');
+      // the discovery carries no version, so it stays empty for the admin to fill
+      expect(component.form.controls.modelVersion.value).toBe('');
+      expect(component.modelNameLocked()).toBe(true);
       expect(component.maxTokensLimit()).toBe(4096);
+    });
+
+    it('resets the picker after a successful registration', async () => {
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.onModelChange('gpt-4o');
+      component.form.controls.modelVersion.setValue('2024-08');
+      component.form.controls.function.setValue('TUTOR');
+
+      component.submit();
+      createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'gpt-4o' });
+
+      expect(component.selectedModel()).toBeNull();
+      expect(component.discoveredModels().length).toBe(0);
+      expect(component.modelNameLocked()).toBe(false);
+      expect(component.maxTokensLimit()).toBe(MAX_TOKENS_PER_CALL);
     });
 
     it('preselects the credential and the model from the FX-08 query params', async () => {
@@ -803,7 +818,7 @@ describe('LlmModelsPageComponent', () => {
       );
 
       expect(component.form.controls.credentialId.value).toBe(CREDENTIALS[0].id);
-      expect(component.form.controls.modelName.value).toBe('GPT-4o');
+      expect(component.form.controls.modelName.value).toBe('gpt-4o');
       expect(component.selectedModel()?.modelId).toBe('gpt-4o');
     });
   });
