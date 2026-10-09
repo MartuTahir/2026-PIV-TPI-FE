@@ -1,29 +1,39 @@
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile as writeArtifactFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
 
+import { scope } from './optimize-glb-corpus.mjs';
+import {
+  loadRunReport,
+  verifyCorpus,
+  appliedHashes,
+  verifyServedCorpus,
+  verifyServedFiles,
+  assertContext,
+  readJson,
+  hashJson,
+  assertRunArtifact,
+} from './corpus-contract.mjs';
+
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '..', '..');
-const evidenceDirectory = path.join(repositoryRoot, 'docs', 'performance', 'evidence', 't-08-4');
+const evidenceDirectory = path.join(scope.runRoot, 'frontend');
 const capturesDirectory = path.join(evidenceDirectory, 'captures');
-const analysisPath = path.join(
-  repositoryRoot,
-  'docs',
-  'performance',
-  'evidence',
-  't-08-3',
-  'corpus-analysis.json',
-);
 const frontendUrl =
   process.env.T08_4_FRONTEND_URL ?? 'http://127.0.0.1:4200/assets/roadmap/world-3d/index.html';
 const chromePath =
   process.env.CHROME_PATH ?? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const biomes = ['Desert', 'Forest', 'Sandstone', 'Snow', 'Nether', 'Space'];
 const viewport = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
+
+async function writeFile(file, contents, options) {
+  await assertRunArtifact(scope, file, contents);
+  await writeArtifactFile(file, contents, options);
+}
 
 function wait(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -189,13 +199,15 @@ async function captureVariant(variant) {
   if (!['original', 'optimized'].includes(variant)) {
     throw new Error('Variant must be original or optimized.');
   }
-  const analysis = JSON.parse(await readFile(analysisPath, 'utf8'));
-  if (analysis.models.length !== 115) throw new Error('Expected 115 models in T-08.3 analysis.');
+  const analysis = await loadRunReport(scope);
+  const hashes = variant === 'optimized' ? appliedHashes(analysis) : undefined;
+  await verifyCorpus(scope, { hashes });
+  await verifyServedCorpus(scope, hashes, frontendUrl);
   const modelUrls = analysis.models.map(model => `/${model.model.replace(/^src\//u, '')}`);
   const candidateUrls = analysis.models
     .filter(model => model.action === 'quantize')
     .map(model => `/${model.model.replace(/^src\//u, '')}`);
-  if (candidateUrls.length !== 37) throw new Error('Expected 37 quantization candidates.');
+
   const profile = path.join(os.tmpdir(), `t08-4-${variant}-${process.pid}-${Date.now()}`);
   const debugPort = variant === 'original' ? 9340 : 9341;
   const browser = spawn(
@@ -485,6 +497,8 @@ async function captureVariant(variant) {
     const corpusLoaded = corpusResults.filter(result => result.loaded);
     const corpusFailed = corpusResults.filter(result => !result.loaded);
     const result = {
+      context: scope.context,
+      reportSha256: hashJson(analysis),
       variant,
       capturedAt: new Date().toISOString(),
       frontendUrl,
@@ -597,13 +611,35 @@ function simulateGalleryAttribution() {
   );
 }
 
+export function isolatedOutputRoutes(report) {
+  return Object.fromEntries(
+    report.models
+      .filter(model => model.action === 'quantize')
+      .map(model => [
+        '/docs/performance/evidence/t-08-3/generated/' +
+          model.model.slice('src/assets/'.length).replace(/\.glb$/, '.quantized.glb'),
+        '/' + model.output,
+      ]),
+  );
+}
+
 async function captureIsolated(version) {
+  const report = await loadRunReport(scope);
+  await verifyCorpus(scope);
+  const outputRoutes = isolatedOutputRoutes(report);
   if (!['r160', 'r186'].includes(version)) {
     throw new Error('Isolated version must be r160 or r186.');
   }
   const isolatedUrl =
     process.env.T08_4_ISOLATED_URL ??
     `http://127.0.0.1:43182/docs/performance/evidence/t-08-4/isolated-${version}.html`;
+  await verifyServedFiles(
+    report.models.flatMap(model => [
+      ['/' + model.model, model.originalSha256],
+      ...(model.action === 'quantize' ? [['/' + model.output, model.outputSha256]] : []),
+    ]),
+    isolatedUrl,
+  );
   const profile = path.join(os.tmpdir(), `t08-4-isolated-${version}-${process.pid}-${Date.now()}`);
   const debugPort = version === 'r160' ? 9350 : 9351;
   const browser = spawn(
@@ -632,6 +668,19 @@ async function captureIsolated(version) {
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
     await cdp.send('Emulation.setDeviceMetricsOverride', viewport);
+    // Reuse the historical harness read-only, redirecting only its generated GLB fetches.
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `const routes = ${JSON.stringify(outputRoutes)};
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+          if (url.pathname.startsWith('/docs/performance/evidence/t-08-3/generated/')) {
+            if (!routes[url.pathname]) throw new Error('Unapproved isolated output: ' + url.pathname);
+            return originalFetch(new URL(routes[url.pathname], location.href).href, init);
+          }
+          return originalFetch(input, init);
+        };`,
+    });
     await cdp.send('Page.navigate', { url: isolatedUrl });
     await waitFor(cdp, 'document.readyState === "complete"', `${version} document load`);
     const result = await waitFor(
@@ -656,6 +705,9 @@ async function captureIsolated(version) {
       `${JSON.stringify(
         {
           ...result,
+          context: scope.context,
+          reportSha256: hashJson(report),
+          outputRoutes,
           capturedAt: new Date().toISOString(),
           url: isolatedUrl,
           screenshot: path.relative(repositoryRoot, screenshotPath).replaceAll('\\', '/'),
@@ -793,6 +845,12 @@ function encodePng(width, height, rgba) {
 }
 
 async function compareCaptures() {
+  const report = await loadRunReport(scope);
+  for (const variant of ['original', 'optimized']) {
+    const result = await readJson(path.join(evidenceDirectory, variant + '-results.json'));
+    assertContext(result.context, scope);
+    if (result.reportSha256 !== hashJson(report)) throw new Error('Capture report mismatch');
+  }
   const comparisonsDirectory = path.join(capturesDirectory, 'comparisons');
   await mkdir(comparisonsDirectory, { recursive: true });
   const comparisons = [];
@@ -802,11 +860,14 @@ async function compareCaptures() {
       kind: 'biome',
       filename: `${biome.toLowerCase()}.png`,
     })),
-    ...Array.from({ length: 4 }, (_, index) => ({
-      area: `Gallery ${index + 1}`,
-      kind: 'candidate-gallery',
-      filename: `gallery-${index + 1}.png`,
-    })),
+    ...Array.from(
+      { length: Math.ceil(report.models.filter(model => model.action === 'quantize').length / 10) },
+      (_, index) => ({
+        area: `Gallery ${index + 1}`,
+        kind: 'candidate-gallery',
+        filename: `gallery-${index + 1}.png`,
+      }),
+    ),
   ];
   for (const capture of captureSets) {
     const { area, kind, filename } = capture;
@@ -853,9 +914,13 @@ async function compareCaptures() {
     comparisons.push({
       area,
       kind,
-      original: `docs/performance/evidence/t-08-4/captures/original/${filename}`,
-      optimized: `docs/performance/evidence/t-08-4/captures/optimized/${filename}`,
-      comparison: `docs/performance/evidence/t-08-4/captures/comparisons/${filename}`,
+      original: path
+        .relative(repositoryRoot, path.join(capturesDirectory, 'original', filename))
+        .replaceAll('\\', '/'),
+      optimized: path
+        .relative(repositoryRoot, path.join(capturesDirectory, 'optimized', filename))
+        .replaceAll('\\', '/'),
+      comparison: path.relative(repositoryRoot, comparisonPath).replaceAll('\\', '/'),
       width: original.width,
       height: original.height,
       differentPixels,
@@ -866,7 +931,7 @@ async function compareCaptures() {
   }
   await writeFile(
     path.join(evidenceDirectory, 'comparison-results.json'),
-    `${JSON.stringify({ generatedAt: new Date().toISOString(), comparisons }, null, 2)}\n`,
+    `${JSON.stringify({ context: scope.context, reportSha256: hashJson(report), generatedAt: new Date().toISOString(), comparisons }, null, 2)}\n`,
     'utf8',
   );
   comparisons.forEach(comparison =>
@@ -876,13 +941,17 @@ async function compareCaptures() {
   );
 }
 
-const command = process.argv[2];
-if (command === 'capture') await captureVariant(process.argv[3]);
-else if (command === 'capture-isolated') await captureIsolated(process.argv[3]);
-else if (command === 'compare') await compareCaptures();
-else if (command === 'simulate-gallery-attribution') simulateGalleryAttribution();
-else {
-  throw new Error(
-    'Usage: node scripts/3d/validate-frontend-glb.mjs capture <original|optimized> | capture-isolated <r160|r186> | compare | simulate-gallery-attribution',
-  );
+async function main() {
+  const command = process.argv[2];
+  if (command === 'capture') await captureVariant(process.argv[3]);
+  else if (command === 'capture-isolated') await captureIsolated(process.argv[3]);
+  else if (command === 'compare') await compareCaptures();
+  else if (command === 'simulate-gallery-attribution') simulateGalleryAttribution();
+  else {
+    throw new Error(
+      'Usage: node scripts/3d/validate-frontend-glb.mjs capture <original|optimized> | capture-isolated <r160|r186> | compare | simulate-gallery-attribution',
+    );
+  }
 }
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  await main();

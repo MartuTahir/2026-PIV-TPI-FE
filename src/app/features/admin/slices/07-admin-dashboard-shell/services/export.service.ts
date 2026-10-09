@@ -47,6 +47,16 @@ export class ExportService {
   }
 
   /**
+   * Saves a file the backend already built, e.g. an asynchronous export (HU09).
+   *
+   * @param blob file content
+   * @param fullFilename file name, with extension
+   */
+  saveBlob(blob: Blob, fullFilename: string): void {
+    this.triggerDownload(blob, fullFilename);
+  }
+
+  /**
    * Converts a list of objects to a CSV string, escaping commas, line breaks
    * and quotes.
    */

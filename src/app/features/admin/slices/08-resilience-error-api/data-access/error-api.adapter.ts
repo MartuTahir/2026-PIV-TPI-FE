@@ -8,7 +8,7 @@ import { ErrorApi } from './error-api.model';
  * Angular fills it with internal diagnostics that include the request URL
  * ("Http failure response for ..." / "Http failure during parsing for ...").
  */
-const DEFAULT_SERVER_MESSAGE = 'An unexpected server error occurred.';
+const DEFAULT_SERVER_MESSAGE = 'Ocurrió un error inesperado del servidor.';
 
 /**
  * Checks whether a body is an HTML page (e.g. a proxy or gateway error page) rather than a message.
@@ -58,9 +58,9 @@ export function toErrorApi(error: unknown): ErrorApi {
       return {
         timestamp: currentTimestamp,
         status: 0,
-        error: 'Network Error',
+        error: 'Error de red',
         message:
-          'Unable to connect to the administration server. Please verify your network connection or try again later.',
+          'No pudimos conectarnos con el servidor de administración. Verificá tu conexión de red o intentá de nuevo más tarde.',
       };
     }
 
@@ -78,7 +78,7 @@ export function toErrorApi(error: unknown): ErrorApi {
       return {
         timestamp: currentTimestamp,
         status: error.status || 500,
-        error: error.statusText || 'Server Error',
+        error: error.statusText || 'Error del servidor',
         message: isHtml
           ? `Unexpected HTML response received from administration service (HTTP ${error.status || 500}).`
           : error.error.trim() || DEFAULT_SERVER_MESSAGE,
@@ -93,7 +93,7 @@ export function toErrorApi(error: unknown): ErrorApi {
           ? record['error']
           : typeof record['code'] === 'string'
             ? record['code']
-            : error.statusText || 'Server Error';
+            : error.statusText || 'Error del servidor';
       const message =
         typeof record['message'] === 'string' ? record['message'] : DEFAULT_SERVER_MESSAGE;
       const timestamp =
@@ -110,7 +110,7 @@ export function toErrorApi(error: unknown): ErrorApi {
     return {
       timestamp: currentTimestamp,
       status: error.status || 500,
-      error: error.statusText || 'Server Error',
+      error: error.statusText || 'Error del servidor',
       message: error.statusText || DEFAULT_SERVER_MESSAGE,
     };
   }
@@ -124,7 +124,7 @@ export function toErrorApi(error: unknown): ErrorApi {
     return {
       timestamp: currentTimestamp,
       status: problem.status,
-      error: problem.title || 'Server Error',
+      error: problem.title || 'Error del servidor',
       message: problem.detail?.trim() || problem.title?.trim() || DEFAULT_SERVER_MESSAGE,
     };
   }
@@ -133,8 +133,8 @@ export function toErrorApi(error: unknown): ErrorApi {
     return {
       timestamp: currentTimestamp,
       status: 500,
-      error: error.name || 'Client Error',
-      message: error.message || 'An unexpected client error occurred.',
+      error: error.name || 'Error del cliente',
+      message: error.message || 'Ocurrió un error inesperado en el cliente.',
     };
   }
 
@@ -145,15 +145,15 @@ export function toErrorApi(error: unknown): ErrorApi {
       status: 500,
       error: 'Error',
       message: isHtml
-        ? 'Unexpected HTML error response received.'
-        : error.trim() || 'An unexpected error occurred.',
+        ? 'Se recibió una respuesta de error HTML inesperada.'
+        : error.trim() || 'Ocurrió un error inesperado.',
     };
   }
 
   return {
     timestamp: currentTimestamp,
     status: 500,
-    error: 'Unknown Error',
-    message: 'An unexpected error occurred in the administration service.',
+    error: 'Error desconocido',
+    message: 'Ocurrió un error inesperado en el servicio de administración.',
   };
 }

@@ -194,16 +194,16 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     return (harness.routeNativeElement?.querySelector('h1')?.textContent ?? '').trim();
   }
 
-  it('keeps the "Gestionar vitrinas" heading at /marketplace/manage', async () => {
-    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  it('keeps the "Vitrinas" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
-  it('shows the "Gestionar vitrinas" heading at /marketplace for a PROFESSOR', async () => {
-    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Gestionar vitrinas');
+  it('shows the "Vitrinas" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
   });
 
-  it('shows the "Mercado" heading at /marketplace for a STUDENT', async () => {
-    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Mercado');
+  it('shows the "Economía" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Economía');
   });
 
   it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
@@ -234,7 +234,12 @@ describe('MARKETPLACE_ROUTES · course market sections', () => {
     expect(router.url).toBe(`/marketplace/course/c-1/${section}`);
     const matched = router.routerState.snapshot.root.firstChild?.firstChild;
     expect(matched?.routeConfig?.path).toBe(`course/:courseId/${section}`);
-    expect(matched?.data['title']).toContain('próximamente');
+    expect(matched?.data['title']).toBe(
+      section === 'auctions'
+        ? 'No hay subastas abiertas en este curso.'
+        : 'Todavía no hay metas colaborativas.',
+    );
+    expect(matched?.data['icon']).toBe(section === 'auctions' ? 'clock' : 'users');
   });
 });
 

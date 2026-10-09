@@ -9,7 +9,9 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
@@ -24,10 +26,12 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
   selector: 'app-student-orders-page',
   standalone: true,
   imports: [
+    TPipe,
     DatePipe,
     DecimalPipe,
     RouterLink,
     GenericButton,
+    GenericCard,
     GenericEmptyState,
     GenericSpinner,
     CourseMarketHeaderComponent,
@@ -41,28 +45,30 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
         [showInventory]="showHistory()"
       />
       <header>
-        <p class="kicker">Mercado del curso</p>
-        <h1>Mis compras</h1>
-        <p>Consultá tus compras y el estado de cada entrega.</p>
+        <h2>{{ 'marketplace.purchases.title' | t }}</h2>
+        <p>{{ 'marketplace.purchases.subtitle' | t }}</p>
       </header>
       <div aria-live="polite" [attr.aria-busy]="history.isLoading()">
         @if (!showHistory() || forbidden()) {
           <generic-empty-state
-            title="Historial no disponible"
-            description="Solo podés consultar tus propias compras como alumno del curso."
+            [title]="'marketplace.purchases.unavailableTitle' | t"
+            [description]="'marketplace.purchases.unavailableDescription' | t"
           />
         } @else if (history.isLoading()) {
-          <generic-spinner label="Cargando tus compras..." />
+          <generic-spinner [label]="'marketplace.purchases.loading' | t" />
         } @else if (history.error()) {
-          <generic-empty-state title="No pudimos cargar tus compras" [description]="errorMessage()">
+          <generic-empty-state
+            [title]="'marketplace.purchases.errorTitle' | t"
+            [description]="errorMessage()"
+          >
             <generic-button action variant="ghost" size="sm" (click)="history.reload()">
-              Reintentar
+              {{ 'marketplace.purchases.retry' | t }}
             </generic-button>
           </generic-empty-state>
         } @else if (!orders().length) {
           <generic-empty-state
-            title="Todavía no hay compras en esta página"
-            description="Las compras que hagas en este curso aparecen acá."
+            [title]="'marketplace.purchases.emptyTitle' | t"
+            [description]="'marketplace.purchases.emptyDescription' | t"
           >
             <generic-button
               action
@@ -70,44 +76,52 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
               size="sm"
               [routerLink]="['/marketplace/course', courseId()]"
             >
-              Ir a la vitrina
+              {{ 'marketplace.purchases.storefront' | t }}
             </generic-button>
           </generic-empty-state>
         } @else {
-          <ol class="orders" aria-label="Historial de compras">
+          <ol class="orders" [attr.aria-label]="'marketplace.purchases.listLabel' | t">
             @for (order of orders(); track order.orderId) {
               <li>
-                <div class="purchase-heading">
-                  <h2>{{ order.customName || 'Recompensa del curso' }}</h2>
-                  <span>{{ order.coinPrice | number: '1.0-2' }} monedas</span>
-                </div>
-                <p>
-                  Compra #{{ order.orderId }} · {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
-                </p>
-                <app-order-status [event]="eventFor(order)" />
+                <generic-card>
+                  <div class="purchase-heading">
+                    <h3>{{ order.customName || ('marketplace.purchases.reward' | t) }}</h3>
+                    <span>
+                      {{ order.coinPrice | number: '1.0-2' }}
+                      {{ 'marketplace.purchases.coins' | t }}
+                    </span>
+                  </div>
+                  <p>
+                    {{ 'marketplace.purchases.purchase' | t }} #{{ order.orderId }} ·
+                    {{ order.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </p>
+                  <app-order-status [event]="eventFor(order)" />
+                </generic-card>
               </li>
             }
           </ol>
         }
       </div>
       @if (showHistory() && !forbidden()) {
-        <nav class="pagination" aria-label="Páginas de compras">
+        <nav class="pagination" [attr.aria-label]="'marketplace.purchases.pages' | t">
           <generic-button
             variant="ghost"
             size="sm"
             [disabled]="page() <= 1 || history.isLoading()"
             (click)="previousPage()"
           >
-            Anterior
+            {{ 'marketplace.purchases.previous' | t }}
           </generic-button>
-          <span role="status">Página {{ page() }} de {{ totalPages() }}</span>
+          <span role="status">
+            {{ 'marketplace.purchases.pageSummary' | t: { page: page(), total: totalPages() } }}
+          </span>
           <generic-button
             variant="ghost"
             size="sm"
             [disabled]="page() >= totalPages() || history.isLoading()"
             (click)="nextPage()"
           >
-            Siguiente
+            {{ 'marketplace.purchases.next' | t }}
           </generic-button>
           <generic-button
             variant="ghost"
@@ -115,7 +129,7 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
             [disabled]="history.isLoading()"
             (click)="history.reload()"
           >
-            Actualizar
+            {{ 'marketplace.purchases.refresh' | t }}
           </generic-button>
         </nav>
       }
@@ -125,6 +139,7 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentOrdersPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly queries = inject(StudentOrdersService);
   private readonly context = inject(CourseMarketContextService);
   readonly courseId = input.required<string>();
@@ -143,8 +158,9 @@ export class StudentOrdersPageComponent {
     const status = marketProblemOf(this.history.error())?.status;
     return status === 403 || status === 404;
   });
+  private readonly retryFallback = this.i18n.translate('marketplace.purchases.tryLater');
   readonly errorMessage = computed(() =>
-    marketErrorMessage(this.history.error(), 'Volvé a intentarlo en unos segundos.'),
+    marketErrorMessage(this.history.error(), this.retryFallback()),
   );
   eventFor(order: StudentOrder): OrderStatusEvent {
     return toOrderStatusEvent(order, this.courseId());

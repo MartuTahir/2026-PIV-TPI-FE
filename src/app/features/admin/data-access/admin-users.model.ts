@@ -19,8 +19,9 @@ export interface AdminUser {
   createdAt?: string;
 }
 
+/** Body of `PATCH /api/users/{id}/role` (users-service `RoleChangeRequest`, one role per account). */
 export interface ChangeRoleRequest {
-  roles: Role[];
+  role: Role;
 }
 
 export interface DeleteUserRequest {

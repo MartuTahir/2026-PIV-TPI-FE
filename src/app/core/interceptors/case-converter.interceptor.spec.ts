@@ -1,7 +1,14 @@
-import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpContext,
+  HttpErrorResponse,
+  HttpRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, throwError } from 'rxjs';
 
 import { caseConverterInterceptor, SKIP_CASE_CONVERSION } from './case-converter.interceptor';
 
@@ -91,5 +98,141 @@ describe('caseConverterInterceptor', () => {
 
     expect(response).toBe(source);
     expect(await response.text()).toBe('legajo,nombre\n11999,Patricia');
+  });
+
+  it('converts snake_case keys of an error body to camelCase', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/users/me').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/users/me')
+      .flush(
+        { type: 'account-gate', request_id: 'r-1', account_status: 'PENDING_COURSE' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    expect(error?.status).toBe(403);
+    expect(error?.error).toEqual({
+      type: 'account-gate',
+      requestId: 'r-1',
+      accountStatus: 'PENDING_COURSE',
+    });
+  });
+
+  it('converts nested and array structures inside an error body', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/x').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/x')
+      .flush(
+        { errors: [{ field_name: 'email' }], retry_after_seconds: 900 },
+        { status: 429, statusText: 'Too Many Requests' },
+      );
+
+    expect(error?.error).toEqual({ errors: [{ fieldName: 'email' }], retryAfterSeconds: 900 });
+  });
+
+  it('converts dynamic map keys inside an error body to camelCase', () => {
+    let error: HttpErrorResponse | undefined;
+    http.get('/api/validation').subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/validation')
+      .flush(
+        { errors: { field_name: 'required' } },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+    expect(error?.error).toEqual({ errors: { fieldName: 'required' } });
+  });
+
+  const networkErrors: [string, object][] = [
+    ['TypeError', new TypeError('Failed to fetch')],
+    ['ProgressEvent', new ProgressEvent('error')],
+    ['ErrorEvent', new ErrorEvent('error', { message: 'Network failed' })],
+  ];
+
+  for (const [label, source] of networkErrors) {
+    it(`preserves a status 0 ${label} error body`, () => {
+      let received: unknown;
+      // Exercise the interceptor error path with native fetch failure payloads.
+      caseConverterInterceptor(new HttpRequest('GET', '/api/network'), () =>
+        throwError(() => new HttpErrorResponse({ error: source, status: 0 })),
+      ).subscribe({
+        error: (error: HttpErrorResponse): void => {
+          received = error.error as unknown;
+        },
+      });
+
+      expect(received).toBe(source);
+    });
+  }
+
+  it('leaves string and null error bodies untouched', () => {
+    const errors: HttpErrorResponse[] = [];
+    http
+      .get('/api/a', { responseType: 'text' })
+      .subscribe({ error: (e: HttpErrorResponse) => errors.push(e) });
+    http.get('/api/b').subscribe({ error: (e: HttpErrorResponse) => errors.push(e) });
+
+    controller.expectOne('/api/a').flush('plain text', { status: 500, statusText: 'Server Error' });
+    controller.expectOne('/api/b').flush(null, { status: 500, statusText: 'Server Error' });
+
+    expect(errors[0].error).toBe('plain text');
+    expect(errors[1].error).toBeNull();
+  });
+
+  it('passes a Blob error body through untouched', () => {
+    const source = new Blob(['x'], { type: 'application/octet-stream' });
+    let error: HttpErrorResponse | undefined;
+    http
+      .get('/api/export', { responseType: 'blob' })
+      .subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller.expectOne('/api/export').flush(source, { status: 500, statusText: 'Server Error' });
+
+    expect(error?.status).toBe(500);
+    expect(error?.error).toBe(source);
+    expect(error?.error instanceof Blob).toBe(true);
+  });
+
+  it('preserves a nested SyntaxError and its sibling text on an invalid-JSON parse error', () => {
+    const parseError = new SyntaxError('Unexpected token < in JSON at position 0');
+    let error: HttpErrorResponse | undefined;
+
+    caseConverterInterceptor(new HttpRequest('GET', '/api/x'), () =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            error: { error: parseError, text: '<html>not json</html>' },
+            status: 200,
+          }),
+      ),
+    ).subscribe({
+      error: (e: HttpErrorResponse): void => {
+        error = e;
+      },
+    });
+
+    const body = error?.error as { error: unknown; text: string };
+    expect(body.error).toBe(parseError);
+    expect(body.error).toBeInstanceOf(SyntaxError);
+    expect((body.error as SyntaxError).message).toBe('Unexpected token < in JSON at position 0');
+    expect(body.text).toBe('<html>not json</html>');
+  });
+
+  it('does not convert the error body of a request that sets SKIP_CASE_CONVERSION', () => {
+    const context = new HttpContext().set(SKIP_CASE_CONVERSION, true);
+    let error: HttpErrorResponse | undefined;
+    http
+      .get('/api/market/x', { context })
+      .subscribe({ error: (e: HttpErrorResponse) => (error = e) });
+
+    controller
+      .expectOne('/api/market/x')
+      .flush({ request_id: 'r-1' }, { status: 400, statusText: 'Bad Request' });
+
+    expect(error?.error).toEqual({ request_id: 'r-1' });
   });
 });

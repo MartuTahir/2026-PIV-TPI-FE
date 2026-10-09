@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { StudentOrdersPage } from '../../data-access/student-orders.models';
 import { StudentOrdersService } from '../../data-access/student-orders.service';
@@ -24,6 +26,7 @@ describe('StudentOrdersPageComponent', () => {
       imports: [StudentOrdersPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: CourseMarketContextService,
           useValue: { courseName: () => signal('Course one'), canSeeOwnInventory: signal(true) },
@@ -55,6 +58,8 @@ describe('StudentOrdersPageComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain('Shield');
+    expect(host.querySelectorAll('h1').length).toBe(1);
+    expect(host.querySelector('generic-card')).not.toBeNull();
     expect(host.textContent).toContain('120 monedas');
     expect(host.querySelector('app-order-status [aria-live="polite"]')).not.toBeNull();
   });

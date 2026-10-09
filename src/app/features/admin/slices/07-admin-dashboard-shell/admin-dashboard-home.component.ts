@@ -9,6 +9,8 @@ import {
   GenericIcon,
   GenericIconName,
   GenericSpinner,
+  GenericStat,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
@@ -16,14 +18,16 @@ import { Capability, PermissionsService } from '../../../../core/services/permis
 import { EXTERNAL_PARAMETERS } from '../01-parameters-catalog/data-access/global-parameter.model';
 import { ParametersService } from '../01-parameters-catalog/data-access/parameters.service';
 import { CsvColumn, ExportService } from './services/export.service';
+import { ReportExportTracker } from './services/report-export-tracker.service';
 import { ExportRequest, ExportToolsComponent } from './ui/export-tools/export-tools.component';
+import { ReportExportPanelComponent } from './ui/report-export-panel/report-export-panel.component';
 
 export interface AdminKpi {
   id: string;
   title: string;
   value: string | number;
   changeLabel?: string;
-  tone: 'cyan' | 'gold' | 'green' | 'red';
+  tone: 'primary' | 'gold' | 'success' | 'danger';
   icon: GenericIconName;
 }
 
@@ -32,7 +36,7 @@ export interface NavigationCard {
   description: string;
   route: string;
   icon: GenericIconName;
-  tone: 'cyan' | 'magenta' | 'gold' | 'green';
+  tone: 'primary' | 'secondary' | 'gold' | 'success';
   badgeText: string;
   /** Capability the card's route requires; the card is hidden without it. */
   capability: Capability;
@@ -70,8 +74,13 @@ const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
     GenericCallout,
     GenericSpinner,
     GenericIcon,
+    GenericStat,
+    GenericTitle,
     ExportToolsComponent,
+    ReportExportPanelComponent,
   ],
+  // One tracker per page: leaving the dashboard stops following its exports.
+  providers: [ReportExportTracker],
   templateUrl: './admin-dashboard-home.component.html',
   styleUrl: './admin-dashboard-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -80,6 +89,9 @@ export class AdminDashboardHomeComponent {
   private readonly parametersService = inject(ParametersService);
   private readonly exportService = inject(ExportService);
   private readonly permissions = inject(PermissionsService);
+
+  /** Asynchronous report exports requested from this page (HU09, 09-T2). */
+  readonly reportExports = inject(ReportExportTracker);
 
   /**
    * Whether the governance block (KPIs, catalog export) applies. The registry
@@ -97,7 +109,9 @@ export class AdminDashboardHomeComponent {
 
   /** Friendly error shown when the registry cannot be read (FE-5a / ErrorApi). */
   readonly errorMessage = computed(() =>
-    this.parametersResource?.error() ? 'No se pudieron cargar los datos del Backoffice.' : null,
+    this.parametersResource?.error()
+      ? 'No se pudieron cargar los datos de la consola de administración.'
+      : null,
   );
 
   /** Parameters of the registry, flattened for the JSON and CSV export. */
@@ -116,10 +130,10 @@ export class AdminDashboardHomeComponent {
     return [
       {
         id: 'kpi-params',
-        title: 'Parámetros del Backoffice',
+        title: 'Parámetros de la consola de administración',
         value: registry.length,
         changeLabel: 'Registro PAR-01..24',
-        tone: 'cyan',
+        tone: 'primary',
         icon: 'scroll',
       },
       {
@@ -127,7 +141,7 @@ export class AdminDashboardHomeComponent {
         title: 'Confirmados',
         value: registry.filter(param => param.status === 'CONFIRMED').length,
         changeLabel: 'Vigentes y versionados',
-        tone: 'green',
+        tone: 'success',
         icon: 'check',
       },
       {
@@ -143,7 +157,7 @@ export class AdminDashboardHomeComponent {
         title: 'Gestionados por otros temas',
         value: EXTERNAL_PARAMETERS.length,
         changeLabel: 'Solo referencia',
-        tone: 'cyan',
+        tone: 'primary',
         icon: 'link',
       },
     ];
@@ -156,10 +170,10 @@ export class AdminDashboardHomeComponent {
   readonly navCards = signal<NavigationCard[]>([
     {
       title: 'Parámetros Globales',
-      description: 'Catálogo y ajuste de parámetros de economía y gobernanza (PAR-01..18).',
+      description: 'Catálogo y ajuste de parámetros de economía y gobernanza (PAR-01..24).',
       route: '/admin/parameters',
       icon: 'scroll',
-      tone: 'cyan',
+      tone: 'primary',
       badgeText: 'HU01',
       capability: 'editGlobalConfig',
     },
@@ -168,7 +182,7 @@ export class AdminDashboardHomeComponent {
       description: 'Asignación de roles y salvaguardas de cuentas administrativas vía Tema 01.',
       route: '/admin/admins',
       icon: 'chat',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'HU03',
       capability: 'editGlobalConfig',
     },
@@ -183,12 +197,75 @@ export class AdminDashboardHomeComponent {
       capability: 'editGlobalConfig',
     },
     {
-      title: 'Monitor de Ingesta',
+      title: 'Monitor de datos',
       description: 'Consumo y deduplicación de eventos de cursos (T02) y desafíos (T03).',
       route: '/admin/ingestion',
       icon: 'check',
-      tone: 'cyan',
+      tone: 'primary',
       badgeText: 'HU08',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Panel Docente',
+      description: 'Alumnos de un curso ordenados por riesgo, con la frescura de sus datos.',
+      route: '/admin/reports/teacher',
+      icon: 'user',
+      tone: 'success',
+      badgeText: 'HU12',
+      capability: 'viewTeacherPanel',
+    },
+    {
+      title: 'KPIs de Encuestas',
+      description: 'Métricas CSAT de satisfacción consolidadas y agregadas por curso.',
+      route: '/admin/reports/kpis',
+      icon: 'star',
+      tone: 'gold',
+      badgeText: 'HU13',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Constructor de Reportes',
+      description: 'Reportes dinámicos sobre el catálogo de métricas, con plantillas guardadas.',
+      route: '/admin/reports/builder',
+      icon: 'folder',
+      tone: 'primary',
+      badgeText: 'HU15',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Alertas y Umbrales',
+      description: 'Configuración de umbrales cuantitativos y monitoreo de alertas internas.',
+      route: '/admin/alerts',
+      icon: 'check',
+      tone: 'gold',
+      badgeText: 'HU14',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Proveedores LLM',
+      description: 'Credenciales, descubrimiento de modelos y prueba de conectividad.',
+      route: '/admin/llm/providers',
+      icon: 'link',
+      tone: 'secondary',
+      badgeText: 'HU04',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Modelos LLM',
+      description: 'Registro de modelos y su ciclo de vida: activación y retiro.',
+      route: '/admin/llm/models',
+      icon: 'chat',
+      tone: 'secondary',
+      badgeText: 'HU05',
+      capability: 'editGlobalConfig',
+    },
+    {
+      title: 'Calibración Institucional',
+      description: 'Perfil de golden set y rúbrica que T07 usa para calibrar los modelos.',
+      route: '/admin/llm/golden-set/profile',
+      icon: 'check',
+      tone: 'secondary',
+      badgeText: 'HU06',
       capability: 'editGlobalConfig',
     },
     {
@@ -196,7 +273,7 @@ export class AdminDashboardHomeComponent {
       description: 'Altas, cambios de rol y bajas de cuentas de la plataforma.',
       route: '/admin/users',
       icon: 'user',
-      tone: 'green',
+      tone: 'success',
       badgeText: 'Cuentas',
       capability: 'manageUsers',
     },
@@ -205,7 +282,7 @@ export class AdminDashboardHomeComponent {
       description: 'Correos habilitados para registrarse y solicitudes pendientes.',
       route: '/admin/whitelist',
       icon: 'lock',
-      tone: 'magenta',
+      tone: 'secondary',
       badgeText: 'Accesos',
       capability: 'manageWhitelist',
     },

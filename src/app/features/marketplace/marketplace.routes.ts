@@ -10,10 +10,11 @@ import { CourseInventoryPageComponent } from './pages/course-inventory-page/cour
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
 import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
-  ACTIVE_SUBTITLE,
   CatalogManageListPageComponent,
   DEFAULT_HEADING,
   DEFAULT_SUBTITLE,
+  STUDENT_HEADING,
+  STUDENT_SUBTITLE,
 } from './pages/catalog-manage-list-page/catalog-manage-list-page.component';
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
@@ -36,7 +37,7 @@ export const MARKETPLACE_ROUTES: Routes = [
     component: CatalogManageListPageComponent,
     data: {
       heading: DEFAULT_HEADING,
-      subtitle: ACTIVE_SUBTITLE,
+      subtitle: DEFAULT_SUBTITLE,
       status: 'ACTIVE',
     },
   },
@@ -46,8 +47,8 @@ export const MARKETPLACE_ROUTES: Routes = [
     component: CatalogManageListPageComponent,
     data: {
       mode: 'enter',
-      heading: 'Mercado',
-      subtitle: 'Elegí un curso para entrar a su mercado: vitrina, subastas y metas colaborativas.',
+      heading: STUDENT_HEADING,
+      subtitle: STUDENT_SUBTITLE,
     },
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
@@ -58,18 +59,18 @@ export const MARKETPLACE_ROUTES: Routes = [
     path: 'course/:courseId/auctions',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'Subastas: próximamente en este curso',
-      description:
-        'Acá vas a poder pujar por recompensas únicas del curso. Todavía no hay subastas disponibles.',
+      title: 'No hay subastas abiertas en este curso.',
+      description: 'Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.',
+      icon: 'clock',
     },
   },
   {
     path: 'course/:courseId/goals',
     component: CourseMarketComingSoonPageComponent,
     data: {
-      title: 'Metas colaborativas: próximamente en este curso',
-      description:
-        'Acá vas a ver las metas que el curso alcanza en conjunto y sus recompensas. Todavía no hay metas disponibles.',
+      title: 'Todavía no hay metas colaborativas.',
+      description: 'Son objetivos que la cohorte completa en equipo, juntando monedas entre todos.',
+      icon: 'users',
     },
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global

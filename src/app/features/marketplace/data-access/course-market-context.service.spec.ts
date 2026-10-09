@@ -71,6 +71,49 @@ describe('CourseMarketContextService', () => {
     expect(name()).toBe('Programación III');
   });
 
+  it('is read-only only for a read-only professor, from the same lookup', () => {
+    getCohortById.mockReturnValue(of(cohort({ professorRole: 'PROFESSOR_READ_ONLY' })));
+
+    expect(service.professorReadOnly(() => 'c-1')()).toBe(true);
+    expect(service.courseClosed(() => 'c-1')()).toBe(false);
+    expect(getCohortById).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not read-only for a titular professor or while the role is unknown', () => {
+    getCohortById.mockReturnValue(of(cohort({ professorRole: 'PROFESSOR' })));
+
+    expect(service.professorReadOnly(() => 'c-1')()).toBe(false);
+    expect(service.professorReadOnly(() => undefined)()).toBe(false);
+  });
+
+  describe('canMutate', () => {
+    it('is false until the cohort lookup answers, then true for a titular professor', () => {
+      const response = new Subject<CourseCohortDetail>();
+      getCohortById.mockReturnValue(response);
+      const canMutate = service.canMutate(() => 'c-1');
+
+      expect(canMutate()).toBe(false);
+      response.next(cohort({ professorRole: 'PROFESSOR' }));
+
+      expect(canMutate()).toBe(true);
+    });
+
+    it('stays false for a read-only professor and for an archived cohort', () => {
+      getCohortById.mockReturnValue(of(cohort({ professorRole: 'PROFESSOR_READ_ONLY' })));
+      expect(service.canMutate(() => 'c-1')()).toBe(false);
+
+      getCohortById.mockReturnValue(of(cohort({ id: 'c-2', status: 'ARCHIVED' })));
+      expect(service.canMutate(() => 'c-2')()).toBe(false);
+    });
+
+    it('stays false when the lookup fails or there is no course', () => {
+      getCohortById.mockReturnValue(throwError(() => new Error('boom')));
+
+      expect(service.canMutate(() => 'c-1')()).toBe(false);
+      expect(service.canMutate(() => undefined)()).toBe(false);
+    });
+  });
+
   it('is closed only for an archived course, from the same single lookup as the name', () => {
     getCohortById.mockReturnValue(of(cohort({ status: 'ARCHIVED' })));
 
@@ -97,5 +140,39 @@ describe('CourseMarketContextService', () => {
     expect(service.courseName(() => 'c-1')()).toBeNull();
     expect(service.courseName(() => 'c-1')()).toBe('Programación IV');
     expect(getCohortById).toHaveBeenCalledTimes(2);
+  });
+
+  describe('failed lookups', () => {
+    it('reports a failed lookup, and not a pending or answered one', () => {
+      const response = new Subject<CourseCohortDetail>();
+      getCohortById.mockReturnValue(response);
+      const failed = service.courseFailed(() => 'c-1');
+
+      expect(failed()).toBe(false);
+      response.error(new Error('down'));
+
+      expect(failed()).toBe(true);
+      expect(service.canMutate(() => 'c-1')()).toBe(false);
+      expect(service.courseFailed(() => undefined)()).toBe(false);
+    });
+
+    it('asks again on retry and clears the failure once the lookup answers', () => {
+      const first = new Subject<CourseCohortDetail>();
+      getCohortById.mockReturnValueOnce(first);
+      getCohortById.mockReturnValueOnce(of(cohort({ professorRole: 'PROFESSOR' })));
+      const failed = service.courseFailed(() => 'c-1');
+      const canMutate = service.canMutate(() => 'c-1');
+
+      expect(canMutate()).toBe(false);
+      expect(failed()).toBe(false);
+      first.error(new Error('down'));
+      expect(failed()).toBe(true);
+
+      service.retryCourse('c-1');
+
+      expect(canMutate()).toBe(true);
+      expect(getCohortById).toHaveBeenCalledTimes(2);
+      expect(failed()).toBe(false);
+    });
   });
 });
