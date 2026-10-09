@@ -40,7 +40,7 @@ import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
           >
             Cancelar
           </generic-button>
-          <generic-button type="submit" variant="cyan" size="sm" [disabled]="isCreateDisabled()">
+          <generic-button type="submit" variant="primary" size="sm" [disabled]="isCreateDisabled()">
             {{ submitting() ? 'Creando...' : 'Crear grupo' }}
           </generic-button>
         </div>

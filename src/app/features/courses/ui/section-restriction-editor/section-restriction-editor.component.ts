@@ -30,6 +30,8 @@ import { CohortGroup } from '../../data-access/cohort-groups.models';
 
 interface EditableRestrictionCondition extends RestrictionCondition {
   clientId: number;
+  /** Group id originally loaded from persistence; it remains valid if later deactivated. */
+  persistedGroupId?: string;
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -216,7 +218,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
           Cancelar
         </generic-button>
         @if (!readOnly()) {
-          <generic-button variant="cyan" [disabled]="saving()" (click)="submit()">
+          <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
             {{ saving() ? 'Guardando…' : 'Guardar restricciones' }}
           </generic-button>
         }
@@ -359,6 +361,9 @@ export class SectionRestrictionEditorComponent {
         configuration.conditions.map(condition => ({
           ...condition,
           clientId: this.nextClientId++,
+          ...(condition.type === 'GROUP' && condition.cohortGroupId
+            ? { persistedGroupId: condition.cohortGroupId }
+            : {}),
         })),
       );
       return;
@@ -503,7 +508,11 @@ export class SectionRestrictionEditorComponent {
         if (!condition.cohortGroupId || !UUID_PATTERN.test(condition.cohortGroupId)) {
           return 'Cada condición de comisión necesita un UUID válido.';
         }
-        if (!this.availableGroups().some(group => group.id === condition.cohortGroupId)) {
+        const isPersistedGroup = condition.cohortGroupId === condition.persistedGroupId;
+        if (
+          !isPersistedGroup &&
+          !this.availableGroups().some(group => group.id === condition.cohortGroupId)
+        ) {
           return 'La comisión debe estar activa y pertenecer a esta cohorte.';
         }
       } else if (!condition.requiredSectionId) {

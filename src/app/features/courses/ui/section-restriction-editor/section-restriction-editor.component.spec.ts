@@ -122,6 +122,48 @@ describe('SectionRestrictionEditorComponent', () => {
     expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
   });
 
+  it('keeps a persisted inactive group restriction when saving unrelated changes', () => {
+    const persistedGroupId = '22222222-2222-4222-8222-222222222222';
+    const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.componentRef.setInput('availableGroups', []);
+    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar las comisiones.');
+    fixture.componentRef.setInput('configuration', {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [{ type: 'GROUP', cohortGroupId: persistedGroupId }],
+    } satisfies SectionRestrictionConfiguration);
+    TestBed.tick();
+
+    fixture.componentInstance.setOnUnmet('HIDDEN');
+    fixture.componentInstance.submit();
+
+    expect(fixture.componentInstance.validationError()).toBe('');
+    expect(saved).toHaveBeenCalledWith({
+      operator: 'ALL',
+      onUnmet: 'HIDDEN',
+      conditions: [{ type: 'GROUP', cohortGroupId: persistedGroupId }],
+    });
+  });
+
+  it('still rejects a replacement group that is not active in the cohort', () => {
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('configuration', {
+      operator: 'ALL',
+      onUnmet: 'LOCKED',
+      conditions: [{ type: 'GROUP', cohortGroupId: '22222222-2222-4222-8222-222222222222' }],
+    } satisfies SectionRestrictionConfiguration);
+    TestBed.tick();
+
+    component.updateGroup(
+      component.conditions()[0].clientId,
+      '33333333-3333-4333-8333-333333333333',
+    );
+    component.submit();
+
+    expect(component.validationError()).toContain('activa y pertenecer a esta cohorte');
+  });
+
   it('emits a completed-section prerequisite selected from the current cohort', () => {
     const component = fixture.componentInstance;
     const saved = vi.fn<(configuration: SectionRestrictionConfiguration) => void>();

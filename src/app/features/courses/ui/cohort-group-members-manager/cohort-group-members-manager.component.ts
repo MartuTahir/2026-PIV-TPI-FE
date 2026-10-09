@@ -72,7 +72,7 @@ export interface MoveParticipantsRequest {
           (valueChange)="searchDraft.set($event)"
         />
         <div class="search-actions">
-          <generic-button variant="cyan" size="sm" [disabled]="busy()" (click)="applySearch()">
+          <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="applySearch()">
             Buscar
           </generic-button>
           <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="clearSearch()">
@@ -110,7 +110,7 @@ export interface MoveParticipantsRequest {
                   (valueChange)="selectedMoveGroupId.set($event)"
                 />
                 <generic-button
-                  variant="cyan"
+                  variant="primary"
                   size="sm"
                   type="submit"
                   [disabled]="busy() || selectedMemberIds().size === 0 || !selectedMoveGroupId()"
@@ -129,7 +129,7 @@ export interface MoveParticipantsRequest {
 
         <div class="transfer-actions" aria-label="Acciones de integrantes">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="sm"
             [disabled]="!canWrite() || busy() || selectedCandidateIds().size === 0"
             (click)="addSelected()"
@@ -137,7 +137,7 @@ export interface MoveParticipantsRequest {
             ← Añadir ({{ selectedCandidateIds().size }})
           </generic-button>
           <generic-button
-            variant="magenta"
+            variant="secondary"
             size="sm"
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
             (click)="removeSelected()"

@@ -71,7 +71,7 @@ interface MembershipChangeResult {
           <p>Creá grupos y administrá qué estudiantes participan en cada uno.</p>
         </div>
         @if (canWrite()) {
-          <generic-button variant="cyan" size="sm" (click)="openCreateModal()">
+          <generic-button variant="primary" size="sm" (click)="openCreateModal()">
             Crear grupo
           </generic-button>
         }
@@ -110,7 +110,7 @@ interface MembershipChangeResult {
             <generic-icon name="user" [size]="20" label="" />
           </span>
           @if (canWrite()) {
-            <generic-button action variant="cyan" size="sm" (click)="openCreateModal()">
+            <generic-button action variant="primary" size="sm" (click)="openCreateModal()">
               Crear primer grupo
             </generic-button>
           }
@@ -129,7 +129,7 @@ interface MembershipChangeResult {
                   <generic-badge tone="neutral" size="sm">Grupo activo</generic-badge>
                 </div>
                 <generic-button
-                  [variant]="selectedGroupId() === group.id ? 'cyan' : 'ghost'"
+                  [variant]="selectedGroupId() === group.id ? 'primary' : 'ghost'"
                   size="sm"
                   (click)="selectGroup(group.id)"
                 >
