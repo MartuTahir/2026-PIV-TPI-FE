@@ -534,7 +534,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
               status: 'published',
               title: 'Guía de la unidad',
               type: 'FILE',
-              accessUrl: 'https://example.com/materials/guia-unidad-1.pdf',
+              accessUrl: '/mock/materials/mock-content-1',
               accessUrlExpiresAt: expires,
             },
             {
@@ -543,7 +543,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
               status: 'published',
               title: 'Repositorio de práctica',
               type: 'GITHUB_REPO',
-              accessUrl: 'https://example.com/materials/repo-practica',
+              accessUrl: '/mock/materials/mock-content-2',
               accessUrlExpiresAt: expires,
             },
             {
