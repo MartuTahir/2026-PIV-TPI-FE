@@ -24,7 +24,8 @@ interface NodeRow {
 /**
  * Every node of a unit with its status and, when locked, why (HU-05 T-05.4, HU-14 T-14.2): the
  * student's entry point to each node of the unit's world. Each visible node links to the same world
- * with `?node=<id>`, which takes the character to that node's chest. Status and reason are always
+ * with `?node=<id>`, which takes the character to that node (its chest, its tower or, on the moon,
+ * the character that has it). Status and reason are always
  * written, never only a color or an icon. A locked node never reveals its title and has no link
  * (HU-05 CA2), but it always says why it is locked: a missing reason reads as the generic one.
  */
@@ -131,7 +132,7 @@ export class UnitNodeListComponent {
     return name ? `Nodos de ${name}` : 'Nodos de la unidad';
   });
 
-  /** The unit's world; each row adds `?node=<id>` so the character goes to that chest. */
+  /** The unit's world; each row adds `?node=<id>` so the character goes to that node. */
   protected readonly worldLink = computed(() => [
     '/roadmap/play',
     this.courseCohortId(),

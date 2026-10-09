@@ -400,11 +400,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
-    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
-    // the world is loaded; the proximity check then opens the chest detail.
+    // T-05.4: a link of the node list (`?node=<id>`) takes the character to that node once the
+    // world is loaded (chest, tower or, on the moon, the character); the proximity check then opens
+    // its panel.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
+      if (node && !this.loading()) untracked(() => this.world3d.goToNode(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.

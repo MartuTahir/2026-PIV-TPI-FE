@@ -585,12 +585,12 @@ describe('PlayComponent', () => {
   describe('unit content list panel (HU-05, T-05.4)', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
-    const goToAttachment = vi.fn().mockReturnValue(true);
+    const goToNode = vi.fn().mockReturnValue(true);
 
     async function openSection(
       sectionId: string,
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      goToAttachment.mockClear();
+      goToNode.mockClear();
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
         providers: [
@@ -620,7 +620,7 @@ describe('PlayComponent', () => {
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
-                  goToAttachment,
+                  goToNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -689,14 +689,25 @@ describe('PlayComponent', () => {
       }
     });
 
-    it('takes the character to the chest of the node in the link', async () => {
+    it('takes the character to the node in the link (a content goes to its chest)', async () => {
       const fixture = await openSection('u1');
 
       fixture.componentRef.setInput('node', 'u1-a1');
       fixture.detectChanges();
       await settle();
 
-      expect(goToAttachment).toHaveBeenCalledWith('u1-a1');
+      expect(goToNode).toHaveBeenCalledWith('u1-a1');
+    });
+
+    it('takes the character to a challenge too, not only to chests', async () => {
+      const fixture = await openSection('u1');
+
+      // u1-a3 is the unit's guided practice (a practical challenge tower)
+      fixture.componentRef.setInput('node', 'u1-a3');
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledWith('u1-a3');
     });
 
     it('hides and shows the panel from the HUD button', async () => {

@@ -1481,6 +1481,39 @@ export class World3dService {
     return true;
   }
 
+  /**
+   * Takes the character to any node of the unit's list (HU-05, T-05.4): a content node goes to its
+   * chest (or, on the moon, to the character holding it); a challenge goes to its tower (or, on the
+   * moon, to the character that is the theoretical challenge, which waves under the arrow). The
+   * proximity check of the next frame then opens the same panel as walking there. False when the
+   * node is not in this world or its stretch is still under the fog.
+   */
+  goToNode(nodeId: string): boolean {
+    return this.goToAttachment(nodeId) || this.goToChallenge(nodeId);
+  }
+
+  /** Places the character next to a challenge: its tower, or its keeper character on the moon. */
+  private goToChallenge(moduleId: string): boolean {
+    const m = this.layout?.modules.find(x => x.moduleId === moduleId);
+    const char = this.charController?.char;
+    if (!m || moduleId.startsWith('__') || !char || !this.callbacks?.isOpenGroup(moduleId)) {
+      return false;
+    }
+    this.charController?.clearTarget();
+    if (this.isNpcChallenge(m)) {
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === moduleId);
+      if (!keeper) return false;
+      const n = keeper.ctl.root.position;
+      char.position.set(n.x + 0.9, 0, n.z + 0.9);
+      this.highlightNpc(moduleId);
+      return true;
+    }
+    const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
+    // Just outside the tower collider, well inside the 2.2 radius that opens the tower panel
+    char.position.set(x + this.sx * 0.42 + 0.3, 0, z);
+    return true;
+  }
+
   /** Space: theoretical challenges are characters, not towers. */
   private isNpcChallenge(m: ModulePlaced): boolean {
     return !!this.layout?.annexesByNpc && m.challenge === 'theoretical';
