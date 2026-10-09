@@ -58,8 +58,8 @@ export class AdminDashboardHomeComponent {
   /** Asynchronous report exports requested from this page (HU09, 09-T2). */
   readonly reportExports = inject(ReportExportTracker);
 
-  /** Whether the ADMIN-only block (the report exports) applies to the role. */
-  readonly canManageConfig = this.permissions.can('editGlobalConfig');
+  /** Whether the ADMIN-only block (the report exports) applies to the role; follows the session. */
+  readonly canManageConfig = computed(() => this.permissions.can('editGlobalConfig'));
 
   /**
    * Shortcuts to the Backoffice modules; every route exists in admin.routes.ts

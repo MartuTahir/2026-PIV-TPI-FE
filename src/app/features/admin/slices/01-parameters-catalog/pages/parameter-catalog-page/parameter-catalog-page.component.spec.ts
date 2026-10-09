@@ -22,11 +22,8 @@ import {
 import { ExportToolsComponent } from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
-import {
-  ExportedParameter,
-  matchesQuery,
-  ParameterCatalogPageComponent,
-} from './parameter-catalog-page.component';
+import { ExportedParameter } from '../../data-access/parameters-export.models';
+import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -280,8 +277,11 @@ describe('ParameterCatalogPageComponent', () => {
   });
 
   it('should show the error, not a stuck spinner nor a table, when the registry fails', async () => {
+    // GIVEN the registry answers with a server error
+    // WHEN the page renders
     await createFixture({ error: new HttpErrorResponse({ status: 500 }) });
 
+    // THEN
     expect(element().querySelector('generic-spinner')).toBeNull();
     expect(element().querySelector('.error-state')).not.toBeNull();
     expect(element().querySelector('table')).toBeNull();
@@ -469,17 +469,28 @@ describe('ParameterCatalogPageComponent', () => {
         .componentInstance as ExportToolsComponent;
     }
 
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     it('should tell the export tools how many parameters the catalog has', async () => {
+      // GIVEN the catalog with the registry loaded
       await createFixture();
 
+      // WHEN the page renders
+
+      // THEN
       expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
     });
 
     it('should download the catalog as JSON, as the table lists it', async () => {
+      // GIVEN
       await createFixture();
 
+      // WHEN
       exportTools().exportRequested.emit('json');
 
+      // THEN
       expect(exportToJson).toHaveBeenCalledTimes(1);
       const [rows, filename] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
       expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
@@ -489,10 +500,13 @@ describe('ParameterCatalogPageComponent', () => {
     });
 
     it('should download the catalog as CSV with readable headers', async () => {
+      // GIVEN
       await createFixture();
 
+      // WHEN
       exportTools().exportRequested.emit('csv');
 
+      // THEN
       expect(exportToCsv).toHaveBeenCalledWith(
         expect.any(Array),
         expect.stringMatching(/^parametros-globales-/),
@@ -505,37 +519,66 @@ describe('ParameterCatalogPageComponent', () => {
       );
     });
 
+    it('should date the file with the day of the admin, not the UTC day', async () => {
+      // GIVEN 23:30 on the 9th in local time (already the 10th in UTC from UTC-3 westwards)
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(2026, 9, 9, 23, 30));
+      await createFixture();
+
+      // WHEN
+      exportTools().exportRequested.emit('json');
+
+      // THEN
+      const [, filename] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
+      expect(filename).toBe('parametros-globales-2026-10-09');
+    });
+
     it('should export the whole catalog, not only what the search and the tab leave on screen', async () => {
+      // GIVEN a search and a tab that leave a single row on screen
       await createFixture();
       fixture.componentInstance.searchQuery.set('intentos');
       fixture.componentInstance.selectedTab.set('CONFIRMED');
       fixture.detectChanges();
 
+      // WHEN
       exportTools().exportRequested.emit('json');
 
+      // THEN
       const [rows] = exportToJson.mock.calls[0] as [ExportedParameter[], string];
       expect(rows.map(row => row.key)).toEqual(WHOLE_CATALOG);
     });
 
     it('should offer nothing to export when the registry could not be loaded', async () => {
+      // GIVEN the registry fails
       await createFixture({ error: new Error('boom') });
 
-      expect(exportTools().parametersCount()).toBe(0);
+      // WHEN the admin asks for the export anyway
       fixture.componentInstance.exportCatalog('json');
+
+      // THEN
+      expect(exportTools().parametersCount()).toBe(0);
       expect(exportToJson).not.toHaveBeenCalled();
     });
 
     it('should offer nothing to export while the registry loads for the first time', async () => {
+      // GIVEN the first request is still in flight
       await createFixture({ isLoading: true });
 
+      // WHEN the page renders
+
+      // THEN
       expect(exportTools().parametersCount()).toBe(0);
       expect(exportTools().loading()).toBe(true);
     });
 
     it('should let a read-only role export what it already sees', async () => {
+      // GIVEN a PROFESSOR, who only reads the catalog
       role.set('professor');
+
+      // WHEN
       await createFixture();
 
+      // THEN
       expect(exportTools().parametersCount()).toBe(WHOLE_CATALOG.length);
     });
   });

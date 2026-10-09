@@ -27,16 +27,19 @@ import {
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
-import {
-  CsvColumn,
-  ExportService,
-} from '../../../07-admin-dashboard-shell/services/export.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   ExportFormat,
   ExportToolsComponent,
 } from '../../../07-admin-dashboard-shell/ui/export-tools/export-tools.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import {
+  ExportedParameter,
+  PARAMETER_CSV_COLUMNS,
+  parameterExportFilename,
+  toExportedParameter,
+} from '../../data-access/parameters-export.models';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
 /** Rows per page of the catalog table. */
@@ -59,22 +62,6 @@ const STATUS_VIEW: Record<string, { label: string; tone: StatusTone }> = {
 
 /** Tab filter of the catalog. */
 export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
-
-/** Row of the catalog export. */
-export type ExportedParameter = Record<string, unknown> & {
-  key: string;
-  name: string;
-  value: unknown;
-  version: number;
-};
-
-/** Columns of the catalog CSV, with the headers the admin reads. */
-const PARAMETER_CSV_COLUMNS: CsvColumn<ExportedParameter>[] = [
-  { key: 'key', header: 'Clave' },
-  { key: 'name', header: 'Nombre' },
-  { key: 'value', header: 'Valor' },
-  { key: 'version', header: 'Versión' },
-];
 
 /**
  * Global parameters catalog (Slice 01, HU01): the Backoffice registry merged
@@ -223,14 +210,7 @@ export class ParameterCatalogPageComponent {
    * failed request never exports the static parameters alone.
    */
   readonly exportableParameters = computed<ExportedParameter[]>(() =>
-    this.parametersResource.hasValue()
-      ? this.allParameters().map(param => ({
-          key: param.key,
-          name: param.name ?? '',
-          value: param.value,
-          version: param.version,
-        }))
-      : [],
+    this.parametersResource.hasValue() ? this.allParameters().map(toExportedParameter) : [],
   );
 
   loadCatalog(): void {
@@ -243,7 +223,7 @@ export class ParameterCatalogPageComponent {
     if (rows.length === 0) {
       return;
     }
-    const filename = `parametros-globales-${new Date().toISOString().slice(0, 10)}`;
+    const filename = parameterExportFilename();
     if (format === 'json') {
       this.exportService.exportToJson(rows, filename);
     } else {

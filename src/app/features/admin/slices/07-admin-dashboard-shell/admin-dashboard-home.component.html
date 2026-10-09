@@ -15,7 +15,7 @@
     </div>
   </header>
 
-  @if (canManageConfig) {
+  @if (canManageConfig()) {
     <!-- Asynchronous CSV export of the reports (HU09 · 09-T2) -->
     <div class="export-section">
       <app-report-export-panel
