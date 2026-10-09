@@ -10,6 +10,7 @@ import {
   Connection,
   IconKey,
   LivesPolicy,
+  MaterialStatus,
   NewActivity,
   NodeBlockReason,
   NodeDetail,
@@ -20,11 +21,15 @@ import {
   Progress,
   Roadmap,
   Section,
+  UnitMaterial,
+  CourseMaterials,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
 import {
   BackendBiome,
+  BackendCourseMaterials,
+  BackendUnitMaterial,
   BackendIconKey,
   BackendNodeDetail,
   BackendNodePatch,
@@ -320,5 +325,51 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
+  };
+}
+
+const BACKEND_TO_FRONT_MATERIAL_STATUS: Record<string, MaterialStatus> = {
+  PUBLISHED: 'published',
+  DRAFT: 'draft',
+  NOT_AVAILABLE: 'not-available',
+  LOCKED: 'locked',
+};
+
+/** Backend material status -> front one: an unrecognized value reads as `not-available`. */
+export function toMaterialStatus(raw: string | null | undefined): MaterialStatus {
+  return (raw ? BACKEND_TO_FRONT_MATERIAL_STATUS[raw] : undefined) ?? 'not-available';
+}
+
+/**
+ * Backend material -> front material (T-46.2). Only what the status allows reaches the view:
+ * title and type for `published`/`draft`, the access URL for `published` alone, so a `locked` or
+ * `not-available` material never shows data even if the payload carried some.
+ */
+export function backendMaterialToUnitMaterial(dto: BackendUnitMaterial): UnitMaterial {
+  const status = toMaterialStatus(dto.status);
+  const material: UnitMaterial = { nodeId: dto.nodeId, contentId: dto.contentId, status };
+  if (status === 'published' || status === 'draft') {
+    if (dto.title) material.title = dto.title;
+    if (dto.type) material.type = dto.type;
+  }
+  if (status === 'published' && dto.accessUrl) {
+    material.accessUrl = dto.accessUrl;
+    if (dto.accessUrlExpiresAt) material.accessUrlExpiresAt = dto.accessUrlExpiresAt;
+  }
+  return material;
+}
+
+/** Backend course materials -> front model; units and materials keep the backend order. */
+export function backendCourseMaterialsToCourseMaterials(
+  courseCohortId: string,
+  dto: BackendCourseMaterials,
+): CourseMaterials {
+  return {
+    courseCohortId,
+    units: (dto.units ?? []).map(unit => ({
+      sectionId: unit.sectionId,
+      name: unit.name,
+      materials: (unit.materials ?? []).map(backendMaterialToUnitMaterial),
+    })),
   };
 }

@@ -168,6 +168,34 @@ export interface BackendNodeDetail {
 }
 
 /**
+ * One material of `GET /courses/{courseId}/materials` (`UnitMaterialDtos`, T-46.1). `status` is a
+ * plain `string` on purpose: an unknown value must degrade to "not available", not break the page.
+ * `LOCKED` and `NOT_AVAILABLE` only carry the ids; `DRAFT` adds title and type; `PUBLISHED` adds the URL.
+ */
+export interface BackendUnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/** One unit of the materials response. */
+export interface BackendUnitMaterials {
+  sectionId: string;
+  name: string;
+  materials?: BackendUnitMaterial[];
+}
+
+/** Response of `GET /courses/{courseId}/materials` (already camelCase: the interceptor converts it). */
+export interface BackendCourseMaterials {
+  courseId: string;
+  units?: BackendUnitMaterials[];
+}
+
+/**
  * Response of `POST /nodes/{nodeId}/read`. `studentId` is the authenticated principal
  * (Gateway header), not whatever the caller passed — the endpoint ignores request identity.
  */
