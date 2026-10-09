@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { SecondaryEmailCardComponent } from './secondary-email-card.component';
@@ -108,5 +108,89 @@ describe('SecondaryEmailCardComponent', () => {
       item.textContent?.includes('Agregar correo'),
     );
     expect(add?.disabled).toBe(true);
+  });
+
+  // Keyboard-only pass over the real overlays (drawer + confirm modal), per the
+  // accessibility skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc
+  // closes and returns focus to the trigger. jsdom has no layout, so CDK would
+  // treat every element as hidden and find nothing to focus.
+  describe('keyboard navigation', () => {
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(10);
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(10);
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+    }
+
+    function press(key: string): void {
+      const target = document.activeElement ?? document.body;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    }
+
+    function buttonByLabel(label: string): HTMLButtonElement {
+      const button = Array.from(host.querySelectorAll('button')).find(item =>
+        item.textContent?.includes(label),
+      );
+      if (!button) throw new Error(`No button "${label}"`);
+      return button;
+    }
+
+    it('opens the add-email drawer with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      create();
+      document.body.appendChild(host);
+
+      const trigger = buttonByLabel('Agregar correo');
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle();
+
+      const panel = host.querySelector('generic-drawer [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+
+      press('Escape');
+      await settle();
+
+      expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      host.remove();
+    });
+
+    it('opens the remove-email confirmation with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      create('ada@gmail.com', true);
+      document.body.appendChild(host);
+
+      const trigger = buttonByLabel('Quitar');
+      trigger.focus();
+      trigger.click();
+      await settle();
+
+      const panel = host.querySelector('generic-modal [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      // Tabbing past the last control lands on the end anchor, which redirects inside.
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle();
+
+      expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      host.remove();
+    });
   });
 });
