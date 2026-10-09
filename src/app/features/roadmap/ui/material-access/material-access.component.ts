@@ -110,9 +110,10 @@ export class MaterialAccessComponent {
     return status === 'draft' ? 'draft' : 'unavailable';
   });
 
-  protected readonly linkLabel = computed(
-    () => `Abrir material: ${this.material()?.title ?? ''} (se abre en una pestaña nueva)`,
-  );
+  protected readonly linkLabel = computed(() => {
+    const title = this.material()?.title;
+    return `${title ? `Abrir material: ${title}` : 'Abrir material'} (se abre en una pestaña nueva)`;
+  });
 
   protected typeLabel(type: string): string {
     return materialTypeLabel(type);

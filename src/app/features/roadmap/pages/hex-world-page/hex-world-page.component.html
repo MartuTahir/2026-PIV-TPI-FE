@@ -196,7 +196,8 @@
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
-          @if (nodeDetail.isLoading()) {
+          <!-- A reload keeps the value: the detail stays (and so does the focus) while the material URL is renewed. -->
+          @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" label="Cargando contenido" />
           } @else if (nodeDetail.error()) {
             <generic-callout tone="red" title="No se pudo cargar el contenido">

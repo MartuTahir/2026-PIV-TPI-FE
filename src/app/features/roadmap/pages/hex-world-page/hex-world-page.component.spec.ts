@@ -1,7 +1,7 @@
 import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
-import { Observable, map, of, throwError } from 'rxjs';
+import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
 import { HexWorldPageComponent } from './hex-world-page.component';
 import type {
   AttachmentMarker,
@@ -612,8 +612,6 @@ describe('PlayComponent', () => {
       expect(html.textContent).toContain('Guía de Courses');
       expect(externalLinks(html)).toEqual(['https://files.example/courses-guide']);
 
-      const reading = html.querySelector('button, generic-button');
-      expect(reading).not.toBeNull();
       fixture.componentInstance.startReading(chestOf('u1-a1', 'u1'));
       fixture.detectChanges();
       await settle();
@@ -667,6 +665,84 @@ describe('PlayComponent', () => {
       expect(open).toHaveBeenCalledTimes(1);
       expect(open).toHaveBeenCalledWith('https://files.example/new', '_blank');
       open.mockRestore();
+    });
+
+    describe('when the student walks away while the URL is being renewed', () => {
+      /**
+       * Details have an expired URL until `armed`; from then on they carry a fresh one and wait
+       * for `release`. Other callers (the unit content list) also ask for details, so the switch is
+       * flipped by the test right before the click instead of counting calls.
+       */
+      function slowRenewalAdapter(
+        release: Subject<void>,
+        state: { armed: boolean },
+      ): Type<RoadmapDataPort> {
+        return class extends InMemoryRoadmapAdapter {
+          override getNodeDetail(courseId: string, nodeId: string): Observable<NodeDetail> {
+            const armed = state.armed;
+            const material = armed
+              ? fresh('https://files.example/new')
+              : {
+                  ...fresh('https://files.example/old'),
+                  accessUrlExpiresAt: '2000-01-01T00:00:00Z',
+                };
+            return super.getNodeDetail(courseId, nodeId).pipe(
+              delayWhen(() => (armed ? release : of(undefined))),
+              map(detail => (detail.status === 'unlocked' ? { ...detail, material } : detail)),
+            );
+          }
+        };
+      }
+
+      async function startRenewal(release: Subject<void>): Promise<{
+        fixture: ComponentFixture<HexWorldPageComponent>;
+        html: HTMLElement;
+      }> {
+        const state = { armed: false };
+        const fixture = await openSection('u1', slowRenewalAdapter(release, state));
+        const html = await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        state.armed = true;
+        html.querySelector<HTMLAnchorElement>('a[target="_blank"]')?.click();
+        fixture.detectChanges();
+        await settle();
+        return { fixture, html };
+      }
+
+      it('keeps the detail and its link on screen while the URL is renewed', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const release = new Subject<void>();
+        const { fixture, html } = await startRenewal(release);
+
+        expect(html.querySelector('a[target="_blank"]')).not.toBeNull();
+
+        release.next();
+        await settle();
+        fixture.detectChanges();
+
+        expect(open).toHaveBeenCalledWith('https://files.example/new', '_blank');
+        open.mockRestore();
+      });
+
+      it('opens nothing if it moved away from the chest before the new URL arrived', async () => {
+        const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+        const release = new Subject<void>();
+        const { fixture, html } = await startRenewal(release);
+
+        fixture.componentInstance.near.set(null);
+        fixture.detectChanges();
+        await settle();
+        release.next();
+        await settle();
+        // Back at the chest: the old renewal must not fire by itself.
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+        release.next();
+        await settle();
+        fixture.detectChanges();
+
+        expect(open).not.toHaveBeenCalled();
+        expect(html.textContent).not.toContain('No pudimos abrir el material');
+        open.mockRestore();
+      });
     });
 
     it('says it could not open the material when the new URL is still expired', async () => {

@@ -268,12 +268,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
    * keep the node id; idle for chests that are not content nodes (e.g. milestones).
    */
+  /** Id of the content node whose detail is shown (chest or reading), if any. */
+  private readonly detailNodeId = computed((): string | undefined => {
+    const m = this.reading() ?? this.shownAnnex();
+    return m && this.isContentNode(m.attachmentId) ? m.attachmentId : undefined;
+  });
+
   protected readonly nodeDetail = rxResource({
     params: () => {
-      const m = this.reading() ?? this.shownAnnex();
-      return m && this.isContentNode(m.attachmentId)
-        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
-        : undefined;
+      const nodeId = this.detailNodeId();
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -293,8 +297,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     computation: () => false,
   });
 
-  /** Detail the student had when the URL was found expired; set while a fresh one is awaited. */
-  private readonly renewalBase = signal<{ detail: NodeDetail | undefined } | null>(null);
+  /**
+   * Set while a fresh URL is awaited: the node the student asked to open and the detail they had
+   * when its URL was found expired. The renewal only ever opens that node's material.
+   */
+  private readonly renewalBase = signal<{
+    nodeId: string;
+    detail: NodeDetail | undefined;
+  } | null>(null);
 
   /**
    * The signed URL of the material is expired or about to be (T-42.3): fetch the node detail again
@@ -302,8 +312,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    */
   protected renewMaterial(): void {
     if (this.renewalBase()) return;
+    const nodeId = this.detailNodeId();
+    if (!nodeId) return;
     this.materialOpenFailed.set(false);
-    const base = { detail: this.currentNodeDetail() };
+    const base = { nodeId, detail: this.currentNodeDetail() };
     if (!this.nodeDetail.reload()) {
       this.materialOpenFailed.set(true);
       return;
@@ -442,11 +454,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private syncSub?: Subscription;
 
   constructor() {
-    // A renewal ends when the reload brings a new detail (or fails); `reload()` only schedules the
-    // request, so a still-resolved status with the old detail is not the end.
+    // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
+    // only schedules the request, so a still-resolved status with the old detail is not the end.
+    // If the student moves to another node first, the renewal is dropped without opening anything.
     effect(() => {
       const base = this.renewalBase();
       if (!base) return;
+      if (this.detailNodeId() !== base.nodeId) {
+        untracked(() => this.renewalBase.set(null));
+        return;
+      }
       const status = this.nodeDetail.status();
       const done =
         status === 'error' || (status === 'resolved' && this.nodeDetail.value() !== base.detail);

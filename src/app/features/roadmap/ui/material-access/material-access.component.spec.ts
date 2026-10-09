@@ -42,6 +42,14 @@ describe('MaterialAccessComponent', () => {
     expect(link?.getAttribute('aria-label')).toContain('Abrir material: Guía de la unidad');
   });
 
+  it('names the link without a dangling colon when the material has no title', () => {
+    const { root } = setup({ ...PUBLISHED, title: undefined });
+
+    expect(root.querySelector('a')?.getAttribute('aria-label')).toBe(
+      'Abrir material (se abre en una pestaña nueva)',
+    );
+  });
+
   it('shows an unknown type as Courses sent it', () => {
     const { root } = setup({ ...PUBLISHED, type: 'PODCAST' });
 
