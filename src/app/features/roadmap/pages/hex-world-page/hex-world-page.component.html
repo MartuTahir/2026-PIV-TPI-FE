@@ -36,6 +36,7 @@
           📖 {{ label }}
         </span>
       }
+      <app-level-hud [level]="level()" />
       <generic-button
         variant="ghost"
         size="sm"
@@ -197,10 +198,16 @@
         <div class="hud-reading">
           {{ textReading(reading()!) }}
         </div>
-        @if (reading()!.url) {
-          <a [href]="reading()!.url" target="_blank" rel="noopener" class="hud-link">
-            Abrir recurso 🔗
-          </a>
+        @if (unlockedNodeDetail(); as d) {
+          <app-material-access
+            [material]="d.material"
+            [failed]="materialOpenFailed()"
+            (renewalRequested)="renewMaterial()"
+          />
+        } @else if (materialOpenFailed()) {
+          <p class="hud-wrong ui-font" role="alert">
+            No pudimos abrir el material, intentá de nuevo
+          </p>
         }
         <generic-button
           variant="cyan"
@@ -238,7 +245,8 @@
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
-          @if (nodeDetail.isLoading()) {
+          <!-- A reload keeps the value: the detail stays (and so does the focus) while the material URL is renewed. -->
+          @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
             <generic-spinner size="sm" label="Cargando contenido" />
           } @else if (nodeDetail.error()) {
             <generic-callout tone="red" title="No se pudo cargar el contenido">
@@ -247,6 +255,11 @@
           } @else if (currentNodeDetail()) {
             <app-node-detail [detail]="currentNodeDetail()!" />
             @if (unlockedNodeDetail(); as d) {
+              <app-material-access
+                [material]="d.material"
+                [failed]="materialOpenFailed()"
+                (renewalRequested)="renewMaterial()"
+              />
               <generic-button
                 [variant]="d.readByMe ? 'gold' : 'cyan'"
                 size="sm"

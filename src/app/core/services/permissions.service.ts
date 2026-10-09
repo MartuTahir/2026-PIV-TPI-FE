@@ -28,6 +28,8 @@ const RULES = {
   viewTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
+  /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
+  listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;

@@ -124,7 +124,6 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
-  url?: string;
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -366,7 +365,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
-        url: x.url,
       });
     });
 
