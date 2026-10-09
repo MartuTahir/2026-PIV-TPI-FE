@@ -650,6 +650,31 @@
       "last": "Last access",
       "first": "First access"
     },
+    "accessHistory": {
+      "title": "Access history",
+      "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
+      "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
+      "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
+      "loading": "Loading history…",
+      "retry": "Try again",
+      "errorTitle": "We couldn't load the history",
+      "errorDescription": "Try again in a few seconds.",
+      "empty": "No sign-ins recorded yet.",
+      "unknownPlace": "Unknown location",
+      "unknownDate": "Unknown date",
+      "noun": "sign-ins",
+      "showing": "Showing",
+      "of": "of",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "columns": {
+        "when": "Date and time",
+        "place": "Location",
+        "ip": "IP address"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Check the data: a field is not valid.",

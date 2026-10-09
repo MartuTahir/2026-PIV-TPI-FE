@@ -650,6 +650,31 @@
       "last": "Último acceso",
       "first": "Primer acceso"
     },
+    "accessHistory": {
+      "title": "Historial de accesos",
+      "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
+      "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
+      "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
+      "loading": "Cargando historial…",
+      "retry": "Reintentar",
+      "errorTitle": "No pudimos traer el historial",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "empty": "Todavía no hay accesos registrados.",
+      "unknownPlace": "Ubicación desconocida",
+      "unknownDate": "Fecha desconocida",
+      "noun": "accesos",
+      "showing": "Mostrando",
+      "of": "de",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "columns": {
+        "when": "Fecha y hora",
+        "place": "Ubicación",
+        "ip": "Dirección IP"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Revisá los datos: algún campo no es válido.",
