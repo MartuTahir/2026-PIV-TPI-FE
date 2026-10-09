@@ -64,6 +64,16 @@ describe('KpiDashboardPageComponent', () => {
     expect(text).toContain('5 estrellas');
   });
 
+  it('renders a zero for a star the backend omitted', () => {
+    kpi.set({ ...PLATFORM_KPI, distribution: { '1': 4, '2': 2 } });
+    fixture.detectChanges();
+
+    const values = Array.from(host().querySelectorAll('.star-row dd')).map(value =>
+      (value.textContent ?? '').trim(),
+    );
+    expect(values).toEqual(['4', '2', '0', '0', '0']);
+  });
+
   it('shows a spinner while the KPIs load without data yet', () => {
     kpi.set(null);
     isLoading.set(true);
