@@ -3,9 +3,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericItemIcon } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** A section of the course market, under `/marketplace/course/:courseId`. */
 export interface CourseMarketSection {
-  readonly path: '' | 'auctions' | 'goals' | 'inventory';
+  readonly path: '' | 'auctions' | 'goals' | 'inventory' | 'orders';
   readonly label: string;
 }
 
@@ -14,6 +16,7 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   { path: 'auctions', label: 'Subastas' },
   { path: 'goals', label: 'Metas colaborativas' },
   { path: 'inventory', label: 'Mi inventario' },
+  { path: 'orders', label: 'marketplace.purchases.title' },
 ];
 
 const COIN_FORMAT = new Intl.NumberFormat('es-AR');
@@ -27,7 +30,7 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
 @Component({
   selector: 'app-course-market-header',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, GenericItemIcon],
+  imports: [RouterLink, RouterLinkActive, GenericItemIcon, TPipe],
   template: `
     <div class="head-block">
       <a class="back" routerLink="/marketplace">
@@ -92,6 +95,12 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
                 <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
               </svg>
             }
+            @case ('orders') {
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
+                <path d="M9 8h6M9 12h6" />
+              </svg>
+            }
             @case ('inventory') {
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
@@ -102,7 +111,7 @@ const COIN_FORMAT = new Intl.NumberFormat('es-AR');
               </svg>
             }
           }
-          {{ section.label }}
+          {{ section.path === 'orders' ? (section.label | t) : section.label }}
           @if (section.path === 'inventory') {
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M5 12h14" />
@@ -241,7 +250,10 @@ export class CourseMarketHeaderComponent {
   readonly sections = COURSE_MARKET_SECTIONS;
 
   readonly visibleSections = computed(() =>
-    this.sections.filter(section => section.path !== 'inventory' || this.showInventory()),
+    this.sections.filter(
+      section =>
+        (section.path !== 'inventory' && section.path !== 'orders') || this.showInventory(),
+    ),
   );
 
   readonly displayName = computed(() => {

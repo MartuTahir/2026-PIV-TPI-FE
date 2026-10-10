@@ -7,6 +7,7 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import type {
   UnreadCountResponse,
   UserNotification,
@@ -71,6 +72,15 @@ function notification(id: string): UserNotification {
   };
 }
 
+function marketNotification(id: string): UserNotification {
+  return {
+    ...notification(id),
+    title: 'Canje de prueba',
+    body: 'Nuevo item en la tienda de canjes. Costo: 120 puntos.',
+    targetUrl: '/courses/course-101/trades/offer-123',
+  };
+}
+
 describe('NotificationBellComponent', () => {
   let fixture: ComponentFixture<NotificationBellComponent>;
   let http: HttpStub;
@@ -104,6 +114,7 @@ describe('NotificationBellComponent', () => {
             },
           },
         },
+        { provide: ToastService, useValue: { info: () => '' } },
       ],
     }).compileComponents();
   });
@@ -136,6 +147,13 @@ describe('NotificationBellComponent', () => {
     expect(host().textContent).toContain('Sin notificaciones');
   });
 
+  it('announces panel updates politely', async () => {
+    await create();
+    clickTrigger();
+
+    expect(host().querySelector('.bell__panel')?.getAttribute('aria-live')).toBe('polite');
+  });
+
   it('lists a notification and asks for the next page', async () => {
     http.items = [notification('n1')];
     http.hasNext = true;
@@ -153,6 +171,15 @@ describe('NotificationBellComponent', () => {
     expect(http.gets.filter(endpoint => endpoint === '/api/notifications').length).toBeGreaterThan(
       1,
     );
+  });
+
+  it('renders a market notification from title, body and target url', async () => {
+    http.items = [marketNotification('market-1')];
+    await create();
+    clickTrigger();
+
+    expect(host().textContent).toContain('Canje de prueba');
+    expect(host().textContent).toContain('Costo: 120 puntos');
   });
 
   it('closes the panel on Escape and returns focus to the bell', async () => {
@@ -185,6 +212,24 @@ describe('NotificationBellComponent', () => {
     fixture.detectChanges();
 
     expect(navigated).toEqual(['/challenges/1']);
+    const service = TestBed.inject(NotificationsService);
+    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.isPanelOpen()).toBe(false);
+  });
+
+  it('follows the target url the backend stored for a market notification', async () => {
+    http.items = [marketNotification('market-1')];
+    await create();
+    clickTrigger();
+
+    const item = host().querySelector('.bell__item');
+    if (!(item instanceof HTMLButtonElement)) {
+      throw new Error('Notification item was not rendered');
+    }
+    item.click();
+    fixture.detectChanges();
+
+    expect(navigated).toEqual(['/courses/course-101/trades/offer-123']);
     const service = TestBed.inject(NotificationsService);
     expect(service.notifications()[0]?.isRead).toBe(true);
     expect(service.isPanelOpen()).toBe(false);

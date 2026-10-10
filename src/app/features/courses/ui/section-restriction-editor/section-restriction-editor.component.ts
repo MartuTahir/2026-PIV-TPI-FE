@@ -13,7 +13,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
   GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -40,18 +39,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 @Component({
   selector: 'app-section-restriction-editor',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericInput, GenericModal, GenericSelect],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericInput, GenericSelect],
   template: `
-    <generic-modal
-      [open]="true"
-      title="Restricciones de acceso"
-      [subtitle]="sectionTitle()"
-      tone="cyan"
-      size="xl"
-      [dismissable]="!saving()"
-      (closed)="cancelled.emit()"
-    >
-      <div class="restriction-editor">
+    <section class="restriction-editor" aria-labelledby="restriction-editor-title">
+      <header class="restriction-head">
+        <h2 id="restriction-editor-title">Restricciones de acceso</h2>
+        <p>{{ sectionTitle() }}</p>
+      </header>
+      <div class="restriction-body">
         @if (requestError()) {
           <generic-callout tone="red" title="No se pudieron guardar los cambios">
             <p>{{ requestError() }}</p>
@@ -213,7 +208,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         }
       </div>
 
-      <div footer class="modal-actions">
+      <div class="restriction-actions">
         <generic-button variant="ghost" [disabled]="saving()" (click)="cancelled.emit()">
           Cancelar
         </generic-button>
@@ -223,10 +218,18 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
           </generic-button>
         }
       </div>
-    </generic-modal>
+    </section>
   `,
   styles: `
     .restriction-editor {
+      display: grid;
+      gap: 1.25rem;
+    }
+    .restriction-head h2,
+    .restriction-head p {
+      margin: 0;
+    }
+    .restriction-body {
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
@@ -244,7 +247,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
     }
     .conditions-header,
     .condition-title,
-    .modal-actions {
+    .restriction-actions {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -298,7 +301,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
       color: var(--text-muted);
       line-height: 1.5;
     }
-    .modal-actions {
+    .restriction-actions {
       justify-content: flex-end;
     }
     @media (max-width: 680px) {

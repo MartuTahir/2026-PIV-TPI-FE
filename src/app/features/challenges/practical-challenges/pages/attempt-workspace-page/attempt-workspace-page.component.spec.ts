@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -118,6 +119,7 @@ describe('AttemptWorkspacePageComponent', () => {
     TestBed.configureTestingModule({
       imports: [AttemptWorkspacePageComponent],
       providers: [
+        provideRouter([]),
         { provide: PracticalChallengesService, useValue: serviceStub },
         { provide: ViewportService, useValue: { isDesktop } },
         { provide: DRAFT_STORAGE, useValue: storage },

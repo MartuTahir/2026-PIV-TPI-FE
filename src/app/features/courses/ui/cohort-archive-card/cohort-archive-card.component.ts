@@ -17,6 +17,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
 /**
@@ -34,6 +35,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     GenericIcon,
     GenericModal,
     GenericSpinner,
+    OverlayFocusDirective,
   ],
   template: `
     <article class="archive-card">

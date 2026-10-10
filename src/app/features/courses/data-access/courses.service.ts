@@ -385,6 +385,14 @@ export class CoursesService {
     );
   }
 
+  /** Withdraws an active, validated enrollment, with a mandatory reason (audited). */
+  withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/withdraw`,
+      { reason },
+    );
+  }
+
   /**
    * Updates the configurable data of a course cohort (display name, description,
    * color and dates). Only the fields present in the payload change.

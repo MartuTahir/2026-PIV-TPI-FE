@@ -77,7 +77,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             [attr.aria-label]="statusInfo().ariaLabel"
           >
             <span class="badge-content">
-              <generic-icon [name]="statusInfo().icon" [size]="14" [label]="statusInfo().label" />
+              <generic-icon [name]="statusInfo().icon" [size]="14" />
               <span class="badge-text">{{ statusInfo().label }}</span>
             </span>
           </generic-badge>
@@ -87,7 +87,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       <div class="card-body">
         <div class="meta-chips-grid">
           <div class="info-chip dates-chip" aria-label="Período de inscripción">
-            <generic-icon name="clock" [size]="16" label="Período de inscripción" />
+            <generic-icon name="clock" [size]="16" />
             <div class="chip-content">
               <span class="chip-label">Período de inscripción</span>
               <span class="chip-value dates-text">
@@ -100,7 +100,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           </div>
 
           <div class="info-chip prof-chip" aria-label="Cuerpo docente">
-            <generic-icon name="user" [size]="16" label="Docentes" />
+            <generic-icon name="user" [size]="16" />
             <div class="chip-content">
               <span class="chip-label">Cuerpo Docente</span>
               <span class="prof-text">
@@ -114,7 +114,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           <div class="invitation-container" aria-label="Código de invitación">
             <div class="invitation-header">
               <span class="invitation-label">
-                <generic-icon name="link" [size]="14" label="Enlace de invitación" />
+                <generic-icon name="link" [size]="14" />
                 Código de invitación
               </span>
               <span class="invitation-hint" aria-hidden="true">Compartí con tus alumnos</span>
