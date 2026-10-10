@@ -128,11 +128,11 @@ describe('ComposeQuizPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/questions/new']);
   });
 
-  it('opens the bank as a modal and refetches with real search and type filters', () => {
+  it('opens the bank as a drawer and refetches with real search and type filters', () => {
     start();
     page.openBank();
     fixture.detectChanges();
-    expect(element.querySelector('generic-modal')).not.toBeNull();
+    expect(element.querySelector('generic-drawer')).not.toBeNull();
 
     page.onSearchChange('binaria');
     TestBed.tick();

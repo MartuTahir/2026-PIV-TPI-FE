@@ -17,6 +17,7 @@ import {
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -36,6 +37,7 @@ const PROVIDERS: ProviderRow[] = [
   selector: 'app-linked-providers',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     NgTemplateOutlet,
     GenericCard,
     GenericButton,

@@ -7,7 +7,7 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   humanizeEntryKey,
@@ -22,6 +22,7 @@ import {
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
 import { validateParameterValue } from '../../data-access/parameter-value.validator';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -42,13 +43,19 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 @Component({
   selector: 'app-parameter-edit-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea, ParameterValueComponent],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericTextarea,
+    ParameterValueComponent,
+  ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Modificar parámetro"
       [subtitle]="parameter().key"
-      tone="cyan"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -181,7 +188,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

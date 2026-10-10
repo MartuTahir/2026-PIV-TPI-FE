@@ -15,6 +15,7 @@ import {
   GenericCallout,
   GenericChatMessage,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -60,6 +61,7 @@ import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-s
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
 import { EvidenceEntryLinkComponent } from '../../evidence/ui/evidence-entry-link/evidence-entry-link.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -104,10 +106,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
 @Component({
   selector: 'app-attempt-workspace-page',
   imports: [
+    OverlayFocusDirective,
     DatePipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSpinner,
     AttemptContextPanelComponent,
@@ -302,27 +306,25 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
       }
     }
 
-    <generic-modal
+    <generic-drawer
       [open]="showChanges()"
       (openChange)="showChanges.set($event)"
       title="Cambios sin guardar"
       subtitle="Comparación entre tu borrador local y la última versión guardada."
-      tone="gold"
-      size="xl"
+      size="lg"
     >
       <app-workspace-diff-viewer
         [original]="serverFiles()"
         [modified]="workingFiles()"
         [language]="workspaceLanguage()"
       />
-    </generic-modal>
+    </generic-drawer>
 
     <generic-modal
       [open]="pendingAction() !== null"
       (openChange)="onPendingOpenChange($event)"
       [title]="pendingTitle()"
       [subtitle]="pendingSubtitle()"
-      tone="gold"
     >
       <p>{{ pendingMessage() }}</p>
       <div footer class="workspace__modal-actions">
