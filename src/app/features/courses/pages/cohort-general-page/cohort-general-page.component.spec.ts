@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
@@ -104,6 +105,19 @@ class CohortGroupsServiceStub {
   listGroups = vi.fn(() => this.groupsResource);
 }
 
+class ExternalGroupsServiceStub {
+  watch() {
+    return {
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      value: signal(undefined),
+    };
+  }
+
+  save = vi.fn(() => of(undefined));
+  createBindCode = vi.fn(() => of({ deepLink: '', expiresAt: '' }));
+}
+
 class SectionRestrictionsServiceStub {
   readonly configuration: SectionRestrictionConfiguration = {
     operator: 'ALL',
@@ -146,6 +160,7 @@ describe('CohortGeneralPageComponent', () => {
         { provide: SectionsService, useValue: sectionsService },
         { provide: CohortGroupsService, useValue: groupsService },
         { provide: SectionRestrictionsService, useValue: restrictionsService },
+        { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
 
@@ -479,6 +494,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: SectionsService, useValue: sectionsStub },
+        { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
 

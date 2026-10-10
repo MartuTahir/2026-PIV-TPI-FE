@@ -41,9 +41,16 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
+
+/** Message shown on a date field when the picked day is in the future. */
+export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
+
+/** Message shown on the start field when it is later than the end date. */
+export const START_AFTER_END_MESSAGE = 'La fecha de inicio no puede ser posterior a la de fin.';
 
 /** Sections of the definition; only the active one is shown, to keep the form short. */
 export type FilterTab = 'metrics' | 'groupBy' | 'risk';
@@ -179,6 +186,9 @@ export class ReportConfigFormComponent {
   readonly from = linkedSignal(() => this.preset()?.from ?? '');
   readonly to = linkedSignal(() => this.preset()?.to ?? '');
 
+  /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
+  readonly today = signal(todayIsoDate());
+
   /** Errors are shown only after the first attempt; loading a template starts over. */
   readonly attempted = linkedSignal(() => {
     this.preset();
@@ -300,6 +310,16 @@ export class ReportConfigFormComponent {
     () => this.attempted() && this.configErrors().includes('PERIOD_TOO_LONG'),
   );
 
+  /** Live error of the start field: a future day, or a start later than the end. */
+  readonly fromError = computed(() =>
+    this.fieldError(this.from(), this.to(), START_AFTER_END_MESSAGE, false),
+  );
+
+  /** Live error of the end field: a future day, or an end earlier than the start. */
+  readonly toError = computed(() =>
+    this.fieldError(this.to(), this.from(), REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED, true),
+  );
+
   /** True once the grouping error is on screen, to tie it to the "group by" choices. */
   readonly riskLevelRequired = computed(
     () => this.attempted() && this.configErrors().includes('RISK_LEVEL_REQUIRED'),
@@ -310,6 +330,36 @@ export class ReportConfigFormComponent {
     if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
       this.activeTab.set(tab.id);
     }
+  }
+
+  /** Reads the value of a native date control that fired an input event. */
+  readDate(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  /** Refreshes the today cap, so a form left open across midnight keeps working. */
+  refreshToday(): void {
+    this.today.set(todayIsoDate());
+  }
+
+  /** Live error of a period field: a future day wins over an inverted pair. */
+  private fieldError(
+    value: string,
+    other: string,
+    reversedMessage: string,
+    isEnd: boolean,
+  ): string {
+    if (value === '') {
+      return '';
+    }
+    if (value > todayIsoDate()) {
+      return FUTURE_DATE_MESSAGE;
+    }
+    if (other === '') {
+      return '';
+    }
+    const inverted = isEnd ? value < other : value > other;
+    return inverted ? reversedMessage : '';
   }
 
   toggleMetric(metric: ReportMetric, checked: boolean): void {
