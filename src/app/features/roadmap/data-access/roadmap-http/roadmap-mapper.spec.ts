@@ -197,10 +197,11 @@ describe('roadmap-mapper', () => {
   });
 
   it('round-trips every biome the editor produces, and none = meadow (null)', () => {
-    for (const biome of ['Forest', 'Desert', 'Snow', 'Nether', 'Space'] as const) {
+    for (const biome of ['Forest', 'Desert', 'Snow', 'Nether', 'Space', 'Cyberpunk'] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
     }
     expect(toBackendBiome('Nether')).toBe('LAVA');
+    expect(toBackendBiome('Cyberpunk')).toBe('CYBERPUNK');
     expect(toBackendBiome('Forest')).toBe('MEADOW');
     // Mock-only biome with no map of its own: drawn and saved as meadow
     expect(toBackendBiome('Sandstone')).toBe('MEADOW');

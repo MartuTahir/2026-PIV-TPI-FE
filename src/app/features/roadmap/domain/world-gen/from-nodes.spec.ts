@@ -131,6 +131,7 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Space')).toBe('space');
     expect(worldBiomeOf('Zombie')).toBe('zombie');
     expect(worldBiomeOf('Forest')).toBe('meadow');
+    expect(worldBiomeOf('Cyberpunk')).toBe('cyberpunk');
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });

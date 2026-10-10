@@ -168,7 +168,15 @@ describe('material of a reading node (T-04.3)', () => {
 
 describe('biome round trip (editor <-> roadmap)', () => {
   it('keeps every editor biome when it is saved and reopened', () => {
-    for (const biome of ['meadow', 'desert', 'snow', 'lava', 'space', 'zombie'] as const) {
+    for (const biome of [
+      'meadow',
+      'desert',
+      'snow',
+      'lava',
+      'space',
+      'cyberpunk',
+      'zombie',
+    ] as const) {
       expect(toEditorBiome(toRoadmapBiome(biome))).toBe(biome);
     }
   });

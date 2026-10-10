@@ -1130,13 +1130,15 @@ export class Archipelago3dService {
         ? 0x4d5242 // Muddy olive shore
         : biome === 'space'
           ? 0x9ca3af // Moon dust
-          : biome === 'lava'
-            ? 0x2e2a27
-            : biome === 'snow'
-              ? 0xcfe6f6
-              : biome === 'desert'
-                ? 0xfde68a
-                : 0xfae8b0;
+          : biome === 'cyberpunk'
+            ? 0x00e5ff
+            : biome === 'lava'
+              ? 0x2e2a27
+              : biome === 'snow'
+                ? 0xcfe6f6
+                : biome === 'desert'
+                  ? 0xfde68a
+                  : 0xfae8b0;
 
     const cliffColor =
       biome === 'zombie'
@@ -1149,7 +1151,9 @@ export class Archipelago3dService {
               ? 0x64748b // Frosted slate
               : biome === 'space'
                 ? 0x374151 // Lunar bedrock
-                : 0x1c1917; // Volcanic basalt
+                : biome === 'cyberpunk'
+                  ? 0x1a0b3d // Neon-lit deck
+                  : 0x1c1917; // Volcanic basalt
 
     const plateColor =
       biome === 'zombie'
@@ -1162,7 +1166,9 @@ export class Archipelago3dService {
               ? 0xf8fafc // White snow
               : biome === 'space'
                 ? 0xc7c9d1 // Lunar regolith
-                : 0x18181b; // Dark volcanic soil
+                : biome === 'cyberpunk'
+                  ? 0xff2bd6 // Neon magenta
+                  : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1476,6 +1482,20 @@ export class Archipelago3dService {
         dome.position.set(x, y + 0.3, z);
         dome.castShadow = true;
         group.add(dome);
+      } else if (biome === 'cyberpunk') {
+        // Neon pylon
+        const pylon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.35, 0.6, 2.6, 6),
+          new THREE.MeshStandardMaterial({
+            color: 0x0b1f4d,
+            emissive: 0x00e5ff,
+            emissiveIntensity: 0.9,
+            flatShading: true,
+          }),
+        );
+        pylon.position.set(x, y + 1.3, z);
+        pylon.castShadow = true;
+        group.add(pylon);
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1564,6 +1584,20 @@ export class Archipelago3dService {
         );
         cone.position.set(x + 0.05, y + 0.22, z - 0.45);
         group.add(cone);
+      } else if (biome === 'cyberpunk') {
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(0.7, 0.7, 0.7),
+          new THREE.MeshStandardMaterial({
+            color: 0x2b0a4a,
+            emissive: 0xff2bd6,
+            emissiveIntensity: 0.7,
+            flatShading: true,
+          }),
+        );
+        cube.position.set(x, y + 0.4, z);
+        cube.rotation.y = 0.6;
+        cube.castShadow = true;
+        group.add(cube);
       } else {
         // Basalt rocks
         const rock = new THREE.Mesh(

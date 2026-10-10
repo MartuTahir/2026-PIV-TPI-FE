@@ -6,7 +6,7 @@ import { BankDataPort } from './data-access/bank/bank-data.port';
 import { InMemoryBankAdapter } from './data-access/bank/in-memory-bank.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
 import { HttpInventoryAdapter } from './data-access/inventory/inventory-http.adapter';
-import { HttpRoadmapAdapter } from './data-access/roadmap-http/http-roadmap.adapter';
+import { InMemoryRoadmapAdapter } from './data-access/roadmap/in-memory-roadmap.adapter'; // TEMP
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { RoadmapStore } from './data-access/roadmap/roadmap.store';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
@@ -30,7 +30,7 @@ import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
  * so it must be instantiated by this route injector and not by the root one.
  */
 export const ROADMAP_PROVIDERS: Provider[] = [
-  { provide: RoadmapDataPort, useClass: HttpRoadmapAdapter },
+  { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter }, // TEMP
   ...RANKING_PROVIDERS,
   // Badges catalog (T-20.4): wired to HttpBadgesAdapter against tpi-roadmap (/api/roadmap/courses/{courseId}/badges).
   { provide: BadgesDataPort, useClass: HttpBadgesAdapter },
