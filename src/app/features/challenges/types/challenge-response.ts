@@ -23,19 +23,19 @@ export interface StartAttemptResponse {
  */
 export interface Challenge {
   id: string; // UUID
-  authorId: string; // UUID del profesor autor
+  authorId: string; // authoring professor UUID
   type: ChallengeType;
   status: ChallengeStatus;
-  incomplete: boolean; // true si aún no tiene material asociado
+  incomplete: boolean; // true while the current version has no material yet
   currentVersion: number;
   title: string;
-  description: string;
+  description: string | null;
   difficulty: ChallengeDifficulty;
   mandatory: boolean;
   retries: number;
-  approvalThreshold: number; // 0 a 100
-  dueDate?: string | null; // fecha límite de entrega (LocalDateTime)
-  contentReference?: string | null; // Referencia al material (null o undefined si está incomplete)
+  approvalThreshold: number; // within the score scale of the version (settings.maxScore)
+  dueDate?: string | null; // submission deadline (LocalDateTime, no time zone)
+  contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
 }
@@ -61,9 +61,6 @@ export interface ChallengeResponse {
   totalElements: number;
   totalPages: number;
 }
-
-/** Alias for ChallengeResponse */
-export type ChallengeListResponse = ChallengeResponse;
 
 /**
  * Query parameter filters supported by the GET /api/engine-challenge/challenges endpoint.
@@ -142,7 +139,7 @@ export interface ChallengeVersion {
   id: string; // UUID
   versionNumber: number;
   title: string;
-  description: string;
+  description: string | null;
   difficulty: ChallengeDifficulty;
   mandatory: boolean;
   retries: number;

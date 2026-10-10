@@ -1,4 +1,80 @@
 {
+  "challengeForm": {
+    "createTitle": "Crear desafío",
+    "editTitle": "Editar desafío",
+    "definition": "Información del desafío",
+    "settings": "Configuración",
+    "backToCatalog": "Volver al catálogo",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "creating": "Creando...",
+    "saving": "Guardando...",
+    "save": "Guardar cambios",
+    "createError": "No se pudo crear el desafío",
+    "saveError": "No se pudieron guardar los cambios",
+    "saved": "Cambios guardados",
+    "loading": "Cargando desafío...",
+    "loadError": "No se pudo cargar el desafío",
+    "loadErrorDescription": "Verificá el identificador o intentá nuevamente.",
+    "publishTitle": "Publicar desafío",
+    "publishError": "No se pudo publicar el desafío",
+    "published": "Desafío publicado",
+    "publishing": "Publicando...",
+    "fields": {
+      "title": "Título del desafío",
+      "titlePlaceholder": "Ej. Introducción a algoritmos",
+      "titleHint": "Máximo 100 caracteres.",
+      "description": "Descripción (opcional)",
+      "descriptionPlaceholder": "Breve descripción o consigna inicial",
+      "type": "Tipo",
+      "difficulty": "Dificultad",
+      "retries": "Reintentos permitidos",
+      "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
+      "mandatory": "Desafío obligatorio",
+      "mandatoryHint": "Los alumnos deben completarlo para avanzar.",
+      "deadline": "Fecha límite de entrega",
+      "cohort": "Comisión",
+      "cohortPlaceholder": "Elegí una comisión",
+      "publishDeadline": "Fecha límite"
+    },
+    "notification": {
+      "label": "Mensaje personalizado (opcional)",
+      "placeholder": "Escribí un mensaje para tus alumnos",
+      "sanitized": "Mensaje sin formato",
+      "preview": "Vista previa de la notificación",
+      "confirm": "Confirmar mensaje"
+    },
+    "validation": {
+      "titleRequired": "El título es requerido y no puede estar vacío.",
+      "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "descriptionTooLong": "La descripción no puede superar los 100 caracteres.",
+      "typeRequired": "Seleccioná un tipo de desafío válido.",
+      "difficultyRequired": "Seleccioná una dificultad válida.",
+      "retriesRequired": "Los reintentos son obligatorios.",
+      "retriesInvalid": "Los reintentos deben ser un número entero mayor o igual a 0.",
+      "thresholdRequired": "El puntaje de aprobación es obligatorio.",
+      "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
+    },
+    "errors": {
+      "invalidId": "Identificador de desafío no válido.",
+      "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
+      "update": "Ocurrió un error al intentar actualizar el desafío.",
+      "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
+      "publishContext": "No se pudo determinar el desafío o el docente autenticado.",
+      "publishRoster": "La comisión elegida no tiene alumnos validados para notificar.",
+      "publish": "Ocurrió un error al intentar publicar el desafío."
+    },
+    "saveSuccess": "Los cambios se guardaron exitosamente.",
+    "publishSuccess": "Desafío publicado correctamente. Se notificó a {{ count }} alumno(s).",
+    "delete": {
+      "title": "Eliminar desafío",
+      "question": "¿Deseás eliminar este desafío?",
+      "warning": "Esta acción no se puede deshacer.",
+      "confirm": "Eliminar desafío",
+      "deleting": "Eliminando...",
+      "error": "No se pudo eliminar el desafío"
+    }
+  },
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
@@ -292,6 +368,12 @@
       "latePenaltyPercent": "Penalización por entrega tardía (%)",
       "orderError": "La apertura debe ser anterior al cierre.",
       "latePenaltyRequired": "Indicá la penalización para esta política."
+    },
+    "validation": {
+      "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
+      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
     },
     "grading": {
       "title": "Calificación",

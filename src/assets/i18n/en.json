@@ -1,4 +1,80 @@
 {
+  "challengeForm": {
+    "createTitle": "Create challenge",
+    "editTitle": "Edit challenge",
+    "definition": "Challenge information",
+    "settings": "Settings",
+    "backToCatalog": "Back to catalog",
+    "close": "Close",
+    "cancel": "Cancel",
+    "creating": "Creating...",
+    "saving": "Saving...",
+    "save": "Save changes",
+    "createError": "Could not create challenge",
+    "saveError": "Could not save changes",
+    "saved": "Changes saved",
+    "loading": "Loading challenge...",
+    "loadError": "Could not load challenge",
+    "loadErrorDescription": "Check the identifier or try again.",
+    "publishTitle": "Publish challenge",
+    "publishError": "Could not publish challenge",
+    "published": "Challenge published",
+    "publishing": "Publishing...",
+    "fields": {
+      "title": "Challenge title",
+      "titlePlaceholder": "E.g. Introduction to algorithms",
+      "titleHint": "Maximum 100 characters.",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "Short description or initial instructions",
+      "type": "Type",
+      "difficulty": "Difficulty",
+      "retries": "Allowed retries",
+      "threshold": "Passing score (0 to {{ maximum }})",
+      "mandatory": "Required challenge",
+      "mandatoryHint": "Students must complete it to advance.",
+      "deadline": "Submission deadline",
+      "cohort": "Cohort",
+      "cohortPlaceholder": "Choose a cohort",
+      "publishDeadline": "Deadline"
+    },
+    "notification": {
+      "label": "Custom message (optional)",
+      "placeholder": "Write a message for your students",
+      "sanitized": "Plain-text message",
+      "preview": "Notification preview",
+      "confirm": "Confirm message"
+    },
+    "validation": {
+      "titleRequired": "Enter a challenge title.",
+      "titleTooLong": "The title cannot exceed 100 characters.",
+      "descriptionTooLong": "The description cannot exceed 100 characters.",
+      "typeRequired": "Select a valid challenge type.",
+      "difficultyRequired": "Select a valid difficulty.",
+      "retriesRequired": "Enter the number of retries.",
+      "retriesInvalid": "Retries must be a whole number greater than or equal to 0.",
+      "thresholdRequired": "Enter the passing score.",
+      "thresholdInvalid": "The passing score must be a whole number between 0 and {{ maximum }}."
+    },
+    "errors": {
+      "invalidId": "Invalid challenge identifier.",
+      "create": "An error occurred while creating the challenge.",
+      "update": "An error occurred while updating the challenge.",
+      "delete": "An error occurred while deleting the challenge. Please try again.",
+      "publishContext": "The challenge or authenticated professor could not be identified.",
+      "publishRoster": "The selected cohort has no validated students to notify.",
+      "publish": "An error occurred while publishing the challenge."
+    },
+    "saveSuccess": "Changes saved successfully.",
+    "publishSuccess": "Challenge published successfully. {{ count }} student(s) were notified.",
+    "delete": {
+      "title": "Delete challenge",
+      "question": "Do you want to delete this challenge?",
+      "warning": "This action cannot be undone.",
+      "confirm": "Delete challenge",
+      "deleting": "Deleting...",
+      "error": "Could not delete challenge"
+    }
+  },
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
@@ -292,6 +368,12 @@
       "latePenaltyPercent": "Late penalty (%)",
       "orderError": "Opening must be before closing.",
       "latePenaltyRequired": "Set the penalty for this policy."
+    },
+    "validation": {
+      "range": "Enter a value between {{ min }} and {{ max }}.",
+      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
     },
     "grading": {
       "title": "Grading",

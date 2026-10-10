@@ -1,135 +1,114 @@
-<generic-modal
-  [open]="open()"
-  (openChange)="open.set($event)"
-  (closed)="onCancel()"
-  title="Crear nuevo desafío"
-  subtitle="Definí los parámetros académicos y de configuración para la consigna."
-  tone="cyan"
-  size="lg"
-  [dismissable]="!submitting()"
->
-  <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
-    @if (errorMessage()) {
-      <generic-callout tone="red" title="Error al crear el desafío">
-        <p>{{ errorMessage() }}</p>
-      </generic-callout>
-    }
-
-    <div class="form-group">
-      <generic-input
-        label="Título del desafío *"
-        placeholder="Ej. Introducción a Algoritmos"
-        [(value)]="title"
-        [error]="titleError()"
-        [disabled]="submitting()"
-      />
-      <span class="field-hint">No vacío, máximo 100 caracteres.</span>
-    </div>
-
-    <div class="form-group">
-      <generic-textarea
-        label="Descripción (opcional)"
-        placeholder="Breve descripción o consigna inicial del desafío"
-        [(value)]="description"
-        [error]="descriptionError()"
-        [disabled]="submitting()"
-        [rows]="3"
-        [maxLength]="100"
-        [showCount]="true"
-      />
-    </div>
-
-    <div class="form-row">
-      <div class="form-col">
-        <generic-select
-          label="Tipo *"
-          [options]="typeOptions"
-          [(value)]="type"
-          [error]="typeError()"
-          [disabled]="submitting()"
-        />
-      </div>
-
-      <div class="form-col">
-        <generic-select
-          label="Dificultad *"
-          [options]="difficultyOptions"
-          [(value)]="difficulty"
-          [error]="difficultyError()"
-          [disabled]="submitting()"
-        />
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="form-col">
-        <generic-input
-          type="text"
-          label="Reintentos permitidos *"
-          placeholder="2"
-          [(value)]="retries"
-          (input)="onRetriesInput($event)"
-          [error]="retriesError()"
-          [disabled]="submitting()"
-        />
-      </div>
-
-      <div class="form-col">
-        <generic-input
-          type="text"
-          [label]="'Puntaje de aprobación (0 a ' + maximumThreshold() + ') *'"
-          placeholder="70"
-          [(value)]="approvalThreshold"
-          (input)="onApprovalThresholdInput($event)"
-          [error]="approvalThresholdError()"
-          [disabled]="submitting()"
-        />
-      </div>
-    </div>
-
-    <div class="switch-row">
-      <generic-switch
-        label="Desafío obligatorio"
-        [checked]="mandatory()"
-        (checkedChange)="mandatory.set($event)"
-        [disabled]="submitting()"
-      />
-      <span class="switch-hint">Si está marcado, los alumnos deben completarlo para avanzar.</span>
-    </div>
-
-    <div class="form-group">
-      <generic-input
-        type="datetime-local"
-        label="Fecha límite de entrega"
-        [(value)]="deadline"
-        [disabled]="submitting()"
-      />
-    </div>
-
-    <section>
-      <h3>Configuración del desafío</h3>
-      <app-challenge-settings-form [(settings)]="settings" [disabled]="submitting()" />
-    </section>
-  </form>
-
-  <div footer class="modal-actions">
-    <generic-button
-      type="button"
-      variant="ghost"
-      size="sm"
-      [disabled]="submitting()"
-      (click)="onCancel()"
+@if (open()) {
+  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+    <generic-modal
+      [open]="open()"
+      (openChange)="open.set($event)"
+      (closed)="onCancel()"
+      [title]="'challengeForm.createTitle' | t"
+      [closeLabel]="'challengeForm.close' | t"
+      size="lg"
+      [dismissable]="!submitting()"
     >
-      Cancelar
-    </generic-button>
-    <generic-button
-      type="button"
-      variant="cyan"
-      size="sm"
-      [disabled]="submitting()"
-      (click)="onSubmit()"
-    >
-      {{ submitting() ? 'Creando...' : 'Crear desafío' }}
-    </generic-button>
+      <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+        @if (errorMessage()) {
+          <generic-callout tone="danger" [title]="'challengeForm.createError' | t" role="alert">
+            <p>{{ errorMessage() }}</p>
+          </generic-callout>
+        }
+        <section class="form-section" aria-labelledby="create-definition-title">
+          <generic-title id="create-definition-title" [level]="3">
+            {{ 'challengeForm.definition' | t }}
+          </generic-title>
+
+          <generic-input
+            [label]="'challengeForm.fields.title' | t"
+            [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
+            [hint]="'challengeForm.fields.titleHint' | t"
+            [required]="true"
+            [maxlength]="100"
+            [(value)]="title"
+            [error]="titleError()"
+            [disabled]="submitting()"
+          />
+          <generic-textarea
+            [label]="'challengeForm.fields.description' | t"
+            [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+            [(value)]="description"
+            [error]="descriptionError()"
+            [disabled]="submitting()"
+            [rows]="3"
+            [maxLength]="100"
+            [showCount]="true"
+          />
+          <div class="form-row">
+            <generic-select
+              [label]="'challengeForm.fields.type' | t"
+              [required]="true"
+              [options]="typeOptions()"
+              [(value)]="type"
+              [error]="typeError()"
+              [disabled]="submitting()"
+            />
+            <generic-select
+              [label]="'challengeForm.fields.difficulty' | t"
+              [required]="true"
+              [options]="difficultyOptions()"
+              [(value)]="difficulty"
+              [error]="difficultyError()"
+              [disabled]="submitting()"
+            />
+          </div>
+          <div class="form-row">
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              [label]="'challengeForm.fields.retries' | t"
+              [required]="true"
+              [(value)]="retries"
+              (input)="onRetriesInput($event)"
+              [error]="retriesError()"
+              [disabled]="submitting()"
+            />
+            <generic-input
+              type="text"
+              inputmode="numeric"
+              [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
+              [required]="true"
+              [(value)]="approvalThreshold"
+              (input)="onApprovalThresholdInput($event)"
+              [error]="approvalThresholdError()"
+              [disabled]="submitting()"
+            />
+          </div>
+          <generic-input
+            type="datetime-local"
+            [label]="'challengeForm.fields.deadline' | t"
+            [(value)]="deadline"
+            [disabled]="submitting()"
+          />
+          <generic-switch
+            [label]="'challengeForm.fields.mandatory' | t"
+            [hint]="'challengeForm.fields.mandatoryHint' | t"
+            [checked]="mandatory()"
+            (checkedChange)="mandatory.set($event)"
+            [disabled]="submitting()"
+          />
+        </section>
+        <section class="form-section" aria-labelledby="create-settings-title">
+          <generic-title id="create-settings-title" [level]="3">
+            {{ 'challengeForm.settings' | t }}
+          </generic-title>
+          <app-challenge-settings-form [(settings)]="settings" [disabled]="submitting()" />
+        </section>
+      </form>
+      <div footer class="modal-actions">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
+          {{ 'challengeForm.cancel' | t }}
+        </generic-button>
+        <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
+          {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
   </div>
-</generic-modal>
+}

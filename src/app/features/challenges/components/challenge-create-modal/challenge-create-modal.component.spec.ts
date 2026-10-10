@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
 import { Observable, of } from 'rxjs';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
@@ -45,7 +46,7 @@ describe('ChallengeCreateModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [ChallengeCreateModalComponent],
-      providers: [{ provide: ChallengesService, useValue: serviceStub }, provideFakeI18n()],
+      providers: [{ provide: ChallengesService, useValue: serviceStub }, provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeCreateModalComponent);
@@ -63,11 +64,18 @@ describe('ChallengeCreateModalComponent', () => {
     expect(component.approvalThreshold()).toBe('70');
   });
 
-  it('validates required title before submitting', () => {
+  it('focuses the first invalid field without submitting', async () => {
     component.title.set('');
     component.onSubmit();
+    await fixture.whenStable();
 
     expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+    const root = fixture.nativeElement as HTMLElement;
+    const input = root.querySelector('input');
+    expect(document.activeElement).toBe(input);
+    expect(input?.getAttribute('aria-invalid')).toBe('true');
+    const errorId = input?.getAttribute('aria-describedby');
+    expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
 
@@ -130,6 +138,16 @@ describe('ChallengeCreateModalComponent', () => {
     expect(component.approvalThresholdError()).toBe(
       'El puntaje de aprobación debe ser un número entero entre 0 y 100.',
     );
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('blocks the submit when the engine would reject a setting', async () => {
+    component.title.set('Algoritmos');
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    await fixture.whenStable();
+
+    component.onSubmit();
+
     expect(serviceStub.callCount).toBe(0);
   });
 

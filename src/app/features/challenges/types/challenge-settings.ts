@@ -81,7 +81,13 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   resultsVisibility: 'ON_CORRECTION',
 };
 
-/** Settings in force for a version, falling back to the engine defaults. */
+/**
+ * Settings in force for a version, falling back to the engine defaults.
+ *
+ * The spread also keeps options the engine may add later: the form spreads the
+ * loaded object on every edit, so a PUT never resets a setting this client does
+ * not know about yet (the engine replaces the whole block when `settings` is sent).
+ */
 export function resolveChallengeSettings(
   settings: ChallengeSettings | undefined,
 ): ChallengeSettings {

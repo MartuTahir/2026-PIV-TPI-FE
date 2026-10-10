@@ -86,10 +86,45 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().opensAt).toBeNull();
   });
 
-  it('keeps only well-formed item effects', () => {
+  it('keeps the typed effects and reports the invalid names', () => {
     component.setEffects('protect_life, boost_xp, bad effect');
 
-    expect(component.settings().allowedItemEffects).toEqual(['PROTECT_LIFE', 'BOOST_XP']);
+    expect(component.settings().allowedItemEffects).toEqual([
+      'PROTECT_LIFE',
+      'BOOST_XP',
+      'BAD EFFECT',
+    ]);
+    expect(component.errorFor('allowedItemEffects')).not.toBe('');
+    expect(component.hasErrors()).toBe(true);
+  });
+
+  it('accepts the default settings as valid', () => {
+    expect(component.hasErrors()).toBe(false);
+  });
+
+  it('rejects values outside the ranges the engine validates', () => {
+    component.setInteger('maxScore', '0');
+    component.setInteger('cooldownMinutes', '20000');
+
+    expect(component.errorFor('maxScore')).not.toBe('');
+    expect(component.errorFor('cooldownMinutes')).not.toBe('');
+    expect(component.hasErrors()).toBe(true);
+  });
+
+  it('rejects an XP multiplier with more decimals than the engine stores', () => {
+    component.setXpMultiplier('1.005');
+
+    expect(component.errorFor('xpMultiplier')).not.toBe('');
+
+    component.setXpMultiplier('1.05');
+
+    expect(component.errorFor('xpMultiplier')).toBe('');
+  });
+
+  it('rejects more effects than the engine admits', () => {
+    component.setEffects(Array.from({ length: 21 }, (_, index) => `EFFECT_${index}`).join(', '));
+
+    expect(component.errorFor('allowedItemEffects')).not.toBe('');
   });
 
   it('keeps the typed separators while the parsed effects do not change', () => {
@@ -105,6 +140,33 @@ describe('ChallengeSettingsFormComponent', () => {
     );
 
     expect(component.windowError()).not.toBe('');
+  });
+
+  it('retains edited values when a settings group is closed and reopened', async () => {
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const grading = root.querySelectorAll('details')[1];
+    const toggle = grading.querySelector('summary')!;
+    toggle.click();
+    await fixture.whenStable();
+
+    const field = Array.from(grading.querySelectorAll('generic-input')).find(input =>
+      input.textContent?.includes('Escala de puntaje'),
+    )!;
+    const input = field.querySelector('input')!;
+    input.value = '80';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+
+    toggle.click();
+    await fixture.whenStable();
+    expect(grading.open).toBe(false);
+    toggle.click();
+    await fixture.whenStable();
+
+    expect(grading.open).toBe(true);
+    expect(component.settings().maxScore).toBe(80);
+    expect(input.value).toBe('80');
   });
 
   it('renders the translated field labels', async () => {

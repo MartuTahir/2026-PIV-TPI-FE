@@ -1,17 +1,26 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+
 import { EMPTY, map, switchMap } from 'rxjs';
 
 import {
+  GenericBackLink,
+  GenericBadge,
   GenericButton,
+  GenericCard,
+  GenericTitle,
   GenericCallout,
   GenericEmptyState,
   GenericInput,
@@ -23,7 +32,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { DesafioPublishService } from '../../data-access/desafio-publish.service';
@@ -43,6 +53,7 @@ import {
   ChallengePublishMessagePayload,
 } from '../../ui/challenge-publish-message/challenge-publish-message.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 
 /**
  * Challenge detail and edition page.
@@ -54,7 +65,12 @@ import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form
   imports: [
     ChallengePublishMessageComponent,
     ChallengeSettingsFormComponent,
+    GenericBackLink,
+    GenericBadge,
     GenericButton,
+    GenericCard,
+    GenericTitle,
+    TPipe,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
@@ -68,11 +84,15 @@ import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDetailPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly coursesService = inject(CoursesService);
   private readonly desafioPublishService = inject(DesafioPublishService);
   private readonly auth = inject(AuthService);
+  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
@@ -102,11 +122,13 @@ export class ChallengeDetailPageComponent {
   readonly hasSubmitted = signal<boolean>(false);
 
   /** Difficulty dropdown options */
-  readonly difficultyOptions: { label: string; value: ChallengeDifficulty }[] = [
-    { label: 'Básico', value: 'BASIC' },
-    { label: 'Intermedio', value: 'MEDIUM' },
-    { label: 'Avanzado', value: 'ADVANCED' },
-  ];
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.difficulties.' + value),
+    }));
+  });
 
   /** Resolves the initial challenge data from available resources */
   readonly resolvedChallenge = computed<
@@ -146,7 +168,7 @@ export class ChallengeDetailPageComponent {
     };
   });
 
-  /* --- Publicar desafío (HU2/5, Tema 11) --- */
+  /* Challenge publication (HU2/5, Tema 11). */
 
   /** Cohorts owned by the authenticated docente, fed into the cohort select. */
   private readonly myCohortsResource = this.coursesService.getMyCohortsResource();
@@ -188,7 +210,7 @@ export class ChallengeDetailPageComponent {
     const id = this.challengeId();
     const currentUser = this.auth.currentUser();
     if (!challenge || !id || !currentUser) {
-      this.publishError.set('No se pudo determinar el desafío o el docente autenticado.');
+      this.publishError.set(this.i18n.t('challengeForm.errors.publishContext'));
       return;
     }
 
@@ -205,7 +227,7 @@ export class ChallengeDetailPageComponent {
       .pipe(
         switchMap(studentUserIds => {
           if (studentUserIds.length === 0) {
-            this.publishError.set('La comisión elegida no tiene alumnos validados para notificar.');
+            this.publishError.set(this.i18n.t('challengeForm.errors.publishRoster'));
             return EMPTY;
           }
           const request: PublishDesafioRequest = {
@@ -226,7 +248,7 @@ export class ChallengeDetailPageComponent {
         next: publishResponse => {
           this.publishing.set(false);
           this.publishSuccessMessage.set(
-            `Desafío publicado correctamente. Se notificó a ${publishResponse.notifiedCount} alumno(s).`,
+            this.i18n.t('challengeForm.publishSuccess', { count: publishResponse.notifiedCount }),
           );
           this.versionsResource.reload();
           this.catalogResource.reload();
@@ -241,25 +263,9 @@ export class ChallengeDetailPageComponent {
       });
   }
 
-  /** Extracts a user-facing message, matching the ApiError-aware pattern used across this app. */
+  /** Extracts a user-facing message from the interceptor's ApiError. */
   private extractPublishErrorDetail(err: unknown): string {
-    const fallback = 'Ocurrió un error al intentar publicar el desafío.';
-    if (err instanceof ApiError) {
-      return err.problem.detail || fallback;
-    }
-    if (err && typeof err === 'object' && 'error' in err) {
-      const httpError = err as { error?: unknown };
-      if (httpError.error && typeof httpError.error === 'object') {
-        const body = httpError.error as Record<string, unknown>;
-        if (typeof body['detail'] === 'string') {
-          return body['detail'];
-        }
-        if (typeof body['message'] === 'string') {
-          return body['message'];
-        }
-      }
-    }
-    return fallback;
+    return challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish'));
   }
 
   /** Title of the challenge as saved in the backend (does not mutate while editing in the form) */
@@ -273,41 +279,44 @@ export class ChallengeDetailPageComponent {
 
   /** Validation computed errors */
   readonly titleError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.title().trim();
     if (!val) {
-      return 'El título es requerido y no puede estar vacío.';
+      return this.i18n.t('challengeForm.validation.titleRequired');
     }
     if (val.length > 100) {
-      return 'El título no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.titleTooLong');
     }
     return '';
   });
 
   readonly descriptionError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.description().trim();
     if (val.length > 100) {
-      return 'La descripción no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
   });
 
   readonly retriesError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.retries().trim();
     if (val === '') {
-      return 'La cantidad de reintentos es requerida.';
+      return this.i18n.t('challengeForm.validation.retriesRequired');
     }
     const num = Number(val);
     if (!Number.isInteger(num) || num < 0) {
-      return 'Los reintentos deben ser un número entero mayor o igual a 0.';
+      return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
     return '';
   });
@@ -316,17 +325,18 @@ export class ChallengeDetailPageComponent {
   readonly maximumThreshold = computed(() => this.settings().maxScore);
 
   readonly approvalThresholdError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.approvalThreshold().trim();
     if (val === '') {
-      return 'El puntaje de aprobación es requerido.';
+      return this.i18n.t('challengeForm.validation.thresholdRequired');
     }
     const maximum = this.maximumThreshold();
     const num = Number(val);
     if (!Number.isInteger(num) || num < 0 || num > maximum) {
-      return `El puntaje debe ser un número entero entre 0 y ${maximum} inclusive.`;
+      return this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
     }
     return '';
   });
@@ -374,14 +384,19 @@ export class ChallengeDetailPageComponent {
       this.titleError() ||
       this.descriptionError() ||
       this.retriesError() ||
-      this.approvalThresholdError()
+      this.approvalThresholdError() ||
+      this.settingsForm()?.hasErrors()
     ) {
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        { injector: this.injector },
+      );
       return;
     }
 
     const id = this.challengeId();
     if (!id) {
-      this.errorMessage.set('Identificador de desafío no válido.');
+      this.errorMessage.set(this.i18n.t('challengeForm.errors.invalidId'));
       return;
     }
 
@@ -404,7 +419,7 @@ export class ChallengeDetailPageComponent {
     this.service.updateChallenge(id, payload).subscribe({
       next: updated => {
         this.isSubmitting.set(false);
-        this.successMessage.set('Los cambios se guardaron exitosamente.');
+        this.successMessage.set(this.i18n.t('challengeForm.saveSuccess'));
         this.baseVersion.set(updated.currentVersion);
         this.title.set(updated.title);
         this.savedChallengeTitle.set(updated.title);
@@ -421,22 +436,9 @@ export class ChallengeDetailPageComponent {
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
-        let detail = 'Ocurrió un error al intentar actualizar el desafío.';
-        if (err && typeof err === 'object' && 'error' in err) {
-          const httpError = err as { error?: unknown; status?: number };
-          if (httpError.status === 409) {
-            detail =
-              'Conflicto de edición: la versión base no coincide con la versión vigente en el servidor. Por favor recargá la página.';
-          } else if (httpError.error && typeof httpError.error === 'object') {
-            const body = httpError.error as Record<string, unknown>;
-            if (typeof body['detail'] === 'string') {
-              detail = body['detail'];
-            } else if (typeof body['message'] === 'string') {
-              detail = body['message'];
-            }
-          }
-        }
-        this.errorMessage.set(detail);
+        this.errorMessage.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
       },
     });
   }

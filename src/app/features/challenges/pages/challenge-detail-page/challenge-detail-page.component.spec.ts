@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -243,7 +243,7 @@ describe('ChallengeDetailPageComponent', () => {
         { provide: CoursesService, useValue: coursesServiceStub },
         { provide: DesafioPublishService, useValue: desafioPublishServiceStub },
         { provide: AuthService, useValue: authServiceStub },
-        provideFakeI18n(),
+        provideSpanishI18n(),
       ],
     }).compileComponents();
 
@@ -257,8 +257,7 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.challengeTitle()).toBe('Desafío de Algoritmos');
 
     const root = fixture.nativeElement as HTMLElement;
-    const headerParagraph = root.querySelector('header p');
-    expect(headerParagraph?.textContent).toContain('Desafío: Desafío de Algoritmos');
+    expect(root.querySelector('header')?.textContent).toContain('Desafío de Algoritmos');
   });
 
   it('initializes form fields with data from resolved challenge', () => {
@@ -297,11 +296,15 @@ describe('ChallengeDetailPageComponent', () => {
     expect(routerStub.lastNavigatedCommands).toEqual(['/challenges']);
   });
 
-  it('validates empty title before submitting changes', () => {
+  it('focuses the first invalid field without updating the challenge', async () => {
     component.title.set('');
     component.onSubmit();
+    await fixture.whenStable();
 
     expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('.edit-challenge-form input'),
+    );
     expect(serviceStub.updateCalls).toBe(0);
   });
 
@@ -320,8 +323,17 @@ describe('ChallengeDetailPageComponent', () => {
     component.onSubmit();
 
     expect(component.approvalThresholdError()).toBe(
-      'El puntaje debe ser un número entero entre 0 y 100 inclusive.',
+      'El puntaje de aprobación debe ser un número entero entre 0 y 100.',
     );
+    expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  it('blocks the save when the engine would reject a setting', async () => {
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    await fixture.whenStable();
+
+    component.onSubmit();
+
     expect(serviceStub.updateCalls).toBe(0);
   });
 
@@ -378,18 +390,23 @@ describe('ChallengeDetailPageComponent', () => {
 
   it('handles 409 conflict error properly', () => {
     serviceStub.shouldFailUpdate = true;
-    serviceStub.updateError = {
-      status: 409,
-      error: { detail: 'The request conflicts with the current resource state.' },
-    };
+    serviceStub.updateError = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/edit-conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: 'The request conflicts with the current resource state.',
+        instance: '/challenges/test-challenge-id',
+        requestId: 'request-1',
+      },
+      'edit-conflict',
+    );
 
     component.onSubmit();
 
     expect(serviceStub.updateCalls).toBe(1);
     expect(component.isSubmitting()).toBe(false);
-    expect(component.errorMessage()).toContain(
-      'Conflicto de edición: la versión base no coincide con la versión vigente',
-    );
+    expect(component.errorMessage()).toContain('Recargá la página y volvé a intentar');
   });
 
   it('does not change header challenge title while editing title input, only after saving', () => {
@@ -429,7 +446,7 @@ describe('ChallengeDetailPageComponent', () => {
 
     it('renders the publish section only when the challenge status is DRAFT', () => {
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('.publish-section')).not.toBeNull();
+      expect(root.querySelector('section[aria-labelledby="publish-title"]')).not.toBeNull();
 
       serviceStub.catalogValue.set({
         id: 'test-challenge-id',
@@ -439,7 +456,7 @@ describe('ChallengeDetailPageComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(root.querySelector('.publish-section')).toBeNull();
+      expect(root.querySelector('section[aria-labelledby="publish-title"]')).toBeNull();
     });
 
     it('gates canPublish() on cohort selection and due date', () => {

@@ -1,16 +1,21 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { A11yModule } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
   GenericButton,
+  GenericTitle,
   GenericCallout,
   GenericInput,
   GenericModal,
@@ -20,10 +25,13 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 
 /**
  * Modal form component for creating a new challenge.
@@ -33,6 +41,7 @@ import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form
   selector: 'app-challenge-create-modal',
   standalone: true,
   imports: [
+    A11yModule,
     ChallengeSettingsFormComponent,
     GenericModal,
     GenericInput,
@@ -40,6 +49,8 @@ import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form
     GenericSelect,
     GenericSwitch,
     GenericButton,
+    GenericTitle,
+    TPipe,
     GenericCallout,
   ],
   templateUrl: './challenge-create-modal.component.html',
@@ -47,7 +58,11 @@ import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeCreateModalComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly challengesService = inject(ChallengesService);
+  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Two-way signal model controlling modal visibility */
   readonly open = model(false);
@@ -81,88 +96,99 @@ export class ChallengeCreateModalComponent {
   readonly maximumThreshold = computed(() => this.settings().maxScore);
 
   /** Type select options */
-  readonly typeOptions: GenericSelectOption[] = [
-    { value: 'PRACTICAL', label: 'Práctico' },
-    { value: 'THEORETICAL', label: 'Teórico' },
-  ];
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ['PRACTICAL', 'THEORETICAL'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.types.' + value),
+    }));
+  });
 
   /** Difficulty select options matching backend enum (BASIC, MEDIUM, ADVANCED) */
-  readonly difficultyOptions: GenericSelectOption[] = [
-    { value: 'BASIC', label: 'Básico' },
-    { value: 'MEDIUM', label: 'Intermedio' },
-    { value: 'ADVANCED', label: 'Avanzado' },
-  ];
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.difficulties.' + value),
+    }));
+  });
 
   /** Validation: Title */
   readonly titleError = computed(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.title().trim();
     if (!val) {
-      return 'El título es requerido y no puede estar vacío.';
+      return this.i18n.t('challengeForm.validation.titleRequired');
     }
     if (val.length > 100) {
-      return 'El título no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.titleTooLong');
     }
     return '';
   });
 
   /** Validation: Description (optional, max 100 chars) */
   readonly descriptionError = computed(() => {
+    this.i18n.lang();
     if (this.description().trim().length > 100) {
-      return 'La descripción no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
   });
 
   /** Validation: Type */
   readonly typeError = computed(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.type();
     if (val !== 'PRACTICAL' && val !== 'THEORETICAL') {
-      return 'El tipo debe ser THEORETICAL o PRACTICAL.';
+      return this.i18n.t('challengeForm.validation.typeRequired');
     }
     return '';
   });
 
   /** Validation: Difficulty */
   readonly difficultyError = computed(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.difficulty();
     if (!['BASIC', 'MEDIUM', 'ADVANCED'].includes(val)) {
-      return 'La dificultad debe ser BASIC, MEDIUM o ADVANCED.';
+      return this.i18n.t('challengeForm.validation.difficultyRequired');
     }
     return '';
   });
 
   /** Validation: Retries (non-negative integer; the engine caps them with PAR-13) */
   readonly retriesError = computed(() => {
+    this.i18n.lang();
     const raw = this.retries().trim();
     if (raw === '') {
-      return this.hasSubmitted() ? 'Los reintentos son obligatorios.' : '';
+      return this.hasSubmitted() ? this.i18n.t('challengeForm.validation.retriesRequired') : '';
     }
     const num = Number(raw);
     if (isNaN(num) || !Number.isInteger(num) || num < 0) {
-      return 'Los reintentos deben ser un número entero mayor o igual a 0.';
+      return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
     return '';
   });
 
   /** Validation: Approval Threshold (inside the score scale) */
   readonly approvalThresholdError = computed(() => {
+    this.i18n.lang();
     const raw = this.approvalThreshold().trim();
     if (raw === '') {
-      return this.hasSubmitted() ? 'El puntaje de aprobación es obligatorio.' : '';
+      return this.hasSubmitted() ? this.i18n.t('challengeForm.validation.thresholdRequired') : '';
     }
     const maximum = this.maximumThreshold();
     const num = Number(raw);
     if (isNaN(num) || !Number.isInteger(num) || num < 0 || num > maximum) {
-      return `El puntaje de aprobación debe ser un número entero entre 0 y ${maximum}.`;
+      return this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
     }
     return '';
   });
@@ -232,6 +258,9 @@ export class ChallengeCreateModalComponent {
     ) {
       return false;
     }
+    if (this.settingsForm()?.hasErrors()) {
+      return false;
+    }
     return true;
   });
 
@@ -243,6 +272,10 @@ export class ChallengeCreateModalComponent {
     this.errorMessage.set('');
 
     if (!this.isFormValid()) {
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        { injector: this.injector },
+      );
       return;
     }
 
@@ -268,16 +301,9 @@ export class ChallengeCreateModalComponent {
       },
       error: (err: unknown) => {
         this.submitting.set(false);
-        let detail = 'Ocurrió un error al intentar crear el desafío en el servidor.';
-        if (err instanceof HttpErrorResponse && err.error && typeof err.error === 'object') {
-          const body = err.error as Record<string, unknown>;
-          if (typeof body['detail'] === 'string') {
-            detail = body['detail'];
-          } else if (typeof body['message'] === 'string') {
-            detail = body['message'];
-          }
-        }
-        this.errorMessage.set(detail);
+        this.errorMessage.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.create')),
+        );
       },
     });
   }
