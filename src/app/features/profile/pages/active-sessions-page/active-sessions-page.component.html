@@ -1,0 +1,124 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <generic-back-link
+        href="/profile"
+        [label]="'profile.sessions.back' | t"
+        (click)="navigateBack($event)"
+      />
+      <generic-title #heading tabindex="-1" [level]="1">
+        {{ 'profile.sessions.title' | t }}
+      </generic-title>
+      <p class="lead">
+        {{ 'profile.sessions.lead' | t }}
+      </p>
+    </div>
+
+    @if (otherSessions().length > 0) {
+      <generic-button
+        variant="danger"
+        size="md"
+        [disabled]="closing()"
+        (click)="requestCloseOthers()"
+      >
+        {{ 'profile.sessions.closeOthers' | t }}
+      </generic-button>
+    }
+  </header>
+
+  @if (sessionsResource.isLoading() && !sessionsResource.hasValue()) {
+    <div class="loading" aria-busy="true">
+      <generic-spinner size="md" [label]="'profile.sessions.loading' | t" />
+    </div>
+  } @else if (sessionsResource.error()) {
+    <generic-callout tone="danger" [title]="'profile.sessions.loadErrorTitle' | t">
+      <p>{{ 'profile.sessions.loadErrorDescription' | t }}</p>
+      <generic-button variant="ghost" size="sm" (click)="sessionsResource.reload()">
+        {{ 'profile.sessions.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (sessions().length === 0) {
+    <generic-empty-state
+      [title]="'profile.sessions.emptyTitle' | t"
+      [description]="'profile.sessions.emptyDescription' | t"
+    />
+  } @else {
+    <ul class="sessions-list" [attr.aria-label]="'profile.sessions.listLabel' | t">
+      @for (session of sessions(); track session.id) {
+        <li>
+          <generic-card padding="md" class="session-card">
+            <div class="session-heading">
+              <div>
+                <h2>{{ sessionLabel(session) }}</h2>
+                @if (session.current) {
+                  <generic-badge tone="success">{{ 'profile.sessions.current' | t }}</generic-badge>
+                }
+              </div>
+              @if (!session.current) {
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="closing()"
+                  (click)="requestClose(session)"
+                >
+                  {{ 'profile.sessions.close' | t }} {{ sessionLabel(session) }}
+                </generic-button>
+              }
+            </div>
+
+            <dl class="session-details">
+              <div>
+                <dt>{{ 'profile.sessions.location' | t }}</dt>
+                <dd>{{ locationLabel(session) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'profile.sessions.ip' | t }}</dt>
+                <dd>{{ session.ipAddress || ('profile.sessions.unavailable' | t) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
+                <dd>{{ formatDateTime(session.startedAt) }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'profile.sessions.lastUsedAt' | t }}</dt>
+                <dd>{{ formatDateTime(session.lastUsedAt) }}</dd>
+              </div>
+            </dl>
+
+            @if (session.current) {
+              <p class="current-hint">
+                {{ 'profile.sessions.currentHint' | t }}
+              </p>
+            }
+          </generic-card>
+        </li>
+      }
+    </ul>
+  }
+
+  <generic-modal
+    [(open)]="closeConfirmOpen"
+    [title]="closeDialogTitle()"
+    [closeLabel]="'profile.sessions.closeDialog' | t"
+    size="sm"
+  >
+    @if (selectedSession(); as selected) {
+      <p>
+        {{ 'profile.sessions.confirmOnePrefix' | t }}
+        <strong>{{ sessionLabel(selected) }}</strong>
+        {{ 'profile.sessions.confirmOneSuffix' | t }}
+      </p>
+    } @else {
+      <p>{{ 'profile.sessions.confirmAllDescription' | t }}</p>
+    }
+
+    <div footer class="confirm-actions">
+      <generic-button variant="ghost" size="sm" [disabled]="closing()" (click)="cancelClose()">
+        {{ 'profile.sessions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" size="sm" [disabled]="closing()" (click)="confirmClose()">
+        {{ (closing() ? 'profile.sessions.closing' : 'profile.sessions.confirm') | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+</div>

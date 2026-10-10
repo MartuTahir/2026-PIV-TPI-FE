@@ -10,8 +10,8 @@ import {
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LocalChatMessage } from '../../data-access/chat.models';
 
 const MIN_REASON_LENGTH = 10;

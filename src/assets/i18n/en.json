@@ -81,6 +81,291 @@
       "error": "Could not delete challenge"
     }
   },
+  "evidencePanel": {
+    "entry": {
+      "viewEvidence": "View evidence"
+    },
+    "loading": "Loading evidence",
+    "retry": "Try again",
+    "states": {
+      "forbidden": {
+        "title": "Access denied",
+        "description": "You do not have access to this attempt's evidence."
+      },
+      "disabled": {
+        "title": "Environment disabled",
+        "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+      },
+      "notFound": {
+        "title": "Attempt not found",
+        "description": "Evidence for this attempt does not exist."
+      },
+      "error": {
+        "title": "Could not load evidence",
+        "description": "There was a problem reading the evidence."
+      },
+      "empty": {
+        "title": "No evidence",
+        "description": "This attempt does not have environment data to review yet."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Evidence summary",
+      "anchors": {
+        "title": "Daily anchors",
+        "empty": "This attempt does not have published daily anchors yet."
+      },
+      "sessions": {
+        "title": "Sessions",
+        "empty": "This attempt does not have assessment sessions."
+      },
+      "chain": {
+        "title": "Chain status"
+      },
+      "confidence": {
+        "title": "Confidence counts"
+      },
+      "flags": {
+        "title": "Flags"
+      },
+      "gaps": {
+        "title": "Gaps",
+        "empty": "This attempt has no recorded gaps."
+      },
+      "capturers": {
+        "title": "Capture components",
+        "empty": "This attempt has no registered capture components."
+      }
+    },
+    "confidence": {
+      "labels": {
+        "attested": "Attested by the server",
+        "corroborated": "Matches attested evidence",
+        "clientReported": "Reported by the student's device"
+      },
+      "explanations": {
+        "attested": "The server observed it directly. It says nothing about the student's intent.",
+        "corroborated": "Cross-checks a device report against attested evidence. It is a cross-source check, not a truth.",
+        "clientReported": "The student's device reported it; the server did not verify it independently."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Flags to review",
+      "notice": "These flags point to items for review. They are not findings and do not determine a sanction.",
+      "empty": {
+        "title": "No flags",
+        "description": "This attempt has no flags to review."
+      },
+      "viewEvidence": "View evidence for {{ label }}",
+      "labels": {
+        "chainBreak": "The event chain does not close between two present events.",
+        "unexplainedGap": "Part of the timeline has no recorded explanation.",
+        "pushWithoutTelemetry": "A push was accepted without prior recorded activity.",
+        "pasteBurstVsAi": "A large paste closely followed an AI response.",
+        "clockSkew": "The student's device clock differs from the server clock.",
+        "unexplainedDiffLines": "The push contains lines not explained by edit events.",
+        "imageDigestMismatch": "A reported image is not in the challenge configuration.",
+        "deviceChanged": "The attempt continued on another device (the installation changed).",
+        "egressBlocked": "Connection attempts to a disallowed host were blocked."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "A signal interruption occurred between {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Signals are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "sequence": {
+        "reconciled": "There was a break between events {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Events are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "row": {
+        "silence": "Heartbeat gap ({{ from }} to {{ to }}), {{ status }}",
+        "sequence": "Sequence gap ({{ from }} to {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "filters": {
+        "type": "Type",
+        "allTypes": "All",
+        "confidence": "Confidence",
+        "allConfidences": "All"
+      },
+      "loaded": {
+        "loadingOne": "Loading more events ({{ count }} loaded)",
+        "loadingMany": "Loading more events ({{ count }} loaded)",
+        "moreOne": "Showing {{ count }} loaded event",
+        "moreMany": "Showing {{ count }} loaded events",
+        "completeOne": "{{ count }} event loaded, full history",
+        "completeMany": "{{ count }} events loaded, full history"
+      },
+      "clockSkew": "Device time: {{ timestamp }}",
+      "flagCountOne": "{{ count }} flag",
+      "flagCountMany": "{{ count }} flags",
+      "payloadErased": "Content erased",
+      "payloadAvailable": "Content available",
+      "paging": {
+        "failedTitle": "Could not load more",
+        "failedDescription": "The connection was lost while requesting more events. You can retry without losing the events already loaded.",
+        "loading": "Loading more events",
+        "loadMore": "Load more events",
+        "end": "There are no more events to show."
+      }
+    },
+    "detail": {
+      "ariaAvailable": "View event details",
+      "ariaErased": "View the erased-content notice",
+      "ariaUnavailable": "Details unavailable",
+      "titleAvailable": "View details",
+      "titleErased": "This event's content was retired; you can view the notice",
+      "titleUnavailable": "This event's content is not available",
+      "action": "View details",
+      "drawer": {
+        "title": "Fact: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Close event details"
+      },
+      "states": {
+        "loading": "Loading event details",
+        "denied": {
+          "title": "No access to details",
+          "description": "You do not have access to this event's content."
+        },
+        "notFound": {
+          "title": "Event not found",
+          "description": "This event does not exist or does not belong to this attempt."
+        },
+        "disabled": {
+          "title": "Environment disabled",
+          "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+        },
+        "error": {
+          "title": "Could not load details",
+          "description": "There was a problem reading this event's content."
+        }
+      },
+      "erased": {
+        "title": "Content retired",
+        "notice": "This event's content was retired. The academic history is preserved: identity, times, hashes and chain remain available.",
+        "auditTitle": "Erasure record",
+        "reason": "Reason",
+        "erasedAt": "Erased at",
+        "actorId": "Actor",
+        "reasonLabels": {
+          "credentialExposure": "Credential exposure",
+          "personalDataExposure": "Personal data exposure",
+          "sensitiveDataExposure": "Sensitive data exposure"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Path",
+          "op": "Operation",
+          "changes": "Lines added / removed",
+          "diff": "Diff"
+        },
+        "fileSnapshot": {
+          "contentHash": "Content hash",
+          "content": "Content"
+        },
+        "terminalCommand": {
+          "command": "Command",
+          "cwd": "Directory",
+          "startedAt": "Started at"
+        },
+        "terminalOutput": {
+          "chunk": "Output",
+          "truncatedNote": "This output is truncated: only part of it was stored."
+        },
+        "run": {
+          "runId": "Run id",
+          "runKind": "Run kind",
+          "toolchainAlias": "Toolchain",
+          "imageDigest": "Image",
+          "exitCode": "Exit code",
+          "durationMs": "Duration",
+          "terminatedBy": "Terminated by",
+          "testSummary": "Test summary",
+          "testsPassed": "Passed",
+          "testsFailed": "Failed",
+          "testsSkipped": "Skipped"
+        },
+        "ai": {
+          "interactionKey": "Interaction key",
+          "message": "Message",
+          "request": {
+            "clientRequestId": "Request id",
+            "aiPolicy": "AI policy",
+            "contextDigest": "Context digest"
+          },
+          "response": {
+            "state": "State",
+            "conversationId": "Conversation",
+            "latencyMs": "Latency",
+            "llmInteractionId": "Model interaction id",
+            "model": "Model",
+            "tokens": "Tokens",
+            "guardAction": "Guard action"
+          }
+        },
+        "push": {
+          "ref": "Ref",
+          "oldSha": "Previous SHA",
+          "newSha": "New SHA",
+          "commitCount": "Commits",
+          "packBytes": "Pack size",
+          "changedFiles": "Changed files",
+          "changes": "Lines added / removed",
+          "clientTrigger": "Push trigger",
+          "reasonCode": "Rejection reason",
+          "claimedOldSha": "Claimed previous SHA",
+          "claimedNewSha": "Claimed new SHA"
+        },
+        "fields": {
+          "payload": "Content"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "op": {
+          "create": "Created",
+          "modify": "Modified",
+          "delete": "Deleted",
+          "rename": "Renamed"
+        },
+        "runKind": {
+          "build": "Build",
+          "run": "Run",
+          "test": "Tests"
+        },
+        "terminatedBy": {
+          "exit": "Normal exit",
+          "timeout": "Timed out",
+          "oom": "Out of memory",
+          "cancelled": "Cancelled",
+          "daemonError": "Daemon error"
+        },
+        "aiState": {
+          "completed": "Completed",
+          "blocked": "Blocked",
+          "unavailable": "Unavailable"
+        },
+        "pushReason": {
+          "forbiddenRef": "Ref not allowed",
+          "forcePush": "Force push",
+          "deletion": "Branch deletion",
+          "attemptNotActive": "Attempt is not active",
+          "sessionNotActive": "Session is not active",
+          "packTooLarge": "Pack too large"
+        },
+        "clientTrigger": {
+          "student": "Student push",
+          "autoPeriodic": "Periodic auto push",
+          "submit": "Submission push"
+        }
+      }
+    }
+  },
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
@@ -863,8 +1148,50 @@
       "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
+      "sessionsTitle": "Active sessions",
+      "sessionsLead": "Review the devices with access to your account and close any you do not recognize.",
+      "sessions": "Connected devices",
+      "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "sessions": {
+      "back": "Back to profile",
+      "title": "Active sessions",
+      "lead": "Review where your account is signed in and close any session you do not recognize.",
+      "loading": "Loading active sessions",
+      "closeOthers": "Close all other sessions",
+      "loadErrorTitle": "We couldn't load your sessions",
+      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "retry": "Try again",
+      "emptyTitle": "No active sessions",
+      "emptyDescription": "Your account has no sessions available to display.",
+      "listLabel": "Active sessions",
+      "current": "Current session",
+      "close": "Close",
+      "location": "Location",
+      "locationUnavailable": "Location unavailable",
+      "ip": "IP",
+      "unavailable": "Unavailable",
+      "startedAt": "Started",
+      "lastUsedAt": "Last used",
+      "noData": "No data",
+      "currentHint": "This session stays active while you manage the others.",
+      "confirmAllTitle": "Close all other sessions?",
+      "confirmOneTitle": "Close this session?",
+      "confirmOnePrefix": "The session for",
+      "confirmOneSuffix": "will be closed and that device will need to sign in again.",
+      "confirmAllDescription": "All sessions except the one you are using now will be closed.",
+      "closeDialog": "Close dialog",
+      "cancel": "Cancel",
+      "closing": "Closing…",
+      "confirm": "Confirm",
+      "closedOneTitle": "Session closed",
+      "closedAllTitle": "Sessions closed",
+      "closedOneDescription": "The selected device no longer has access.",
+      "closedAllDescription": "All sessions except the current one were closed.",
+      "closeErrorTitle": "We couldn't close the session",
+      "closeErrorDescription": "Try again in a few seconds."
     },
     "terms": {
       "title": "Terms and conditions",
