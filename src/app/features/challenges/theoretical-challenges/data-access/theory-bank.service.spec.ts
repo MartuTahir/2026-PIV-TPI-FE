@@ -163,4 +163,19 @@ describe('TheoryBankService', () => {
     service.deleteItem(42).subscribe();
     expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
   });
+
+  it('resets filters and page to default values', () => {
+    const service = TestBed.inject(TheoryBankService);
+    service.filterByType('TRUE_FALSE');
+    service.goToPage(3);
+    service.searchStatements('algoritmo');
+    service.sortBy({ field: 'statement', direction: 'asc' });
+
+    service.resetFilters();
+
+    expect(service.selectedType()).toBeUndefined();
+    expect(service.currentPage()).toBe(0);
+    expect(service.search()).toBe('');
+    expect(service.sort()).toBeUndefined();
+  });
 });
