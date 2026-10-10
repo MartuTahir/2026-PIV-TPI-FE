@@ -38,7 +38,7 @@ const SECTION_NAMES = [
 const THRESHOLDS = [0, 500, 1200, 2000, 3200];
 // Same visual result the name/order heuristic in section-map.ts already gave.
 // The 5th section uses the Space biome (planet nodes + spaceship as avatar in the 3D world).
-const SECTION_BIOMES: Biome[] = ['Desert', 'Zombie', 'Cyberpunk', 'Snow', 'Space']; // TEMP
+const SECTION_BIOMES: Biome[] = ['Desert', 'Forest', 'Cyberpunk', 'Snow', 'Space'];
 
 interface Row {
   name: string;
