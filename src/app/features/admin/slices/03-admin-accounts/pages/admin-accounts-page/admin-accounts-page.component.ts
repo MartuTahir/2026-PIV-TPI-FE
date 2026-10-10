@@ -29,6 +29,7 @@ import {
 } from '../../data-access/admin-accounts.service';
 import { AdminAccountModalComponent } from '../../ui/admin-account-modal/admin-account-modal.component';
 import { AdminAccountsTableComponent } from '../../ui/admin-accounts-table/admin-accounts-table.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /** Roles an ADMIN can be moved to; users-service keeps no previous role to restore. */
 export const NON_ADMIN_ROLE_OPTIONS: (GenericSelectOption & { value: NonAdminRole })[] = [
@@ -47,6 +48,7 @@ export const NON_ADMIN_ROLE_OPTIONS: (GenericSelectOption & { value: NonAdminRol
   selector: 'app-admin-accounts-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericModal,

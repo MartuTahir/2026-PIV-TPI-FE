@@ -1,7 +1,15 @@
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { RosterStudent } from '../../courses/data-access/roster.models';
-import { Challenge } from '../types/challenge-response';
+import { ChallengeType } from '../types/challenge-response';
+
+/** Header of the tracked challenge, assembled from the catalogue and the owned versions. */
+export interface TrackingChallenge {
+  id: string;
+  title: string | null;
+  currentVersion: number | null;
+  type: ChallengeType;
+}
 
 export interface TrackingContext {
   challengeId: string;
@@ -20,13 +28,17 @@ export interface TrackingAttempt {
   submittedAt: string | null;
   completedAt: string | null;
   score: number | null;
+  /** Score that counts after the retry penalty (G09-HU41); null when it does not apply. */
+  effectiveScore: number | null;
   verdict: string | null;
   closureReason: string | null;
+  /** Submission after the effective deadline (G09-HU33). */
+  late: boolean;
 }
 
 export interface TrackingSnapshot {
   context: TrackingContext;
-  challenge: Challenge;
+  challenge: TrackingChallenge;
   cohort: CourseCohortDetail;
   attempts: TrackingAttempt[];
   enrollments: EnrollmentResponse[];
@@ -71,6 +83,7 @@ export function trackingState(attempt: TrackingAttempt | null): TrackingState {
       return 'solving';
     case 'SUBMITTED':
     case 'EVALUATING':
+    case 'PENDING_MANUAL':
       return 'awaitingCorrection';
     case 'COMPLETED':
       return attempt.verdict === 'PASSED'
@@ -93,7 +106,10 @@ export function trackingState(attempt: TrackingAttempt | null): TrackingState {
 
 export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
   return (
-    !!attempt && ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING'].includes(attempt.status)
+    !!attempt &&
+    ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(
+      attempt.status,
+    )
   );
 }
 
@@ -206,7 +222,8 @@ export function trackingSummary(rows: TrackingRow[]): {
     if (row.unavailable) result.unavailable++;
     else if (!row.attempt) result.notStarted++;
     else if (['PROVISIONING', 'STARTED'].includes(row.attempt.status)) result.solving++;
-    else if (['SUBMITTED', 'EVALUATING'].includes(row.attempt.status)) result.pending++;
+    else if (['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(row.attempt.status))
+      result.pending++;
     else if (['COMPLETED', 'FAILED'].includes(row.attempt.status)) result.finished++;
     else result.other++;
   }

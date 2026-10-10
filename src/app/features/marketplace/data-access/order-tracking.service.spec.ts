@@ -1,0 +1,97 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { Subject } from 'rxjs';
+import { vi } from 'vitest';
+
+import {
+  OrderTrackingService,
+  ORDER_POLL_INTERVAL_MS,
+  ORDER_POLL_LIMIT,
+} from './order-tracking.service';
+import { OrderStatusStreamService } from './order-status-stream.service';
+import { OrderStatusEvent } from './order-status.models';
+import { StudentOrderDetail } from './student-orders.models';
+import { StudentOrdersService } from './student-orders.service';
+
+const initial: OrderStatusEvent = {
+  orderId: '42',
+  offerId: 1,
+  courseId: 'c-1',
+  status: 'PROCESSING',
+  createdAt: '2026-10-06',
+};
+describe('OrderTrackingService', () => {
+  let tracker: OrderTrackingService;
+  let stream: Subject<OrderStatusEvent>;
+  const detail = signal<StudentOrderDetail | undefined>(undefined);
+  const reload = vi.fn();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    detail.set(undefined);
+    reload.mockReset();
+    stream = new Subject();
+    TestBed.configureTestingModule({
+      providers: [
+        OrderTrackingService,
+        { provide: OrderStatusStreamService, useValue: { watch: () => stream } },
+        {
+          provide: StudentOrdersService,
+          useValue: { detail: () => ({ value: detail, reload, error: () => undefined }) },
+        },
+      ],
+    });
+    tracker = TestBed.inject(OrderTrackingService);
+    TestBed.tick();
+  });
+  afterEach(() => {
+    tracker.reset();
+    vi.useRealTimers();
+  });
+  it('falls back to bounded GET reloads after a one-shot SSE completion', () => {
+    tracker.start(initial);
+    stream.next(initial);
+    expect(stream.observed).toBe(false);
+    stream.complete();
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(reload).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT);
+    expect(tracker.interrupted()).toBe(true);
+    const calls = reload.mock.calls.length;
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 10);
+    expect(reload).toHaveBeenCalledTimes(calls);
+  });
+  it('settles from a GET result without another SSE event', () => {
+    tracker.start(initial);
+    detail.set({
+      orderId: 42,
+      offerId: 1,
+      courseId: 'c-1',
+      coinPrice: 10,
+      status: 'CONFIRMED',
+      createdAt: '2026-10-06',
+      updatedAt: '2026-10-06',
+    });
+    TestBed.tick();
+    expect(tracker.event()?.status).toBe('CONFIRMED');
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * 3);
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it('rejects another order event and stops all work on course reset', () => {
+    tracker.start(initial);
+    stream.next({ ...initial, orderId: '99', status: 'CONFIRMED' });
+    expect(tracker.event()?.status).toBe('PROCESSING');
+    tracker.reset();
+    stream.next({ ...initial, status: 'CONFIRMED' });
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS);
+    expect(tracker.event()).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it('retries only status lookup, never creates another purchase', () => {
+    tracker.start(initial);
+    vi.advanceTimersByTime(ORDER_POLL_INTERVAL_MS * ORDER_POLL_LIMIT);
+    tracker.retry();
+    expect(tracker.interrupted()).toBe(false);
+    expect(tracker.event()?.orderId).toBe('42');
+  });
+});

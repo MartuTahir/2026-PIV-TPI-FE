@@ -13,14 +13,14 @@
   --rk-green: var(--accent-success);
   --rk-promo: var(--accent-success);
   --rk-risk: var(--accent-danger);
-  --font-title: var(--font-pixel);
-  --font-console: var(--font-pixel);
+  --font-title: var(--font-retro);
+  --font-console: var(--font-retro);
 
   color: var(--text-primary);
 }
 
 .rk-scope .console-font {
-  font-family: var(--font-pixel), sans-serif;
+  font-family: var(--font-retro), sans-serif;
 }
 
 .rk-scope .ui-font {

@@ -25,6 +25,7 @@
   <generic-card padding="md">
     <app-teacher-panel-course-form
       [courseId]="course()"
+      [courses]="courseOptions()"
       (courseSelected)="onCourseSelected($event)"
     />
   </generic-card>
@@ -32,7 +33,11 @@
   @if (!course()) {
     <generic-empty-state
       title="Elegí un curso"
-      description="Indicá el identificador del curso para ver el panel de sus alumnos."
+      [description]="
+        courseOptions().length > 0
+          ? 'Elegí uno de tus cursos o indicá su identificador para ver el panel de sus alumnos.'
+          : 'Indicá el identificador del curso para ver el panel de sus alumnos.'
+      "
     />
   } @else if (panelResource.isLoading() && !panel()) {
     <generic-spinner label="Cargando el panel del curso..." />

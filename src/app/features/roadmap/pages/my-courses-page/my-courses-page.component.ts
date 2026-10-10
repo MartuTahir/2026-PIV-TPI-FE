@@ -95,6 +95,13 @@ import { CoursesService } from '../../../courses/data-access/courses.service';
                   </div>
                 </a>
                 <generic-button
+                  [routerLink]="['/ranking', c.courseCohortId]"
+                  variant="secondary"
+                  size="sm"
+                >
+                  Ranking
+                </generic-button>
+                <generic-button
                   [routerLink]="['/marketplace/course', c.courseCohortId]"
                   variant="gold"
                   size="sm"
