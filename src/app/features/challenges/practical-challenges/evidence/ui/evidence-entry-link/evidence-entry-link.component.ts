@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
@@ -13,21 +13,12 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
  */
 @Component({
   selector: 'app-evidence-entry-link',
-  imports: [RouterLink, GenericButton],
+  imports: [GenericButton],
   template: `
     @if (canReview()) {
-      <a
-        class="entry"
-        [routerLink]="['/challenges/practical/attempts', intentoId(), 'evidence']"
-        aria-label="Ver la evidencia del intento"
-      >
-        <generic-button variant="ghost" size="sm">Ver evidencia</generic-button>
-      </a>
-    }
-  `,
-  styles: `
-    .entry {
-      text-decoration: none;
+      <generic-button variant="ghost" size="sm" (click)="openEvidence()">
+        Ver evidencia
+      </generic-button>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,7 +27,13 @@ export class EvidenceEntryLinkComponent {
   /** The attempt whose evidence is reviewed. */
   readonly intentoId = input.required<string>();
 
+  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
+
+  /** Navigates to the evidence view for the current attempt. */
+  openEvidence(): void {
+    void this.router.navigate(['/challenges/practical/attempts', this.intentoId(), 'evidence']);
+  }
 
   /**
    * Whether the caller may review evidence. It reads the capability, never a role

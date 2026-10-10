@@ -1,5 +1,7 @@
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { vi } from 'vitest';
 
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -29,22 +31,34 @@ describe('EvidenceEntryLinkComponent', () => {
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  it('shows the link to a professor', () => {
+  it('shows one accessible evidence navigation control to a professor', () => {
     configure('PROFESSOR');
 
-    expect(text()).toContain('Ver evidencia');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('button').length).toBe(1);
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector('button')?.textContent?.trim()).toBe('Ver evidencia');
+    expect(host.querySelector('button')?.hasAttribute('aria-label')).toBe(false);
   });
 
-  it('never shows the link to a student', () => {
+  it('never shows the evidence navigation control to a student', () => {
     configure('STUDENT');
 
     expect(text()).not.toContain('Ver evidencia');
   });
 
-  it('links to the evidence route of the attempt', () => {
+  it('navigates to the evidence route when activated', () => {
     configure('PROFESSOR');
 
-    const anchor = (fixture.nativeElement as HTMLElement).querySelector('a');
-    expect(anchor?.getAttribute('href')).toBe('/challenges/practical/attempts/intento-1/evidence');
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const control = (fixture.nativeElement as HTMLElement).querySelector('button');
+    control?.click();
+
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges/practical/attempts',
+      'intento-1',
+      'evidence',
+    ]);
   });
 });
