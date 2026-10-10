@@ -82,7 +82,9 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
     expect(text(fixture)).toContain('nodos');
     expect(links).toContain(`/roadmap/play/${COURSE_SEED_ID}`);
     expect(links).toContain(`/marketplace/course/${COURSE_SEED_ID}`);
+    expect(links).toContain(`/ranking/${COURSE_SEED_ID}`);
     expect(text(fixture)).toContain('Abrir vitrina');
+    expect(text(fixture)).toContain('Ranking');
   });
 
   it('shows what the teacher built in a new course', async () => {

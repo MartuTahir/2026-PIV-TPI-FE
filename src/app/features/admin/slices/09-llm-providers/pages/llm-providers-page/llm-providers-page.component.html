@@ -101,61 +101,14 @@
       </div>
     </generic-card>
   } @else if (selectedCredentialId() && discoveredModels().length > 0) {
-    <generic-card padding="md" class="models-card">
-      <div class="models-header">
-        <div>
-          <h3 class="card-title">Modelos disponibles en el proveedor</h3>
-          <p class="card-description">
-            Modelos descubiertos a través de la credencial activa seleccionada. Puede ejecutar una
-            prueba de latencia y conectividad.
-          </p>
-        </div>
-        <generic-badge tone="primary">Credencial: {{ selectedCredentialName() }}</generic-badge>
-      </div>
-
-      <div class="models-grid">
-        @for (model of discoveredModels(); track model.modelId) {
-          <div class="model-item-card">
-            <div class="model-info">
-              <span class="model-name">{{ model.displayName }}</span>
-              <code class="model-id">{{ model.modelId }}</code>
-              @if (model.contextWindow) {
-                <span class="model-spec">
-                  Ventana de contexto: {{ model.contextWindow }} tokens
-                </span>
-              }
-            </div>
-
-            <div class="model-actions">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="testingModelId() !== null"
-                (click)="onTestModel(model)"
-              >
-                {{ testingModelId() === model.modelId ? 'Probando…' : 'Probar conectividad' }}
-              </generic-button>
-            </div>
-          </div>
-        }
-      </div>
-
-      @if (testResult(); as res) {
-        <div
-          class="test-result-box"
-          [class.test-result-error]="res.status !== 'OK' || !res.success"
-          role="status"
-          aria-live="polite"
-        >
-          <span class="test-label">Resultado de la última prueba:</span>
-          <generic-badge [tone]="res.status === 'OK' && res.success ? 'success' : 'danger'">
-            ESTADO: {{ res.status }}
-          </generic-badge>
-          <span class="test-latency">Latencia: {{ res.latencyMs }} ms</span>
-          <span class="test-model-id">Modelo: {{ res.modelId }}</span>
-        </div>
-      }
-    </generic-card>
+    <app-llm-discovered-models
+      [credentialName]="selectedCredentialName()"
+      [models]="discoveredModels()"
+      [testingModelId]="testingModelId()"
+      [testResult]="testResult()"
+      (testModel)="onTestModel($event)"
+      (registerModel)="onRegisterModel($event)"
+    />
   }
 
   <!-- Section 4: confirmation modal to disable a credential -->

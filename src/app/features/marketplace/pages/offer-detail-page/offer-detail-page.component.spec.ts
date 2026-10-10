@@ -1,3 +1,5 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -73,6 +75,7 @@ describe('OfferDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: OfferDetailService, useValue: service },
         { provide: CourseMarketContextService, useValue: contextStub },
@@ -155,6 +158,13 @@ describe('OfferDetailPageComponent', () => {
     fixture.componentRef.setInput('offerId', '9');
 
     expect(service.offerIdFn?.()).toBe('9');
+  });
+
+  it('uses the trade item route parameter when offerId is absent', () => {
+    fixture.componentRef.setInput('offerId', undefined);
+    fixture.componentRef.setInput('tradeItemId', 'offer-123');
+
+    expect(service.offerIdFn?.()).toBe('offer-123');
   });
 
   it('shows the spinner while the offer is loading', () => {

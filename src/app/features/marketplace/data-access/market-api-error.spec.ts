@@ -153,3 +153,21 @@ describe('marketErrorMessage', () => {
     expect(marketErrorMessage(undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
   });
 });
+
+describe('malformed market field errors', () => {
+  it('filters invalid entries rather than crashing error rendering', () => {
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        detail: 'Check the form',
+        errors: [
+          null,
+          'invalid',
+          { field: 'offerId', message: 'Required' },
+          { field: 12, message: 'Invalid' },
+        ],
+      },
+    });
+    expect(marketProblemOf(error)?.errors).toEqual([{ field: 'offerId', message: 'Required' }]);
+  });
+});

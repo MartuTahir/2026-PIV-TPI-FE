@@ -11,6 +11,7 @@ import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Confirmation modal dialog for deleting a challenge.
@@ -20,7 +21,7 @@ import { Challenge } from '../../types/challenge-response';
 @Component({
   selector: 'app-challenge-delete-modal',
   standalone: true,
-  imports: [GenericModal, GenericButton, GenericCallout],
+  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout],
   templateUrl: './challenge-delete-modal.component.html',
   styleUrl: './challenge-delete-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

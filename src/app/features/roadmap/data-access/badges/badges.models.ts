@@ -1,11 +1,8 @@
 // Badge catalog of the Roadmap module. Not to be confused with the badges EARNED by a
-// student (`GET /api/roadmap/alumnos/{aid}/insignias` — returns badgeId + grantedIn,
-// not the definition). Real routes (roadmap-requerimientos.md §9):
-//   GET  /api/roadmap/roadmaps/{cc}/insignias/catalogo         — PROFESOR, ALUMNO
-//   POST /api/roadmap/roadmaps/{cc}/insignias/catalogo         — PROFESOR
-//   PUT  /api/roadmap/roadmaps/{cc}/insignias/catalogo/{id}    — PROFESOR (not implemented yet)
-// These routes confirm path/role; there is no documented body schema, so `NewBadge`
-// and `BadgeCatalog` are a proposal built from the form fields.
+// student. Real routes (HU-20, T-20.2):
+//   GET  /api/roadmap/courses/{courseId}/badges         — PROFESOR, ADMIN
+//   POST /api/roadmap/courses/{courseId}/badges         — PROFESOR, ADMIN
+//   PUT  /api/roadmap/courses/{courseId}/badges/{id}    — PROFESOR, ADMIN
 
 export type BadgeType = 'CROSS_CUTTING' | 'PER_NODE';
 
@@ -62,16 +59,29 @@ export interface BadgeCatalog {
 }
 
 /**
- * Badge EARNED by a student — same shape as the `Insignia` schema of
- * `GET /api/roadmap/alumnos/{aid}/insignias`. To display it you need to cross it with the
- * catalog by `badgeId` (name/icon do not travel here).
+ * Badge of a student (earned or pending) from GET /courses/{courseId}/students/{studentId}/badges.
+ * Self-contained: carries name, icon code and criterion, so it does not require crossing with the catalog.
  */
-export interface GrantedBadge {
+export interface StudentBadge {
   badgeId: string;
-  grantedIn: string;
+  /** Internal stable key / icon code (mapped from backend iconCode). */
+  code: string;
+  name: string;
+  description: string;
+  type: BadgeType;
+  criterion?: BadgeCriterion;
+  valueCriterion?: number;
+  nodeId?: string;
+  /** ISO-8601 instant when the badge was awarded; undefined when pending. */
+  grantedIn?: string;
 }
 
-/** Creation body (`POST /api/roadmap/roadmaps/{cc}/insignias/catalogo`). */
+export interface StudentBadges {
+  earned: StudentBadge[];
+  pending: StudentBadge[];
+}
+
+/** Creation body (`POST /api/roadmap/courses/{courseId}/badges`). */
 export interface NewBadge {
   name: string;
   /** Code from `generic-icons.ts` — never one of the 15 fixed icons of the catalog. */
@@ -80,4 +90,26 @@ export interface NewBadge {
   criterion?: BadgeCriterion;
   valueCriterion?: number;
   nodeId?: string;
+}
+
+/**
+ * Automatically builds the description for a badge from its configuration.
+ * The teacher does not write the description manually in the creation form.
+ */
+export function describeBadge(
+  dto: Pick<NewBadge, 'type' | 'criterion' | 'valueCriterion'>,
+): string {
+  if (dto.type === 'PER_NODE') {
+    return 'Insignia por nodo — se otorga al completar el nodo elegido.';
+  }
+  if (!dto.criterion) {
+    return '';
+  }
+  if (dto.criterion === CRITERION_SPECIFIC_NODE) {
+    return CRITERION_LABEL[dto.criterion];
+  }
+  if (CRITERIA_WITH_VALUE.has(dto.criterion) && dto.valueCriterion != null) {
+    return `${CRITERION_LABEL[dto.criterion]}: ${dto.valueCriterion}`;
+  }
+  return CRITERION_LABEL[dto.criterion];
 }

@@ -1,25 +1,41 @@
-# Approved 3D corpus tooling (post T-08.7)
+# 3D corpus tooling
 
-The current corpus contains 110 original GLB files. T-08.7 intentionally removed
-five models from the historical 115-model corpus. Historical HT-08 documents,
-reports and captures remain immutable; their counts describe their original runs.
+The frontend is under active development: biomes and models are added and removed
+all the time. The tooling therefore never assumes a fixed number or list of models.
+
+Two different things are kept apart:
+
+- **Current corpus** — dynamic. The GLB files tracked by Git under `src/assets`
+  at the moment a run starts.
+- **Historical snapshots** — immutable. The paths, hashes and model counts that
+  each past HT-08 measurement used, stored in `docs/performance/evidence/`.
+  Their counts (for example 115 models) describe their own runs and stay valid
+  for them; they are never rewritten to match the current corpus.
 
 ## Corpus contract
 
-`corpus-manifest.json` contains only the schema version, corpus identifier,
-T-08.7 reference and pairs of repository-relative paths and SHA-256 hashes.
-All four entry points share `corpus-contract.mjs`. Validation rejects missing,
-additional, duplicate or modified files, including same-count substitutions.
-Symlinks within controlled asset/output paths are rejected.
+There is no manifest to maintain. `corpus-contract.mjs` is shared by all four
+entry points and works like this:
 
-Counts are derived from the manifest and the existing classifier, not patched
-numeric expectations. Current actions are 34 quantize, 12 skip-texture-dominated,
-0 skip-low-yield and 64 manual-review. Classifications, optimization configuration,
-CLI version and conservative quantization parameters are unchanged.
+1. **Discovery.** A new run lists the GLB files tracked by Git (`git ls-files`)
+   and requires them to be exactly the committed ones: a modified, deleted,
+   staged, untracked or Git-ignored `.glb` under `src/assets` stops the run.
+   Ignored files count too because the integrity check reads every `.glb` on
+   disk, so an ignored one would otherwise be reported later as an unexpected
+   addition. Other asset edits do not matter. Detecting models that the
+   application no longer uses is out of scope.
+2. **Snapshot.** The run stores `corpus-snapshot.json` in its own directory:
+   commit, model count, total bytes, and every path with its SHA-256.
+3. **Integrity within a run.** Every later command of that run (`apply`,
+   `capture`, `measure`, …) reloads that snapshot and never rediscovers the
+   corpus. A model added, removed or changed since the run started is rejected,
+   including same-count substitutions. Symlinks in controlled paths are rejected.
+4. **Between runs** anything committed is legitimate: the next run simply takes a
+   new snapshot.
 
-A future corpus change requires explicit review of the paths/hashes, a new corpus
-identifier, and the tests below. The scripts never automatically approve the
-filesystem they discover. Do not regenerate the manifest merely to silence errors.
+Classification comes from the existing classifier applied to the discovered
+models; thresholds, optimization configuration, CLI version and the conservative
+quantization parameters are unchanged.
 
 ## Read-only analysis
 
@@ -29,8 +45,9 @@ From the repository root:
 node scripts/3d/optimize-glb-corpus.mjs dry-run --run-id review-01
 ```
 
-This validates every original hash and prints each action, reason and exact output
-command without writing anything. Without a run ID, paths use a DRY-RUN placeholder.
+This discovers the current corpus, validates every hash and prints the commit,
+each action, its reason and the exact output command without writing anything.
+Without a run ID, paths use a DRY-RUN placeholder.
 
 ## New executions
 
@@ -44,13 +61,17 @@ node scripts/3d/optimize-glb-corpus.mjs sample --confirm-run --run-id sample-01
 node scripts/3d/optimize-glb-corpus.mjs run --confirm-run --run-id validation-01
 ```
 
-All new artifacts go under
-`scripts/3d/generated/<corpus-id>/<run-id>/`, which is Git-ignored.
+All new artifacts go under `scripts/3d/generated/<run-id>/`, which is Git-ignored.
 No entry point writes into `docs/performance/evidence/`.
-Context records bind corpus ID, manifest digest, configuration digest, normalized
-configuration-file digest and run ID. Reports also bind the analysis digest.
-Output paths must belong to that exact run and output bytes must match their hashes.
-An analysis-only or partial/sample run cannot be used as a completed corpus report.
+Context records bind the corpus commit, snapshot digest, configuration digest,
+normalized configuration-file digest and run ID. Reports also bind the analysis
+digest. Output paths must belong to that exact run and output bytes must match
+their hashes. An analysis-only or partial/sample run cannot be used as a completed
+corpus report.
+
+`sample` reproduces the T-08.3.1 corrective check on three specific reference
+models. If any of them has been removed from the frontend, the command says which
+one and stops before creating a run; use `run` for the current corpus.
 
 Generated artifacts are temporary and must not be staged automatically. Review
 their size and relevance before proposing any new versioned evidence.
@@ -70,16 +91,36 @@ node scripts/3d/stage-quantized-assets.mjs restore --run-id validation-01
 node scripts/3d/stage-quantized-assets.mjs status --run-id validation-01
 ```
 
-Apply preflights all original/output hashes before copying. Backups are verified,
-then an atomic recovery state is persisted before the first replacement.
-A shared exclusive lock prevents concurrent staging across run IDs.
-Apply errors attempt automatic rollback; recovery failures retain state and lock.
-Recovery copies do not depend on writing an intermediate status update. A process
-kill, lost backups or disk/permission failures during recovery cannot guarantee
-automatic restoration: retain the run directory, resolve the failure and run restore.
-Restore preflights every backup and verifies the complete original manifest.
-It does not depend on the generated outputs or run report still existing.
+Apply requires the corpus to still match the run snapshot exactly, preflights all
+original/output hashes before copying, verifies the backups and persists an atomic
+recovery state before the first replacement. A shared exclusive lock prevents
+concurrent staging across run IDs. Apply errors attempt automatic rollback;
+recovery failures retain state and lock.
+
+Restore only ever touches the files this tool replaced, using the run snapshot
+and its verified backups. It does not rediscover the corpus:
+
+- A replaced file is put back and its original hash is verified. A file that is
+  already original is left as is.
+- **Changes made by others meanwhile** (models added, removed or edited that the
+  tool did not replace) do not block the restore. They are listed under
+  `externalChanges` and `corpusMatchesSnapshot` is `false`; the tool does not
+  claim the whole corpus matches when it does not, and it never reverts them.
+- **A replaced file with unexpected content** — neither the original nor the
+  output this tool wrote, or deleted — may be someone else's work, so it is not
+  overwritten. The other files are restored, the state becomes
+  `restore-incomplete`, and backups, recovery state and lock are retained.
+  Decide what that file should be (its backup is listed in
+  `asset-swap-state.json`), then run `restore` again with the same run ID.
+- The lock is released only when every replaced file is verified as original.
+
+Recovery copies do not depend on writing an intermediate status update, on the
+generated outputs or on the run report still existing. A process kill, lost
+backups or disk/permission failures during recovery cannot guarantee automatic
+restoration: retain the run directory, resolve the failure and run restore.
 Do not delete the generated directory or backups while a swap is active.
+Git is never used automatically in place of the backups. As a last resort, the
+snapshot records the commit whose models were the originals.
 `plannedReplacements` is the plan size; `completedReplacements` counts actual copies.
 
 Capture the original variant before apply, then the optimized variant with the
@@ -88,6 +129,8 @@ starts. `compare --run-id validation-01` requires results from the same run/repo
 gallery count derives from the candidate list.
 The isolated comparison command reuses the historical harness read-only and
 redirects its generated-model fetches to outputs from the selected run.
+
+## Measurement
 
 Measurement uses the existing workload and cold/warm methodology:
 
@@ -98,8 +141,13 @@ node scripts/3d/measure-world-performance.mjs --confirm-run --run-id validation-
 Before measurement, restore source originals after building the temporary optimized
 mix. The command verifies source originals, the exact built mix under
 `dist/app/browser/assets`, and all served model hashes. Counts alone are insufficient.
-Historical T-08.1 timings remain a reference, but post-T-08.7 timing differences
-cannot be attributed solely to quantization because the corpus changed.
+
+Every report identifies its corpus (commit, digest, model count, bytes) and compares
+it with the corpus of the historical baseline, read from the immutable T-08.3
+analysis. When models were added, removed or modified since then, the report lists
+them and states that timing differences are **not attributable solely to the
+optimization**. Historical T-08.1 timings remain valid as a reference for the
+corpus they measured.
 
 ## Regression checks
 
@@ -110,10 +158,17 @@ npm run build:prod
 git diff --check
 ```
 
-The Node tests exercise classification and hashes on the real corpus. Mutation and
-rollback tests use isolated OS-temporary copies, never repository GLB files.
+The contract tests are run directly with Node: they are not part of `npm run verify`
+or of the pull-request workflow, so run them whenever this tooling changes.
+The tests use no fixed model counts: synthetic
+corpora of several sizes and throwaway Git repositories cover discovery, changes
+between and during runs, restoration and external changes during restoration.
+Mutation tests run only in OS-temporary directories, never on repository files.
 Synthetic outputs test orchestration; they do not establish new optimizer,
-validator, loader or visual results. The real-original rollback test restores all
-110 copied originals by hash. Dry-run tests snapshot assets, historical evidence
-and tooling to detect writes. Production checks use the project's supported Node
-version without changing dependencies.
+validator, loader or visual results.
+
+The tests that read the repository's own models (classification consistency,
+dry-run, byte-for-byte restoration of copies of the real originals) are skipped
+when the working tree has uncommitted GLB changes, because there is then no clean
+corpus to check. Dry-run tests snapshot assets, historical evidence and tooling
+to detect writes.

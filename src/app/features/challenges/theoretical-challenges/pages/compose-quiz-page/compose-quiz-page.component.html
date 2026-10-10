@@ -246,128 +246,124 @@
 </section>
 
 @if (bankModalOpen()) {
-  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <generic-modal
-      [(open)]="bankModalOpen"
-      [title]="'myQuiz.bank.title' | t"
-      [subtitle]="'myQuiz.bank.subtitle' | t"
-      [closeLabel]="'myQuiz.bank.close' | t"
-      size="xl"
-    >
-      <div class="bank-tools">
-        <div class="bank-search-bar">
-          <generic-search-field
-            [label]="'myQuiz.bank.searchLabel' | t"
-            [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
-            [clearLabel]="'myQuiz.bank.clearSearch' | t"
-            [value]="bankSearchInput()"
-            (valueChange)="onBankSearchInput($event)"
-            (keydown.enter)="applyBankSearch()"
-          />
-          <generic-button variant="secondary" (click)="applyBankSearch()">
-            {{ 'myQuiz.bank.searchAction' | t }}
+  <generic-drawer
+    [(open)]="bankModalOpen"
+    [title]="'myQuiz.bank.title' | t"
+    [subtitle]="'myQuiz.bank.subtitle' | t"
+    [closeLabel]="'myQuiz.bank.close' | t"
+    size="lg"
+  >
+    <div class="bank-tools">
+      <div class="bank-search-bar">
+        <generic-search-field
+          [label]="'myQuiz.bank.searchLabel' | t"
+          [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+          [clearLabel]="'myQuiz.bank.clearSearch' | t"
+          [value]="bankSearchInput()"
+          (valueChange)="onBankSearchInput($event)"
+          (keydown.enter)="applyBankSearch()"
+        />
+        <generic-button variant="secondary" (click)="applyBankSearch()">
+          {{ 'myQuiz.bank.searchAction' | t }}
+        </generic-button>
+        @if (bankSearch()) {
+          <generic-button variant="ghost" (click)="clearBankSearch()">
+            {{ 'myQuiz.bank.clearSearch' | t }}
           </generic-button>
-          @if (bankSearch()) {
-            <generic-button variant="ghost" (click)="clearBankSearch()">
+        }
+      </div>
+      <generic-select
+        class="bank-type-filter"
+        [label]="'myQuiz.bank.typeLabel' | t"
+        [options]="typeOptions()"
+        [value]="selectedTypeValue()"
+        (valueChange)="onTypeChange($event)"
+      />
+    </div>
+
+    <div class="bank-results" aria-live="polite">
+      @if (bank.isLoading() && !lastBankPage()) {
+        <generic-spinner [label]="'myQuiz.bank.loading' | t" />
+      } @else if (bank.error() && !lastBankPage()) {
+        <generic-callout tone="danger" [title]="'myQuiz.bank.error' | t">
+          <generic-button action variant="quiet" size="sm" (click)="bank.reload()">
+            {{ 'myQuiz.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (bankIsEmpty()) {
+        <generic-empty-state
+          [title]="'myQuiz.bank.emptyTitle' | t"
+          [description]="'myQuiz.bank.emptyDescription' | t"
+        />
+      } @else if (pageItems().length === 0) {
+        <generic-empty-state
+          [title]="'myQuiz.bank.noResultsTitle' | t"
+          [description]="'myQuiz.bank.noResultsDescription' | t"
+        >
+          @if (bankSearch() || bankType()) {
+            <generic-button action variant="quiet" (click)="clearBankFilters()">
               {{ 'myQuiz.bank.clearSearch' | t }}
             </generic-button>
           }
-        </div>
-        <generic-select
-          class="bank-type-filter"
-          [label]="'myQuiz.bank.typeLabel' | t"
-          [options]="typeOptions()"
-          [value]="selectedTypeValue()"
-          (valueChange)="onTypeChange($event)"
+        </generic-empty-state>
+      } @else {
+        <ul class="bank-list">
+          @for (item of pageItems(); track item.itemVersionId) {
+            <li
+              app-quiz-bank-item
+              [statement]="item.statement"
+              [typeLabel]="typeLabel(item.type)"
+              [modalityLabel]="modalityLabel(item)"
+              [added]="isSelected(item.itemVersionId)"
+              [previewOpen]="isPreviewOpen(item.itemVersionId)"
+              (add)="addItem(item)"
+              (previewChange)="onPreviewChange(item, $event)"
+            >
+              @if (previewIsLoading(item.itemVersionId)) {
+                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+              } @else if (previewHasError(item.itemVersionId)) {
+                <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+              } @else if (previewOf(item.itemVersionId); as preview) {
+                <app-theory-question-view
+                  [statement]="preview.statement"
+                  [type]="preview.type"
+                  [payload]="preview.payload"
+                />
+              }
+            </li>
+          }
+        </ul>
+        <app-bank-pager
+          [label]="'myQuiz.bank.pagination' | t"
+          [page]="bankPage()"
+          [totalPages]="totalPages()"
+          (pageChange)="goToBankPage($event)"
         />
-      </div>
+      }
+    </div>
 
-      <div class="bank-results" aria-live="polite">
-        @if (bank.isLoading() && !lastBankPage()) {
-          <generic-spinner [label]="'myQuiz.bank.loading' | t" />
-        } @else if (bank.error() && !lastBankPage()) {
-          <generic-callout tone="danger" [title]="'myQuiz.bank.error' | t">
-            <generic-button action variant="quiet" size="sm" (click)="bank.reload()">
-              {{ 'myQuiz.actions.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else if (bankIsEmpty()) {
-          <generic-empty-state
-            [title]="'myQuiz.bank.emptyTitle' | t"
-            [description]="'myQuiz.bank.emptyDescription' | t"
-          />
-        } @else if (pageItems().length === 0) {
-          <generic-empty-state
-            [title]="'myQuiz.bank.noResultsTitle' | t"
-            [description]="'myQuiz.bank.noResultsDescription' | t"
-          >
-            @if (bankSearch() || bankType()) {
-              <generic-button action variant="quiet" (click)="clearBankFilters()">
-                {{ 'myQuiz.bank.clearSearch' | t }}
-              </generic-button>
-            }
-          </generic-empty-state>
-        } @else {
-          <ul class="bank-list">
-            @for (item of pageItems(); track item.itemVersionId) {
-              <li
-                app-quiz-bank-item
-                [statement]="item.statement"
-                [typeLabel]="typeLabel(item.type)"
-                [modalityLabel]="modalityLabel(item)"
-                [added]="isSelected(item.itemVersionId)"
-                [previewOpen]="isPreviewOpen(item.itemVersionId)"
-                (add)="addItem(item)"
-                (previewChange)="onPreviewChange(item, $event)"
-              >
-                @if (previewIsLoading(item.itemVersionId)) {
-                  <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-                } @else if (previewHasError(item.itemVersionId)) {
-                  <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-                } @else if (previewOf(item.itemVersionId); as preview) {
-                  <app-theory-question-view
-                    [statement]="preview.statement"
-                    [type]="preview.type"
-                    [payload]="preview.payload"
-                  />
-                }
-              </li>
-            }
-          </ul>
-          <app-bank-pager
-            [label]="'myQuiz.bank.pagination' | t"
-            [page]="bankPage()"
-            [totalPages]="totalPages()"
-            (pageChange)="goToBankPage($event)"
-          />
-        }
-      </div>
-
-      <generic-button footer variant="quiet" (click)="closeBank()">
-        {{ 'myQuiz.bank.back' | t }}
-      </generic-button>
-    </generic-modal>
-  </div>
+    <generic-button footer variant="quiet" (click)="closeBank()">
+      {{ 'myQuiz.bank.back' | t }}
+    </generic-button>
+  </generic-drawer>
 }
 
 @if (pendingNavigation()) {
-  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <generic-modal
-      [open]="true"
-      [title]="'myQuiz.leave.title' | t"
-      [subtitle]="'myQuiz.leave.description' | t"
-      [closeLabel]="'myQuiz.leave.stay' | t"
-      (closed)="cancelNavigation()"
-    >
-      <generic-callout tone="warning" [title]="'myQuiz.leave.warning' | t" />
-      <div footer class="leave-actions">
-        <generic-button variant="quiet" (click)="cancelNavigation()">
-          {{ 'myQuiz.leave.stay' | t }}
-        </generic-button>
-        <generic-button variant="danger" (click)="confirmNavigation()">
-          {{ 'myQuiz.leave.confirm' | t }}
-        </generic-button>
-      </div>
-    </generic-modal>
-  </div>
+  <generic-modal
+    [open]="true"
+    [title]="'myQuiz.leave.title' | t"
+    [subtitle]="'myQuiz.leave.description' | t"
+    [closeLabel]="'myQuiz.leave.stay' | t"
+    (closed)="cancelNavigation()"
+  >
+    <generic-callout tone="warning" [title]="'myQuiz.leave.warning' | t" />
+    <div footer class="leave-actions">
+      <generic-button variant="quiet" (click)="cancelNavigation()">
+        {{ 'myQuiz.leave.stay' | t }}
+      </generic-button>
+      <generic-button variant="danger" (click)="confirmNavigation()">
+        {{ 'myQuiz.leave.confirm' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 }

@@ -32,6 +32,7 @@ import {
   EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
 } from '../../ui/theory-item-form/theory-item-form.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
@@ -42,6 +43,7 @@ import {
   selector: 'app-question-editor-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     RouterLink,
     GenericButton,
     GenericSelect,

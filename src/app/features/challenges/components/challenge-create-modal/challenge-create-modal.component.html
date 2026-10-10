@@ -1,10 +1,9 @@
-<generic-modal
+<generic-drawer
   [open]="open()"
   (openChange)="open.set($event)"
   (closed)="onCancel()"
   title="Crear nuevo desafío"
   subtitle="Definí los parámetros académicos y de configuración para la consigna."
-  tone="cyan"
   size="lg"
   [dismissable]="!submitting()"
 >
@@ -122,4 +121,4 @@
       {{ submitting() ? 'Creando...' : 'Crear desafío' }}
     </generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

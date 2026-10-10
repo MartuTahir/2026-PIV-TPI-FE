@@ -48,6 +48,17 @@ h6 {
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
 }
 
+/* App-level aliases the ui-kit does not ship, built on its real tokens so they
+   still follow the active theme/appearance. Components had been hardcoding a
+   light-mode fallback color for each of these instead (wrong in dark mode). */
+:root {
+  --tpi-surface-alt: var(--bg-surface-alt);
+  --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
+  --tpi-radius-sm: 4px;
+  --tpi-radius-md: 6px;
+  --tpi-radius-lg: 12px;
+}
+
 input,
 textarea,
 select {
@@ -85,4 +96,43 @@ a:hover {
     transition-duration: 0.01ms;
     scroll-behavior: auto;
   }
+}
+
+/* Read-only restriction summaries shown in the cohort's General section list. */
+.general-page-container .section-restrictions {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: 0.5rem;
+  background: var(--bg-surface-alt);
+}
+
+.general-page-container .restriction-heading,
+.general-page-container .section-restrictions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+}
+
+.general-page-container .restriction-heading {
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.general-page-container .section-restrictions ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.general-page-container .section-restrictions li {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
 }
