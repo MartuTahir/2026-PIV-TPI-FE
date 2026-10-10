@@ -3,6 +3,7 @@
   [title]="row()?.name ?? ''"
   [subtitle]="row()?.email ?? ''"
   size="xl"
+  [dismissable]="true"
   closeLabel="Cerrar el detalle del alumno"
   (closed)="closed.emit()"
 >
