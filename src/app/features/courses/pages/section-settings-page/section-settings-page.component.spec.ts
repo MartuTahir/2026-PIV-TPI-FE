@@ -12,6 +12,7 @@ import { GenericSelect } from '@2026-p4-fe/ui';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CourseSectionPageResponse,
   EMPTY_SECTION_RESTRICTIONS,
@@ -151,16 +152,33 @@ class CohortGroupsServiceStub {
   readonly listGroups = vi.fn(() => this.groupListResource);
 }
 
+class CourseContentServiceStub {
+  readonly error = signal<unknown>(undefined);
+  readonly value = vi.fn<() => undefined>(() => undefined);
+  readonly resource = {
+    value: this.value,
+    isLoading: signal(false),
+    error: this.error,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<undefined>;
+
+  listSectionContents(): HttpResourceRef<undefined> {
+    return this.resource;
+  }
+}
+
 describe('SectionSettingsPageComponent', () => {
   let fixture: ComponentFixture<SectionSettingsPageComponent>;
   let service: SectionsServiceStub;
   let restrictionService: SectionRestrictionsServiceStub;
   let groupsService: CohortGroupsServiceStub;
+  let contentService: CourseContentServiceStub;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
     restrictionService = new SectionRestrictionsServiceStub();
     groupsService = new CohortGroupsServiceStub();
+    contentService = new CourseContentServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionSettingsPageComponent],
       providers: [
@@ -169,6 +187,7 @@ describe('SectionSettingsPageComponent', () => {
         { provide: SectionsService, useValue: service },
         { provide: SectionRestrictionsService, useValue: restrictionService },
         { provide: CohortGroupsService, useValue: groupsService },
+        { provide: CourseContentService, useValue: contentService },
       ],
     }).compileComponents();
 
@@ -242,6 +261,18 @@ describe('SectionSettingsPageComponent', () => {
     fixture.componentInstance.goBack();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
+  });
+
+  it('does not read the resource value after the content listing fails', () => {
+    contentService.value.mockClear();
+    contentService.error.set(new HttpErrorResponse({ status: 404, statusText: 'Not Found' }));
+    contentService.value.mockImplementation(() => {
+      throw new Error('Resource value must not be read while it is in an error state.');
+    });
+
+    expect(fixture.componentInstance.sectionContents()).toEqual([]);
+    expect(contentService.value).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.contentFeedback()).toBe('');
   });
 
   it('opens and persists restrictions from the settings screen', () => {

@@ -57,11 +57,11 @@ describe('SectionSettingsEditorComponent', () => {
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
   });
 
-  it('shows settings, a disabled future resource tab and future options', () => {
+  it('shows settings, an enabled resource tab and future options', () => {
     const component = fixture.componentInstance;
 
     expect(component.editorTabs.map(tab => tab.label)).toEqual(['Configuración', 'Subir recursos']);
-    expect(component.editorTabs[1].disabled).toBe(true);
+    expect(component.editorTabs[1].disabled).not.toBe(true);
     expect(component.moreItems.map(item => item.label)).toEqual([
       'Permisos',
       'Cohortes',
