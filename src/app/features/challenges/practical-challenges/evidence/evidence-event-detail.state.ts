@@ -1,0 +1,423 @@
+/**
+ * Pure presentation state of the evidence event detail (#6579).
+ *
+ * Framework-free, like `evidence-panel.state.ts`: the state resolution and the
+ * per-type view model are unit tested without rendering the component and
+ * without the UI kit.
+ */
+
+import { ErasedPayloadMarker } from './evidence-panel.models';
+import { ACCESS_DENIED, ASSESSMENT_DISABLED, ATTEMPT_NOT_FOUND } from './evidence-panel.state';
+
+/** CON-600 slug of an event that does not exist, or is outside the attempt. */
+export const EVENT_NOT_FOUND = 'event-not-found';
+
+/**
+ * Every state the detail of one fact can present (see the frozen contract in
+ * `docs/assessment-evidence-detail.md`).
+ */
+export type EvidenceDetailState =
+  'loading' | 'ready' | 'erased' | 'denied' | 'notFound' | 'disabled' | 'error';
+
+/**
+ * Inputs required to resolve the detail state. The container reads them from
+ * the lazy payload resource with the shared slug/status helpers
+ * (`evidenceErrorSlug`, `evidenceErrorStatus`).
+ */
+export interface EvidenceDetailStateInput {
+  /** Whether the payload read produced a value. */
+  readonly hasValue: boolean;
+  /** Whether that value is the CON-008 erasure marker. */
+  readonly isErasedMarker: boolean;
+  /** CON-600 slug of the failure, when there is one. */
+  readonly errorSlug: string | undefined;
+  /** HTTP status of the failure, when it can be read. */
+  readonly errorStatus: number | undefined;
+}
+
+/**
+ * Reads a value as a plain record, or undefined when it is not an object.
+ * @param value the value to inspect
+ * @returns the record, or undefined
+ */
+const asRecord = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+/**
+ * Whether a payload is the CON-008 erasure marker. Only `erased === true`
+ * proves it: anything else (including a malformed marker) stays an ordinary
+ * payload, so the guard never hides readable content.
+ * @param value the payload read
+ * @returns true when the value is the erasure marker
+ */
+export const isErasedPayloadMarker = (value: unknown): value is ErasedPayloadMarker =>
+  asRecord(value)?.['erased'] === true;
+
+/**
+ * Resolves the detail state from the current inputs, in priority order.
+ *
+ * Priority: marker → erased; value → ready; no value and no readable error →
+ * loading; 403/`access-denied` → denied; 404/`event-not-found`/
+ * `attempt-not-found` → notFound; 503/`assessment-disabled` → disabled; else →
+ * error. The state branches on the CON-600 slug first and on the HTTP status as
+ * a secondary signal; the error text is never read.
+ * @param input current detail inputs
+ * @returns the state the detail view must present
+ */
+export const resolveEvidenceDetailState = (
+  input: EvidenceDetailStateInput,
+): EvidenceDetailState => {
+  if (input.isErasedMarker) {
+    return 'erased';
+  }
+  if (input.hasValue) {
+    return 'ready';
+  }
+  if (input.errorSlug === undefined && input.errorStatus === undefined) {
+    return 'loading';
+  }
+  if (input.errorStatus === 403 || input.errorSlug === ACCESS_DENIED) {
+    return 'denied';
+  }
+  if (
+    input.errorStatus === 404 ||
+    input.errorSlug === EVENT_NOT_FOUND ||
+    input.errorSlug === ATTEMPT_NOT_FOUND
+  ) {
+    return 'notFound';
+  }
+  if (input.errorStatus === 503 || input.errorSlug === ASSESSMENT_DISABLED) {
+    return 'disabled';
+  }
+  return 'error';
+};
+
+/** One field of the generic field list: a raw key and its rendered value. */
+export interface EventDetailField {
+  /** Top-level payload key, rendered verbatim when it has no known label. */
+  readonly key: string;
+  /** The compact value: the primitive as text, or compact JSON for objects and arrays. */
+  readonly value: string;
+  /** Whether the value is compact JSON and must be shown in a code block. */
+  readonly json: boolean;
+}
+
+/** `FILE_CHANGED` — one file changed by the student. */
+export interface FileChangeEventDetail {
+  readonly kind: 'file-change';
+  readonly path?: string;
+  readonly op?: string;
+  readonly linesAdded?: number;
+  readonly linesRemoved?: number;
+  readonly diff?: string;
+}
+
+/** `FILE_SNAPSHOT` — a bounded snapshot of one file. */
+export interface FileSnapshotEventDetail {
+  readonly kind: 'file-snapshot';
+  readonly path?: string;
+  readonly contentHash?: string;
+  readonly content?: string;
+}
+
+/** `PTY_COMMAND` — a command run in the attempt terminal. */
+export interface TerminalCommandEventDetail {
+  readonly kind: 'terminal-command';
+  readonly command?: string;
+  readonly cwd?: string;
+  readonly startedAt?: string;
+}
+
+/** `PTY_OUTPUT` — a bounded chunk of terminal output. */
+export interface TerminalOutputEventDetail {
+  readonly kind: 'terminal-output';
+  readonly chunk?: string;
+  readonly truncated?: boolean;
+}
+
+/** `RUN_STARTED` — the start of a build, run or test execution. */
+export interface RunStartedEventDetail {
+  readonly kind: 'run-started';
+  readonly runId?: string;
+  readonly runKind?: string;
+  readonly toolchainAlias?: string;
+  readonly imageDigest?: string;
+  readonly command?: string;
+}
+
+/** Counts of one execution's test summary. */
+export interface RunTestSummary {
+  readonly passed?: number;
+  readonly failed?: number;
+  readonly skipped?: number;
+}
+
+/** `RUN_FINISHED` — the end of an execution, with its outcome. */
+export interface RunFinishedEventDetail {
+  readonly kind: 'run-finished';
+  readonly runId?: string;
+  readonly runKind?: string;
+  readonly toolchainAlias?: string;
+  readonly imageDigest?: string;
+  readonly command?: string;
+  readonly exitCode?: number;
+  readonly durationMs?: number;
+  readonly terminatedBy?: string;
+  readonly testSummary?: RunTestSummary;
+}
+
+/** `AI_REQUEST` — a message the student sent to the AI tutor. */
+export interface AiRequestEventDetail {
+  readonly kind: 'ai-request';
+  readonly clientRequestId?: string;
+  readonly interactionKey?: string;
+  readonly aiPolicy?: string;
+  readonly message?: string;
+  readonly contextDigest?: string;
+}
+
+/** `AI_RESPONSE` — the tutor's answer, with its state and model metadata. */
+export interface AiResponseEventDetail {
+  readonly kind: 'ai-response';
+  readonly interactionKey?: string;
+  readonly aiState?: string;
+  readonly message?: string;
+  readonly conversationId?: string;
+  readonly latencyMs?: number;
+  readonly llmInteractionId?: string;
+  readonly model?: string;
+  readonly tokens?: number;
+  readonly guardAction?: string;
+}
+
+/** `GIT_PUSH_ACCEPTED` — a push the git proxy accepted. */
+export interface PushAcceptedEventDetail {
+  readonly kind: 'push-accepted';
+  readonly ref?: string;
+  readonly oldSha?: string;
+  readonly newSha?: string;
+  readonly commitCount?: number;
+  readonly packBytes?: number;
+  readonly changedFiles?: readonly string[];
+  readonly addedLines?: number;
+  readonly removedLines?: number;
+  readonly clientTrigger?: string;
+}
+
+/** `GIT_PUSH_REJECTED` — a push the git proxy rejected. */
+export interface PushRejectedEventDetail {
+  readonly kind: 'push-rejected';
+  readonly ref?: string;
+  readonly pushReason?: string;
+  readonly claimedOldSha?: string;
+  readonly claimedNewSha?: string;
+}
+
+/** Any other type: the generic field list, with an unknown type never breaking the drawer. */
+export interface FieldsEventDetail {
+  readonly kind: 'fields';
+  readonly fields: readonly EventDetailField[];
+}
+
+/**
+ * The per-type view model of one fact. Enum codes stay raw: the component maps
+ * them to i18n labels with a raw-code fallback (same rule as flag codes,
+ * CON-501).
+ */
+export type EventDetail =
+  | FileChangeEventDetail
+  | FileSnapshotEventDetail
+  | TerminalCommandEventDetail
+  | TerminalOutputEventDetail
+  | RunStartedEventDetail
+  | RunFinishedEventDetail
+  | AiRequestEventDetail
+  | AiResponseEventDetail
+  | PushAcceptedEventDetail
+  | PushRejectedEventDetail
+  | FieldsEventDetail;
+
+/** Reads a string field, or undefined when it is missing or wrongly typed. */
+const asString = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+
+/** Reads a finite number field, or undefined when it is missing or wrongly typed. */
+const asNumber = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/** Reads a boolean field, or undefined when it is missing or wrongly typed. */
+const asBoolean = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+
+/** Reads a list of strings, dropping wrongly-typed members, or undefined when not an array. */
+const asStringList = (value: unknown): string[] | undefined =>
+  Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : undefined;
+
+/** Compact, safe JSON for objects and arrays; never throws. */
+const compactJson = (value: unknown): string => {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+};
+
+/** Builds one generic field entry: primitives as text, objects and arrays as compact JSON. */
+const genericField = (key: string, value: unknown): EventDetailField => {
+  if (typeof value === 'string') {
+    return { key, value, json: false };
+  }
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return { key, value: String(value), json: false };
+  }
+  return { key, value: compactJson(value), json: true };
+};
+
+/**
+ * Builds the generic field list of any payload: every top-level primitive as a
+ * `key: value` entry and every nested object or array as compact JSON. A
+ * non-object payload gets a single `payload` entry, so nothing is silently
+ * dropped.
+ * @param payload the free-form payload
+ * @returns the field list, in payload order
+ */
+const genericFields = (payload: unknown): EventDetailField[] => {
+  const record = asRecord(payload);
+  if (!record) {
+    return payload === undefined || payload === null ? [] : [genericField('payload', payload)];
+  }
+  return Object.entries(record).map(([key, value]) => genericField(key, value));
+};
+
+/** Reads the optional test summary of a finished execution. */
+const toTestSummary = (value: unknown): RunTestSummary | undefined => {
+  const record = asRecord(value);
+  if (!record) {
+    return undefined;
+  }
+  const summary: RunTestSummary = {
+    passed: asNumber(record['passed']),
+    failed: asNumber(record['failed']),
+    skipped: asNumber(record['skipped']),
+  };
+  const hasAny =
+    summary.passed !== undefined || summary.failed !== undefined || summary.skipped !== undefined;
+  return hasAny ? summary : undefined;
+};
+
+/**
+ * Builds the per-type view model of one payload (#6579).
+ *
+ * It accepts `unknown` and reads every field defensively: a missing or
+ * wrongly-typed field is simply absent, and no input (null, arrays, scalars or
+ * an unknown type) makes it throw. The payload shape follows the frozen
+ * presentation contract; an unknown type falls back to the generic field list.
+ * @param type the event type of the timeline item
+ * @param payload the stored payload, as read
+ * @returns the view model of the fact
+ */
+export const toEventDetail = (type: string, payload: unknown): EventDetail => {
+  const record = asRecord(payload) ?? {};
+  switch (type) {
+    case 'FILE_CHANGED':
+      return {
+        kind: 'file-change',
+        path: asString(record['path']),
+        op: asString(record['op']),
+        linesAdded: asNumber(record['linesAdded']),
+        linesRemoved: asNumber(record['linesRemoved']),
+        diff: asString(record['diff']),
+      };
+    case 'FILE_SNAPSHOT':
+      return {
+        kind: 'file-snapshot',
+        path: asString(record['path']),
+        contentHash: asString(record['contentHash']),
+        content: asString(record['content']),
+      };
+    case 'PTY_COMMAND':
+      return {
+        kind: 'terminal-command',
+        command: asString(record['command']),
+        cwd: asString(record['cwd']),
+        startedAt: asString(record['startedAt']),
+      };
+    case 'PTY_OUTPUT':
+      return {
+        kind: 'terminal-output',
+        chunk: asString(record['chunk']),
+        truncated: asBoolean(record['truncated']),
+      };
+    case 'RUN_STARTED':
+      return {
+        kind: 'run-started',
+        runId: asString(record['runId']),
+        runKind: asString(record['kind']),
+        toolchainAlias: asString(record['toolchainAlias']),
+        imageDigest: asString(record['imageDigest']),
+        command: asString(record['command']),
+      };
+    case 'RUN_FINISHED':
+      return {
+        kind: 'run-finished',
+        runId: asString(record['runId']),
+        runKind: asString(record['kind']),
+        toolchainAlias: asString(record['toolchainAlias']),
+        imageDigest: asString(record['imageDigest']),
+        command: asString(record['command']),
+        exitCode: asNumber(record['exitCode']),
+        durationMs: asNumber(record['durationMs']),
+        terminatedBy: asString(record['terminatedBy']),
+        testSummary: toTestSummary(record['testSummary']),
+      };
+    case 'AI_REQUEST':
+      return {
+        kind: 'ai-request',
+        clientRequestId: asString(record['clientRequestId']),
+        interactionKey: asString(record['interactionKey']),
+        aiPolicy: asString(record['aiPolicy']),
+        message: asString(record['message']),
+        contextDigest: asString(record['contextDigest']),
+      };
+    case 'AI_RESPONSE':
+      return {
+        kind: 'ai-response',
+        interactionKey: asString(record['interactionKey']),
+        aiState: asString(record['state']),
+        message: asString(record['message']),
+        conversationId: asString(record['conversationId']),
+        latencyMs: asNumber(record['latencyMs']),
+        llmInteractionId: asString(record['llmInteractionId']),
+        model: asString(record['model']),
+        tokens: asNumber(record['tokens']),
+        guardAction: asString(record['guardAction']),
+      };
+    case 'GIT_PUSH_ACCEPTED':
+      return {
+        kind: 'push-accepted',
+        ref: asString(record['ref']),
+        oldSha: asString(record['oldSha']),
+        newSha: asString(record['newSha']),
+        commitCount: asNumber(record['commitCount']),
+        packBytes: asNumber(record['packBytes']),
+        changedFiles: asStringList(record['changedFiles']),
+        addedLines: asNumber(record['addedLines']),
+        removedLines: asNumber(record['removedLines']),
+        clientTrigger: asString(record['clientTrigger']),
+      };
+    case 'GIT_PUSH_REJECTED':
+      return {
+        kind: 'push-rejected',
+        ref: asString(record['ref']),
+        pushReason: asString(record['reasonCode']),
+        claimedOldSha: asString(record['claimedOldSha']),
+        claimedNewSha: asString(record['claimedNewSha']),
+      };
+    default:
+      return { kind: 'fields', fields: genericFields(payload) };
+  }
+};

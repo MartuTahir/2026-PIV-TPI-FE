@@ -218,7 +218,26 @@
             <app-secondary-email-panel />
           </div>
 
-          <app-access-history-panel />
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-sessions-title">
+                <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
+                <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
+                <div class="row">
+                  <strong class="who">{{ 'profile.security.sessions' | t }}</strong>
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/profile/sessions')"
+                  >
+                    {{ 'profile.security.manageSessions' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+
+            <app-access-history-panel />
+          </div>
 
           <div class="security-row">
             <generic-card>
@@ -279,7 +298,7 @@
     </div>
   </generic-modal>
 
-  <generic-modal
+  <generic-drawer
     [open]="termsOpen()"
     [title]="'profile.terms.title' | t"
     [closeLabel]="'profile.terms.close' | t"
@@ -295,7 +314,7 @@
     } @else {
       <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
     }
-  </generic-modal>
+  </generic-drawer>
 } @else {
   <generic-empty-state
     [title]="'profile.error.title' | t"

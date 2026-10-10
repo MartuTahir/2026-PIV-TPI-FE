@@ -10,7 +10,11 @@ import {
   PracticalChallengeUpdateRequest,
   TemplateSyncRequest,
 } from './challenge-authoring.models';
-import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
+import {
+  ChallengeType,
+  WorkspaceFileDto,
+  WorkspaceSyncResult,
+} from './practical-challenges.models';
 import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import {
   WriteHttpError,
@@ -114,18 +118,31 @@ export class ChallengeAuthoringService {
   /**
    * Materializes the challenge Motor hands over, reusing the identifier Motor
    * generated so both services share it. The service reads the metadata from
-   * Motor's authoring context, and the course the professor is authoring for
-   * travels with the request: it resolves the Git configuration of the
-   * challenge template. The call is idempotent: a challenge that already
-   * exists is answered as it is.
+   * Motor's authoring context, and the course (and, optionally, the course
+   * cohort) the professor is authoring for travel with the request: they
+   * resolve the Git configuration of the challenge template, using the cohort
+   * when present and falling back to the course. The challenge type is the one
+   * the professor chose in the authoring screen (Motor does not carry the
+   * practical modality); the language stays Java. The call is idempotent: a
+   * challenge that already exists is answered as it is.
    * @param challengeId challenge identifier carried by the hand-off
    * @param courseId course the professor is authoring the challenge for
+   * @param type practical challenge type chosen by the professor
+   * @param courseCohortId optional course cohort (comisión) that resolves the
+   *        Git configuration; absent it falls back to the course id
    * @returns the challenge as the service knows it
    */
-  ensureFromMotor(challengeId: string, courseId: string): Observable<PracticalChallengeResponse> {
+  ensureFromMotor(
+    challengeId: string,
+    courseId: string,
+    type: ChallengeType,
+    courseCohortId?: string,
+  ): Observable<PracticalChallengeResponse> {
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
+      type,
+      ...(courseCohortId ? { courseCohortId } : {}),
     });
   }
 

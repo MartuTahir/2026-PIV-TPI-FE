@@ -1,3 +1,5 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -33,7 +35,10 @@ describe('CourseMarketHeaderComponent', () => {
   ): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CourseMarketHeaderComponent],
-      providers: [provideRouter([{ path: '**', component: BlankPageComponent }])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: '**', component: BlankPageComponent }]),
+      ],
     }).compileComponents();
     await TestBed.inject(Router).navigateByUrl(url);
     fixture = TestBed.createComponent(CourseMarketHeaderComponent);
@@ -108,12 +113,14 @@ describe('CourseMarketHeaderComponent', () => {
         'Subastas',
         'Metas colaborativas',
         'Mi inventario',
+        'Mis compras',
       ]);
       expect(tabs().map(a => a.getAttribute('href'))).toEqual([
         '/marketplace/course/c-1',
         '/marketplace/course/c-1/auctions',
         '/marketplace/course/c-1/goals',
         '/marketplace/course/c-1/inventory',
+        '/marketplace/course/c-1/orders',
       ]);
       expect(tabs().every(a => a.classList.contains('tpi-tab'))).toBe(true);
       expect(nav()?.classList.contains('tpi-tabs')).toBe(true);
@@ -122,20 +129,32 @@ describe('CourseMarketHeaderComponent', () => {
     it('marks only the current section with aria-current', async () => {
       await render('Programación IV', {}, '/marketplace/course/c-1/auctions');
 
-      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
+        null,
+        'page',
+        null,
+        null,
+        null,
+      ]);
     });
 
     it('marks the vitrina as current at the course root, not in every section', async () => {
       await render('Programación IV');
 
-      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
+      expect(tabs().map(a => a.getAttribute('aria-current'))).toEqual([
+        'page',
+        null,
+        null,
+        null,
+        null,
+      ]);
     });
 
     it('draws an icon on every tab and an arrow on the inventory', async () => {
       await render('Programación IV');
 
       expect(tabs().map(a => a.querySelectorAll('svg[aria-hidden="true"]').length)).toEqual([
-        1, 1, 1, 2,
+        1, 1, 1, 2, 1,
       ]);
     });
 

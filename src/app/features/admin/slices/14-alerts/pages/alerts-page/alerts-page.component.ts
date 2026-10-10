@@ -20,6 +20,7 @@ import { AlertsService } from '../../data-access/alerts.service';
 import { ActiveAlertsListComponent } from '../../ui/active-alerts-list/active-alerts-list.component';
 import { AlertThresholdModalComponent } from '../../ui/alert-threshold-modal/alert-threshold-modal.component';
 import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/alert-threshold-table.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Smart Container page component for managing alert thresholds and monitoring
@@ -29,6 +30,7 @@ import { AlertThresholdTableComponent } from '../../ui/alert-threshold-table/ale
   selector: 'app-alerts-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericModal,

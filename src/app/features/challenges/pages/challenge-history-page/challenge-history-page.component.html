@@ -1,5 +1,5 @@
 <app-challenge-history-heading
-  [challengeTitle]="challenge()?.title ?? ''"
+  [challengeTitle]="challengeTitle()"
   [version]="challenge() ? 'v' + challenge()!.currentVersion : ''"
   [challengeType]="challengeType()"
   [backHref]="backHref()"

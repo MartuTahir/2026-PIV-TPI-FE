@@ -56,7 +56,9 @@ function isIdentified(f: DetailRow): f is RankingRow {
     <div class="rk-hud">
       <!-- Profile: hexagonal shield + identity -->
       <div style="display:flex;align-items:center;gap:1rem">
-        <span class="rk-shield"><app-avatar-sprite [config]="row().avatar" [height]="108" /></span>
+        <span class="rk-shield">
+          <app-avatar-sprite label="" [config]="row().avatar" [height]="108" />
+        </span>
         <div style="min-width:0">
           @if (identified(); as f) {
             <div

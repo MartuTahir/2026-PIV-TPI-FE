@@ -308,7 +308,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
 
       .table-container {
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.5rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
         overflow-x: auto;
       }
@@ -329,7 +329,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         padding: 0.75rem 1rem;
         font-weight: 600;
         color: var(--tpi-text-secondary, #4b5563);
-        background: var(--tpi-bg-subtle, #f9fafb);
+        background: var(--tpi-surface-alt);
         border-bottom: 1px solid var(--tpi-border, #e5e7eb);
       }
 
@@ -344,7 +344,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       }
 
       .table-row:hover {
-        background-color: var(--tpi-bg-hover, #f3f4f6);
+        background-color: var(--tpi-bg);
       }
 
       .trigger-info-cell {
@@ -362,7 +362,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       .template-id {
         font-family: monospace;
         font-size: 0.75rem;
-        background: var(--tpi-bg-subtle, #f3f4f6);
+        background: var(--tpi-surface-alt);
         padding: 0.125rem 0.375rem;
         border-radius: 0.25rem;
         color: var(--tpi-text-secondary, #374151);

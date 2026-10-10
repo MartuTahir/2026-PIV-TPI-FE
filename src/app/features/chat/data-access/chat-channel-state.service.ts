@@ -2,9 +2,10 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { Subscription } from 'rxjs';
 
 import {
+  ChannelMessage,
+  ChatLiveMessage,
   LocalChatMessage,
   MessageBlockedFeedback,
-  MessageBlockedFeedbackDto,
   SendStompChatMessagePayload,
 } from './chat.models';
 import { ChatStompService } from './chat-stomp.service';
@@ -18,7 +19,7 @@ export const CHAT_FEEDBACK_DESTINATION = '/user/queue/chat-feedback';
  * Coordinates:
  * 1. Optimistic message publishing with unique `clientMessageId` tracking.
  * 2. Subscription to private STOMP queue `/user/queue/chat-feedback`.
- * 3. Immutable status correlation when a `MessageBlockedFeedbackDto` arrives with `delivery_status: "BLOCKED"`.
+ * 3. Immutable status correlation when blocked feedback arrives with `deliveryStatus: "BLOCKED"`.
  * 4. Recovery actions for authors: retry with new correlation UUID, edit and resend, or discard.
  */
 @Injectable({ providedIn: 'root' })
@@ -77,6 +78,7 @@ export class ChatChannelStateService {
 
     this.teardownSubscriptions();
     this.currentChannelId.set(channelId);
+    this.messages.set([]);
     this.latestBlockedFeedback.set(null);
 
     // Ensure STOMP is connected
@@ -84,29 +86,24 @@ export class ChatChannelStateService {
 
     // 1. Subscribe to private feedback queue (/user/queue/chat-feedback)
     this.feedbackSubscription = this.stomp
-      .subscribe<MessageBlockedFeedbackDto>(CHAT_FEEDBACK_DESTINATION)
+      .subscribe<MessageBlockedFeedback>(CHAT_FEEDBACK_DESTINATION)
       .subscribe({
-        next: dto => {
-          this.handleBlockedFeedback(dto);
+        next: feedback => {
+          this.handleBlockedFeedback(feedback);
         },
       });
 
-    // 2. Subscribe to public channel broadcast
-    const channelTopic = `/topic/channel.${channelId}`;
-    this.channelSubscription = this.stomp
-      .subscribe<{ id?: string; clientMessageId?: string; authorId: string; body: string }>(
-        channelTopic,
-      )
-      .subscribe({
-        next: broadcast => {
-          this.handlePublicMessageBroadcast(broadcast);
-        },
-      });
+    const channelTopic = `/topic/channels/${channelId}`;
+    this.channelSubscription = this.stomp.subscribe<ChatLiveMessage>(channelTopic).subscribe({
+      next: broadcast => {
+        this.handlePublicMessageBroadcast(broadcast);
+      },
+    });
   }
 
   /**
    * Sends a message with optimistic delivery tracking.
-   * Generates a new `clientMessageId` (UUIDv4) and publishes to `/app/channel/{channelId}/messages`.
+   * Generates a new `clientMessageId` (UUIDv4) and publishes to `/app/channels/{channelId}/send`.
    *
    * @param authorId Current authenticated user UUID.
    * @param text Message body string.
@@ -140,48 +137,50 @@ export class ChatChannelStateService {
     // Append optimistic message to local state
     this.messages.update(current => [...current, optimisticMessage]);
 
-    // Construct wire payload compliant with backend STOMP controller
     const payload: SendStompChatMessagePayload = {
+      content: trimmed,
       clientMessageId,
-      client_message_id: clientMessageId,
-      channelId,
-      authorId,
-      body: trimmed,
     };
 
-    const destination = `/app/channel/${channelId}/messages`;
-    this.stomp.send(destination, payload);
+    this.stomp.send(`/app/channels/${channelId}/send`, payload);
 
     return clientMessageId;
   }
 
   /**
-   * Processes an incoming `MessageBlockedFeedbackDto` received from `/user/queue/chat-feedback`.
-   *
-   * Correlates with the local optimistic message using `client_message_id` (fallback to `message_id`),
-   * updates the message status to `'BLOCKED'`, and attaches the opaque `display_message`.
-   *
-   * @param dto Raw wire DTO in snake_case.
-   * @returns `true` if a matching local message was found and updated; `false` otherwise.
+   * Places the newest-first history page ahead of lines that are still local.
+   * Lines already present keep the optimistic copy when it is not delivered yet.
    */
-  handleBlockedFeedback(dto: MessageBlockedFeedbackDto): boolean {
-    if (dto?.delivery_status !== 'BLOCKED') {
+  seedDelivered(items: readonly ChannelMessage[], viewerId: string): void {
+    const channelId = this.currentChannelId() ?? '';
+    const historical = [...items]
+      .reverse()
+      .map(item => this.toDelivered(item, channelId, viewerId));
+    const historicalIds = new Set(historical.map(item => item.id));
+
+    this.messages.update(current => {
+      const extras = current.filter(
+        message => message.status !== 'DELIVERED' && !historicalIds.has(message.id),
+      );
+      return [...historical, ...extras];
+    });
+  }
+
+  /**
+   * Correlates blocked feedback with the optimistic line by `clientMessageId`,
+   * then by `messageId`.
+   *
+   * @returns `true` when a local line was updated.
+   */
+  handleBlockedFeedback(feedback: MessageBlockedFeedback): boolean {
+    if (feedback?.deliveryStatus !== 'BLOCKED') {
       return false;
     }
 
-    const correlationId = dto.client_message_id ?? dto.message_id;
+    const correlationId = feedback.clientMessageId ?? feedback.messageId;
     if (!correlationId) {
       return false;
     }
-
-    const normalizedFeedback: MessageBlockedFeedback = {
-      messageId: dto.message_id,
-      channelId: dto.channel_id,
-      clientMessageId: dto.client_message_id,
-      deliveryStatus: dto.delivery_status,
-      displayMessage: dto.display_message,
-      timestamp: dto.timestamp,
-    };
 
     let updated = false;
 
@@ -191,10 +190,10 @@ export class ChatChannelStateService {
           updated = true;
           return {
             ...msg,
-            id: dto.message_id,
+            id: feedback.messageId,
             status: 'BLOCKED',
-            displayMessage: dto.display_message,
-            blockedAt: dto.timestamp,
+            displayMessage: feedback.displayMessage,
+            blockedAt: feedback.timestamp,
           };
         }
         return msg;
@@ -202,7 +201,7 @@ export class ChatChannelStateService {
     );
 
     if (updated) {
-      this.latestBlockedFeedback.set(normalizedFeedback);
+      this.latestBlockedFeedback.set(feedback);
     }
 
     return updated;
@@ -243,15 +242,10 @@ export class ChatChannelStateService {
       }),
     );
 
-    const payload: SendStompChatMessagePayload = {
+    this.stomp.send(`/app/channels/${target.channelId}/send`, {
+      content: target.text,
       clientMessageId: newCorrelationId,
-      client_message_id: newCorrelationId,
-      channelId: target.channelId,
-      authorId: target.authorId,
-      body: target.text,
-    };
-
-    this.stomp.send(`/app/channel/${target.channelId}/messages`, payload);
+    });
 
     return newCorrelationId;
   }
@@ -297,15 +291,10 @@ export class ChatChannelStateService {
       }),
     );
 
-    const payload: SendStompChatMessagePayload = {
+    this.stomp.send(`/app/channels/${target.channelId}/send`, {
+      content: trimmed,
       clientMessageId: newCorrelationId,
-      client_message_id: newCorrelationId,
-      channelId: target.channelId,
-      authorId: target.authorId,
-      body: trimmed,
-    };
-
-    this.stomp.send(`/app/channel/${target.channelId}/messages`, payload);
+    });
 
     return newCorrelationId;
   }
@@ -350,41 +339,58 @@ export class ChatChannelStateService {
   /**
    * Internal handler for incoming public broadcast messages from the channel topic.
    */
-  private handlePublicMessageBroadcast(broadcast: {
-    id?: string;
-    clientMessageId?: string;
-    authorId: string;
-    body: string;
-  }): void {
-    if (!broadcast) {
+  private handlePublicMessageBroadcast(broadcast: ChatLiveMessage): void {
+    if (!broadcast?.messageId) {
       return;
     }
 
-    // If this broadcast matches our own pending message, mark it DELIVERED
-    if (broadcast.clientMessageId) {
-      const match = this.messages().find(m => m.clientMessageId === broadcast.clientMessageId);
-      if (match) {
-        this.markDelivered(broadcast.clientMessageId);
-        return;
-      }
+    const pending = this.messages().find(
+      message =>
+        message.status === 'SENDING' &&
+        message.authorId === broadcast.authorId &&
+        message.text === broadcast.body,
+    );
+    if (pending) {
+      this.messages.update(list =>
+        list.map(message =>
+          message.clientMessageId === pending.clientMessageId
+            ? { ...message, id: broadcast.messageId, status: 'DELIVERED' }
+            : message,
+        ),
+      );
+      return;
     }
 
-    // Otherwise, it's an incoming message from another user in the channel
-    const incomingId = broadcast.id ?? crypto.randomUUID();
-    const channelId = this.currentChannelId() ?? '';
+    if (this.messages().some(message => message.id === broadcast.messageId)) {
+      return;
+    }
 
+    const channelId = broadcast.channelId ? broadcast.channelId : (this.currentChannelId() ?? '');
     const incomingMessage: LocalChatMessage = {
-      id: incomingId,
-      clientMessageId: incomingId,
+      id: broadcast.messageId,
+      clientMessageId: broadcast.messageId,
       channelId,
       authorId: broadcast.authorId,
       text: broadcast.body,
       status: 'DELIVERED',
       from: 'them',
-      createdAt: new Date().toISOString(),
+      createdAt: broadcast.createdAt,
     };
 
     this.messages.update(list => [...list, incomingMessage]);
+  }
+
+  private toDelivered(item: ChannelMessage, channelId: string, viewerId: string): LocalChatMessage {
+    return {
+      id: item.id,
+      clientMessageId: item.id,
+      channelId,
+      authorId: item.authorId,
+      text: item.content,
+      status: 'DELIVERED',
+      from: item.authorId === viewerId ? 'me' : 'them',
+      createdAt: item.createdAt,
+    };
   }
 
   /**
