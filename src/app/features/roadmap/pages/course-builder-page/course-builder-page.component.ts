@@ -59,6 +59,9 @@ interface Editing {
 
 const SECTION_COLOR = '#6366f1';
 
+/** Page size of the fallback catalogue read; the Motor caps `size` at 100. */
+const CATALOG_PAGE_SIZE = 100;
+
 const NODE_ICON: Record<NodeType, string> = {
   theory: '📄',
   'theoretical-challenge': '✏️',
@@ -542,9 +545,21 @@ export class CourseBuilderPageComponent {
   private loadRetriesFromMotor(challengeId: string | undefined): void {
     this.retriesFromMotor.set(null);
     if (!challengeId) return;
-    // Retries live in the academic version; the identity lookup does not carry them.
+    // Retries live in the academic version, and only its author (or an admin) can read
+    // the history. A professor editing someone else's node falls back to the catalogue.
     this.challenges.getChallengeVersions(challengeId).subscribe({
       next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
+      error: () => this.loadRetriesFromCatalog(challengeId),
+    });
+  }
+
+  /** Retries of a foreign challenge, read from the published catalogue instead of its history. */
+  private loadRetriesFromCatalog(challengeId: string): void {
+    this.challenges.getOwnChallenges({ status: 'PUBLISHED', size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page =>
+        this.retriesFromMotor.set(
+          page.content.find(item => item.id === challengeId)?.retries ?? null,
+        ),
       error: () => this.retriesFromMotor.set(null),
     });
   }
