@@ -32,7 +32,6 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
-import { ThemeService as UiThemeService } from '@2026-p4-fe/ui';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
@@ -131,8 +130,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
-  /** App light/dark theme, marked on this page's own container (never on the document). */
-  protected readonly uiTheme = inject(UiThemeService);
   private challengesService = inject(ChallengesService);
   private auth = inject(AuthService);
   private toastService = inject(ToastService);

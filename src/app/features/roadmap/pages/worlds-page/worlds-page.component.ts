@@ -22,7 +22,7 @@ import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.c
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 
-import { GenericButton, GenericEmptyState, ThemeService as UiThemeService } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 const MODE_STORAGE_KEY = 'educa_islands_mode';
 
@@ -40,7 +40,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
   ],
   template: `
     @if (course(); as a) {
-      <div class="worlds rm-dark" [attr.data-theme]="uiTheme.theme()">
+      <div class="worlds rm-dark" data-theme="dark">
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
@@ -642,8 +642,6 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
 })
 export class WorldsPageComponent implements OnDestroy {
   readonly store = inject(RoadmapStore);
-  /** App light/dark theme, marked on this page's own container (never on the document). */
-  protected readonly uiTheme = inject(UiThemeService);
   /**
    * The open course as the archipelago draws it (phase 4b): each section of nodes translated to
    * towers and chests by `worldSectionOf`, so the islands, the boat and the 3D keep working as is.
