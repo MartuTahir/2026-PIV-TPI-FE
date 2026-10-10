@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
 import { ALL_CONFIDENCE_LABELS, normalizeConfidenceCounts } from '../../evidence-panel.state';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
@@ -24,16 +25,17 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
   selector: 'app-evidence-summary-header',
   imports: [
     GenericBadge,
+    TPipe,
     ConfidenceLabelComponent,
     EvidenceFlagsPanelComponent,
     EvidenceGapBlockComponent,
   ],
   template: `
-    <section class="summary" aria-label="Resumen de evidencia">
+    <section class="summary" [attr.aria-label]="'evidencePanel.summary.ariaLabel' | t">
       <div class="summary__block">
-        <h3 class="summary__title">Anclajes por día</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.anchors.title' | t }}</h3>
         @if (summary().anchors.length === 0) {
-          <p class="summary__empty">Este intento todavía no tiene anclajes diarios publicados.</p>
+          <p class="summary__empty">{{ 'evidencePanel.summary.anchors.empty' | t }}</p>
         } @else {
           <ul class="summary__anchors">
             @for (anchor of summary().anchors; track anchor.day) {
@@ -48,9 +50,9 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Sesiones</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.sessions.title' | t }}</h3>
         @if (summary().sessions.length === 0) {
-          <p class="summary__empty">Este intento no tiene sesiones de evaluación.</p>
+          <p class="summary__empty">{{ 'evidencePanel.summary.sessions.empty' | t }}</p>
         } @else {
           <ul class="summary__sessions">
             @for (session of summary().sessions; track session.sessionId) {
@@ -70,7 +72,7 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Estado de la cadena</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.chain.title' | t }}</h3>
         <generic-badge
           [tone]="summary().chainVerdict === 'OK' ? 'green' : 'red'"
           appearance="outline"
@@ -81,7 +83,7 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Conteo por confianza</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.confidence.title' | t }}</h3>
         <ul class="summary__counts">
           @for (label of labels; track label) {
             <li>
@@ -93,7 +95,7 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Señales</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.flags.title' | t }}</h3>
         <app-evidence-flags-panel
           [flags]="summary().flags"
           (flagClicked)="flagClicked.emit($event)"
@@ -101,9 +103,9 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Huecos</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.gaps.title' | t }}</h3>
         @if (summary().gaps.length === 0) {
-          <p class="summary__empty">Este intento no tiene huecos registrados.</p>
+          <p class="summary__empty">{{ 'evidencePanel.summary.gaps.empty' | t }}</p>
         } @else {
           <ul class="summary__gaps">
             @for (gap of summary().gaps; track gap.kind + gap.from + gap.to) {
@@ -116,9 +118,9 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
       </div>
 
       <div class="summary__block">
-        <h3 class="summary__title">Componentes de captura</h3>
+        <h3 class="summary__title">{{ 'evidencePanel.summary.capturers.title' | t }}</h3>
         @if (summary().capturers.length === 0) {
-          <p class="summary__empty">Este intento no tiene componentes de captura registrados.</p>
+          <p class="summary__empty">{{ 'evidencePanel.summary.capturers.empty' | t }}</p>
         } @else {
           <ul class="summary__capturers">
             @for (capturer of summary().capturers; track capturer.component) {

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceSummary } from '../../evidence-panel.models';
 import { EvidenceSummaryHeaderComponent } from './evidence-summary-header.component';
 
@@ -31,7 +32,10 @@ describe('EvidenceSummaryHeaderComponent', () => {
   let fixture: ComponentFixture<EvidenceSummaryHeaderComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvidenceSummaryHeaderComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvidenceSummaryHeaderComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvidenceSummaryHeaderComponent);
   });
 

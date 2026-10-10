@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
@@ -19,7 +20,7 @@ describe('EvidenceEntryLinkComponent', () => {
   const configure = (role: 'PROFESSOR' | 'STUDENT'): void => {
     TestBed.configureTestingModule({
       imports: [EvidenceEntryLinkComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     });
     TestBed.inject(TokenStoreService).setFromMe(meWithRole(role));
     fixture = TestBed.createComponent(EvidenceEntryLinkComponent);

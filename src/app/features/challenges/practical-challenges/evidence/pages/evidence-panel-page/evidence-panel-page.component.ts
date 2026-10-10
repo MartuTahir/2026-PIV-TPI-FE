@@ -12,6 +12,7 @@ import {
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel, EvidenceFlag, TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
 import {
@@ -34,42 +35,46 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
+    TPipe,
     EvidenceSummaryHeaderComponent,
     EvidenceTimelineComponent,
   ],
   template: `
     @switch (state()) {
       @case ('loading') {
-        <generic-spinner label="Cargando evidencia" />
+        <generic-spinner [label]="'evidencePanel.loading' | t" />
       }
       @case ('forbidden') {
-        <generic-callout tone="red" title="Sin acceso">
-          No tenés acceso a la evidencia de este intento.
+        <generic-callout tone="red" [title]="'evidencePanel.states.forbidden.title' | t">
+          {{ 'evidencePanel.states.forbidden.description' | t }}
         </generic-callout>
       }
       @case ('disabled') {
-        <generic-callout tone="gold" title="Entorno deshabilitado">
-          El entorno de evaluación está deshabilitado para este intento. Es temporal: podés
-          reintentar.
-          <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+        <generic-callout tone="gold" [title]="'evidencePanel.states.disabled.title' | t">
+          {{ 'evidencePanel.states.disabled.description' | t }}
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'evidencePanel.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       @case ('not-found') {
         <generic-empty-state
-          title="Intento no encontrado"
-          description="No existe la evidencia de este intento."
+          [title]="'evidencePanel.states.notFound.title' | t"
+          [description]="'evidencePanel.states.notFound.description' | t"
         />
       }
       @case ('error') {
-        <generic-callout tone="red" title="No se pudo cargar la evidencia">
-          Hubo un problema al leer la evidencia.
-          <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+        <generic-callout tone="red" [title]="'evidencePanel.states.error.title' | t">
+          {{ 'evidencePanel.states.error.description' | t }}
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'evidencePanel.retry' | t }}
+          </generic-button>
         </generic-callout>
       }
       @case ('empty') {
         <generic-empty-state
-          title="Sin evidencia"
-          description="Este intento todavía no tiene datos de entorno para revisar."
+          [title]="'evidencePanel.states.empty.title' | t"
+          [description]="'evidencePanel.states.empty.description' | t"
         />
       }
       @case ('ready') {

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 
@@ -51,7 +52,7 @@ describe('EvidencePanelPageComponent', () => {
     serviceStub.summaryError = undefined;
     TestBed.configureTestingModule({
       imports: [EvidencePanelPageComponent],
-      providers: [{ provide: EvidencePanelService, useValue: serviceStub }],
+      providers: [{ provide: EvidencePanelService, useValue: serviceStub }, provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(EvidencePanelPageComponent);
     fixture.componentRef.setInput('intentoId', 'intento-1');

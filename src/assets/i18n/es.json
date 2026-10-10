@@ -1,4 +1,142 @@
 {
+  "evidencePanel": {
+    "entry": {
+      "viewEvidence": "Ver evidencia"
+    },
+    "loading": "Cargando evidencia",
+    "retry": "Reintentar",
+    "states": {
+      "forbidden": {
+        "title": "Sin acceso",
+        "description": "No tenés acceso a la evidencia de este intento."
+      },
+      "disabled": {
+        "title": "Entorno deshabilitado",
+        "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+      },
+      "notFound": {
+        "title": "Intento no encontrado",
+        "description": "No existe la evidencia de este intento."
+      },
+      "error": {
+        "title": "No se pudo cargar la evidencia",
+        "description": "Hubo un problema al leer la evidencia."
+      },
+      "empty": {
+        "title": "Sin evidencia",
+        "description": "Este intento todavía no tiene datos de entorno para revisar."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Resumen de evidencia",
+      "anchors": {
+        "title": "Anclajes por día",
+        "empty": "Este intento todavía no tiene anclajes diarios publicados."
+      },
+      "sessions": {
+        "title": "Sesiones",
+        "empty": "Este intento no tiene sesiones de evaluación."
+      },
+      "chain": {
+        "title": "Estado de la cadena"
+      },
+      "confidence": {
+        "title": "Conteo por confianza"
+      },
+      "flags": {
+        "title": "Señales"
+      },
+      "gaps": {
+        "title": "Huecos",
+        "empty": "Este intento no tiene huecos registrados."
+      },
+      "capturers": {
+        "title": "Componentes de captura",
+        "empty": "Este intento no tiene componentes de captura registrados."
+      }
+    },
+    "confidence": {
+      "labels": {
+        "attested": "Comprobado por el servidor",
+        "corroborated": "Coincide con evidencia comprobada",
+        "clientReported": "Declarado por el equipo del alumno"
+      },
+      "explanations": {
+        "attested": "El servidor lo observó directamente. No dice nada sobre la intención del alumno.",
+        "corroborated": "Cruza una declaración del equipo con evidencia comprobada. Es un cruce de fuentes, no una verdad.",
+        "clientReported": "Lo declaró el equipo del alumno y no fue verificado por el servidor por sí solo."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Señales para revisar",
+      "notice": "Estas señales señalan puntos para revisar. No son hallazgos ni determinan una sanción.",
+      "empty": {
+        "title": "Sin señales",
+        "description": "Este intento no tiene señales para revisar."
+      },
+      "viewEvidence": "Ver evidencia de {{ label }}",
+      "labels": {
+        "chainBreak": "La cadena de eventos no cierra entre dos hechos presentes.",
+        "unexplainedGap": "Hay un tramo de la historia sin explicación registrada.",
+        "pushWithoutTelemetry": "Hubo un push aceptado sin actividad registrada antes.",
+        "pasteBurstVsAi": "Un pegado grande siguió de cerca a una respuesta de la IA.",
+        "clockSkew": "El reloj del equipo del alumno difiere del reloj del servidor.",
+        "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
+        "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
+        "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
+        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "Hubo una interrupción de señales entre {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan señales entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "sequence": {
+        "reconciled": "Hubo un corte entre los eventos {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan eventos entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "row": {
+        "silence": "Hueco por latido ({{ from }} a {{ to }}), {{ status }}",
+        "sequence": "Hueco de secuencia (del {{ from }} al {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "filters": {
+        "type": "Tipo",
+        "allTypes": "Todos",
+        "confidence": "Confianza",
+        "allConfidences": "Todas"
+      },
+      "loaded": {
+        "loadingOne": "Cargando más eventos ({{ count }} cargado)",
+        "loadingMany": "Cargando más eventos ({{ count }} cargados)",
+        "moreOne": "Mostrando {{ count }} evento cargado",
+        "moreMany": "Mostrando {{ count }} eventos cargados",
+        "completeOne": "{{ count }} evento cargado, historia completa",
+        "completeMany": "{{ count }} eventos cargados, historia completa"
+      },
+      "clockSkew": "Hora del equipo: {{ timestamp }}",
+      "flagCountOne": "{{ count }} señal",
+      "flagCountMany": "{{ count }} señales",
+      "payloadErased": "Contenido borrado",
+      "payloadAvailable": "Contenido disponible",
+      "paging": {
+        "failedTitle": "No se pudo cargar más",
+        "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",
+        "loading": "Cargando más eventos",
+        "loadMore": "Cargar más eventos",
+        "end": "No hay más eventos para mostrar."
+      }
+    },
+    "detail": {
+      "ariaAvailable": "Ver el detalle del hecho",
+      "ariaUnavailable": "Detalle no disponible",
+      "titleAvailable": "Ver detalle",
+      "titleUnavailable": "El contenido de este hecho no está disponible",
+      "action": "Ver detalle"
+    }
+  },
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",

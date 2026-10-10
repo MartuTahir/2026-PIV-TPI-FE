@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceFlag } from '../../evidence-panel.models';
 
-/** Human text per known flag code (CON-501). */
-const FLAG_LABELS: Readonly<Record<string, string>> = {
-  CHAIN_BREAK: 'La cadena de eventos no cierra entre dos hechos presentes.',
-  UNEXPLAINED_GAP: 'Hay un tramo de la historia sin explicación registrada.',
-  PUSH_WITHOUT_TELEMETRY: 'Hubo un push aceptado sin actividad registrada antes.',
-  PASTE_BURST_VS_AI: 'Un pegado grande siguió de cerca a una respuesta de la IA.',
-  CLOCK_SKEW: 'El reloj del equipo del alumno difiere del reloj del servidor.',
-  UNEXPLAINED_DIFF_LINES: 'El push trae líneas que no explican los eventos de edición.',
-  IMAGE_DIGEST_MISMATCH: 'Una imagen reportada no está en la configuración del desafío.',
-  DEVICE_CHANGED: 'El intento siguió en otro equipo (cambió la instalación).',
-  EGRESS_BLOCKED: 'Se bloquearon intentos de conexión a un host no permitido.',
+/** Translation key suffixes for known flag codes (CON-501). */
+const FLAG_LABEL_KEYS: Readonly<Record<string, string>> = {
+  CHAIN_BREAK: 'chainBreak',
+  UNEXPLAINED_GAP: 'unexplainedGap',
+  PUSH_WITHOUT_TELEMETRY: 'pushWithoutTelemetry',
+  PASTE_BURST_VS_AI: 'pasteBurstVsAi',
+  CLOCK_SKEW: 'clockSkew',
+  UNEXPLAINED_DIFF_LINES: 'unexplainedDiffLines',
+  IMAGE_DIGEST_MISMATCH: 'imageDigestMismatch',
+  DEVICE_CHANGED: 'deviceChanged',
+  EGRESS_BLOCKED: 'egressBlocked',
 };
 
 /**
@@ -23,16 +25,16 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
  */
 @Component({
   selector: 'app-evidence-flags-panel',
-  imports: [GenericButton, GenericEmptyState],
+  imports: [GenericButton, GenericEmptyState, TPipe],
   template: `
-    <section class="flags" aria-label="Señales para revisar">
+    <section class="flags" [attr.aria-label]="'evidencePanel.flags.ariaLabel' | t">
       <p class="flags__notice" role="note">
-        Estas señales señalan puntos para revisar. No son hallazgos ni determinan una sanción.
+        {{ 'evidencePanel.flags.notice' | t }}
       </p>
       @if (flags().length === 0) {
         <generic-empty-state
-          title="Sin señales"
-          description="Este intento no tiene señales para revisar."
+          [title]="'evidencePanel.flags.empty.title' | t"
+          [description]="'evidencePanel.flags.empty.description' | t"
         />
       } @else {
         <ul class="flags__list">
@@ -41,7 +43,7 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
               <generic-button
                 variant="ghost"
                 size="sm"
-                [attr.aria-label]="'Ver evidencia de ' + label(flag.code)"
+                [attr.aria-label]="evidenceAriaLabel(flag.code)"
                 (click)="onFlagClick(flag)"
               >
                 <span class="flags__code">{{ flag.code }}</span>
@@ -84,6 +86,8 @@ const FLAG_LABELS: Readonly<Record<string, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceFlagsPanelComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The flags to present. */
   readonly flags = input.required<readonly EvidenceFlag[]>();
 
@@ -97,7 +101,13 @@ export class EvidenceFlagsPanelComponent {
    * @returns the text to show
    */
   label(code: string): string {
-    return FLAG_LABELS[code] ?? code;
+    const key = FLAG_LABEL_KEYS[code];
+    return key ? this.i18n.t(`evidencePanel.flags.labels.${key}`) : code;
+  }
+
+  /** Accessible label for opening the evidence associated with a flag. */
+  evidenceAriaLabel(code: string): string {
+    return this.i18n.t('evidencePanel.flags.viewEvidence', { label: this.label(code) });
   }
 
   /**

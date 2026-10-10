@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap } from '../../evidence-panel.models';
 import { EvidenceGapBlockComponent } from './evidence-gap-block.component';
 
@@ -13,7 +14,10 @@ describe('EvidenceGapBlockComponent', () => {
   let component: EvidenceGapBlockComponent;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvidenceGapBlockComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvidenceGapBlockComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvidenceGapBlockComponent);
     component = fixture.componentInstance;
   });

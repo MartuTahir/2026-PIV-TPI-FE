@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
 
@@ -42,7 +43,10 @@ describe('EvidenceTimelineComponent', () => {
   let component: EvidenceTimelineComponent;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvidenceTimelineComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvidenceTimelineComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvidenceTimelineComponent);
     component = fixture.componentInstance;
   });

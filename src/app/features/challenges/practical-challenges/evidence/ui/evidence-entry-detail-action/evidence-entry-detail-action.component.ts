@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 /**
  * The "open the detail of a fact" affordance of a timeline row (DSH-004).
  *
@@ -24,17 +25,25 @@ import { GenericButton } from '@2026-p4-fe/ui';
  */
 @Component({
   selector: 'app-evidence-entry-detail-action',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     <generic-button
       variant="ghost"
       size="sm"
       [disabled]="!available()"
-      [attr.aria-label]="available() ? 'Ver el detalle del hecho' : 'Detalle no disponible'"
-      [attr.title]="available() ? 'Ver detalle' : 'El contenido de este hecho no está disponible'"
+      [attr.aria-label]="
+        available()
+          ? ('evidencePanel.detail.ariaAvailable' | t)
+          : ('evidencePanel.detail.ariaUnavailable' | t)
+      "
+      [attr.title]="
+        available()
+          ? ('evidencePanel.detail.titleAvailable' | t)
+          : ('evidencePanel.detail.titleUnavailable' | t)
+      "
       (click)="onClick()"
     >
-      Ver detalle
+      {{ 'evidencePanel.detail.action' | t }}
     </generic-button>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

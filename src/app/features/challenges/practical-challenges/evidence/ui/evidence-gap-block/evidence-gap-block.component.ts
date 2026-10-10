@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { EvidenceGap } from '../../evidence-panel.models';
 
 /**
@@ -34,6 +35,8 @@ import { EvidenceGap } from '../../evidence-panel.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceGapBlockComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The gap to present. */
   readonly gap = input.required<EvidenceGap>();
 
@@ -51,17 +54,22 @@ export class EvidenceGapBlockComponent {
    * wrong. A sequence gap is named by its missing sequence range.
    */
   readonly text = computed(() => {
+    this.i18n.lang();
     const gap = this.gap();
     const reconciled = this.isReconciled();
     if (this.isSilence()) {
-      const range = `${gap.fromAt ?? '?'} y ${gap.toAt ?? '?'}`;
-      return reconciled
-        ? `Hubo una interrupción de señales entre ${range}. Los eventos llegaron después.`
-        : `Faltan señales entre ${range}. Sin explicación registrada.`;
+      return this.i18n.t(
+        reconciled
+          ? 'evidencePanel.gaps.silence.reconciled'
+          : 'evidencePanel.gaps.silence.unexplained',
+        { from: gap.fromAt ?? '?', to: gap.toAt ?? '?' },
+      );
     }
-    const range = `${gap.from} y ${gap.to}`;
-    return reconciled
-      ? `Hubo un corte entre los eventos ${range}. Los eventos llegaron después.`
-      : `Faltan eventos entre los ${range}. Sin explicación registrada.`;
+    return this.i18n.t(
+      reconciled
+        ? 'evidencePanel.gaps.sequence.reconciled'
+        : 'evidencePanel.gaps.sequence.unexplained',
+      { from: gap.from, to: gap.to },
+    );
   });
 }

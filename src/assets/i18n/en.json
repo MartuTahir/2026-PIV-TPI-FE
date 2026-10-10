@@ -1,4 +1,142 @@
 {
+  "evidencePanel": {
+    "entry": {
+      "viewEvidence": "View evidence"
+    },
+    "loading": "Loading evidence",
+    "retry": "Try again",
+    "states": {
+      "forbidden": {
+        "title": "Access denied",
+        "description": "You do not have access to this attempt's evidence."
+      },
+      "disabled": {
+        "title": "Environment disabled",
+        "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+      },
+      "notFound": {
+        "title": "Attempt not found",
+        "description": "Evidence for this attempt does not exist."
+      },
+      "error": {
+        "title": "Could not load evidence",
+        "description": "There was a problem reading the evidence."
+      },
+      "empty": {
+        "title": "No evidence",
+        "description": "This attempt does not have environment data to review yet."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Evidence summary",
+      "anchors": {
+        "title": "Daily anchors",
+        "empty": "This attempt does not have published daily anchors yet."
+      },
+      "sessions": {
+        "title": "Sessions",
+        "empty": "This attempt does not have assessment sessions."
+      },
+      "chain": {
+        "title": "Chain status"
+      },
+      "confidence": {
+        "title": "Confidence counts"
+      },
+      "flags": {
+        "title": "Flags"
+      },
+      "gaps": {
+        "title": "Gaps",
+        "empty": "This attempt has no recorded gaps."
+      },
+      "capturers": {
+        "title": "Capture components",
+        "empty": "This attempt has no registered capture components."
+      }
+    },
+    "confidence": {
+      "labels": {
+        "attested": "Attested by the server",
+        "corroborated": "Matches attested evidence",
+        "clientReported": "Reported by the student's device"
+      },
+      "explanations": {
+        "attested": "The server observed it directly. It says nothing about the student's intent.",
+        "corroborated": "Cross-checks a device report against attested evidence. It is a cross-source check, not a truth.",
+        "clientReported": "The student's device reported it; the server did not verify it independently."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Flags to review",
+      "notice": "These flags point to items for review. They are not findings and do not determine a sanction.",
+      "empty": {
+        "title": "No flags",
+        "description": "This attempt has no flags to review."
+      },
+      "viewEvidence": "View evidence for {{ label }}",
+      "labels": {
+        "chainBreak": "The event chain does not close between two present events.",
+        "unexplainedGap": "Part of the timeline has no recorded explanation.",
+        "pushWithoutTelemetry": "A push was accepted without prior recorded activity.",
+        "pasteBurstVsAi": "A large paste closely followed an AI response.",
+        "clockSkew": "The student's device clock differs from the server clock.",
+        "unexplainedDiffLines": "The push contains lines not explained by edit events.",
+        "imageDigestMismatch": "A reported image is not in the challenge configuration.",
+        "deviceChanged": "The attempt continued on another device (the installation changed).",
+        "egressBlocked": "Connection attempts to a disallowed host were blocked."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "A signal interruption occurred between {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Signals are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "sequence": {
+        "reconciled": "There was a break between events {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Events are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "row": {
+        "silence": "Heartbeat gap ({{ from }} to {{ to }}), {{ status }}",
+        "sequence": "Sequence gap ({{ from }} to {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "filters": {
+        "type": "Type",
+        "allTypes": "All",
+        "confidence": "Confidence",
+        "allConfidences": "All"
+      },
+      "loaded": {
+        "loadingOne": "Loading more events ({{ count }} loaded)",
+        "loadingMany": "Loading more events ({{ count }} loaded)",
+        "moreOne": "Showing {{ count }} loaded event",
+        "moreMany": "Showing {{ count }} loaded events",
+        "completeOne": "{{ count }} event loaded, full history",
+        "completeMany": "{{ count }} events loaded, full history"
+      },
+      "clockSkew": "Device time: {{ timestamp }}",
+      "flagCountOne": "{{ count }} flag",
+      "flagCountMany": "{{ count }} flags",
+      "payloadErased": "Content erased",
+      "payloadAvailable": "Content available",
+      "paging": {
+        "failedTitle": "Could not load more",
+        "failedDescription": "The connection was lost while requesting more events. You can retry without losing the events already loaded.",
+        "loading": "Loading more events",
+        "loadMore": "Load more events",
+        "end": "There are no more events to show."
+      }
+    },
+    "detail": {
+      "ariaAvailable": "View event details",
+      "ariaUnavailable": "Details unavailable",
+      "titleAvailable": "View details",
+      "titleUnavailable": "This event's content is not available",
+      "action": "View details"
+    }
+  },
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",

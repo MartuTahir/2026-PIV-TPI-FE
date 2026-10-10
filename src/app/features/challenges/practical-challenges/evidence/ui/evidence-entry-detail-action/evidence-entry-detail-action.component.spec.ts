@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceEntryDetailActionComponent } from './evidence-entry-detail-action.component';
 
 /**
@@ -14,7 +15,10 @@ describe('EvidenceEntryDetailActionComponent', () => {
   let component: EvidenceEntryDetailActionComponent;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvidenceEntryDetailActionComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvidenceEntryDetailActionComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvidenceEntryDetailActionComponent);
     component = fixture.componentInstance;
   });

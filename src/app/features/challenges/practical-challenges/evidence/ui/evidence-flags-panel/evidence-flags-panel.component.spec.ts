@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceFlag } from '../../evidence-panel.models';
 import { EvidenceFlagsPanelComponent } from './evidence-flags-panel.component';
 
@@ -13,7 +14,10 @@ describe('EvidenceFlagsPanelComponent', () => {
   let component: EvidenceFlagsPanelComponent;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EvidenceFlagsPanelComponent] });
+    TestBed.configureTestingModule({
+      imports: [EvidenceFlagsPanelComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(EvidenceFlagsPanelComponent);
     component = fixture.componentInstance;
   });

@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 /**
@@ -13,11 +14,11 @@ import { PermissionsService } from '../../../../../../core/services/permissions.
  */
 @Component({
   selector: 'app-evidence-entry-link',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   template: `
     @if (canReview()) {
       <generic-button variant="ghost" size="sm" (click)="openEvidence()">
-        Ver evidencia
+        {{ 'evidencePanel.entry.viewEvidence' | t }}
       </generic-button>
     }
   `,

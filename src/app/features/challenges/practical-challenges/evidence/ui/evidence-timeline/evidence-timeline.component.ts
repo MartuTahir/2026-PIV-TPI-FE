@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   viewChild,
@@ -11,6 +12,8 @@ import {
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceEntryDetailActionComponent } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
@@ -87,6 +90,13 @@ export const TIMELINE_CONFIDENCE_FILTERS: readonly ConfidenceLabel[] = [
   'CLIENT_REPORTED',
 ];
 
+/** Translation key suffixes for confidence filter options. */
+const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
+  ATTESTED: 'attested',
+  CORROBORATED: 'corroborated',
+  CLIENT_REPORTED: 'clientReported',
+};
+
 /** Fixed row height, in pixels, for the virtual scroll viewport. */
 const ROW_HEIGHT_PX = 88;
 
@@ -114,24 +124,25 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     GenericButton,
     GenericCallout,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <div class="timeline__filters">
       <label>
-        Tipo
+        {{ 'evidencePanel.timeline.filters.type' | t }}
         <select [value]="typeFilter() ?? ''" (change)="onTypeChange($event)">
-          <option value="">Todos</option>
+          <option value="">{{ 'evidencePanel.timeline.filters.allTypes' | t }}</option>
           @for (type of typeFilters; track type) {
             <option [value]="type">{{ type }}</option>
           }
         </select>
       </label>
       <label>
-        Confianza
+        {{ 'evidencePanel.timeline.filters.confidence' | t }}
         <select [value]="confidenceFilter() ?? ''" (change)="onConfidenceChange($event)">
-          <option value="">Todas</option>
+          <option value="">{{ 'evidencePanel.timeline.filters.allConfidences' | t }}</option>
           @for (confidence of confidenceFilters; track confidence) {
-            <option [value]="confidence">{{ confidence }}</option>
+            <option [value]="confidence">{{ confidenceText(confidence) }}</option>
           }
         </select>
       </label>
@@ -175,15 +186,19 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               [explanation]="row.item.confidenceExplanation"
             />
             @if (hasClockSkew(row.item)) {
-              <span class="timeline__skew">Hora del equipo: {{ row.item.clientTs }}</span>
+              <span class="timeline__skew">{{ clockSkewLabel(row.item.clientTs) }}</span>
             }
             @if (row.item.flagCodes.length > 0) {
-              <span class="timeline__flag">{{ row.item.flagCodes.length }} señal(es)</span>
+              <span class="timeline__flag">{{ flagCountLabel(row.item.flagCodes.length) }}</span>
             }
             @if (row.item.payloadErased) {
-              <span class="timeline__payload timeline__payload--erased">Contenido borrado</span>
+              <span class="timeline__payload timeline__payload--erased">
+                {{ 'evidencePanel.timeline.payloadErased' | t }}
+              </span>
             } @else if (row.item.payloadAvailable) {
-              <span class="timeline__payload">Contenido disponible</span>
+              <span class="timeline__payload">
+                {{ 'evidencePanel.timeline.payloadAvailable' | t }}
+              </span>
             }
             <app-evidence-entry-detail-action
               class="timeline__detail"
@@ -197,20 +212,20 @@ const PREFETCH_THRESHOLD_ROWS = 10;
 
     <div class="timeline__pager">
       @if (pageFailed()) {
-        <generic-callout tone="red" title="No se pudo cargar más">
-          Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.
+        <generic-callout tone="red" [title]="'evidencePanel.timeline.paging.failedTitle' | t">
+          {{ 'evidencePanel.timeline.paging.failedDescription' | t }}
         </generic-callout>
         <generic-button variant="ghost" size="sm" (click)="retryPage.emit()">
-          Reintentar
+          {{ 'evidencePanel.retry' | t }}
         </generic-button>
       } @else if (loading()) {
-        <generic-spinner size="sm" label="Cargando más eventos" />
+        <generic-spinner size="sm" [label]="'evidencePanel.timeline.paging.loading' | t" />
       } @else if (hasMore()) {
         <generic-button variant="ghost" size="sm" (click)="loadMore.emit()">
-          Cargar más eventos
+          {{ 'evidencePanel.timeline.paging.loadMore' | t }}
         </generic-button>
       } @else if (items().length > 0) {
-        <p class="timeline__end" role="status">No hay más eventos para mostrar.</p>
+        <p class="timeline__end" role="status">{{ 'evidencePanel.timeline.paging.end' | t }}</p>
       }
     </div>
   `,
@@ -301,6 +316,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceTimelineComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The accumulated items of the timeline. */
   readonly items = input.required<readonly TimelineItem[]>();
 
@@ -395,13 +412,15 @@ export class EvidenceTimelineComponent {
 
   /** The loaded-count message, distinct while a page is loading or when finished. */
   readonly loadedMessage = computed(() => {
+    this.i18n.lang();
     const count = this.items().length;
+    const quantity = count === 1 ? 'One' : 'Many';
     if (this.loading()) {
-      return `Cargando más eventos (${count} cargados)`;
+      return this.i18n.t(`evidencePanel.timeline.loaded.loading${quantity}`, { count });
     }
     return this.hasMore()
-      ? `Mostrando ${count} eventos cargados`
-      : `${count} eventos cargados, historia completa`;
+      ? this.i18n.t(`evidencePanel.timeline.loaded.more${quantity}`, { count })
+      : this.i18n.t(`evidencePanel.timeline.loaded.complete${quantity}`, { count });
   });
 
   /**
@@ -426,14 +445,36 @@ export class EvidenceTimelineComponent {
   rowLabel(row: TimelineRow): string {
     if (row.kind === 'gap') {
       const gap = row.gap;
-      const kindLabel = gap.kind === 'HEARTBEAT_GAP' ? 'por latido' : 'de secuencia';
-      const range =
-        gap.kind === 'HEARTBEAT_GAP'
-          ? `${gap.fromAt ?? '?'} a ${gap.toAt ?? '?'}`
-          : `del ${gap.from} al ${gap.to}`;
-      return `Hueco ${kindLabel} (${range}), ${gap.status}`;
+      this.i18n.lang();
+      return gap.kind === 'HEARTBEAT_GAP'
+        ? this.i18n.t('evidencePanel.gaps.row.silence', {
+            from: gap.fromAt ?? '?',
+            to: gap.toAt ?? '?',
+            status: gap.status,
+          })
+        : this.i18n.t('evidencePanel.gaps.row.sequence', {
+            from: gap.from,
+            to: gap.to,
+            status: gap.status,
+          });
     }
     return `${row.item.type} ${row.item.summary}`;
+  }
+
+  /** Localized confidence label shown in the filter option. */
+  confidenceText(label: ConfidenceLabel): string {
+    return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_TRANSLATION_KEYS[label]}`);
+  }
+
+  /** Localized clock-skew annotation. */
+  clockSkewLabel(timestamp: string | null): string {
+    return this.i18n.t('evidencePanel.timeline.clockSkew', { timestamp: timestamp ?? '?' });
+  }
+
+  /** Localized count of flags attached to an event. */
+  flagCountLabel(count: number): string {
+    const key = count === 1 ? 'flagCountOne' : 'flagCountMany';
+    return this.i18n.t(`evidencePanel.timeline.${key}`, { count });
   }
 
   /**
