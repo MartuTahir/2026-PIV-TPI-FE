@@ -441,7 +441,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
-    it('updates page index on nextPage and prevPage', () => {
+    it('moves to the requested page and keeps the index within bounds', () => {
       coursesService.mockCohortsSignal.set({
         content: [],
         page: 0,
@@ -452,24 +452,21 @@ describe('CourseListPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.page()).toBe(0);
-      component.nextPage();
+      component.goToPage(1);
       expect(component.page()).toBe(1);
 
-      component.nextPage();
+      component.goToPage(2);
       expect(component.page()).toBe(2);
 
       // Should not exceed totalPages - 1
-      component.nextPage();
+      component.goToPage(3);
       expect(component.page()).toBe(2);
 
-      component.prevPage();
-      expect(component.page()).toBe(1);
-
-      component.prevPage();
+      component.goToPage(0);
       expect(component.page()).toBe(0);
 
       // Should not go below 0
-      component.prevPage();
+      component.goToPage(-1);
       expect(component.page()).toBe(0);
     });
   });
@@ -628,7 +625,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
-    it('paginates through the previous and next buttons', () => {
+    it('paginates through the shared pagination previous and next buttons', () => {
       coursesService.mockCohortsSignal.set({
         content: [
           {
@@ -647,10 +644,16 @@ describe('CourseListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      clickButtonByText('Siguiente');
+      const compiled = fixture.nativeElement as HTMLElement;
+      const press = (label: string): void => {
+        compiled.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+        fixture.detectChanges();
+      };
+
+      press('Página siguiente');
       expect(component.page()).toBe(1);
 
-      clickButtonByText('Anterior');
+      press('Página anterior');
       expect(component.page()).toBe(0);
     });
 

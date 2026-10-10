@@ -14,7 +14,11 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
 class ExternalGroupsServiceStub {
-  watch() {
+  watch(): {
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<unknown>>;
+    value: ReturnType<typeof signal<undefined>>;
+  } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),

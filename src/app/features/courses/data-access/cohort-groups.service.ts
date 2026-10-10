@@ -13,7 +13,8 @@ import {
   CreateCohortGroupRequest,
 } from './cohort-groups.models';
 
-const PARTICIPANTS_PAGE_SIZE = 100;
+/** Participants requested per page; the groups page hands it to the pager. */
+export const PARTICIPANTS_PAGE_SIZE = 100;
 
 /** Data-access boundary for group administration inside a course cohort. */
 @Injectable({ providedIn: 'root' })
