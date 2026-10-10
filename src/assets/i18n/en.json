@@ -1474,7 +1474,7 @@
   "chat": {
     "channel": {
       "backToRooms": "Back to rooms",
-      "historyNotice": "Sent messages are visible in this session. The server does not yet provide chat history.",
+      "historyNotice": "The latest history page and the messages from this session are shown.",
       "loadingRoom": "Loading room",
       "errorTitle": "Error",
       "loadError": "Could not load the room.",

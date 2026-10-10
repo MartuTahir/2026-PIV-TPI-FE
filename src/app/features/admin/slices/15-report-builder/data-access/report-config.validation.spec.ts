@@ -110,8 +110,14 @@ describe('validateReportConfig', () => {
   it('validateReportConfig_180DaysAcrossAYearEnd_isValid', () => {
     // GIVEN: days are counted on the calendar, not on the day of the month
     // WHEN
-    const valid = validateReportConfig(validConfig({ from: '2026-10-01', to: '2027-03-29' }));
-    const tooLong = validateReportConfig(validConfig({ from: '2026-10-01', to: '2027-03-30' }));
+    const valid = validateReportConfig(
+      validConfig({ from: '2026-10-01', to: '2027-03-29' }),
+      '2027-12-31',
+    );
+    const tooLong = validateReportConfig(
+      validConfig({ from: '2026-10-01', to: '2027-03-30' }),
+      '2027-12-31',
+    );
 
     // THEN
     expect(valid).toEqual([]);
@@ -120,10 +126,37 @@ describe('validateReportConfig', () => {
 
   it('validateReportConfig_reversedPeriod_isNotAlsoTooLong', () => {
     // GIVEN / WHEN
-    const errors = validateReportConfig(validConfig({ from: '2026-12-31', to: '2026-01-01' }));
+    const errors = validateReportConfig(
+      validConfig({ from: '2026-12-31', to: '2026-01-01' }),
+      '2027-12-31',
+    );
 
     // THEN
     expect(errors).toEqual(['PERIOD_REVERSED']);
+  });
+
+  it('validateReportConfig_periodInTheFuture_returnsPeriodFuture', () => {
+    // GIVEN a period that starts and ends after today
+    // WHEN
+    const errors = validateReportConfig(
+      validConfig({ from: '2026-11-01', to: '2026-11-30' }),
+      '2026-10-09',
+    );
+
+    // THEN
+    expect(errors).toEqual(['PERIOD_FUTURE']);
+  });
+
+  it('validateReportConfig_endToday_isNotFuture', () => {
+    // GIVEN today as the end date is the closest allowed day
+    // WHEN
+    const errors = validateReportConfig(
+      validConfig({ from: '2026-09-01', to: '2026-10-09' }),
+      '2026-10-09',
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
   });
 
   it('validateReportConfig_riskDistributionWithoutRiskLevel_returnsRiskLevelRequired', () => {
@@ -151,7 +184,7 @@ describe('validateReportConfig', () => {
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
 
     // THEN
-    expect(messages.length).toBe(5);
+    expect(messages.length).toBe(6);
     for (const message of messages) {
       expect(message.trim().length).toBeGreaterThan(0);
     }
