@@ -8,7 +8,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSpinner,
   GenericSubtitle,
   GenericTextarea,
@@ -31,6 +31,7 @@ import {
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /** The two decimals the service keeps for every score (CI-69). */
 const MAX_DECIMALS = 2;
@@ -112,13 +113,14 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSpinner,
     GenericSubtitle,
     GenericTextarea,
@@ -253,7 +255,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
       }
 
       @if (selectedHistoryItem(); as selectedItem) {
-        <generic-modal
+        <generic-drawer
           [open]="true"
           title="Historial auditado de corrección"
           [subtitle]="selectedItem.statement"
@@ -312,7 +314,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
           }
 
           <generic-button footer variant="ghost" (click)="closeHistory()">Cerrar</generic-button>
-        </generic-modal>
+        </generic-drawer>
       }
     </section>
   `,

@@ -437,7 +437,7 @@ describe('TeacherPanelPageComponent', () => {
     await answer(panel());
     openDetailOf(0);
 
-    dialog()?.querySelector<HTMLButtonElement>('.tpi-modal-head button')?.click();
+    dialog()?.querySelector<HTMLButtonElement>('.tpi-drawer-head button')?.click();
     fixture.detectChanges();
 
     expect(dialog()).toBeNull();
