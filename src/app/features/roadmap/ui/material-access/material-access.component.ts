@@ -14,8 +14,8 @@ import { materialTypeLabel } from '../labels';
  *
  * The material opens in a NEW TAB with the signed URL Courses returned. No iframe on purpose: the
  * embedded mode is evaluated once Courses confirms its URLs can be embedded (Content-Disposition /
- * X-Frame-Options); embedding a third-party URL without knowing that is a risk. Only `https://`
- * URLs are linked.
+ * X-Frame-Options); embedding a third-party URL without knowing that is a risk. Only absolute
+ * `https://` or `http://` URLs are linked (the platform storage signs plain http over the tailnet).
  *
  * It is reusable (T-46.3 listens to `opened` to mark the reading). When the URL is expired, or
  * about to be, the click is cancelled and `renewalRequested` asks the parent for a fresh one.

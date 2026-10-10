@@ -18,11 +18,19 @@ export function isMaterialUrlExpired(
   return Number.isNaN(expiresAtMs) ? false : expiresAtMs - nowMs < marginMs;
 }
 
-/** Only `https://` URLs are opened: any other scheme (`javascript:`, `data:`, `http:`) is discarded. */
+/**
+ * Schemes a material URL may use. `http:` is allowed on purpose: the platform's object storage
+ * (Garage, reached over the tailnet) signs plain `http://` URLs (`S3_PUBLIC_ENDPOINT`), and so does
+ * the `/_s3` rewrite of a front served from `http://localhost`. Anything else (`javascript:`,
+ * `data:`, `ftp:`, a relative path) is discarded.
+ */
+const OPENABLE_MATERIAL_SCHEMES: readonly string[] = ['https:', 'http:'];
+
+/** Only absolute `https://` or `http://` URLs are opened; any other scheme is discarded. */
 export function isOpenableMaterialUrl(url: string | undefined): url is string {
   if (!url) return false;
   try {
-    return new URL(url).protocol === 'https:';
+    return OPENABLE_MATERIAL_SCHEMES.includes(new URL(url).protocol);
   } catch {
     return false;
   }

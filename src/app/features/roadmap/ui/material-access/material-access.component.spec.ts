@@ -85,7 +85,15 @@ describe('MaterialAccessComponent', () => {
     expect(root.textContent?.trim()).toBe('');
   });
 
-  it.each(['http://files.example/a', 'javascript:alert(1)', undefined])(
+  it('links a published material signed over plain http (the platform storage)', () => {
+    const accessUrl = 'http://tpi-plataforma.tail767776.ts.net:3900/course/a.pdf?X-Amz-Signature=1';
+    const { root } = setup({ ...PUBLISHED, accessUrl });
+
+    expect(root.querySelector('a')?.getAttribute('href')).toBe(accessUrl);
+    expect(root.textContent).not.toContain('Material no disponible por ahora');
+  });
+
+  it.each(['ftp://files.example/a', 'javascript:alert(1)', undefined])(
     'never links a published material whose URL is %s',
     accessUrl => {
       const { root } = setup({ ...PUBLISHED, accessUrl });

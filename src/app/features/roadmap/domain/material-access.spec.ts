@@ -38,11 +38,25 @@ describe('material-access', () => {
   });
 
   describe('isOpenableMaterialUrl', () => {
-    it('accepts https only', () => {
+    it('accepts absolute https and http URLs', () => {
       expect(isOpenableMaterialUrl('https://files.example/a?sig=1')).toBe(true);
+      // The platform's object storage signs plain http over the tailnet, and a local front
+      // rewrites it to its own http://localhost origin
+      expect(
+        isOpenableMaterialUrl(
+          'http://tpi-plataforma.tail767776.ts.net:3900/course/a.pdf?X-Amz-Signature=1',
+        ),
+      ).toBe(true);
+      expect(
+        isOpenableMaterialUrl('http://localhost:4300/_s3/course/a.pdf?X-Amz-Signature=1'),
+      ).toBe(true);
+    });
+
+    it('discards any other scheme, relative paths and empty values', () => {
       for (const url of [
-        'http://files.example/a',
+        'ftp://files.example/a',
         'javascript:alert(1)',
+        'JavaScript:alert(1)',
         'data:text/html,<p>x</p>',
         '/mock/materials/1',
         'not a url',
@@ -63,11 +77,14 @@ describe('material-access', () => {
 
     it('gives the URL of a published material', () => {
       expect(openableUrlOf(published)).toBe('https://files.example/a');
+      expect(openableUrlOf({ ...published, accessUrl: 'http://files.example/a' })).toBe(
+        'http://files.example/a',
+      );
     });
 
     it('gives nothing for other statuses, bad schemes or no material', () => {
       expect(openableUrlOf({ ...published, status: 'draft' })).toBeUndefined();
-      expect(openableUrlOf({ ...published, accessUrl: 'http://files.example/a' })).toBeUndefined();
+      expect(openableUrlOf({ ...published, accessUrl: 'javascript:alert(1)' })).toBeUndefined();
       expect(openableUrlOf(undefined)).toBeUndefined();
     });
   });
