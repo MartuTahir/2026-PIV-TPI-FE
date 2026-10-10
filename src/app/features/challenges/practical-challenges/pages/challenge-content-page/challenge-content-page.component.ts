@@ -1,17 +1,26 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  OnDestroy,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+  ThemeService,
+} from '@2026-p4-fe/ui';
 
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
@@ -224,6 +233,49 @@ const friendlyMissing = (pieces: readonly string[]): string =>
   pieces.length > 0 ? `Falta completar: ${pieces.map(friendlyMissingPiece).join(', ')}.` : '';
 
 /**
+ * Storage keys of the two resizable editor panes, so a chosen height survives a
+ * reload. One for the editor of the selected file and one for the add-file one.
+ */
+const FILE_EDITOR_HEIGHT_KEY = 'practical-challenge:editor-height:file';
+const ADD_EDITOR_HEIGHT_KEY = 'practical-challenge:editor-height:add';
+
+/**
+ * Smallest height a resized editor pane is persisted with, in pixels.
+ */
+const MIN_EDITOR_PANE_HEIGHT = 96;
+
+/**
+ * Reads the persisted height of an editor pane.
+ * @param key storage key of the pane
+ * @returns the stored height in pixels, or undefined when absent or unreadable
+ */
+const readEditorHeight = (key: string): number | undefined => {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    if (!raw) {
+      return undefined;
+    }
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= MIN_EDITOR_PANE_HEIGHT ? value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Persists the height of an editor pane.
+ * @param key storage key of the pane
+ * @param height height in pixels
+ */
+const writeEditorHeight = (key: string, height: number): void => {
+  try {
+    globalThis.localStorage?.setItem(key, String(Math.round(height)));
+  } catch {
+    // Storage can be unavailable (private mode): resizing still works, it is just not remembered.
+  }
+};
+
+/**
  * Container page for the professor authoring flow (G05): edit the template
  * content of a challenge. The content files (starter and test cases) are edited
  * as a working copy: the professor adds or retires files, and saves an edited
@@ -404,16 +456,19 @@ const friendlyMissing = (pieces: readonly string[]): string =>
                 description="Agregá archivos con el formulario «Agregar archivo»."
               />
             } @else if (selectedFile(); as file) {
-              @defer {
-                <app-monaco-editor
-                  class="files__editor"
-                  [value]="file.content"
-                  (valueChange)="onFileContent(file.path, $event)"
-                  [language]="addLanguage()"
-                />
-              } @placeholder {
-                <div class="files__editor-loading">Preparando el editor…</div>
-              }
+              <div class="editor-pane" #filePane>
+                @defer {
+                  <app-monaco-editor
+                    class="files__editor"
+                    [value]="file.content"
+                    (valueChange)="onFileContent(file.path, $event)"
+                    [language]="addLanguage()"
+                    [theme]="monacoTheme()"
+                  />
+                } @placeholder {
+                  <div class="files__editor-loading">Preparando el editor…</div>
+                }
+              </div>
               <div class="file__actions">
                 @if (modifiedPaths().includes(file.path)) {
                   <span class="add__hint">Tiene cambios sin guardar</span>
@@ -445,6 +500,14 @@ const friendlyMissing = (pieces: readonly string[]): string =>
             >
               {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
             </generic-button>
+            <generic-button
+              variant="primary"
+              size="md"
+              [disabled]="savingContent()"
+              (click)="saveAndReturnToCatalog()"
+            >
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido y volver al catálogo' }}
+            </generic-button>
           </div>
         </section>
 
@@ -473,16 +536,19 @@ const friendlyMissing = (pieces: readonly string[]): string =>
             <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
               Usar ejemplo
             </generic-button>
-            @defer {
-              <app-monaco-editor
-                class="files__editor"
-                [value]="addContent()"
-                (valueChange)="onAddContentChange($event)"
-                [language]="addLanguage()"
-              />
-            } @placeholder {
-              <div class="files__editor-loading">Preparando el editor…</div>
-            }
+            <div class="editor-pane" #addPane>
+              @defer {
+                <app-monaco-editor
+                  class="files__editor"
+                  [value]="addContent()"
+                  (valueChange)="onAddContentChange($event)"
+                  [language]="addLanguage()"
+                  [theme]="monacoTheme()"
+                />
+              } @placeholder {
+                <div class="files__editor-loading">Preparando el editor…</div>
+              }
+            </div>
             @if (addError(); as message) {
               <p class="add__error">{{ message }}</p>
             }
@@ -563,18 +629,27 @@ const friendlyMissing = (pieces: readonly string[]): string =>
         font: inherit;
       }
 
-      .files__editor {
-        display: block;
+      .editor-pane {
+        width: 100%;
         height: 12rem;
+        min-height: 8rem;
+        max-height: 70vh;
+        resize: vertical;
+        overflow: hidden;
         border: 1px solid var(--tpi-border, #e5e7eb);
         border-radius: 0.375rem;
-        overflow: hidden;
+      }
+
+      .files__editor {
+        display: block;
+        width: 100%;
+        height: 100%;
       }
 
       .files__editor-loading {
         display: grid;
         place-items: center;
-        height: 12rem;
+        height: 100%;
         border: 1px dashed var(--tpi-border, #e5e7eb);
         border-radius: 0.375rem;
         color: var(--tpi-text-secondary, #6b7280);
@@ -715,7 +790,7 @@ const friendlyMissing = (pieces: readonly string[]): string =>
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeContentPageComponent {
+export class ChallengeContentPageComponent implements OnDestroy {
   /**
    * Service that loads and edits the challenge content, exposed for the template.
    */
@@ -723,7 +798,11 @@ export class ChallengeContentPageComponent {
 
   private readonly fb = inject(NonNullableFormBuilder);
 
+  private readonly router = inject(Router);
+
   private readonly storage = inject(DRAFT_STORAGE);
+
+  private readonly themeService = inject(ThemeService);
 
   /**
    * Challenge identifier carried by the route parameter.
@@ -773,6 +852,16 @@ export class ChallengeContentPageComponent {
    * Type options shown in the hand-off selector.
    */
   readonly typeOptions = PRACTICAL_TYPE_OPTIONS;
+
+  /**
+   * Whether the app is on the dark theme, so the embedded editors match it.
+   */
+  readonly isDarkMode = computed(() => this.themeService.theme() === 'dark');
+
+  /**
+   * Monaco theme of the embedded editors, following the app theme.
+   */
+  readonly monacoTheme = computed(() => (this.isDarkMode() ? 'vs-dark' : 'vs'));
 
   /**
    * Whether the page still needs the course before it can prepare anything.
@@ -1026,6 +1115,27 @@ export class ChallengeContentPageComponent {
   private preparedChallengeId: string | undefined;
 
   /**
+   * Resizable panes that host the embedded Monaco editors.
+   */
+  private readonly filePane = viewChild<ElementRef<HTMLElement>>('filePane');
+  private readonly addPane = viewChild<ElementRef<HTMLElement>>('addPane');
+
+  /**
+   * Observers that persist each editor pane height while it is resized.
+   */
+  private readonly paneObservers: ResizeObserver[] = [];
+
+  /**
+   * Panes already wired, so an effect never observes the same element twice.
+   */
+  private readonly observedPanes = new Set<HTMLElement>();
+
+  /**
+   * Pending debounce timers of the pane height persistence, per storage key.
+   */
+  private readonly paneSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  /**
    * Generation of the in-flight Motor hand-off, so a late response for a
    * previous challenge never selects over the current one.
    */
@@ -1142,6 +1252,66 @@ export class ChallengeContentPageComponent {
         this.selectedFilePath.set(first.path);
       }
     });
+
+    // Wires the resizable editor panes once they exist, restoring and
+    // persisting their chosen height.
+    effect(() => {
+      const pane = this.filePane()?.nativeElement;
+      if (pane) {
+        this.initPane(pane, FILE_EDITOR_HEIGHT_KEY);
+      }
+    });
+    effect(() => {
+      const pane = this.addPane()?.nativeElement;
+      if (pane) {
+        this.initPane(pane, ADD_EDITOR_HEIGHT_KEY);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.paneObservers.forEach(observer => observer.disconnect());
+    this.paneObservers.length = 0;
+    this.paneSaveTimers.forEach(timer => clearTimeout(timer));
+    this.paneSaveTimers.clear();
+  }
+
+  /**
+   * Restores the persisted height of an editor pane and starts persisting any
+   * resize. Safe in environments without {@link ResizeObserver} (jsdom): the
+   * stored height is still applied at least.
+   * @param element the resizable pane
+   * @param key storage key of the pane
+   */
+  private initPane(element: HTMLElement, key: string): void {
+    if (this.observedPanes.has(element)) {
+      return;
+    }
+    this.observedPanes.add(element);
+    const stored = readEditorHeight(key);
+    if (stored !== undefined) {
+      element.style.height = `${stored}px`;
+    }
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(entries => {
+      const entry = entries[0];
+      if (!entry) {
+        return;
+      }
+      const height = Math.round(entry.contentRect.height);
+      const existing = this.paneSaveTimers.get(key);
+      if (existing) {
+        clearTimeout(existing);
+      }
+      this.paneSaveTimers.set(
+        key,
+        setTimeout(() => writeEditorHeight(key, height), 200),
+      );
+    });
+    observer.observe(element);
+    this.paneObservers.push(observer);
   }
 
   /**
@@ -1245,16 +1415,34 @@ export class ChallengeContentPageComponent {
   }
 
   /**
+   * Commits the template content of the working copy.
+   */
+  saveContent(): void {
+    this.savingContent.set(true);
+    this.commitContent();
+  }
+
+  /**
+   * Commits the template content and, when the save succeeds, returns to the
+   * challenge catalog.
+   */
+  saveAndReturnToCatalog(): void {
+    this.savingContent.set(true);
+    this.commitContent(() => void this.router.navigate(['/challenges']));
+  }
+
+  /**
    * Commits the template content of the working copy. A file that was present
    * when the template was loaded and is gone now is retired from the template.
    * The backend rejects a save that would leave the content incomplete with a
-   * 400, which is surfaced as a clear message.
+   * 400, which is surfaced as a clear message. Anything else the caller needs
+   * once the content is saved is run through {@code onSaved}.
+   * @param onSaved callback run after a successful commit
    */
-  saveContent(): void {
+  private commitContent(onSaved?: () => void): void {
     const files = this.draft();
     const currentPaths = new Set(files.map(file => file.path));
     const deletedPaths = [...this.originalPaths()].filter(path => !currentPaths.has(path));
-    this.savingContent.set(true);
     this.contentError.set(undefined);
     this.contentSaved.set(false);
     this.service.syncTemplate(files, deletedPaths).subscribe({
@@ -1270,6 +1458,7 @@ export class ChallengeContentPageComponent {
         }
         this.filesResource.reload();
         this.contentStatus.reload();
+        onSaved?.();
       },
       error: (error: unknown) => {
         this.savingContent.set(false);

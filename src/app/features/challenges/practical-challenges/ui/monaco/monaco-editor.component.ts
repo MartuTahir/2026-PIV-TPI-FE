@@ -125,6 +125,10 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
         minimap: { enabled: false },
         automaticLayout: true,
         mouseWheelZoom: true,
+        // The editor sits inside clipped, resizable panes: overflow widgets
+        // (autocompletion, hover) render fixed to the viewport instead of being
+        // cut by the pane bounds.
+        fixedOverflowWidgets: true,
       });
       this.disposables.push(
         this.editor.onDidChangeModelContent(() => {
