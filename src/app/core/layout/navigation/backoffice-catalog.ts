@@ -192,11 +192,6 @@ export const SUB_SCREENS: readonly {
     sectionId: 'users',
     labelKey: 'admin.backoffice.screens.userRole',
   },
-  {
-    segments: ['admin', 'users', ':id', 'delete'],
-    sectionId: 'users',
-    labelKey: 'admin.backoffice.screens.userDelete',
-  },
 ];
 
 /**

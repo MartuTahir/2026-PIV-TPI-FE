@@ -233,3 +233,11 @@
     </aside>
   }
 </ng-template>
+
+@if (deleteTarget(); as target) {
+  <app-user-delete-dialog
+    [user]="target"
+    (deleted)="onUserDeleted()"
+    (closed)="deleteTarget.set(null)"
+  />
+}

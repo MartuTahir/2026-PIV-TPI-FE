@@ -42,7 +42,6 @@ const REAL_ROUTE_PATHS = [
   'users',
   'users/new',
   'users/:id/role',
-  'users/:id/delete',
   'whitelist',
   'alerts',
   'llm/providers',
@@ -64,6 +63,7 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
   ['calibration', 'llm/golden-set/runs'],
+  ['users/:id/delete', 'users'],
 ];
 
 function findRoute(path: string): Route {

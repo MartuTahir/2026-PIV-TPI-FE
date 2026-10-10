@@ -1,45 +1,52 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
-import { GenericCard, GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
 
-type Step = 'confirm' | 'code' | 'done';
+type Step = 'confirm' | 'code';
 
+/** Account the dialog deletes. */
+export interface UserDeleteTarget {
+  readonly id: string;
+  readonly email: string;
+  readonly name: string;
+}
+
+/**
+ * Small modal that deletes a user in two steps: the admin re-enters their password and the target's
+ * email, then the emailed verification code. Emits `deleted` once the account is gone.
+ */
 @Component({
-  selector: 'app-user-delete-page',
+  selector: 'app-user-delete-dialog',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    OtpInput,
-    GenericCard,
-    GenericButton,
-    GenericInput,
-    GenericTitle,
-  ],
+  imports: [ReactiveFormsModule, OtpInput, GenericButton, GenericInput, GenericModal],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './user-delete-page.component.html',
-  styleUrl: './user-delete-page.component.css',
+  templateUrl: './user-delete-dialog.component.html',
+  styleUrl: './user-delete-dialog.component.css',
 })
-export class UserDeletePageComponent {
+export class UserDeleteDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly adminService = inject(AdminUsersService);
   private readonly authService = inject(AuthService);
   private readonly toast = inject(ToastService);
-  private readonly router = inject(Router);
 
-  readonly id = input.required<string>();
-
-  private readonly navigationState = history.state as { email?: string; name?: string } | null;
-  protected readonly targetEmail = this.navigationState?.email ?? '';
-  protected readonly targetName = this.navigationState?.name ?? 'este usuario';
+  readonly user = input.required<UserDeleteTarget>();
+  readonly deleted = output();
+  readonly closed = output();
 
   protected readonly me = toSignal(this.authService.me().pipe(catchError(() => of(null))), {
     initialValue: null,
@@ -50,24 +57,25 @@ export class UserDeletePageComponent {
     password: ['', Validators.required],
     usernameConfirmation: ['', Validators.required],
   });
+  private readonly typedEmail = toSignal(
+    this.confirmForm.controls.usernameConfirmation.valueChanges,
+    {
+      initialValue: '',
+    },
+  );
+  protected readonly confirmationMatches = computed(
+    () => this.typedEmail().trim().toLowerCase() === this.user().email.toLowerCase(),
+  );
   protected readonly code = signal('');
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
-
-  get confirmationMatches(): boolean {
-    if (!this.targetEmail) return this.confirmForm.controls.usernameConfirmation.value.length > 0;
-    return (
-      this.confirmForm.controls.usernameConfirmation.value.trim().toLowerCase() ===
-      this.targetEmail.toLowerCase()
-    );
-  }
 
   // Step 1 re-authenticates the admin and, as a side effect of the normal
   // login endpoint, emails a fresh 6-digit code — the same mechanism as a
   // regular login 2FA challenge, just used here to prove "it's really you"
   // right before an irreversible action.
   requestCode(): void {
-    if (this.confirmForm.invalid || !this.confirmationMatches || this.loading()) {
+    if (this.confirmForm.invalid || !this.confirmationMatches() || this.loading()) {
       this.confirmForm.markAllAsTouched();
       return;
     }
@@ -103,7 +111,7 @@ export class UserDeletePageComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     this.adminService
-      .deleteUser(this.id(), {
+      .deleteUser(this.user().id, {
         password: this.confirmForm.controls.password.value,
         twoFactorCode: this.code(),
         usernameConfirmation: this.confirmForm.controls.usernameConfirmation.value,
@@ -111,8 +119,8 @@ export class UserDeletePageComponent {
       .subscribe({
         next: () => {
           this.loading.set(false);
-          this.step.set('done');
           this.toast.success('Usuario eliminado');
+          this.deleted.emit();
         },
         error: (error: unknown) => {
           this.loading.set(false);
@@ -127,9 +135,5 @@ export class UserDeletePageComponent {
           }
         },
       });
-  }
-
-  goToList(): void {
-    void this.router.navigateByUrl('/admin/users');
   }
 }

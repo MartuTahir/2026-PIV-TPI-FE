@@ -166,6 +166,21 @@ describe('UsersListPageComponent', () => {
     expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
   });
 
+  it('opens the delete confirmation as a modal over the list', async () => {
+    await load(buildUsers(5));
+    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    fixture.detectChanges();
+    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Eliminar')
+      ?.click();
+    fixture.detectChanges();
+
+    const dialog = host().querySelector('app-user-delete-dialog [role="dialog"]');
+    expect(dialog?.textContent).toContain('Eliminar usuario');
+    expect(dialog?.textContent).toContain('user4@example.com');
+    expect(rows().length).toBe(5);
+  });
+
   it('opens the new-admin form in the side panel and swaps it for a role panel', async () => {
     await load(buildUsers(5));
     Array.from(host().querySelectorAll<HTMLButtonElement>('.toolbar-new button'))[0]?.click();

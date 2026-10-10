@@ -856,8 +856,7 @@
         "goldenSetCases": "Casos del golden set",
         "course": "Curso {{ name }}",
         "userCreate": "Nuevo administrador",
-        "userRole": "Cambiar rol",
-        "userDelete": "Eliminar usuario"
+        "userRole": "Cambiar rol"
       },
       "parameters": {
         "export": "Exportar"

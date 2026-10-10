@@ -205,13 +205,6 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
-        path: 'users/:id/delete',
-        loadComponent: () =>
-          import('./pages/user-delete-page/user-delete-page.component').then(
-            m => m.UserDeletePageComponent,
-          ),
-      },
-      {
         path: 'whitelist',
         loadComponent: () =>
           import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
@@ -221,6 +214,8 @@ export const ADMIN_ROUTES: Routes = [
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
       { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      // Deleting a user happens in a modal on the list now
+      { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
       { path: '**', redirectTo: '', pathMatch: 'full' },
     ],

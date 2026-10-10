@@ -27,6 +27,10 @@ import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
+import {
+  UserDeleteDialogComponent,
+  UserDeleteTarget,
+} from '../user-delete-dialog/user-delete-dialog.component';
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
@@ -92,6 +96,7 @@ type ParamsPatch = Partial<
     GenericButton,
     GenericCallout,
     RowActionsMenuComponent,
+    UserDeleteDialogComponent,
     UserRolePageComponent,
     UserCreatePageComponent,
     GenericEmptyState,
@@ -111,7 +116,7 @@ export class UsersListPageComponent {
   protected readonly perms = inject(PermissionsService);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so it survives
-  // navigating to the role/delete screens and back.
+  // navigating to a profile and back.
   readonly q = input<string>();
   readonly role = input<string>();
   readonly status = input<string>();
@@ -125,6 +130,8 @@ export class UsersListPageComponent {
   protected readonly roleUser = signal<AdminUser | null>(null);
   /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
   protected readonly creating = signal(false);
+  /** Account being deleted in the confirmation modal; `null` hides it. */
+  protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -276,8 +283,10 @@ export class UsersListPageComponent {
       this.creating.set(false);
       this.roleUser.set(user);
     } else if (item.id === 'delete') {
-      void this.router.navigate(['/admin/users', user.id, 'delete'], {
-        state: { email: user.email, name: `${user.firstNames} ${user.lastNames}` },
+      this.deleteTarget.set({
+        id: user.id,
+        email: user.email,
+        name: `${user.firstNames} ${user.lastNames}`,
       });
     }
   }
@@ -289,6 +298,11 @@ export class UsersListPageComponent {
 
   protected onUserCreated(): void {
     this.creating.set(false);
+    this.users.reload();
+  }
+
+  protected onUserDeleted(): void {
+    this.deleteTarget.set(null);
     this.users.reload();
   }
 

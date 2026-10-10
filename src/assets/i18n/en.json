@@ -856,8 +856,7 @@
         "goldenSetCases": "Golden set cases",
         "course": "Course {{ name }}",
         "userCreate": "New administrator",
-        "userRole": "Change role",
-        "userDelete": "Delete user"
+        "userRole": "Change role"
       },
       "parameters": {
         "export": "Export"
