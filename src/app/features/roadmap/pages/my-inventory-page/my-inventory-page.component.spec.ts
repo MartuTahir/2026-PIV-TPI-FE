@@ -1,10 +1,11 @@
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { MyInventoryPageComponent } from './my-inventory-page.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { InventoryApiError } from '../../data-access/inventory/inventory-error';
@@ -12,6 +13,12 @@ import type { InventoryView } from '../../data-access/inventory/inventory.models
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import { inventorySeed } from '../../data-access/mocks/inventory.seed';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../../data-access/mocks/seed';
+
+/** Course id carried by the route under test: deliberately not the mock seed. */
+const ROUTED_COURSE_ID = '20000000-0000-4000-8000-000000000002';
+
+/** A second routed id, proving the page follows the route instead of a constant. */
+const OTHER_COURSE_ID = '40000000-0000-4000-8000-000000000004';
 
 function view(over: Partial<InventoryView> = {}): InventoryView {
   return { ...inventorySeed(COURSE_SEED_ID, DEMO_STUDENT_ID), ...over };
@@ -32,12 +39,30 @@ class StubPort extends InventoryDataPort {
 
 describe('MyInventoryPageComponent', () => {
   let port: StubPort;
+  let routeCourseId: string | null;
+  let sessionRole: string | undefined;
 
   beforeEach(async () => {
     port = new StubPort();
+    routeCourseId = ROUTED_COURSE_ID;
+    sessionRole = 'student';
     await TestBed.configureTestingModule({
       imports: [MyInventoryPageComponent],
-      providers: [provideRouter([]), { provide: InventoryDataPort, useValue: port }],
+      providers: [
+        provideRouter([]),
+        { provide: InventoryDataPort, useValue: port },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: {
+                get: (key: string): string | null => (key === 'course' ? routeCourseId : null),
+              },
+            },
+          },
+        },
+        { provide: AuthService, useValue: { roles: (): string | undefined => sessionRole } },
+      ],
     }).compileComponents();
   });
 
@@ -65,7 +90,31 @@ describe('MyInventoryPageComponent', () => {
   it('reads the inventory through the port on creation', () => {
     render();
     expect(port.reads).toBe(1);
-    expect(port.lastCourseId).toBe(COURSE_SEED_ID);
+    expect(port.lastCourseId).toBe(ROUTED_COURSE_ID);
+  });
+
+  it('follows the course id from the route instead of the mock seed', () => {
+    routeCourseId = OTHER_COURSE_ID;
+    render();
+    expect(port.reads).toBe(1);
+    expect(port.lastCourseId).toBe(OTHER_COURSE_ID);
+  });
+
+  it('shows the generic error without calling the port when the route carries no course', () => {
+    routeCourseId = null;
+    const fixture = render();
+    expect(port.reads).toBe(0);
+    expect(text(fixture)).toContain('No se pudo cargar el inventario');
+    expect(sel(fixture, 'app-inventory-hud')).toBeNull();
+  });
+
+  it('shows the generic error without calling the port outside a student session', () => {
+    sessionRole = 'teacher';
+    const fixture = render();
+    expect(port.reads).toBe(0);
+    expect(text(fixture)).toContain('No se pudo cargar el inventario');
+    expect(text(fixture)).not.toContain('No estás inscripto');
+    expect(sel(fixture, 'app-inventory-hud')).toBeNull();
   });
 
   it('renders the HUD once the view arrives', () => {

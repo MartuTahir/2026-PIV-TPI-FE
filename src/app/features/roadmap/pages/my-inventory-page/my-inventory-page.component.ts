@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import {
   InventoryApiError,
   type InventoryErrorKind,
 } from '../../data-access/inventory/inventory-error';
 import type { InventoryView } from '../../data-access/inventory/inventory.models';
-import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { INVENTORY_ERROR_COPY } from '../../ui/inventory-hud/inventory-error-copy';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 
@@ -17,6 +17,11 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
  * Student inventory screen (T-40.3, HU-40). Container: owns the port call and
  * the three top-level states (loading / error / loaded) and delegates the rendered
  * view to `app-inventory-hud`, which owns the empty state because it owns the list.
+ *
+ * The course travels in the `?course=` query param (same convention as the
+ * accounting inventory page); the route itself carries no course segment.
+ * Without it, or outside a student session, the page shows the generic error
+ * instead of calling the port.
  *
  * Read-only: Roadmap never equips or unequips, so the screen only calls
  * {@link InventoryDataPort.getInventory} and exposes a manual refresh.
@@ -66,6 +71,14 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
 })
 export class MyInventoryPageComponent {
   private readonly data = inject(InventoryDataPort);
+  private readonly route = inject(ActivatedRoute);
+  private readonly auth = inject(AuthService);
+
+  /**
+   * Same rule as the world HUD: only a real student session reads the endpoint.
+   * Any other role gets a 403 from the backend, where "not enrolled" would be a lie.
+   */
+  protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
 
   private readonly _view = signal<InventoryView | undefined>(undefined);
   private readonly _errorKind = signal<InventoryErrorKind | undefined>(undefined);
@@ -83,7 +96,13 @@ export class MyInventoryPageComponent {
 
   protected load(): void {
     this._errorKind.set(undefined);
-    this.data.getInventory(COURSE_SEED_ID).subscribe({
+    const courseId = this.route.snapshot.queryParamMap.get('course');
+    if (!this.isStudentSession() || !courseId) {
+      this._view.set(undefined);
+      this._errorKind.set('unknown');
+      return;
+    }
+    this.data.getInventory(courseId).subscribe({
       next: view => this._view.set(view),
       error: (error: unknown) => {
         this._view.set(undefined);
