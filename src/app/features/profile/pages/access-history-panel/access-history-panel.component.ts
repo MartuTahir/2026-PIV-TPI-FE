@@ -29,6 +29,7 @@ import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
+import { formatDevice } from '../../data-access/user-agent.parser';
 
 const PAGE_SIZE = 10;
 
@@ -116,6 +117,34 @@ const PAGE_SIZE = 10;
     .rows[aria-busy='true'] {
       opacity: 0.7;
     }
+
+    /*
+     * Summary on the left, page buttons in the middle of the row (the empty third column keeps
+     * them centred whatever the summary's width), a rem below the table.
+     * TODO: drop this once GenericPagination supports this alignment natively.
+     */
+    :host ::ng-deep generic-pagination .tpi-pager {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px 24px;
+      margin-top: 1rem;
+    }
+
+    :host ::ng-deep generic-pagination .tpi-pager-controls {
+      grid-column: 2;
+      justify-content: center;
+    }
+
+    @media (width <= 640px) {
+      :host ::ng-deep generic-pagination .tpi-pager {
+        grid-template-columns: 1fr;
+      }
+
+      :host ::ng-deep generic-pagination .tpi-pager-controls {
+        grid-column: 1;
+      }
+    }
   `,
 })
 export class AccessHistoryPanelComponent {
@@ -195,16 +224,17 @@ export class AccessHistoryPanelComponent {
     return [
       { key: 'when', header: this.i18n.t('profile.accessHistory.columns.when') },
       { key: 'place', header: this.i18n.t('profile.accessHistory.columns.place') },
-      { key: 'ip', header: this.i18n.t('profile.accessHistory.columns.ip') },
+      { key: 'device', header: this.i18n.t('profile.accessHistory.columns.device') },
     ];
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() => {
     const locale = HTML_LANG[this.i18n.lang()];
+    const unknownDevice = this.i18n.t('profile.accessHistory.unknownDevice');
     return this.entries().map(entry => ({
       when: this.whenOf(entry.loggedInAt, locale),
       place: this.placeOf(entry),
-      ip: entry.ipAddress,
+      device: formatDevice(entry.userAgent, unknownDevice),
     }));
   });
 

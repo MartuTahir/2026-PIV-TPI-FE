@@ -1057,6 +1057,7 @@
       "errorTitle": "No pudimos traer tus cursos",
       "errorDescription": "Probá de nuevo en unos segundos.",
       "enter": "Entrar",
+      "enterCourse": "Entrar a {{ course }}",
       "columns": {
         "course": "Curso",
         "period": "Cursada"
@@ -1140,8 +1141,7 @@
       "reset": "Restablecer",
       "save": "Guardar",
       "saved": "Color guardado: {{ hex }}",
-      "resetDone": "Color restablecido al del tema",
-      "accentSober": "El estilo Fabio usa su propia paleta, así que el color de acento solo se puede personalizar en el estilo Arcade."
+      "resetDone": "Color restablecido al del tema"
     },
     "security": {
       "title": "Seguridad de la cuenta",
@@ -1171,8 +1171,6 @@
       "close": "Cerrar",
       "location": "Ubicación",
       "locationUnavailable": "Ubicación no disponible",
-      "ip": "IP",
-      "unavailable": "No disponible",
       "startedAt": "Inicio",
       "lastUsedAt": "Último uso",
       "noData": "Sin datos",
@@ -1266,6 +1264,7 @@
       "empty": "Todavía no hay accesos registrados.",
       "unknownPlace": "Ubicación desconocida",
       "unknownDate": "Fecha desconocida",
+      "unknownDevice": "Desconocido",
       "noun": "accesos",
       "showing": "Mostrando",
       "of": "de",
@@ -1276,7 +1275,7 @@
       "columns": {
         "when": "Fecha y hora",
         "place": "Ubicación",
-        "ip": "Dirección IP"
+        "device": "Dispositivo"
       }
     },
     "details": {
