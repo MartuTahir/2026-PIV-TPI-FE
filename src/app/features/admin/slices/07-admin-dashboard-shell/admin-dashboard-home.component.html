@@ -2,26 +2,38 @@
   <section class="overview">
     <header class="head">
       <div>
-        <h2>{{ 'admin.backoffice.home.title' | t }}</h2>
+        <h2>{{ greeting() }}</h2>
         <p class="lede" role="status">{{ lede() }}</p>
       </div>
       <div class="controls">
-        <generic-select
+        <!-- A select you can type in: the list of courses grows with the platform. -->
+        <app-searchable-select
           class="course"
           [label]="'admin.backoffice.home.course.label' | t"
+          [placeholder]="
+            (courseOptions().length === 0
+              ? 'admin.backoffice.home.course.none'
+              : 'admin.backoffice.home.course.search'
+            ) | t
+          "
+          [noResultsLabel]="'admin.backoffice.home.course.noResults' | t"
           [options]="courseOptions()"
           [value]="selectedCourse() ?? ''"
           [disabled]="courseOptions().length === 0"
+          [disabledHint]="'admin.backoffice.home.course.noneHint' | t"
           (valueChange)="selectCourse($event)"
         />
-        @if (updatedAt(); as at) {
-          <span class="updated">
-            {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
-          </span>
-        }
-        <generic-button variant="quiet" size="sm" [disabled]="loading()" (click)="reload()">
-          {{ 'admin.backoffice.home.refresh' | t }}
-        </generic-button>
+        <!-- Same height as the select box beside it, so the whole row sits on one line. -->
+        <div class="refresh">
+          @if (updatedAt(); as at) {
+            <span class="updated">
+              {{ 'admin.backoffice.home.updatedAt' | t: { time: (at | date: 'HH:mm') ?? '' } }}
+            </span>
+          }
+          <generic-button variant="ghost" size="sm" [disabled]="loading()" (click)="reload()">
+            {{ 'admin.backoffice.home.refresh' | t }}
+          </generic-button>
+        </div>
       </div>
     </header>
 
@@ -302,7 +314,7 @@
   </section>
 } @else {
   <section class="overview manager">
-    <h2>{{ 'admin.backoffice.home.title' | t }}</h2>
+    <h2>{{ greeting() }}</h2>
     <p class="lede">{{ 'admin.backoffice.home.manager.lead' | t }}</p>
     @if (canManageUsers || canManageWhitelist) {
       <nav [attr.aria-label]="'admin.backoffice.home.manager.navLabel' | t">

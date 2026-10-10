@@ -8,6 +8,20 @@
   gap: 0.75rem;
 }
 
+/* On a desktop screen the overview fills the viewport: the panel grid takes the height left
+   under the stat band, so a page with little data has no empty strip below the panels.
+   ponytail: 9.5rem is the shell around this page (topbar + content padding); the layout chain
+   has no definite height to inherit. Revisit if the topbar or the content padding change. */
+@media (width >= 1100px) and (height >= 700px) {
+  .overview:not(.manager) {
+    min-height: calc(100dvh - 9.5rem);
+  }
+
+  .overview:not(.manager) > .grid {
+    flex: 1 1 auto;
+  }
+}
+
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -41,13 +55,20 @@ h3 {
 }
 
 .course {
-  min-width: 12rem;
+  width: 16rem;
+}
+
+.refresh {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.375rem;
 }
 
 .updated {
-  align-self: center;
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .band {
@@ -67,11 +88,12 @@ h3 {
   filter: brightness(1.08);
 }
 
+/* Panels side by side share one height: the left card is as tall as the right column, and
+   the bottom pair grows to fill it, so every panel edge lines up whatever each one holds. */
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 1rem;
-  align-items: start;
 }
 
 .stack {
@@ -83,8 +105,30 @@ h3 {
 
 .pair {
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+}
+
+/* Only the cards that must fill their slot: the left panel and the bottom pair. The risk card
+   at the top of the right column keeps its own height (100% there would swallow the column). */
+.grid > generic-card,
+.pair > generic-card {
+  display: block;
+  height: 100%;
+}
+
+.grid ::ng-deep .tpi-card {
+  height: 100%;
+}
+
+/* Inside a panel an empty or no-data state is a quiet note, not the kit's tall dashed box:
+   a panel without data must not look bigger than one with data. */
+.grid ::ng-deep .tpi-empty {
+  padding: 0.75rem 0 0;
+  border: 0;
+  text-align: left;
+  font-size: 0.875rem;
 }
 
 .panel-head {

@@ -17,12 +17,12 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericProgress,
-  GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
   GenericStat,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
@@ -34,6 +34,7 @@ import { countAtLevel } from '../16-teacher-panel/data-access/teacher-panel.mode
 import { TeacherPanelService } from '../16-teacher-panel/data-access/teacher-panel.service';
 import { buildAttentionItems } from './data-access/attention';
 import { BackofficeStatusService } from './data-access/backoffice-status.service';
+import { SearchableSelectComponent } from '../../ui/searchable-select/searchable-select.component';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 
 /** How a block of the overview is doing: its own request decides, so one failure hides nothing else. */
@@ -100,7 +101,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericEmptyState,
     GenericIcon,
     GenericProgress,
-    GenericSelect,
+    SearchableSelectComponent,
     GenericSkeleton,
     GenericStat,
     AttentionQueueComponent,
@@ -113,6 +114,7 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
 export class AdminDashboardHomeComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
   private readonly status = inject(BackofficeStatusService);
 
   /** Whether the health blocks apply: their endpoints answer 403 to anyone but an ADMIN. */
@@ -262,6 +264,17 @@ export class AdminDashboardHomeComponent {
       },
       (key, params) => this.i18n.t(key, params),
     );
+  });
+
+  /** Welcome with the user's name, as on the generic home; the section title when it is unknown. */
+  readonly greeting = computed(() => {
+    this.i18n.lang();
+    const user = this.auth.currentUser();
+    return user
+      ? this.i18n.t('admin.backoffice.home.greeting', {
+          name: `${user.firstName} ${user.lastName}`,
+        })
+      : this.i18n.t('admin.backoffice.home.title');
   });
 
   readonly lede = computed(() => {

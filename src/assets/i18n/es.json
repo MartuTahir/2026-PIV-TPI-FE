@@ -1332,6 +1332,7 @@
       },
       "home": {
         "title": "Resumen",
+        "greeting": "¡Bienvenido, {{ name }}!",
         "lede": {
           "none": "Todo en orden",
           "one": "1 cosa necesita tu atención",
@@ -1341,6 +1342,10 @@
         "refresh": "Actualizar datos",
         "course": {
           "label": "Curso",
+          "none": "Sin cursos",
+          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
+          "search": "Buscar curso…",
+          "noResults": "Ningún curso coincide",
           "option": "Curso {{ name }}"
         },
         "stats": {
