@@ -6,8 +6,12 @@ describe('humanizeEntryKey', () => {
   });
 
   it('should split snake_case and kebab-case names', () => {
-    expect(humanizeEntryKey('level_1')).toBe('Level 1');
+    expect(humanizeEntryKey('max_lives')).toBe('Max lives');
     expect(humanizeEntryKey('max-lives')).toBe('Max lives');
+  });
+
+  it('should read level_N as a Spanish level label', () => {
+    expect(humanizeEntryKey('level_6')).toBe('Nivel 6');
   });
 
   it('should capitalize a single lowercase word', () => {

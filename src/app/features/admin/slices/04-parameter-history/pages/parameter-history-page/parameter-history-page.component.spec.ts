@@ -88,10 +88,8 @@ describe('ParameterHistoryPageComponent', () => {
   it('should show the previous and the new value with the unit of the parameter', async () => {
     await createFixture({ value: [entry] });
 
-    const values = Array.from(element().querySelectorAll('.value-box app-parameter-value'), node =>
-      node.textContent?.trim(),
-    );
-    expect(values).toEqual(['10 intentos', '12 intentos']);
+    expect(element().querySelector('.change .before')?.textContent?.trim()).toBe('10 intentos');
+    expect(element().querySelector('.change .after')?.textContent?.trim()).toBe('12 intentos');
   });
 
   it('should show object values as labelled values instead of JSON', async () => {
@@ -107,16 +105,19 @@ describe('ParameterHistoryPageComponent', () => {
     fixture.componentRef.setInput('key', 'PAR-01');
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.value-box dl').length).toBe(2);
-    expect(element().querySelector('.value-box')?.textContent).not.toContain('{');
+    const labels = Array.from(element().querySelectorAll('.change-label'), node =>
+      node.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Fácil', 'Medio', 'Difícil']);
+    expect(element().querySelector('.changes')?.textContent).not.toContain('{');
     expect(element().querySelector('pre')).toBeNull();
   });
 
   it('should show only the initial value for the first version', async () => {
     await createFixture({ value: [{ ...entry, version: 1, previousValue: null }] });
 
-    expect(element().querySelector('.diff-col.previous')).toBeNull();
-    expect(element().querySelectorAll('.value-box app-parameter-value').length).toBe(1);
+    expect(element().querySelector('.before')).toBeNull();
+    expect(element().querySelectorAll('.after').length).toBe(1);
   });
 
   it('should show the backend message and reload on retry', async () => {
@@ -149,6 +150,33 @@ describe('ParameterHistoryPageComponent', () => {
     expect(items[1].textContent).toContain('v1');
     expect(items[1].textContent).toContain('Valor inicial');
     expect(items[1].textContent).not.toContain('Vigente');
+  });
+
+  it('should show only the options that changed and name the ones that did not', async () => {
+    await createFixture({
+      value: [
+        {
+          ...entry,
+          value: { easy: 100, hard: 500, medium: 250 },
+          previousValue: { easy: 80, hard: 500, medium: 250 },
+        },
+      ],
+    });
+    fixture.componentRef.setInput('key', 'PAR-01');
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('.change').length).toBe(1);
+    expect(element().querySelector('.unchanged')?.textContent).toContain('Medio, Difícil');
+  });
+
+  it('should shorten a user id and keep the full one in the tooltip', async () => {
+    const id = '3c1878a6-2374-4e8c-8d78-b458dad86fa2';
+    await createFixture({ value: [{ ...entry, changedBy: id }] });
+
+    const actor = element().querySelector('.version-actor strong');
+
+    expect(actor?.textContent?.trim()).toBe('3c1878a6…');
+    expect(actor?.getAttribute('title')).toBe(id);
   });
 
   it('should count the versions in the subtitle', async () => {

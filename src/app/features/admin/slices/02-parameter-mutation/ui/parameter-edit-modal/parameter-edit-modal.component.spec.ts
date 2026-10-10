@@ -215,6 +215,27 @@ describe('ParameterEditModalComponent', () => {
     expect(confirmed).toEqual([]);
   });
 
+  it('keeps Guardar cambio disabled until the reason has the minimum length', () => {
+    expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+
+    typeInto(reasonField(), 'x'.repeat(9));
+    expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+
+    typeInto(reasonField(), 'x'.repeat(10));
+    expect(buttonWithText('Guardar cambio').disabled).toBe(false);
+  });
+
+  it('does not count surrounding spaces toward the minimum reason length', () => {
+    typeInto(reasonField(), `  ${'x'.repeat(9)}  `);
+
+    expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+  });
+
+  it('marks the reason as required', () => {
+    expect(host.querySelector('.tpi-req')?.textContent?.trim()).toBe('Motivo del cambio');
+    expect(reasonField().required).toBe(true);
+  });
+
   it('emits cancelled when the admin clicks the Cancelar button', () => {
     buttonWithText('Cancelar').click();
 
@@ -231,5 +252,139 @@ describe('ParameterEditModalComponent', () => {
     expect(fixture.componentInstance.draftValue()).toBe('mensual');
     expect(reasonField().value).toBe('');
     expect(renderedErrors()).toEqual([]);
+  });
+
+  describe('adding options with the + button', () => {
+    const difficulties: ParameterToEdit = {
+      key: 'PAR-01',
+      value: { easy: 100, medium: 250, hard: 500 },
+      version: 1,
+    };
+
+    function addButton(): HTMLButtonElement | null {
+      return host.querySelector<HTMLButtonElement>('.add-option-btn');
+    }
+
+    function addOption(): void {
+      addButton()?.click();
+      fixture.detectChanges();
+    }
+
+    function newOptionName(): HTMLInputElement {
+      return host.querySelector<HTMLInputElement>('input[aria-label="Nombre de la opción nueva"]')!;
+    }
+
+    function newOptionValue(): HTMLInputElement {
+      return host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[0];
+    }
+
+    it('offers the + button on PAR-01, PAR-02 and PAR-09 only', () => {
+      for (const key of ['PAR-01', 'PAR-02', 'PAR-09']) {
+        openParameter({ key, value: { a: 1 }, version: 1 });
+        expect(addButton()).not.toBeNull();
+      }
+
+      openParameter({ key: 'PAR-03', value: { mandatory: 100, optional: 50 }, version: 1 });
+      expect(addButton()).toBeNull();
+
+      openParameter({ key: 'PAR-04', value: 15, version: 1 });
+      expect(addButton()).toBeNull();
+    });
+
+    it('adds a row with a name and a value, and saves it next to the existing options', () => {
+      openParameter(difficulties);
+      addOption();
+      typeInto(newOptionName(), 'Muy fácil');
+      typeInto(newOptionValue(), '50');
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: { easy: 100, medium: 250, hard: 500, muy_fácil: 50 },
+          reason: validReason,
+        },
+      ]);
+    });
+
+    it('removes an added option before saving', () => {
+      openParameter(difficulties);
+      addOption();
+      host.querySelector<HTMLButtonElement>('.remove-option-btn')?.click();
+      fixture.detectChanges();
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(host.querySelector('.extra-row')).toBeNull();
+      expect(confirmed).toEqual([{ value: difficulties.value, reason: validReason }]);
+    });
+
+    it('does not let the original options be removed', () => {
+      openParameter(difficulties);
+
+      expect(host.querySelectorAll('.remove-option-btn').length).toBe(0);
+    });
+
+    it('names the next level itself on the level curve', () => {
+      openParameter({
+        key: 'PAR-09',
+        value: { level_1: 0, level_2: 1000, level_5: 5000 },
+        version: 1,
+      });
+      addOption();
+      addOption();
+
+      expect(host.querySelectorAll('.extra-name-fixed')[0].textContent?.trim()).toBe('Nivel 6');
+      expect(host.querySelectorAll('.extra-name-fixed')[1].textContent?.trim()).toBe('Nivel 7');
+      expect(newOptionName()).toBeNull();
+
+      typeInto(
+        host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[0],
+        '9000',
+      );
+      typeInto(
+        host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[1],
+        '12000',
+      );
+      typeInto(reasonField(), validReason);
+      submitForm();
+
+      expect(confirmed[0].value).toEqual({
+        level_1: 0,
+        level_2: 1000,
+        level_5: 5000,
+        level_6: 9000,
+        level_7: 12000,
+      });
+    });
+
+    it('asks for a name, a value and a name that is not taken', () => {
+      openParameter(difficulties);
+      addOption();
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+      expect(renderedErrors()).toContain('Poné un nombre a cada opción nueva.');
+
+      typeInto(newOptionName(), 'Fácil');
+      submitForm();
+      expect(renderedErrors()).toContain('Ya existe una opción llamada "Fácil".');
+
+      typeInto(newOptionName(), 'Muy fácil');
+      submitForm();
+      expect(renderedErrors()).toContain('Completá el valor de cada opción nueva.');
+      expect(confirmed).toEqual([]);
+    });
+
+    it('starts over when the modal receives another parameter', () => {
+      openParameter(difficulties);
+      addOption();
+
+      openParameter({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 }, version: 1 });
+
+      expect(host.querySelector('.extra-row')).toBeNull();
+    });
   });
 });

@@ -1,20 +1,18 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/parameter-history-list.component';
 
 /**
  * Change history of a single parameter (Slice 04, HU01). The `key` route
@@ -25,15 +23,13 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    DatePipe,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericSpinner,
     GenericTitle,
-    ParameterValueComponent,
+    ParameterHistoryListComponent,
   ],
   templateUrl: './parameter-history-page.component.html',
   styleUrl: './parameter-history-page.component.css',

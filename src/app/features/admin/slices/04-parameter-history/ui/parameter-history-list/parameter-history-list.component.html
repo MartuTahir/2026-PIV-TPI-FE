@@ -1,0 +1,48 @@
+<ol class="version-list">
+  @for (item of items(); track item.entry.version; let first = $first) {
+    <li class="version">
+      <div class="version-head">
+        <generic-badge [tone]="first ? 'primary' : 'neutral'" size="sm">
+          v{{ item.entry.version }}
+        </generic-badge>
+        @if (first) {
+          <span class="in-force">Vigente</span>
+        }
+        <time class="when" [attr.datetime]="item.entry.changedAt">
+          {{ item.entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}
+        </time>
+      </div>
+
+      <p class="version-reason">{{ item.entry.reason }}</p>
+      <p class="version-actor">
+        Cargó
+        <strong [title]="item.entry.changedBy || 'SYSTEM'">
+          {{ actorOf(item.entry.changedBy) }}
+        </strong>
+      </p>
+
+      <div class="changes">
+        @if (item.diff; as diff) {
+          @if (item.initial) {
+            <span class="changes-title">Valor inicial</span>
+          }
+          @for (change of diff.changes; track change.label) {
+            <div class="change" [class.is-initial]="item.initial">
+              <span class="change-label">{{ change.label }}</span>
+              @if (!item.initial) {
+                <span class="before">{{ change.before ?? '—' }}</span>
+                <span class="arrow" aria-hidden="true">→</span>
+              }
+              <span class="after">{{ change.after ?? '—' }}</span>
+            </div>
+          }
+          @if (diff.unchanged.length > 0) {
+            <span class="unchanged">Sin cambios: {{ diff.unchanged.join(', ') }}</span>
+          }
+        } @else {
+          <app-parameter-value [value]="item.entry.value" [parameterKey]="parameterKey()" />
+        }
+      </div>
+    </li>
+  }
+</ol>
