@@ -6,11 +6,8 @@ import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
-import { CohortRosterPageComponent } from './pages/cohort-roster-page/cohort-roster-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
-import { CsvImportPageComponent } from './pages/csv-import-page/csv-import-page.component';
-import { PendingRequestsPageComponent } from './pages/pending-requests-page/pending-requests-page.component';
 
 function routeAt(path: string): Route {
   const route = COURSES_ROUTES.find(candidate => candidate.path === path);
@@ -77,34 +74,18 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
-  it('lazy loads the roster page for the roster section', async () => {
+  it('redirects roster, import, and pending-requests to participants', () => {
     const children = routeAt(':cohortId').children ?? [];
     const roster = children.find(child => child.path === 'roster');
-    if (!roster?.loadComponent) {
-      throw new Error('roster is not lazy loaded');
-    }
-
-    expect((await roster.loadComponent()) as Type<unknown>).toBe(CohortRosterPageComponent);
-  });
-
-  it('lazy loads the csv import page for the import section', async () => {
-    const children = routeAt(':cohortId').children ?? [];
     const importRoute = children.find(child => child.path === 'import');
-    if (!importRoute?.loadComponent) {
-      throw new Error('import is not lazy loaded');
-    }
-
-    expect((await importRoute.loadComponent()) as Type<unknown>).toBe(CsvImportPageComponent);
-  });
-
-  it('lazy loads the pending requests page for the pending-requests section', async () => {
-    const children = routeAt(':cohortId').children ?? [];
     const pending = children.find(child => child.path === 'pending-requests');
-    if (!pending?.loadComponent) {
-      throw new Error('pending-requests is not lazy loaded');
-    }
 
-    expect((await pending.loadComponent()) as Type<unknown>).toBe(PendingRequestsPageComponent);
+    expect(roster?.redirectTo).toBe('participants');
+    expect(roster?.pathMatch).toBe('full');
+    expect(importRoute?.redirectTo).toBe('participants');
+    expect(importRoute?.pathMatch).toBe('full');
+    expect(pending?.redirectTo).toBe('participants');
+    expect(pending?.pathMatch).toBe('full');
   });
 
   it('lazy loads the settings page for the settings section', async () => {

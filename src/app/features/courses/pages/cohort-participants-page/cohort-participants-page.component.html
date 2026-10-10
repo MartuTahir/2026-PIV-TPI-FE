@@ -1,374 +1,547 @@
 <div class="participants-page">
   <header class="page-header">
     <div class="title-group">
-      <h1 class="page-title">Participantes de la Cohorte</h1>
+      <h1 class="page-title">
+        {{
+          activeViewTab() === 'participants'
+            ? 'Participantes de la Cohorte'
+            : 'Solicitudes de Inscripción'
+        }}
+      </h1>
       <p class="page-subtitle">
-        Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, y ordena
-        por última conexión.
+        {{
+          activeViewTab() === 'participants'
+            ? 'Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e importa o exporta padrones.'
+            : 'Gestiona las solicitudes de inscripción de alumnos fuera de padrón que requieren decisión docente.'
+        }}
       </p>
     </div>
   </header>
 
-  <section class="toolbar-section" aria-label="Búsqueda y filtros">
-    <div class="toolbar-primary-row">
-      <div class="search-box">
-        <label for="participant-search" class="sr-only">Buscar por nombre o email</label>
-        <input
-          id="participant-search"
-          type="search"
-          class="search-input"
-          placeholder="Buscar por nombre o correo..."
-          [value]="searchTerm()"
-          (input)="onSearchInput($event)"
-        />
-      </div>
+  <!-- Selector de Vistas Segmentadas -->
+  <div class="view-tabs" role="tablist" aria-label="Vistas de participantes y solicitudes">
+    <generic-button
+      [variant]="activeViewTab() === 'participants' ? 'cyan' : 'ghost'"
+      size="sm"
+      role="tab"
+      [attr.aria-selected]="activeViewTab() === 'participants'"
+      (click)="selectViewTab('participants')"
+    >
+      <generic-icon name="user" [size]="14" label="Participantes" />
+      Participantes ({{ totalElements() }})
+    </generic-button>
+    <generic-button
+      [variant]="activeViewTab() === 'requests' ? 'magenta' : 'ghost'"
+      size="sm"
+      role="tab"
+      [attr.aria-selected]="activeViewTab() === 'requests'"
+      (click)="selectViewTab('requests')"
+    >
+      <generic-icon name="clock" [size]="14" label="Solicitudes" />
+      Solicitudes
+      @if (pendingRequestsCount() > 0) {
+        <generic-badge tone="magenta" appearance="solid" size="sm">
+          {{ pendingRequestsCount() }}
+        </generic-badge>
+      }
+    </generic-button>
+  </div>
 
-      <div class="toolbar-actions">
-        <!-- Botón Ordenar por con menú desplegable -->
-        <div class="filter-dropdown-container">
-          <generic-button
-            [variant]="sortBy() !== 'DEFAULT' ? 'cyan' : 'ghost'"
-            size="sm"
-            (click)="toggleSortMenu()"
-            [attr.aria-expanded]="isSortMenuOpen()"
-            aria-label="Abrir opciones de ordenamiento"
-          >
-            <span class="filter-btn-content">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="15"
-                height="15"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m3 16 4 4 4-4" />
-                <path d="M7 20V4" />
-                <path d="m21 8-4-4-4 4" />
-                <path d="M17 4v16" />
-              </svg>
-              Ordenar por
-              <svg
-                class="chevron-icon"
-                [class.rotated]="isSortMenuOpen()"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="13"
-                height="13"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </span>
-          </generic-button>
-
-          @if (isSortMenuOpen()) {
-            <div
-              class="menu-backdrop"
-              (click)="closeSortMenu()"
-              tabindex="-1"
-              aria-hidden="true"
-            ></div>
-            <div class="filter-menu-popover" role="menu">
-              <div class="filter-submenu">
-                @for (opt of sortOptions; track opt.value) {
-                  <button
-                    type="button"
-                    class="submenu-item"
-                    [class.active]="sortBy() === opt.value"
-                    (click)="selectSort(opt.value)"
-                  >
-                    {{ opt.label }}
-                    @if (sortBy() === opt.value) {
-                      <span class="check-icon">✓</span>
-                    }
-                  </button>
-                }
-              </div>
-            </div>
-          }
+  @if (activeViewTab() === 'participants') {
+    <section class="toolbar-section" aria-label="Búsqueda y filtros">
+      <div class="toolbar-primary-row">
+        <div class="search-box">
+          <label for="participant-search" class="sr-only">Buscar por nombre o email</label>
+          <input
+            id="participant-search"
+            type="search"
+            class="search-input"
+            placeholder="Buscar por nombre o correo..."
+            [value]="searchTerm()"
+            (input)="onSearchInput($event)"
+          />
         </div>
 
-        <!-- Botón Filtrar con menú desplegable -->
-        <div class="filter-dropdown-container">
+        <div class="toolbar-actions">
+          @if (canWrite()) {
+            <generic-button
+              variant="cyan"
+              size="sm"
+              aria-label="Importar padrón mediante archivo CSV"
+              (click)="openImportModal()"
+            >
+              <span class="filter-btn-content">
+                <generic-icon name="upload" [size]="14" label="" />
+                Importar CSV
+              </span>
+            </generic-button>
+          }
+
           <generic-button
-            [variant]="hasActiveFilters() ? 'cyan' : 'ghost'"
+            variant="ghost"
             size="sm"
-            (click)="toggleFilterMenu()"
-            [attr.aria-expanded]="isFilterMenuOpen()"
-            aria-label="Abrir opciones de filtrado"
+            [disabled]="isExporting()"
+            aria-label="Exportar participantes a archivo CSV"
+            (click)="exportCsv()"
           >
             <span class="filter-btn-content">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="15"
-                height="15"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-              </svg>
-              Filtrar
-              @if (activeFiltersCount() > 0) {
-                <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
-              }
-              <svg
-                class="chevron-icon"
-                [class.rotated]="isFilterMenuOpen()"
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                width="13"
-                height="13"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <generic-icon name="folder" [size]="14" label="" />
+              {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
             </span>
           </generic-button>
 
-          @if (isFilterMenuOpen()) {
-            <div
-              class="menu-backdrop"
-              (click)="closeFilterMenu()"
-              tabindex="-1"
-              aria-hidden="true"
-            ></div>
-            <div class="filter-menu-popover" role="menu">
-              <!-- Sección: Rol -->
-              <div class="filter-menu-group">
-                <button
-                  type="button"
-                  class="filter-menu-header"
-                  (click)="toggleSection('role')"
-                  [attr.aria-expanded]="expandedSection() === 'role'"
+          <!-- Botón Ordenar por con menú desplegable -->
+          <div class="filter-dropdown-container">
+            <generic-button
+              [variant]="sortBy() !== 'DEFAULT' ? 'cyan' : 'ghost'"
+              size="sm"
+              (click)="toggleSortMenu()"
+              [attr.aria-expanded]="isSortMenuOpen()"
+              aria-label="Abrir opciones de ordenamiento"
+            >
+              <span class="filter-btn-content">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <span class="menu-header-label">
-                    Rol
-                    @if (roleFilter()) {
-                      <span class="selected-pill">{{ getRoleLabel(roleFilter()) }}</span>
-                    }
-                  </span>
-                  <svg
-                    class="chevron-sm"
-                    [class.rotated]="expandedSection() === 'role'"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
+                  <path d="m3 16 4 4 4-4" />
+                  <path d="M7 20V4" />
+                  <path d="m21 8-4-4-4 4" />
+                  <path d="M17 4v16" />
+                </svg>
+                Ordenar por
+                <svg
+                  class="chevron-icon"
+                  [class.rotated]="isSortMenuOpen()"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </generic-button>
 
-                @if (expandedSection() === 'role') {
-                  <div class="filter-submenu">
+            @if (isSortMenuOpen()) {
+              <div
+                class="menu-backdrop"
+                (click)="closeSortMenu()"
+                tabindex="-1"
+                aria-hidden="true"
+              ></div>
+              <div class="filter-menu-popover" role="menu">
+                <div class="filter-submenu">
+                  @for (opt of sortOptions; track opt.value) {
                     <button
                       type="button"
                       class="submenu-item"
-                      [class.active]="roleFilter() === ''"
-                      (click)="selectRole('')"
+                      [class.active]="sortBy() === opt.value"
+                      (click)="selectSort(opt.value)"
                     >
-                      Todos los roles
-                      @if (roleFilter() === '') {
+                      {{ opt.label }}
+                      @if (sortBy() === opt.value) {
                         <span class="check-icon">✓</span>
                       }
                     </button>
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="roleFilter() === 'STUDENT'"
-                      (click)="selectRole('STUDENT')"
-                    >
-                      Estudiantes
-                      @if (roleFilter() === 'STUDENT') {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="roleFilter() === 'PROFESSOR'"
-                      (click)="selectRole('PROFESSOR')"
-                    >
-                      Profesores Titulares/Adjuntos
-                      @if (roleFilter() === 'PROFESSOR') {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="roleFilter() === 'PROFESSOR_READ_ONLY'"
-                      (click)="selectRole('PROFESSOR_READ_ONLY')"
-                    >
-                      Profesores Observadores
-                      @if (roleFilter() === 'PROFESSOR_READ_ONLY') {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="roleFilter() === 'GESTOR'"
-                      (click)="selectRole('GESTOR')"
-                    >
-                      Gestores
-                      @if (roleFilter() === 'GESTOR') {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                  </div>
-                }
+                  }
+                </div>
               </div>
+            }
+          </div>
 
-              <div class="menu-divider"></div>
-
-              <!-- Sección: Grupo -->
-              <div class="filter-menu-group">
-                <button
-                  type="button"
-                  class="filter-menu-header"
-                  (click)="toggleSection('group')"
-                  [attr.aria-expanded]="expandedSection() === 'group'"
+          <!-- Botón Filtrar con menú desplegable -->
+          <div class="filter-dropdown-container">
+            <generic-button
+              [variant]="hasActiveFilters() ? 'cyan' : 'ghost'"
+              size="sm"
+              (click)="toggleFilterMenu()"
+              [attr.aria-expanded]="isFilterMenuOpen()"
+              aria-label="Abrir opciones de filtrado"
+            >
+              <span class="filter-btn-content">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <span class="menu-header-label">
-                    Grupo
-                    @if (groupFilter()) {
-                      <span class="selected-pill">{{ getGroupDisplayLabel(groupFilter()) }}</span>
-                    }
-                  </span>
-                  <svg
-                    class="chevron-sm"
-                    [class.rotated]="expandedSection() === 'group'"
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    width="14"
-                    height="14"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                </button>
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+                Filtrar
+                @if (activeFiltersCount() > 0) {
+                  <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
+                }
+                <svg
+                  class="chevron-icon"
+                  [class.rotated]="isFilterMenuOpen()"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  width="13"
+                  height="13"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </generic-button>
 
-                @if (expandedSection() === 'group') {
-                  <div class="filter-submenu">
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="groupFilter() === ''"
-                      (click)="selectGroup('')"
-                    >
-                      Todos los grupos
-                      @if (groupFilter() === '') {
-                        <span class="check-icon">✓</span>
+            @if (isFilterMenuOpen()) {
+              <div
+                class="menu-backdrop"
+                (click)="closeFilterMenu()"
+                tabindex="-1"
+                aria-hidden="true"
+              ></div>
+              <div class="filter-menu-popover" role="menu">
+                <!-- Sección: Rol -->
+                <div class="filter-menu-group">
+                  <button
+                    type="button"
+                    class="filter-menu-header"
+                    (click)="toggleSection('role')"
+                    [attr.aria-expanded]="expandedSection() === 'role'"
+                  >
+                    <span class="menu-header-label">
+                      Rol
+                      @if (roleFilter()) {
+                        <span class="selected-pill">{{ getRoleLabel(roleFilter()) }}</span>
                       }
-                    </button>
-                    <button
-                      type="button"
-                      class="submenu-item"
-                      [class.active]="groupFilter() === 'UNASSIGNED'"
-                      (click)="selectGroup('UNASSIGNED')"
+                    </span>
+                    <svg
+                      class="chevron-sm"
+                      [class.rotated]="expandedSection() === 'role'"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
                     >
-                      Sin grupo asignado
-                      @if (groupFilter() === 'UNASSIGNED') {
-                        <span class="check-icon">✓</span>
-                      }
-                    </button>
-                    @for (grp of availableGroups(); track grp) {
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  @if (expandedSection() === 'role') {
+                    <div class="filter-submenu">
                       <button
                         type="button"
                         class="submenu-item"
-                        [class.active]="groupFilter() === grp"
-                        (click)="selectGroup(grp)"
+                        [class.active]="roleFilter() === ''"
+                        (click)="selectRole('')"
                       >
-                        {{ grp }}
-                        @if (groupFilter() === grp) {
+                        Todos los roles
+                        @if (roleFilter() === '') {
                           <span class="check-icon">✓</span>
                         }
                       </button>
-                    }
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="roleFilter() === 'STUDENT'"
+                        (click)="selectRole('STUDENT')"
+                      >
+                        Estudiantes
+                        @if (roleFilter() === 'STUDENT') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="roleFilter() === 'PROFESSOR'"
+                        (click)="selectRole('PROFESSOR')"
+                      >
+                        Profesores Titulares/Adjuntos
+                        @if (roleFilter() === 'PROFESSOR') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="roleFilter() === 'PROFESSOR_READ_ONLY'"
+                        (click)="selectRole('PROFESSOR_READ_ONLY')"
+                      >
+                        Profesores Observadores
+                        @if (roleFilter() === 'PROFESSOR_READ_ONLY') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="roleFilter() === 'GESTOR'"
+                        (click)="selectRole('GESTOR')"
+                      >
+                        Gestores
+                        @if (roleFilter() === 'GESTOR') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                    </div>
+                  }
+                </div>
+
+                <div class="menu-divider"></div>
+
+                <!-- Sección: Grupo -->
+                <div class="filter-menu-group">
+                  <button
+                    type="button"
+                    class="filter-menu-header"
+                    (click)="toggleSection('group')"
+                    [attr.aria-expanded]="expandedSection() === 'group'"
+                  >
+                    <span class="menu-header-label">
+                      Grupo
+                      @if (groupFilter()) {
+                        <span class="selected-pill">{{ getGroupDisplayLabel(groupFilter()) }}</span>
+                      }
+                    </span>
+                    <svg
+                      class="chevron-sm"
+                      [class.rotated]="expandedSection() === 'group'"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  @if (expandedSection() === 'group') {
+                    <div class="filter-submenu">
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="groupFilter() === ''"
+                        (click)="selectGroup('')"
+                      >
+                        Todos los grupos
+                        @if (groupFilter() === '') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="groupFilter() === 'UNASSIGNED'"
+                        (click)="selectGroup('UNASSIGNED')"
+                      >
+                        Sin grupo asignado
+                        @if (groupFilter() === 'UNASSIGNED') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      @for (grp of availableGroups(); track grp) {
+                        <button
+                          type="button"
+                          class="submenu-item"
+                          [class.active]="groupFilter() === grp"
+                          (click)="selectGroup(grp)"
+                        >
+                          {{ grp }}
+                          @if (groupFilter() === grp) {
+                            <span class="check-icon">✓</span>
+                          }
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+
+                @if (hasActiveFilters()) {
+                  <div class="menu-divider"></div>
+                  <div class="menu-footer">
+                    <button type="button" class="clear-filters-btn" (click)="clearAllFilters()">
+                      Limpiar filtros
+                    </button>
                   </div>
                 }
               </div>
-
-              @if (hasActiveFilters()) {
-                <div class="menu-divider"></div>
-                <div class="menu-footer">
-                  <button type="button" class="clear-filters-btn" (click)="clearAllFilters()">
-                    Limpiar filtros
-                  </button>
-                </div>
-              }
-            </div>
-          }
+            }
+          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </section>
 
-  @if (actionError()) {
-    <div class="alert-banner" role="alert">
-      <span>{{ actionError() }}</span>
-      <button type="button" class="close-alert-btn" (click)="dismissActionError()">✕</button>
-    </div>
+    @if (actionError()) {
+      <div class="alert-banner" role="alert">
+        <span>{{ actionError() }}</span>
+        <button type="button" class="close-alert-btn" (click)="dismissActionError()">✕</button>
+      </div>
+    }
+
+    @if (isLoading()) {
+      <div class="loading-state">
+        <generic-spinner label="Cargando nómina de participantes..." size="md" />
+      </div>
+    } @else if (hasError()) {
+      <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
+    } @else {
+      <app-cohort-participants-table
+        [participants]="paginatedParticipants()"
+        [availableGroups]="availableGroups()"
+        [page]="page()"
+        [totalPages]="totalPages()"
+        [total]="totalElements()"
+        [canEdit]="true"
+        [emptyTitle]="hasActiveFilters() ? 'Sin coincidencias' : 'No hay participantes'"
+        [emptyDescription]="
+          hasActiveFilters()
+            ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol o grupo.'
+            : 'No hay participantes registrados en esta cohorte.'
+        "
+        (pageChange)="onPageChange($event)"
+        (changeRole)="onDirectRoleChange($event)"
+        (changeGroup)="onDirectGroupChange($event)"
+        (editRole)="openRoleModal($event)"
+        (editGroup)="openGroupModal($event)"
+      />
+    }
   }
 
-  @if (isLoading()) {
-    <div class="loading-state">
-      <generic-spinner label="Cargando nómina de participantes..." size="md" />
-    </div>
-  } @else if (hasError()) {
-    <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
-  } @else {
-    <app-cohort-participants-table
-      [participants]="paginatedParticipants()"
-      [availableGroups]="availableGroups()"
-      [page]="page()"
-      [totalPages]="totalPages()"
-      [total]="totalElements()"
-      [canEdit]="true"
-      [emptyTitle]="hasActiveFilters() ? 'Sin coincidencias' : 'No hay participantes'"
-      [emptyDescription]="
-        hasActiveFilters()
-          ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol o grupo.'
-          : 'No hay participantes registrados en esta cohorte.'
-      "
-      (pageChange)="onPageChange($event)"
-      (changeRole)="onDirectRoleChange($event)"
-      (changeGroup)="onDirectGroupChange($event)"
-      (editRole)="openRoleModal($event)"
-      (editGroup)="openGroupModal($event)"
-    />
+  @if (activeViewTab() === 'requests') {
+    <section class="requests-section" aria-label="Gestión de solicitudes de inscripción">
+      <div class="status-filter" role="group" aria-label="Filtrar solicitudes por estado">
+        @for (option of statusOptions; track option.value) {
+          <generic-button
+            [variant]="enrollmentStatusFilter() === option.value ? 'magenta' : 'ghost'"
+            size="sm"
+            (click)="changeEnrollmentStatus(option.value)"
+          >
+            {{ option.label }}
+          </generic-button>
+        }
+      </div>
+
+      @if (decisionSuccessMessage()) {
+        <generic-callout tone="green" title="Decisión registrada">
+          <p>{{ decisionSuccessMessage() }}</p>
+        </generic-callout>
+      }
+
+      @if (isEnrollmentsLoading()) {
+        <div class="state-container" aria-busy="true" aria-label="Cargando solicitudes">
+          <generic-spinner label="Cargando solicitudes..." />
+        </div>
+      } @else if (enrollmentsLoadError()) {
+        <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
+          <p>Revisá que el backend esté activo e intentá de nuevo.</p>
+          <div class="retry-action">
+            <generic-button variant="ghost" size="sm" (click)="reloadEnrollments()">
+              Reintentar
+            </generic-button>
+          </div>
+        </generic-callout>
+      } @else if (enrollmentRequests().length === 0) {
+        <generic-empty-state
+          [title]="
+            enrollmentStatusFilter() === 'PENDING'
+              ? 'Sin solicitudes pendientes'
+              : 'Sin solicitudes registradas'
+          "
+          [description]="
+            enrollmentStatusFilter() === 'PENDING'
+              ? 'No hay alumnos esperando aprobación por excepción en esta cohorte.'
+              : 'No se encontraron solicitudes con el filtro seleccionado.'
+          "
+        />
+      } @else {
+        <div class="requests-list">
+          @for (request of enrollmentRequests(); track request.id) {
+            <generic-card tone="gold" padding="md">
+              <div class="request-row">
+                <div class="request-info">
+                  <div class="request-title-row">
+                    <span class="student-id">
+                      {{
+                        request.studentNumber
+                          ? 'Legajo ' + request.studentNumber
+                          : 'Sin legajo declarado'
+                      }}
+                    </span>
+                    <generic-badge
+                      [tone]="enrollmentBadgeTone(request.status)"
+                      appearance="outline"
+                      size="sm"
+                    >
+                      {{ enrollmentStatusLabel(request.status) }}
+                    </generic-badge>
+                  </div>
+                  <span class="request-meta">
+                    Solicitado el {{ request.createdAt | date: 'short' }} · ID de alumno:
+                    {{ request.studentId }}
+                  </span>
+                  @if (request.decisionReason) {
+                    <span class="decision-reason">
+                      <strong>Motivo:</strong>
+                      {{ request.decisionReason }}
+                    </span>
+                  }
+                </div>
+
+                @if (canWrite() && request.status === 'PENDING') {
+                  <div class="request-actions">
+                    <generic-button
+                      variant="magenta"
+                      size="sm"
+                      (click)="openDecision(request, 'reject')"
+                    >
+                      Rechazar
+                    </generic-button>
+                    <generic-button
+                      variant="green"
+                      size="sm"
+                      (click)="openDecision(request, 'approve')"
+                    >
+                      Aprobar
+                    </generic-button>
+                  </div>
+                }
+              </div>
+            </generic-card>
+          }
+        </div>
+      }
+    </section>
   }
 
   @if (editingRoleParticipant()) {
@@ -469,5 +642,52 @@
         </generic-button>
       </div>
     </generic-modal>
+  }
+
+  <!-- Modal de Importación CSV -->
+  @if (isImportModalOpen()) {
+    <generic-modal
+      [open]="true"
+      title="Importar padrón de estudiantes"
+      subtitle="Descargá la plantilla CSV o cargá un archivo completado para matricular alumnos en la cohorte."
+      tone="cyan"
+      size="lg"
+      (closed)="closeImportModal()"
+    >
+      <app-csv-import-panel
+        [submitting]="isImporting()"
+        [errorMessage]="importErrorMessage()"
+        [successMessage]="importSuccessMessage()"
+        (downloadTemplate)="downloadTemplate()"
+        (uploadFile)="submitRoster($event)"
+      />
+
+      <div footer class="import-modal-footer">
+        <generic-button variant="ghost" size="sm" (click)="closeImportModal()">
+          Cerrar
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
+
+  <!-- Resumen de Importación CSV -->
+  @if (importResult(); as result) {
+    <app-csv-import-summary
+      [result]="result"
+      [open]="isSummaryOpen()"
+      (openChange)="isSummaryOpen.set($event)"
+      (closed)="closeSummary()"
+    />
+  }
+
+  <!-- Modal de Decisión sobre Matrícula -->
+  @if (activeDecisionRequest(); as request) {
+    <app-enrollment-decision-modal
+      [mode]="decisionMode()!"
+      [submitting]="isSubmittingDecision()"
+      [requestError]="decisionRequestError()"
+      (confirmed)="confirmDecision(request, $event)"
+      (cancelled)="closeDecision()"
+    />
   }
 </div>

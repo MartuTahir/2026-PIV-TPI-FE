@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -6,8 +7,12 @@ import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { finalize, of } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericCallout,
+  GenericCard,
   GenericEmptyState,
+  GenericIcon,
   GenericModal,
   GenericSelect,
   GenericSelectOption,
@@ -15,16 +20,30 @@ import {
   ToastService,
 } from '@2026-p4-fe/ui';
 
+import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CohortParticipant,
   CohortParticipantRole,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
+import { CsvImportService } from '../../data-access/csv-import.service';
+import { EnrollmentResponse, EnrollmentStatus } from '../../data-access/enrollment.models';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
+import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
+import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
+import {
+  EnrollmentDecisionMode,
+  EnrollmentDecisionModalComponent,
+} from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
 
 /** Sorting options for cohort participants. */
 export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
+
+/** Segmented view tabs for participants and requests. */
+export type ParticipantsViewTab = 'participants' | 'requests';
 
 /** Safely extracts content array from an HttpResourceRef without throwing on error status. */
 function safeResourceContent<T>(
@@ -71,12 +90,20 @@ function safeResourceContent<T>(
   selector: 'app-cohort-participants-page',
   standalone: true,
   imports: [
+    DatePipe,
+    GenericBadge,
     GenericButton,
+    GenericCallout,
+    GenericCard,
     GenericEmptyState,
+    GenericIcon,
     GenericModal,
     GenericSelect,
     GenericSpinner,
     CohortParticipantsTableComponent,
+    CsvImportPanelComponent,
+    CsvImportSummaryComponent,
+    EnrollmentDecisionModalComponent,
   ],
   templateUrl: './cohort-participants-page.component.html',
   styleUrl: './cohort-participants-page.component.css',
@@ -86,6 +113,9 @@ export class CohortParticipantsPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
+  private readonly coursesService = inject(CoursesService);
+  private readonly csvImportService = inject(CsvImportService);
+  private readonly blobSaver = inject(BLOB_SAVER);
   private readonly toast = inject(ToastService);
 
   private readonly selfParamMap = toSignal(this.route.paramMap);
@@ -186,6 +216,108 @@ export class CohortParticipantsPageComponent {
 
   /** Action error banner text. */
   readonly actionError = signal<string>('');
+
+  /** Whether the user has write/edit permissions. */
+  readonly canWrite = input<boolean>(true);
+
+  /** Active segmented view tab ('participants' | 'requests'). */
+  readonly activeViewTab = signal<ParticipantsViewTab>('participants');
+
+  /** In-flight indicator for exporting participants to CSV. */
+  readonly isExporting = signal<boolean>(false);
+
+  /** Error message if CSV export fails. */
+  readonly exportError = signal<string>('');
+
+  /** Whether the CSV import modal is open. */
+  readonly isImportModalOpen = signal<boolean>(false);
+
+  /** In-flight indicator for CSV import operations (download template / upload file). */
+  readonly isImporting = signal<boolean>(false);
+
+  /** Error message within the CSV import modal. */
+  readonly importErrorMessage = signal<string>('');
+
+  /** Success message within the CSV import modal. */
+  readonly importSuccessMessage = signal<string>('');
+
+  /** Parsed result after a CSV roster upload. */
+  readonly importResult = signal<CsvImportResult | null>(null);
+
+  /** Whether the CSV import summary dialog is displayed. */
+  readonly isSummaryOpen = signal<boolean>(false);
+
+  /** Filter applied to enrollment requests ('PENDING' | 'VALIDATED' | 'REJECTED'). */
+  readonly enrollmentStatusFilter = signal<EnrollmentStatus>('PENDING');
+
+  /** Available filter options for enrollment requests. */
+  readonly statusOptions: { value: EnrollmentStatus; label: string }[] = [
+    { value: 'PENDING', label: 'Pendientes' },
+    { value: 'VALIDATED', label: 'Validadas' },
+    { value: 'REJECTED', label: 'Rechazadas' },
+  ];
+
+  /** Declarative resource querying enrollments for the cohort based on selected status filter. */
+  readonly enrollmentsResource = this.coursesService.getCohortEnrollmentsResource(
+    () => this.effectiveCohortId(),
+    () => this.enrollmentStatusFilter(),
+  );
+
+  /** Dedicated resource tracking pending enrollments count independently of current status filter. */
+  readonly pendingEnrollmentsResource = this.coursesService.getCohortEnrollmentsResource(
+    () => this.effectiveCohortId(),
+    () => 'PENDING',
+  );
+
+  /** Total count of pending enrollment requests requiring professor attention. */
+  readonly pendingRequestsCount = computed<number>(() => {
+    try {
+      if (this.pendingEnrollmentsResource.status?.() === 'error') {
+        return 0;
+      }
+      return this.pendingEnrollmentsResource.value()?.totalElements ?? 0;
+    } catch {
+      return 0;
+    }
+  });
+
+  /** List of enrollment requests for the current status filter. */
+  readonly enrollmentRequests = computed<EnrollmentResponse[]>(() => {
+    try {
+      if (this.enrollmentsResource.status?.() === 'error') {
+        return [];
+      }
+      const val = this.enrollmentsResource.value();
+      return val?.content ?? [];
+    } catch {
+      return [];
+    }
+  });
+
+  /** Loading state for enrollment requests. */
+  readonly isEnrollmentsLoading = computed<boolean>(() => this.enrollmentsResource.isLoading());
+
+  /** Error state for enrollment requests. */
+  readonly enrollmentsLoadError = computed<boolean>(() => {
+    const status = this.enrollmentsResource.status?.();
+    const error = this.enrollmentsResource.error?.();
+    return status === 'error' || !!error;
+  });
+
+  /** Active enrollment request being evaluated in the decision modal. */
+  readonly activeDecisionRequest = signal<EnrollmentResponse | null>(null);
+
+  /** Decision mode for enrollment modal ('approve' | 'reject'). */
+  readonly decisionMode = signal<EnrollmentDecisionMode | null>(null);
+
+  /** In-flight indicator for submitting an enrollment decision. */
+  readonly isSubmittingDecision = signal<boolean>(false);
+
+  /** Error message from an enrollment decision operation. */
+  readonly decisionRequestError = signal<string>('');
+
+  /** Success banner text when an enrollment decision is registered. */
+  readonly decisionSuccessMessage = signal<string>('');
 
   /** Local overrides to ensure immediate UI reactivity upon role or group updates. */
   readonly localRoleOverrides = signal<Map<string, CohortParticipantRole>>(new Map());
@@ -706,5 +838,184 @@ export class CohortParticipantsPageComponent {
 
   getParticipantSubtitle(participant: CohortParticipant): string {
     return participant.email;
+  }
+
+  selectViewTab(tab: ParticipantsViewTab): void {
+    this.activeViewTab.set(tab);
+    if (tab === 'requests') {
+      this.enrollmentsResource.reload();
+      this.pendingEnrollmentsResource.reload();
+    }
+  }
+
+  changeEnrollmentStatus(status: EnrollmentStatus): void {
+    this.enrollmentStatusFilter.set(status);
+  }
+
+  openDecision(request: EnrollmentResponse, mode: EnrollmentDecisionMode): void {
+    this.activeDecisionRequest.set(request);
+    this.decisionMode.set(mode);
+    this.decisionRequestError.set('');
+  }
+
+  closeDecision(): void {
+    this.activeDecisionRequest.set(null);
+    this.decisionMode.set(null);
+    this.decisionRequestError.set('');
+  }
+
+  confirmDecision(request: EnrollmentResponse, reason: string): void {
+    const mode = this.decisionMode();
+    if (!mode) {
+      return;
+    }
+    this.isSubmittingDecision.set(true);
+    this.decisionRequestError.set('');
+
+    const operation$ =
+      mode === 'approve'
+        ? this.coursesService.approveEnrollmentException(request.id, reason)
+        : this.coursesService.rejectEnrollment(request.id, reason);
+
+    operation$.pipe(finalize(() => this.isSubmittingDecision.set(false))).subscribe({
+      next: () => {
+        this.closeDecision();
+        this.decisionSuccessMessage.set(
+          mode === 'approve'
+            ? `Se aprobó la inscripción del alumno (legajo ${request.studentNumber ?? request.studentId}).`
+            : `Se rechazó la inscripción del alumno (legajo ${request.studentNumber ?? request.studentId}).`,
+        );
+        this.toast.show(
+          mode === 'approve' ? 'Solicitud aprobada con éxito.' : 'Solicitud rechazada con éxito.',
+          { tone: 'success' },
+        );
+        this.enrollmentsResource.reload();
+        this.pendingEnrollmentsResource.reload();
+        this.participantsResource.reload();
+      },
+      error: (err: unknown) => {
+        const msg = err instanceof Error ? err.message : 'Error al registrar la decisión.';
+        this.decisionRequestError.set(msg);
+      },
+    });
+  }
+
+  reloadEnrollments(): void {
+    this.enrollmentsResource.reload();
+    this.pendingEnrollmentsResource.reload();
+  }
+
+  enrollmentBadgeTone(status: EnrollmentStatus): 'gold' | 'green' | 'red' | 'neutral' {
+    switch (status) {
+      case 'PENDING':
+        return 'gold';
+      case 'VALIDATED':
+        return 'green';
+      case 'REJECTED':
+        return 'red';
+      default:
+        return 'neutral';
+    }
+  }
+
+  enrollmentStatusLabel(status: EnrollmentStatus): string {
+    switch (status) {
+      case 'PENDING':
+        return 'Pendiente';
+      case 'VALIDATED':
+        return 'Validada';
+      case 'REJECTED':
+        return 'Rechazada';
+      default:
+        return status;
+    }
+  }
+
+  exportCsv(): void {
+    const id = this.effectiveCohortId();
+    if (!id) {
+      return;
+    }
+    this.isExporting.set(true);
+    this.exportError.set('');
+    this.coursesService
+      .exportCohortRosterCsv(id)
+      .pipe(finalize(() => this.isExporting.set(false)))
+      .subscribe({
+        next: (blob: Blob) => {
+          this.blobSaver(blob, `participantes-cohorte-${id}.csv`);
+          this.toast.show('Padrón de participantes exportado correctamente.', { tone: 'success' });
+        },
+        error: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Error al exportar participantes a CSV.';
+          this.exportError.set(msg);
+          this.toast.show(msg, { tone: 'danger' });
+        },
+      });
+  }
+
+  openImportModal(): void {
+    this.importErrorMessage.set('');
+    this.importSuccessMessage.set('');
+    this.isImportModalOpen.set(true);
+  }
+
+  closeImportModal(): void {
+    this.isImportModalOpen.set(false);
+    this.importErrorMessage.set('');
+    this.importSuccessMessage.set('');
+  }
+
+  downloadTemplate(): void {
+    const id = this.effectiveCohortId();
+    if (!id) {
+      return;
+    }
+    this.isImporting.set(true);
+    this.importErrorMessage.set('');
+    this.csvImportService
+      .downloadTemplate(id)
+      .pipe(finalize(() => this.isImporting.set(false)))
+      .subscribe({
+        next: (blob: Blob) => {
+          this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
+          this.toast.show('Plantilla CSV descargada.', { tone: 'success' });
+        },
+        error: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'No se pudo descargar la plantilla CSV.';
+          this.importErrorMessage.set(msg);
+        },
+      });
+  }
+
+  submitRoster(file: File): void {
+    const id = this.effectiveCohortId();
+    if (!id) {
+      return;
+    }
+    this.isImporting.set(true);
+    this.importErrorMessage.set('');
+    this.csvImportService
+      .importRoster(id, file)
+      .pipe(finalize(() => this.isImporting.set(false)))
+      .subscribe({
+        next: (result: CsvImportResult) => {
+          this.importResult.set(result);
+          this.isSummaryOpen.set(true);
+          this.closeImportModal();
+          this.participantsResource.reload();
+          this.pendingEnrollmentsResource.reload();
+          this.toast.show('Padrón CSV procesado correctamente.', { tone: 'success' });
+        },
+        error: (err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Error al importar archivo CSV.';
+          this.importErrorMessage.set(msg);
+        },
+      });
+  }
+
+  closeSummary(): void {
+    this.isSummaryOpen.set(false);
+    this.importResult.set(null);
   }
 }

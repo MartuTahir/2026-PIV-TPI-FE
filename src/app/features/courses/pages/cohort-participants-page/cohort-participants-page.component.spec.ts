@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { GenericEmptyState, ToastService } from '@2026-p4-fe/ui';
 
+import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   AssignParticipantGroupRequest,
@@ -15,7 +16,105 @@ import {
   CohortParticipantPageResponse,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
+import { CsvImportService } from '../../data-access/csv-import.service';
+import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
+
+class MockCoursesService {
+  readonly enrollmentsData = signal<EnrollmentPageResponse>({
+    content: [
+      {
+        id: 'enr-1',
+        courseCohortId: 'cohort-100',
+        studentId: 'stud-1',
+        studentNumber: '12345',
+        status: 'PENDING',
+        enrollmentType: 'REGULAR',
+        active: true,
+        createdAt: '2026-03-01T10:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+  });
+
+  readonly enrollmentsLoading = signal(false);
+  readonly enrollmentsError = signal<unknown>(null);
+  exportCalled = false;
+  lastApproved?: { id: string; reason: string };
+  lastRejected?: { id: string; reason: string };
+  reloaded = false;
+
+  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
+    return {
+      value: this.enrollmentsData,
+      isLoading: this.enrollmentsLoading,
+      error: this.enrollmentsError,
+      status: () =>
+        this.enrollmentsLoading() ? 'loading' : this.enrollmentsError() ? 'error' : 'resolved',
+      reload: () => {
+        this.reloaded = true;
+        return true;
+      },
+    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
+  }
+
+  exportCohortRosterCsv(_cohortId: string): Observable<Blob> {
+    this.exportCalled = true;
+    return of(new Blob(['studentNumber,email\n12345,test@utn.edu.ar'], { type: 'text/csv' }));
+  }
+
+  approveEnrollmentException(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    this.lastApproved = { id: enrollmentId, reason };
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'VALIDATED',
+      enrollmentType: 'REGULAR',
+      active: true,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+
+  rejectEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    this.lastRejected = { id: enrollmentId, reason };
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'REJECTED',
+      enrollmentType: 'REGULAR',
+      active: false,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+}
+
+class MockCsvImportService {
+  downloadTemplateCalled = false;
+  lastImportedFile?: File;
+
+  downloadTemplate(_cohortId: string): Observable<Blob> {
+    this.downloadTemplateCalled = true;
+    return of(new Blob(['studentNumber,email'], { type: 'text/csv' }));
+  }
+
+  importRoster(_cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 10,
+      addedCount: 8,
+      duplicatesCount: 2,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+}
 
 class MockCohortParticipantsService {
   readonly mockData = signal<CohortParticipantPageResponse>({
@@ -108,16 +207,28 @@ describe('CohortParticipantsPageComponent', () => {
   let fixture: ComponentFixture<CohortParticipantsPageComponent>;
   let component: CohortParticipantsPageComponent;
   let participantsService: MockCohortParticipantsService;
+  let coursesService: MockCoursesService;
+  let csvImportService: MockCsvImportService;
   let toastService: MockToastService;
+  let savedBlobs: { blob: Blob; filename: string }[] = [];
 
   beforeEach(async () => {
     participantsService = new MockCohortParticipantsService();
+    coursesService = new MockCoursesService();
+    csvImportService = new MockCsvImportService();
     toastService = new MockToastService();
+    savedBlobs = [];
+    const mockBlobSaver = (blob: Blob, filename: string): void => {
+      savedBlobs.push({ blob, filename });
+    };
 
     await TestBed.configureTestingModule({
       imports: [CohortParticipantsPageComponent],
       providers: [
         { provide: CohortParticipantsService, useValue: participantsService },
+        { provide: CoursesService, useValue: coursesService },
+        { provide: CsvImportService, useValue: csvImportService },
+        { provide: BLOB_SAVER, useValue: mockBlobSaver },
         { provide: ToastService, useValue: toastService },
         {
           provide: ActivatedRoute,
@@ -663,5 +774,96 @@ describe('CohortParticipantsPageComponent', () => {
     });
     expect(toastService.lastMessage).toContain('Grupo actualizado correctamente');
     expect(participantsService.reloaded).toBe(true);
+  });
+
+  it('renders segmented view tabs for participants and requests with badge', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const viewTabs = compiled.querySelector('.view-tabs');
+    expect(viewTabs).toBeTruthy();
+    expect(viewTabs?.textContent).toContain('Participantes');
+    expect(viewTabs?.textContent).toContain('Solicitudes');
+    expect(component.pendingRequestsCount()).toBe(1);
+  });
+
+  it('switches between participants and requests view tabs', () => {
+    expect(component.activeViewTab()).toBe('participants');
+
+    component.selectViewTab('requests');
+    fixture.detectChanges();
+
+    expect(component.activeViewTab()).toBe('requests');
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.requests-section')).toBeTruthy();
+  });
+
+  it('exports cohort roster to CSV when exportCsv is called', () => {
+    component.exportCsv();
+
+    expect(coursesService.exportCalled).toBe(true);
+    expect(savedBlobs.length).toBe(1);
+    expect(savedBlobs[0].filename).toBe('participantes-cohorte-cohort-100.csv');
+    expect(toastService.lastMessage).toContain('Padrón de participantes exportado correctamente');
+  });
+
+  it('opens and closes the CSV import modal', () => {
+    expect(component.isImportModalOpen()).toBe(false);
+
+    component.openImportModal();
+    expect(component.isImportModalOpen()).toBe(true);
+
+    component.closeImportModal();
+    expect(component.isImportModalOpen()).toBe(false);
+  });
+
+  it('downloads CSV roster template via csvImportService', () => {
+    component.downloadTemplate();
+
+    expect(csvImportService.downloadTemplateCalled).toBe(true);
+    expect(savedBlobs.length).toBe(1);
+    expect(savedBlobs[0].filename).toBe(CSV_TEMPLATE_FILE_NAME);
+  });
+
+  it('submits CSV file and updates import result and reloads resource', () => {
+    const fakeFile = new File(['12345,test@utn.edu.ar'], 'alumnos.csv', { type: 'text/csv' });
+    component.submitRoster(fakeFile);
+
+    expect(csvImportService.lastImportedFile).toBe(fakeFile);
+    expect(component.importResult()?.processedCount).toBe(10);
+    expect(component.isSummaryOpen()).toBe(true);
+    expect(participantsService.reloaded).toBe(true);
+  });
+
+  it('opens decision modal and confirms approval with mandatory reason', () => {
+    const request = coursesService.enrollmentsData().content[0];
+    component.openDecision(request, 'approve');
+
+    expect(component.activeDecisionRequest()).toBe(request);
+    expect(component.decisionMode()).toBe('approve');
+
+    component.confirmDecision(request, 'Aprobado por el titular');
+
+    expect(coursesService.lastApproved).toEqual({
+      id: 'enr-1',
+      reason: 'Aprobado por el titular',
+    });
+    expect(toastService.lastMessage).toContain('Solicitud aprobada con éxito');
+    expect(component.activeDecisionRequest()).toBeNull();
+  });
+
+  it('opens decision modal and confirms rejection with mandatory reason', () => {
+    const request = coursesService.enrollmentsData().content[0];
+    component.openDecision(request, 'reject');
+
+    expect(component.activeDecisionRequest()).toBe(request);
+    expect(component.decisionMode()).toBe('reject');
+
+    component.confirmDecision(request, 'No cumple requisitos');
+
+    expect(coursesService.lastRejected).toEqual({
+      id: 'enr-1',
+      reason: 'No cumple requisitos',
+    });
+    expect(toastService.lastMessage).toContain('Solicitud rechazada con éxito');
+    expect(component.activeDecisionRequest()).toBeNull();
   });
 });

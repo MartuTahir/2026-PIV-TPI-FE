@@ -8,6 +8,7 @@ interface NavTab {
   label: string;
   path: string;
   icon: GenericIconName;
+  isGroupIcon?: boolean;
   exact?: boolean;
 }
 
@@ -33,7 +34,14 @@ interface NavTab {
                 [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
                 [attr.aria-label]="tab.label"
               >
-                <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
+                @if (tab.isGroupIcon) {
+                  <span class="group-icon" aria-hidden="true">
+                    <generic-icon name="user" [size]="15" label="" />
+                    <generic-icon name="user" [size]="12" label="" />
+                  </span>
+                } @else {
+                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
+                }
                 <span class="nav-label">{{ tab.label }}</span>
               </a>
             </li>
@@ -116,6 +124,15 @@ interface NavTab {
     .nav-label {
       display: inline-block;
     }
+
+    .group-icon {
+      display: inline-flex;
+      align-items: flex-end;
+    }
+
+    .group-icon generic-icon + generic-icon {
+      margin-left: -0.25rem;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -126,7 +143,6 @@ export class CohortProfessorNavComponent {
   readonly navTabs: NavTab[] = [
     { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
     { id: 'participants', label: 'Participantes', path: 'participants', icon: 'user' },
-    { id: 'roster', label: 'Padrón y Solicitudes', path: 'roster', icon: 'scroll' },
     { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
     { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
