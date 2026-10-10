@@ -125,6 +125,19 @@ class CohortGroupsServiceStub {
   listGroups = vi.fn(() => this.groupsResource);
 }
 
+class ExternalGroupsServiceStub {
+  watch() {
+    return {
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      value: signal(undefined),
+    };
+  }
+
+  save = vi.fn(() => of(undefined));
+  createBindCode = vi.fn(() => of({ deepLink: '', expiresAt: '' }));
+}
+
 class SectionRestrictionsServiceStub {
   readonly configuration: SectionRestrictionConfiguration = {
     operator: 'ALL',
@@ -168,6 +181,7 @@ describe('CohortGeneralPageComponent', () => {
         { provide: ExternalGroupsService, useValue: externalGroupsStub },
         { provide: CohortGroupsService, useValue: groupsService },
         { provide: SectionRestrictionsService, useValue: restrictionsService },
+        { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
 
@@ -382,6 +396,12 @@ describe('CohortGeneralPageComponent', () => {
       );
     });
 
+    it('explains a missing gestor role rejected by the backend authorization', () => {
+      expect(failInvitationWith({ code: 'ACCESS_DENIED' })).toBe(
+        'No tenés permisos de gestor para realizar esta asignación.',
+      );
+    });
+
     it('explains a missing or inactive cohort', () => {
       expect(failInvitationWith({ code: 'NOT_FOUND' })).toBe(
         'La cohorte no existe o no está activa.',
@@ -495,6 +515,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: SectionsService, useValue: sectionsStub },
+        { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
 

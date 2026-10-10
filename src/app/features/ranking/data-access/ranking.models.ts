@@ -11,6 +11,9 @@ import { AvatarConfig } from '../../roadmap/data-access/avatar/avatar.models';
 
 export type Zone = 'none' | 'p90' | 'p10';
 
+/** Criterion that settled an XP tie between two neighbouring rows (RF-RNK-11, HU-25). */
+export type TiebreakCriterion = 'badges' | 'lostLives' | 'completedExercises' | 'shared';
+
 /**
  * Identified row. Only received by: PROFESOR (all of them, RF-RNK-10) or the ALUMNO
  * themselves regarding THEIR row (RF-RNK-03/07). `coins` and the profile (name/file number/avatar)
@@ -29,18 +32,24 @@ export interface RankingRow {
    * CURRENT NODE of the student within the course's progress map (not `floor(xp/n)`):
    * XP accumulates through each node's challenges; the level is the node where they stand.
    * RF-NIV-05: the level is cosmetic, the ranking sorts by real `xpTotal`.
+   * null when the level is not available (the level curve could not be read).
    */
-  nodeLevel: number;
+  nodeLevel: number | null;
   percentile: number;
   zone: Zone;
   /** First tiebreaker criterion (RF-RNK-11). */
   badges: number;
-  lives: number; // current (PAR-12: max 3) — BFF stub
-  coins: number; // BFF stub (Bank, T-Bank)
-  lostLives: number;
+  /** Current lives (PAR-12: max 3). null when the source does not bring them. */
+  lives: number | null;
+  /** Coins (Bank). null when the source does not bring them. */
+  coins: number | null;
+  /** null = not available. It never means zero: an unknown value is not a clean record. */
+  lostLives: number | null;
   completedExercises: number;
   /** 0..100 — input for the promotion candidate (RF-RNK-05). */
   mandatoryPassedPct: number;
+  /** Set when the row is tied on XP with a neighbour; null or absent otherwise. */
+  tiebreak?: TiebreakCriterion | null;
 }
 
 /** What a STUDENT sees of any row that is NOT theirs: stats without identity (RF-RNK-03/07). */

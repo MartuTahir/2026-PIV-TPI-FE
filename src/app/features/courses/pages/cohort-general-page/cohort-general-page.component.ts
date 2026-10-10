@@ -80,7 +80,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       : '';
   if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
   if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
-  if (code === 'FORBIDDEN') return 'No tenés permisos de gestor para realizar esta asignación.';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+    return 'No tenés permisos de gestor para realizar esta asignación.';
   return requestErrorMessage(error, 'Revisá que el backend esté activo.');
 }
 
@@ -98,10 +99,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericSpinner,
     CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
+    ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     SectionReorderListComponent,
-    ExternalGroupsPanelComponent,
   ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
@@ -166,7 +167,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <header class="workspace-header">
           <div class="workspace-title">
             <span class="title-icon">
-              <generic-icon name="folder" [size]="20" label="Secciones" />
+              <generic-icon name="folder" [size]="20" />
             </span>
             <div>
               <h3 id="sections-title">Contenido del curso</h3>
@@ -287,13 +288,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           [attr.aria-label]="'Restricciones de ' + section.title"
                         >
                           <span class="restriction-heading">
-                            <generic-icon name="lock" [size]="16" label="Restricciones" />
+                            <generic-icon name="lock" [size]="16" />
                             Restricciones de acceso
                           </span>
                           <ul>
                             @for (summary of restrictionSummaries(section); track summary) {
                               <li>
-                                <generic-icon name="lock" [size]="14" label="Bloqueada" />
+                                <generic-icon name="lock" [size]="14" />
                                 <span>{{ summary }}</span>
                               </li>
                             }

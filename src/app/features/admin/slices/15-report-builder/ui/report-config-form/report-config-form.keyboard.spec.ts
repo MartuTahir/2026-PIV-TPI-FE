@@ -477,23 +477,42 @@ describe('ReportConfigFormComponent keyboard', () => {
   });
 
   /**
-   * Known gap, not a guarantee: `GenericModal` (@2026-p4-fe/ui 0.7.0) does not
-   * manage focus. It does not move focus into the dialog when it opens, does not
-   * trap Tab inside it and does not give focus back to the trigger when it
-   * closes, so a keyboard user who opens "Guardar como plantilla" keeps the
-   * focus behind the modal (WCAG 2.4.3 Focus Order, ARIA APG dialog pattern).
-   * This form does not make up for it either. Tracked in 2026-PIV-TPI-UI-KIT#56.
-   *
-   * Nothing here pins today's behavior, so the fix, in the kit or here by
-   * focusing the name field on open and the trigger on close, turns no
-   * spec red. The pending specs only keep the gap visible in the runner: write
-   * them when it is closed.
+   * Dialog focus comes from `GenericModal` (@2026-p4-fe/ui 0.7.1, 2026-PIV-TPI-UI-KIT#56): it moves
+   * focus into the dialog when it opens, keeps Tab inside it and gives focus back to whatever had it
+   * before, here the "Guardar como plantilla" button. Focus lands on the dialog itself, so a screen
+   * reader announces its name first; marking the name field `autofocus` would land it there instead.
    */
-  describe('dialog focus (known gap)', () => {
-    it.todo('should move the focus into the save dialog when it opens (2026-PIV-TPI-UI-KIT#56)');
-    it.todo(
-      'should give the focus back to "Guardar como plantilla" when the dialog closes (2026-PIV-TPI-UI-KIT#56)',
-    );
+  describe('dialog focus', () => {
+    it('should move the focus into the save dialog when it opens', async () => {
+      // GIVEN: focus on the trigger, as when a keyboard user reaches it with Tab
+      fillValidDefinition();
+      saveDialogTrigger().focus();
+
+      // WHEN
+      openSaveDialog();
+      await fixture.whenStable();
+
+      // THEN
+      expect(query('[role="dialog"]').contains(document.activeElement)).toBe(true);
+    });
+
+    it('should give the focus back to "Guardar como plantilla" when the dialog closes', async () => {
+      // GIVEN: an open dialog that took the focus away from the trigger
+      fillValidDefinition();
+      saveDialogTrigger().focus();
+      openSaveDialog();
+      await fixture.whenStable();
+      expect(document.activeElement).not.toBe(saveDialogTrigger());
+
+      // WHEN
+      pressKey(document.activeElement ?? element, 'Escape');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // THEN
+      expect(element.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(saveDialogTrigger());
+    });
   });
 
   describe('focus order', () => {

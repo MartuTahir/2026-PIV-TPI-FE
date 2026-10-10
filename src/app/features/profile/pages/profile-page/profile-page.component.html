@@ -174,17 +174,13 @@
                 </div>
               </div>
 
-              @if (appearance() === 'sober') {
-                <p class="hint">{{ 'profile.appearance.accentSober' | t }}</p>
-              } @else {
-                <app-accent-picker
-                  [value]="accent()"
-                  [theme]="theme()"
-                  (previewColor)="previewAccent($event)"
-                  (saveColor)="saveAccent($event)"
-                  (resetColor)="resetAccent()"
-                />
-              }
+              <app-accent-picker
+                [value]="accent()"
+                [theme]="theme()"
+                (previewColor)="previewAccent($event)"
+                (saveColor)="saveAccent($event)"
+                (resetColor)="resetAccent()"
+              />
             </section>
           </generic-card>
         }
@@ -218,7 +214,26 @@
             <app-secondary-email-panel />
           </div>
 
-          <app-access-history-panel />
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-sessions-title">
+                <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
+                <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
+                <div class="row">
+                  <strong class="who">{{ 'profile.security.sessions' | t }}</strong>
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/profile/sessions')"
+                  >
+                    {{ 'profile.security.manageSessions' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+
+            <app-access-history-panel />
+          </div>
 
           <div class="security-row">
             <generic-card>

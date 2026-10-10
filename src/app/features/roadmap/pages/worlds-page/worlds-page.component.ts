@@ -40,7 +40,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
   ],
   template: `
     @if (course(); as a) {
-      <div class="worlds rm-dark">
+      <div class="worlds rm-dark" data-theme="dark">
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">

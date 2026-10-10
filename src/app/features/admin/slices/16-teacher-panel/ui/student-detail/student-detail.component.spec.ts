@@ -286,7 +286,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should give the close button a name that says what it closes', () => {
     show(student());
 
-    expect(dialog()?.querySelector('.tpi-modal-head button')?.getAttribute('aria-label')).toBe(
+    expect(dialog()?.querySelector('.tpi-drawer-head button')?.getAttribute('aria-label')).toBe(
       'Cerrar el detalle del alumno',
     );
   });

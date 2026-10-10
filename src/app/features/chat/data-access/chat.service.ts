@@ -26,7 +26,7 @@ const CHAT_REQUEST_OPTIONS = {
   context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
 };
 
-const CHAT_API = '/chat';
+const CHAT_API = '/notifications/chat';
 
 /**
  * Data-access for Tema 11 chat.
@@ -37,7 +37,7 @@ export class ChatService {
   private readonly http = inject(HttpGenericService);
   private readonly httpClient = inject(HttpClient);
 
-  /** Reactive query for `GET /api/chat/channels`. */
+  /** Reactive query for `GET /api/notifications/chat/channels`. */
   readonly channels = this.http.resource<ChatChannelDto[]>(() => ({
     url: `${CHAT_API}/channels`,
     context: CHAT_REQUEST_OPTIONS.context,
@@ -55,7 +55,7 @@ export class ChatService {
 
   /**
    * Creates the direct room legitimated by the shared course
-   * (`POST /api/chat/conversations`). Student pairs do not send `reason`.
+   * (`POST /api/notifications/chat/conversations`). Student pairs do not send `reason`.
    */
   openConversation(
     actorId: string,
@@ -81,7 +81,7 @@ export class ChatService {
 
   /**
    * Checks whether the signed-in student may contact `recipientId`
-   * (`GET /api/chat/eligibility/{recipientId}`).
+   * (`GET /api/notifications/chat/eligibility/{recipientId}`).
    */
   checkEligibility(recipientId: string): Observable<EligibilityResponse> {
     return this.http.get<EligibilityResponse>(
@@ -91,7 +91,7 @@ export class ChatService {
   }
 
   /**
-   * Stores one message (`POST /api/chat/channels/{channelId}/messages`).
+   * Stores one message (`POST /api/notifications/chat/channels/{channelId}/messages`).
    * 201 is the first save, 200 is a retry of the same `client_message_id`,
    * and 202 is still waiting on moderation.
    */

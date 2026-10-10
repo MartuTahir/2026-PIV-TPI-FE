@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Observable, Subject, filter, map } from 'rxjs';
 
+import { camelToSnake, snakeToCamel, transformKeys } from '../../../core/utils/case-converter.util';
 import { StompCommand, StompConnectionStatus, StompFrame, StompHeaders } from './chat.models';
 
 /** Character delimiter separating headers and body from frame termination in STOMP 1.2. */
@@ -8,7 +9,7 @@ const NULL_BYTE = '\x00';
 /** Line break standard in STOMP frames. */
 const LINE_FEED = '\n';
 /** Default STOMP WebSocket endpoint path relative to the current host. */
-const DEFAULT_WS_PATH = '/ws';
+const DEFAULT_WS_PATH = '/api/notifications/chat/ws';
 /** Reconnection delay in milliseconds with linear backoff cap. */
 const RECONNECT_INTERVAL_MS = 3000;
 /** Max reconnect attempts before transitioning to terminal ERROR state. */
@@ -61,10 +62,10 @@ export class ChatStompService {
   }
 
   /**
-   * Establishes a STOMP session over WebSocket to the specified path or default `/ws`.
+   * Establishes a STOMP session over WebSocket to `/api/notifications/chat/ws`.
    * If already connected or connecting, this call is idempotent.
    *
-   * @param customPath Optional relative or absolute WebSocket URL. Defaults to `/ws`.
+   * @param customPath Optional relative or absolute WebSocket URL. Defaults to `/api/notifications/chat/ws`.
    */
   connect(customPath: string = DEFAULT_WS_PATH): void {
     if (
@@ -135,13 +136,7 @@ export class ChatStompService {
       const subscription = stream
         .pipe(
           filter(frame => frame.command === 'MESSAGE'),
-          map(frame => {
-            try {
-              return JSON.parse(frame.body) as T;
-            } catch {
-              return frame.body as unknown as T;
-            }
-          }),
+          map(frame => this.readPayload<T>(frame.body)),
         )
         .subscribe({
           next: (val: T): void => subscriber.next(val),
@@ -160,12 +155,14 @@ export class ChatStompService {
    * Sends a STOMP message with a JSON payload to a target destination.
    * If the client is still connecting, frames are queued and flushed upon handshake completion.
    *
-   * @param destination Target STOMP destination (e.g. `/app/channel/{channelId}/messages`).
-   * @param payload Plain JavaScript object or primitive to serialize as JSON.
+   * @param destination Target STOMP destination (e.g. `/app/channels/{channelId}/send`).
+   * @param payload CamelCase object. Object keys are written as snake_case, the same
+   * transform the HTTP interceptor applies. Strings are sent unchanged.
    * @param headers Optional custom STOMP headers.
    */
   send(destination: string, payload: unknown, headers?: StompHeaders): void {
-    const rawBody = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const rawBody =
+      typeof payload === 'string' ? payload : JSON.stringify(transformKeys(payload, camelToSnake));
 
     if (this.status() !== 'CONNECTED') {
       this.pendingSendQueue.push({ destination, body: rawBody, headers });
@@ -406,6 +403,17 @@ export class ChatStompService {
   /**
    * Formats a complete STOMP 1.2 text frame.
    */
+  /**
+   * STOMP bypasses `HttpClient`, so JSON bodies use the same key transform as the interceptor.
+   */
+  private readPayload<T>(body: string): T {
+    try {
+      return transformKeys(JSON.parse(body), snakeToCamel) as T;
+    } catch {
+      return body as unknown as T;
+    }
+  }
+
   formatFrame(command: StompCommand, headers: StompHeaders, body = ''): string {
     let result = `${command}${LINE_FEED}`;
 

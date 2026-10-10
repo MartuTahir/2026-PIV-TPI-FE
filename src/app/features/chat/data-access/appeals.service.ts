@@ -9,7 +9,7 @@ import type {
   AppealResolutionResult,
 } from './appeals.models';
 
-const APPEALS_API = '/chat/professor';
+const APPEALS_API = '/notifications/chat/professor';
 
 /**
  * Data-access service for moderation appeals review by professors (HU 4/7).

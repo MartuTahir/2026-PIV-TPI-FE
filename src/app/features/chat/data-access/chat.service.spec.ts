@@ -106,10 +106,10 @@ describe('ChatService', () => {
     service = TestBed.inject(ChatService);
   });
 
-  it('queries GET /chat/channels without converting camelCase', () => {
+  it('queries GET /notifications/chat/channels without converting camelCase', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/channels');
+    expect(request.url).toBe('/notifications/chat/channels');
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
@@ -124,7 +124,7 @@ describe('ChatService', () => {
       result = response;
     });
 
-    expect(httpStub.getEndpoint).toBe('/chat/channels');
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/channels');
     expect(result?.map(room => room.status)).toEqual(['OPEN', 'READ_ONLY']);
     expect(toChatRoom({ id: 'room-1', name: 'Comisión', status: 'ACTIVE' }).status).toBe('OPEN');
   });
@@ -136,7 +136,7 @@ describe('ChatService', () => {
       result = response;
     });
 
-    expect(httpStub.postEndpoint).toBe('/chat/conversations');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
     expect(httpStub.postBody).toEqual({
       actor: { id: 'actor-1', role: 'STUDENT' },
       peer: { id: 'student 2', role: 'STUDENT' },
@@ -166,7 +166,7 @@ describe('ChatService', () => {
       outcomes.push(result.outcome);
     });
 
-    expect(httpClient.url).toBe('/api/chat/channels/room%201/messages');
+    expect(httpClient.url).toBe('/api/notifications/chat/channels/room%201/messages');
     expect(httpClient.body).toEqual({ content: 'hola', client_message_id: 'client-1' });
     expect(outcomes).toEqual(['created', 'existing', 'pending']);
   });
@@ -180,14 +180,14 @@ describe('ChatService', () => {
     ).toBe(false);
   });
 
-  it('checks GET /chat/eligibility/{recipientId} without converting camelCase', () => {
+  it('checks GET /notifications/chat/eligibility/{recipientId} without converting camelCase', () => {
     let result: EligibilityResponse | undefined;
 
     service.checkEligibility('student 2').subscribe(response => {
       result = response;
     });
 
-    expect(httpStub.getEndpoint).toBe('/chat/eligibility/student%202');
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/eligibility/student%202');
     expect(httpStub.getOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(result?.eligible).toBe(true);
     expect(result?.shared_active_course_id).toBe('course-9');
@@ -215,7 +215,7 @@ describe('ChatService', () => {
     ).toEqual({ status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 5 });
   });
 
-  it('submits POST /chat/messages/{messageId}/appeals with converted body casing', () => {
+  it('submits POST /notifications/chat/messages/{messageId}/appeals with converted body casing', () => {
     httpStub.postResult = {
       appealId: 'appeal-1',
       messageId: 'server-msg-1',
@@ -229,7 +229,7 @@ describe('ChatService', () => {
       result = response;
     });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages/server-msg-1/appeals');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/server-msg-1/appeals');
     expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
     expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);

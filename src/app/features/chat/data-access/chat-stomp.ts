@@ -53,5 +53,5 @@ function parseOneFrame(chunk: string): StompFrame {
 /** Browser WebSocket URL for the proxied STOMP endpoint. */
 export function chatWebSocketUrl(locationLike: { protocol: string; host: string }): string {
   const wsProtocol = locationLike.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${wsProtocol}//${locationLike.host}/api/chat/ws`;
+  return `${wsProtocol}//${locationLike.host}/api/notifications/chat/ws`;
 }

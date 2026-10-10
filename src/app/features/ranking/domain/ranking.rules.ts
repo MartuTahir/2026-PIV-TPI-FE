@@ -23,7 +23,7 @@ export function sortCohort<T extends RankingRow>(rows: readonly T[]): T[] {
       (a, b) =>
         b.xpTotal - a.xpTotal ||
         b.badges - a.badges ||
-        a.lostLives - b.lostLives ||
+        (a.lostLives ?? 0) - (b.lostLives ?? 0) ||
         b.completedExercises - a.completedExercises,
     )
     .map((row, i) => ({ ...row, position: i + 1 }));
@@ -56,6 +56,7 @@ type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
 /**
  * Promotion candidate (RF-RNK-05): P90 **and** never lost a life **and** 100 % of
  * mandatory items passed.
+ * Without lost-lives data (`null`) nobody is a candidate: unknown is not a clean record.
  */
 export function isCandidatePromotion(row: PromotionData): boolean {
   return row.zone === 'p90' && row.lostLives === 0 && row.mandatoryPassedPct >= 100;

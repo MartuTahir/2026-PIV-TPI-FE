@@ -23,7 +23,7 @@ import {
 } from '../../data-access/chat.models';
 import { ChatService, isNotEligibleError } from '../../data-access/chat.service';
 
-/** Lists `GET /api/chat/channels` and opens a direct chat after eligibility. */
+/** Lists `GET /api/notifications/chat/channels` and opens a direct chat after eligibility. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
