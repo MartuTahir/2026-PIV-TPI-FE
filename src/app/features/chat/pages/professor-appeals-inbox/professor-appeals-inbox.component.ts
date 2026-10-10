@@ -34,7 +34,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
           </h2>
           <p class="appeals-inbox__subtitle">
             Revise los mensajes bloqueados por la IA, el descargo de los estudiantes y el contexto
-            inmediato para dictaminar si habilita el mensaje o confirma la sanción (HU 4/7).
+            inmediato para dictaminar si habilita el mensaje o confirma la sanción.
           </p>
         </div>
 

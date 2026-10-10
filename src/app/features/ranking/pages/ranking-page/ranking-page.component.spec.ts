@@ -1,4 +1,4 @@
-import type { WritableSignal } from '@angular/core';
+import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
@@ -11,6 +11,7 @@ import type {
   StaffRankingView,
   StudentRankingView,
 } from '../../data-access/ranking.models';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 import { RankingPageComponent } from './ranking-page.component';
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
@@ -70,6 +71,17 @@ describe('RankingPageComponent', () => {
     expect(text).toContain('Candidatos a promoción');
     expect(text).toContain('Zona de riesgo');
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
+  });
+
+  it('explains the percentile with a keyboard-reachable tooltip on its column header', () => {
+    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
+    const tip = el.querySelector('th generic-tooltip');
+    const trigger = tip?.querySelector('[tabindex="0"]');
+
+    expect(trigger?.textContent?.trim()).toBe('Percentil');
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.textContent).toContain(PERCENTILE_HELP);
   });
 
   it('paginates by 10 rows', () => {
