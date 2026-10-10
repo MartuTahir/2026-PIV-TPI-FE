@@ -24,6 +24,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 export const METRIC_LABELS: Record<ReportMetric, string> = {
   ACTIVE_STUDENTS: 'Alumnos activos',
   WEEKLY_ACTIVITY: 'Actividad semanal',
+  RESOLUTION_PACE: 'Ritmo de resolución (desafíos por alumno por semana)',
   APPROVAL_RATE: 'Tasa de aprobación',
   FAILURE_RATE: 'Tasa de reprobación',
   AVG_RESOLUTION_TIME: 'Tiempo promedio de resolución',
