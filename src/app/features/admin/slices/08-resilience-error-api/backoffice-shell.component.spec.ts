@@ -116,7 +116,6 @@ describe('BackofficeShellComponent', () => {
 
       expect(host.querySelector('.group-label')).toBeNull();
       expect(tabButtons(host).map(tabName)).toEqual([
-        'Administradores',
         'Usuarios',
         'Solicitudes de acceso',
       ]);

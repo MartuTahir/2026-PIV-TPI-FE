@@ -75,12 +75,12 @@ describe('SidebarComponent', () => {
     await fixture.whenStable();
     expect(current('/admin/reports/builder')).toBe('page');
     expect(current('/admin')).toBeNull();
-    expect(current('/admin/admins')).toBeNull();
+    expect(current('/admin/users')).toBeNull();
 
     await router.navigateByUrl('/admin/whitelist');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(current('/admin/admins')).toBe('page');
+    expect(current('/admin/users')).toBe('page');
     expect(current('/admin/reports/builder')).toBeNull();
   });
 });

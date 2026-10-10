@@ -80,9 +80,20 @@
   color: var(--tpi-text, #1a1a2e);
 }
 
-/* Stable height matching 10 rows so pagination does not jump on pages with fewer records. */
-.list {
-  min-height: 19.625rem;
+/* The results just flow: list first, pagination right below it. No fixed height — the list grows
+   with its rows (at most one page of 8) and the pagination follows it. */
+.results {
+  display: flex;
+  flex-direction: column;
+}
+
+.results .list {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.results .pager-row {
+  margin-top: 0.75rem;
 }
 
 /* Fixed proportions per view: no single column swallows the spare width. */
@@ -180,7 +191,6 @@ td.actions-cell {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 1rem;
-  margin-top: 0.75rem;
 }
 
 .pager-summary {

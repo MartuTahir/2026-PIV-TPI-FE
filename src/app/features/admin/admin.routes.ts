@@ -61,15 +61,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
-      // 03-admin-accounts, ADMIN-only (/admin/users is the user management screen, listed further down)
-      {
-        path: 'admins',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
-            m => m.AdminAccountsPageComponent,
-          ),
-      },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
       {
         path: 'audit',

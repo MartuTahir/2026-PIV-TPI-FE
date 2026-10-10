@@ -9,20 +9,22 @@
       label="Buscar usuarios"
       placeholder="Buscar por nombre o email…"
       clearLabel="Borrar búsqueda"
-      [value]="query()"
+      [value]="searchText()"
       (valueChange)="setQuery($event)"
     />
-    <generic-select
+    <app-multi-select-dropdown
+      class="toolbar-filter"
       label="Rol"
       [options]="roleOptions()"
-      [value]="roleFilter()"
-      (valueChange)="setRole($event)"
+      [selected]="roleFilter()"
+      (selectionChange)="setRole($event)"
     />
-    <generic-select
+    <app-multi-select-dropdown
+      class="toolbar-filter"
       label="Estado"
       [options]="statusOptions"
-      [value]="statusFilter()"
-      (valueChange)="setStatus($event)"
+      [selected]="statusFilter()"
+      (selectionChange)="setStatus($event)"
     />
     <div class="toolbar-clear">
       @if (hasFilters()) {
@@ -102,111 +104,136 @@
       <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
   } @else {
-    <div class="users-layout">
-      <div class="table-card tpi-table-wrap">
-        <table class="tpi-data">
-          <thead>
-            <tr>
-              <th scope="col" [attr.aria-sort]="ariaSort('name')">
-                <generic-button
-                  class="sort-button"
-                  variant="quiet"
-                  size="sm"
-                  (click)="toggleSort('name')"
-                >
-                  Usuario
-                  <span aria-hidden="true">{{ sortIcon('name') }}</span>
-                </generic-button>
-              </th>
-              <th scope="col">Email</th>
-              <th scope="col" class="col-fit">Rol</th>
-              <th scope="col" class="col-fit">Estado</th>
-              <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('createdAt')">
-                <generic-button
-                  class="sort-button"
-                  variant="quiet"
-                  size="sm"
-                  (click)="toggleSort('createdAt')"
-                >
-                  Alta
-                  <span aria-hidden="true">{{ sortIcon('createdAt') }}</span>
-                </generic-button>
-              </th>
-              <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (user of pageRows(); track user.id) {
-              @let meta = statusMeta(user.accountStatus);
-              <tr [class.is-editing]="user.id === roleUser()?.id">
-                <td>
-                  <a class="user-link" [routerLink]="['/profile/public', user.id]">
-                    <generic-avatar
-                      size="xs"
-                      ring="none"
-                      aria-hidden="true"
-                      [name]="user.firstNames + ' ' + user.lastNames"
-                    />
-                    <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
-                  </a>
-                </td>
-                <td>
-                  <span class="email" [title]="user.email">{{ user.email }}</span>
-                </td>
-                <td class="col-fit">{{ user.role | roleLabel }}</td>
-                <td class="col-fit">
-                  <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
-                    {{ meta.label }}
-                  </generic-badge>
-                </td>
-                <td class="col-fit num">
-                  {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
-                </td>
-                <td class="col-fit actions">
-                  <app-row-actions-menu
-                    [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
-                    [items]="menuFor(user)"
-                    (itemSelect)="onAction(user, $event)"
-                  />
-                </td>
+    <div class="results">
+      <div class="users-layout">
+        <div class="table-card tpi-table-wrap">
+          <table class="tpi-data">
+            <thead>
+              <tr>
+                <th scope="col" [attr.aria-sort]="ariaSort('name')">
+                  <generic-button
+                    class="sort-button"
+                    variant="quiet"
+                    size="sm"
+                    (click)="toggleSort('name')"
+                  >
+                    Usuario
+                    <span aria-hidden="true">{{ sortIcon('name') }}</span>
+                  </generic-button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort('email')">
+                  <generic-button
+                    class="sort-button"
+                    variant="quiet"
+                    size="sm"
+                    (click)="toggleSort('email')"
+                  >
+                    Email
+                    <span aria-hidden="true">{{ sortIcon('email') }}</span>
+                  </generic-button>
+                </th>
+                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('role')">
+                  <generic-button
+                    class="sort-button"
+                    variant="quiet"
+                    size="sm"
+                    (click)="toggleSort('role')"
+                  >
+                    Rol
+                    <span aria-hidden="true">{{ sortIcon('role') }}</span>
+                  </generic-button>
+                </th>
+                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('status')">
+                  <generic-button
+                    class="sort-button"
+                    variant="quiet"
+                    size="sm"
+                    (click)="toggleSort('status')"
+                  >
+                    Estado
+                    <span aria-hidden="true">{{ sortIcon('status') }}</span>
+                  </generic-button>
+                </th>
+                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('createdAt')">
+                  <generic-button
+                    class="sort-button"
+                    variant="quiet"
+                    size="sm"
+                    (click)="toggleSort('createdAt')"
+                  >
+                    Alta
+                    <span aria-hidden="true">{{ sortIcon('createdAt') }}</span>
+                  </generic-button>
+                </th>
+                <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
               </tr>
-            }
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              @for (user of pageRows(); track user.id) {
+                @let meta = statusMeta(user.accountStatus);
+                <tr [class.is-editing]="user.id === roleUser()?.id">
+                  <td>
+                    <a class="user-link" [routerLink]="['/profile/public', user.id]">
+                      <generic-avatar
+                        size="xs"
+                        ring="none"
+                        aria-hidden="true"
+                        [name]="user.firstNames + ' ' + user.lastNames"
+                      />
+                      <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
+                    </a>
+                  </td>
+                  <td>
+                    <span class="email" [title]="user.email">{{ user.email }}</span>
+                  </td>
+                  <td class="col-fit">{{ user.role | roleLabel }}</td>
+                  <td class="col-fit">
+                    <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
+                      {{ meta.label }}
+                    </generic-badge>
+                  </td>
+                  <td class="col-fit num">
+                    {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
+                  </td>
+                  <td class="col-fit actions">
+                    <app-row-actions-menu
+                      [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
+                      [items]="menuFor(user)"
+                      (itemSelect)="onAction(user, $event)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="sidePanel" />
       </div>
 
-      <ng-container [ngTemplateOutlet]="sidePanel" />
+      @if (showPager()) {
+        <div class="pager-row">
+          <p class="pager-summary">
+            Mostrando
+            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
+            de
+            <b>{{ filtered().length }}</b>
+            usuarios
+          </p>
+          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
+          <generic-pagination
+            class="pager"
+            noun="usuarios"
+            summaryText=" "
+            [page]="pageIndex()"
+            [pageSize]="8"
+            [pageSizeOptions]="[]"
+            [total]="filtered().length"
+            (pageChange)="setPage($event)"
+          />
+        </div>
+      }
     </div>
-
-    @if (filtered().length > pageSizes[0]) {
-      <div class="pager-row">
-        <p class="pager-summary">
-          Mostrando
-          <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-          de
-          <b>{{ filtered().length }}</b>
-          usuarios
-        </p>
-        <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
-        <generic-pagination
-          class="pager"
-          noun="usuarios"
-          summaryText=" "
-          [page]="pageIndex()"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="[]"
-          [total]="filtered().length"
-          (pageChange)="setPage($event)"
-        />
-        <generic-select
-          class="page-size"
-          label="Por página"
-          [options]="pageSizeOptions"
-          [value]="'' + pageSize()"
-          (valueChange)="onPageSizeSelect($event)"
-        />
-      </div>
-    }
   }
 </div>
 

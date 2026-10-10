@@ -87,6 +87,17 @@ describe('UsersListPageComponent', () => {
     expect(rows().length).toBe(5);
   });
 
+  it('filters by several roles at once', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'ADMIN');
+    await fixture.whenStable();
+    expect(rows().length).toBe(5);
+    fixture.componentRef.setInput('role', 'ADMIN,STUDENT');
+    await fixture.whenStable();
+    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
+  });
+
   it('shows the translated status label', async () => {
     await load(buildUsers(25));
     fixture.componentRef.setInput('status', 'PENDING_EMAIL');
@@ -122,14 +133,12 @@ describe('UsersListPageComponent', () => {
     expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
   });
 
-  it('lets the user pick how many rows to show from the page size select', async () => {
+  it('does not offer a page size selector: the row count is fixed at 8', async () => {
     await load(buildUsers(25));
-    expect(host().querySelector('.page-size')).not.toBeNull();
-    fixture.componentRef.setInput('size', '20');
-    await fixture.whenStable();
-    expect(rows().length).toBe(20);
+    expect(host().querySelector('.page-size')).toBeNull();
+    expect(rows().length).toBe(8);
     const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–20 de 25 usuarios');
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
   });
 
   it('names the actions button of each row after its user', async () => {
@@ -247,6 +256,24 @@ describe('UsersListPageComponent', () => {
       fixture.componentRef.setInput('dir', 'asc');
       await fixture.whenStable();
       expect(firstCells().map(text => text.charAt(0))).toEqual(['a', 'c', 'b']);
+    });
+
+    it('sorts by role following the filter order when asked', async () => {
+      const student = { ...user('st', '2026-01-01T00:00:00Z'), role: 'STUDENT' as const };
+      const admin = { ...user('ad', '2026-02-01T00:00:00Z'), role: 'ADMIN' as const };
+      await load([student, admin]);
+      fixture.componentRef.setInput('sort', 'role');
+      fixture.componentRef.setInput('dir', 'asc');
+      await fixture.whenStable();
+      expect(firstCells()).toEqual(['st Test', 'ad Test']);
+    });
+
+    it('sorts by email ascending when asked', async () => {
+      await load([user('b'), user('a')]);
+      fixture.componentRef.setInput('sort', 'email');
+      fixture.componentRef.setInput('dir', 'asc');
+      await fixture.whenStable();
+      expect(firstCells()).toEqual(['a Test', 'b Test']);
     });
   });
 });
