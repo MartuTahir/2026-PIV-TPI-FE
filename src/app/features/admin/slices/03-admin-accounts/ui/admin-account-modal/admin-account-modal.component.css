@@ -13,28 +13,27 @@
 .form-group label {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--color-text, #f3f3f6);
+  color: var(--tpi-text);
 }
 
 .form-input {
   width: 100%;
   padding: 8px 12px;
-  background-color: var(--color-background, #12131f);
-  border: 1px solid var(--color-border, #2a2b3d);
+  background-color: var(--tpi-bg);
+  border: 1px solid var(--border-control);
   border-radius: 6px;
-  color: var(--color-text, #f3f3f6);
+  color: var(--tpi-text);
   font-size: 0.875rem;
   box-sizing: border-box;
 }
 
 .form-input:focus {
-  outline: none;
-  border-color: var(--color-primary, #e43d99);
+  border-color: var(--tpi-primary);
 }
 
 .field-error {
   font-size: 0.75rem;
-  color: #ef4444;
+  color: var(--tpi-danger);
 }
 
 .form-actions {

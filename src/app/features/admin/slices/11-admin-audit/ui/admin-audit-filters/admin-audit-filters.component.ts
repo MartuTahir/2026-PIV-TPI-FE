@@ -11,6 +11,7 @@ import {
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -39,7 +40,7 @@ export const PERIOD_OPTIONS: GenericSelectOption[] = [
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericButton],
+  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -42,7 +42,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
         <div class="header-actions">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="md"
             (click)="onCreateTrigger()"
             aria-label="Crear nuevo disparador de notificación"
@@ -93,7 +93,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           >
             <div class="empty-actions">
               <generic-button
-                variant="cyan"
+                variant="primary"
                 size="md"
                 (click)="onCreateTrigger()"
                 aria-label="Crear el primer disparador del sistema"
@@ -203,7 +203,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         </generic-button>
                       } @else {
                         <generic-button
-                          variant="cyan"
+                          variant="primary"
                           size="sm"
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="'Activar disparador ' + trigger.triggerName"

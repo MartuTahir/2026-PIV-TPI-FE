@@ -49,9 +49,9 @@
 }
 
 .role-chip.selected {
-  border-color: var(--tpi-secondary, #141c1e);
-  background: var(--tpi-secondary, #141c1e);
-  color: #fff;
+  border-color: var(--accent-secondary-fill);
+  background: var(--accent-secondary-fill);
+  color: var(--on-accent-secondary);
 }
 
 .alert {

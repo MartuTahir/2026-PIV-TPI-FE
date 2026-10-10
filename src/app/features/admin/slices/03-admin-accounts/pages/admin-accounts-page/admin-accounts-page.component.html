@@ -7,7 +7,7 @@
       </p>
     </div>
     <div class="header-actions">
-      <generic-button variant="magenta" (click)="openGrantModal()">
+      <generic-button variant="secondary" (click)="openGrantModal()">
         + Asignar Administrador
       </generic-button>
     </div>
@@ -107,7 +107,7 @@
         </generic-button>
         <generic-button
           type="button"
-          variant="magenta"
+          variant="secondary"
           [disabled]="newRole() === '' || revoking()"
           (click)="confirmRevocation()"
         >

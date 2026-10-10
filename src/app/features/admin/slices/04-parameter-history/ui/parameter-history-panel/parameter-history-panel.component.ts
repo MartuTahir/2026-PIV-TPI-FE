@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericIconButton, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryListComponent } from '../parameter-history-list/parameter-history-list.component';
@@ -13,7 +13,13 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
 @Component({
   selector: 'app-parameter-history-panel',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericSpinner, ParameterHistoryListComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericIconButton,
+    GenericSpinner,
+    ParameterHistoryListComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown.escape)': 'closed.emit()',
@@ -26,12 +32,13 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
           <span class="panel-subtitle">{{ parameterKey() }} · {{ summary() }}</span>
         </div>
         <button
+          genericIconButton
+          size="sm"
           type="button"
-          class="panel-close-btn"
           aria-label="Cerrar historial"
           (click)="closed.emit()"
         >
-          <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
@@ -100,40 +107,6 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
       font-size: 0.8125rem;
       font-weight: 600;
       color: var(--tpi-text-secondary, #8f918e);
-    }
-
-    .panel-close-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      padding: 0;
-      border: 1px solid transparent;
-      border-radius: var(--radius-control, 4px);
-      background: transparent;
-      color: var(--tpi-text-secondary, #8f918e);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .panel-close-btn:hover {
-      background: rgb(255 255 255 / 8%);
-      color: var(--tpi-text, #e4e2dc);
-    }
-
-    .panel-close-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    .close-icon {
-      width: 16px;
-      height: 16px;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
     }
 
     .panel-body {

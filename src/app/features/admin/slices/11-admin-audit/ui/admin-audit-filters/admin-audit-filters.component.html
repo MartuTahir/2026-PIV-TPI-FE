@@ -48,7 +48,13 @@
               />
               <span class="option-title">Seleccionar todos</span>
             </label>
-            <button type="button" class="clear-link-btn" (click)="clearSelectedEvents($event)">
+            <button
+              genericButton
+              variant="link"
+              size="sm"
+              type="button"
+              (click)="clearSelectedEvents($event)"
+            >
               Limpiar
             </button>
           </div>

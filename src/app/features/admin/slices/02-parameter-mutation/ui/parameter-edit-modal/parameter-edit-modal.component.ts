@@ -7,7 +7,13 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericIconButton,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import {
   humanizeEntryKey,
@@ -55,7 +61,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 @Component({
   selector: 'app-parameter-edit-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericTextarea, ParameterValueComponent],
+  imports: [
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericIconButton,
+    GenericTextarea,
+    ParameterValueComponent,
+  ],
   host: {
     '(document:keydown.escape)': 'onEscape()',
   },
@@ -67,13 +80,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           <span class="panel-subtitle">{{ parameter().key }}</span>
         </div>
         <button
+          genericIconButton
+          size="sm"
           type="button"
-          class="panel-close-btn"
           aria-label="Cerrar panel de edición"
           [disabled]="submitting()"
           (click)="cancelled.emit()"
         >
-          <svg class="close-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
@@ -181,25 +195,31 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       }
                     </div>
                     <button
+                      genericIconButton
+                      size="sm"
                       type="button"
-                      class="remove-option-btn"
                       [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
                       [disabled]="submitting()"
                       (click)="removeOption(row.id)"
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M18 6 6 18M6 6l12 12" />
                       </svg>
                     </button>
                   </div>
                 }
                 <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
                   type="button"
-                  class="add-option-btn"
+                  class="add-option"
                   [disabled]="submitting()"
                   (click)="addOption()"
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                  <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
                   Agregar opción
                 </button>
               }
@@ -320,40 +340,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       color: var(--tpi-text-secondary, #8f918e);
     }
 
-    .panel-close-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 2rem;
-      height: 2rem;
-      padding: 0;
-      border: 1px solid transparent;
-      border-radius: var(--radius-control, 4px);
-      background: transparent;
-      color: var(--tpi-text-secondary, #8f918e);
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .panel-close-btn:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--tpi-text, #e4e2dc);
-    }
-
-    .panel-close-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    .close-icon {
-      width: 16px;
-      height: 16px;
-      stroke: currentColor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      fill: none;
-    }
-
     .form {
       display: flex;
       flex: 1;
@@ -432,6 +418,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .input-with-unit:focus-within {
       border-color: var(--border-highlight, #b8a87a);
+      outline: 3px solid var(--focus-glow);
+      outline-offset: 2px;
     }
 
     .extra-row {
@@ -447,63 +435,13 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       color: var(--text-primary, #e4e2dc);
     }
 
-    .remove-option-btn,
-    .add-option-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid transparent;
-      border-radius: var(--radius-control, 4px);
-      background: transparent;
-      color: var(--tpi-text-secondary, #8f918e);
-      font-family: var(--font-arcade), sans-serif;
-      cursor: pointer;
-      transition:
-        background-color 0.15s ease,
-        color 0.15s ease;
-    }
-
-    .remove-option-btn {
-      width: 2rem;
-      height: 2rem;
-      padding: 0;
-    }
-
-    .add-option-btn {
+    .add-option {
       justify-self: start;
-      gap: 0.4rem;
-      padding: 0.4rem 0.75rem;
-      border-color: var(--border-subtle, #3a3b3e);
-      font-size: 0.8125rem;
-      font-weight: 600;
     }
 
-    .remove-option-btn:hover:not(:disabled),
-    .add-option-btn:hover:not(:disabled) {
-      background: rgb(255 255 255 / 8%);
-      color: var(--tpi-text, #e4e2dc);
-    }
-
-    .remove-option-btn:focus-visible,
-    .add-option-btn:focus-visible {
-      outline: 2px solid var(--tpi-primary);
-      outline-offset: 2px;
-    }
-
-    .remove-option-btn:disabled,
-    .add-option-btn:disabled {
+    [genericIconButton]:disabled {
       opacity: 0.45;
       cursor: not-allowed;
-    }
-
-    .remove-option-btn svg,
-    .add-option-btn svg {
-      width: 14px;
-      height: 14px;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
     }
 
     .field-input {
@@ -542,7 +480,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       padding: 0.5rem 0.75rem;
-      outline: none;
       cursor: pointer;
       transition: border-color 0.15s ease;
     }

@@ -262,7 +262,7 @@ describe('ParameterEditModalComponent', () => {
     };
 
     function addButton(): HTMLButtonElement | null {
-      return host.querySelector<HTMLButtonElement>('.add-option-btn');
+      return host.querySelector<HTMLButtonElement>('.add-option');
     }
 
     function addOption(): void {
@@ -311,7 +311,7 @@ describe('ParameterEditModalComponent', () => {
     it('removes an added option before saving', () => {
       openParameter(difficulties);
       addOption();
-      host.querySelector<HTMLButtonElement>('.remove-option-btn')?.click();
+      host.querySelector<HTMLButtonElement>('button[aria-label^="Quitar"]')?.click();
       fixture.detectChanges();
       typeInto(reasonField(), validReason);
 
@@ -324,7 +324,7 @@ describe('ParameterEditModalComponent', () => {
     it('does not let the original options be removed', () => {
       openParameter(difficulties);
 
-      expect(host.querySelectorAll('.remove-option-btn').length).toBe(0);
+      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
     });
 
     it('names the next level itself on the level curve', () => {

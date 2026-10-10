@@ -572,7 +572,9 @@ describe('ParameterCatalogPageComponent', () => {
       pickAction('PAR-01', 'Historial');
       fixture.detectChanges();
 
-      historyPanel()?.querySelector<HTMLButtonElement>('.panel-close-btn')?.click();
+      historyPanel()
+        ?.querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')
+        ?.click();
       fixture.detectChanges();
 
       expect(historyPanel()).toBeNull();

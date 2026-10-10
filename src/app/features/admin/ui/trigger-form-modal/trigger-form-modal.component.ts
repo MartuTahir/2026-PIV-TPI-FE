@@ -271,7 +271,7 @@ interface TriggerForm {
           Cancelar
         </generic-button>
         <generic-button
-          variant="cyan"
+          variant="primary"
           size="md"
           type="submit"
           form="trigger-form"
