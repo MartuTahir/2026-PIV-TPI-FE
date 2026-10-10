@@ -72,7 +72,7 @@ describe('ProfessorAssignmentModalComponent', () => {
   });
 
   it('renders a name search box inside the generic table', () => {
-    const search = fixture.debugElement.query(By.css('generic-table input.search'));
+    const search = fixture.debugElement.query(By.css('generic-table input[type="search"]'));
     expect(search).toBeTruthy();
     expect(search.attributes['placeholder']).toBe('Buscar por nombre...');
   });
