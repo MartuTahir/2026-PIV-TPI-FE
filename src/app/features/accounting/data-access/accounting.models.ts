@@ -12,14 +12,15 @@ export type BadgeAppearance = 'solid' | 'outline';
 /**
  * Single source of truth for how each challenge type is rendered with
  * `generic-badge`, wherever it appears. Practical uses `secondary`, never
- * `danger`: a content category must not look like an error or risk state, and
- * `gold` is already taken by the general items shown next to it.
+ * `danger`: a content category must not look like an error or risk state.
+ * `secondary` still paints like `primary` in `@2026-p4-fe/ui` 0.7.1, so it is
+ * told apart from Teóricos by its `outline` appearance instead of its color.
  */
 export const CHALLENGE_TYPE_META: Record<
   AccountingChallengeType,
   { label: string; tone: ArcadeTone; appearance: BadgeAppearance }
 > = {
-  practical: { label: 'Prácticos', tone: 'secondary', appearance: 'solid' },
+  practical: { label: 'Prácticos', tone: 'secondary', appearance: 'outline' },
   theoretical: { label: 'Teóricos', tone: 'primary', appearance: 'solid' },
   llm: { label: 'LLM', tone: 'success', appearance: 'solid' },
 };
