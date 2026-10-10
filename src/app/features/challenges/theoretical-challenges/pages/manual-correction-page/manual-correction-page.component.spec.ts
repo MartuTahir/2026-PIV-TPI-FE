@@ -32,6 +32,7 @@ const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection =
   points: 25,
   answer: 'La herencia permite\nreusar comportamiento',
   gradeScale: 100,
+  dueSoon: false,
   ...overrides,
 });
 
@@ -118,8 +119,8 @@ describe('ManualCorrectionPageComponent', () => {
   it('HU36 CA1: shows each pending answer with its statement, instructions, rubric and full answer', () => {
     pendingValue.set([answer(), answer({ correctionId: 'corr-2', statement: 'Defina interfaz' })]);
     countValue.set([
-      { contentId: 'content-1', pending: 1 },
-      { contentId: 'content-2', pending: 1 },
+      { contentId: 'content-1', pending: 1, nextDueAt: null },
+      { contentId: 'content-2', pending: 1, nextDueAt: null },
     ]);
 
     const fixture = render();
