@@ -73,7 +73,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       : '';
   if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
   if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
-  if (code === 'FORBIDDEN') return 'No tenés permisos de gestor para realizar esta asignación.';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+    return 'No tenés permisos de gestor para realizar esta asignación.';
   return requestErrorMessage(error, 'Revisá que el backend esté activo.');
 }
 
