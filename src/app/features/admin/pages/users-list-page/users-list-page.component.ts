@@ -1,6 +1,14 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -175,7 +183,10 @@ export class UsersListPageComponent {
 
   protected readonly sortKey = computed<SortKey>(() => {
     const requested = this.sort();
-    return requested === 'name' || requested === 'email' || requested === 'role' || requested === 'status'
+    return requested === 'name' ||
+      requested === 'email' ||
+      requested === 'role' ||
+      requested === 'status'
       ? requested
       : DEFAULT_SORT;
   });

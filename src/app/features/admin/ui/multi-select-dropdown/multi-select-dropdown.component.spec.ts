@@ -113,9 +113,7 @@ describe('MultiSelectDropdownComponent', () => {
   it('groups_withCategories_rendersCategoryHeaders', () => {
     setInputs({
       label: 'Eventos',
-      groups: [
-        { name: 'Parámetros', options: [{ value: 'P', label: 'Cambio de parámetro' }] },
-      ],
+      groups: [{ name: 'Parámetros', options: [{ value: 'P', label: 'Cambio de parámetro' }] }],
     });
     open();
 

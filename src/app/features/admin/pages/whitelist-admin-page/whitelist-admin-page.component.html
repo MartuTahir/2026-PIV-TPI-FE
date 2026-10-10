@@ -85,7 +85,9 @@
             <generic-callout
               tone="danger"
               [title]="
-                searching() ? 'No pudimos buscar en la lista.' : 'No pudimos cargar la lista blanca.'
+                searching()
+                  ? 'No pudimos buscar en la lista.'
+                  : 'No pudimos cargar la lista blanca.'
               "
             >
               @if (!searching()) {
