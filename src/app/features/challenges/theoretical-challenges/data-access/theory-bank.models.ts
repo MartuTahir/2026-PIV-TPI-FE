@@ -206,6 +206,37 @@ export interface OpenAnswerCriterion {
   rubric?: string;
 }
 
+export type ShortAnswerPayload = Record<string, never>;
+
+export interface ShortAnswerCriterion {
+  answers: string[];
+}
+
+export type NumericPayload = Record<string, never>;
+
+export interface NumericCriterion {
+  expected_value: number;
+  tolerance: number;
+}
+
+export interface MissingWordGap {
+  options: string[];
+}
+
+export interface MissingWordPayload {
+  text: string;
+  gaps: MissingWordGap[];
+  interaction?: 'drag';
+}
+
+export interface MissingWordCriterionGap {
+  correct_index: number;
+}
+
+export interface MissingWordCriterion {
+  gaps: MissingWordCriterionGap[];
+}
+
 /**
  * Payload sent to create (POST) or update (PUT) an item in the bank.
  */
@@ -292,6 +323,25 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.payload.open_answer.instructions_required': 'Falta la consigna',
   'item.criterion.open_answer.must_be_object': 'La rúbrica no es válida',
   'item.criterion.open_answer.rubric_must_be_text': 'La rúbrica tiene que ser texto',
+  'item.payload.short_answer.must_be_object': 'La configuración de respuesta corta no es válida',
+  'item.criterion.short_answer.answers_min_size': 'Debe ingresar al menos una respuesta válida',
+  'item.criterion.short_answer.answers_must_be_text': 'Todas las respuestas deben ser texto',
+  'item.criterion.short_answer.answers_must_not_be_blank':
+    'Las respuestas no pueden estar en blanco',
+  'item.payload.numeric.must_be_object': 'La configuración numérica no es válida',
+  'item.criterion.numeric.expected_value_required': 'Debe ingresar un valor numérico esperado',
+  'item.criterion.numeric.tolerance_required': 'Debe ingresar un margen de tolerancia',
+  'item.criterion.numeric.tolerance_negative': 'La tolerancia no puede ser negativa',
+  'item.payload.missing_word.interaction_invalid': 'El tipo de interacción no es válido',
+  'item.payload.missing_word.text_required': 'El texto con marcadores de hueco es obligatorio',
+  'item.payload.missing_word.gaps_min_size': 'Debe configurar al menos un hueco',
+  'item.payload.missing_word.gaps_marker_mismatch':
+    'La cantidad de marcadores ___ no coincide con los huecos configurados',
+  'item.payload.missing_word.options_min_size': 'Cada hueco debe tener al menos 2 opciones',
+  'item.criterion.missing_word.gaps_count_mismatch':
+    'Los criterios de corrección no coinciden con los huecos',
+  'item.criterion.missing_word.correct_index_out_of_range':
+    'La opción correcta de un hueco está fuera de rango',
   'item.payload.drag_and_drop_image.image_url_required': 'Falta la imagen de fondo',
   'item.payload.drag_and_drop_image.image_url_invalid': 'La dirección de la imagen no es válida',
   // HU48: what an edit cannot do, and the option ids the service keeps per option.

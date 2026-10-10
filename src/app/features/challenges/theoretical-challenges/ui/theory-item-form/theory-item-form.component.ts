@@ -12,6 +12,8 @@ import {
 import {
   FieldErrors,
   MatchingPair,
+  MissingWordCriterion,
+  MissingWordPayload,
   MultipleChoiceScoringMode,
   OpenAnswerCriterion,
   OpenAnswerPayload,
@@ -28,6 +30,9 @@ export const EDITABLE_THEORY_ITEM_TYPES: readonly TheoryItemType[] = [
   'TRUE_FALSE',
   'MATCHING',
   'ORDERING',
+  'SHORT_ANSWER',
+  'NUMERIC',
+  'MISSING_WORD',
   'OPEN_ANSWER',
 ];
 
@@ -137,8 +142,18 @@ interface FormSeed {
   matchingRight: string[];
   matchingPairs: MatchingPair[];
   orderingItems: string[];
+  saAnswers: string[];
+  numExpectedValue: string;
+  numTolerance: string;
   openInstructions: string;
   openRubric: string;
+  mwText: string;
+  mwGaps: MissingWordGapDraft[];
+}
+
+export interface MissingWordGapDraft {
+  options: string[];
+  correctIndex: number;
 }
 
 const BLANK_SEED: FormSeed = {
@@ -154,8 +169,13 @@ const BLANK_SEED: FormSeed = {
   matchingRight: ['', ''],
   matchingPairs: [],
   orderingItems: ['', ''],
+  saAnswers: [''],
+  numExpectedValue: '',
+  numTolerance: '0',
   openInstructions: '',
   openRubric: '',
+  mwText: '',
+  mwGaps: [{ options: ['', ''], correctIndex: 0 }],
 };
 
 /**
@@ -225,6 +245,35 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       const list = criterion?.order ?? payload?.items ?? [];
       if (list.length) {
         seed.orderingItems = [...list];
+      }
+      break;
+    }
+    case 'SHORT_ANSWER': {
+      const criterion = item.criterion as { answers?: string[] } | null;
+      if (criterion?.answers?.length) {
+        seed.saAnswers = [...criterion.answers];
+      }
+      break;
+    }
+    case 'NUMERIC': {
+      const criterion = item.criterion as { expected_value?: number; tolerance?: number } | null;
+      if (criterion?.expected_value !== undefined && criterion.expected_value !== null) {
+        seed.numExpectedValue = String(criterion.expected_value);
+      }
+      if (criterion?.tolerance !== undefined && criterion.tolerance !== null) {
+        seed.numTolerance = String(criterion.tolerance);
+      }
+      break;
+    }
+    case 'MISSING_WORD': {
+      const payload = item.payload as MissingWordPayload | null;
+      const criterion = item.criterion as MissingWordCriterion | null;
+      seed.mwText = payload?.text ?? '';
+      if (payload?.gaps?.length) {
+        seed.mwGaps = payload.gaps.map((gap, i) => ({
+          options: [...gap.options],
+          correctIndex: criterion?.gaps?.[i]?.correct_index ?? 0,
+        }));
       }
       break;
     }
@@ -348,6 +397,17 @@ export class TheoryItemFormComponent {
   /** The professor's grading guide. Optional, and the student never sees it. */
   readonly openRubric = linkedSignal(() => this.seed().openRubric);
 
+  // 6. SHORT_ANSWER
+  readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
+
+  // 7. NUMERIC
+  readonly numExpectedValue = linkedSignal(() => this.seed().numExpectedValue);
+  readonly numTolerance = linkedSignal(() => this.seed().numTolerance);
+
+  // 8. MISSING_WORD
+  readonly mwText = linkedSignal(() => this.seed().mwText);
+  readonly mwGaps = linkedSignal(() => this.seed().mwGaps);
+
   /**
    * What is still missing or wrong for the question to be sent, one message
    * per problem and naming the field (e.g. "La opción 3 está vacía."). It
@@ -385,6 +445,55 @@ export class TheoryItemFormComponent {
         }
         found.push(...blankMessages(this.orderingItems(), 'El elemento', 'Los elementos'));
         break;
+      case 'SHORT_ANSWER':
+        if (this.saAnswers().length === 0 || this.saAnswers().every(a => a.trim() === '')) {
+          found.push('Ingrese al menos una respuesta válida.');
+        } else {
+          found.push(...blankMessages(this.saAnswers(), 'La respuesta', 'Las respuestas'));
+        }
+        break;
+      case 'NUMERIC': {
+        const rawExpected = this.numExpectedValue().trim();
+        const rawTolerance = this.numTolerance().trim();
+        if (rawExpected === '' || isNaN(Number(rawExpected))) {
+          found.push('Ingrese un valor numérico esperado válido.');
+        }
+        if (rawTolerance === '' || isNaN(Number(rawTolerance))) {
+          found.push('Ingrese una tolerancia válida.');
+        } else if (Number(rawTolerance) < 0) {
+          found.push('La tolerancia no puede ser negativa.');
+        }
+        break;
+      }
+      case 'MISSING_WORD': {
+        const text = this.mwText().trim();
+        if (text === '') {
+          found.push('Falta el texto con huecos.');
+        }
+        const markers = (text.match(/___/g) ?? []).length;
+        if (markers === 0) {
+          found.push('El texto debe contener al menos un marcador «___».');
+        }
+        if (this.mwGaps().length === 0) {
+          found.push('Debe configurar al menos un hueco.');
+        } else if (markers !== this.mwGaps().length) {
+          found.push(
+            `La cantidad de marcadores «___» (${markers}) no coincide con los huecos configurados (${this.mwGaps().length}).`,
+          );
+        }
+        this.mwGaps().forEach((gap, gapIdx) => {
+          if (gap.options.length < 2) {
+            found.push(`El hueco ${gapIdx + 1} necesita al menos 2 opciones.`);
+          }
+          const blanks = gap.options.flatMap((opt, optIdx) =>
+            opt.trim() === '' ? [optIdx + 1] : [],
+          );
+          if (blanks.length > 0) {
+            found.push(`En el hueco ${gapIdx + 1}, faltan completar opciones.`);
+          }
+        });
+        break;
+      }
       case 'OPEN_ANSWER':
         if (this.openInstructions().trim() === '') {
           found.push('Falta la consigna.');
@@ -617,6 +726,72 @@ export class TheoryItemFormComponent {
     });
   }
 
+  // --- Handlers for SHORT_ANSWER ---
+  addSaAnswer(): void {
+    this.saAnswers.update(answers => [...answers, '']);
+  }
+
+  removeSaAnswer(index: number): void {
+    this.saAnswers.update(answers => answers.filter((_, i) => i !== index));
+  }
+
+  updateSaAnswer(index: number, value: string): void {
+    this.saAnswers.update(answers => answers.map((a, i) => (i === index ? value : a)));
+  }
+
+  // --- Handlers for MISSING_WORD ---
+  insertMwMarker(): void {
+    const current = this.mwText();
+    const endsWithSpace = current.endsWith(' ') || current === '';
+    this.mwText.set(current + (endsWithSpace ? '___ ' : ' ___ '));
+    const markerCount = (this.mwText().match(/___/g) ?? []).length;
+    if (markerCount > this.mwGaps().length) {
+      this.addMwGap();
+    }
+  }
+
+  addMwGap(): void {
+    this.mwGaps.update(gaps => [...gaps, { options: ['', ''], correctIndex: 0 }]);
+  }
+
+  removeMwGap(gapIdx: number): void {
+    this.mwGaps.update(gaps => gaps.filter((_, i) => i !== gapIdx));
+  }
+
+  addMwGapOption(gapIdx: number): void {
+    this.mwGaps.update(gaps =>
+      gaps.map((g, i) => (i === gapIdx ? { ...g, options: [...g.options, ''] } : g)),
+    );
+  }
+
+  removeMwGapOption(gapIdx: number, optIdx: number): void {
+    this.mwGaps.update(gaps =>
+      gaps.map((g, i) => {
+        if (i !== gapIdx) return g;
+        const newOptions = g.options.filter((_, oi) => oi !== optIdx);
+        const newCorrect =
+          g.correctIndex >= newOptions.length ? Math.max(0, newOptions.length - 1) : g.correctIndex;
+        return { options: newOptions, correctIndex: newCorrect };
+      }),
+    );
+  }
+
+  updateMwGapOption(gapIdx: number, optIdx: number, value: string): void {
+    this.mwGaps.update(gaps =>
+      gaps.map((g, i) =>
+        i === gapIdx
+          ? { ...g, options: g.options.map((opt, oi) => (oi === optIdx ? value : opt)) }
+          : g,
+      ),
+    );
+  }
+
+  setMwGapCorrectIndex(gapIdx: number, optIdx: number): void {
+    this.mwGaps.update(gaps =>
+      gaps.map((g, i) => (i === gapIdx ? { ...g, correctIndex: optIdx } : g)),
+    );
+  }
+
   // --- Error helper for #3022 ---
   getFieldError(fieldKey: string): string {
     return this.fieldErrors()[fieldKey] ?? '';
@@ -683,6 +858,34 @@ export class TheoryItemFormComponent {
       case 'ORDERING':
         payload = { items: this.orderingItems().map(i => i.trim()) };
         criterion = { order: this.orderingItems().map(i => i.trim()) };
+        break;
+      case 'SHORT_ANSWER':
+        payload = {};
+        criterion = {
+          answers: this.saAnswers()
+            .map(a => a.trim())
+            .filter(a => a !== ''),
+        };
+        break;
+      case 'NUMERIC':
+        payload = {};
+        criterion = {
+          expected_value: Number(this.numExpectedValue().trim()),
+          tolerance: Number(this.numTolerance().trim() || '0'),
+        };
+        break;
+      case 'MISSING_WORD':
+        payload = {
+          text: this.mwText().trim(),
+          gaps: this.mwGaps().map(g => ({
+            options: g.options.map(o => o.trim()),
+          })),
+        };
+        criterion = {
+          gaps: this.mwGaps().map(g => ({
+            correct_index: g.correctIndex,
+          })),
+        };
         break;
       case 'OPEN_ANSWER': {
         const rubric = this.openRubric().trim();

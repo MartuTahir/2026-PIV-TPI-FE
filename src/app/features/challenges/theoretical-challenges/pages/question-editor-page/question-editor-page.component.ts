@@ -23,11 +23,15 @@ import {
 import {
   FieldErrors,
   parseBackendError,
+  THEORY_ITEM_TYPE_LABELS,
   TheoryItem,
   TheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import {
+  EDITABLE_THEORY_ITEM_TYPES,
+  TheoryItemFormComponent,
+} from '../../ui/theory-item-form/theory-item-form.component';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
@@ -82,13 +86,10 @@ export class QuestionEditorPageComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
 
   // Type dropdown options
-  readonly typeOptions: GenericSelectOption[] = [
-    { value: 'MULTIPLE_CHOICE', label: 'Opción Múltiple' },
-    { value: 'TRUE_FALSE', label: 'Verdadero / Falso' },
-    { value: 'MATCHING', label: 'Emparejar' },
-    { value: 'ORDERING', label: 'Ordenar' },
-    { value: 'OPEN_ANSWER', label: 'Respuesta abierta' },
-  ];
+  readonly typeOptions: GenericSelectOption[] = EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+    value: type,
+    label: THEORY_ITEM_TYPE_LABELS[type],
+  }));
 
   ngOnInit(): void {
     const id = this.itemId();
@@ -153,8 +154,9 @@ export class QuestionEditorPageComponent implements OnInit {
       this.bankService.createItem(dto).subscribe({
         next: response => {
           this.isSaving.set(false);
-          this.successMessage.set('Pregunta creada exitosamente en el banco.');
-          void this.router.navigate(['/challenges/theoretical/questions', response.itemId, 'edit']);
+          void this.router.navigate(['/challenges/theoretical/bank'], {
+            queryParams: { created: response.itemId },
+          });
         },
         error: err => this.showSaveError(err),
       });

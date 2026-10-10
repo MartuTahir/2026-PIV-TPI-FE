@@ -289,3 +289,51 @@
   gap: 0.75rem;
   padding-top: 0.5rem;
 }
+
+.numeric-fields-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (width <= 44rem) {
+  .numeric-fields-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Missing Word (HU37) */
+.mw-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mw-gaps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-top: 1px solid var(--tpi-border);
+  padding-top: 1.25rem;
+}
+
+.mw-gaps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.mw-gap-card {
+  padding: 1rem;
+  border-radius: 0.375rem;
+  background: var(--bg-app);
+  border: 1px solid var(--tpi-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mw-gap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

@@ -261,13 +261,15 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().orderingItems()).toEqual(['C', 'A', 'B']);
     });
 
-    it('goes to the new question once it is created', () => {
+    it('goes back to the bank with created param once the question is created', () => {
       render();
       typeInto(query('generic-textarea textarea'), 'Any statement');
 
       submitForm();
 
-      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 99, 'edit']);
+      expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/bank'], {
+        queryParams: { created: 99 },
+      });
     });
   });
 
@@ -1002,6 +1004,251 @@ describe('QuestionEditorPageComponent', () => {
         'Este tipo de pregunta está diferido y todavía no se puede usar',
       );
       expect(pageText()).not.toContain('item.type.deferred');
+    });
+  });
+
+  describe('short answer and numeric questions', () => {
+    const SHORT_ITEM: TheoryItem = {
+      itemId: 8,
+      itemVersionId: 80,
+      versionNumber: 1,
+      statement: 'Capital of Argentina?',
+      type: 'SHORT_ANSWER',
+      payload: {},
+      criterion: { answers: ['Buenos Aires', 'CABA'] },
+      authorId: 'prof-1',
+      totalVersions: 1,
+      createdAt: '2026-09-01T10:00:00Z',
+    };
+
+    const NUMERIC_ITEM: TheoryItem = {
+      itemId: 9,
+      itemVersionId: 90,
+      versionNumber: 1,
+      statement: 'Value of PI?',
+      type: 'NUMERIC',
+      payload: {},
+      criterion: { expected_value: 3.14, tolerance: 0.01 },
+      authorId: 'prof-1',
+      totalVersions: 1,
+      createdAt: '2026-09-01T10:00:00Z',
+    };
+
+    it('offers SHORT_ANSWER and NUMERIC in typeOptions', () => {
+      const page = render();
+      expect(page.typeOptions).toContainEqual({
+        value: 'SHORT_ANSWER',
+        label: 'Respuesta corta',
+      });
+      expect(page.typeOptions).toContainEqual({
+        value: 'NUMERIC',
+        label: 'Numérica',
+      });
+    });
+
+    it('creates a short answer question with accepted answers', () => {
+      render();
+      chooseType('SHORT_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
+      typeByPlaceholder('Variante de respuesta 1', 'Buenos Aires');
+      clickButton('+ Agregar Variante');
+      typeByPlaceholder('Variante de respuesta 2', 'CABA');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Capital of Argentina?',
+        type: 'SHORT_ANSWER',
+        payload: {},
+        criterion: { answers: ['Buenos Aires', 'CABA'] },
+      });
+    });
+
+    it('warns when short answer variants are empty', () => {
+      render();
+      chooseType('SHORT_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Capital of Argentina?');
+      typeByPlaceholder('Variante de respuesta 1', '   ');
+
+      expect(form().problems()).toEqual(['Ingrese al menos una respuesta válida.']);
+    });
+
+    it('creates a numeric question with expected value and tolerance', () => {
+      render();
+      chooseType('NUMERIC');
+      typeInto(query('generic-textarea textarea'), 'Value of PI?');
+      typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '3.14');
+      typeInto(query('input[placeholder="0"]'), '0.01');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Value of PI?',
+        type: 'NUMERIC',
+        payload: {},
+        criterion: { expected_value: 3.14, tolerance: 0.01 },
+      });
+    });
+
+    it('warns when numeric values are missing or invalid', () => {
+      render();
+      chooseType('NUMERIC');
+      typeInto(query('generic-textarea textarea'), 'Value of PI?');
+      typeInto(query('input[placeholder="Ej: 42 o 3.14"]'), '');
+      typeInto(query('input[placeholder="0"]'), '-1');
+
+      expect(form().problems()).toContain('Ingrese un valor numérico esperado válido.');
+      expect(form().problems()).toContain('La tolerancia no puede ser negativa.');
+    });
+
+    it('opens and edits a saved short answer item', () => {
+      getItem.mockReturnValue(of(SHORT_ITEM));
+      updateItem.mockReturnValue(of({ ...SHORT_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('8');
+
+      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 1"]').value).toBe(
+        'Buenos Aires',
+      );
+      expect(query<HTMLInputElement>('input[placeholder="Variante de respuesta 2"]').value).toBe(
+        'CABA',
+      );
+
+      typeByPlaceholder('Variante de respuesta 1', 'BsAs');
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalledWith(8, {
+        statement: 'Capital of Argentina?',
+        type: 'SHORT_ANSWER',
+        payload: {},
+        criterion: { answers: ['BsAs', 'CABA'] },
+      });
+    });
+
+    it('opens and edits a saved numeric item', () => {
+      getItem.mockReturnValue(of(NUMERIC_ITEM));
+      updateItem.mockReturnValue(of({ ...NUMERIC_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('9');
+
+      expect(query<HTMLInputElement>('input[placeholder="Ej: 42 o 3.14"]').value).toBe('3.14');
+      expect(query<HTMLInputElement>('input[placeholder="0"]').value).toBe('0.01');
+
+      typeInto(query('input[placeholder="0"]'), '0.02');
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalledWith(9, {
+        statement: 'Value of PI?',
+        type: 'NUMERIC',
+        payload: {},
+        criterion: { expected_value: 3.14, tolerance: 0.02 },
+      });
+    });
+  });
+
+  describe('missing word questions (HU37)', () => {
+    const MW_PLACEHOLDER =
+      'Ej: En la arquitectura limpia, las entidades ___ de los frameworks, mientras que los casos de uso ___ la lógica de aplicación.';
+
+    const MISSING_WORD_ITEM: TheoryItem = {
+      itemId: 10,
+      itemVersionId: 100,
+      versionNumber: 1,
+      statement: 'Complete the sentence',
+      type: 'MISSING_WORD',
+      payload: {
+        text: 'The sky is ___ and grass is ___',
+        gaps: [{ options: ['blue', 'red'] }, { options: ['green', 'yellow'] }],
+      },
+      criterion: {
+        gaps: [{ correct_index: 0 }, { correct_index: 0 }],
+      },
+      authorId: 'prof-1',
+      totalVersions: 1,
+      createdAt: '2026-09-01T10:00:00Z',
+    };
+
+    it('offers MISSING_WORD in typeOptions', () => {
+      const page = render();
+      expect(page.typeOptions).toContainEqual({
+        value: 'MISSING_WORD',
+        label: 'Palabra faltante',
+      });
+    });
+
+    it('creates a missing word question with text and gap options', () => {
+      render();
+      chooseType('MISSING_WORD');
+      typeInto(
+        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        'Complete the sentence',
+      );
+      typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'The sky is ___');
+      typeByPlaceholder('Opción 1', 'blue');
+      typeByPlaceholder('Opción 2', 'red');
+
+      submitForm();
+
+      expect(sentRequest(createItem)).toEqual({
+        statement: 'Complete the sentence',
+        type: 'MISSING_WORD',
+        payload: {
+          text: 'The sky is ___',
+          gaps: [{ options: ['blue', 'red'] }],
+        },
+        criterion: {
+          gaps: [{ correct_index: 0 }],
+        },
+      });
+    });
+
+    it('inserts a marker and adds a gap when clicking the button', () => {
+      render();
+      chooseType('MISSING_WORD');
+      clickButton('+ Insertar marcador «___»');
+
+      const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
+      expect(textarea.value).toContain('___');
+      expect(form().mwGaps().length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('warns when missing word text is missing or markers mismatch gaps', () => {
+      render();
+      chooseType('MISSING_WORD');
+      typeInto(
+        query('textarea[placeholder="Escriba aquí la consigna detallada..."]'),
+        'Complete the sentence',
+      );
+      typeInto(query(`textarea[placeholder="${MW_PLACEHOLDER}"]`), 'No markers here');
+
+      expect(form().problems()).toContain('El texto debe contener al menos un marcador «___».');
+      expect(form().problems()).toContain(
+        'La cantidad de marcadores «___» (0) no coincide con los huecos configurados (1).',
+      );
+    });
+
+    it('opens and edits a saved missing word item', () => {
+      getItem.mockReturnValue(of(MISSING_WORD_ITEM));
+      updateItem.mockReturnValue(of({ ...MISSING_WORD_ITEM, versionNumber: 2, totalVersions: 2 }));
+      render('10');
+
+      const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
+      expect(textarea.value).toBe('The sky is ___ and grass is ___');
+
+      expect(form().mwGaps().length).toBe(2);
+
+      typeByPlaceholder('Opción 1', 'dark blue');
+      submitForm();
+
+      expect(updateItem).toHaveBeenCalledWith(10, {
+        statement: 'Complete the sentence',
+        type: 'MISSING_WORD',
+        payload: {
+          text: 'The sky is ___ and grass is ___',
+          gaps: [{ options: ['dark blue', 'red'] }, { options: ['green', 'yellow'] }],
+        },
+        criterion: {
+          gaps: [{ correct_index: 0 }, { correct_index: 0 }],
+        },
+      });
     });
   });
 });
