@@ -121,7 +121,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(text).toContain('Estudiante de la TUP');
     expect(text).toContain('Actividad de la cuenta');
     expect(text).toContain('Último acceso');
-    expect(text).toContain('Primer acceso');
+    expect(text).toContain('Miembro desde');
   });
 
   it('omits the activity section when the user has not logged in yet', () => {
@@ -139,7 +139,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     });
 
     expect(root.textContent).toContain('Último acceso');
-    expect(root.textContent).not.toContain('Primer acceso');
+    expect(root.textContent).not.toContain('Miembro desde');
   });
 
   it('leaves the extended profile out, without breaking the page, when it fails to load', () => {

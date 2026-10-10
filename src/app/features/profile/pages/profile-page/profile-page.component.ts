@@ -77,15 +77,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   validation: 'profile.details.errors.invalid',
 };
 
-/** Local date and time, or `null` when the value is missing or unparsable. */
-function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 /**
  * Own profile, with one layout per role (student, professor, gestor/admin): identity
  * card with photo and bio, then tabs for the account (role shortcuts, extended profile,
@@ -153,13 +144,6 @@ export class ProfilePageComponent {
   protected readonly editingDetails = signal(false);
   protected readonly savingDetails = signal(false);
   protected readonly detailsError = signal<string | null>(null);
-
-  protected readonly firstAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.firstAccessAt),
-  );
-  protected readonly lastAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.lastAccessAt),
-  );
 
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   protected readonly bioEditing = signal(false);

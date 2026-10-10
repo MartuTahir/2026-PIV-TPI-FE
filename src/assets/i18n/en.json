@@ -1083,6 +1083,8 @@
       "noun": "students",
       "showing": "Showing",
       "of": "of",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "perPage": "Per page",
       "columns": {
         "student": "Student",
@@ -1250,10 +1252,12 @@
     "activity": {
       "title": "Account activity",
       "last": "Last access",
-      "first": "First access"
+      "memberSince": "Member since",
+      "viewHistory": "View access history →"
     },
     "accessHistory": {
       "title": "Access history",
+      "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
       "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
@@ -1265,6 +1269,8 @@
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
       "unknownDevice": "Unknown",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "noun": "sign-ins",
       "showing": "Showing",
       "of": "of",
@@ -1279,7 +1285,24 @@
       }
     },
     "details": {
+      "title": "Profile details",
+      "subtitle": "Optional information about you that you can fill in and change.",
+      "edit": "Edit details",
+      "country": "Country",
+      "countryPlaceholder": "Choose a country",
+      "city": "City",
+      "timeZone": "Time zone",
+      "timeZonePlaceholder": "Choose a time zone",
+      "localTime": "it is now {{ time }}",
+      "notSet": "Not specified",
+      "emailVisible": "Show my email to course members",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saveErrorTitle": "We could not save your changes",
       "errors": {
+        "maxLength": "Maximum {{ max }} characters.",
+        "html": "HTML code is not allowed.",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }

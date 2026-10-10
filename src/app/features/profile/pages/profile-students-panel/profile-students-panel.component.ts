@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import {
   GenericCard,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
@@ -34,6 +36,7 @@ const PAGE_SIZES = [10, 25, 50];
   standalone: true,
   imports: [
     GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -79,15 +82,17 @@ const PAGE_SIZES = [10, 25, 50];
               [value]="activeCohort()"
               (valueChange)="onCohort($event)"
             />
-            <generic-view-toggle
-              [mode]="mode()"
-              (modeChange)="mode.set($event)"
-              [groupLabel]="'profile.students.view' | t"
-              [cardsLabel]="'profile.students.cards' | t"
-              [cardsTitle]="'profile.students.cards' | t"
-              [listLabel]="'profile.students.grid' | t"
-              [listTitle]="'profile.students.grid' | t"
-            />
+            <div class="view">
+              <generic-view-toggle
+                [mode]="mode()"
+                (modeChange)="mode.set($event)"
+                [groupLabel]="'profile.students.view' | t"
+                [cardsLabel]="'profile.students.cards' | t"
+                [cardsTitle]="'profile.students.cards' | t"
+                [listLabel]="'profile.students.grid' | t"
+                [listTitle]="'profile.students.grid' | t"
+              />
+            </div>
           </div>
 
           @if (rosterLoading()) {
@@ -104,6 +109,15 @@ const PAGE_SIZES = [10, 25, 50];
               }}
             </p>
           } @else {
+            <div class="toolbar">
+              <generic-dropdown
+                [label]="'profile.students.pageSizeButton' | t: { size: pageSize() }"
+                align="right"
+                [items]="sizeItems()"
+                (itemSelect)="setPageSize($event)"
+              />
+            </div>
+
             @if (mode() === 'cards') {
               <ul class="cards" role="list">
                 @for (student of students(); track student.studentNumber) {
@@ -134,12 +148,9 @@ const PAGE_SIZES = [10, 25, 50];
               [page]="page()"
               (pageChange)="page.set($event)"
               [pageSize]="pageSize()"
-              (pageSizeChange)="pageSize.set($event)"
-              [pageSizeOptions]="pageSizes"
               [noun]="'profile.students.noun' | t"
               [showingLabel]="'profile.students.showing' | t"
               [ofLabel]="'profile.students.of' | t"
-              [pageSizeLabel]="'profile.students.perPage' | t"
             />
           }
         }
@@ -171,6 +182,19 @@ const PAGE_SIZES = [10, 25, 50];
 
     .course {
       flex: 0 1 260px;
+    }
+
+    /* Same height as the inputs next to it, so the toggle sits on their baseline. */
+    .view {
+      display: flex;
+      align-items: center;
+      min-height: 40px;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 8px;
     }
 
     .empty {
@@ -218,13 +242,47 @@ const PAGE_SIZES = [10, 25, 50];
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
+    /*
+     * Summary on the left, page buttons in the middle of the row (the empty third column keeps
+     * them centred whatever the summary's width).
+     * TODO: drop this once GenericPagination supports this alignment natively.
+     */
+    :host ::ng-deep generic-pagination .tpi-pager {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px 24px;
+    }
+
+    :host ::ng-deep generic-pagination .tpi-pager-controls {
+      grid-column: 2;
+      justify-content: center;
+    }
+
+    @media (width <= 640px) {
+      :host ::ng-deep generic-pagination .tpi-pager {
+        grid-template-columns: 1fr;
+      }
+
+      :host ::ng-deep generic-pagination .tpi-pager-controls {
+        grid-column: 1;
+      }
+    }
   `,
 })
 export class ProfileStudentsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
 
-  protected readonly pageSizes = PAGE_SIZES;
+  /** The size in use is marked with a check; the menu has no notion of a selected entry. */
+  protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return PAGE_SIZES.map(size => {
+      const label = this.i18n.t('profile.students.pageSizeOption', { size });
+      return { id: String(size), label: size === this.pageSize() ? `✓ ${label}` : label };
+    });
+  });
 
   private readonly cohortsResource = this.courses.getMyCohortsResource(
     () => 'ALL',
@@ -292,6 +350,15 @@ export class ProfileStudentsPanelComponent {
 
   protected onSearch(term: string): void {
     this.search.set(term);
+    this.page.set(0);
+  }
+
+  protected setPageSize(item: GenericMenuItem): void {
+    const size = Number(item.id);
+    if (!PAGE_SIZES.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.pageSize.set(size);
     this.page.set(0);
   }
 

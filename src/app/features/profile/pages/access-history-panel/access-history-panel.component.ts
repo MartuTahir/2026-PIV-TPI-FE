@@ -15,8 +15,10 @@ import {
 
 import {
   GenericButton,
-  GenericCard,
+  GenericDisclosure,
+  GenericDropdown,
   GenericEmptyState,
+  GenericMenuItem,
   GenericPagination,
   GenericSpinner,
   GenericTable,
@@ -31,7 +33,8 @@ import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
 import { formatDevice } from '../../data-access/user-agent.parser';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
+const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * "Access history" of the security tab: the caller's own successful logins, newest first,
@@ -43,7 +46,8 @@ const PAGE_SIZE = 10;
   standalone: true,
   imports: [
     GenericButton,
-    GenericCard,
+    GenericDisclosure,
+    GenericDropdown,
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
@@ -52,59 +56,75 @@ const PAGE_SIZE = 10;
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <generic-card>
-      <section class="panel" aria-labelledby="profile-access-history-title">
-        <h2 id="profile-access-history-title">{{ 'profile.accessHistory.title' | t }}</h2>
-        <p class="lead">{{ 'profile.accessHistory.lead' | t }}</p>
-        @if (retentionDays(); as days) {
-          <p class="lead">{{ retentionKey() | t: { days } }}</p>
-        }
+    <generic-disclosure
+      [title]="'profile.accessHistory.title' | t"
+      [summary]="'profile.accessHistory.summary' | t"
+      [count]="count()"
+      [(open)]="open"
+    >
+      <p class="lead">{{ 'profile.accessHistory.lead' | t }}</p>
+      @if (retentionDays(); as days) {
+        <p class="lead">{{ retentionKey() | t: { days } }}</p>
+      }
 
-        @if (loading()) {
-          <generic-spinner size="sm" [label]="'profile.accessHistory.loading' | t" />
-        } @else if (failed()) {
-          <generic-empty-state
-            [title]="'profile.accessHistory.errorTitle' | t"
-            [description]="'profile.accessHistory.errorDescription' | t"
+      @if (loading()) {
+        <generic-spinner size="sm" [label]="'profile.accessHistory.loading' | t" />
+      } @else if (failed()) {
+        <generic-empty-state
+          [title]="'profile.accessHistory.errorTitle' | t"
+          [description]="'profile.accessHistory.errorDescription' | t"
+        />
+        <generic-button variant="secondary" size="sm" (click)="retry()">
+          {{ 'profile.accessHistory.retry' | t }}
+        </generic-button>
+      } @else if (entries().length === 0) {
+        <div role="status">
+          <generic-empty-state [description]="'profile.accessHistory.empty' | t" />
+        </div>
+      } @else {
+        <div class="toolbar">
+          <generic-dropdown
+            [label]="'profile.accessHistory.pageSizeButton' | t: { size: pageSize() }"
+            align="right"
+            [items]="sizeItems()"
+            (itemSelect)="setPageSize($event)"
           />
-          <generic-button variant="secondary" size="sm" (click)="retry()">
-            {{ 'profile.accessHistory.retry' | t }}
-          </generic-button>
-        } @else if (entries().length === 0) {
-          <div role="status">
-            <generic-empty-state [description]="'profile.accessHistory.empty' | t" />
-          </div>
-        } @else {
-          <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
-            <generic-table
-              [columns]="columns()"
-              [rows]="rows()"
-              [searchable]="false"
-              [pageSize]="rows().length"
-            />
-          </div>
+        </div>
+        <div class="rows" [attr.aria-busy]="refreshing() ? 'true' : null">
+          <generic-table
+            [columns]="columns()"
+            [rows]="rows()"
+            [searchable]="false"
+            [pageSize]="rows().length"
+          />
+        </div>
 
-          <generic-pagination
-            #pager
-            [total]="total()"
-            [page]="page()"
-            (pageChange)="goTo($event)"
-            [pageSize]="pageSize"
-            [noun]="'profile.accessHistory.noun' | t"
-            [showingLabel]="'profile.accessHistory.showing' | t"
-            [ofLabel]="'profile.accessHistory.of' | t"
-            [navLabel]="'profile.accessHistory.nav' | t"
-            [previousLabel]="'profile.accessHistory.previous' | t"
-            [nextLabel]="'profile.accessHistory.next' | t"
-            [pageLabel]="'profile.accessHistory.page' | t"
-          />
-        }
-      </section>
-    </generic-card>
+        <generic-pagination
+          #pager
+          [total]="total()"
+          [page]="page()"
+          (pageChange)="goTo($event)"
+          [pageSize]="pageSize()"
+          [noun]="'profile.accessHistory.noun' | t"
+          [showingLabel]="'profile.accessHistory.showing' | t"
+          [ofLabel]="'profile.accessHistory.of' | t"
+          [navLabel]="'profile.accessHistory.nav' | t"
+          [previousLabel]="'profile.accessHistory.previous' | t"
+          [nextLabel]="'profile.accessHistory.next' | t"
+          [pageLabel]="'profile.accessHistory.page' | t"
+        />
+      }
+    </generic-disclosure>
   `,
   styles: `
     :host {
       display: block;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 8px;
     }
 
     .lead {
@@ -155,12 +175,22 @@ export class AccessHistoryPanelComponent {
     read: ElementRef,
   });
 
-  protected readonly pageSize = PAGE_SIZE;
+  protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  /** The size in use is marked with a check; the menu has no notion of a selected entry. */
+  protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return PAGE_SIZE_OPTIONS.map(size => {
+      const label = this.i18n.t('profile.accessHistory.pageSizeOption', { size });
+      return { id: String(size), label: size === this.pageSize() ? `✓ ${label}` : label };
+    });
+  });
+  /** Collapsed by default: the list is secondary to the account actions around it. */
+  protected readonly open = signal(false);
   protected readonly page = signal(0);
 
   private readonly resource = inject(AccessHistoryService).historyResource(
     () => this.page(),
-    () => PAGE_SIZE,
+    () => this.pageSize(),
   );
 
   /**
@@ -179,6 +209,8 @@ export class AccessHistoryPanelComponent {
 
   protected readonly entries = computed(() => this.lastPage()?.content ?? []);
   protected readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
+  /** Unknown (no badge) until the first page arrives. */
+  protected readonly count = computed(() => (this.lastPage() ? this.total() : undefined));
   protected readonly retentionDays = computed(() => this.lastPage()?.retentionDays);
   /** There is no plural in the dictionaries, so "1 day" has its own sentence. */
   protected readonly retentionKey = computed(() =>
@@ -237,6 +269,16 @@ export class AccessHistoryPanelComponent {
       device: formatDevice(entry.userAgent, unknownDevice),
     }));
   });
+
+  /** A different size changes where every page starts, so it goes back to the first one. */
+  protected setPageSize(item: GenericMenuItem): void {
+    const size = Number(item.id);
+    if (!PAGE_SIZE_OPTIONS.some(option => option === size) || size === this.pageSize()) {
+      return;
+    }
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
 
   protected retry(): void {
     this.resource.reload();

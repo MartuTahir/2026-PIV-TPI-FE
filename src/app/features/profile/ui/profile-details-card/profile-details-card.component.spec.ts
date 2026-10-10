@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
   UpdateProfileDetailsRequest,
@@ -30,7 +31,10 @@ describe('ProfileDetailsCardComponent', () => {
   let fixture: ComponentFixture<ProfileDetailsCardComponent>;
 
   function setUp(details: ProfileDetails, editing = false): HTMLElement {
-    TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+    TestBed.configureTestingModule({
+      imports: [ProfileDetailsCardComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(ProfileDetailsCardComponent);
     fixture.componentRef.setInput('details', details);
     fixture.componentRef.setInput('editing', editing);
@@ -67,20 +71,57 @@ describe('ProfileDetailsCardComponent', () => {
       // The description is part of the answer but not shown yet (task #4489).
       expect(text).not.toContain('Estudiante de la TUP');
       expect(text).not.toContain('Descripción');
-      expect(text).toContain('Email visible para el curso');
+      // The email already sits in the identity card above.
+      expect(text).not.toContain('Email visible para el curso');
     });
 
     it('shows "Sin especificar" for a profile that was never filled, without failing', () => {
       const root = setUp(NEVER_SET);
 
       const rows = Array.from(root.querySelectorAll('dd')).map(dd => dd.textContent?.trim());
-      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar', 'No']);
+      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar']);
     });
 
     it('treats a blank city (cleared by the user) as not specified', () => {
       const root = setUp({ ...FILLED, city: '' });
 
       expect(root.textContent).toContain('Sin especificar');
+    });
+
+    it('shows the local time next to the time zone', () => {
+      const root = setUp(FILLED);
+
+      expect(root.textContent).toMatch(/ahora son las \d{1,2}:\d{2}/);
+    });
+
+    it('shows the activity inside the card, with relative dates', () => {
+      const root = setUp({
+        ...FILLED,
+        lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        firstAccessAt: '2026-03-03T09:15:00Z',
+      });
+      const text = root.textContent ?? '';
+
+      expect(text).toContain('Actividad de la cuenta');
+      expect(text).toContain('Último acceso');
+      expect(text).toContain('hace 2 horas');
+      expect(text).toContain('Miembro desde');
+    });
+
+    it('omits the activity when the user has not signed in yet', () => {
+      const root = setUp(FILLED);
+
+      expect(root.textContent).not.toContain('Actividad de la cuenta');
+    });
+
+    it('asks to see the access history from the activity block', () => {
+      const root = setUp({ ...FILLED, lastAccessAt: new Date().toISOString() });
+      let requested = false;
+      fixture.componentInstance.historyRequested.subscribe(() => (requested = true));
+
+      buttonByText(root, 'Ver historial de accesos').click();
+
+      expect(requested).toBe(true);
     });
 
     it('asks to edit when the button is pressed', () => {
@@ -169,7 +210,10 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('locks the selects while the save is in flight', () => {
-      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideSpanishI18n()],
+      });
       fixture = TestBed.createComponent(ProfileDetailsCardComponent);
       fixture.componentRef.setInput('details', FILLED);
       fixture.componentRef.setInput('editing', true);
@@ -187,7 +231,10 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('shows the error the page gives it', () => {
-      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideSpanishI18n()],
+      });
       fixture = TestBed.createComponent(ProfileDetailsCardComponent);
       fixture.componentRef.setInput('details', FILLED);
       fixture.componentRef.setInput('editing', true);

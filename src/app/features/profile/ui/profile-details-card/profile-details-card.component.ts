@@ -21,6 +21,8 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import {
   CITY_MAX_LENGTH,
   ProfileDetails,
@@ -31,11 +33,48 @@ import {
 } from '../../data-access/profile-details.models';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
 
-const NOT_SET = 'Sin especificar';
-
 /** A cleared text field is stored blank, so empty counts as not set too. */
-function textOrNotSet(value: string | null): string {
-  return value !== null && value.trim() !== '' ? value : NOT_SET;
+function textOrNull(value: string | null): string | null {
+  return value !== null && value.trim() !== '' ? value : null;
+}
+
+/** One access timestamp: how long ago, plus the exact local date. */
+interface AccessMoment {
+  relative: string;
+  exact: string;
+}
+
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * 24 * 3600],
+  ['month', 30 * 24 * 3600],
+  ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600],
+  ['hour', 3600],
+  ['minute', 60],
+];
+
+/** "2 hours ago" in the given locale; under a minute reads as "now". */
+function formatRelative(date: Date, locale: string, now: number): string {
+  const seconds = Math.round((date.getTime() - now) / 1000);
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const match = RELATIVE_UNITS.find(([, size]) => Math.abs(seconds) >= size);
+  return match
+    ? formatter.format(Math.trunc(seconds / match[1]), match[0])
+    : formatter.format(0, 'second');
+}
+
+/** Current time in an IANA zone, or `null` when the browser does not know the zone. */
+function localTime(timeZone: string | null, locale: string): string | null {
+  if (!timeZone) return null;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }).format(new Date());
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -53,6 +92,7 @@ function textOrNotSet(value: string | null): string {
     GenericCard,
     GenericSwitch,
     GenericTitle,
+    TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-details-card.component.html',
@@ -60,6 +100,7 @@ function textOrNotSet(value: string | null): string {
 })
 export class ProfileDetailsCardComponent {
   private readonly fb = inject(FormBuilder);
+  private readonly i18n = inject(I18nPort);
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
@@ -67,6 +108,7 @@ export class ProfileDetailsCardComponent {
   readonly errorMessage = input<string | null>(null);
 
   readonly editRequested = output<void>();
+  readonly historyRequested = output<void>();
   readonly cancelled = output<void>();
   readonly saved = output<UpdateProfileDetailsRequest>();
 
@@ -83,18 +125,43 @@ export class ProfileDetailsCardComponent {
     emailVisibleToCourse: false,
   });
 
+  private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
+
+  /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
     const details = this.details();
     const country = this.countries.find(option => option.value === details.country);
     return [
-      { label: 'País', value: country?.label ?? details.country ?? NOT_SET },
-      { label: 'Ciudad', value: textOrNotSet(details.city) },
-      { label: 'Zona horaria', value: details.timeZone?.replace(/_/g, ' ') ?? NOT_SET },
       {
-        label: 'Email visible para el curso',
-        value: details.emailVisibleToCourse ? 'Sí' : 'No',
+        key: 'country',
+        label: 'profile.details.country',
+        value: country?.label ?? details.country,
+        extra: null,
+        wide: false,
+      },
+      {
+        key: 'city',
+        label: 'profile.details.city',
+        value: textOrNull(details.city),
+        extra: null,
+        wide: false,
+      },
+      {
+        key: 'timeZone',
+        label: 'profile.details.timeZone',
+        value: details.timeZone?.replace(/_/g, ' ') ?? null,
+        extra: localTime(details.timeZone, this.locale()),
+        wide: true,
       },
     ];
+  });
+
+  /** Last and first access; `null` when the user has never signed in. */
+  protected readonly activity = computed(() => {
+    const { lastAccessAt, firstAccessAt } = this.details();
+    const last = this.accessMoment(lastAccessAt);
+    const first = this.accessMoment(firstAccessAt);
+    return last || first ? { last, first } : null;
   });
 
   constructor() {
@@ -140,8 +207,21 @@ export class ProfileDetailsCardComponent {
 
   /** Mirrors the backend rules so the user finds out before the round trip. */
   private textError(value: string, maxLength: number): string {
-    if (normalizeText(value).length > maxLength) return `Máximo ${maxLength} caracteres.`;
-    if (containsHtml(value)) return 'No se permite código HTML.';
+    if (normalizeText(value).length > maxLength) {
+      return this.i18n.t('profile.details.errors.maxLength', { max: maxLength });
+    }
+    if (containsHtml(value)) return this.i18n.t('profile.details.errors.html');
     return '';
+  }
+
+  private accessMoment(value: string | null): AccessMoment | null {
+    if (!value) return null;
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return null;
+    const locale = this.locale();
+    return {
+      relative: formatRelative(date, locale, Date.now()),
+      exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
+    };
   }
 }
