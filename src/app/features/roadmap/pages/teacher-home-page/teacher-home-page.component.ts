@@ -22,9 +22,6 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
       <div class="rm-bar">
         <h2 class="rm-bar-title title-font">VISTA DEL PROFESOR</h2>
         <div class="rm-bar-actions">
-          <generic-button routerLink="/roadmap/badges" variant="gold" size="sm">
-            🏅 Insignias
-          </generic-button>
           <app-role-switch />
         </div>
       </div>
@@ -79,6 +76,13 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
                   [routerLink]="['/roadmap/teacher/map', a.courseCohortId]"
                 >
                   🗺️ Mapa
+                </generic-button>
+                <generic-button
+                  size="sm"
+                  variant="gold"
+                  [routerLink]="['/roadmap/badges', a.courseCohortId]"
+                >
+                  🏅 Insignias
                 </generic-button>
                 <generic-button
                   size="sm"
