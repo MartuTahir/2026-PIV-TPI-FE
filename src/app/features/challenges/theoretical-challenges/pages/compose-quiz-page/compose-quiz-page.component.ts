@@ -38,7 +38,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericDisclosure,
   GenericEmptyState,
   GenericIcon,
@@ -76,6 +75,7 @@ import {
   THEORY_ITEM_TYPES,
   TheoryItem,
   TheoryItemBase,
+  TheoryItemRequest,
   TheoryItemSummary,
   TheoryItemType,
   isTheoryItemType,
@@ -85,6 +85,8 @@ import { TheoryBankService, bankPageRequest } from '../../data-access/theory-ban
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
 import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
+import { QuizNavigatorComponent } from '../../ui/quiz-navigator/quiz-navigator.component';
+import { QuizNavigatorItem } from '../../ui/quiz-navigator/quiz-navigator.models';
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
@@ -163,7 +165,6 @@ const pointsProblem = (raw: string): PointsProblem => {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericDisclosure,
     GenericEmptyState,
     GenericIcon,
@@ -178,6 +179,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     BankPagerComponent,
     QuizBankItemComponent,
     QuizInlineCreatorComponent,
+    QuizNavigatorComponent,
     QuizScoreSummaryComponent,
     TheoryQuestionViewComponent,
     TheoryItemFormComponent,
@@ -285,6 +287,30 @@ export class ComposeQuizPageComponent {
     return this.totalCents() > this.fullScore() ? ('danger' as const) : ('secondary' as const);
   });
 
+  readonly activeQuestionIndex = signal<number | null>(null);
+  private highlightTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  readonly navigatorItems = computed<QuizNavigatorItem[]>(() =>
+    this.selected().map((selection, index) => {
+      const statement =
+        this.draftStatement(selection.key) ||
+        (selection.kind === 'draft' ? '' : selection.item.statement);
+      const isComplete = this.isItemComplete(selection);
+      const type = selection.kind === 'draft' ? selection.type : selection.item.type;
+      return {
+        index,
+        key: selection.key,
+        statement,
+        type,
+        typeLabel: this.typeLabel(type),
+        kind: selection.kind,
+        isComplete,
+        points: selection.pointsInput,
+        hasPointsError: this.pointsFieldError(selection.pointsInput) !== null,
+      };
+    }),
+  );
+
   readonly gradeScaleOptions: GenericSelectOption[] = GRADE_SCALES.map(scale => ({
     value: String(scale),
     label: gradeScaleLabel(scale),
@@ -306,7 +332,7 @@ export class ComposeQuizPageComponent {
     if (!id || !UUID_PATTERN.test(id)) return this.i18n.t('myQuiz.validation.missingChallenge');
     if (this.selected().length === 0) return this.i18n.t('myQuiz.validation.noQuestions');
     const incomplete = this.selected().flatMap((selection, index) =>
-      selection.kind === 'draft' && !this.isDraftComplete(selection.key) ? [index + 1] : [],
+      !this.isItemComplete(selection) ? [index + 1] : [],
     );
     if (incomplete.length)
       return this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) });
@@ -360,7 +386,29 @@ export class ComposeQuizPageComponent {
       this.previousChallengeId = id;
       this.resetComposition();
     });
-    this.destroyRef.onDestroy(() => this.cancelSave());
+    this.destroyRef.onDestroy(() => {
+      this.cancelSave();
+      if (this.highlightTimeout) {
+        clearTimeout(this.highlightTimeout);
+      }
+    });
+  }
+
+  onJumpToQuestion(index: number): void {
+    this.activeQuestionIndex.set(index);
+    if (this.highlightTimeout) {
+      clearTimeout(this.highlightTimeout);
+    }
+    this.highlightTimeout = setTimeout(() => {
+      this.activeQuestionIndex.set(null);
+    }, 2200);
+
+    const card = document.getElementById(`question-card-${index}`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const focusable = card.querySelector<HTMLElement>('input, button, [tabindex="0"]');
+      focusable?.focus({ preventScroll: true });
+    }
   }
 
   openBank(): void {
@@ -427,6 +475,17 @@ export class ComposeQuizPageComponent {
     this.pendingDraftType.set('');
     this.quantityInput.set('1');
     this.draftTypeReset.update(value => value + 1);
+    this.inlineCreatorOpen.set(false);
+  }
+
+  toggleEditor(selection: QuizSelection): void {
+    if (selection.kind === 'bank') {
+      const versionId = selection.item.itemVersionId;
+      if (!this.previewItems().has(versionId) && !this.previewLoading().has(versionId)) {
+        this.loadPreview(selection.item);
+      }
+    }
+    this.toggleDraftEditor(selection.key);
   }
 
   toggleDraftEditor(key: string): void {
@@ -435,6 +494,14 @@ export class ComposeQuizPageComponent {
       if (!next.delete(key)) next.add(key);
       return next;
     });
+  }
+
+  isItemComplete(selection: QuizSelection): boolean {
+    const form = this.formOf(selection.key);
+    if (form) {
+      return form.isComplete();
+    }
+    return selection.kind === 'bank';
   }
 
   isExpanded(key: string): boolean {
@@ -630,32 +697,54 @@ export class ComposeQuizPageComponent {
     if (!this.canSave() || !id) return;
     const selections = this.selected().map(selection => ({ ...selection }));
     const gradeScale = this.gradeScale();
-    const drafts = selections.flatMap(selection => {
-      const form = selection.kind === 'draft' ? this.formOf(selection.key) : undefined;
-      return form ? [{ key: selection.key, request: form.buildRequest() }] : [];
+
+    interface FormOp {
+      kind: 'create' | 'update';
+      key: string;
+      itemId?: number;
+      request: TheoryItemRequest;
+    }
+
+    const formOps: FormOp[] = selections.flatMap((selection): FormOp[] => {
+      const form = this.formOf(selection.key);
+      if (!form) return [];
+      if (selection.kind === 'draft') {
+        return [{ kind: 'create', key: selection.key, request: form.buildRequest() }];
+      }
+      return [
+        {
+          kind: 'update',
+          key: selection.key,
+          itemId: selection.item.itemId,
+          request: form.buildRequest(),
+        },
+      ];
     });
+
     this.submitting.set(true);
     this.submitError.set(null);
     this.draftErrors.set({});
     this.cancelSave();
-    this.saveSubscription = from(drafts)
+    this.saveSubscription = from(formOps)
       .pipe(
-        concatMap(draft =>
-          this.bankService.createItem(draft.request).pipe(
-            tap(item => this.replaceDraft(draft.key, item)),
+        concatMap(op => {
+          const api$ =
+            op.kind === 'create'
+              ? this.bankService.createItem(op.request)
+              : this.bankService.updateItem(op.itemId!, op.request);
+          return api$.pipe(
+            tap(item => this.replaceDraft(op.key, item)),
             catchError((error: unknown) =>
-              throwError((): DraftSaveError => ({ draftKey: draft.key, error })),
+              throwError((): DraftSaveError => ({ draftKey: op.key, error })),
             ),
-          ),
-        ),
-        toArray(),
-        switchMap(createdItems => {
-          const createdByDraft = new Map(
-            drafts.map((draft, index) => [draft.key, createdItems[index]]),
           );
+        }),
+        toArray(),
+        switchMap(savedItems => {
+          const savedByKey = new Map(formOps.map((op, index) => [op.key, savedItems[index]]));
           return this.contentCatalog.compose(
             id,
-            this.composeRequest(selections, gradeScale, createdByDraft),
+            this.composeRequest(selections, gradeScale, savedByKey),
             gradeScale,
           );
         }),
@@ -715,10 +804,11 @@ export class ComposeQuizPageComponent {
   private composeRequest(
     selections: QuizSelection[],
     gradeScale: GradeScale,
-    createdByDraft: ReadonlyMap<string, TheoryItemBase>,
+    savedByKey: ReadonlyMap<string, TheoryItemBase>,
   ): ComposeQuestionRequest[] {
     return selections.flatMap((selection, index) => {
-      const item = selection.kind === 'bank' ? selection.item : createdByDraft.get(selection.key);
+      const item =
+        savedByKey.get(selection.key) ?? (selection.kind === 'bank' ? selection.item : undefined);
       return item
         ? [
             {
@@ -791,7 +881,7 @@ export class ComposeQuizPageComponent {
     if (this.selected().length === 0) this.confirmNavigation();
   }
 
-  private formOf(key: string): TheoryItemFormComponent | undefined {
+  formOf(key: string): TheoryItemFormComponent | undefined {
     return this.draftForms().find(form => form.key() === key);
   }
 

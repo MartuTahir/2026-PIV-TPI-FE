@@ -1326,6 +1326,7 @@
       "distribute": "Repartir equitativamente",
       "save": "Guardar cuestionario",
       "saving": "Guardando…",
+      "readyQuestion": "Listo",
       "retry": "Reintentar"
     },
     "inline": {
@@ -1361,6 +1362,16 @@
       "title": "Puntaje total",
       "progressLabel": "Puntaje asignado al cuestionario",
       "complete": "El cuestionario está listo para guardar."
+    },
+    "navigator": {
+      "title": "Índice de preguntas",
+      "empty": "Aún no agregaste preguntas.",
+      "ready": "listas",
+      "pending": "pendientes",
+      "showPendingOnly": "Solo pendientes",
+      "showAll": "Ver todas",
+      "jumpTo": "Ir a la pregunta {{number}}",
+      "noPoints": "Sin puntos"
     },
     "bank": {
       "title": "Agregar del banco",

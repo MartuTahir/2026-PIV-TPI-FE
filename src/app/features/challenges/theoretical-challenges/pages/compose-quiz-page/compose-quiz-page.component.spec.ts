@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -59,6 +59,7 @@ describe('ComposeQuizPageComponent', () => {
   let reload: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
+  let updateItem: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -67,6 +68,7 @@ describe('ComposeQuizPageComponent', () => {
     reload = vi.fn();
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(firstDetail));
+    updateItem = vi.fn().mockReturnValue(of(firstDetail));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -77,7 +79,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem, createItem } },
+        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -572,5 +574,84 @@ describe('ComposeQuizPageComponent', () => {
     TestBed.tick();
     expect(page.selected()).toEqual([]);
     expect(page.totalCents()).toBe(0);
+  });
+
+  it('computes navigatorItems accurately for bank questions and drafts', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '50');
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+
+    const items = page.navigatorItems();
+    expect(items.length).toBe(2);
+
+    expect(items[0].statement).toBe(firstQuestion.statement);
+    expect(items[0].kind).toBe('bank');
+    expect(items[0].isComplete).toBe(true);
+    expect(items[0].points).toBe('50');
+
+    expect(items[1].kind).toBe('draft');
+    expect(items[1].isComplete).toBe(false);
+    expect(items[1].points).toBe('');
+  });
+
+  it('highlights the target question card and sets activeQuestionIndex on jump', () => {
+    start();
+    page.addItem(firstQuestion);
+    fixture.detectChanges();
+
+    const scrollSpy = vi.fn();
+    const card = element.querySelector('#question-card-0');
+    if (card) {
+      card.scrollIntoView = scrollSpy;
+    }
+
+    page.onJumpToQuestion(0);
+    fixture.detectChanges();
+
+    expect(page.activeQuestionIndex()).toBe(0);
+    expect(element.querySelector('#question-card-0')?.classList.contains('is-highlighted')).toBe(
+      true,
+    );
+    if (card) {
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    }
+  });
+
+  it('toggles inline editor for bank questions without leaving the page and updates on save', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+
+    // Clicking edit toggles inline form and fetches detail
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+
+    expect(getItem).toHaveBeenCalledWith(1);
+    expect(page.isExpanded(page.selected()[0].key)).toBe(true);
+
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    expect(form).toBeTruthy();
+    form.statement.set('Pregunta editada desde el cuestionario');
+    fixture.detectChanges();
+
+    page.save();
+
+    expect(updateItem).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        statement: 'Pregunta editada desde el cuestionario',
+        type: 'MULTIPLE_CHOICE',
+      }),
+    );
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, order: 1, points: 100 }],
+      100,
+    );
   });
 });

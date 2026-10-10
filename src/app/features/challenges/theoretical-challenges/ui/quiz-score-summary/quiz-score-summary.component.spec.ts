@@ -23,12 +23,11 @@ describe('QuizScoreSummaryComponent', () => {
     return Array.from(host.querySelectorAll('button'));
   }
 
-  it('shows the total against the full score and why saving is blocked', () => {
+  it('shows the total against the full score', () => {
     fixture.componentRef.setInput('disabledReason', 'Falta el puntaje');
     fixture.detectChanges();
 
-    expect(host.querySelector('.score-copy strong')?.textContent?.trim()).toBe('7 / 10');
-    expect(host.querySelector('.score-status')?.textContent?.trim()).toBe('Falta el puntaje');
+    expect(host.querySelector('.score-indicator')?.textContent?.trim()).toBe('7/10');
   });
 
   it('shows the save error when there is one', () => {

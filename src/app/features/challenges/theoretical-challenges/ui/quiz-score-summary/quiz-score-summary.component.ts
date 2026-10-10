@@ -1,6 +1,11 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericProgress,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -17,6 +22,15 @@ import { TPipe } from '../../../../../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizScoreSummaryComponent {
+  /** Options for the grade scale select. */
+  readonly gradeScaleOptions = input<GenericSelectOption[]>([]);
+
+  /** Selected grade scale value as string. */
+  readonly gradeScaleValue = input<string>('100');
+
+  /** Emitted when the user changes the scale. */
+  readonly scaleChange = output<string>();
+
   /** Points added so far, formatted for display. */
   readonly totalLabel = input.required<string>();
 
