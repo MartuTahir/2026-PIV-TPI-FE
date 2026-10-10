@@ -35,7 +35,6 @@ import {
 } from '../../data-access/write-http-error';
 import { DRAFT_STORAGE, diffFiles } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
-import { TemplateFileEditorComponent } from '../../ui/template-file-editor/template-file-editor.component';
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -177,6 +176,54 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
 };
 
 /**
+ * Tests tree inside the editor root, used to split code from tests in the tabs.
+ */
+const TESTS_DIRECTORY = 'template/tests';
+
+/**
+ * Tells whether a template path lives under the tests tree.
+ * @param path the repository relative path of a template file
+ * @returns whether the file is a test source
+ */
+const isTestPath = (path: string): boolean => path.includes(`${TESTS_DIRECTORY}/`);
+
+/**
+ * Base name of a template file, used as its tab label.
+ * @param path the repository relative path of a template file
+ * @returns the file name
+ */
+const fileNameOf = (path: string): string => path.split('/').pop() ?? path;
+
+/**
+ * Turns a missing backend piece into a friendly phrase.
+ * @param piece the missing piece reported by the backend
+ * @returns the friendly phrase
+ */
+const friendlyMissingPiece = (piece: string): string => {
+  if (piece.includes('consigna')) {
+    return 'la consigna';
+  }
+  if (piece === 'template/starter/') {
+    return 'el código base';
+  }
+  if (piece.includes('tests/public')) {
+    return 'un test público';
+  }
+  if (piece.includes('tests/private')) {
+    return 'los tests privados';
+  }
+  return `"${piece}"`;
+};
+
+/**
+ * Builds a friendly sentence listing the content pieces that are still missing.
+ * @param pieces the missing pieces reported by the backend
+ * @returns the sentence, empty when nothing is missing
+ */
+const friendlyMissing = (pieces: readonly string[]): string =>
+  pieces.length > 0 ? `Falta completar: ${pieces.map(friendlyMissingPiece).join(', ')}.` : '';
+
+/**
  * Container page for the professor authoring flow (G05): edit the template
  * content of a challenge. The content files (starter and test cases) are edited
  * as a working copy: the professor adds or retires files, and saves an edited
@@ -195,7 +242,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
     GenericEmptyState,
     GenericSpinner,
     MonacoEditorComponent,
-    TemplateFileEditorComponent,
   ],
   template: `
     <section class="content">
@@ -257,75 +303,154 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
           <span class="content__id">{{ detail.id }}</span>
         </header>
 
-        @if (status(); as content) {
-          @if (content.complete) {
-            <generic-callout tone="green" title="Contenido completo">
-              <p>El desafío tiene todo lo necesario para publicarse.</p>
-            </generic-callout>
-          } @else {
-            <generic-callout tone="gold" title="Contenido incompleto">
-              <p>Falta completar: {{ content.missing.join(', ') }}</p>
-            </generic-callout>
-          }
-        }
-
         <section class="card">
-          <h2>Consigna</h2>
+          <button
+            type="button"
+            class="consigna__toggle"
+            (click)="toggleStatement()"
+            [attr.aria-expanded]="statementOpen()"
+            aria-controls="consigna-panel"
+          >
+            <span class="consigna__title">Consigna</span>
+            <span class="consigna__chevron" aria-hidden="true">
+              {{ statementOpen() ? '▾' : '▸' }}
+            </span>
+          </button>
           @if (statementError(); as message) {
             <generic-callout tone="red" title="No se pudo guardar la consigna">
               <p>{{ message }}</p>
             </generic-callout>
           }
-          @if (statementSaved()) {
-            <generic-callout tone="green" title="Consigna guardada" />
+          @if (statementSaved() && !statementOpen()) {
+            <p class="add__hint">Consigna guardada.</p>
           }
-          <textarea
-            aria-label="Consigna"
-            rows="6"
-            placeholder="Escribí la consigna que va a ver el alumno."
-            [value]="statement()"
-            (input)="onStatementInput($event)"
-          ></textarea>
-          <div class="content__save">
+          @if (statementOpen()) {
+            <div id="consigna-panel">
+              <textarea
+                aria-label="Consigna"
+                rows="6"
+                placeholder="Escribí la consigna que va a ver el alumno."
+                [value]="statement()"
+                (input)="onStatementInput($event)"
+              ></textarea>
+              <div class="content__save">
+                <generic-button
+                  variant="gold"
+                  size="sm"
+                  [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
+                  (click)="saveStatement()"
+                >
+                  {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+                </generic-button>
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <h2>Código base y tests</h2>
+
+          @if (draft().length === 0) {
+            <generic-empty-state
+              title="Todavía no hay archivos"
+              description="Agregá el código base y al menos un test."
+            />
+          } @else {
+            <nav class="tabs" aria-label="Grupos de archivos del template">
+              <button
+                type="button"
+                class="tab"
+                [class.tab--active]="mainTab() === 'code'"
+                (click)="setMainTab('code')"
+              >
+                Código
+              </button>
+              <button
+                type="button"
+                class="tab"
+                [class.tab--active]="mainTab() === 'tests'"
+                (click)="setMainTab('tests')"
+              >
+                Tests
+              </button>
+            </nav>
+
+            <nav class="tabs tabs--files" aria-label="Archivos del grupo">
+              @for (file of filesOfMainTab(); track file.path) {
+                <button
+                  type="button"
+                  class="tab"
+                  [class.tab--active]="selectedFilePath() === file.path"
+                  [attr.aria-label]="
+                    modifiedPaths().includes(file.path)
+                      ? fileName(file.path) + '. Tiene cambios sin guardar.'
+                      : fileName(file.path)
+                  "
+                  (click)="selectFile(file.path)"
+                >
+                  {{ fileName(file.path) }}
+                  @if (modifiedPaths().includes(file.path)) {
+                    <span class="tab__dot" aria-hidden="true" title="Tiene cambios sin guardar">
+                      •
+                    </span>
+                  }
+                </button>
+              }
+            </nav>
+
+            @if (filesOfMainTab().length === 0) {
+              <generic-empty-state
+                [title]="mainTab() === 'tests' ? 'Todavía no hay tests' : 'Todavía no hay código'"
+                description="Agregá archivos con el formulario «Agregar archivo»."
+              />
+            } @else if (selectedFile(); as file) {
+              @defer {
+                <app-monaco-editor
+                  class="files__editor"
+                  [value]="file.content"
+                  (valueChange)="onFileContent(file.path, $event)"
+                  [language]="addLanguage()"
+                />
+              } @placeholder {
+                <div class="files__editor-loading">Preparando el editor…</div>
+              }
+              <div class="file__actions">
+                @if (modifiedPaths().includes(file.path)) {
+                  <span class="add__hint">Tiene cambios sin guardar</span>
+                }
+                <generic-button variant="ghost" size="sm" (click)="removeFile(file.path)">
+                  Eliminar archivo
+                </generic-button>
+              </div>
+            }
+          }
+
+          <div class="save-area">
+            @if (contentError(); as message) {
+              <generic-callout tone="red" title="No se pudo guardar el contenido">
+                <p>{{ message }}</p>
+              </generic-callout>
+            }
+            @if (contentSaved()) {
+              <p class="add__hint">Contenido guardado.</p>
+            }
+            @if (missingHint()) {
+              <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
+            }
             <generic-button
               variant="gold"
-              size="sm"
-              [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
-              (click)="saveStatement()"
+              size="lg"
+              [disabled]="savingContent()"
+              (click)="saveContent()"
             >
-              {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
             </generic-button>
           </div>
         </section>
 
         <section class="card">
-          <h2>Contenido del template</h2>
-          @if (contentError(); as message) {
-            <generic-callout tone="red" title="No se pudo guardar el contenido">
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
-          @if (contentSaved()) {
-            <generic-callout tone="green" title="Contenido guardado" />
-          }
-
-          @if (draft().length === 0) {
-            <generic-empty-state
-              title="El template no tiene archivos"
-              description="Agregá el starter y al menos un caso de prueba."
-            />
-          } @else {
-            <app-template-file-editor
-              [files]="draft()"
-              [selectedPath]="selectedFilePath()"
-              [modifiedPaths]="modifiedPaths()"
-              (contentChange)="onFileContent($event.path, $event.content)"
-              (removeFile)="removeFile($event)"
-            />
-          }
-
+          <h2>Agregar archivo</h2>
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
-            <h3>Agregar archivo</h3>
             <div class="add__row">
               <select id="kind" formControlName="kind" (change)="onKindChange()">
                 <option value="starter">Starter (código base)</option>
@@ -342,7 +467,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               Se va a crear en
               <code>{{ addPreview() }}</code>
               @if (isTestSelected()) {
-                — los tests van como fuentes JUnit (.java).
+                — los tests se escriben en Java.
               }
             </p>
             <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
@@ -367,17 +492,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               </generic-button>
             </div>
           </form>
-
-          <div class="content__save">
-            <generic-button
-              variant="gold"
-              size="lg"
-              [disabled]="savingContent()"
-              (click)="saveContent()"
-            >
-              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
-            </generic-button>
-          </div>
         </section>
       } @else {
         <generic-empty-state
@@ -468,8 +582,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       }
 
       .add {
-        border-top: 1px dashed var(--tpi-border, #e5e7eb);
-        padding-top: 0.75rem;
+        width: 100%;
       }
 
       .add__row {
@@ -517,6 +630,86 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       .content__save {
         display: flex;
         justify-content: center;
+      }
+
+      .consigna__toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.25rem 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .consigna__toggle:focus-visible,
+      .tab:focus-visible {
+        outline: 2px solid var(--tpi-primary, #0056b3);
+        outline-offset: 2px;
+        border-radius: var(--tpi-radius-sm, 4px);
+      }
+
+      .consigna__title {
+        font-weight: 600;
+        font-size: 1.05rem;
+      }
+
+      .consigna__chevron {
+        color: var(--tpi-text-secondary, #6b7280);
+      }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
+        padding-bottom: 0.25rem;
+      }
+
+      .tab {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid transparent;
+        border-bottom: none;
+        border-radius: 0.375rem 0.375rem 0 0;
+        background: none;
+        font: inherit;
+        cursor: pointer;
+        color: var(--tpi-text-secondary, #6b7280);
+      }
+
+      .tab--active {
+        border-color: var(--tpi-border, #e5e7eb);
+        background: var(--tpi-surface, #ffffff);
+        color: var(--tpi-text, #111827);
+        font-weight: 600;
+      }
+
+      .tab__dot {
+        margin-left: 0.25rem;
+        color: var(--tpi-primary, #0056b3);
+      }
+
+      .file__actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .save-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .add__hint--warn {
+        color: var(--tpi-warning, #b45309);
       }
     `,
   ],
@@ -628,6 +821,21 @@ export class ChallengeContentPageComponent {
   );
 
   /**
+   * Friendly sentence of the pieces still missing, shown as a small hint next
+   * to the save button instead of a prominent banner on entry.
+   */
+  readonly missingHint = computed(() => friendlyMissing(this.status()?.missing ?? []));
+
+  /**
+   * Base name of a template file, the label of its tab.
+   * @param path the repository relative path of a template file
+   * @returns the file name
+   */
+  fileName(path: string): string {
+    return fileNameOf(path);
+  }
+
+  /**
    * Working copy of the template files the professor edits. It is seeded from
    * the loaded files and never clobbers edits on a background refresh.
    */
@@ -690,10 +898,41 @@ export class ChallengeContentPageComponent {
   readonly addError = signal<string | undefined>(undefined);
 
   /**
-   * Path of the file the explorer must reveal, set to the file that was just
-   * added so it opens in the editor without an extra click.
+   * Path of the file the editor must open, set to the file that was just added
+   * or selected, so it opens without an extra click.
    */
   readonly selectedFilePath = signal<string | undefined>(undefined);
+
+  /**
+   * Main tab of the template browser: the code (starter) group or the tests
+   * group. Below it, one tab per file of the group.
+   */
+  readonly mainTab = signal<'code' | 'tests'>('code');
+
+  /**
+   * Code (starter) files of the working copy.
+   */
+  readonly codeFiles = computed(() => this.draft().filter(file => !isTestPath(file.path)));
+
+  /**
+   * Test files of the working copy.
+   */
+  readonly testFiles = computed(() => this.draft().filter(file => isTestPath(file.path)));
+
+  /**
+   * Files of the active main tab, as file tabs.
+   */
+  readonly filesOfMainTab = computed(() =>
+    this.mainTab() === 'code' ? this.codeFiles() : this.testFiles(),
+  );
+
+  /**
+   * The template file open in the editor, or the first file of the active tab.
+   */
+  readonly selectedFile = computed(() => {
+    const files = this.filesOfMainTab();
+    return files.find(file => file.path === this.selectedFilePath()) ?? files[0];
+  });
 
   /**
    * Paths of the working copy whose content differs from the saved template
@@ -774,6 +1013,13 @@ export class ChallengeContentPageComponent {
   readonly statementSaved = signal(false);
 
   /**
+   * Whether the statement editor is expanded. It starts open and collapses
+   * after a successful save, so the editor stops taking vertical space but
+   * can be reopened to modify it.
+   */
+  readonly statementOpen = signal(true);
+
+  /**
    * Challenge id the per-challenge state was prepared for, so a route change
    * to another challenge resets it.
    */
@@ -818,6 +1064,7 @@ export class ChallengeContentPageComponent {
       this.statement.set('');
       this.statementSaved.set(false);
       this.statementError.set(undefined);
+      this.statementOpen.set(true);
     });
 
     // Uses the course, the course cohort and the challenge type carried by the
@@ -886,8 +1133,14 @@ export class ChallengeContentPageComponent {
       this.seededWorkingCopyId = id;
       const serverFiles = this.filesResource.value() ?? [];
       const local = readAuthoringDraft(this.storage, id);
-      this.draft.set([...(local?.files ?? serverFiles)]);
+      const files = [...(local?.files ?? serverFiles)];
+      this.draft.set(files);
       this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
+      const first = files[0];
+      if (first) {
+        this.mainTab.set(isTestPath(first.path) ? 'tests' : 'code');
+        this.selectedFilePath.set(first.path);
+      }
     });
   }
 
@@ -930,6 +1183,7 @@ export class ChallengeContentPageComponent {
     this.draft.update(files => [...files, { path, content }]);
     this.persistDraft();
     this.selectedFilePath.set(path);
+    this.mainTab.set(kind === 'starter' ? 'code' : 'tests');
     this.addForm.controls.name.reset('');
     this.addForm.controls.content.setValue(buildFileContent(kind));
   }
@@ -1083,6 +1337,33 @@ export class ChallengeContentPageComponent {
   }
 
   /**
+   * Expands or collapses the statement editor.
+   */
+  toggleStatement(): void {
+    this.statementOpen.set(!this.statementOpen());
+  }
+
+  /**
+   * Switches the main tab of the template browser (code or tests).
+   * @param tab the tab to show
+   */
+  setMainTab(tab: 'code' | 'tests'): void {
+    this.mainTab.set(tab);
+    const first = this.filesOfMainTab()[0];
+    if (first) {
+      this.selectedFilePath.set(first.path);
+    }
+  }
+
+  /**
+   * Selects a template file to open in the editor.
+   * @param path repository relative path of the file
+   */
+  selectFile(path: string): void {
+    this.selectedFilePath.set(path);
+  }
+
+  /**
    * Replaces the statement draft the professor is editing.
    * @param event input event of the statement textarea
    */
@@ -1107,6 +1388,7 @@ export class ChallengeContentPageComponent {
       next: () => {
         this.savingStatement.set(false);
         this.statementSaved.set(true);
+        this.statementOpen.set(false);
         this.challenge.reload();
         this.contentStatus.reload();
       },
@@ -1182,22 +1464,9 @@ export class ChallengeContentPageComponent {
       .split(',')
       .map(piece => piece.trim())
       .filter(Boolean);
-    const friendly = pieces.map(piece => {
-      if (piece.includes('consigna')) {
-        return 'la consigna';
-      }
-      if (piece === 'template/starter/') {
-        return 'el código starter';
-      }
-      if (piece.includes('tests/public')) {
-        return 'al menos un test público (.java)';
-      }
-      if (piece.includes('tests/private')) {
-        return 'los tests privados';
-      }
-      return `"${piece}"`;
-    });
-    const joined = friendly.length > 0 ? friendly.join(', ') : 'partes del contenido';
-    return `No se pudo ${action}: el desafío aún no está completo. Falta ${joined}.`;
+    const joined = friendlyMissing(pieces);
+    return joined
+      ? `No se pudo ${action}: el desafío aún no está completo. ${joined}`
+      : `No se pudo ${action}: el desafío aún no está completo. Revisá lo que falta.`;
   }
 }

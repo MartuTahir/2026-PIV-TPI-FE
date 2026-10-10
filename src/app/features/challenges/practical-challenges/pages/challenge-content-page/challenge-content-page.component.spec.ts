@@ -258,6 +258,57 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
   });
 
+  it('collapses the consigna editor after a successful save and reopens it', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+
+    fixture.componentInstance.statement.set('Nueva consigna');
+    fixture.componentInstance.saveStatement();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.statementOpen()).toBe(false);
+    expect(fixture.componentInstance.statementSaved()).toBe(true);
+
+    fixture.componentInstance.toggleStatement();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+  });
+
+  it('shows a small missing hint near the save button instead of a prominent banner', () => {
+    serviceStub.contentStatus.hasValue = (): boolean => true;
+    serviceStub.contentStatus.value = (): unknown => ({
+      complete: false,
+      missing: ['template/tests/public/'],
+    });
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
+    expect(fixture.componentInstance.missingHint()).toContain('un test público');
+    expect(nativeText()).not.toContain('Contenido incompleto');
+  });
+
+  it('shows the files as tabs grouped by code and tests', () => {
+    seedReady([
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+      { path: 'template/tests/public/SumaParesTest.java', content: 'class SumaParesTest {}' },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('code');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe('template/starter/Main.java');
+    expect(nativeText()).toContain('Main.java');
+
+    fixture.componentInstance.setMainTab('tests');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe(
+      'template/tests/public/SumaParesTest.java',
+    );
+    expect(nativeText()).toContain('SumaParesTest.java');
+  });
+
   it('seeds the working copy from the loaded content', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
@@ -368,7 +419,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
 
     expect(fixture.componentInstance.contentError()).toContain('aún no está completo');
-    expect(fixture.componentInstance.contentError()).toContain('al menos un test público (.java)');
+    expect(fixture.componentInstance.contentError()).toContain('un test público');
   });
 
   it('shows a generic incomplete message when the 400 carries no type', () => {
