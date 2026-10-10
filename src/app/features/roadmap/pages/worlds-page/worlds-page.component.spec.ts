@@ -73,6 +73,15 @@ describe('WorldsComponent (island map)', () => {
     return fixture;
   }
 
+  it('pins the dark tokens on its own container, never on the document', async () => {
+    const before = document.documentElement.dataset['theme'];
+    const fixture = await create('2.5d');
+    const root = fixture.debugElement.query(By.css('.worlds')).nativeElement as HTMLElement;
+
+    expect(root.dataset['theme']).toBe('dark');
+    expect(document.documentElement.dataset['theme']).toBe(before);
+  });
+
   it('draws one island per section of the seed course on the 2.5D Nautical Chart', async () => {
     const fixture = await create('2.5d');
     const comp = fixture.componentInstance as unknown as WorldsInternals;
