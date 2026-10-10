@@ -35,6 +35,7 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 const PAGE_SIZE = 10;
 
@@ -69,8 +70,6 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
  * this page only lays it out: own-position card (students), zone-separated table and pager.
  * The arcade cabinet (`RankingPanelComponent`) stays for the modal the roadmap opens.
  */
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
-
 @Component({
   selector: 'app-ranking-page',
   imports: [
@@ -130,7 +129,7 @@ import { PERCENTILE_HELP } from '../../domain/ranking.rules';
                 <th class="center">#</th>
                 <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
                 <th class="num">
-                  <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+                  <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
                     <span
                       tabindex="0"
                       [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"

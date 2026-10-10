@@ -26,7 +26,7 @@ import { PERCENTILE_HELP } from '../../domain/ranking.rules';
             <th style="text-align:left">Alumno</th>
             <th style="text-align:left">Legajo</th>
             <th>
-              <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+              <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
                 <span
                   tabindex="0"
                   [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"

@@ -27,6 +27,7 @@ import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpBarMaskTransform } from './xp-bar';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -42,8 +43,6 @@ function isIdentified(f: DetailRow): f is RankingRow {
  *  - anonymous row → only stats (XP, node, percentile, badges, lives, coins).
  * This component does not decide anything about privacy again: it renders what it received.
  */
-import { PERCENTILE_HELP } from '../../domain/ranking.rules';
-
 @Component({
   selector: 'app-ranking-detail',
   imports: [
@@ -105,7 +104,7 @@ import { PERCENTILE_HELP } from '../../domain/ranking.rules';
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+          <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
             <span
               class="rk-stat__label"
               tabindex="0"
