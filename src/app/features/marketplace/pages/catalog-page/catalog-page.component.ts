@@ -5,6 +5,7 @@ import {
   Signal,
   WritableSignal,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -26,6 +27,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -35,6 +37,7 @@ import { parseEnrollmentError } from '../../data-access/enrollment-notice.models
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
+  isMarketplaceOfferPublished,
 } from '../../data-access/marketplace.models';
 import { MarketplaceService } from '../../data-access/marketplace.service';
 import {
@@ -43,6 +46,11 @@ import {
   shouldReuseIdempotencyKey,
 } from '../../data-access/orders.errors';
 import { CreateOrderResponse } from '../../data-access/orders.models';
+import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { isFinalOrderStatus, OrderStatus } from '../../data-access/order-status.models';
+import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
+import { marketProblemOf } from '../../data-access/market-api-error';
+import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
 import { CatalogOfferComponent } from '../../ui/catalog-offer/catalog-offer.component';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
@@ -62,7 +70,13 @@ import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-pan
 export type PurchaseState =
   | { readonly status: 'idle' }
   | { readonly status: 'processing'; readonly offerId: number }
-  | { readonly status: 'failed'; readonly offerId: number; readonly message: string }
+  | { readonly status: 'completed'; readonly offerId: number }
+  | {
+      readonly status: 'failed';
+      readonly offerId: number;
+      readonly message: string;
+      readonly problem?: ReturnType<typeof marketProblemOf>;
+    }
   | {
       readonly status: 'accepted';
       readonly offerId: number;
@@ -133,6 +147,7 @@ export function normalizeCatalogSearch(value: string): string {
   standalone: true,
   imports: [
     RouterLink,
+    TPipe,
     GenericButton,
     GenericEmptyState,
     GenericItemIcon,
@@ -145,10 +160,12 @@ export function normalizeCatalogSearch(value: string): string {
     CourseEnrollmentNoticeComponent,
     OfferDetailModalComponent,
     OfferPurchaseComponent,
+    OrderStatusComponent,
     CourseMarketHeaderComponent,
     CourseClosedNoticeComponent,
     DevGodModePanelComponent,
   ],
+  providers: [OrderTrackingService],
   template: `
     <section class="shop">
       @if (courseId(); as id) {
@@ -160,6 +177,15 @@ export function normalizeCatalogSearch(value: string): string {
         />
       }
 
+      <app-order-status [event]="tracking.event()" />
+      @if (tracking.interrupted()) {
+        <div role="status" aria-live="polite">
+          <p>{{ 'marketplace.purchases.trackingInterrupted' | t }}</p>
+          <generic-button variant="ghost" size="sm" (click)="tracking.retry()">
+            {{ 'marketplace.purchases.checkStatus' | t }}
+          </generic-button>
+        </div>
+      }
       @if (courseClosed()) {
         <app-course-closed-notice audience="student" />
       }
@@ -296,15 +322,30 @@ export function normalizeCatalogSearch(value: string): string {
 
     <app-offer-detail-modal [offer]="selectedOffer()" [balance]="balance()" [(open)]="isDetailOpen">
       @if (selectedPurchase(); as selected) {
-        <app-offer-purchase
-          footer
-          [processing]="selected.view.processing"
-          [disabled]="selected.view.disabled"
-          [errorMessage]="selected.view.errorMessage"
-          [price]="selected.offer.coinPrice"
-          (cancelled)="isDetailOpen.set(false)"
-          (purchase)="purchase(selected.offer)"
-        />
+        <div footer>
+          <app-offer-purchase
+            [processing]="selected.view.processing"
+            [disabled]="selected.view.disabled"
+            [errorMessage]="selected.view.errorMessage"
+            [price]="selected.offer.coinPrice"
+            (cancelled)="isDetailOpen.set(false)"
+            (purchase)="purchase(selected.offer)"
+          />
+          @if (purchaseProblem(); as problem) {
+            <div class="purchase-problem" role="alert">
+              @if (problem.detail) {
+                <p>{{ problem.detail }}</p>
+              }
+              @if (problem.errors.length) {
+                <ul [attr.aria-label]="'marketplace.purchases.validationErrors' | t">
+                  @for (error of problem.errors; track $index) {
+                    <li>{{ error.field }}: {{ error.message }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </div>
       }
     </app-offer-detail-modal>
 
@@ -316,6 +357,7 @@ export function normalizeCatalogSearch(value: string): string {
 export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
+  readonly tracking = inject(OrderTrackingService);
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly accounting = inject(AccountingService).userAccounting;
@@ -324,7 +366,8 @@ export class CatalogPageComponent {
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
    * the same offer in another course, never overwrites nor reuses them.
    */
-  private readonly retryKeys = new Map<string, string>();
+  private readonly intents = new PurchaseIntentRegistry();
+  private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
 
@@ -361,6 +404,7 @@ export class CatalogPageComponent {
     const query = normalizeCatalogSearch(this.searchQuery());
     return this.offers().filter(
       offer =>
+        isMarketplaceOfferPublished(offer) &&
         (type === ALL_TYPES || offer.itemType === type) &&
         (!query ||
           [offer.name, offer.description, offer.configuration?.effectSummary].some(field =>
@@ -427,15 +471,48 @@ export class CatalogPageComponent {
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
+  /** Server problem details of the failed purchase of the offer open in the modal. */
+  readonly purchaseProblem = computed(() => {
+    const state = this.purchaseState();
+    return state.status === 'failed' && state.offerId === this.selectedOffer()?.id
+      ? state.problem
+      : undefined;
+  });
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
-   * modal's `@if` keeps `<app-offer-purchase footer>` as its only root node, which
+   * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
    * content projection into the `[footer]` slot requires (NG8011).
    */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
     return offer ? { offer, view: this.purchaseViewFor(offer) } : null;
   });
+
+  constructor() {
+    effect(() => {
+      this.courseId();
+      this.activeRequest = null;
+      this.tracking.reset();
+    });
+    effect(() => {
+      const event = this.tracking.event();
+      const state = this.purchaseState();
+      if (
+        event &&
+        state.status === 'accepted' &&
+        event.orderId === String(state.order.orderId) &&
+        event.courseId === this.courseId() &&
+        isFinalOrderStatus(event.status)
+      ) {
+        this.purchaseState.set({ status: 'completed', offerId: state.offerId });
+        this.isDetailOpen.set(false);
+        this.catalog.reload();
+        if (event.status === 'CONFIRMED' || event.status === 'SETTLED_UNCREDITED') {
+          this.accounting.reload();
+        }
+      }
+    });
+  }
 
   clearFilters(): void {
     this.typeFilter.set(ALL_TYPES);
@@ -463,12 +540,18 @@ export class CatalogPageComponent {
 
   /** Requests the order for `offer`, reusing the idempotency key only for a safe retry. */
   purchase(offer: MarketplaceOffer): void {
-    if (this.isPurchaseRunning() || this.courseClosed()) {
+    if (
+      this.isPurchaseRunning() ||
+      this.courseClosed() ||
+      !isMarketplaceOfferAvailable(offer) ||
+      offer.courseId !== this.courseId()
+    ) {
       return;
     }
-    const retryKey = `${offer.courseId}:${offer.id}`;
-    const idempotencyKey = this.retryKeys.get(retryKey) ?? crypto.randomUUID();
-    this.retryKeys.set(retryKey, idempotencyKey);
+    const intentCourseId = this.courseId();
+    const requestToken = Symbol('purchase-request');
+    this.activeRequest = requestToken;
+    const idempotencyKey = this.intents.acquire(offer.courseId, offer.id);
     this.purchaseState.set({ status: 'processing', offerId: offer.id });
 
     this.orders
@@ -476,12 +559,19 @@ export class CatalogPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: order => {
-          this.forgetRetryKey(retryKey, idempotencyKey);
-          // `accepted` keeps the purchase running (button processing, others blocked)
-          // until the order reaches a final status; following it is task #992.
+          if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
+          this.intents.release(offer.courseId, offer.id, idempotencyKey);
           this.settlePurchase(offer.id, { status: 'accepted', offerId: offer.id, order });
+          this.tracking.start({
+            orderId: String(order.orderId),
+            courseId: offer.courseId,
+            offerId: offer.id,
+            status: order.status as OrderStatus,
+            createdAt: order.createdAt,
+          });
         },
         error: (error: unknown) => {
+          if (this.courseId() !== intentCourseId || this.activeRequest !== requestToken) return;
           this.logger.error('Marketplace purchase request failed', {
             offerId: offer.id,
             courseId: offer.courseId,
@@ -490,12 +580,13 @@ export class CatalogPageComponent {
             error,
           });
           if (!shouldReuseIdempotencyKey(error)) {
-            this.forgetRetryKey(retryKey, idempotencyKey);
+            this.intents.release(offer.courseId, offer.id, idempotencyKey);
           }
           this.settlePurchase(offer.id, {
             status: 'failed',
             offerId: offer.id,
             message: purchaseErrorMessage(error),
+            problem: marketProblemOf(error),
           });
         },
       });
@@ -526,13 +617,6 @@ export class CatalogPageComponent {
     this.purchaseState.update(current =>
       current.status === 'processing' && current.offerId === offerId ? next : current,
     );
-  }
-
-  /** Drops the retry key of an offer, unless a newer attempt already replaced it. */
-  private forgetRetryKey(retryKey: string, idempotencyKey: string): void {
-    if (this.retryKeys.get(retryKey) === idempotencyKey) {
-      this.retryKeys.delete(retryKey);
-    }
   }
 }
 

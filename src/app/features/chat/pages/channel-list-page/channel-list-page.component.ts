@@ -10,7 +10,9 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import {
   openedChannelId,
@@ -26,6 +28,7 @@ import { ChatService, isNotEligibleError } from '../../data-access/chat.service'
   selector: 'app-channel-list-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericEmptyState,
     GenericCallout,
     GenericButton,
@@ -36,8 +39,17 @@ import { ChatService, isNotEligibleError } from '../../data-access/chat.service'
   template: `
     <section class="rooms">
       <header class="rooms__header">
-        <h2 class="rooms__title">Chat</h2>
-        <p class="rooms__lead">Salas del curso y chats directos con compañeros.</p>
+        <div class="rooms__header-main">
+          <div>
+            <h2 class="rooms__title">Chat</h2>
+            <p class="rooms__lead">Salas del curso y chats directos con compañeros.</p>
+          </div>
+          @if (isProfessorOrAdmin()) {
+            <generic-button variant="secondary" size="sm" type="button" (click)="goToAppeals()">
+              Bandeja de Apelaciones
+            </generic-button>
+          }
+        </div>
         <generic-button type="button" variant="cyan" size="sm" (click)="directOpen.set(true)">
           Chat directo
         </generic-button>
@@ -143,6 +155,14 @@ import { ChatService, isNotEligibleError } from '../../data-access/chat.service'
       justify-items: start;
     }
 
+    .rooms__header-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      width: 100%;
+    }
+
     .rooms__title,
     .rooms__lead,
     .rooms__alert,
@@ -198,6 +218,7 @@ export class ChannelListPageComponent {
   private readonly chat = inject(ChatService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly tokenStore = inject(TokenStoreService);
 
   readonly channelsResource = this.chat.channels;
   readonly rooms = computed(() => (this.channelsResource.value() ?? []).map(toChatRoom));
@@ -209,6 +230,11 @@ export class ChannelListPageComponent {
   readonly eligibilityError = signal<string | null>(null);
 
   readonly canCheck = computed(() => Boolean(this.recipientId().trim()) && !this.checking());
+
+  readonly isProfessorOrAdmin = computed(() => {
+    const roles = this.tokenStore.roles();
+    return roles.includes('PROFESSOR') || roles.includes('ADMIN');
+  });
 
   open(room: ChatRoom): void {
     void this.router.navigate(['/chat', room.id]);
@@ -271,5 +297,9 @@ export class ChannelListPageComponent {
 
   courseIdOf(result: EligibilityResponse): string | null {
     return sharedActiveCourseId(result);
+  }
+
+  goToAppeals(): void {
+    void this.router.navigate(['/chat', 'appeals']);
   }
 }

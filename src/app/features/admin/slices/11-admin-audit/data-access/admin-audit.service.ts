@@ -1,9 +1,20 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
+import { EMPTY, Observable, expand, last, map, of } from 'rxjs';
+
 import { HttpGenericService } from '../../../../../core/http';
 
-import { AUDIT_PAGE_SIZE, AuditPage, AuditQuery } from './admin-audit.models';
+import {
+  AUDIT_EXPORT_PAGE_SIZE,
+  AUDIT_PAGE_SIZE,
+  AuditEntry,
+  AuditExport,
+  AuditFilters,
+  AuditPage,
+  AuditQuery,
+  MAX_EXPORT_ROWS,
+} from './admin-audit.models';
 
 /**
  * Backoffice endpoint of the administrative audit history (PR BE #37).
@@ -14,6 +25,13 @@ export const AUDIT_URL = '/backoffice/audit';
 
 /** A `datetime-local` value has minute precision: `to` covers its whole minute. */
 const LAST_MILLISECOND_OF_MINUTE = 59_999;
+
+/** Records read so far by an export, and where the next page starts. */
+interface ExportProgress {
+  entries: AuditEntry[];
+  /** Offset of the next page; `null` once the history ended. */
+  nextOffset: number | null;
+}
 
 /**
  * Data-access service of the administrative audit screen (S2, HU03).
@@ -32,14 +50,73 @@ export class AdminAuditService {
       buildAuditRequest(query()),
     );
   }
+
+  /**
+   * Reads every record that matches the filters, page by page, for an export
+   * (FX-02). It stops at {@link MAX_EXPORT_ROWS} records, or when the backend
+   * offers no further page or a next offset that does not move forward.
+   *
+   * @param filters filters the ADMIN applied on the screen
+   * @returns the records, newest first, and whether the cap cut them short
+   */
+  fetchForExport(filters: AuditFilters): Observable<AuditExport> {
+    const start: ExportProgress = { entries: [], nextOffset: 0 };
+    return of(start).pipe(
+      expand(progress =>
+        progress.nextOffset === null || progress.entries.length >= MAX_EXPORT_ROWS
+          ? EMPTY
+          : this.readExportPage(filters, progress),
+      ),
+      last(),
+      map(progress => ({
+        entries: progress.entries.slice(0, MAX_EXPORT_ROWS),
+        truncated: progress.entries.length > MAX_EXPORT_ROWS || progress.nextOffset !== null,
+      })),
+    );
+  }
+
+  /** Reads the next page of an export and adds it to the progress. */
+  private readExportPage(
+    filters: AuditFilters,
+    progress: ExportProgress,
+  ): Observable<ExportProgress> {
+    const offset = progress.nextOffset ?? 0;
+    return this.httpService
+      .get<AuditPage>(AUDIT_URL, {
+        params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
+      })
+      .pipe(
+        map(page => {
+          const next = page.nextOffset ?? null;
+          return {
+            entries: [...progress.entries, ...(page.items ?? [])],
+            // A next offset that does not move forward would loop forever: treat it as the end.
+            nextOffset: next !== null && next > offset ? next : null,
+          };
+        }),
+      );
+  }
 }
 
 /**
  * Builds the request for `GET /backoffice/audit`: empty filters are omitted
  * and local dates are sent as ISO-8601 instants in UTC, as the backend expects.
  */
-export function buildAuditRequest({ filters, offset }: AuditQuery): HttpResourceRequest {
-  const params: Record<string, string | number> = { limit: AUDIT_PAGE_SIZE, offset };
+export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
+  return { url: AUDIT_URL, params: buildAuditParams(query, AUDIT_PAGE_SIZE) };
+}
+
+/**
+ * Query parameters of `GET /backoffice/audit` for one page of the given size.
+ *
+ * @param query applied filters and page offset
+ * @param limit page size, between 1 and 100
+ */
+export function buildAuditParams(
+  { filters, offset }: AuditQuery,
+  limit: number,
+): Record<string, string | number> {
+  const params: Record<string, string | number> = { limit, offset };
   addText(params, 'resource', filters.resource);
   addText(params, 'actorId', filters.actorId);
   addText(params, 'eventType', filters.eventType);
@@ -47,7 +124,7 @@ export function buildAuditRequest({ filters, offset }: AuditQuery): HttpResource
   // "Hasta 23:59" means the whole minute: without this, events between
   // 23:59:00.001 and 23:59:59.999 were silently left out.
   addInstant(params, 'to', toIsoInstant(filters.to, true));
-  return { url: AUDIT_URL, params };
+  return params;
 }
 
 /**

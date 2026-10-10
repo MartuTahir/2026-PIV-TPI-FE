@@ -271,6 +271,22 @@ export interface Progress {
   readingsContent?: ReadingContent[];
 }
 
+/**
+ * Student's level in a course and the distance to the next one (HU-38). The backend resolves it
+ * from `student_course.total_xp` against the PAR-09 curve; the front never computes it.
+ */
+export interface StudentLevel {
+  level: number;
+  totalXp: number;
+  /** XP at which the current level starts. */
+  currentLevelXp: number;
+  /** XP at which the next level starts; `null` at the max level. */
+  nextLevelXp: number | null;
+  /** XP still missing for the next level; `null` at the max level. */
+  xpToNextLevel: number | null;
+  maxLevel: boolean;
+}
+
 export interface ReadingContent {
   nodeId: string;
   registeredIn: string;
@@ -292,6 +308,8 @@ export interface UnlockedNodeDetail {
   isMandatory: boolean;
   /** Whether the student already marked it as read; absent readings are 'pending' (CA3). */
   readByMe: boolean;
+  /** Material Courses holds for this node (T-42.3); absent when the node has none linked. */
+  material?: NodeMaterial;
 }
 
 /** A locked unit only reveals that the node exists — never its title or material (HU-05 CA2). */
@@ -302,6 +320,49 @@ export interface LockedNodeDetail {
 
 /** Mirror of `GET /courses/{courseId}/nodes/{nodeId}` (HU-05), discriminated by `status`. */
 export type NodeDetail = UnlockedNodeDetail | LockedNodeDetail;
+
+/**
+ * What the student can do with a theory material (T-46.2). `locked`: the unit is not unlocked yet;
+ * `not-available`: Courses does not return it (unpublished, missing or Courses did not answer).
+ */
+export type MaterialStatus = 'published' | 'draft' | 'not-available' | 'locked';
+
+/**
+ * One theory material of a unit. Only `published` and `draft` carry `title`/`type`, and only
+ * `published` carries `accessUrl`: a `locked` or `not-available` material reveals nothing else.
+ */
+export interface UnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: MaterialStatus;
+  title?: string;
+  /** Opaque type from Courses (today FILE, LINK, GITHUB_REPO, QUIZ): never interpreted as a closed set. */
+  type?: string;
+  /** Temporary URL to open the material (kept for T-46.3). */
+  accessUrl?: string;
+  /** ISO instant when `accessUrl` stops working (kept for T-46.3). */
+  accessUrlExpiresAt?: string;
+}
+
+/**
+ * Material of a content node as `GET /courses/{courseId}/nodes/{nodeId}` returns it (T-42.3):
+ * a {@link UnitMaterial} without the node id. A `locked` status never shows up here, because a
+ * locked node carries no material at all.
+ */
+export type NodeMaterial = Omit<UnitMaterial, 'nodeId'>;
+
+/** Materials of one unit (section), in the order the backend returns them. */
+export interface UnitMaterials {
+  sectionId: string;
+  name: string;
+  materials: UnitMaterial[];
+}
+
+/** Mirror of `GET /courses/{courseId}/materials` (T-46.1): the theory material grouped by unit. */
+export interface CourseMaterials {
+  courseCohortId: string;
+  units: UnitMaterials[];
+}
 
 // In production the BFF consolidates this from Identity — here it comes from the seed (stub).
 export interface Student {

@@ -178,6 +178,24 @@ export function toDiscoveredModel(dto: RawDiscoveredModelDto): DiscoveredModel {
 }
 
 /**
+ * Discovery response. The T07 contract answers an `ApiPage` (`{ items }`); a
+ * bare array is still accepted so an older backend keeps working.
+ */
+export type RawDiscoveredModelsResponse =
+  RawDiscoveredModelDto[] | { items?: RawDiscoveredModelDto[] };
+
+/**
+ * Converts a discovery response into typed models, reading the page's `items`
+ * or a bare array.
+ */
+export function toDiscoveredModels(
+  response: RawDiscoveredModelsResponse | null,
+): DiscoveredModel[] {
+  const items = Array.isArray(response) ? response : (response?.items ?? []);
+  return items.map(toDiscoveredModel);
+}
+
+/**
  * Converts a backend or mock connectivity test response into a typed TestModelResponse.
  */
 export function toTestModelResponse(dto: RawTestModelResponseDto): TestModelResponse {

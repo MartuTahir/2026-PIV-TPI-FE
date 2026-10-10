@@ -341,6 +341,62 @@ describe('sortStudentsByUrgency', () => {
     // GIVEN / WHEN / THEN
     expect(sortStudentsByUrgency([])).toEqual([]);
   });
+
+  it('sortStudentsByUrgency_severityAgainstInactivity_severityWins', () => {
+    // GIVEN: a red student active today and a green one who never acted
+    const students = [
+      student({ studentId: 'green-never', riskLevel: 'GREEN', lastActivityAt: null }),
+      student({
+        studentId: 'yellow-old',
+        riskLevel: 'YELLOW',
+        lastActivityAt: '2026-01-01T00:00:00Z',
+      }),
+      student({ studentId: 'red-today', riskLevel: 'RED', lastActivityAt: '2026-10-06T00:00:00Z' }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN: inactivity only orders the students inside one level
+    expect(sorted.map(s => s.studentId)).toEqual(['red-today', 'yellow-old', 'green-never']);
+  });
+
+  it('sortStudentsByUrgency_severalWithoutRisk_ordersThemByInactivityAfterEveryLevel', () => {
+    // GIVEN
+    const students = [
+      student({
+        studentId: 'none-recent',
+        riskLevel: null,
+        lastActivityAt: '2026-10-03T00:00:00Z',
+      }),
+      student({ studentId: 'green', riskLevel: 'GREEN', lastActivityAt: '2026-10-05T00:00:00Z' }),
+      student({ studentId: 'none-old', riskLevel: null, lastActivityAt: '2026-09-01T00:00:00Z' }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN
+    expect(sorted.map(s => s.studentId)).toEqual(['green', 'none-old', 'none-recent']);
+  });
+
+  it('sortStudentsByUrgency_instantsWithDifferentOffsets_comparesTheRealMoment', () => {
+    // GIVEN: 09:00 at -03:00 is 12:00 UTC, later than 11:00 UTC although its text sorts first
+    const students = [
+      student({
+        studentId: 'later',
+        riskLevel: 'RED',
+        lastActivityAt: '2026-10-01T09:00:00-03:00',
+      }),
+      student({ studentId: 'earlier', riskLevel: 'RED', lastActivityAt: '2026-10-01T11:00:00Z' }),
+    ];
+
+    // WHEN
+    const sorted = sortStudentsByUrgency(students);
+
+    // THEN
+    expect(sorted.map(s => s.studentId)).toEqual(['earlier', 'later']);
+  });
 });
 
 describe('countAtLevel', () => {
@@ -600,5 +656,21 @@ describe('countTrends', () => {
   it('countTrends_noStudents_isAllZeros', () => {
     // GIVEN / WHEN / THEN
     expect(countTrends([])).toEqual({ WORSENED: 0, IMPROVED: 0, SAME: 0, UNKNOWN: 0 });
+  });
+
+  it('countTrends_studentsWithoutRisk_addsUpToTheWholeCourse', () => {
+    // GIVEN: one student who got worse and two whose risk is not computed
+    const students = [
+      student({ studentId: 'r', riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+      student({ studentId: 'n1', riskLevel: null, previousRiskLevel: 'RED' }),
+      student({ studentId: 'n2', riskLevel: null, previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const counts = countTrends(students);
+
+    // THEN: every student falls in exactly one group, so the evolution menu never loses anyone
+    expect(counts).toEqual({ WORSENED: 1, IMPROVED: 0, SAME: 0, UNKNOWN: 2 });
+    expect(Object.values(counts).reduce((sum, count) => sum + count, 0)).toBe(students.length);
   });
 });

@@ -9,6 +9,8 @@ import { environment } from '../../../../environments/environment';
 
 import {
   ChannelMessagePostResult,
+  ChatAppealSubmissionRequest,
+  ChatAppealSubmissionResponse,
   ChatChannelDto,
   ChatChannelMessage,
   ChatQueueError,
@@ -105,6 +107,15 @@ export class ChatService {
         { context: CHAT_REQUEST_OPTIONS.context, observe: 'response' },
       )
       .pipe(map(classifyPostedMessage));
+  }
+
+  /** Submits a student appeal for a persisted blocked message. */
+  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
+    const payload: ChatAppealSubmissionRequest = { appealReason };
+    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
+      `${CHAT_API}/messages/${messageId}/appeals`,
+      payload,
+    );
   }
 }
 

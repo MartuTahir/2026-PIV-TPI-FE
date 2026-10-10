@@ -213,7 +213,11 @@
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
     "no": "No",
-    "difficulties": { "BASIC": "Basic", "MEDIUM": "Intermediate", "ADVANCED": "Advanced" },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    },
     "title": "Version history",
     "catalog": "Challenge catalog",
     "breadcrumb": "Breadcrumb navigation",
@@ -233,7 +237,10 @@
     "updated": "Updated: {{ fields }}.",
     "unknownAuthor": "Author not provided",
     "close": "Close",
-    "types": { "PRACTICAL": "Practical", "THEORETICAL": "Theoretical" },
+    "types": {
+      "PRACTICAL": "Practical",
+      "THEORETICAL": "Theoretical"
+    },
     "columns": {
       "version": "Version",
       "date": "Date",
@@ -249,6 +256,46 @@
       "RETRIES": "retries",
       "APPROVAL_THRESHOLD": "approval threshold",
       "CONTENT_REFERENCE": "content"
+    }
+  },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
+      "loadErrorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "emptyTitle": "No badges created yet",
+      "emptyDescription": "Create the first badge for this course using the button above.",
+      "errors": {
+        "title": "The badge could not be created",
+        "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "forbidden": "You do not have edit permissions in this course.",
+        "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+      }
+    },
+    "mine": {
+      "earned": "Earned badges",
+      "pending": "Pending badges",
+      "earnedOn": "Earned on {{ date }}",
+      "emptyTitle": "No badges earned in this course yet",
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges.",
+      "errorTitle": "Could not load badges",
+      "errorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "otherStudentsUnavailable": "Other students' badges are not available yet",
+      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+    },
+    "criteria": {
+      "MIN_XP": "Minimum accumulated XP",
+      "SECTION_NO_LIVES_LOST": "Section completed without losing lives",
+      "NODE_NO_RETRIES": "Node completed without retries",
+      "LIFE_RECOVERED": "Life recovered",
+      "LEVEL_REACHED": "Level reached",
+      "ZONE_P90": "Entered the P90 zone",
+      "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
+      "OPTIONAL_NODE_COMPLETED": "Optional node completed",
+      "SECTION_IN_ONE_DAY": "Section completed in one day",
+      "FIRST_ON_NODE": "First to complete a node"
     }
   },
   "navbar": {
@@ -650,12 +697,43 @@
       "last": "Last access",
       "first": "First access"
     },
+    "accessHistory": {
+      "title": "Access history",
+      "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
+      "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
+      "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
+      "loading": "Loading history…",
+      "retry": "Try again",
+      "errorTitle": "We couldn't load the history",
+      "errorDescription": "Try again in a few seconds.",
+      "empty": "No sign-ins recorded yet.",
+      "unknownPlace": "Unknown location",
+      "unknownDate": "Unknown date",
+      "noun": "sign-ins",
+      "showing": "Showing",
+      "of": "of",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "columns": {
+        "when": "Date and time",
+        "place": "Location",
+        "ip": "IP address"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "levelHud": {
+    "level": "Level",
+    "max": "Max level",
+    "missing": "{{ xp }} XP left to level {{ next }}",
+    "missingOne": "1 XP left to level {{ next }}"
   },
   "myQuiz": {
     "back": "Challenge catalog",
@@ -786,6 +864,56 @@
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     }
   },
+  "marketplace": {
+    "purchases": {
+      "title": "My purchases",
+      "subtitle": "Review your purchases and each delivery status.",
+      "unavailableTitle": "History unavailable",
+      "unavailableDescription": "You can only view your own purchases as a student in this course.",
+      "loading": "Loading your purchases...",
+      "errorTitle": "We could not load your purchases",
+      "retry": "Retry",
+      "emptyTitle": "There are no purchases on this page yet",
+      "emptyDescription": "Purchases made in this course appear here.",
+      "storefront": "Go to the storefront",
+      "listLabel": "Purchase history",
+      "reward": "Course reward",
+      "coins": "coins",
+      "purchase": "Purchase",
+      "pages": "Purchase pages",
+      "previous": "Previous",
+      "next": "Next",
+      "refresh": "Refresh",
+      "pageSummary": "Page {{ page }} of {{ total }}",
+      "tryLater": "Try again in a few seconds.",
+      "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
+      "checkStatus": "Check status",
+      "validationErrors": "Validation errors"
+    },
+    "orderStatus": {
+      "processingLabel": "Processing",
+      "processingTitle": "Purchase processing",
+      "processingDetail": "Your purchase is processing…",
+      "confirmedLabel": "Confirmed",
+      "confirmedTitle": "Purchase confirmed!",
+      "confirmedDetail": "The item is now in your inventory.",
+      "rejectedLabel": "Rejected",
+      "rejectedTitle": "The purchase was rejected",
+      "genericFailure": "We could not complete the purchase. You were not charged.",
+      "expiredLabel": "Expired",
+      "expiredTitle": "The reservation expired",
+      "expiredDetail": "The coin reservation expired. You were not charged; try again.",
+      "cancelledLabel": "Cancelled",
+      "cancelledTitle": "The purchase was cancelled",
+      "notCharged": "The purchase was not completed and no coins were deducted.",
+      "refunded": "The item could not be delivered. Your coins were refunded.",
+      "cancelledDetail": "The purchase could not be completed. You can try again.",
+      "uncreditedLabel": "Charged without item",
+      "uncreditedTitle": "We could not deliver your item",
+      "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
+      "insufficient": "You do not have enough coins. You were not charged."
+    }
+  },
   "chat": {
     "channel": {
       "backToRooms": "Back to rooms",
@@ -811,10 +939,32 @@
       "statusFailed": "Delivery error",
       "actionRetry": "Retry",
       "actionEdit": "Edit",
+      "actionAppeal": "Request review",
       "actionDiscard": "Discard",
       "actionRetryAria": "Retry sending undelivered message",
       "actionEditAria": "Edit undelivered message",
+      "actionAppealAria": "Request teacher review for the undelivered message",
       "actionDiscardAria": "Discard undelivered message"
+    },
+    "appeal": {
+      "title": "Request review",
+      "subtitle": "A teacher will review why the message was blocked.",
+      "reviewNoticeTitle": "Before sending",
+      "reviewNotice": "Briefly explain why you think the message should be reviewed. Do not include sensitive data.",
+      "reasonLabel": "Review reason",
+      "reasonPlaceholder": "Example: The message was part of an academic explanation and was not meant to break the rules.",
+      "help": "Use between 10 and 500 characters. You can submit with Ctrl + Enter.",
+      "cancel": "Cancel",
+      "submit": "Send review",
+      "submitting": "Sending...",
+      "pendingLabel": "Under teacher review",
+      "pendingAria": "Review request sent, under teacher review",
+      "successToast": "Your appeal request was sent to the teacher in charge",
+      "errorTitle": "Could not request review",
+      "errorTooShort": "Write at least 10 characters.",
+      "errorTooLong": "The reason can be up to 500 characters.",
+      "errorConflict": "A pending review already exists for this message.",
+      "errorGeneric": "Could not send the request. Try again."
     }
   }
 }

@@ -117,7 +117,11 @@ describe('ReportResultsComponent', () => {
     await render(response({ unavailableMetrics: ['DROPOUT_RATE', 'LATE_SUBMISSIONS'] }));
 
     // THEN
-    expect(text()).toContain('Tasa de abandono, Entregas tardías');
+    expect(text()).toContain('Métricas sin datos todavía');
+    expect(text()).toContain(
+      'Las siguientes métricas aún no se encuentran disponibles para este período o integración: Tasa de abandono, Entregas tardías.',
+    );
+    expect(text()).not.toMatch(/\bT\d{2}\b/);
   });
 
   it('render_noRows_showsTheEmptyState', async () => {
