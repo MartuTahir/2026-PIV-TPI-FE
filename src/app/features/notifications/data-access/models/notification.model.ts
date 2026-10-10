@@ -12,11 +12,6 @@ export interface UserNotification {
   isRead: boolean;
   createdAt: string;
   targetUrl: string | null;
-  notificationType?: string | null;
-  tradeItemId?: string | null;
-  auctionEndsAt?: string | null;
-  courseId?: string | null;
-  coinCost?: number | null;
 }
 
 /** One page of the notification history. */

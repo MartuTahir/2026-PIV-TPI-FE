@@ -44,6 +44,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
@@ -97,6 +98,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericSpinner,
     CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
+    ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     SectionReorderListComponent,
@@ -132,6 +134,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           Organizá los bloques del curso y definí quién puede acceder y en qué momento.
         </p>
       </div>
+
+      <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
 
       @if (assignmentError()) {
         <generic-callout tone="red" title="No se pudo asignar el profesor">
@@ -647,6 +651,7 @@ export class CohortGeneralPageComponent {
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
+  readonly courseBaseId = computed(() => this.cohort()?.courseBaseId);
 
   /** Restriction summaries are visible only to the teaching staff, never students. */
   readonly canViewRestrictions = computed(() => {
