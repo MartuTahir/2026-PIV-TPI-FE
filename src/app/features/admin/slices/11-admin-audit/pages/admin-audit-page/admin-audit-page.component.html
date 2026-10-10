@@ -45,7 +45,26 @@
     } @else {
       <div class="table-header">
         <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
+        <!-- Export of the filtered history (FX-02) -->
+        <app-admin-audit-export
+          [disabled]="exportDisabled()"
+          [exporting]="exporting()"
+          (exportRequested)="exportHistory($event)"
+        />
       </div>
+      @if (exportNotice(); as notice) {
+        <generic-callout tone="warning" title="Exportación parcial">
+          <p>{{ notice }}</p>
+        </generic-callout>
+      }
+      @if (exportFailure(); as error) {
+        <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+          <p>{{ error.message }}</p>
+          @if (error.detail) {
+            <p class="detail">{{ error.detail }}</p>
+          }
+        </generic-callout>
+      }
       <app-admin-audit-table [entries]="entries()" />
       <nav class="pagination" aria-label="Paginación de la auditoría">
         <span class="range">{{ rangeLabel() }}</span>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericButton, GenericCallout, GenericIconButton, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
+import { HistoryVersionView } from '../../data-access/parameter-history.model';
 import { ParameterHistoryListComponent } from '../parameter-history-list/parameter-history-list.component';
 
 /**
@@ -132,7 +132,7 @@ export class ParameterHistoryPanelComponent {
   /** Key of the parameter, e.g. "PAR-01". */
   readonly parameterKey = input.required<string>();
   /** Versions sorted newest first. */
-  readonly versions = input.required<readonly ParameterHistoryEntry[]>();
+  readonly versions = input.required<readonly HistoryVersionView[]>();
   /** True while the history is loading. */
   readonly loading = input(false);
   /** Message of the last failed load, if any. */

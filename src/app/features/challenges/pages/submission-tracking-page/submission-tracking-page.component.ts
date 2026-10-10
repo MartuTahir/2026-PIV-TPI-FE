@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -46,12 +45,13 @@ import {
   trackingSummary,
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 @Component({
   selector: 'app-submission-tracking-page',
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     TPipe,
     GenericBadge,
     GenericBreadcrumb,

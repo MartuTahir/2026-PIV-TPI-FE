@@ -3,7 +3,7 @@ import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@a
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SILENT_AUTH_CHECK, authInterceptor } from './auth.interceptor';
+import { SILENT_AUTH_CHECK, SKIP_ERROR_TOAST, authInterceptor } from './auth.interceptor';
 import { AuthService } from '../auth/auth.service';
 import { ToastService } from '../services/toast.service';
 import { ApiError, ERROR_MESSAGES } from '../models/problem-details.model';
@@ -141,6 +141,31 @@ describe('authInterceptor', () => {
       );
 
       expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
+    it('does not toast an unknown error when the request sets SKIP_ERROR_TOAST, but still fails the caller', () => {
+      let errorResponse: unknown;
+      const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+
+      httpClient.get('/api/users', { context }).subscribe({
+        next: () => fail('should have failed'),
+        error: err => {
+          errorResponse = err;
+        },
+      });
+
+      httpTestingController.expectOne('/api/users').flush(
+        {
+          type: 'https://api.example.com/errors/brand-new-error',
+          status: 500,
+          title: 'Brand New',
+          detail: 'Something odd happened',
+        },
+        { status: 500, statusText: 'Server Error' },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+      expect(errorResponse).toBeInstanceOf(ApiError);
     });
   });
 

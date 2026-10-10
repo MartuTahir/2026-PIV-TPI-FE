@@ -196,7 +196,7 @@ interface StatusForm {
         max-width: 480px;
         background: var(--tpi-surface, #ffffff);
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-lg, 0.75rem);
+        border-radius: var(--tpi-radius-lg);
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
         z-index: 111;
         display: flex;
@@ -249,9 +249,9 @@ interface StatusForm {
         display: flex;
         flex-direction: column;
         gap: 0.25rem;
-        background: var(--tpi-bg-subtle, #f9fafb);
+        background: var(--tpi-surface-alt);
         padding: 0.75rem 1rem;
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         border: 1px solid var(--tpi-border, #e5e7eb);
       }
 
@@ -329,7 +329,7 @@ interface StatusForm {
       .field-textarea {
         padding: 0.625rem 0.75rem;
         border: 1px solid var(--tpi-border, #d1d5db);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
         color: var(--tpi-text, #111827);
         font-size: 0.875rem;
@@ -343,7 +343,7 @@ interface StatusForm {
       }
 
       .field-textarea:disabled {
-        background: var(--tpi-bg-subtle, #f3f4f6);
+        background: var(--tpi-surface-alt);
         color: var(--tpi-text-secondary, #6b7280);
         cursor: not-allowed;
       }
@@ -363,9 +363,9 @@ interface StatusForm {
         display: flex;
         justify-content: flex-end;
         gap: 0.75rem;
-        background: var(--tpi-bg-subtle, #f9fafb);
-        border-bottom-left-radius: var(--tpi-radius-lg, 0.75rem);
-        border-bottom-right-radius: var(--tpi-radius-lg, 0.75rem);
+        background: var(--tpi-surface-alt);
+        border-bottom-left-radius: var(--tpi-radius-lg);
+        border-bottom-right-radius: var(--tpi-radius-lg);
       }
     `,
   ],

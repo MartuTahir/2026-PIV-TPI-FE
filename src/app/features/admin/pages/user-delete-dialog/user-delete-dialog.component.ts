@@ -16,6 +16,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OtpInput } from '../../ui/otp-input/otp-input';
 import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 type Step = 'confirm' | 'code';
 
@@ -33,7 +34,14 @@ export interface UserDeleteTarget {
 @Component({
   selector: 'app-user-delete-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, OtpInput, GenericButton, GenericInput, GenericModal],
+  imports: [
+    ReactiveFormsModule,
+    OtpInput,
+    GenericButton,
+    GenericInput,
+    GenericModal,
+    OverlayFocusDirective,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-delete-dialog.component.html',
   styleUrl: './user-delete-dialog.component.css',

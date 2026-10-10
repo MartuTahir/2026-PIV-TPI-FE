@@ -19,6 +19,7 @@ import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/p
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
+import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
@@ -153,6 +154,11 @@ describe('ParameterCatalogPageComponent', () => {
                 ParameterHistoryEntry[] | undefined
               >;
             },
+            usersDirectoryResource: (): HttpResourceRef<AdminUser[] | undefined> =>
+              ({
+                ...stubResource<AdminUser[]>({ value: [] }),
+                hasValue: (): boolean => true,
+              }) as unknown as HttpResourceRef<AdminUser[] | undefined>,
           },
         },
       ],

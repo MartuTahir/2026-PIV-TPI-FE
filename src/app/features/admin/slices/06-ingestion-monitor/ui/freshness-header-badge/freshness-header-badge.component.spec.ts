@@ -230,8 +230,9 @@ describe('FreshnessHeaderBadgeComponent', () => {
     trigger?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     fixture.detectChanges();
 
-    // THEN
+    // THEN: it stays hidden until the focus leaves and comes back, as it does with a real Tab
     expect(element().querySelector('[role="tooltip"]')).toBeNull();
+    trigger?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     fixture.detectChanges();
     expect(element().querySelector('[role="tooltip"]')).not.toBeNull();

@@ -88,13 +88,13 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
         background: transparent;
         border: 1px solid transparent;
         border-bottom: none;
-        border-radius: var(--tpi-radius-sm, 0.25rem) var(--tpi-radius-sm, 0.25rem) 0 0;
+        border-radius: var(--tpi-radius-sm) var(--tpi-radius-sm) 0 0;
         cursor: pointer;
       }
 
       .diff-viewer__tab--active {
         color: var(--tpi-text, #111827);
-        background: var(--tpi-surface-muted, #f3f4f6);
+        background: var(--tpi-surface-alt);
         border-color: var(--tpi-border, #e5e7eb);
       }
 
@@ -105,22 +105,22 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
       }
 
       .diff-viewer__kind--modified {
-        color: var(--tpi-tone-gold, #b45309);
+        color: var(--tpi-warning);
       }
 
       .diff-viewer__kind--added {
-        color: var(--tpi-tone-green, #15803d);
+        color: var(--tpi-success);
       }
 
       .diff-viewer__kind--removed {
-        color: var(--tpi-tone-red, #b91c1c);
+        color: var(--tpi-danger);
       }
 
       .diff-viewer__editor {
         display: block;
         min-height: 26rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         overflow: hidden;
       }
 
@@ -131,7 +131,7 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.875rem;
         border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
       }
     `,
   ],

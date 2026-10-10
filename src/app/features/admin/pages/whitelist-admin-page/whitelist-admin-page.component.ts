@@ -34,6 +34,7 @@ import {
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Supports the application's wrapped errors and direct HttpClient problem responses. */
 function whitelistProblem(
@@ -96,6 +97,7 @@ const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4];
     GenericSkeleton,
     GenericTextarea,
     GenericTitle,
+    OverlayFocusDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './whitelist-admin-page.component.html',

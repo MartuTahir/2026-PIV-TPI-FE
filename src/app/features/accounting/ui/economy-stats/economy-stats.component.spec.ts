@@ -43,6 +43,13 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
 
+  it('says the last level is the maximum instead of pointing to a next one', () => {
+    show({ ...course, level: 10, currentXp: 1000, levelXp: 1000 });
+
+    expect(text()).toContain('Nivel 10 · nivel máximo');
+    expect(text()).not.toContain('para el 11');
+  });
+
   it('counts life potions by their kind, not by the icon they are drawn with', () => {
     show({
       ...course,

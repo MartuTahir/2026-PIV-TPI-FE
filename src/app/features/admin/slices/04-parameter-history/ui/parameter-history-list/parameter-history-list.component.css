@@ -58,6 +58,10 @@
   color: var(--tpi-text);
 }
 
+.author-email {
+  overflow-wrap: anywhere;
+}
+
 .changes {
   display: grid;
   gap: 0.375rem;

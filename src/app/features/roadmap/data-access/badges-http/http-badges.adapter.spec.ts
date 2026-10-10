@@ -1,0 +1,362 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+
+import { ApiResponse } from '../../../../core/models/api-response.model';
+import { NewBadge, StudentBadges } from '../badges/badges.models';
+import { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
+import { BadgesApiError, HttpBadgesAdapter } from './http-badges.adapter';
+
+describe('HttpBadgesAdapter', () => {
+  let adapter: HttpBadgesAdapter;
+  let httpTesting: HttpTestingController;
+
+  const COURSE_ID = 'course-uuid-123';
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), HttpBadgesAdapter],
+    });
+
+    adapter = TestBed.inject(HttpBadgesAdapter);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  describe('getCatalog', () => {
+    it('maps BadgeResponse list to BadgeCatalog list', () => {
+      const mockResponse: BackendBadgeResponse[] = [
+        {
+          id: 'b-sys-1',
+          origin: 'SYSTEM',
+          type: 'CROSS_CUTTING',
+          name: 'Paso Firme',
+          description: 'Completar sección',
+          criterion: 'SECTION_NO_LIVES_LOST',
+          criterionValue: null,
+          nodeId: null,
+          iconCode: 'GENERIC_STAR',
+        },
+        {
+          id: 'b-teach-1',
+          origin: 'TEACHER',
+          type: 'PER_NODE',
+          name: 'Maestro del Algoritmo',
+          description: 'Insignia por nodo',
+          criterion: 'SPECIFIC_MANDATORY_NODE',
+          criterionValue: null,
+          nodeId: 'node-uuid-456',
+          iconCode: 'GENERIC_GEM',
+        },
+      ];
+
+      const envelope: ApiResponse<BackendBadgeResponse[]> = {
+        success: true,
+        data: mockResponse,
+        timestamp: '2026-10-06T00:00:00Z',
+      };
+
+      let result: unknown;
+      adapter.getCatalog(COURSE_ID).subscribe(badges => {
+        result = badges;
+      });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      expect(req.request.method).toBe('GET');
+      req.flush(envelope);
+
+      expect(result).toEqual([
+        {
+          badgeId: 'b-sys-1',
+          code: 'GENERIC_STAR',
+          name: 'Paso Firme',
+          description: 'Completar sección',
+          type: 'CROSS_CUTTING',
+          origin: 'SYSTEM',
+          pendingIcon: true,
+          criterion: 'SECTION_NO_LIVES_LOST',
+          valueCriterion: undefined,
+          nodeId: undefined,
+        },
+        {
+          badgeId: 'b-teach-1',
+          code: 'GENERIC_GEM',
+          name: 'Maestro del Algoritmo',
+          description: 'Insignia por nodo',
+          type: 'PER_NODE',
+          origin: 'TEACHER',
+          pendingIcon: false,
+          criterion: 'SPECIFIC_MANDATORY_NODE',
+          valueCriterion: undefined,
+          nodeId: 'node-uuid-456',
+        },
+      ]);
+    });
+  });
+
+  describe('create', () => {
+    it('sends correct BadgeRequest body and maps BadgeResponse back to BadgeCatalog', () => {
+      const newBadge: NewBadge = {
+        name: 'Super Estrella',
+        icon: 'GENERIC_STAR',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        valueCriterion: 500,
+      };
+
+      const backendResponse: BackendBadgeResponse = {
+        id: 'new-badge-uuid',
+        origin: 'TEACHER',
+        type: 'CROSS_CUTTING',
+        name: 'Super Estrella',
+        description: 'XP mínimo acumulado: 500',
+        criterion: 'MIN_XP',
+        criterionValue: 500,
+        nodeId: null,
+        iconCode: 'GENERIC_STAR',
+      };
+
+      const envelope: ApiResponse<BackendBadgeResponse> = {
+        success: true,
+        data: backendResponse,
+        timestamp: '2026-10-06T00:00:00Z',
+      };
+
+      let result: unknown;
+      adapter.create(COURSE_ID, newBadge).subscribe(badge => {
+        result = badge;
+      });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        name: 'Super Estrella',
+        description: 'XP mínimo acumulado: 500',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        criterionValue: 500,
+        nodeId: null,
+        iconCode: 'GENERIC_STAR',
+      });
+      req.flush(envelope);
+
+      expect(result).toEqual({
+        badgeId: 'new-badge-uuid',
+        code: 'GENERIC_STAR',
+        name: 'Super Estrella',
+        description: 'XP mínimo acumulado: 500',
+        type: 'CROSS_CUTTING',
+        origin: 'TEACHER',
+        pendingIcon: true,
+        criterion: 'MIN_XP',
+        valueCriterion: 500,
+        nodeId: undefined,
+      });
+    });
+
+    it('defaults criterion to SPECIFIC_MANDATORY_NODE for PER_NODE badges when criterion is omitted', () => {
+      const perNodeBadge: NewBadge = {
+        name: 'Desafío Resuelto',
+        icon: 'GENERIC_SWORD',
+        type: 'PER_NODE',
+        nodeId: 'node-uuid-789',
+      };
+
+      adapter.create(COURSE_ID, perNodeBadge).subscribe();
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      expect(req.request.body).toEqual({
+        name: 'Desafío Resuelto',
+        description: 'Insignia por nodo — se otorga al completar el nodo elegido.',
+        type: 'PER_NODE',
+        criterion: 'SPECIFIC_MANDATORY_NODE',
+        criterionValue: null,
+        nodeId: 'node-uuid-789',
+        iconCode: 'GENERIC_SWORD',
+      });
+      req.flush({ success: true, data: {} });
+    });
+  });
+
+  describe('error handling', () => {
+    it('propagates typed BadgesApiError on 409 conflict (duplicate name)', () => {
+      let apiError: BadgesApiError | undefined;
+      adapter
+        .create(COURSE_ID, {
+          name: 'Duplicada',
+          icon: 'GENERIC_STAR',
+          type: 'CROSS_CUTTING',
+          criterion: 'MIN_XP',
+          valueCriterion: 100,
+        })
+        .subscribe({
+          next: () => fail('should have failed with 409'),
+          error: (err: unknown) => {
+            apiError = err as BadgesApiError;
+          },
+        });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      req.flush(
+        { detail: 'badge.duplicate-name', title: 'Conflict' },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(apiError instanceof BadgesApiError).toBe(true);
+      expect(apiError?.status).toBe(409);
+      expect(apiError?.code).toBe('badge.duplicate-name');
+    });
+
+    it('propagates typed BadgesApiError on 403 forbidden (not owner)', () => {
+      let apiError: BadgesApiError | undefined;
+      adapter.getCatalog(COURSE_ID).subscribe({
+        next: () => fail('should have failed with 403'),
+        error: (err: unknown) => {
+          apiError = err as BadgesApiError;
+        },
+      });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      req.flush(
+        { detail: 'course.not-owner', title: 'Forbidden' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(apiError instanceof BadgesApiError).toBe(true);
+      expect(apiError?.status).toBe(403);
+      expect(apiError?.code).toBe('course.not-owner');
+    });
+
+    it('propagates typed BadgesApiError on 400 bad request (invalid criterion or icon)', () => {
+      let apiError: BadgesApiError | undefined;
+      adapter
+        .create(COURSE_ID, {
+          name: 'Invalida',
+          icon: 'INVALID_ICON',
+          type: 'CROSS_CUTTING',
+          criterion: 'MIN_XP',
+        })
+        .subscribe({
+          next: () => fail('should have failed with 400'),
+          error: (err: unknown) => {
+            apiError = err as BadgesApiError;
+          },
+        });
+
+      const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
+      req.flush(
+        { detail: 'badge.icon-invalid', title: 'Bad Request' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+
+      expect(apiError instanceof BadgesApiError).toBe(true);
+      expect(apiError?.status).toBe(400);
+      expect(apiError?.code).toBe('badge.invalid');
+    });
+  });
+
+  describe('getStudentBadges', () => {
+    const STUDENT_ID = 'student-uuid-456';
+
+    it('fetches from /api/roadmap/courses/{courseId}/students/{studentId}/badges and maps earned and pending badges', () => {
+      const mockResponse: BackendStudentBadges = {
+        earned: [
+          {
+            badgeId: 'b-earned-1',
+            name: 'Paso Firme',
+            description: 'Completar sección',
+            iconCode: 'GENERIC_STAR',
+            type: 'CROSS_CUTTING',
+            criterion: 'SECTION_NO_LIVES_LOST',
+            criterionValue: null,
+            nodeId: null,
+            awardedAt: '2026-10-06T12:00:00Z',
+          },
+        ],
+        pending: [
+          {
+            badgeId: 'b-pending-1',
+            name: 'Maestro del Algoritmo',
+            description: 'Insignia por nodo',
+            iconCode: 'GENERIC_GEM',
+            type: 'PER_NODE',
+            criterion: 'SPECIFIC_MANDATORY_NODE',
+            criterionValue: null,
+            nodeId: 'node-uuid-789',
+            awardedAt: null,
+          },
+        ],
+      };
+
+      const envelope: ApiResponse<BackendStudentBadges> = {
+        success: true,
+        data: mockResponse,
+        timestamp: '2026-10-06T00:00:00Z',
+      };
+
+      let result: StudentBadges | undefined;
+      adapter.getStudentBadges(COURSE_ID, STUDENT_ID).subscribe(badges => {
+        result = badges;
+      });
+
+      const req = httpTesting.expectOne(
+        `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
+      );
+      expect(req.request.method).toBe('GET');
+      req.flush(envelope);
+
+      expect(result).toEqual({
+        earned: [
+          {
+            badgeId: 'b-earned-1',
+            code: 'GENERIC_STAR',
+            name: 'Paso Firme',
+            description: 'Completar sección',
+            type: 'CROSS_CUTTING',
+            criterion: 'SECTION_NO_LIVES_LOST',
+            valueCriterion: undefined,
+            nodeId: undefined,
+            grantedIn: '2026-10-06T12:00:00Z',
+          },
+        ],
+        pending: [
+          {
+            badgeId: 'b-pending-1',
+            code: 'GENERIC_GEM',
+            name: 'Maestro del Algoritmo',
+            description: 'Insignia por nodo',
+            type: 'PER_NODE',
+            criterion: 'SPECIFIC_MANDATORY_NODE',
+            valueCriterion: undefined,
+            nodeId: 'node-uuid-789',
+            grantedIn: undefined,
+          },
+        ],
+      });
+    });
+
+    it('wraps a 403 into BadgesApiError', () => {
+      let apiError: BadgesApiError | undefined;
+      adapter.getStudentBadges(COURSE_ID, STUDENT_ID).subscribe({
+        next: () => fail('should have failed with 403'),
+        error: (err: unknown) => {
+          apiError = err as BadgesApiError;
+        },
+      });
+
+      const req = httpTesting.expectOne(
+        `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
+      );
+      req.flush(
+        { detail: 'student.not-enrolled', title: 'Forbidden' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(apiError instanceof BadgesApiError).toBe(true);
+      expect(apiError?.status).toBe(403);
+    });
+  });
+});

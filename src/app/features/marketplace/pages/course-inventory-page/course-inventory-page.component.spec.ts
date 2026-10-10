@@ -1,4 +1,6 @@
-﻿import { signal } from '@angular/core';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -44,6 +46,7 @@ describe('CourseInventoryPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseInventoryPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: AccountingApiService, useValue: { myItemsResource } },
         { provide: CourseMarketContextService, useValue: contextStub },

@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -304,7 +305,7 @@ describe('LlmProvidersPageComponent', () => {
     httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
   });
 
-  it('disables all model test buttons while any model connectivity test is in flight', () => {
+  it('disables the model action buttons while any connectivity test is in flight', () => {
     flushInitialRequests();
 
     const cred = service.credentials()[0];
@@ -326,10 +327,28 @@ describe('LlmProvidersPageComponent', () => {
     const buttons = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.model-actions generic-button button'),
     );
-    expect(buttons.length).toBe(2);
-    // Both buttons should be disabled while one test is running
-    expect(buttons[0].disabled).toBe(true);
-    expect(buttons[1].disabled).toBe(true);
+    // Test and register buttons of both models are disabled while one test runs
+    expect(buttons.length).toBe(4);
+    expect(buttons.every(button => button.disabled)).toBe(true);
+  });
+
+  it('opens the model creation screen with the credential and model preselected', () => {
+    flushInitialRequests();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const cred = service.credentials()[0];
+    component.onDiscoverModels(cred.id);
+    httpTesting
+      .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/' + cred.id + '/discover-models')
+      .flush({ items: [{ modelId: 'gpt-4o' }] });
+    fixture.detectChanges();
+
+    component.onRegisterModel(component.discoveredModels()[0]);
+
+    expect(navigate).toHaveBeenCalledWith(['/admin/llm/models'], {
+      queryParams: { credentialId: cred.id, modelId: 'gpt-4o' },
+    });
   });
 
   it('clears discoveredModels and selectedCredentialId when disabling the currently selected credential', () => {

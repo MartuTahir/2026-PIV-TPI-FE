@@ -48,8 +48,11 @@ import {
   toExportRows,
 } from '../../data-access/parameter-export';
 import { ParametersService } from '../../data-access/parameters.service';
-import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
+import {
+  buildHistoryUserMap,
+  withHistoryAuthors,
+} from '../../../04-parameter-history/data-access/parameter-history.view';
 import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui/parameter-history-panel/parameter-history-panel.component';
 import { ParameterValueComponent } from '../../ui/parameter-value/parameter-value.component';
 
@@ -174,9 +177,19 @@ export class ParameterCatalogPageComponent {
   /** Parameter whose history is open in the side panel; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
-  /** Newest version first; the first one is the value in force. */
-  readonly historyVersions = computed<ParameterHistoryEntry[]>(() =>
-    [...(this.historyResource.value() ?? [])].sort((a, b) => b.version - a.version),
+  /** Users directory, read only while a history is open, to name the author of each version. */
+  readonly historyUsersResource = this.historyService.usersDirectoryResource(
+    () => !!this.historyKey(),
+  );
+  /** Newest version first with its author; the first one is the value in force. */
+  readonly historyVersions = computed(() =>
+    withHistoryAuthors(
+      this.historyResource.value() ?? [],
+      buildHistoryUserMap(
+        this.historyUsersResource.hasValue() ? (this.historyUsersResource.value() ?? []) : [],
+      ),
+      this.historyUsersResource.isLoading(),
+    ),
   );
   readonly historyError = computed(() => {
     const error = this.historyResource.error();

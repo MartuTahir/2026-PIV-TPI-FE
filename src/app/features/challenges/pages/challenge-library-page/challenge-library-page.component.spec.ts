@@ -17,6 +17,11 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 import { CHALLENGES_ROUTES } from '../../challenges.routes';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeLibraryPageComponent } from './challenge-library-page.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 /** Test-only server fixture; application source never falls back to these values. */
 const challenge: Challenge = {
@@ -298,5 +303,48 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(route.canMatch).toHaveLength(1);
     expect(route.loadComponent).toBeDefined();
     expect(typeof route.title).toBe('function');
+  });
+
+  // Keyboard-only pass over the real preview drawer, per the accessibility
+  // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and
+  // returns focus to the trigger. This page swapped a hand-rolled
+  // `cdkTrapFocus` wrapper for `OverlayFocusDirective`; nothing here
+  // previously verified that the swap kept focus management working.
+  describe('keyboard navigation (real overlay)', () => {
+    beforeEach(() => {
+      mockOverlayLayout();
+      document.body.appendChild(root);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      root.remove();
+    });
+
+    it('opens the preview with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      await respond();
+
+      const trigger = root.querySelector<HTMLButtonElement>(
+        `button[aria-label="Vista previa de ${challenge.title}"]`,
+      )!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = root.querySelector('generic-drawer [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(root.querySelector('generic-drawer [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

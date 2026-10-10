@@ -16,9 +16,18 @@
       <p class="version-reason">{{ item.entry.reason }}</p>
       <p class="version-actor">
         Cargó
-        <strong [title]="item.entry.changedBy || 'SYSTEM'">
-          {{ actorOf(item.entry.changedBy) }}
-        </strong>
+        <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
+        <generic-tooltip #authorTip [text]="item.entry.author.tooltip" position="top">
+          <strong
+            tabindex="0"
+            [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
+          >
+            {{ item.entry.author.displayName }}
+          </strong>
+        </generic-tooltip>
+        @if (item.entry.author.email) {
+          <span class="author-email">({{ item.entry.author.email }})</span>
+        }
       </p>
 
       <div class="changes">

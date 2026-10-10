@@ -102,6 +102,16 @@ export interface BackendNodePatch {
   iconKey?: BackendIconKey;
 }
 
+/** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
+export interface BackendStudentLevel {
+  level: number;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp?: number | null;
+  xpToNextLevel?: number | null;
+  maxLevel: boolean;
+}
+
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;
@@ -165,6 +175,49 @@ export interface BackendNodeDetail {
   type?: BackendNodeType;
   mandatory?: boolean;
   readByMe?: boolean;
+  /** Courses material of an unlocked content node (T-42.2); null/absent when none is linked. */
+  material?: BackendNodeMaterial | null;
+}
+
+/**
+ * `material` block of the node detail. Same rules as {@link BackendUnitMaterial}: `status` is a
+ * plain `string` so an unknown value degrades to "not available".
+ */
+export interface BackendNodeMaterial {
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/**
+ * One material of `GET /courses/{courseId}/materials` (`UnitMaterialDtos`, T-46.1). `status` is a
+ * plain `string` on purpose: an unknown value must degrade to "not available", not break the page.
+ * `LOCKED` and `NOT_AVAILABLE` only carry the ids; `DRAFT` adds title and type; `PUBLISHED` adds the URL.
+ */
+export interface BackendUnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/** One unit of the materials response. */
+export interface BackendUnitMaterials {
+  sectionId: string;
+  name: string;
+  materials?: BackendUnitMaterial[];
+}
+
+/** Response of `GET /courses/{courseId}/materials` (already camelCase: the interceptor converts it). */
+export interface BackendCourseMaterials {
+  courseId: string;
+  units?: BackendUnitMaterials[];
 }
 
 /**

@@ -34,7 +34,7 @@ Each value must remain within `max(0.00001, reference × 0.0001)`: an absolute t
 | `earth-dec.glb`             |  57,512 B |  41,720 B |  27.4586% | Pass   | 0 errors  | Pass       | Equivalent        |
 | `snowman.glb`               | 176,156 B | 139,528 B |  20.7929% | Pass   | 0 errors  | Pass       | Equivalent        |
 
-The sample uses the same camera, scale, illumination, and transform for each original/output pair. Scale, position, and composition remain visually preserved. Detailed bounds and structural checks are recorded in [`sample-report.json`](evidence/t-08-3-1/sample-report.json), with the visual result in [`sample-visual-results.json`](evidence/t-08-3-1/sample-visual-results.json) and [`sample-visual-comparison.png`](evidence/t-08-3-1/sample-visual-comparison.png).
+The sample uses the same camera, scale, illumination, and transform for each original/output pair. Scale, position, and composition remain visually preserved. Detailed bounds and structural checks were recorded in `sample-report.json`, with the visual result in `sample-visual-results.json`; both were later removed from the working tree and remain in Git history, as described in the evidence [`README.md`](evidence/README.md). The visual comparison is in [`sample-visual-comparison.png`](evidence/t-08-3-1/sample-visual-comparison.png).
 
 ## Full candidate result
 
@@ -49,7 +49,7 @@ The sample uses the same camera, scale, illumination, and transform for each ori
 - Reduction: 2,085,088 B (31.2274%).
 - Original asset hashes unchanged: 115/115.
 
-The validation also confirms preservation of geometry counts, material definitions, node and mesh names, images, animations, skin joint sets, and weight data where applicable. The complete compact results are in [`run-report.json`](evidence/t-08-3-1/run-report.json) and [`run-report.md`](evidence/t-08-3-1/run-report.md).
+The validation also confirms preservation of geometry counts, material definitions, node and mesh names, images, animations, skin joint sets, and weight data where applicable. The results are summarized in [`run-report.md`](evidence/t-08-3-1/run-report.md). [`run-report.json`](evidence/t-08-3-1/run-report.json) now keeps only the configuration hash and the action and original hash of each model; its complete version, with the bounds tolerance and deltas of every quantized model, remains in Git history, as described in the evidence [`README.md`](evidence/README.md).
 
 ## Reproduction
 

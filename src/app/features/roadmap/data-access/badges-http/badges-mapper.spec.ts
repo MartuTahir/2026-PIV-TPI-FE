@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  backendBadgeToBadgeCatalog,
+  backendStudentBadgeToStudentBadge,
+  toBackendBadgeRequest,
+} from './badges-mapper';
+import { NewBadge } from '../badges/badges.models';
+import { BackendBadgeResponse, BackendStudentBadge } from './backend-badges.dto';
+
+describe('badges-mapper', () => {
+  describe('toBackendBadgeRequest', () => {
+    it('throws when criterion is missing for a CROSS_CUTTING badge', () => {
+      const invalidDto: NewBadge = {
+        name: 'Insignia sin criterio',
+        icon: 'GENERIC_STAR',
+        type: 'CROSS_CUTTING',
+      };
+
+      expect(() => toBackendBadgeRequest(invalidDto)).toThrow(
+        'Criterion is required for CROSS_CUTTING badges',
+      );
+    });
+
+    it('defaults to SPECIFIC_MANDATORY_NODE for PER_NODE badges when criterion is omitted', () => {
+      const perNodeDto: NewBadge = {
+        name: 'Insignia de nodo',
+        icon: 'GENERIC_GEM',
+        type: 'PER_NODE',
+        nodeId: 'node-uuid-123',
+      };
+
+      const result = toBackendBadgeRequest(perNodeDto);
+
+      expect(result.criterion).toBe('SPECIFIC_MANDATORY_NODE');
+      expect(result.name).toBe('Insignia de nodo');
+      expect(result.type).toBe('PER_NODE');
+      expect(result.nodeId).toBe('node-uuid-123');
+      expect(result.iconCode).toBe('GENERIC_GEM');
+    });
+
+    it('maps valid CROSS_CUTTING badge request properly', () => {
+      const crossCuttingDto: NewBadge = {
+        name: ' Gran Experto ',
+        icon: 'GENERIC_STAR',
+        type: 'CROSS_CUTTING',
+        criterion: 'MIN_XP',
+        valueCriterion: 500,
+      };
+
+      const result = toBackendBadgeRequest(crossCuttingDto);
+
+      expect(result.name).toBe('Gran Experto');
+      expect(result.criterion).toBe('MIN_XP');
+      expect(result.criterionValue).toBe(500);
+      expect(result.iconCode).toBe('GENERIC_STAR');
+    });
+  });
+
+  describe('backendStudentBadgeToStudentBadge', () => {
+    it('maps backend student badge properties correctly', () => {
+      const backendDto: BackendStudentBadge = {
+        badgeId: 'b-01',
+        iconCode: 'badge_level_up',
+        name: 'Subiste de nivel',
+        description: 'Alcanzar nivel',
+        type: 'CROSS_CUTTING',
+        criterion: 'LEVEL_REACHED',
+        criterionValue: 5,
+        nodeId: null,
+        awardedAt: '2026-10-09T00:00:00Z',
+      };
+
+      const mapped = backendStudentBadgeToStudentBadge(backendDto);
+
+      expect(mapped.badgeId).toBe('b-01');
+      expect(mapped.code).toBe('badge_level_up');
+      expect(mapped.name).toBe('Subiste de nivel');
+      expect(mapped.grantedIn).toBe('2026-10-09T00:00:00Z');
+      expect(mapped.criterion).toBe('LEVEL_REACHED');
+      expect(mapped.valueCriterion).toBe(5);
+    });
+  });
+
+  describe('backendBadgeToBadgeCatalog', () => {
+    it('maps backend badge response to catalog item', () => {
+      const backendDto: BackendBadgeResponse = {
+        id: 'cat-01',
+        origin: 'TEACHER',
+        type: 'CROSS_CUTTING',
+        name: 'Super Badge',
+        description: 'Catalog desc',
+        criterion: 'MIN_XP',
+        criterionValue: 100,
+        nodeId: null,
+        iconCode: 'generic_star',
+      };
+
+      const mapped = backendBadgeToBadgeCatalog(backendDto);
+
+      expect(mapped.badgeId).toBe('cat-01');
+      expect(mapped.origin).toBe('TEACHER');
+      expect(mapped.code).toBe('generic_star');
+      expect(mapped.pendingIcon).toBe(true);
+    });
+  });
+});

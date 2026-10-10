@@ -12,6 +12,7 @@ import {
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { buildHistoryUserMap, withHistoryAuthors } from '../../data-access/parameter-history.view';
 import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/parameter-history-list.component';
 
 /**
@@ -42,13 +43,20 @@ export class ParameterHistoryPageComponent {
   readonly key = input('');
 
   readonly historyResource = this.historyService.historyResource(() => this.key());
+  /** Users directory, to show who loaded each version instead of their id. */
+  readonly usersResource = this.historyService.usersDirectoryResource();
 
   readonly historyEntries = computed<ParameterHistoryEntry[]>(
     () => this.historyResource.value() ?? [],
   );
   /** Newest version first; the first one is the value in force. */
-  readonly versions = computed<ParameterHistoryEntry[]>(() =>
-    [...this.historyEntries()].sort((a, b) => b.version - a.version),
+  private readonly userMap = computed(() =>
+    buildHistoryUserMap(this.usersResource.hasValue() ? (this.usersResource.value() ?? []) : []),
+  );
+
+  /** Newest version first with its author resolved; the first one is the value in force. */
+  readonly versions = computed(() =>
+    withHistoryAuthors(this.historyEntries(), this.userMap(), this.usersResource.isLoading()),
   );
 
   readonly subtitle = computed(() => {
