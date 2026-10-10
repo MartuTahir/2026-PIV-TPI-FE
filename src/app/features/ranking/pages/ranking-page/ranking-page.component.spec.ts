@@ -1,7 +1,7 @@
 import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RankingDataPort } from '../../data-access/ranking-data.port';
@@ -89,6 +89,40 @@ describe('RankingPageComponent', () => {
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
 
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(10);
+  });
+
+  it('shows a table skeleton, announced once, while the ranking loads', () => {
+    const ranking = new Subject<StaffRankingView>();
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    expect(el.querySelector('generic-spinner')).toBeNull();
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(10);
+    expect(el.querySelector('tbody generic-skeleton')).not.toBeNull();
+    expect(el.querySelector('[aria-busy="true"] [role="status"]')?.textContent).toContain(
+      'Cargando el ranking',
+    );
+    expect(el.querySelector('table')?.closest('[aria-hidden="true"]')).not.toBeNull();
+
+    ranking.next({
+      role: 'TEACHER',
+      rows: [row(1), row(2), row(3)],
+      cutoffs: null,
+      totalEnrolled: 3,
+    });
+    fixture.detectChanges();
+
+    expect(el.querySelector('generic-skeleton')).toBeNull();
+    expect(el.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
   it('shows the error state when the fetch fails', () => {
