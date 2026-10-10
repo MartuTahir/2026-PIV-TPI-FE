@@ -159,6 +159,33 @@ describe('ReportBuilderPageComponent', () => {
     ).toBeNull();
   });
 
+  it('viewTabs_admin_rendersTabsAndSwitchesViews', async () => {
+    await render(true);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const tabs = el.querySelector('.view-tabs');
+    expect(tabs).not.toBeNull();
+
+    const builderView = el.querySelector<HTMLElement>('.builder-view')!;
+    const exportView = el.querySelector<HTMLElement>('.export-view')!;
+
+    expect(builderView.hidden).toBe(false);
+    expect(exportView.hidden).toBe(true);
+
+    component.activeView.set('export');
+    fixture.detectChanges();
+
+    expect(builderView.hidden).toBe(true);
+    expect(exportView.hidden).toBe(false);
+  });
+
+  it('viewTabs_nonAdmin_doesNotRenderTabs', async () => {
+    await render(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.view-tabs')).toBeNull();
+  });
+
   it('requiresCourse_admin_isFalse', async () => {
     // GIVEN / WHEN
     await render(true);

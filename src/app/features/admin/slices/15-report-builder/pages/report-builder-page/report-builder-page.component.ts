@@ -15,6 +15,8 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericSpinner,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -54,6 +56,7 @@ export const SAVE_FAILED_MESSAGE = 'No se pudo guardar la plantilla.';
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericTabs,
     GenericTitle,
     GenericEmptyState,
     GenericSpinner,
@@ -75,6 +78,14 @@ export class ReportBuilderPageComponent {
 
   /** Report files are generated on the server for the whole platform, so only an ADMIN asks for them. */
   readonly canExportReports = !this.requiresCourse;
+
+  /** Active sub-view tab: 'builder' for interactive report generation, 'export' for async exports. */
+  readonly activeView = signal<'builder' | 'export'>('builder');
+
+  readonly viewTabs = computed<GenericTabItem[]>(() => [
+    { id: 'builder', label: 'Constructor dinámico' },
+    { id: 'export', label: 'Exportar archivos' },
+  ]);
 
   readonly metricsResource = this.reportBuilder.metricsResource();
 
