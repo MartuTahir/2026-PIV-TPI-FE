@@ -60,6 +60,10 @@ describe('EvidencePanelPageComponent pagination', () => {
   const summaryError = signal<unknown>(undefined);
   const timelinePageValue = signal<unknown>(undefined);
   const timelinePageError = signal<unknown>(undefined);
+  const payloadValue = signal<unknown>(undefined);
+  const payloadError = signal<unknown>(undefined);
+  const auditValue = signal<unknown>(undefined);
+  const auditError = signal<unknown>(undefined);
 
   const serviceStub = {
     get summaryValue(): unknown {
@@ -86,10 +90,37 @@ describe('EvidencePanelPageComponent pagination', () => {
     set timelinePageError(value: unknown) {
       timelinePageError.set(value);
     },
+    get payloadValue(): unknown {
+      return payloadValue();
+    },
+    set payloadValue(value: unknown) {
+      payloadValue.set(value);
+    },
+    get payloadError(): unknown {
+      return payloadError();
+    },
+    set payloadError(value: unknown) {
+      payloadError.set(value);
+    },
+    get auditValue(): unknown {
+      return auditValue();
+    },
+    set auditValue(value: unknown) {
+      auditValue.set(value);
+    },
+    get auditError(): unknown {
+      return auditError();
+    },
+    set auditError(value: unknown) {
+      auditError.set(value);
+    },
     select: vi.fn(),
     reload: vi.fn(),
     setTimelineQuery: vi.fn(),
     clearTimelineQuery: vi.fn(),
+    selectDetailEvent: vi.fn(),
+    clearDetailEvent: vi.fn(),
+    reloadDetail: vi.fn(),
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;

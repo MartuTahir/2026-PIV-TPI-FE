@@ -114,3 +114,31 @@ export interface TimelinePage {
   readonly items: readonly TimelineItem[];
   readonly nextCursor: string | null;
 }
+
+/**
+ * CON-008: the stored payload of an erased event. The removed content is never
+ * returned again; this marker points to the audit event that records who erased
+ * what and why.
+ */
+export interface ErasedPayloadMarker {
+  readonly erased: true;
+  readonly erasureEventId: string;
+}
+
+/** One target of an erasure audit event: the event and the hash of its removed payload. */
+export interface ErasureAuditTarget {
+  readonly eventId: string;
+  readonly payloadHash: string;
+}
+
+/**
+ * The payload of the audit event an {@link ErasedPayloadMarker} points to. It
+ * lists what was erased and who did it; it never carries the removed content.
+ */
+export interface ErasureAuditPayload {
+  readonly targetEventIds: readonly string[];
+  readonly targets: readonly ErasureAuditTarget[];
+  readonly actorId: string;
+  readonly reason: string;
+  readonly erasedAt: string;
+}

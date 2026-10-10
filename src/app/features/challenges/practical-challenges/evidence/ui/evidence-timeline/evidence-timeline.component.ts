@@ -16,7 +16,10 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
-import { EvidenceEntryDetailActionComponent } from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
+import {
+  EvidenceDetailActionState,
+  EvidenceEntryDetailActionComponent,
+} from '../evidence-entry-detail-action/evidence-entry-detail-action.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 
 /** One rendered row of the timeline: an event, or an explicit gap block (DSH-003). */
@@ -202,7 +205,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
             }
             <app-evidence-entry-detail-action
               class="timeline__detail"
-              [available]="row.item.payloadAvailable && !row.item.payloadErased"
+              [state]="detailActionState(row.item)"
               (detailRequested)="detailRequested.emit(row.item)"
             />
           </div>
@@ -356,11 +359,9 @@ export class EvidenceTimelineComponent {
   readonly retryPage = output<void>();
 
   /**
-   * Emitted when the professor asks for the detail of a fact (#6437).
-   *
-   * The container currently ignores it: the payload contract belongs to the
-   * author of #6437 and is not defined yet. See
-   * {@link EvidenceEntryDetailActionComponent} for the wiring steps.
+   * Emitted when the professor asks for the detail of a fact (#6437). The
+   * container opens the detail drawer and reads the payload on demand; the item
+   * carries everything the drawer needs to identify the fact.
    */
   readonly detailRequested = output<TimelineItem>();
 
@@ -484,6 +485,20 @@ export class EvidenceTimelineComponent {
    */
   hasClockSkew(item: TimelineItem): boolean {
     return item.flagCodes.includes('CLOCK_SKEW');
+  }
+
+  /**
+   * The detail affordance state of an item. An erased event stays openable so
+   * the professor can read its erasure notice; an event without payload data is
+   * disabled; everything else is available.
+   * @param item the item
+   * @returns the state for the detail action
+   */
+  detailActionState(item: TimelineItem): EvidenceDetailActionState {
+    if (item.payloadErased) {
+      return 'erased';
+    }
+    return item.payloadAvailable ? 'available' : 'unavailable';
   }
 
   /**

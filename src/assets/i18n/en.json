@@ -131,10 +131,157 @@
     },
     "detail": {
       "ariaAvailable": "View event details",
+      "ariaErased": "View the erased-content notice",
       "ariaUnavailable": "Details unavailable",
       "titleAvailable": "View details",
+      "titleErased": "This event's content was retired; you can view the notice",
       "titleUnavailable": "This event's content is not available",
-      "action": "View details"
+      "action": "View details",
+      "drawer": {
+        "title": "Fact: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Close event details"
+      },
+      "states": {
+        "loading": "Loading event details",
+        "denied": {
+          "title": "No access to details",
+          "description": "You do not have access to this event's content."
+        },
+        "notFound": {
+          "title": "Event not found",
+          "description": "This event does not exist or does not belong to this attempt."
+        },
+        "disabled": {
+          "title": "Environment disabled",
+          "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+        },
+        "error": {
+          "title": "Could not load details",
+          "description": "There was a problem reading this event's content."
+        }
+      },
+      "erased": {
+        "title": "Content retired",
+        "notice": "This event's content was retired. The academic history is preserved: identity, times, hashes and chain remain available.",
+        "auditTitle": "Erasure record",
+        "reason": "Reason",
+        "erasedAt": "Erased at",
+        "actorId": "Actor",
+        "reasonLabels": {
+          "credentialExposure": "Credential exposure",
+          "personalDataExposure": "Personal data exposure",
+          "sensitiveDataExposure": "Sensitive data exposure"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Path",
+          "op": "Operation",
+          "changes": "Lines added / removed",
+          "diff": "Diff"
+        },
+        "fileSnapshot": {
+          "contentHash": "Content hash",
+          "content": "Content"
+        },
+        "terminalCommand": {
+          "command": "Command",
+          "cwd": "Directory",
+          "startedAt": "Started at"
+        },
+        "terminalOutput": {
+          "chunk": "Output",
+          "truncatedNote": "This output is truncated: only part of it was stored."
+        },
+        "run": {
+          "runId": "Run id",
+          "runKind": "Run kind",
+          "toolchainAlias": "Toolchain",
+          "imageDigest": "Image",
+          "exitCode": "Exit code",
+          "durationMs": "Duration",
+          "terminatedBy": "Terminated by",
+          "testSummary": "Test summary",
+          "testsPassed": "Passed",
+          "testsFailed": "Failed",
+          "testsSkipped": "Skipped"
+        },
+        "ai": {
+          "interactionKey": "Interaction key",
+          "message": "Message",
+          "request": {
+            "clientRequestId": "Request id",
+            "aiPolicy": "AI policy",
+            "contextDigest": "Context digest"
+          },
+          "response": {
+            "state": "State",
+            "conversationId": "Conversation",
+            "latencyMs": "Latency",
+            "llmInteractionId": "Model interaction id",
+            "model": "Model",
+            "tokens": "Tokens",
+            "guardAction": "Guard action"
+          }
+        },
+        "push": {
+          "ref": "Ref",
+          "oldSha": "Previous SHA",
+          "newSha": "New SHA",
+          "commitCount": "Commits",
+          "packBytes": "Pack size",
+          "changedFiles": "Changed files",
+          "changes": "Lines added / removed",
+          "clientTrigger": "Push trigger",
+          "reasonCode": "Rejection reason",
+          "claimedOldSha": "Claimed previous SHA",
+          "claimedNewSha": "Claimed new SHA"
+        },
+        "fields": {
+          "payload": "Content"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "op": {
+          "create": "Created",
+          "modify": "Modified",
+          "delete": "Deleted",
+          "rename": "Renamed"
+        },
+        "runKind": {
+          "build": "Build",
+          "run": "Run",
+          "test": "Tests"
+        },
+        "terminatedBy": {
+          "exit": "Normal exit",
+          "timeout": "Timed out",
+          "oom": "Out of memory",
+          "cancelled": "Cancelled",
+          "daemonError": "Daemon error"
+        },
+        "aiState": {
+          "completed": "Completed",
+          "blocked": "Blocked",
+          "unavailable": "Unavailable"
+        },
+        "pushReason": {
+          "forbiddenRef": "Ref not allowed",
+          "forcePush": "Force push",
+          "deletion": "Branch deletion",
+          "attemptNotActive": "Attempt is not active",
+          "sessionNotActive": "Session is not active",
+          "packTooLarge": "Pack too large"
+        },
+        "clientTrigger": {
+          "student": "Student push",
+          "autoPeriodic": "Periodic auto push",
+          "submit": "Submission push"
+        }
+      }
     }
   },
   "teacherCatalog": {

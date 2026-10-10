@@ -1,27 +1,25 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+
+/**
+ * The state of the detail affordance of a timeline row, derived from the item:
+ * `available` (payload present), `erased` (CON-008 marker: the notice is
+ * readable, the content is not) or `unavailable` (no payload at all).
+ */
+export type EvidenceDetailActionState = 'available' | 'erased' | 'unavailable';
+
 /**
  * The "open the detail of a fact" affordance of a timeline row (DSH-004).
  *
- * PLACEHOLDER / HOOK — user #6437 ("Abrir el detalle de un hecho cuando lo
- * necesito") belongs to the backend author, who owns the contract of
- * `GET /events/{eventId}/payload` and the per-type detail (#6579). This
- * component renders the control and emits the intent, but the panel does NOT
- * fetch the payload yet: the endpoint returns a free-form `JsonNode` whose
- * per-type shape is not defined, so wiring it now would mean inventing the
- * contract.
- *
- * To finish #6437 when the contract lands:
- * 1. Add `evidencePayloadEndpoint(attemptId, eventId)` and a lazy
- *    `httpResource` to `EvidencePanelService`, created on demand (never on
- *    page load: 20.000 rows must not fire 20.000 reads).
- * 2. Handle `payloadErased` as the CON-008 erasure marker, and the 404
- *    `event-not-found` of an event outside the attempt.
- * 3. Replace the container's `onDetailRequested` no-op with the read and a
- *    detail view, rendering per `type` (#6579).
+ * #6437 is wired: the container opens the detail drawer and the payload is read
+ * on demand (never on page load or paging). The control stays visible but
+ * disabled only when the event has no payload at all; an erased event stays
+ * enabled so the professor can open its erasure notice, and the accessible name
+ * says which of the two the button will show.
  */
 @Component({
   selector: 'app-evidence-entry-detail-action',
@@ -30,17 +28,9 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
     <generic-button
       variant="ghost"
       size="sm"
-      [disabled]="!available()"
-      [attr.aria-label]="
-        available()
-          ? ('evidencePanel.detail.ariaAvailable' | t)
-          : ('evidencePanel.detail.ariaUnavailable' | t)
-      "
-      [attr.title]="
-        available()
-          ? ('evidencePanel.detail.titleAvailable' | t)
-          : ('evidencePanel.detail.titleUnavailable' | t)
-      "
+      [disabled]="!enabled()"
+      [ariaLabel]="ariaLabel()"
+      [attr.title]="titleText()"
       (click)="onClick()"
     >
       {{ 'evidencePanel.detail.action' | t }}
@@ -49,19 +39,49 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceEntryDetailActionComponent {
+  private readonly i18n = inject(I18nPort);
+
   /**
-   * Whether the payload of the event can be read. False when it is missing or
-   * erased (CON-008): the control stays visible but disabled, so the professor
-   * sees the affordance exists and why it is unavailable.
+   * The detail state of the row. Defaults to `unavailable`: an item without
+   * payload data must not look openable.
    */
-  readonly available = input(false);
+  readonly state = input<EvidenceDetailActionState>('unavailable');
 
   /** Emitted when the professor asks for the detail of a fact. */
   readonly detailRequested = output<void>();
 
-  /** Emits the intent only when the detail is available. */
+  /** Enabled for a readable payload and for an erased one (its notice is readable). */
+  readonly enabled = computed(() => this.state() !== 'unavailable');
+
+  /** The accessible name, per state (`erased` names the notice, not the content). */
+  readonly ariaLabel = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'available':
+        return this.i18n.t('evidencePanel.detail.ariaAvailable');
+      case 'erased':
+        return this.i18n.t('evidencePanel.detail.ariaErased');
+      default:
+        return this.i18n.t('evidencePanel.detail.ariaUnavailable');
+    }
+  });
+
+  /** The tooltip, per state. */
+  readonly titleText = computed(() => {
+    this.i18n.lang();
+    switch (this.state()) {
+      case 'available':
+        return this.i18n.t('evidencePanel.detail.titleAvailable');
+      case 'erased':
+        return this.i18n.t('evidencePanel.detail.titleErased');
+      default:
+        return this.i18n.t('evidencePanel.detail.titleUnavailable');
+    }
+  });
+
+  /** Emits the intent only when the detail can be opened. */
   onClick(): void {
-    if (this.available()) {
+    if (this.enabled()) {
       this.detailRequested.emit();
     }
   }

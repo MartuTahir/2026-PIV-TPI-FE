@@ -40,6 +40,13 @@ describe('EvidencePanelPageComponent', () => {
     clearTimelineQuery: vi.fn(),
     timelinePageValue: undefined as unknown,
     timelinePageError: undefined as unknown,
+    payloadValue: undefined as unknown,
+    payloadError: undefined as unknown,
+    auditValue: undefined as unknown,
+    auditError: undefined as unknown,
+    selectDetailEvent: vi.fn(),
+    clearDetailEvent: vi.fn(),
+    reloadDetail: vi.fn(),
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;

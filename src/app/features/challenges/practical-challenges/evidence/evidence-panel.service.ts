@@ -1,10 +1,16 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
 import { HttpGenericService } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
-import { ConfidenceLabel, EvidenceSummary, TimelinePage } from './evidence-panel.models';
+import { isErasedPayloadMarker } from './evidence-event-detail.state';
+import {
+  ConfidenceLabel,
+  ErasureAuditPayload,
+  EvidenceSummary,
+  TimelinePage,
+} from './evidence-panel.models';
 
 /** CON-200: the teacher evidence read model of an attempt. */
 export const evidenceSummaryEndpoint = (attemptId: string): string =>
@@ -13,6 +19,10 @@ export const evidenceSummaryEndpoint = (attemptId: string): string =>
 /** CON-200: a page of the teacher evidence timeline of an attempt. */
 export const evidenceTimelineEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/timeline`;
+
+/** CON-200: the stored payload of one evidence event of an attempt. */
+export const evidencePayloadEndpoint = (attemptId: string, eventId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${attemptId}/evidence/events/${eventId}/payload`;
 
 /** The largest page size the backend accepts (EvidenceProperties.maxLimit). */
 export const EVIDENCE_MAX_LIMIT = 500;
@@ -53,10 +63,14 @@ export class EvidencePanelService {
     });
 
   /**
-   * The current summary value, or undefined when not loaded.
+   * The current summary value, or undefined when not loaded. Reading `value()`
+   * throws while the resource is in an error state (see
+   * `attempt-workspace-page.ts`), so the getter returns undefined there and the
+   * forbidden / not-found / disabled / error states stay reachable instead of
+   * crashing the panel.
    */
   get summaryValue(): EvidenceSummary | undefined {
-    return this.summaryResource.value();
+    return this.summaryResource.status() === 'error' ? undefined : this.summaryResource.value();
   }
 
   /**
@@ -92,10 +106,15 @@ export class EvidencePanelService {
     });
 
   /**
-   * The current timeline page value, or undefined when not loaded.
+   * The current timeline page value, or undefined when not loaded. Reading
+   * `value()` throws while the resource is in an error state, so the getter
+   * returns undefined there and a failed page keeps its retry affordance
+   * instead of crashing the panel.
    */
   get timelinePageValue(): TimelinePage | undefined {
-    return this.timelinePageResource.value();
+    return this.timelinePageResource.status() === 'error'
+      ? undefined
+      : this.timelinePageResource.value();
   }
 
   /**
@@ -103,6 +122,127 @@ export class EvidencePanelService {
    */
   get timelinePageError(): unknown {
     return this.timelinePageResource.error();
+  }
+
+  /**
+   * The event whose payload is open in the detail drawer, or undefined while the
+   * drawer is closed. It is the only trigger of the payload read: with no
+   * selection the request function returns undefined, so nothing is fetched on
+   * page load, during timeline paging or while no detail is open.
+   */
+  private readonly detailSelection = signal<{ attemptId: string; eventId: string } | undefined>(
+    undefined,
+  );
+
+  /**
+   * The detail payload read of the selected event. Created once and reused:
+   * selecting another event changes the signal, which re-runs the request
+   * function and replaces (cancels) the previous read.
+   */
+  private readonly payloadResource: HttpResourceRef<unknown> = this.http.resource<unknown>(() => {
+    const selection = this.detailSelection();
+    return selection
+      ? { url: evidencePayloadEndpoint(selection.attemptId, selection.eventId) }
+      : undefined;
+  });
+
+  /**
+   * The CON-008 erasure marker of the current payload, or undefined. It feeds
+   * the audit read, so a normal payload never touches the audit route.
+   */
+  private readonly erasedMarker = computed(() => {
+    const payload = this.payloadValue;
+    return isErasedPayloadMarker(payload) ? payload : undefined;
+  });
+
+  /**
+   * The audit event id of the current erasure marker, or undefined. Reading it
+   * defensively (a malformed marker has no usable id) and keeping it a plain
+   * string means a payload reload with the same marker never re-fires the audit
+   * read by object identity alone.
+   */
+  private readonly erasureEventId = computed(() => {
+    const marker = this.erasedMarker();
+    if (!marker) {
+      return undefined;
+    }
+    const eventId: unknown = marker.erasureEventId;
+    return typeof eventId === 'string' && eventId ? eventId : undefined;
+  });
+
+  /**
+   * The audit payload of an erasure, read through the same authorized payload
+   * route with the `erasureEventId` of the marker. Lazy: no marker (or a marker
+   * without a usable id) means no request at all.
+   */
+  private readonly auditResource: HttpResourceRef<ErasureAuditPayload | undefined> =
+    this.http.resource<ErasureAuditPayload>(() => {
+      const selection = this.detailSelection();
+      const erasureEventId = this.erasureEventId();
+      if (!selection || !erasureEventId) {
+        return undefined;
+      }
+      return { url: evidencePayloadEndpoint(selection.attemptId, erasureEventId) };
+    });
+
+  /**
+   * The current detail payload, or undefined when not loaded. Reading `value()`
+   * throws while the resource is in an error state (see
+   * `attempt-workspace-page.ts`), so the getter returns undefined there and
+   * never breaks the error or erased states themselves.
+   */
+  get payloadValue(): unknown {
+    return this.payloadResource.status() === 'error' ? undefined : this.payloadResource.value();
+  }
+
+  /**
+   * The detail payload error, if any.
+   */
+  get payloadError(): unknown {
+    return this.payloadResource.error();
+  }
+
+  /**
+   * The current erasure audit, or undefined while it is loading or failed. When
+   * the audit cannot be read, the notice stands alone without invented data.
+   */
+  get auditValue(): ErasureAuditPayload | undefined {
+    return this.auditResource.status() === 'error' ? undefined : this.auditResource.value();
+  }
+
+  /**
+   * The audit read error, if any.
+   */
+  get auditError(): unknown {
+    return this.auditResource.error();
+  }
+
+  /**
+   * Opens the detail of one event: the payload read fires on demand, exactly one
+   * read per selection. Selecting another event replaces the previous request.
+   * @param attemptId the attempt the event belongs to
+   * @param eventId the event whose payload is read
+   */
+  selectDetailEvent(attemptId: string, eventId: string): void {
+    this.detailSelection.set({ attemptId, eventId });
+  }
+
+  /**
+   * Closes the detail: the selection is discarded and an in-flight read is no
+   * longer rendered when it resolves. No new read fires and the timeline is not
+   * touched.
+   */
+  clearDetailEvent(): void {
+    this.detailSelection.set(undefined);
+  }
+
+  /**
+   * Re-issues the failed detail read, used by the retry action. The audit read
+   * is a no-op when the payload carries no erasure marker.
+   */
+  reloadDetail(): void {
+    this.payloadResource.reload();
+    this.auditResource.reload();
   }
 
   /**

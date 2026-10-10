@@ -296,4 +296,19 @@ describe('EvidenceTimelineComponent', () => {
 
     expect(emitted.length).toBe(0);
   });
+
+  it('maps the item payload flags to the tri-state of the detail action', () => {
+    expect(
+      component.detailActionState(item({ payloadAvailable: true, payloadErased: false })),
+    ).toBe('available');
+    expect(
+      component.detailActionState(item({ payloadAvailable: false, payloadErased: true })),
+    ).toBe('erased');
+    expect(component.detailActionState(item({ payloadAvailable: true, payloadErased: true }))).toBe(
+      'erased',
+    );
+    expect(
+      component.detailActionState(item({ payloadAvailable: false, payloadErased: false })),
+    ).toBe('unavailable');
+  });
 });

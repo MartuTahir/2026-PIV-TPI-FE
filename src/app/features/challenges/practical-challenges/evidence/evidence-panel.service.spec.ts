@@ -8,6 +8,7 @@ import {
   EVIDENCE_DEFAULT_LIMIT,
   EVIDENCE_MAX_LIMIT,
   EvidencePanelService,
+  evidencePayloadEndpoint,
   evidenceSummaryEndpoint,
   evidenceTimelineEndpoint,
 } from './evidence-panel.service';
@@ -213,7 +214,7 @@ describe('EvidencePanelService', () => {
     http.expectNone(req => req.url.endsWith('/evidence/timeline'));
   });
 
-  it('exposes the summary error when the read fails', async () => {
+  it('exposes the summary error and a safe undefined value when the read fails', async () => {
     service.select('intento-1');
     TestBed.tick();
 
@@ -226,5 +227,187 @@ describe('EvidencePanelService', () => {
     await settle();
 
     expect(service.summaryError).toBeDefined();
+    // `value()` throws while the resource is in an error state; the getter must
+    // return undefined so the panel renders the error states instead of crashing.
+    expect(service.summaryValue).toBeUndefined();
+  });
+
+  it('exposes a failed timeline page and a safe undefined value', async () => {
+    selectAttempt();
+    service.setTimelineQuery({ limit: 10 });
+    TestBed.tick();
+
+    const request = http.expectOne(req =>
+      req.url.endsWith('/assessment/attempts/intento-1/evidence/timeline'),
+    );
+    request.flush(
+      { type: 'https://tpi.utn.frc/errors/service-unavailable', status: 503, detail: 'down' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    await settle();
+
+    expect(service.timelinePageError).toBeDefined();
+    expect(service.timelinePageValue).toBeUndefined();
+  });
+
+  it('builds the payload endpoint from the attempt and event ids', () => {
+    expect(evidencePayloadEndpoint('intento-1', 'evt-1')).toBe(
+      '/practical-challenge/assessment/attempts/intento-1/evidence/events/evt-1/payload',
+    );
+  });
+
+  it('does not read any payload until an event is selected (#6438, #6440)', () => {
+    selectAttempt();
+
+    expect(service.payloadValue).toBeUndefined();
+    expect(service.auditValue).toBeUndefined();
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('reads the selected payload once, converting the wire keys as usual', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+
+    const request = http.expectOne(req =>
+      req.url.endsWith('/assessment/attempts/intento-1/evidence/events/evt-1/payload'),
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({ file_path: 'src/Main.java', lines_added: 4 });
+
+    await settle();
+
+    expect(service.payloadValue).toEqual({ filePath: 'src/Main.java', linesAdded: 4 });
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('replaces the previous payload request when another event is selected', () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    const first = http.expectOne(req => req.url.endsWith('/events/evt-1/payload'));
+
+    service.selectDetailEvent('intento-1', 'evt-2');
+    TestBed.tick();
+
+    const second = http.expectOne(req => req.url.endsWith('/events/evt-2/payload'));
+    expect(first.cancelled).toBe(true);
+    second.flush({ path: 'B.java' });
+
+    http.expectNone(req => req.url.endsWith('/events/evt-1/payload'));
+  });
+
+  it('stops reading the payload once the detail is closed, dropping the in-flight result', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    const request = http.expectOne(req => req.url.endsWith('/events/evt-1/payload'));
+
+    service.clearDetailEvent();
+    TestBed.tick();
+
+    expect(service.payloadValue).toBeUndefined();
+    http.expectNone(req => req.url.includes('/payload'));
+
+    // The stale response resolves after the close: its value must be discarded.
+    request.flush({ path: 'Main.java' });
+    await settle();
+
+    expect(service.payloadValue).toBeUndefined();
+  });
+
+  it('reads the erasure audit once, at the payload route of the erasure event', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    http
+      .expectOne(req => req.url.endsWith('/events/evt-1/payload'))
+      .flush({ erased: true, erasureEventId: 'erase-1' });
+    await settle();
+    TestBed.tick();
+
+    const audit = http.expectOne(req => req.url.endsWith('/events/erase-1/payload'));
+    audit.flush({
+      targetEventIds: ['evt-1'],
+      targets: [{ eventId: 'evt-1', payloadHash: 'sha256:abc' }],
+      actorId: 'prof-1',
+      reason: 'CREDENTIAL_EXPOSURE',
+      erasedAt: '2026-01-01T00:00:00Z',
+    });
+    await settle();
+
+    expect(service.auditValue?.actorId).toBe('prof-1');
+    expect(service.auditValue?.reason).toBe('CREDENTIAL_EXPOSURE');
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('never reads the audit for a normal payload', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/events/evt-1/payload')).flush({ path: 'Main.java' });
+    await settle();
+    TestBed.tick();
+
+    expect(service.auditValue).toBeUndefined();
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('does not read the audit for a marker whose erasure event id is unusable', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    http
+      .expectOne(req => req.url.endsWith('/events/evt-1/payload'))
+      .flush({ erased: true, erasureEventId: 42 });
+    await settle();
+    TestBed.tick();
+
+    expect(service.auditValue).toBeUndefined();
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('re-issues the payload read on reloadDetail, with no audit without a marker', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/events/evt-1/payload')).flush({ path: 'Main.java' });
+    await settle();
+
+    service.reloadDetail();
+    TestBed.tick();
+
+    http.expectOne(req => req.url.endsWith('/events/evt-1/payload')).flush({ path: 'Main.java' });
+    await settle();
+
+    http.expectNone(req => req.url.includes('/payload'));
+  });
+
+  it('reloads the payload and the audit of an erased event', async () => {
+    selectAttempt();
+    service.selectDetailEvent('intento-1', 'evt-1');
+    TestBed.tick();
+    http
+      .expectOne(req => req.url.endsWith('/events/evt-1/payload'))
+      .flush({ erased: true, erasureEventId: 'erase-1' });
+    await settle();
+    TestBed.tick();
+    http.expectOne(req => req.url.endsWith('/events/erase-1/payload')).flush({ actorId: 'prof-1' });
+    await settle();
+
+    service.reloadDetail();
+    TestBed.tick();
+
+    http
+      .expectOne(req => req.url.endsWith('/events/evt-1/payload'))
+      .flush({ erased: true, erasureEventId: 'erase-1' });
+    await settle();
+    TestBed.tick();
+
+    const audits = http.match(req => req.url.endsWith('/events/erase-1/payload'));
+    expect(audits.length).toBe(1);
+    audits.forEach(request => request.flush({ actorId: 'prof-1' }));
+    await settle();
   });
 });

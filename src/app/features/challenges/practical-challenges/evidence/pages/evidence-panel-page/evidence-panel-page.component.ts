@@ -13,20 +13,31 @@ import {
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { ConfidenceLabel, EvidenceFlag, TimelineItem } from '../../evidence-panel.models';
+import {
+  isErasedPayloadMarker,
+  resolveEvidenceDetailState,
+} from '../../evidence-event-detail.state';
+import {
+  ConfidenceLabel,
+  ErasureAuditPayload,
+  EvidenceFlag,
+  TimelineItem,
+} from '../../evidence-panel.models';
 import { EvidencePanelService, EVIDENCE_DEFAULT_LIMIT } from '../../evidence-panel.service';
 import {
   evidenceErrorSlug,
   evidenceErrorStatus,
   resolveEvidencePanelState,
 } from '../../evidence-panel.state';
+import { EvidenceEventDetailComponent } from '../../ui/evidence-event-detail/evidence-event-detail.component';
 import { EvidenceSummaryHeaderComponent } from '../../ui/evidence-summary-header/evidence-summary-header.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 
 /**
  * The teacher evidence panel container (DSH-001, DSH-007). It resolves the panel
- * state from the summary read, offers a retry on transient failures, and hosts the
- * summary header and the timeline.
+ * state from the summary read, offers a retry on transient failures, hosts the
+ * summary header and the timeline, and opens the detail drawer of one fact
+ * (#6437) with its lazy payload read.
  */
 @Component({
   selector: 'app-evidence-panel-page',
@@ -36,6 +47,7 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
     GenericEmptyState,
     GenericSpinner,
     TPipe,
+    EvidenceEventDetailComponent,
     EvidenceSummaryHeaderComponent,
     EvidenceTimelineComponent,
   ],
@@ -95,6 +107,16 @@ import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-t
           (retryPage)="loadNextPage()"
           (detailRequested)="onDetailRequested($event)"
         />
+        @if (selectedItem(); as item) {
+          <app-evidence-event-detail
+            [item]="item"
+            [state]="detailState()"
+            [payload]="detailPayload()"
+            [audit]="detailAudit()"
+            (closed)="onDetailClosed()"
+            (retry)="onDetailRetry()"
+          />
+        }
       }
     }
   `,
@@ -127,6 +149,9 @@ export class EvidencePanelPageComponent {
 
   /** The event id to highlight and scroll to, set when a flag is clicked. */
   readonly highlightEventId = signal<string | null>(null);
+
+  /** The item whose detail drawer is open, or null while the drawer is closed. */
+  readonly selectedItem = signal<TimelineItem | null>(null);
 
   /**
    * The event id being searched. When set, the timeline effect checks after
@@ -170,13 +195,39 @@ export class EvidencePanelPageComponent {
     return value ? value.sessions.length : 0;
   });
 
+  /**
+   * The detail state of the open fact, resolved from the lazy payload read. The
+   * payload getter is safe on error, so the denied / not-found / disabled /
+   * error states themselves are reachable instead of throwing.
+   */
+  readonly detailState = computed(() => {
+    const payload = this.service.payloadValue;
+    return resolveEvidenceDetailState({
+      hasValue: payload !== undefined,
+      isErasedMarker: isErasedPayloadMarker(payload),
+      errorSlug: evidenceErrorSlug(this.service.payloadError),
+      errorStatus: evidenceErrorStatus(this.service.payloadError),
+    });
+  });
+
+  /** The payload of the open fact, or undefined while it is loading or failed. */
+  readonly detailPayload = computed(() => this.service.payloadValue);
+
+  /** The permitted erasure audit of the open fact, or null when absent or failed. */
+  readonly detailAudit = computed<ErasureAuditPayload | null>(
+    () => this.service.auditValue ?? null,
+  );
+
   constructor() {
     effect(() => {
       const attemptId = this.intentoId();
-      // Reset the timeline whenever the attempt changes: without this, a route
-      // change from one attempt to another would keep the previous attempt's
-      // items and cursor, mixing two attempts' evidence in one timeline.
-      untracked(() => this.resetTimeline());
+      // Reset the timeline and close the detail whenever the attempt changes:
+      // without this, a route change from one attempt to another would keep the
+      // previous attempt's items, cursor and open detail.
+      untracked(() => {
+        this.resetTimeline();
+        this.resetDetail();
+      });
       this.service.select(attemptId);
     });
     // Load the first page once the summary is ready. `untracked` keeps the load
@@ -282,6 +333,15 @@ export class EvidencePanelPageComponent {
     this.searchTargetEventId = null;
   }
 
+  /**
+   * Closes the detail drawer and discards its selection, dropping any in-flight
+   * payload read when it resolves. The timeline state is not touched.
+   */
+  private resetDetail(): void {
+    this.selectedItem.set(null);
+    this.service.clearDetailEvent();
+  }
+
   /** Loads the first page of the current query, unless it is already started. */
   private loadFirstPage(): void {
     if (this.exhausted || this.loading() || this.items().length > 0) {
@@ -291,20 +351,34 @@ export class EvidencePanelPageComponent {
   }
 
   /**
-   * Handles a request for the detail of a fact (#6437).
-   *
-   * Intentional no-op: #6437 belongs to the backend author, who owns the
-   * contract of `GET /events/{eventId}/payload` and the per-type detail
-   * (#6579). The endpoint returns a free-form `JsonNode` today, so there is no
-   * shape to render yet and inventing one would fabricate the contract.
-   *
-   * To finish: add the payload read to `EvidencePanelService` (lazy, on
-   * demand — never for every row) and open a detail view here. The control
-   * already emits this event with the item, so only this method changes.
+   * Opens the detail of the requested fact (#6437): the drawer renders and the
+   * service starts the lazy payload read of exactly that event. Nothing is read
+   * before this call, so opening the page or paging the timeline never
+   * pre-downloads payloads.
    * @param item the timeline item whose detail was requested
    */
   onDetailRequested(item: TimelineItem): void {
-    void item;
+    const attemptId = this.intentoId();
+    if (!attemptId) {
+      return;
+    }
+    this.selectedItem.set(item);
+    this.service.selectDetailEvent(attemptId, item.eventId);
+  }
+
+  /**
+   * Closes the detail drawer and discards its selection. The timeline keeps its
+   * items, cursor, filters and highlight untouched.
+   */
+  onDetailClosed(): void {
+    this.resetDetail();
+  }
+
+  /**
+   * Retries the failed detail read only; the timeline is not re-fetched.
+   */
+  onDetailRetry(): void {
+    this.service.reloadDetail();
   }
 
   /**

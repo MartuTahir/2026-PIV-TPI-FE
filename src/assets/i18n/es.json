@@ -131,10 +131,157 @@
     },
     "detail": {
       "ariaAvailable": "Ver el detalle del hecho",
+      "ariaErased": "Ver el aviso de contenido retirado",
       "ariaUnavailable": "Detalle no disponible",
       "titleAvailable": "Ver detalle",
+      "titleErased": "El contenido de este hecho fue retirado; podés ver el aviso",
       "titleUnavailable": "El contenido de este hecho no está disponible",
-      "action": "Ver detalle"
+      "action": "Ver detalle",
+      "drawer": {
+        "title": "Hecho: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Cerrar el detalle del hecho"
+      },
+      "states": {
+        "loading": "Cargando el detalle del hecho",
+        "denied": {
+          "title": "Sin acceso al detalle",
+          "description": "No tenés acceso al contenido de este hecho."
+        },
+        "notFound": {
+          "title": "Hecho no encontrado",
+          "description": "Este hecho no existe o no pertenece a este intento."
+        },
+        "disabled": {
+          "title": "Entorno deshabilitado",
+          "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+        },
+        "error": {
+          "title": "No se pudo cargar el detalle",
+          "description": "Hubo un problema al leer el contenido de este hecho."
+        }
+      },
+      "erased": {
+        "title": "Contenido retirado",
+        "notice": "El contenido de este hecho fue retirado. La historia académica se conserva: identidad, horas, hashes y cadena siguen disponibles.",
+        "auditTitle": "Registro de la retirada",
+        "reason": "Motivo",
+        "erasedAt": "Fecha de retirada",
+        "actorId": "Responsable",
+        "reasonLabels": {
+          "credentialExposure": "Exposición de credenciales",
+          "personalDataExposure": "Exposición de datos personales",
+          "sensitiveDataExposure": "Exposición de datos sensibles"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Ruta",
+          "op": "Operación",
+          "changes": "Líneas agregadas / quitadas",
+          "diff": "Diferencia"
+        },
+        "fileSnapshot": {
+          "contentHash": "Hash del contenido",
+          "content": "Contenido"
+        },
+        "terminalCommand": {
+          "command": "Comando",
+          "cwd": "Directorio",
+          "startedAt": "Inicio"
+        },
+        "terminalOutput": {
+          "chunk": "Salida",
+          "truncatedNote": "Esta salida está truncada: se guardó solo una parte."
+        },
+        "run": {
+          "runId": "Identificador de la ejecución",
+          "runKind": "Tipo de ejecución",
+          "toolchainAlias": "Cadena de herramientas",
+          "imageDigest": "Imagen",
+          "exitCode": "Código de salida",
+          "durationMs": "Duración",
+          "terminatedBy": "Terminó por",
+          "testSummary": "Resumen de pruebas",
+          "testsPassed": "Aprobadas",
+          "testsFailed": "Fallidas",
+          "testsSkipped": "Omitidas"
+        },
+        "ai": {
+          "interactionKey": "Clave de interacción",
+          "message": "Mensaje",
+          "request": {
+            "clientRequestId": "Identificador de la solicitud",
+            "aiPolicy": "Política de IA",
+            "contextDigest": "Huella del contexto"
+          },
+          "response": {
+            "state": "Estado",
+            "conversationId": "Conversación",
+            "latencyMs": "Latencia",
+            "llmInteractionId": "Identificador del modelo",
+            "model": "Modelo",
+            "tokens": "Tokens",
+            "guardAction": "Acción de la guardia"
+          }
+        },
+        "push": {
+          "ref": "Referencia",
+          "oldSha": "SHA anterior",
+          "newSha": "SHA nuevo",
+          "commitCount": "Commits",
+          "packBytes": "Tamaño del paquete",
+          "changedFiles": "Archivos modificados",
+          "changes": "Líneas agregadas / quitadas",
+          "clientTrigger": "Origen del push",
+          "reasonCode": "Motivo del rechazo",
+          "claimedOldSha": "SHA anterior declarado",
+          "claimedNewSha": "SHA nuevo declarado"
+        },
+        "fields": {
+          "payload": "Contenido"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "op": {
+          "create": "Creación",
+          "modify": "Modificación",
+          "delete": "Eliminación",
+          "rename": "Renombrado"
+        },
+        "runKind": {
+          "build": "Compilación",
+          "run": "Ejecución",
+          "test": "Pruebas"
+        },
+        "terminatedBy": {
+          "exit": "Salida normal",
+          "timeout": "Tiempo agotado",
+          "oom": "Memoria agotada",
+          "cancelled": "Cancelada",
+          "daemonError": "Error del demonio"
+        },
+        "aiState": {
+          "completed": "Completada",
+          "blocked": "Bloqueada",
+          "unavailable": "No disponible"
+        },
+        "pushReason": {
+          "forbiddenRef": "Referencia no permitida",
+          "forcePush": "Push forzado",
+          "deletion": "Eliminación de una rama",
+          "attemptNotActive": "El intento no está activo",
+          "sessionNotActive": "La sesión no está activa",
+          "packTooLarge": "Paquete demasiado grande"
+        },
+        "clientTrigger": {
+          "student": "Envío del alumno",
+          "autoPeriodic": "Envío automático periódico",
+          "submit": "Envío de la entrega"
+        }
+      }
     }
   },
   "teacherCatalog": {
