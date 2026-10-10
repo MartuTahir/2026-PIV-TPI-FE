@@ -503,7 +503,7 @@ describe('world-gen v2 (world per section)', () => {
       ...w1.decor.filter(d => !d.model.startsWith('proc:')),
       ...w1.ridge,
     ];
-    expect(kit.every(p => p.model.includes('/gltf/cyberpunk/'))).toBe(true);
+    expect(kit.every(p => p.model.includes('/decoration/cyberpunk/'))).toBe(true);
     expect(w1.ridge.every(p => p.model.includes('/platform-'))).toBe(true);
     expect(w1.volcanoes).toEqual([]);
     // Challenge towers are platforms, each with at least 3 robots around/on it
@@ -512,6 +512,21 @@ describe('world-gen v2 (world per section)', () => {
     const robots = w1.decor.filter(d => d.model.includes('/robot-'));
     expect(robots.length).toBeGreaterThanOrEqual(towers.length * 2);
     expect(robots.filter(d => d.y !== undefined).length).toBe(towers.length);
+  });
+
+  it('cyberpunk: same layout as meadow for the same seed (only the models change, HU-55)', () => {
+    const where = (w: WorldLayout): unknown => ({
+      tiles: w.tiles.map(t => [t.q, t.r]),
+      roads: w.roads.map(t => [t.q, t.r]),
+      modules: w.modules.map(m => [m.moduleId, m.q, m.r]),
+      attachments: w.attachments.map(x => [x.attachmentId, x.q, x.r]),
+      castle: [w.castle.q, w.castle.r],
+    });
+    for (const seed of ['a1', 'b2', 'c3']) {
+      const meadow = genSectionWorld(section({ biome: 'meadow' }), seed);
+      const cyber = genSectionWorld(section({ biome: 'cyberpunk' }), seed);
+      expect(where(cyber)).toEqual(where(meadow));
+    }
   });
 
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {

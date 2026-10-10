@@ -6,7 +6,7 @@
 
 import { G } from './auto-tiler';
 
-const BASE = `${G}/cyberpunk`;
+const BASE = `${G}/decoration/cyberpunk`;
 const glb = (name: string): string => `${BASE}/${name}.glb`;
 
 type Tower = 'blue' | 'green' | 'red' | 'yellow';
@@ -14,25 +14,25 @@ type Tower = 'blue' | 'green' | 'red' | 'yellow';
 export const CYBER = {
   /** Section flag at the spawn. */
   flag: glb('light-square'),
-  /** Market stall next to the spawn. */
-  market: glb('lootbox'),
+  /** Market next to the spawn: the Cyberpunk Bar (Nick Slough, Poly Pizza). */
+  market: glb('bar'),
   /** Library (the librarian's building): a data terminal. */
   library: glb('computer'),
   /** Final building (castle slot). */
   castle: glb('computer-large'),
-  /** Challenge towers: one floating platform per section colour, guarded by robots. */
+  /** Challenge towers: a floating platform per section colour (two shapes), guarded by robots. */
   towers: {
     blue: glb('platform-a'),
     green: glb('platform-b'),
-    red: glb('platform-c'),
-    yellow: glb('platform-d'),
+    red: glb('platform-a'),
+    yellow: glb('platform-b'),
   } satisfies Record<Tower, string>,
   /** Robots posted around each tower (ground) and hovering next to it (flying). */
   robots: {
-    ground: [glb('robot-legs'), glb('robot-legs-gun'), glb('robot-large'), glb('robot-large-gun')],
-    flying: [glb('robot-flying'), glb('robot-flying-gun')],
+    ground: [glb('robot-legs-gun'), glb('robot-large')],
+    flying: [glb('robot-flying')],
   },
-  /** Attachment buildings (shuffled deck, one per chest). */
+  /** Attachment buildings, used in turn (BIOME_BUILDINGS in world-gen.ts). */
   homes: [
     glb('ac-stacked'),
     glb('air-conditioner-wide'),
@@ -42,7 +42,7 @@ export const CYBER = {
     glb('turret-gun'),
   ],
   /** Floating decks that replace the mountain ring (the "floating islands" of the kit art). */
-  platforms: [glb('platform-a'), glb('platform-b'), glb('platform-c'), glb('platform-d')],
+  platforms: [glb('platform-a'), glb('platform-b')],
   /** Props scattered over the map: turrets, streetlights and antennas. */
   decor: [
     glb('turret-gun'),
@@ -53,7 +53,7 @@ export const CYBER = {
     glb('antenna-dish'),
   ],
   /** Props next to the market. */
-  marketProps: [glb('lootbox'), glb('cable'), glb('signs')],
+  marketProps: [glb('lootbox'), glb('tank'), glb('computer')],
   /** Small pieces on the outer islets (instead of rocks). */
   isletProps: [glb('antenna'), glb('streetlight'), glb('turret-gun')],
 } as const;
@@ -77,8 +77,6 @@ export const CYBER_NEON = {
 interface Fit {
   /** Uniform scale multiplier. */
   s: number;
-  /** Local x offset of the model's centre (platform-c is exported 6 units off its origin). */
-  cx?: number;
   /** Extra height (the GLB origins differ: some sink below y=0, some must hover). */
   lift: number;
 }
@@ -95,23 +93,18 @@ const FIT: Record<string, Fit> = {
   [glb('turret-gun-b')]: { s: 1.2, lift: 0.01 },
   [glb('turret-cannon')]: { s: 1.2, lift: 0.01 },
   [glb('lootbox')]: { s: 1.6, lift: 0 },
+  // 6x6 footprint, base 2.15 below the origin: shrink to one hex and rest it on the tile.
+  [glb('bar')]: { s: 0.34, lift: 0.73 },
   [glb('light-square')]: { s: 2.2, lift: 0.02 },
   [glb('streetlight')]: { s: 0.75, lift: 0.01 },
-  [glb('cable')]: { s: 1, lift: 0.95 },
-  [glb('signs')]: { s: 0.45, lift: 0.17 },
-  [glb('robot-legs')]: { s: 1.3, lift: 0 },
   [glb('robot-legs-gun')]: { s: 1.3, lift: 0 },
   [glb('robot-large')]: { s: 1.1, lift: 0 },
-  [glb('robot-large-gun')]: { s: 1.1, lift: 0 },
   [glb('robot-flying')]: { s: 0.8, lift: 0.6 },
-  [glb('robot-flying-gun')]: { s: 0.8, lift: 0.6 },
   // Platforms are exported with the deck near y=0 and the body hanging 2.7-4.5 below. Towers use
   // layout scale 1.7 (x 0.3 = 0.51) and the lift rests the underside on the tile (-minY * 0.51);
   // the ring decks reuse the same fit with their own, larger layout scale.
   [glb('platform-a')]: { s: 0.3, lift: 1.4 },
   [glb('platform-b')]: { s: 0.3, lift: 1.84 },
-  [glb('platform-c')]: { s: 0.3, cx: 6.015, lift: 1.91 },
-  [glb('platform-d')]: { s: 0.3, lift: 2.32 },
 };
 
 export function cyberFitOf(model: string): Fit {

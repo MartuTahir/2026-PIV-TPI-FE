@@ -103,7 +103,7 @@ const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin
  */
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
-  tower?: { model: string; parts?: string[] };
+  tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
   /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
   annexes?: string[];
 }
@@ -120,6 +120,11 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       `${SPACE_DIR}/round_rover_1.glb`,
       `${SPACE_DIR}/solar_panel_structure_1.glb`,
     ],
+  },
+  // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
+  cyberpunk: {
+    tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
+    annexes: [...CYBER.homes],
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -301,7 +306,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const deck: string[] = [];
   const deal = (): string => {
     if (!deck.length) {
-      deck.push(...(cyber ? CYBER.homes : homes));
+      deck.push(...homes);
       for (let i = deck.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [deck[i], deck[j]] = [deck[j], deck[i]];
@@ -357,9 +362,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     modules.push({
       q: towerSpot.q,
       r: towerSpot.r,
-      model: cyber
-        ? CYBER.towers[color]
-        : (buildings?.tower?.model ?? `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
+      model:
+        buildings?.tower?.byColor?.[color] ??
+        buildings?.tower?.model ??
+        `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
       ...(buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
       ox: 0,
       oz: 0,
@@ -395,8 +401,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
 
       attachmentDoors.push({ door: attachmentDoor, spot: attachmentSpot });
       // The deck is dealt in every biome, so the seeded sequence (and the layout) stays the same
-      const card = deal();
-      const medieval = cyber ? card : `${G}/buildings/${color}/${card}_${color}.gltf`;
+      const medieval = `${G}/buildings/${color}/${deal()}_${color}.gltf`;
       const annexes = buildings?.annexes;
       attachments.push({
         q: attachmentSpot.q,
