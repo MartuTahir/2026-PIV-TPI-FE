@@ -1171,8 +1171,6 @@
       "close": "Cerrar",
       "location": "Ubicación",
       "locationUnavailable": "Ubicación no disponible",
-      "ip": "IP",
-      "unavailable": "No disponible",
       "startedAt": "Inicio",
       "lastUsedAt": "Último uso",
       "noData": "Sin datos",

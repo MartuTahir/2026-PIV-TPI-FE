@@ -32,7 +32,7 @@ export function formatDevice(userAgent: string | null | undefined, unknownLabel:
 }
 
 function detectBrowser(ua: string): string | null {
-  if (/Edg(?:e)?\//i.test(ua)) {
+  if (/Edg(?:e|A|iOS)?\//i.test(ua)) {
     return 'Edge';
   }
   if (/OPR\/|Opera\//i.test(ua)) {

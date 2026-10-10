@@ -37,6 +37,7 @@ export const GOOGLE_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 export class GoogleIdentityService {
   private readonly document = inject(DOCUMENT);
   private script: Promise<GoogleIdApi> | null = null;
+  private readonly sizeWatchers = new WeakMap<HTMLElement, ResizeObserver>();
 
   /** Whether a client id is configured for this build. */
   get configured(): boolean {
@@ -62,15 +63,39 @@ export class GoogleIdentityService {
         if (response.credential) onCredential(response.credential);
       },
     });
-    api.renderButton(host, {
-      type: 'standard',
-      theme: 'outline',
-      size: 'large',
-      text,
-      locale: 'es',
-      // Google's button is a fixed-width iframe: size it to the button it covers (400px at most).
-      width: Math.min(400, Math.round(host.clientWidth)) || undefined,
+    const draw = (): void => {
+      host.replaceChildren();
+      api.renderButton(host, {
+        type: 'standard',
+        theme: 'outline',
+        size: 'large',
+        text,
+        locale: 'es',
+        // Google's button is a fixed-width iframe: size it to the button it covers (400px at most).
+        width: this.widthOf(host),
+      });
+    };
+    draw();
+    this.watchWidth(host, draw);
+  }
+
+  private widthOf(host: HTMLElement): number | undefined {
+    return Math.min(400, Math.round(host.clientWidth)) || undefined;
+  }
+
+  /** The iframe does not resize by itself: draw it again when the button it covers changes width. */
+  private watchWidth(host: HTMLElement, draw: () => void): void {
+    this.sizeWatchers.get(host)?.disconnect();
+    if (typeof ResizeObserver === 'undefined') return;
+    let drawn = this.widthOf(host);
+    const watcher = new ResizeObserver(() => {
+      const width = this.widthOf(host);
+      if (width === drawn) return;
+      drawn = width;
+      draw();
     });
+    watcher.observe(host);
+    this.sizeWatchers.set(host, watcher);
   }
 
   private load(): Promise<GoogleIdApi> {

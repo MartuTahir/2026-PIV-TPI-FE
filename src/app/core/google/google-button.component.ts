@@ -29,7 +29,8 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="wrap" [class.block]="block()">
-      <!-- Once Google's button covers it this one is only paint: out of the tab order and the a11y tree. -->
+      <!-- Once Google's button covers it this one is only paint: out of the tab order and the a11y tree.
+           The tab stop is Google's iframe, so the focus ring is drawn on this one (see .wrap:focus-within). -->
       <div class="face" [attr.inert]="ready() ? '' : null">
         <generic-button
           type="button"
@@ -78,6 +79,13 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
       overflow: hidden;
       opacity: 0;
       pointer-events: none;
+    }
+
+    /* Google's iframe is invisible and draws no ring: show it on the button underneath. */
+    .wrap:focus-within .face {
+      border-radius: var(--tpi-radius-md, 8px);
+      outline: 2px solid var(--tpi-primary, currentColor);
+      outline-offset: 2px;
     }
 
     .host.ready:not(.busy) {

@@ -53,6 +53,15 @@ describe('formatDevice', () => {
     expect(formatDevice(ua, UNKNOWN)).toBe('Edge · Windows');
   });
 
+  it('detects Edge on Android and iOS', () => {
+    const android =
+      'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 EdgA/120.0.0.0';
+    const ios =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 EdgiOS/120.0.0.0 Mobile/15E148 Safari/605.1.15';
+    expect(formatDevice(android, UNKNOWN)).toBe('Edge · Android');
+    expect(formatDevice(ios, UNKNOWN)).toBe('Edge · iPhone');
+  });
+
   it('detects Firefox on Linux', () => {
     const ua = 'Mozilla/5.0 (X11; Linux x86_64; rv:109.0) Gecko/20100101 Firefox/119.0';
     expect(formatDevice(ua, UNKNOWN)).toBe('Firefox · Linux');
