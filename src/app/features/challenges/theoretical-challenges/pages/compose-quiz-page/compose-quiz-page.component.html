@@ -41,24 +41,19 @@
           </h2>
           <p>{{ 'myQuiz.questions.description' | t }}</p>
         </div>
-        @if (selected().length > 0) {
-          <div class="question-actions">
-            <generic-button
-              class="inline-toggle"
-              variant="primary"
-              size="sm"
-              (click)="toggleInlineCreator()"
-            >
-              {{ 'myQuiz.actions.createInline' | t }}
-            </generic-button>
-            <generic-button variant="quiet" size="sm" (click)="openBank()">
-              {{ 'myQuiz.actions.addFromBank' | t }}
-            </generic-button>
-            <generic-button variant="secondary" size="sm" (click)="createQuestion()">
-              {{ 'myQuiz.actions.createQuestion' | t }}
-            </generic-button>
-          </div>
-        }
+        <div class="question-actions">
+          <generic-button
+            class="inline-toggle"
+            variant="primary"
+            size="sm"
+            (click)="toggleInlineCreator()"
+          >
+            {{ 'myQuiz.actions.createInline' | t }}
+          </generic-button>
+          <generic-button variant="quiet" size="sm" (click)="openBank()">
+            {{ 'myQuiz.actions.addFromBank' | t }}
+          </generic-button>
+        </div>
       </header>
 
       @if (inlineCreatorOpen()) {
@@ -83,14 +78,6 @@
             [description]="'myQuiz.empty.description' | t"
           >
             <generic-icon icon name="quiz" [size]="56" />
-            <div action class="empty-actions">
-              <generic-button variant="primary" (click)="toggleInlineCreator()">
-                {{ 'myQuiz.actions.createInline' | t }}
-              </generic-button>
-              <generic-button variant="quiet" (click)="openBank()">
-                {{ 'myQuiz.actions.addFromBank' | t }}
-              </generic-button>
-            </div>
           </generic-empty-state>
         </div>
       } @else {
@@ -268,14 +255,26 @@
       size="xl"
     >
       <div class="bank-tools">
-        <generic-search-field
-          [label]="'myQuiz.bank.searchLabel' | t"
-          [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
-          [clearLabel]="'myQuiz.bank.clearSearch' | t"
-          [value]="bankSearch()"
-          (valueChange)="onSearchChange($event)"
-        />
+        <div class="bank-search-bar">
+          <generic-search-field
+            [label]="'myQuiz.bank.searchLabel' | t"
+            [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+            [clearLabel]="'myQuiz.bank.clearSearch' | t"
+            [value]="bankSearchInput()"
+            (valueChange)="onBankSearchInput($event)"
+            (keydown.enter)="applyBankSearch()"
+          />
+          <generic-button variant="secondary" (click)="applyBankSearch()">
+            {{ 'myQuiz.bank.searchAction' | t }}
+          </generic-button>
+          @if (bankSearch()) {
+            <generic-button variant="ghost" (click)="clearBankSearch()">
+              {{ 'myQuiz.bank.clearSearch' | t }}
+            </generic-button>
+          }
+        </div>
         <generic-select
+          class="bank-type-filter"
           [label]="'myQuiz.bank.typeLabel' | t"
           [options]="typeOptions()"
           [value]="selectedTypeValue()"
@@ -284,9 +283,9 @@
       </div>
 
       <div class="bank-results" aria-live="polite">
-        @if (bank.isLoading()) {
+        @if (bank.isLoading() && !lastBankPage()) {
           <generic-spinner [label]="'myQuiz.bank.loading' | t" />
-        } @else if (bank.error()) {
+        } @else if (bank.error() && !lastBankPage()) {
           <generic-callout tone="danger" [title]="'myQuiz.bank.error' | t">
             <generic-button action variant="quiet" size="sm" (click)="bank.reload()">
               {{ 'myQuiz.actions.retry' | t }}
@@ -301,7 +300,13 @@
           <generic-empty-state
             [title]="'myQuiz.bank.noResultsTitle' | t"
             [description]="'myQuiz.bank.noResultsDescription' | t"
-          />
+          >
+            @if (bankSearch() || bankType()) {
+              <generic-button action variant="quiet" (click)="clearBankFilters()">
+                {{ 'myQuiz.bank.clearSearch' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
         } @else {
           <ul class="bank-list">
             @for (item of pageItems(); track item.itemVersionId) {

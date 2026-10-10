@@ -682,7 +682,7 @@
     },
     "actions": {
       "addFromBank": "Agregar del banco",
-      "createInline": "Crear en el cuestionario",
+      "createInline": "Nueva pregunta",
       "createQuestion": "Crear pregunta",
       "edit": "Editar",
       "close": "Cerrar editor",
@@ -735,6 +735,7 @@
       "searchLabel": "Buscar preguntas",
       "searchPlaceholder": "Buscar por enunciado",
       "clearSearch": "Limpiar búsqueda",
+      "searchAction": "Buscar",
       "typeLabel": "Tipo de pregunta",
       "allTypes": "Todos los tipos",
       "loading": "Cargando banco de preguntas…",

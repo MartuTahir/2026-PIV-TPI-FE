@@ -17,6 +17,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
   viewChildren,
 } from '@angular/core';
@@ -87,6 +88,7 @@ import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-in
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
+  EDITABLE_THEORY_ITEM_TYPES,
   TheoryItemFormComponent,
   isEditableTheoryItemType,
   joinPositions,
@@ -212,6 +214,7 @@ export class ComposeQuizPageComponent {
   readonly bankType = signal<TheoryItemType | undefined>(undefined);
   readonly bankPage = signal(0);
   readonly bankSearch = signal('');
+  readonly bankSearchInput = signal('');
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   readonly gradeScale = signal<GradeScale>(DEFAULT_GRADE_SCALE);
@@ -223,17 +226,10 @@ export class ComposeQuizPageComponent {
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
   private readonly draftForms = viewChildren(TheoryItemFormComponent);
 
-  readonly draftTypeOptions: GenericSelectOption[] = (
-    [
-      'MULTIPLE_CHOICE',
-      'TRUE_FALSE',
-      'MATCHING',
-      'ORDERING',
-      'OPEN_ANSWER',
-    ] satisfies TheoryItemType[]
-  )
-    .filter(isEditableTheoryItemType)
-    .map(type => ({ value: type, label: this.typeLabel(type) }));
+  readonly draftTypeOptions: GenericSelectOption[] = EDITABLE_THEORY_ITEM_TYPES.map(type => ({
+    value: type,
+    label: this.typeLabel(type),
+  }));
 
   readonly quantity = computed(() => {
     const raw = this.quantityInput().trim();
@@ -255,15 +251,25 @@ export class ComposeQuizPageComponent {
     }),
   );
 
-  // `value()` throws while the resource is in error, so every read is guarded by `hasValue()`.
-  readonly pageItems = computed(() => (this.bank.hasValue() ? this.bank.value().content : []));
-  readonly totalPages = computed(() => (this.bank.hasValue() ? this.bank.value().totalPages : 0));
+  /**
+   * Last successfully fetched page of bank items.
+   * Angular's `httpResource` clears its `value` (and `hasValue()` drops to false)
+   * whenever request parameters change. Preserving the last known good page
+   * across refetches prevents the modal from tearing down the list and flashing
+   * the spinner on sub-second queries.
+   */
+  readonly lastBankPage = linkedSignal<
+    BankPage<TheoryItemSummary> | undefined,
+    BankPage<TheoryItemSummary> | undefined
+  >({
+    source: () => (this.bank.hasValue() ? this.bank.value() : undefined),
+    computation: (current, prev) => current ?? prev?.value,
+  });
+
+  readonly pageItems = computed(() => this.lastBankPage()?.content ?? []);
+  readonly totalPages = computed(() => this.lastBankPage()?.totalPages ?? 0);
   readonly bankIsEmpty = computed(
-    () =>
-      !this.bankType() &&
-      !this.bankSearch().trim() &&
-      this.bank.hasValue() &&
-      this.bank.value().totalElements === 0,
+    () => !this.bankType() && !this.bankSearch().trim() && this.lastBankPage()?.totalElements === 0,
   );
   readonly gradeScaleValue = computed(() => String(this.gradeScale()));
   readonly fullScore = computed(() => fullScoreCents(this.gradeScale()));
@@ -445,9 +451,33 @@ export class ComposeQuizPageComponent {
     return this.formOf(key)?.isComplete() ?? false;
   }
 
-  onSearchChange(value: string): void {
-    this.bankSearch.set(value);
+  onBankSearchInput(value: string): void {
+    this.bankSearchInput.set(value);
+    if (!value.trim() && this.bankSearch()) {
+      this.applyBankSearch('');
+    }
+  }
+
+  applyBankSearch(query: string = this.bankSearchInput()): void {
+    const trimmed = query.trim();
+    this.bankSearchInput.set(trimmed);
+    this.bankSearch.set(trimmed);
     this.bankPage.set(0);
+  }
+
+  clearBankSearch(): void {
+    this.applyBankSearch('');
+  }
+
+  clearBankFilters(): void {
+    this.bankSearchInput.set('');
+    this.bankSearch.set('');
+    this.bankType.set(undefined);
+    this.bankPage.set(0);
+  }
+
+  onSearchChange(value: string): void {
+    this.applyBankSearch(value);
   }
 
   onTypeChange(value: string): void {

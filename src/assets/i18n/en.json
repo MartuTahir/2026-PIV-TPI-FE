@@ -682,7 +682,7 @@
     },
     "actions": {
       "addFromBank": "Add from bank",
-      "createInline": "Create in this quiz",
+      "createInline": "New question",
       "createQuestion": "Create question",
       "edit": "Edit",
       "close": "Close editor",
@@ -735,6 +735,7 @@
       "searchLabel": "Search questions",
       "searchPlaceholder": "Search by statement",
       "clearSearch": "Clear search",
+      "searchAction": "Search",
       "typeLabel": "Question type",
       "allTypes": "All types",
       "loading": "Loading question bank…",

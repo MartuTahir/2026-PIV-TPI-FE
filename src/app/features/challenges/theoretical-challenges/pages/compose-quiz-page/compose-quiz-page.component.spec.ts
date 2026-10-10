@@ -115,7 +115,7 @@ describe('ComposeQuizPageComponent', () => {
   it('shows one action pair in the empty state and no mock title or cohort field', () => {
     start();
     expect(element.textContent).toContain('Tu cuestionario está vacío');
-    expect(element.textContent?.match(/Crear en el cuestionario/g)?.length).toBe(1);
+    expect(element.textContent?.match(/Nueva pregunta/g)?.length).toBe(1);
     expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
     expect(element.textContent).not.toContain('Cohorte');
     expect(element.querySelector('generic-input[label="Título del cuestionario"]')).toBeNull();
@@ -160,6 +160,34 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  it('does not refetch while typing in bank search until clicking Buscar or pressing Enter', async () => {
+    start();
+    page.openBank();
+    fixture.detectChanges();
+
+    page.onBankSearchInput('algoritmo');
+    TestBed.tick();
+    http.expectNone(request => request.url === bankEndpoint);
+    expect(page.bankSearch()).toBe('');
+
+    page.applyBankSearch();
+    TestBed.tick();
+    const searchRequest = http.expectOne(request => request.url === bankEndpoint);
+    expect(searchRequest.request.params.get('q')).toBe('algoritmo');
+    searchRequest.flush({
+      content: [firstQuestion],
+      page: 0,
+      size: 10,
+      total_elements: 1,
+      total_pages: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.bankSearch()).toBe('algoritmo');
+    expect(page.pageItems().length).toBe(1);
+  });
+
   it('moves focus into the bank modal and restores it to its trigger', () => {
     start();
     const trigger =
@@ -193,7 +221,7 @@ describe('ComposeQuizPageComponent', () => {
     ).toEqual([10]);
     expect(page.isSelected(10)).toBe(true);
     expect(element.textContent).toContain(firstQuestion.statement);
-    expect(element.textContent?.match(/Crear pregunta/g)?.length).toBe(1);
+    expect(element.textContent).not.toContain('Crear pregunta');
     expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
   });
 
@@ -228,6 +256,14 @@ describe('ComposeQuizPageComponent', () => {
     );
     expect(reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+  });
+
+  it('offers SHORT_ANSWER, NUMERIC, and MISSING_WORD among draftTypeOptions', () => {
+    start();
+    const values = page.draftTypeOptions.map(opt => opt.value);
+    expect(values).toContain('SHORT_ANSWER');
+    expect(values).toContain('NUMERIC');
+    expect(values).toContain('MISSING_WORD');
   });
 
   it('creates an inline question in the bank before composing the quiz', () => {
