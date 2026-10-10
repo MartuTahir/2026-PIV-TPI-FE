@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
-import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { GrantAdminRoleRequest } from '../../data-access/admin-account.models';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /** users-service account ids are UUIDs; anything else is a 400 `validation`. */
 const UUID_PATTERN =
@@ -16,7 +17,13 @@ const UUID_PATTERN =
 @Component({
   selector: 'app-admin-account-modal',
   standalone: true,
-  imports: [GenericModal, GenericButton, GenericCallout, ReactiveFormsModule],
+  imports: [
+    OverlayFocusDirective,
+    GenericDrawer,
+    GenericButton,
+    GenericCallout,
+    ReactiveFormsModule,
+  ],
   templateUrl: './admin-account-modal.component.html',
   styleUrl: './admin-account-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

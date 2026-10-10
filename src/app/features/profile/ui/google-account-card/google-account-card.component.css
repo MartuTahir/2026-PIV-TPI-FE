@@ -14,9 +14,18 @@
   margin-top: auto;
 }
 
+/* Actions sit on the right edge of the card, like the password card's. */
+.stack > .actions {
+  justify-content: flex-end;
+}
+
+.stack > generic-button {
+  align-self: flex-end;
+}
+
 .address {
   margin: 0;
-  color: var(--tpi-text-primary);
+  color: var(--tpi-text);
 }
 
 :host {

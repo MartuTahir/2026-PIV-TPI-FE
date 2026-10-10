@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
-import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Presentational modal that validates and emits a new cohort group name. */
 @Component({
   selector: 'app-cohort-group-create-modal',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericModal],
+  imports: [OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer],
   template: `
     <form (submit)="onSubmit($event)">
-      <generic-modal
+      <generic-drawer
         [open]="true"
         title="Crear grupo"
         subtitle="Definí un nombre para organizar estudiantes dentro de esta cohorte."
-        tone="cyan"
         size="sm"
         [dismissable]="!submitting()"
         (closed)="cancelled.emit()"
@@ -44,7 +44,7 @@ import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
             {{ submitting() ? 'Creando...' : 'Crear grupo' }}
           </generic-button>
         </div>
-      </generic-modal>
+      </generic-drawer>
     </form>
   `,
   styles: `

@@ -9,7 +9,7 @@ import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 
 export type AttachmentType = 'document' | 'video' | 'link' | 'image' | 'exercise';
 
-export type Biome = 'meadow' | 'desert' | 'snow' | 'lava' | 'space' | 'zombie';
+export type Biome = 'meadow' | 'desert' | 'snow' | 'lava' | 'space' | 'zombie' | 'cemetery';
 
 /** Kind of challenge a tower stands for (a boss counts as practical). */
 export type ChallengeKind = 'theoretical' | 'practical';
@@ -19,7 +19,6 @@ export interface Attachment {
   title: string;
   type: AttachmentType;
   description?: string;
-  url?: string;
 }
 
 export interface Module {

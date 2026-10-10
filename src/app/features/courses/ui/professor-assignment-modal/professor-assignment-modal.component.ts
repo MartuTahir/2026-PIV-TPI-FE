@@ -11,7 +11,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericRadioOption,
   GenericTable,
@@ -26,6 +26,7 @@ import {
   InviteProfessorRequest,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 const ROLE_OPTIONS: GenericRadioOption[] = [
   {
@@ -60,13 +61,19 @@ function roleLabel(role: 'teacher' | 'student'): string {
 @Component({
   selector: 'app-professor-assignment-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericRadioGroup, GenericTable],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericDrawer,
+    GenericRadioGroup,
+    GenericTable,
+  ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Asignar profesor"
       subtitle="Elegí un usuario y el rol que tendrá sobre la cohorte."
-      tone="cyan"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -118,7 +125,7 @@ function roleLabel(role: 'teacher' | 'student'): string {
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

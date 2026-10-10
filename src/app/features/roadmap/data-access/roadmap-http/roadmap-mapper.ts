@@ -8,9 +8,11 @@
 import {
   Activity,
   Connection,
+  Difficulty,
   IconKey,
   LivesPolicy,
   MaterialStatus,
+  NodeMaterial,
   NewActivity,
   NodeBlockReason,
   NodeDetail,
@@ -19,9 +21,12 @@ import {
   NodeType,
   PrerequisiteMode,
   Progress,
+  ResourceTheoryType,
   Roadmap,
   Section,
+  StudentLevel,
   UnitMaterial,
+  UnlockedNodeDetail,
   CourseMaterials,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -29,6 +34,7 @@ import type { Biome } from '../roadmap/biomes';
 import {
   BackendBiome,
   BackendCourseMaterials,
+  BackendNodeMaterial,
   BackendUnitMaterial,
   BackendIconKey,
   BackendNodeDetail,
@@ -41,6 +47,7 @@ import {
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 
@@ -104,9 +111,8 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
 }
 
 /**
- * Backend node -> front activity. Fields the backend does not own (D4:
- * description, difficulty, allowedRetries, resourceUrl/Type, positionX/Y)
- * arrive empty and stay mock-local until integrated.
+ * Backend node -> front activity. Editor fields (T-41.2) come from the backend;
+ * only `allowedRetries` stays mock-local (retries belong to the Motor, P-23).
  */
 export function backendNodeToActivity(node: BackendNodeResponse): Activity {
   return {
@@ -116,13 +122,18 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     isMandatory: node.mandatory,
     allowedRetries: 0,
     challengeId: node.challengeId,
-    positionX: 0,
-    positionY: 0,
+    description: node.description,
+    difficulty: node.difficulty,
+    resourceUrl: node.resourceUrl,
+    resourceType: node.resourceType,
+    positionX: node.positionX ?? 0,
+    positionY: node.positionY ?? 0,
     prerequisiteMode: node.prerequisiteMode ?? 'AND',
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
     contentId: node.contentId ?? undefined,
+    biome: node.biome,
   };
 }
 
@@ -216,7 +227,7 @@ export function toBackendSectionBody(
   return { name, sortOrder, biome: toBackendBiome(biome) };
 }
 
-/** Front activity draft -> backend create body (known fields only, D4). */
+/** Front activity draft -> backend create body (T-41.2 sends the editor fields). */
 export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendNodeRequest {
   const body: BackendNodeRequest = {
     type: frontNodeTypeToBackend(dto.type),
@@ -227,6 +238,13 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   };
   if (dto.livesPolicy !== undefined) body.livesPolicy = dto.livesPolicy;
   if (dto.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(dto.iconKey);
+  if (dto.description !== undefined) body.description = dto.description;
+  if (dto.difficulty !== undefined) body.difficulty = dto.difficulty;
+  if (dto.resourceUrl !== undefined) body.resourceUrl = dto.resourceUrl;
+  if (dto.resourceType !== undefined) body.resourceType = dto.resourceType;
+  if (dto.positionX !== undefined) body.positionX = dto.positionX;
+  if (dto.positionY !== undefined) body.positionY = dto.positionY;
+  if (dto.biome !== undefined) body.biome = dto.biome;
   return body;
 }
 
@@ -239,6 +257,13 @@ export function toBackendNodePatchBody(changes: {
   mandatory?: boolean;
   livesPolicy?: LivesPolicy;
   iconKey?: IconKey;
+  description?: string;
+  difficulty?: Difficulty;
+  resourceUrl?: string;
+  resourceType?: ResourceTheoryType;
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -248,6 +273,13 @@ export function toBackendNodePatchBody(changes: {
   if (changes.mandatory !== undefined) body.mandatory = changes.mandatory;
   if (changes.livesPolicy !== undefined) body.livesPolicy = changes.livesPolicy;
   if (changes.iconKey !== undefined) body.iconKey = frontIconKeyToBackend(changes.iconKey);
+  if (changes.description !== undefined) body.description = changes.description;
+  if (changes.difficulty !== undefined) body.difficulty = changes.difficulty;
+  if (changes.resourceUrl !== undefined) body.resourceUrl = changes.resourceUrl;
+  if (changes.resourceType !== undefined) body.resourceType = changes.resourceType;
+  if (changes.positionX !== undefined) body.positionX = changes.positionX;
+  if (changes.positionY !== undefined) body.positionY = changes.positionY;
+  if (changes.biome !== undefined) body.biome = changes.biome;
   return body;
 }
 
@@ -297,6 +329,18 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
   };
 }
 
+/** Backend level -> front level; an omitted next-level field means "no next level" (`null`). */
+export function backendLevelToStudentLevel(dto: BackendStudentLevel): StudentLevel {
+  return {
+    level: dto.level,
+    totalXp: dto.totalXp,
+    currentLevelXp: dto.currentLevelXp,
+    nextLevelXp: dto.nextLevelXp ?? null,
+    xpToNextLevel: dto.xpToNextLevel ?? null,
+    maxLevel: dto.maxLevel,
+  };
+}
+
 const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'not_enrolled',
   'course_archived',
@@ -321,7 +365,7 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
   if (dto.status === 'LOCKED') {
     return { id: dto.id, status: 'locked' };
   }
-  return {
+  const detail: UnlockedNodeDetail = {
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
@@ -329,6 +373,8 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
   };
+  if (dto.material) detail.material = backendMaterialToNodeMaterial(dto.material);
+  return detail;
 }
 
 const BACKEND_TO_FRONT_MATERIAL_STATUS: Record<string, MaterialStatus> = {
@@ -349,8 +395,17 @@ export function toMaterialStatus(raw: string | null | undefined): MaterialStatus
  * `not-available` material never shows data even if the payload carried some.
  */
 export function backendMaterialToUnitMaterial(dto: BackendUnitMaterial): UnitMaterial {
+  return { nodeId: dto.nodeId, ...backendMaterialToNodeMaterial(dto) };
+}
+
+/**
+ * Backend `material` block of a node detail -> front material (T-42.3), with the same rule as
+ * {@link backendMaterialToUnitMaterial}: an unknown status reads as `not-available`, and only
+ * what the status allows is kept.
+ */
+export function backendMaterialToNodeMaterial(dto: BackendNodeMaterial): NodeMaterial {
   const status = toMaterialStatus(dto.status);
-  const material: UnitMaterial = { nodeId: dto.nodeId, contentId: dto.contentId, status };
+  const material: NodeMaterial = { contentId: dto.contentId, status };
   if (status === 'published' || status === 'draft') {
     if (dto.title) material.title = dto.title;
     if (dto.type) material.type = dto.type;

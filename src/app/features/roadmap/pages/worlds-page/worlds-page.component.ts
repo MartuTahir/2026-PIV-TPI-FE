@@ -18,7 +18,6 @@ import type { Biome, Section } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import { genIslandsLayout } from '../../domain/world-gen/world-gen';
-import { AvatarPanelComponent } from '../../ui/avatar-panel/avatar-panel.component';
 import { IslandDockCardComponent } from '../../ui/island-card/island-dock-card.component';
 import { IslandHoverCardComponent } from '../../ui/island-card/island-hover-card.component';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
@@ -34,7 +33,6 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
   standalone: true,
   imports: [
     RouterLink,
-    AvatarPanelComponent,
     IslandHoverCardComponent,
     IslandDockCardComponent,
     GenericButton,
@@ -42,7 +40,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
   ],
   template: `
     @if (course(); as a) {
-      <div class="worlds rm-dark">
+      <div class="worlds rm-dark" data-theme="dark">
         <!-- Top HUD Header -->
         <header class="worlds-header">
           <div class="worlds-heading">
@@ -85,7 +83,7 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
             variant="gold"
             size="sm"
             title="Modificar tu personaje 3D"
-            (click)="panel.set(true)"
+            routerLink="/roadmap/student/avatar"
           >
             🧍 Mi personaje
           </generic-button>
@@ -371,10 +369,6 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
             [label]="enterLabel(u.id)"
             (enter)="enter()"
           />
-        }
-
-        @if (panel()) {
-          <app-avatar-panel (closed)="panel.set(false)" />
         }
 
         <!-- Real-Time Notification Toast -->
@@ -670,7 +664,6 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly cv3d = viewChild<ElementRef<HTMLCanvasElement>>('cv3d');
 
   protected readonly courseId: string;
-  protected readonly panel = signal(false);
   protected readonly mode = signal<'3d' | '2.5d'>(this.detectModeInitial());
   protected readonly docking = signal(false);
   protected readonly toast = signal<string | null>(null);

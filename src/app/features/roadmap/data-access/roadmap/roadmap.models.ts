@@ -110,6 +110,8 @@ export interface Activity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
+  // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
+  biome?: Biome;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
 }
@@ -202,6 +204,10 @@ export interface NewActivity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
   iconKey?: IconKey;
+  // Editor position and visual biome (T-41.2, owned by the backend). Absent means keep/default.
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
   // Courses material to link to a 'theory' node (HU-04, T-04.3): null unlinks, absent keeps it.
   contentId?: string | null;
 }
@@ -271,6 +277,22 @@ export interface Progress {
   readingsContent?: ReadingContent[];
 }
 
+/**
+ * Student's level in a course and the distance to the next one (HU-38). The backend resolves it
+ * from `student_course.total_xp` against the PAR-09 curve; the front never computes it.
+ */
+export interface StudentLevel {
+  level: number;
+  totalXp: number;
+  /** XP at which the current level starts. */
+  currentLevelXp: number;
+  /** XP at which the next level starts; `null` at the max level. */
+  nextLevelXp: number | null;
+  /** XP still missing for the next level; `null` at the max level. */
+  xpToNextLevel: number | null;
+  maxLevel: boolean;
+}
+
 export interface ReadingContent {
   nodeId: string;
   registeredIn: string;
@@ -292,6 +314,8 @@ export interface UnlockedNodeDetail {
   isMandatory: boolean;
   /** Whether the student already marked it as read; absent readings are 'pending' (CA3). */
   readByMe: boolean;
+  /** Material Courses holds for this node (T-42.3); absent when the node has none linked. */
+  material?: NodeMaterial;
 }
 
 /** A locked unit only reveals that the node exists — never its title or material (HU-05 CA2). */
@@ -325,6 +349,13 @@ export interface UnitMaterial {
   /** ISO instant when `accessUrl` stops working (kept for T-46.3). */
   accessUrlExpiresAt?: string;
 }
+
+/**
+ * Material of a content node as `GET /courses/{courseId}/nodes/{nodeId}` returns it (T-42.3):
+ * a {@link UnitMaterial} without the node id. A `locked` status never shows up here, because a
+ * locked node carries no material at all.
+ */
+export type NodeMaterial = Omit<UnitMaterial, 'nodeId'>;
 
 /** Materials of one unit (section), in the order the backend returns them. */
 export interface UnitMaterials {

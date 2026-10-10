@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
@@ -62,6 +63,7 @@ import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/pro
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -94,12 +96,14 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSegmented,
     GenericSpinner,

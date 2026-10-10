@@ -4,7 +4,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   type GenericSelectOption,
   GenericSpinner,
@@ -24,6 +24,7 @@ import {
   LIVES_POLICY_LABEL,
   NODE_TYPE_LABEL,
 } from '../labels';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Catalog of challenge icons (HU-43, P-15) — same keys IconKey allows. */
 const ICON_KEYS: readonly IconKey[] = [
@@ -67,10 +68,11 @@ export interface EditorResult {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericSpinner,
     Icon3dComponent,

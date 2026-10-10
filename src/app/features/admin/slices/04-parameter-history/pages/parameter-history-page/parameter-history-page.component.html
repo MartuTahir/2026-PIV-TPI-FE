@@ -43,7 +43,18 @@
                     ·
                   }
                   Cargó
-                  <strong>{{ entry.changedBy || 'SYSTEM' }}</strong>
+                  <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
+                  <generic-tooltip #authorTip [text]="entry.author.tooltip" position="top">
+                    <strong
+                      tabindex="0"
+                      [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
+                    >
+                      {{ entry.author.displayName }}
+                    </strong>
+                  </generic-tooltip>
+                  @if (entry.author.email) {
+                    <span class="author-email">({{ entry.author.email }})</span>
+                  }
                 </span>
                 <span class="when">{{ entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
               </div>

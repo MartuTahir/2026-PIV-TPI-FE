@@ -10,6 +10,7 @@ export const WORLD_BIOMES: readonly Biome[] = [
   'lava',
   'space',
   'zombie',
+  'cemetery',
 ];
 
 /** Narrows free text (e.g. a query param) to a world biome. */
@@ -73,6 +74,36 @@ const SPACE_SOLAR_PANEL = `${SPACE_DIR}/solar_panel_ground_1.glb`;
 const SPACE_CRATE = `${SPACE_DIR}/pickup_crate_1.glb`;
 /** Procedural craters (`proc:crater`) on the moon's free tiles. */
 const SPACE_CRATERS = 3;
+
+// Cemetery biome: Kenney's Graveyard Kit (CC0), lowercased into gltf/decoration/cemetery/.
+// The kit is close to the hexagon pack's size: world-3d.service.ts fine-tunes it (CEMETERY_SCALE).
+const CEMETERY_DIR = `${G}/decoration/cemetery`;
+const cemeteryModels = (...names: string[]): string[] => names.map(n => `${CEMETERY_DIR}/${n}.glb`);
+const CEMETERY_GRAVES = cemeteryModels(
+  'gravestone_bevel',
+  'gravestone_round',
+  'gravestone_roof',
+  'gravestone_decorative',
+  'gravestone_wide',
+  'gravestone_broken',
+  'gravestone_cross',
+  'cross',
+  'cross_wood',
+);
+const CEMETERY_TREES = cemeteryModels('pine_fall_crooked', 'pine_fall');
+const CEMETERY_ROCKS = cemeteryModels('rocks', 'rocks_tall');
+const CEMETERY_PROPS = cemeteryModels(
+  'iron_fence_damaged',
+  'pumpkin_carved',
+  'trunk',
+  'shovel_dirt',
+  'debris',
+);
+/** Crypt and monuments: at least one always shows up, so the biome reads as a graveyard. */
+export const CEMETERY_LANDMARKS = cemeteryModels('crypt', 'cross_column', 'pillar_obelisk');
+/** Lit props: the engine hangs a flickering light on a few of them (at least one always exists). */
+export const CEMETERY_LIGHTS = cemeteryModels('lightpost_single', 'lantern_candle');
+const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin_carved');
 
 /**
  * Buildings of the nodes per biome: the tower of each challenge and the building at each annex
@@ -141,7 +172,6 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
-  url?: string;
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -232,6 +262,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const lava = biome === 'lava';
   const space = biome === 'space';
   const zombie = biome === 'zombie';
+  const cemetery = biome === 'cemetery';
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -421,7 +452,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
-        url: x.url,
       });
     });
 
@@ -569,7 +599,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const isletDecor: Placed[] = [];
   const mounts = space
     ? SPACE_MOUNTS
-    : (desert || snow || lava || zombie
+    : (desert || snow || lava || zombie || cemetery
         ? ['mountain_A', 'mountain_B', 'mountain_C']
         : [
             'mountain_A',
@@ -592,13 +622,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [ZOMBIE_MODELS.wheelsStack, ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trashBags]
     : space
       ? [...SPACE_ROCKS, ...SPACE_PLANTS]
-      : desert || snow || lava
-        ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-        : [
-            `${G}/decoration/nature/tree_single_A.gltf`,
-            `${G}/decoration/nature/tree_single_B.gltf`,
-            `${G}/decoration/nature/trees_A_medium.gltf`,
-          ];
+      : cemetery
+        ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
+        : desert || snow || lava
+          ? [
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ]
+          : [
+              `${G}/decoration/nature/tree_single_A.gltf`,
+              `${G}/decoration/nature/tree_single_B.gltf`,
+              `${G}/decoration/nature/trees_A_medium.gltf`,
+            ];
 
   for (let i = 0; i < nR; i++) {
     let center: TileRef | null = null;
@@ -730,30 +765,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...ZOMBIE_JUNK]
     : space
       ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
-      : desert
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-          ]
-        : snow
+      : cemetery
+        ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
+              ...CACTUS,
             ]
-          : lava
+          : snow
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
               ]
-            : [
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-              ];
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -775,35 +812,43 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...ZOMBIE_JUNK]
     : space
       ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
-      : desert
+      : cemetery
         ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-            TUMBLEWEED,
-            'proc:huesos',
+            ...CEMETERY_LANDMARKS,
+            ...CEMETERY_LIGHTS,
+            ...CEMETERY_PROPS,
+            ...CEMETERY_GRAVES.slice(0, 3),
+            ...CEMETERY_TREES,
           ]
-        : snow
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
+              ...CACTUS,
+              TUMBLEWEED,
+              'proc:huesos',
             ]
-          : lava
+          : snow
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
               ]
-            : [
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-                `${G}/decoration/props/tent.gltf`,
-                `${G}/decoration/props/barrel.gltf`,
-                `${G}/decoration/props/crate_A_small.gltf`,
-              ];
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                  `${G}/decoration/props/tent.gltf`,
+                  `${G}/decoration/props/barrel.gltf`,
+                  `${G}/decoration/props/crate_A_small.gltf`,
+                ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
@@ -846,6 +891,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
     if (spot) {
       const pick = SPACE_LANDMARKS[Math.floor(rand() * SPACE_LANDMARKS.length)];
+      decor.push({ ...spot, model: pick, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
+    }
+  }
+  // Cemetery: a monument and a lit prop are guaranteed (the pool's randomness might omit them)
+  if (cemetery) {
+    for (const pool of [CEMETERY_LANDMARKS, CEMETERY_LIGHTS]) {
+      if (pool.some(m => decor.some(d => d.model === m))) continue;
+      const spot =
+        blobTiles.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ??
+        free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
+      if (!spot) break;
+      const pick = pool[Math.floor(rand() * pool.length)];
       decor.push({ ...spot, model: pick, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
     }
   }
@@ -929,17 +986,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     }
   }
   // Props only next to the market: barrels and crates (desert, snow, lava and zombie), supply
-  // crates (space)
-  if (desert || snow || lava || space || zombie) {
+  // crates (space), a coffin and urns (cemetery)
+  if (desert || snow || lava || space || zombie || cemetery) {
     const marketProps = zombie
       ? [ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trafficCone, ZOMBIE_MODELS.trashBags]
       : space
         ? [SPACE_CRATE, SPACE_SOLAR_PANEL, SPACE_CRATE]
-        : [
-            `${G}/decoration/props/barrel.gltf`,
-            `${G}/decoration/props/crate_A_small.gltf`,
-            `${G}/decoration/props/crate_open.gltf`,
-          ];
+        : cemetery
+          ? CEMETERY_MARKET_PROPS
+          : [
+              `${G}/decoration/props/barrel.gltf`,
+              `${G}/decoration/props/crate_A_small.gltf`,
+              `${G}/decoration/props/crate_open.gltf`,
+            ];
     const nearMarket = free
       .filter(
         t =>
