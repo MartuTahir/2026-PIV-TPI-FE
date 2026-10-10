@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -22,6 +32,11 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
+import {
+  earliestDueAt,
+  formatTimeLeft,
+  isCorrectionExpired,
+} from '../../data-access/correction-deadline';
 import {
   CorrectionHistoryEntry,
   PendingCorrection,
@@ -137,6 +152,13 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
             Las respuestas abiertas de tus cuestionarios, de la más vieja a la más nueva. No se
             muestra quién las escribió.
           </generic-subtitle>
+          @if (nextDeadline(); as deadline) {
+            <p class="deadline">
+              La próxima corrección vence {{ deadline.timeLeft }} (
+              <time [attr.datetime]="deadline.dueAt">{{ deadline.when }}</time>
+              ). Después ya no se puede asentar la nota.
+            </p>
+          }
         </div>
         @if (total() > 0) {
           <generic-badge tone="cyan" appearance="outline">{{ totalLabel() }}</generic-badge>
@@ -147,6 +169,16 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         <generic-callout tone="green" title="Nota asentada">
           <p>{{ message }}</p>
         </generic-callout>
+      }
+      @if (expired()) {
+        <div class="expired-notice" tabindex="-1" #expiredNotice>
+          <generic-callout tone="danger" title="Venció el plazo de corrección">
+            <p>
+              El intento ya se cerró sin nota, así que esa respuesta salió de tu cola y la nota no
+              se guardó.
+            </p>
+          </generic-callout>
+        </div>
       }
       @if (stale(); as message) {
         <generic-callout tone="gold" title="Esa respuesta ya no está en tu cola">
@@ -179,6 +211,11 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                   <header class="answer-header">
                     <div class="answer-header-main">
                       <h3>{{ item.statement }}</h3>
+                      @if (item.dueSoon) {
+                        <generic-badge tone="gold" appearance="soft" size="sm">
+                          Vence pronto
+                        </generic-badge>
+                      }
                       @if (isSettled(item)) {
                         <generic-badge tone="gold" appearance="outline" size="sm">
                           Nota previa: {{ previousScoreOf(item) }}
@@ -397,6 +434,15 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         color: var(--tpi-text-secondary, #9ca3af);
       }
 
+      .deadline {
+        margin: 0.5rem 0 0;
+        color: var(--tpi-text-secondary);
+      }
+
+      .expired-notice:focus {
+        outline: none;
+      }
+
       .reason-row {
         display: grid;
         gap: 0.5rem;
@@ -509,6 +555,35 @@ export class ManualCorrectionPageComponent {
     return contents > 1 ? `${answers} en ${contents} cuestionarios` : answers;
   });
 
+  /**
+   * HU82: the closest correction deadline among the professor's contents. Each
+   * answer only says whether it is due soon (HU56), so the instant comes from the counts.
+   */
+  protected readonly nextDeadline = computed(() => {
+    const dueAt = earliestDueAt(this.service.pendingByContent.value() ?? []);
+    if (dueAt === null) {
+      return null;
+    }
+    return {
+      dueAt,
+      timeLeft: formatTimeLeft(dueAt, new Date()),
+      when: new Date(dueAt).toLocaleString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+  });
+
+  /** HU82: the last grade arrived after the correction deadline. */
+  protected readonly expired = signal(false);
+
+  /** The deadline notice, focused when it shows up so it is not missed (HU82). */
+  private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
+
+  private readonly injector = inject(Injector);
+
   /** What the professor typed for each answer, in the content's scale. */
   protected readonly typed = signal<Record<string, string>>({});
 
@@ -614,6 +689,7 @@ export class ManualCorrectionPageComponent {
     this.submitting.set(item.correctionId);
     this.notice.set(null);
     this.stale.set(null);
+    this.expired.set(false);
     const save$ = settled
       ? this.service.settle(item.correctionId, points, reason.trim())
       : this.service.settle(item.correctionId, points);
@@ -634,6 +710,14 @@ export class ManualCorrectionPageComponent {
         const response = error as HttpErrorResponse;
         const message =
           (response.error as { message?: string } | null)?.message ?? 'No se pudo asentar la nota.';
+        if (isCorrectionExpired(response)) {
+          this.expired.set(true);
+          this.service.reload();
+          afterNextRender(() => this.expiredNotice()?.nativeElement.focus(), {
+            injector: this.injector,
+          });
+          return;
+        }
         if (STALE_STATUSES.has(response.status)) {
           this.stale.set(message);
           this.service.reload();
