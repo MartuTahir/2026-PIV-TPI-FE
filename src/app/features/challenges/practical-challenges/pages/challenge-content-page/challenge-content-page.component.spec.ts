@@ -309,6 +309,29 @@ describe('ChallengeContentPageComponent', () => {
     expect(nativeText()).toContain('SumaParesTest.java');
   });
 
+  it('keeps the consigna out of the code tabs and of the saved payload', () => {
+    seedReady([
+      { path: 'template/consigna.md', content: '# Consigna' },
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+    ]);
+    serviceStub.syncTemplate.mockReturnValue(
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.codeFiles().map(file => file.path)).toEqual([
+      'template/starter/Main.java',
+    ]);
+    expect(fixture.componentInstance.selectedFile()?.path).toBe('template/starter/Main.java');
+
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
+      [],
+    );
+  });
+
   it('seeds the working copy from the loaded content', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();

@@ -197,6 +197,20 @@ const TESTS_DIRECTORY = 'template/tests';
 const isTestPath = (path: string): boolean => path.includes(`${TESTS_DIRECTORY}/`);
 
 /**
+ * Repository path of the statement file. It is authored in its own editor and
+ * derived by the backend, so it never appears as an authorable code file or is
+ * sent back on a content save.
+ */
+const STATEMENT_FILE_PATH = 'template/consigna.md';
+
+/**
+ * Tells whether a template path is the statement file.
+ * @param path the repository relative path of a template file
+ * @returns whether the file is the statement
+ */
+const isStatementFile = (path: string): boolean => path === STATEMENT_FILE_PATH;
+
+/**
  * Base name of a template file, used as its tab label.
  * @param path the repository relative path of a template file
  * @returns the file name
@@ -999,9 +1013,12 @@ export class ChallengeContentPageComponent implements OnDestroy {
   readonly mainTab = signal<'code' | 'tests'>('code');
 
   /**
-   * Code (starter) files of the working copy.
+   * Code (starter) files of the working copy, without the statement file: the
+   * consigna is authored in its own editor, not as a code file.
    */
-  readonly codeFiles = computed(() => this.draft().filter(file => !isTestPath(file.path)));
+  readonly codeFiles = computed(() =>
+    this.draft().filter(file => !isTestPath(file.path) && !isStatementFile(file.path)),
+  );
 
   /**
    * Test files of the working copy.
@@ -1169,6 +1186,14 @@ export class ChallengeContentPageComponent implements OnDestroy {
       this.courseChosen.set(undefined);
       this.cohortChosen.set(undefined);
       this.typeChosen.set(ChallengeType.AlgorithmsWithAutomaticTests);
+      this.courseForm.reset({
+        course: '',
+        cohort: '',
+        language: ProgrammingLanguage.Java,
+        type: ChallengeType.AlgorithmsWithAutomaticTests,
+      });
+      this.addForm.reset({ kind: 'starter' as TemplateFileKind, name: '', content: '' });
+      this.addError.set(undefined);
       this.contentSaved.set(false);
       this.contentError.set(undefined);
       this.statement.set('');
@@ -1440,9 +1465,13 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * @param onSaved callback run after a successful commit
    */
   private commitContent(onSaved?: () => void): void {
-    const files = this.draft();
+    // The statement is derived by the backend from the challenge row, so the
+    // consigna.md of the working copy is neither sent nor treated as deleted.
+    const files = this.draft().filter(file => !isStatementFile(file.path));
     const currentPaths = new Set(files.map(file => file.path));
-    const deletedPaths = [...this.originalPaths()].filter(path => !currentPaths.has(path));
+    const deletedPaths = [...this.originalPaths()]
+      .filter(path => !isStatementFile(path))
+      .filter(path => !currentPaths.has(path));
     this.contentError.set(undefined);
     this.contentSaved.set(false);
     this.service.syncTemplate(files, deletedPaths).subscribe({
@@ -1512,6 +1541,22 @@ export class ChallengeContentPageComponent implements OnDestroy {
     const cohort = this.courseForm.controls.cohort.value.trim();
     this.cohortChosen.set(cohort || undefined);
     this.typeChosen.set(this.courseForm.controls.type.value);
+    this.rememberCourseInUrl(course, this.cohortChosen());
+  }
+
+  /**
+   * Persists the chosen course (and the optional cohort) as query parameters of
+   * the current URL, so a reload of the authoring page keeps the context and
+   * does not ask for them again.
+   * @param course the chosen course id
+   * @param cohort the chosen cohort id, or undefined
+   */
+  private rememberCourseInUrl(course: string, cohort: string | undefined): void {
+    const queryParams: Record<string, string> = { courseId: course };
+    if (cohort) {
+      queryParams['cohortId'] = cohort;
+    }
+    void this.router.navigate([], { queryParams, replaceUrl: true }).catch(() => undefined);
   }
 
   /**
