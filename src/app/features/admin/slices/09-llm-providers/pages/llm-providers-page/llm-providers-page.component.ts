@@ -10,9 +10,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCard,
@@ -33,6 +33,7 @@ import {
   TestModelResponse,
 } from '../../data-access/llm-provider.models';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
+import { LlmDiscoveredModelsComponent } from '../../ui/llm-discovered-models/llm-discovered-models.component';
 import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-credentials-table/llm-provider-credentials-table.component';
 
 /**
@@ -44,7 +45,6 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -54,6 +54,7 @@ import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-cred
     GenericSelect,
     GenericSpinner,
     GenericTitle,
+    LlmDiscoveredModelsComponent,
     LlmProviderCredentialsTableComponent,
   ],
   templateUrl: './llm-providers-page.component.html',
@@ -64,6 +65,7 @@ export class LlmProvidersPageComponent implements OnInit {
   private readonly service = inject(LlmProvidersService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly router = inject(Router);
 
   /**
    * Installed providers available for credential registration.
@@ -368,6 +370,20 @@ export class LlmProvidersPageComponent implements OnInit {
           this.errorMessage.set(this.formatError(err, 'Fallo en la prueba de conectividad.'));
         },
       });
+  }
+
+  /**
+   * Opens the model creation screen with the credential and the model already
+   * picked, so the admin lands on a prefilled form (FX-08 links to FX-09).
+   */
+  onRegisterModel(model: DiscoveredModel): void {
+    const credentialId = this.selectedCredentialId();
+    if (!credentialId) {
+      return;
+    }
+    void this.router.navigate(['/admin/llm/models'], {
+      queryParams: { credentialId, modelId: model.modelId },
+    });
   }
 
   /**
