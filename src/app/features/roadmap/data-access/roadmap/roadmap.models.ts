@@ -112,6 +112,8 @@ export interface Activity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
+  // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
+  biome?: Biome;
 }
 
 /** Mirror of the backend's PrerequisiteMode: all prerequisites (AND) or any one of them (OR). */
@@ -162,6 +164,10 @@ export interface NewActivity {
   available?: boolean;
   // Icon chosen by the teacher (HU-43, T-43.3). Absent means keep/default.
   iconKey?: IconKey;
+  // Editor position and visual biome (T-41.2, owned by the backend). Absent means keep/default.
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
 }
 
 export interface Section {
