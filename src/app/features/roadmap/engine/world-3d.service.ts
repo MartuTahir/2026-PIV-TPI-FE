@@ -558,7 +558,6 @@ export class World3dService {
   private fitCyber(g: THREE.Group, model: string): void {
     if (this.biome !== 'cyberpunk') return;
     const f = cyberFitOf(model);
-    if (f.cx) for (const ch of g.children) ch.position.x -= f.cx;
     g.scale.multiplyScalar(f.s);
     g.position.y += f.lift;
   }
@@ -929,6 +928,9 @@ export class World3dService {
     if (!on) for (const d of this.dust) d.s.visible = false;
     if (this.eruptionSparks) this.eruptionSparks.visible = on;
     for (const tw of this.tumbleweeds) tw.visible = on;
+    // Cyberpunk: neon halo and cloud sea (the outlines and skyline are scenery, they stay)
+    for (const m of this.neonGlow) m.visible = on;
+    for (const c of this.skylineClouds) c.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
     for (const v of this.volcanoes) v.light.visible = on;
     for (const b of this.lavaBombs) {
@@ -975,6 +977,15 @@ export class World3dService {
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 40, 110);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
+      // Dim, cool light: the kit pieces are near-white and burn out under the tabletop sun
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0x8b7cff);
+        this.hemiLight.intensity = 0.5;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0x9aa8ff);
+        this.dirLight.intensity = 0.55;
+      }
       // Night city void instead of the wooden table and the store backdrop
       this.scene.background = new THREE.Color(style.sky);
       if (this.environmentGroup) this.environmentGroup.visible = false;
@@ -982,13 +993,13 @@ export class World3dService {
       if (this.accentLight1) {
         this.accentLight1.position.set(-15, 10, 8);
         this.accentLight1.color.setHex(0x00e5ff);
-        this.accentLight1.intensity = 2.4;
+        this.accentLight1.intensity = 1.5;
         this.accentLight1.visible = true;
       }
       if (this.accentLight2) {
         this.accentLight2.position.set(15, 10, 8);
         this.accentLight2.color.setHex(0xff2bd6);
-        this.accentLight2.intensity = 2.4;
+        this.accentLight2.intensity = 1.5;
         this.accentLight2.visible = true;
       }
     }
@@ -1249,6 +1260,8 @@ export class World3dService {
       });
       this.skylineClouds = sky.clouds;
       this.neonObjs.push(...sky.objs);
+      for (const m of this.neonGlow) m.visible = this.effectsOn;
+      for (const c of this.skylineClouds) c.visible = this.effectsOn;
     }
 
     const solid = async (
@@ -2080,8 +2093,11 @@ export class World3dService {
       if (this.effectsOn && !this.reducedMotion) this.updateCemeteryAmbience(t);
       // Magma: incandescent pulse + volcano smoke + rising embers
       for (const m of this.magmaMats) m.emissiveIntensity = 1 + Math.sin(t * 2.2) * 0.3;
-      for (const m of this.neonGlow) m.opacity = 0.14 + Math.sin(t * 2.4) * 0.05;
-      driftClouds(this.skylineClouds, t);
+      // Cyberpunk: slow neon pulse (~0.4 Hz, under the 3 flashes/s limit) and cloud drift
+      if (this.effectsOn && !this.reducedMotion) {
+        for (const m of this.neonGlow) m.opacity = 0.14 + Math.sin(t * 2.4) * 0.05;
+        driftClouds(this.skylineClouds, t);
+      }
       if (this.effectsOn) {
         for (const p of this.volcanoSmoke) {
           const nearV = this.volcanoes.find(v => Math.hypot(v.x - p.bx, v.z - p.bz) < 1.2);
@@ -3842,6 +3858,7 @@ export class World3dService {
         if (m.geometry && !(n as THREE.Sprite).isSprite) m.geometry.dispose();
         const mat = m.material as THREE.MeshStandardMaterial | undefined;
         mat?.emissiveMap?.dispose();
+        mat?.map?.dispose(); // the cloud sprites' texture
         mat?.dispose();
       });
     }

@@ -18,6 +18,10 @@ export interface Skyline {
 }
 
 const CLOUD_TINTS = [0x6d28d9, 0x3b82f6, 0x8b5cf6, 0x1d4ed8, 0xc026d3];
+const RIM_CLOUD_TINTS = [
+  0x6d28d9, 0x3b82f6, 0x8b5cf6, 0xc026d3, 0xa855f7, 0x60a5fa, 0x00e5ff, 0xff2bd6, 0x38bdf8,
+  0x818cf8,
+];
 const WINDOW_TINTS = ['#00e5ff', '#a855f7', '#3b82f6', '#ff2bd6', '#e0f2fe'];
 const CAP_TINTS = [0x00e5ff, 0xff2bd6, 0x8b5cf6, 0x3b82f6];
 
@@ -56,8 +60,11 @@ function windowsTexture(rand: () => number): THREE.CanvasTexture {
 }
 
 /**
- * The world seen from the top of a very tall tower: a sea of violet/blue clouds below the island
- * and a ring of far-off skyscrapers (lit windows, neon crowns) rising out of it.
+ * The world seen from the top of a super tall tower:
+ * - A sea of violet/blue clouds far below the island (y -3.5..-7.5)
+ * - A dense ring of soft, lighter cloud banks hugging the island borders (y -3..+0.3)
+ * - Subtle low-opacity wisps near the rim rising to y +2..+4
+ * - Far-off skyscrapers (lit windows, neon crowns) rising out of the cloud sea
  */
 export function buildSkyline(c: SkylineContext): Skyline {
   const out: Skyline = { clouds: [], objs: [] };
@@ -68,8 +75,9 @@ export function buildSkyline(c: SkylineContext): Skyline {
   const cz = pts.reduce((n, p) => n + p[1], 0) / pts.length;
   const reach = Math.max(...pts.map(p => Math.hypot(p[0] - cx, p[1] - cz)));
 
-  // Cloud sea below the island
-  for (let i = 0; i < 80; i++) {
+  // 1. Cloud sea below the island
+  const seaClouds = 70;
+  for (let i = 0; i < seaClouds; i++) {
     const a = rand() * Math.PI * 2;
     const r = reach * 0.25 + rand() * (reach + 70);
     const mat = new THREE.SpriteMaterial({
@@ -90,7 +98,63 @@ export function buildSkyline(c: SkylineContext): Skyline {
     out.objs.push(s);
   }
 
-  // Far skyscrapers
+  // 2. Dense ring of larger, softer, lighter cloud banks hugging the island borders
+  const borderBanks = 50;
+  for (let i = 0; i < borderBanks; i++) {
+    const a = (i / borderBanks) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const r = reach + 2 + rand() * 12;
+    const mat = new THREE.SpriteMaterial({
+      map: c.cloudTexture,
+      color: RIM_CLOUD_TINTS[Math.floor(rand() * RIM_CLOUD_TINTS.length)],
+      transparent: true,
+      opacity: 0.25 + rand() * 0.25,
+      depthWrite: false,
+      rotation: rand() * Math.PI * 2,
+    });
+    const s = new THREE.Sprite(mat);
+    const w = 24 + rand() * 18;
+    s.scale.set(w, w * (0.28 + rand() * 0.2), 1);
+    s.position.set(cx + Math.cos(a) * r, -3 + rand() * 3.3, cz + Math.sin(a) * r);
+    s.userData = {
+      bx: s.position.x,
+      bz: s.position.z,
+      ph: rand() * 6.28,
+      amp: 3.2 + rand() * 1.5,
+    };
+    c.scene.add(s);
+    out.clouds.push(s);
+    out.objs.push(s);
+  }
+
+  // 3. Subtle wisps rising near the rim, kept low-opacity so the playable map stays clear
+  const wisps = 15;
+  for (let i = 0; i < wisps; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = reach + 1 + rand() * 4;
+    const mat = new THREE.SpriteMaterial({
+      map: c.cloudTexture,
+      color: RIM_CLOUD_TINTS[Math.floor(rand() * RIM_CLOUD_TINTS.length)],
+      transparent: true,
+      opacity: 0.15 + rand() * 0.15,
+      depthWrite: false,
+      rotation: rand() * Math.PI * 2,
+    });
+    const s = new THREE.Sprite(mat);
+    const w = 12 + rand() * 10;
+    s.scale.set(w, w * (0.3 + rand() * 0.2), 1);
+    s.position.set(cx + Math.cos(a) * r, 2 + rand() * 2, cz + Math.sin(a) * r);
+    s.userData = {
+      bx: s.position.x,
+      bz: s.position.z,
+      ph: rand() * 6.28,
+      amp: 3.5 + rand() * 1.5,
+    };
+    c.scene.add(s);
+    out.clouds.push(s);
+    out.objs.push(s);
+  }
+
+  // 4. Far skyscrapers
   const windows = windowsTexture(rand);
   const wallMat = new THREE.MeshStandardMaterial({
     color: 0x0b0a26,
@@ -129,11 +193,12 @@ export function buildSkyline(c: SkylineContext): Skyline {
   return out;
 }
 
-/** Slow sideways drift of the cloud sea. */
+/** Slow sideways drift of the cloud sea and border clouds. */
 export function driftClouds(clouds: THREE.Sprite[], t: number): void {
   for (const s of clouds) {
-    const u = s.userData as { bx: number; bz: number; ph: number };
-    s.position.x = u.bx + Math.sin(t * 0.07 + u.ph) * 3;
-    s.position.z = u.bz + Math.cos(t * 0.05 + u.ph) * 3;
+    const u = s.userData as { bx: number; bz: number; ph: number; amp?: number };
+    const amp = u.amp ?? 3;
+    s.position.x = u.bx + Math.sin(t * 0.07 + u.ph) * amp;
+    s.position.z = u.bz + Math.cos(t * 0.05 + u.ph) * amp;
   }
 }
