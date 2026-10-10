@@ -1,0 +1,86 @@
+import { inject, Injectable } from '@angular/core';
+import { HttpResourceRef } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http';
+import {
+  CourseCalibration,
+  GovernanceAlertsQuery,
+  IaGovernanceAlertsResponse,
+} from './ia-governance.models';
+
+/**
+ * Root of the AI-governance surface of notifications-service. The gateway
+ * derives it from the repository name (tpi-notifications -> notifications-service
+ * -> /api/notifications/**), so every path of this domain hangs off it.
+ */
+const ALERTS_PATH = '/notifications/ia-governance/alerts';
+
+/** Read of a course's projected calibration state. */
+const CALIBRATION_PATH = '/notifications/admin/courses';
+
+/**
+ * Name of the course filter on the wire.
+ *
+ * Snake case, like every contract of this platform. The case-converting
+ * interceptor only rewrites request and response bodies, so a query parameter
+ * travels exactly as it is written here and has to carry its own casing.
+ */
+const COURSE_FILTER = 'course_id';
+
+/**
+ * Data access for the AI-governance console (G02 HU2/6, T06).
+ *
+ * Both resources are created from the caller's injection context so they are
+ * destroyed with the page that owns them; the service itself holds no query
+ * state, which keeps a stale filter from surviving a navigation.
+ */
+@Injectable({ providedIn: 'root' })
+export class IaGovernanceService {
+  private readonly httpService = inject(HttpGenericService);
+
+  /**
+   * Reactive query over the alerts visible to the caller, newest first.
+   *
+   * @param query request parameters; re-reading any signal inside it re-fetches.
+   * @returns the alerts resource.
+   */
+  alertsResource(
+    query: () => GovernanceAlertsQuery,
+  ): HttpResourceRef<IaGovernanceAlertsResponse | undefined> {
+    return this.httpService.resource<IaGovernanceAlertsResponse>(() => {
+      const { page, size, courseId } = query();
+      const params: Record<string, string | number> = { page, size };
+      if (courseId) {
+        params[COURSE_FILTER] = courseId;
+      }
+      return { url: ALERTS_PATH, params };
+    });
+  }
+
+  /**
+   * Reactive query over the projected calibration state of one course.
+   *
+   * @param courseId course to read; a null value leaves the resource idle.
+   * @returns the calibration resource.
+   */
+  calibrationResource(
+    courseId: () => string | null,
+  ): HttpResourceRef<CourseCalibration | undefined> {
+    return this.httpService.resource<CourseCalibration>(() => {
+      const id = courseId();
+      return id ? `${CALIBRATION_PATH}/${id}/calibration-status` : undefined;
+    });
+  }
+
+  /**
+   * Marks one alert as read, which is what CA3 requires when the recipient
+   * opens the calibration console.
+   *
+   * @param alertId alert to mark.
+   * @returns an observable completing when the backend answers 204.
+   */
+  markAlertAsRead(alertId: string): Observable<void> {
+    return this.httpService.patch<void>(`${ALERTS_PATH}/${alertId}/read`, {});
+  }
+}

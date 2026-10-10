@@ -18,6 +18,7 @@ import {
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
@@ -81,6 +82,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
+    ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     CohortSettingsFormComponent,
     GenericBadge,
@@ -181,6 +183,10 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           (saved)="save($event)"
+        />
+        <app-external-groups-panel
+          [courseId]="current.courseBaseId"
+          [canConfigure]="readOnlyReason() === ''"
         />
       }
 
