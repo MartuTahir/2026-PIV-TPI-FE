@@ -73,14 +73,15 @@
     0 8px 10px -6px rgb(0 0 0 / 40%);
   padding: 0.5rem;
   transform-origin: top center;
-  animation: multiSelectOpen 0.18s ease-out;
+  animation: multi-select-open 0.18s ease-out;
 }
 
-@keyframes multiSelectOpen {
+@keyframes multi-select-open {
   from {
     opacity: 0;
     transform: translateY(-4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
