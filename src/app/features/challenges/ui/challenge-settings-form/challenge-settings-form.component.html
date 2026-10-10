@@ -1,5 +1,5 @@
 <div class="settings">
-  <generic-disclosure [title]="'challengeSettings.window.title' | t" [open]="true">
+  <ng-template #windowFields>
     <div class="settings-section">
       <div class="settings-row">
         <generic-input
@@ -67,9 +67,9 @@
         />
       </div>
     </div>
-  </generic-disclosure>
+  </ng-template>
 
-  <generic-disclosure [title]="'challengeSettings.grading.title' | t">
+  <ng-template #gradingFields>
     <div class="settings-section">
       <div class="settings-row">
         <generic-select
@@ -123,9 +123,9 @@
         [disabled]="disabled()"
       />
     </div>
-  </generic-disclosure>
+  </ng-template>
 
-  <generic-disclosure [title]="'challengeSettings.rewards.title' | t">
+  <ng-template #rewardsFields>
     <div class="settings-section">
       <div class="settings-row">
         <generic-input
@@ -163,9 +163,9 @@
         />
       </div>
     </div>
-  </generic-disclosure>
+  </ng-template>
 
-  <generic-disclosure [title]="'challengeSettings.items.title' | t">
+  <ng-template #itemsFields>
     <div class="settings-section">
       <generic-switch
         [label]="'challengeSettings.items.itemsAllowed' | t"
@@ -195,9 +195,9 @@
         />
       </div>
     </div>
-  </generic-disclosure>
+  </ng-template>
 
-  <generic-disclosure [title]="'challengeSettings.lives.title' | t">
+  <ng-template #livesFields>
     <div class="settings-section">
       <generic-select
         [label]="'challengeSettings.lives.lifeAtStakePolicy' | t"
@@ -230,9 +230,9 @@
         [disabled]="disabled() || !settings().llmAllowed"
       />
     </div>
-  </generic-disclosure>
+  </ng-template>
 
-  <generic-disclosure [title]="'challengeSettings.visibility.title' | t">
+  <ng-template #visibilityFields>
     <div class="settings-section">
       <div class="settings-row">
         <generic-switch
@@ -250,5 +250,65 @@
         />
       </div>
     </div>
-  </generic-disclosure>
+  </ng-template>
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.window.title' | t" [open]="true">
+      <ng-container [ngTemplateOutlet]="windowFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="window" [hidden]="activeSection() !== 'window'">
+      <ng-container [ngTemplateOutlet]="windowFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.grading.title' | t">
+      <ng-container [ngTemplateOutlet]="gradingFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="grading" [hidden]="activeSection() !== 'grading'">
+      <ng-container [ngTemplateOutlet]="gradingFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.rewards.title' | t">
+      <ng-container [ngTemplateOutlet]="rewardsFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="rewards" [hidden]="activeSection() !== 'rewards'">
+      <ng-container [ngTemplateOutlet]="rewardsFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.items.title' | t">
+      <ng-container [ngTemplateOutlet]="itemsFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="items" [hidden]="activeSection() !== 'items'">
+      <ng-container [ngTemplateOutlet]="itemsFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.lives.title' | t">
+      <ng-container [ngTemplateOutlet]="livesFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="lives" [hidden]="activeSection() !== 'lives'">
+      <ng-container [ngTemplateOutlet]="livesFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.visibility.title' | t">
+      <ng-container [ngTemplateOutlet]="visibilityFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="visibility" [hidden]="activeSection() !== 'visibility'">
+      <ng-container [ngTemplateOutlet]="visibilityFields" />
+    </section>
+  }
 </div>

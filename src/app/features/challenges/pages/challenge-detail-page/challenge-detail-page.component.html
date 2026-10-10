@@ -1,24 +1,24 @@
 <section class="challenge-edit-page">
-  <generic-back-link
-    href="/challenges"
-    [label]="'challengeForm.backToCatalog' | t"
-    (click)="$event.preventDefault(); goBack()"
-  />
   <header class="page-header">
-    <generic-title [level]="1">{{ 'challengeForm.editTitle' | t }}</generic-title>
-    @if (resolvedChallenge(); as challenge) {
-      <div class="challenge-context">
-        <span>{{ challengeTitle() }}</span>
-        <generic-badge tone="neutral" appearance="outline">
-          {{ 'teacherCatalog.version' | t: { version: baseVersion() } }}
-        </generic-badge>
-        @if (challenge.status) {
-          <generic-badge [tone]="challenge.status === 'PUBLISHED' ? 'success' : 'neutral'">
-            {{ 'teacherCatalog.statuses.' + challenge.status | t }}
+    <div class="page-heading">
+      <generic-title [level]="1">{{ 'challengeForm.editTitle' | t }}</generic-title>
+      @if (resolvedChallenge(); as challenge) {
+        <div class="challenge-context">
+          <span>{{ challengeTitle() }}</span>
+          <generic-badge tone="neutral" appearance="outline">
+            {{ 'teacherCatalog.version' | t: { version: baseVersion() } }}
           </generic-badge>
-        }
-      </div>
-    }
+          @if (challenge.status) {
+            <generic-badge [tone]="challenge.status === 'PUBLISHED' ? 'success' : 'neutral'">
+              {{ 'teacherCatalog.statuses.' + challenge.status | t }}
+            </generic-badge>
+          }
+        </div>
+      }
+    </div>
+    <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="goBack()">
+      {{ 'challengeForm.backToList' | t }}
+    </generic-button>
   </header>
 
   @if ((versionsResource.isLoading() || catalogResource.isLoading()) && !resolvedChallenge()) {
@@ -29,6 +29,12 @@
       [description]="'challengeForm.loadErrorDescription' | t"
     />
   } @else {
+    <app-challenge-form-tabs
+      [activeId]="activeTab()"
+      [disabled]="isSubmitting()"
+      [showPublish]="showPublishSection()"
+      (activeIdChange)="setTab($event)"
+    />
     <form class="edit-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'challengeForm.saveError' | t" role="alert">
@@ -40,70 +46,55 @@
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
-      <generic-card padding="md">
-        <section class="form-section" aria-labelledby="edit-definition-title">
-          <generic-title id="edit-definition-title" [level]="2">
-            {{ 'challengeForm.definition' | t }}
-          </generic-title>
 
-          <generic-input
-            [label]="'challengeForm.fields.title' | t"
-            [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
-            [hint]="'challengeForm.fields.titleHint' | t"
+      <section
+        class="form-section"
+        data-form-view="basic"
+        [hidden]="activeTab() !== 'basic'"
+        role="tabpanel"
+        id="challenge-form-panel-basic"
+        aria-labelledby="challenge-form-tab-basic"
+      >
+        <generic-input
+          [label]="'challengeForm.fields.title' | t"
+          [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
+          [hint]="'challengeForm.fields.titleHint' | t"
+          [required]="true"
+          [maxlength]="100"
+          [(value)]="title"
+          [error]="titleError()"
+          [disabled]="isSubmitting()"
+        />
+        <div class="form-row">
+          <generic-select
+            [label]="'challengeForm.fields.difficulty' | t"
             [required]="true"
-            [maxlength]="100"
-            [(value)]="title"
-            [error]="titleError()"
+            [options]="difficultyOptions()"
+            [(value)]="difficulty"
             [disabled]="isSubmitting()"
           />
-          <generic-textarea
-            [label]="'challengeForm.fields.description' | t"
-            [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-            [(value)]="description"
-            [error]="descriptionError()"
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            [label]="'challengeForm.fields.retries' | t"
+            [required]="true"
+            [(value)]="retries"
+            (input)="onRetriesInput($event)"
+            [error]="retriesError()"
             [disabled]="isSubmitting()"
-            [rows]="3"
-            [maxLength]="100"
-            [showCount]="true"
           />
-          <div class="form-row">
-            <generic-select
-              [label]="'challengeForm.fields.difficulty' | t"
-              [required]="true"
-              [options]="difficultyOptions()"
-              [(value)]="difficulty"
-              [disabled]="isSubmitting()"
-            />
-            <generic-input
-              type="datetime-local"
-              [label]="'challengeForm.fields.deadline' | t"
-              [(value)]="deadline"
-              [disabled]="isSubmitting()"
-            />
-          </div>
-          <div class="form-row">
-            <generic-input
-              type="text"
-              inputmode="numeric"
-              [label]="'challengeForm.fields.retries' | t"
-              [required]="true"
-              [(value)]="retries"
-              (input)="onRetriesInput($event)"
-              [error]="retriesError()"
-              [disabled]="isSubmitting()"
-            />
-            <generic-input
-              type="text"
-              inputmode="numeric"
-              [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
-              [required]="true"
-              [(value)]="approvalThreshold"
-              (input)="onApprovalThresholdInput($event)"
-              [error]="approvalThresholdError()"
-              [disabled]="isSubmitting()"
-            />
-          </div>
-
+        </div>
+        <div class="form-row">
+          <generic-input
+            type="text"
+            inputmode="numeric"
+            [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
+            [required]="true"
+            [(value)]="approvalThreshold"
+            (input)="onApprovalThresholdInput($event)"
+            [error]="approvalThresholdError()"
+            [disabled]="isSubmitting()"
+          />
           <generic-switch
             [label]="'challengeForm.fields.mandatory' | t"
             [hint]="'challengeForm.fields.mandatoryHint' | t"
@@ -111,30 +102,60 @@
             (checkedChange)="mandatory.set($event)"
             [disabled]="isSubmitting()"
           />
-        </section>
-      </generic-card>
-      <section class="form-section" aria-labelledby="edit-settings-title">
-        <generic-title id="edit-settings-title" [level]="2">
-          {{ 'challengeForm.settings' | t }}
-        </generic-title>
-        <app-challenge-settings-form [(settings)]="settings" [disabled]="isSubmitting()" />
+        </div>
       </section>
-      <div class="form-actions">
-        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="goBack()">
-          {{ 'challengeForm.cancel' | t }}
-        </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="isSubmitting()">
-          {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
-        </generic-button>
-      </div>
-    </form>
 
-    @if (showPublishSection()) {
-      <generic-card padding="md">
-        <section class="form-section" aria-labelledby="publish-title">
-          <generic-title id="publish-title" [level]="2">
-            {{ 'challengeForm.publishTitle' | t }}
-          </generic-title>
+      <section
+        class="form-section"
+        data-form-view="details"
+        [hidden]="activeTab() !== 'details'"
+        role="tabpanel"
+        id="challenge-form-panel-details"
+        aria-labelledby="challenge-form-tab-details"
+      >
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="isSubmitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
+        />
+        <generic-input
+          type="datetime-local"
+          [label]="'challengeForm.fields.deadline' | t"
+          [(value)]="deadline"
+          [disabled]="isSubmitting()"
+        />
+      </section>
+
+      <section
+        class="form-section"
+        [hidden]="!settingsTab()"
+        role="tabpanel"
+        [id]="
+          settingsTab() ? 'challenge-form-panel-' + activeTab() : 'challenge-form-panel-settings'
+        "
+        [attr.aria-labelledby]="settingsTab() ? 'challenge-form-tab-' + activeTab() : null"
+      >
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [disabled]="isSubmitting()"
+          [activeSection]="activeTab()"
+        />
+      </section>
+
+      @if (showPublishSection()) {
+        <section
+          class="form-section"
+          data-form-view="publish"
+          [hidden]="activeTab() !== 'publish'"
+          role="tabpanel"
+          id="challenge-form-panel-publish"
+          aria-labelledby="challenge-form-tab-publish"
+        >
           @if (publishError()) {
             <generic-callout tone="danger" [title]="'challengeForm.publishError' | t" role="alert">
               <p>{{ publishError() }}</p>
@@ -169,17 +190,24 @@
               (confirmed)="stagedMessage.set($event)"
             />
           }
-          <div class="form-actions">
-            <generic-button
-              variant="primary"
-              [disabled]="!canPublish()"
-              (click)="onPublishChallenge()"
-            >
-              {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
-            </generic-button>
-          </div>
+          <generic-button
+            variant="primary"
+            [disabled]="!canPublish()"
+            (click)="onPublishChallenge()"
+          >
+            {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
+          </generic-button>
         </section>
-      </generic-card>
-    }
+      }
+
+      <footer class="page-actions">
+        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="goBack()">
+          {{ 'challengeForm.cancel' | t }}
+        </generic-button>
+        <generic-button type="submit" variant="primary" [disabled]="isSubmitting()">
+          {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
+        </generic-button>
+      </footer>
+    </form>
   }
 </section>

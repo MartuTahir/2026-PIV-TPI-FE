@@ -1,208 +1,397 @@
-<div
-  class="table-scroll tpi-table-wrap"
-  role="region"
-  [attr.aria-label]="'teacherCatalog.title' | t"
-  tabindex="0"
->
-  <table class="tpi-data">
-    <caption class="visually-hidden">{{ 'teacherCatalog.title' | t }}</caption>
-    <thead>
-      <tr>
-        <th scope="col">{{ 'teacherCatalog.columns.title' | t }}</th>
-        <th scope="col">{{ 'teacherCatalog.columns.type' | t }}</th>
-        <th scope="col">{{ 'teacherCatalog.columns.material' | t }}</th>
-        <th scope="col">{{ 'teacherCatalog.columns.status' | t }}</th>
-        <th scope="col">{{ 'teacherCatalog.columns.actions' | t }}</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (item of challenges(); track item.id) {
-        <tr [class.expanded]="expandedIds().has(item.id)">
-          <th scope="row" class="title-cell">
-            <button
-              genericButton
-              variant="quiet"
-              type="button"
-              class="expand-trigger"
-              [attr.aria-expanded]="expandedIds().has(item.id)"
-              [attr.aria-controls]="'catalog-detail-' + item.id"
-              (click)="toggle(item.id)"
-            >
-              <generic-icon
-                class="chevron"
-                name="chevron"
-                [class.open]="expandedIds().has(item.id)"
-                aria-hidden="true"
+@if (mode() === 'cards') {
+  <ul class="cards" [attr.aria-label]="'teacherCatalog.title' | t">
+    @for (item of challenges(); track item.id) {
+      <li>
+        <generic-card>
+          <article class="challenge-card">
+            <div class="card-badges">
+              <ng-container
+                [ngTemplateOutlet]="statusBadge"
+                [ngTemplateOutletContext]="{ $implicit: item }"
               />
-              <span>
-                <span class="challenge-title">{{ item.title }}</span>
-                <span class="version">
-                  {{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}
-                </span>
-              </span>
-            </button>
-          </th>
-          <td>
-            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
-              {{ 'teacherCatalog.types.' + item.type | t }}
-            </generic-badge>
-          </td>
-          <td>
-            <generic-badge
-              [tone]="item.contentReference ? 'success' : 'neutral'"
-              appearance="outline"
-            >
-              {{
-                (item.contentReference
-                  ? 'teacherCatalog.withMaterial'
-                  : 'teacherCatalog.withoutMaterial'
-                ) | t
-              }}
-            </generic-badge>
-          </td>
-          <td>
-            <generic-badge
-              [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
-              [appearance]="item.status === 'PUBLISHED' ? 'soft' : 'outline'"
-            >
-              {{ 'teacherCatalog.statuses.' + item.status | t }}
-            </generic-badge>
-          </td>
-          <td>
-            <div class="actions">
-              @if (item.status === 'DRAFT' && canManage(item)) {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
-                  (click)="publish.emit(item)"
-                >
-                  {{ 'teacherCatalog.publish' | t }}
-                </generic-button>
-              }
-              @if (canManage(item) && item.status !== 'ARCHIVED') {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
-                  (click)="edit.emit(item)"
-                >
-                  {{ 'teacherCatalog.edit' | t }}
-                </generic-button>
-              }
-              @if (canManage(item) && item.status === 'ARCHIVED') {
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
-                  (click)="history.emit(item)"
-                >
-                  {{ 'teacherCatalog.history' | t }}
-                </generic-button>
-              }
+              <ng-container
+                [ngTemplateOutlet]="requirementBadge"
+                [ngTemplateOutletContext]="{ $implicit: item }"
+              />
             </div>
-          </td>
-        </tr>
-        <tr
-          class="detail-row"
-          [hidden]="!expandedIds().has(item.id)"
-          [id]="'catalog-detail-' + item.id"
-        >
-          <td colspan="5">
-            @if (expandedIds().has(item.id)) {
-              <div class="detail">
-                <div class="description">
-                  <h2>{{ 'teacherCatalog.description' | t }}</h2>
-                  <p>{{ item.description || ('teacherCatalog.noDescription' | t) }}</p>
-                </div>
-                <dl class="classification">
-                  <div>
-                    <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
-                    <dd>
-                      <generic-badge
-                        [tone]="
-                          item.difficulty === 'ADVANCED'
-                            ? 'danger'
-                            : item.difficulty === 'MEDIUM'
-                              ? 'gold'
-                              : 'success'
-                        "
-                      >
-                        {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
-                      </generic-badge>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'teacherCatalog.character' | t }}</dt>
-                    <dd>
-                      <generic-badge tone="neutral" appearance="outline">
-                        {{
-                          (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional')
-                            | t
-                        }}
-                      </generic-badge>
-                    </dd>
-                  </div>
-                </dl>
-                <dl class="detail-grid">
-                  <div>
-                    <dt>{{ 'teacherCatalog.approval' | t }}</dt>
-                    <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'teacherCatalog.retries' | t }}</dt>
-                    <dd>{{ item.retries }}</dd>
-                  </div>
-                  <div>
-                    <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
-                    <dd>{{ item.contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
-                  </div>
-                </dl>
-                <div class="detail-actions">
-                  <div class="actions">
-                    @if (canManage(item)) {
-                      <generic-button variant="ghost" size="sm" (click)="history.emit(item)">
-                        <generic-icon name="clock" aria-hidden="true" />
-                        {{ 'teacherCatalog.history' | t }}
-                      </generic-button>
-                    }
-                    @if (canManage(item) && item.status !== 'ARCHIVED') {
-                      <generic-button variant="ghost" size="sm" (click)="edit.emit(item)">
-                        {{ 'teacherCatalog.edit' | t }}
-                      </generic-button>
-                    }
-                    @if (
-                      canManage(item) &&
-                      item.status !== 'ARCHIVED' &&
-                      item.type === 'PRACTICAL' &&
-                      item.incomplete
-                    ) {
-                      <generic-button variant="secondary" size="sm" (click)="content.emit(item)">
-                        {{ 'teacherCatalog.loadContent' | t }}
-                      </generic-button>
-                    }
-                    @if (canManage(item) && item.status !== 'ARCHIVED') {
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [destructive]="true"
-                        (click)="remove.emit(item)"
-                      >
-                        {{ 'teacherCatalog.remove' | t }}
-                      </generic-button>
-                    }
-                  </div>
-                  @if (item.status === 'DRAFT' && canManage(item)) {
-                    <generic-button variant="primary" size="sm" (click)="publish.emit(item)">
-                      {{ 'teacherCatalog.publish' | t }}
-                    </generic-button>
-                  }
-                </div>
-              </div>
+            <h2 class="card-title">{{ item.title }}</h2>
+            @if (item.description) {
+              <p class="card-description">{{ item.description }}</p>
             }
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
-</div>
+            <p class="fact-line card-meta">
+              <span>{{ 'teacherCatalog.types.' + item.type | t }}</span>
+              <span>
+                {{
+                  (item.contentReference
+                    ? 'teacherCatalog.withMaterial'
+                    : 'teacherCatalog.withoutMaterial'
+                  ) | t
+                }}
+              </span>
+            </p>
+            <dl class="facts card-facts">
+              <div>
+                <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
+                <dd class="fact-difficulty">
+                  <span class="pips" [attr.data-level]="item.difficulty" aria-hidden="true">
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                  </span>
+                  {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
+                <dd>
+                  @if (item.dueDate) {
+                    <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
+                  } @else {
+                    {{ 'teacherCatalog.noDueDate' | t }}
+                  }
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
+                <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
+                <dd class="fact-note">
+                  {{ 'teacherCatalog.retriesValue' | t: { count: item.retries } }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ 'teacherCatalog.columns.rewards' | t }}</dt>
+                @let cardRewards = rewardFacts(item);
+                @if (cardRewards.xp) {
+                  <dd class="fact-xp">{{ cardRewards.xp }}</dd>
+                }
+                @if (cardRewards.coins) {
+                  <dd class="fact-note">{{ cardRewards.coins }}</dd>
+                }
+                @if (!cardRewards.xp && !cardRewards.coins) {
+                  <dd>{{ 'teacherCatalog.engineDefault' | t }}</dd>
+                }
+              </div>
+            </dl>
+            <div class="card-actions">
+              <button
+                genericIconButton
+                type="button"
+                size="sm"
+                [attr.aria-label]="'teacherCatalog.detailsNamed' | t: { title: item.title }"
+                (click)="openDetails(item)"
+              >
+                <generic-icon name="eye" [size]="16" />
+              </button>
+            </div>
+          </article>
+        </generic-card>
+      </li>
+    }
+  </ul>
+} @else {
+  <div
+    class="table-region"
+    role="region"
+    [attr.aria-label]="'teacherCatalog.title' | t"
+    tabindex="0"
+  >
+    <generic-table
+      [columns]="columns()"
+      [rows]="rows()"
+      [searchable]="false"
+      [pageSize]="challenges().length || 1"
+      [emptyMessage]="'teacherCatalog.noResults' | t"
+    >
+      <ng-template genericTableCell="title" let-row>
+        @let item = rowFor(row);
+        <div class="table-identity">
+          <button
+            genericButton
+            variant="quiet"
+            type="button"
+            class="title-toggle"
+            aria-haspopup="dialog"
+            (click)="openDetails(item)"
+          >
+            <span>{{ item.title }}</span>
+          </button>
+          <div class="identity-meta">
+            <ng-container
+              [ngTemplateOutlet]="requirementBadge"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+            @if (item.description) {
+              <span class="muted">{{ item.description }}</span>
+            }
+          </div>
+        </div>
+      </ng-template>
+      <ng-template genericTableCell="type" let-row>
+        {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+      </ng-template>
+      <ng-template genericTableCell="difficulty" let-row>
+        @let difficultyItem = rowFor(row);
+        <span class="fact-difficulty">
+          <span class="pips" [attr.data-level]="difficultyItem.difficulty" aria-hidden="true">
+            <i></i>
+            <i></i>
+            <i></i>
+          </span>
+          {{ 'teacherCatalog.difficulties.' + difficultyItem.difficulty | t }}
+        </span>
+      </ng-template>
+      <ng-template genericTableCell="dueDate" let-row>
+        @let dueItem = rowFor(row);
+        @if (dueItem.dueDate) {
+          <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
+        } @else {
+          {{ 'teacherCatalog.noDueDate' | t }}
+        }
+      </ng-template>
+      <ng-template genericTableCell="rules" let-row>
+        @let rulesItem = rowFor(row);
+        <div class="cell-stack">
+          <span>{{ rulesItem.approvalThreshold }} / {{ scoreScale(rulesItem) }}</span>
+          <span class="fact-note">
+            {{ 'teacherCatalog.retriesValue' | t: { count: rulesItem.retries } }}
+          </span>
+        </div>
+      </ng-template>
+      <ng-template genericTableCell="rewards" let-row>
+        @let rewardsItem = rowFor(row);
+        @let rowRewards = rewardFacts(rewardsItem);
+        <div class="cell-stack">
+          @if (rowRewards.xp) {
+            <span class="fact-xp">{{ rowRewards.xp }}</span>
+          }
+          @if (rowRewards.coins) {
+            <span class="fact-note">{{ rowRewards.coins }}</span>
+          }
+          @if (!rowRewards.xp && !rowRewards.coins) {
+            <span class="fact-note">{{ 'teacherCatalog.engineDefault' | t }}</span>
+          }
+        </div>
+      </ng-template>
+      <ng-template genericTableCell="status" let-row>
+        <ng-container
+          [ngTemplateOutlet]="statusBadge"
+          [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
+        />
+      </ng-template>
+      <ng-template genericTableCell="actions" let-row>
+        @let item = rowFor(row);
+        @if (canManage(item)) {
+          <div class="table-actions">
+            @if (item.status === 'DRAFT') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
+                (click)="publish.emit(item)"
+              >
+                {{ 'teacherCatalog.publish' | t }}
+              </generic-button>
+            }
+            @if (item.status !== 'ARCHIVED') {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
+                (click)="edit.emit(item)"
+              >
+                {{ 'teacherCatalog.edit' | t }}
+              </generic-button>
+            } @else {
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
+                (click)="history.emit(item)"
+              >
+                {{ 'teacherCatalog.history' | t }}
+              </generic-button>
+            }
+          </div>
+        }
+      </ng-template>
+    </generic-table>
+  </div>
+}
+
+<!-- The library's sober motion uses smooth easing instead of the stepped arcade fade. -->
+<generic-modal
+  data-appearance="sober"
+  [open]="selectedChallenge() !== null"
+  (openChange)="onDetailsOpenChange($event)"
+  [title]="selectedChallenge()?.title ?? ''"
+  [closeLabel]="'teacherCatalog.closeDetails' | t"
+  size="lg"
+>
+  @if (selectedChallenge(); as item) {
+    <div class="preview">
+      <div class="identity-meta">
+        <span>{{ 'teacherCatalog.types.' + item.type | t }}</span>
+        <span>{{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}</span>
+      </div>
+      <div class="preview-badges">
+        <ng-container
+          [ngTemplateOutlet]="statusBadge"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="requirementBadge"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+        <ng-container
+          [ngTemplateOutlet]="difficultyBadge"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
+      </div>
+      <p class="description">{{ item.description || ('teacherCatalog.noDescription' | t) }}</p>
+      <dl class="preview-facts facts">
+        <div>
+          <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
+          <dd>
+            @if (item.dueDate) {
+              <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
+            } @else {
+              {{ 'teacherCatalog.noDueDate' | t }}
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'teacherCatalog.approval' | t }}</dt>
+          <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'teacherCatalog.coins' | t }}</dt>
+          <dd>{{ item.settings?.coins ?? ('teacherCatalog.engineDefault' | t) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'teacherCatalog.retries' | t }}</dt>
+          <dd>{{ item.retries }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'teacherCatalog.xpMultiplier' | t }}</dt>
+          <dd>
+            @if (
+              item.settings?.xpMultiplier !== null && item.settings?.xpMultiplier !== undefined
+            ) {
+              {{ 'teacherCatalog.multiplier' | t: { value: item.settings.xpMultiplier } }}
+            } @else {
+              {{ 'teacherCatalog.engineDefault' | t }}
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ 'teacherCatalog.createdAt' | t }}</dt>
+          <dd>
+            <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
+          </dd>
+        </div>
+        <div class="material-reference">
+          <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
+          <dd>{{ item.contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
+        </div>
+      </dl>
+    </div>
+  }
+  <div footer class="modal-footer">
+    @if (selectedChallenge(); as item) {
+      <a genericButton variant="link" [routerLink]="['/challenges', item.id]">
+        {{ 'teacherCatalog.openChallenge' | t }}
+      </a>
+      <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: item }" />
+    }
+  </div>
+</generic-modal>
+
+<ng-template #requirementBadge let-item>
+  <generic-badge tone="neutral" appearance="outline">
+    {{ (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional') | t }}
+  </generic-badge>
+</ng-template>
+
+<ng-template #difficultyBadge let-item>
+  <generic-badge
+    [tone]="
+      item.difficulty === 'ADVANCED' ? 'danger' : item.difficulty === 'MEDIUM' ? 'gold' : 'success'
+    "
+  >
+    {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
+  </generic-badge>
+</ng-template>
+
+<ng-template #statusBadge let-item>
+  <generic-badge
+    [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
+    [appearance]="item.status === 'PUBLISHED' ? 'soft' : 'outline'"
+  >
+    {{ 'teacherCatalog.statuses.' + item.status | t }}
+  </generic-badge>
+</ng-template>
+
+<ng-template #actions let-item>
+  @if (canManage(item)) {
+    <div class="actions">
+      <div class="actions-primary">
+        @if (item.status === 'DRAFT') {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [block]="true"
+            [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
+            (click)="publish.emit(item)"
+          >
+            {{ 'teacherCatalog.publish' | t }}
+          </generic-button>
+        }
+        @if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [block]="true"
+            [ariaLabel]="'teacherCatalog.loadContentNamed' | t: { title: item.title }"
+            (click)="content.emit(item)"
+          >
+            {{ 'teacherCatalog.loadContent' | t }}
+          </generic-button>
+        }
+      </div>
+      <div class="actions-secondary">
+        @if (item.status !== 'ARCHIVED') {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [block]="true"
+            [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
+            (click)="edit.emit(item)"
+          >
+            {{ 'teacherCatalog.edit' | t }}
+          </generic-button>
+        }
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [block]="true"
+          [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
+          (click)="history.emit(item)"
+        >
+          {{ 'teacherCatalog.history' | t }}
+        </generic-button>
+        @if (item.status !== 'ARCHIVED') {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [block]="true"
+            [destructive]="true"
+            [ariaLabel]="'teacherCatalog.removeNamed' | t: { title: item.title }"
+            (click)="selectedId.set(null); remove.emit(item)"
+          >
+            {{ 'teacherCatalog.remove' | t }}
+          </generic-button>
+        }
+      </div>
+    </div>
+  }
+</ng-template>

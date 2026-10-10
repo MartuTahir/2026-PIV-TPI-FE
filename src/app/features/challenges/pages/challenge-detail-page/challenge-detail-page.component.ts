@@ -16,10 +16,8 @@ import { Router } from '@angular/router';
 import { EMPTY, map, switchMap } from 'rxjs';
 
 import {
-  GenericBackLink,
   GenericBadge,
   GenericButton,
-  GenericCard,
   GenericTitle,
   GenericCallout,
   GenericEmptyState,
@@ -52,7 +50,13 @@ import {
   ChallengePublishMessageComponent,
   ChallengePublishMessagePayload,
 } from '../../ui/challenge-publish-message/challenge-publish-message.component';
+import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import {
+  CHALLENGE_FORM_SECTIONS,
+  isChallengeFormPanel,
+  isChallengeSettingsSection,
+} from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 
 /**
@@ -63,12 +67,11 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
   selector: 'app-challenge-detail-page',
   standalone: true,
   imports: [
+    ChallengeFormTabsComponent,
     ChallengePublishMessageComponent,
     ChallengeSettingsFormComponent,
-    GenericBackLink,
     GenericBadge,
     GenericButton,
-    GenericCard,
     GenericTitle,
     TPipe,
     GenericCallout,
@@ -96,6 +99,8 @@ export class ChallengeDetailPageComponent {
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
+  /** `?tab=` opens the form directly on the requested panel, e.g. when publishing from the catalog. */
+  readonly tab = input<string>();
 
   /** Background resources */
   readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
@@ -120,6 +125,14 @@ export class ChallengeDetailPageComponent {
   readonly successMessage = signal<string | null>(null);
   readonly isFormInitialized = signal<boolean>(false);
   readonly hasSubmitted = signal<boolean>(false);
+
+  /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
+  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
+  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
+
+  setTab(id: string): void {
+    if (!this.isSubmitting()) this.activeTab.set(id);
+  }
 
   /** Difficulty dropdown options */
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
@@ -360,6 +373,8 @@ export class ChallengeDetailPageComponent {
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
+        const requestedTab = this.tab();
+        if (requestedTab && isChallengeFormPanel(requestedTab)) this.activeTab.set(requestedTab);
       }
     });
   }
@@ -388,7 +403,14 @@ export class ChallengeDetailPageComponent {
       this.settingsForm()?.hasErrors()
     ) {
       afterNextRender(
-        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        () => {
+          const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+          const section =
+            field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
+            field?.closest('[data-form-view]')?.getAttribute('data-form-view');
+          if (section) this.activeTab.set(section);
+          afterNextRender(() => field?.focus(), { injector: this.injector });
+        },
         { injector: this.injector },
       );
       return;

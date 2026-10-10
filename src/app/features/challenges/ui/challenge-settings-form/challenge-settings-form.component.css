@@ -8,6 +8,10 @@
   gap: 0.75rem;
 }
 
+.settings section[hidden] {
+  display: none;
+}
+
 .settings-section {
   display: grid;
   gap: 1.25rem;

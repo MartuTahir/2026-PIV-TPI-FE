@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -118,7 +119,7 @@ export function fromLocalInputValue(value: string): string | null {
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [TPipe, GenericDisclosure, GenericInput, GenericSelect, GenericSwitch],
+  imports: [NgTemplateOutlet, TPipe, GenericDisclosure, GenericInput, GenericSelect, GenericSwitch],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,6 +129,7 @@ export class ChallengeSettingsFormComponent {
 
   readonly settings = model.required<ChallengeSettings>();
   readonly disabled = input(false);
+  readonly activeSection = input<string | null>(null);
 
   /** Raw effect list being typed: separators survive while the parsed set is unchanged. */
   readonly effectsDraft = linkedSignal<string[], string>({

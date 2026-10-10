@@ -446,7 +446,7 @@ describe('ChallengeDetailPageComponent', () => {
 
     it('renders the publish section only when the challenge status is DRAFT', () => {
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('section[aria-labelledby="publish-title"]')).not.toBeNull();
+      expect(root.querySelector('section[data-form-view="publish"]')).not.toBeNull();
 
       serviceStub.catalogValue.set({
         id: 'test-challenge-id',
@@ -456,7 +456,7 @@ describe('ChallengeDetailPageComponent', () => {
       });
       fixture.detectChanges();
 
-      expect(root.querySelector('section[aria-labelledby="publish-title"]')).toBeNull();
+      expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
     });
 
     it('gates canPublish() on cohort selection and due date', () => {

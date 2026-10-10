@@ -40,7 +40,17 @@ describe('ChallengeListPageComponent', () => {
     Promise.resolve(true),
   );
 
+  const storedPreferences = new Map<string, string>();
+  const storage = {
+    getItem: (key: string): string | null => storedPreferences.get(key) ?? null,
+    setItem: (key: string, value: string): void => {
+      storedPreferences.set(key, value);
+    },
+  };
+
   beforeEach(() => {
+    storedPreferences.clear();
+    vi.stubGlobal('localStorage', storage);
     reload.mockClear();
     navigate.mockClear();
     value.set(undefined);
@@ -68,6 +78,46 @@ describe('ChallengeListPageComponent', () => {
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('defaults to grid and remembers the view without changing filters, page or data', () => {
+    expect(page.viewMode()).toBe('cards');
+    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
+    page.setPage(1);
+    page.updateFilters({ search: 'challenge' });
+    const filters = readFilters();
+
+    page.setViewMode('list');
+
+    expect(page.viewMode()).toBe('list');
+    expect(readFilters()).toBe(filters);
+    expect(page.filteredChallenges()).toEqual([createdChallenge]);
+    expect(reload).not.toHaveBeenCalled();
+    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+    expect(nextVisit.viewMode()).toBe('list');
+  });
+
+  it('falls back to grid for an invalid stored preference or unavailable storage', () => {
+    localStorage.setItem('tpi.view.challenges.catalog', 'invalid');
+    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+    expect(nextVisit.viewMode()).toBe('cards');
+    const read = vi.spyOn(storage, 'getItem').mockImplementation(() => {
+      throw new Error('Blocked storage');
+    });
+    const write = vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw new Error('Blocked storage');
+    });
+    try {
+      const blocked = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
+      expect(blocked.viewMode()).toBe('cards');
+      expect(() => blocked.setViewMode('list')).not.toThrow();
+      expect(blocked.viewMode()).toBe('list');
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 
   it('queries server pagination and includes archived challenges without inventing totals', () => {
@@ -206,24 +256,13 @@ describe('ChallengeListPageComponent', () => {
     expect(page.currentChallenges()).toEqual([createdChallenge]);
   });
 
-  it('opens practical authoring with the Motor challenge id', () => {
-    page.onChallengeCreated(createdChallenge);
-
-    expect(reload).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/authoring', 'challenge-1']);
+  it('opens the routed creation page', () => {
+    page.openCreatePage();
+    expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
 
   it('opens the history page with the Motor challenge id', () => {
     page.onHistoryRequested(createdChallenge);
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'versions']);
-  });
-
-  it('opens theoretical authoring with the Motor challenge id', () => {
-    page.onChallengeCreated({ ...createdChallenge, type: 'THEORETICAL' });
-
-    expect(reload).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'challenge-1']);
   });
 });

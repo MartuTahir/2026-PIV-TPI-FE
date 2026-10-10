@@ -6,18 +6,16 @@ import {
   afterNextRender,
   computed,
   inject,
-  model,
-  output,
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
   GenericTitle,
   GenericCallout,
   GenericInput,
-  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -28,22 +26,22 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
+import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import {
+  CHALLENGE_FORM_SECTIONS,
+  isChallengeSettingsSection,
+} from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
-/**
- * Modal form component for creating a new challenge.
- * Sends creation request to the engine-challenge service via ChallengesService.
- */
+/** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
-  selector: 'app-challenge-create-modal',
+  selector: 'app-challenge-create-page',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
+    ChallengeFormTabsComponent,
     ChallengeSettingsFormComponent,
-    GenericDrawer,
     GenericInput,
     GenericTextarea,
     GenericSelect,
@@ -53,25 +51,20 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     TPipe,
     GenericCallout,
   ],
-  templateUrl: './challenge-create-modal.component.html',
-  styleUrl: './challenge-create-modal.component.css',
+  templateUrl: './challenge-create-page.component.html',
+  styleUrl: './challenge-create-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeCreateModalComponent {
+export class ChallengeCreatePageComponent {
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly challengesService = inject(ChallengesService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
-  /** Two-way signal model controlling modal visibility */
-  readonly open = model(false);
-
-  /** Emitted upon successful challenge creation */
-  readonly created = output<Challenge>();
-
-  /** Emitted when modal creation is cancelled */
-  readonly cancelled = output<void>();
+  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
+  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
 
   /** Form field signals */
   readonly title = signal('');
@@ -264,16 +257,34 @@ export class ChallengeCreateModalComponent {
     return true;
   });
 
+  setTab(id: string): void {
+    if (!this.submitting()) this.activeTab.set(id);
+  }
+
   /**
    * Submits the creation form to the backend service.
    */
   onSubmit(): void {
+    if (this.submitting()) return;
     this.hasSubmitted.set(true);
     this.errorMessage.set('');
 
     if (!this.isFormValid()) {
       afterNextRender(
-        () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+        () => {
+          const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+          const section =
+            field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
+            field?.closest('[data-form-view]')?.getAttribute('data-form-view');
+          if (!section) return;
+          this.activeTab.set(section);
+          afterNextRender(
+            () => {
+              field?.focus();
+            },
+            { injector: this.injector },
+          );
+        },
         { injector: this.injector },
       );
       return;
@@ -295,9 +306,8 @@ export class ChallengeCreateModalComponent {
     this.challengesService.createChallenge(payload).subscribe({
       next: createdChallenge => {
         this.submitting.set(false);
-        this.open.set(false);
-        this.created.emit(createdChallenge);
-        this.resetForm();
+        const authoringPath = createdChallenge.type === 'PRACTICAL' ? 'practical' : 'theoretical';
+        void this.router.navigate(['/challenges', authoringPath, 'authoring', createdChallenge.id]);
       },
       error: (err: unknown) => {
         this.submitting.set(false);
@@ -309,15 +319,14 @@ export class ChallengeCreateModalComponent {
   }
 
   /**
-   * Closes the modal and cancels the operation.
+   * Cancels creation and returns to the catalog.
    */
   onCancel(): void {
     if (this.submitting()) {
       return;
     }
-    this.open.set(false);
-    this.cancelled.emit();
     this.resetForm();
+    void this.router.navigate(['/challenges']);
   }
 
   /**
@@ -325,6 +334,7 @@ export class ChallengeCreateModalComponent {
    */
   private resetForm(): void {
     this.hasSubmitted.set(false);
+    this.activeTab.set('basic');
     this.errorMessage.set('');
     this.title.set('');
     this.description.set('');

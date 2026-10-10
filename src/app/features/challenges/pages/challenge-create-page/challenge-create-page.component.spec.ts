@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { Challenge, CreateChallengeRequest } from '../../types/challenge-response';
-import { ChallengeCreateModalComponent } from './challenge-create-modal.component';
+import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 
 const mockCreatedChallenge: Challenge = {
   id: 'challenge-123',
@@ -36,32 +38,93 @@ class ChallengesServiceStub {
   }
 }
 
-describe('ChallengeCreateModalComponent', () => {
-  let component: ChallengeCreateModalComponent;
-  let fixture: ComponentFixture<ChallengeCreateModalComponent>;
+describe('ChallengeCreatePageComponent', () => {
+  let component: ChallengeCreatePageComponent;
+  let fixture: ComponentFixture<ChallengeCreatePageComponent>;
+  const navigate = vi.fn<(commands: string[]) => Promise<boolean>>().mockResolvedValue(true);
   let serviceStub: ChallengesServiceStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
+    navigate.mockClear();
 
     await TestBed.configureTestingModule({
-      imports: [ChallengeCreateModalComponent],
-      providers: [{ provide: ChallengesService, useValue: serviceStub }, provideSpanishI18n()],
+      imports: [ChallengeCreatePageComponent],
+      providers: [
+        { provide: ChallengesService, useValue: serviceStub },
+        { provide: Router, useValue: { navigate } },
+        provideSpanishI18n(),
+      ],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ChallengeCreateModalComponent);
-    fixture.componentRef.setInput('open', true);
+    fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
     component = fixture.componentInstance;
   });
 
-  it('initializes with default values and open true', () => {
-    expect(component.open()).toBe(true);
+  it('initializes on basic information with defaults and no overlay', () => {
+    expect(component.activeTab()).toBe('basic');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
+    ).toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('70');
+  });
+
+  it('has a tab per settings group and preserves values across tabs', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(8);
+    expect(root.querySelector<HTMLElement>('[data-form-view="details"]')?.hidden).toBe(true);
+    expect(root.querySelector('generic-disclosure')).toBeNull();
+    component.title.set('Algoritmos');
+    component.setTab('details');
+    await fixture.whenStable();
+    component.description.set('A description');
+    component.deadline.set('2030-01-01T12:00');
+    component.setTab('rewards');
+    await fixture.whenStable();
+    expect(root.querySelector<HTMLElement>('[data-settings-section="rewards"]')?.hidden).toBe(
+      false,
+    );
+    expect(root.querySelector<HTMLElement>('[data-settings-section="items"]')?.hidden).toBe(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
+    component.setTab('basic');
+    await fixture.whenStable();
+    expect(component.title()).toBe('Algoritmos');
+    expect(component.description()).toBe('A description');
+    expect(component.settings().coins).toBe(250);
+    component.onSubmit();
+    expect(serviceStub.lastPayload?.dueDate).toBe('2030-01-01T12:00');
+    expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
+  });
+
+  it('opens the details tab and focuses an invalid description', async () => {
+    component.title.set('Algoritmos');
+    component.description.set('B'.repeat(101));
+    component.onSubmit();
+    await fixture.whenStable();
+    expect(component.activeTab()).toBe('details');
+    const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
+      'textarea',
+    );
+    expect(document.activeElement).toBe(field);
+    expect(serviceStub.callCount).toBe(0);
+  });
+
+  it('opens theoretical authoring for a theoretical challenge', () => {
+    serviceStub.result = { ...mockCreatedChallenge, type: 'THEORETICAL' };
+    component.title.set('Algoritmos');
+    component.type.set('THEORETICAL');
+    component.onSubmit();
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges',
+      'theoretical',
+      'authoring',
+      mockCreatedChallenge.id,
+    ]);
   });
 
   it('focuses the first invalid field without submitting', async () => {
@@ -147,14 +210,12 @@ describe('ChallengeCreateModalComponent', () => {
     await fixture.whenStable();
 
     component.onSubmit();
-
+    await fixture.whenStable();
+    expect(component.activeTab()).toBe('window');
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('submits valid payload and emits created challenge', () => {
-    let emittedChallenge: Challenge | undefined;
-    component.created.subscribe(c => (emittedChallenge = c));
-
+  it('submits valid payload and opens the authoring page', () => {
     component.title.set('Introducción a Algoritmos');
     component.description.set('Resolver ejercicios básicos');
     component.type.set('PRACTICAL');
@@ -177,19 +238,22 @@ describe('ChallengeCreateModalComponent', () => {
       dueDate: null,
       settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
     });
-    expect(emittedChallenge).toEqual(mockCreatedChallenge);
-    expect(component.open()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges',
+      'practical',
+      'authoring',
+      mockCreatedChallenge.id,
+    ]);
   });
 
-  it('resets and closes on onCancel', () => {
-    let cancelled = false;
-    component.cancelled.subscribe(() => (cancelled = true));
-
+  it('cancels without submitting and returns to the catalog', () => {
     component.title.set('Borrador');
-    component.onCancel();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.page-header button')
+      ?.click();
 
-    expect(cancelled).toBe(true);
-    expect(component.open()).toBe(false);
+    expect(serviceStub.callCount).toBe(0);
+    expect(navigate).toHaveBeenCalledWith(['/challenges']);
     expect(component.title()).toBe('');
   });
 
