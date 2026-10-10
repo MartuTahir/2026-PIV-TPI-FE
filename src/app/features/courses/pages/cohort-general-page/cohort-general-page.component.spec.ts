@@ -106,7 +106,11 @@ class CohortGroupsServiceStub {
 }
 
 class ExternalGroupsServiceStub {
-  watch() {
+  watch(): {
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<unknown>>;
+    value: ReturnType<typeof signal<undefined>>;
+  } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),
