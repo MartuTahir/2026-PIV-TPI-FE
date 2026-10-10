@@ -7,6 +7,8 @@ import { CohortFacade } from '../../../courses/data-access/cohort.facade';
 
 import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /**
  * Teacher home (phase 4a of the move to nodes): the courses with the size of their roadmap, from
  * the `RoadmapStore`. Links pass the `courseCohortId`. Creating and removing courses only works
@@ -15,7 +17,7 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-teacher-home-page',
   standalone: true,
-  imports: [RouterLink, RoleSwitchComponent, GenericButton, GenericCard, GenericEmptyState],
+  imports: [RouterLink, RoleSwitchComponent, GenericButton, GenericCard, GenericEmptyState, TPipe],
   template: `
     <div class="rm-page">
       <!-- Top bar with role and shortcuts -->
@@ -83,6 +85,13 @@ import { GenericButton, GenericCard, GenericEmptyState } from '@2026-p4-fe/ui';
                   [routerLink]="['/roadmap/badges', a.courseCohortId]"
                 >
                   🏅 Insignias
+                </generic-button>
+                <generic-button
+                  size="sm"
+                  variant="secondary"
+                  [routerLink]="['/roadmap/teacher/progress', a.courseCohortId]"
+                >
+                  {{ 'groupProgress.openFromCourse' | t }}
                 </generic-button>
                 <generic-button
                   size="sm"

@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TeacherHomePageComponent } from './teacher-home-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -45,6 +46,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
       imports: [TeacherHomePageComponent],
       providers: [
         provideRouter([{ path: '**', children: [] }]),
+        provideSpanishI18n(),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: CohortFacade, useFactory: fakeCohortFacade, deps: [RoadmapStore] },
       ],
@@ -80,6 +82,13 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     expect(links(fixture)).toContain(`/roadmap/teacher/build/${COURSE_SEED_ID}`);
     expect(links(fixture)).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
     expect(links(fixture)).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
+  });
+
+  it('links the progress by group of each course (HU-45)', async () => {
+    const fixture = await create();
+
+    expect(links(fixture)).toContain(`/roadmap/teacher/progress/${COURSE_SEED_ID}`);
+    expect(text(fixture)).toContain('Avance por comisión');
   });
 
   it('creates a course and opens its editor', async () => {

@@ -43,6 +43,14 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.CourseMapPageComponent,
           ),
       },
+      // Progress of the students of a group, for the teacher (HU-45, T-45.3).
+      {
+        path: 'teacher/progress/:id',
+        loadComponent: () =>
+          import('./pages/group-progress-page/group-progress-page.component').then(
+            m => m.GroupProgressPageComponent,
+          ),
+      },
       {
         path: 'teacher/section/:id',
         loadComponent: () =>
