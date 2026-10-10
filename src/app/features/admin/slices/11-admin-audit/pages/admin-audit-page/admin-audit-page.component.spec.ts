@@ -2,14 +2,25 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { Observable, Subject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AuditEntry,
+  AuditExport,
+  AuditFilters,
   AuditPage,
   AuditQuery,
   EMPTY_AUDIT_FILTERS,
 } from '../../data-access/admin-audit.models';
 import { AdminAuditService } from '../../data-access/admin-audit.service';
-import { AdminAuditPageComponent } from './admin-audit-page.component';
+import { AUDIT_CSV_COLUMNS, toAuditExportRow } from '../../data-access/audit-entry.view';
+import {
+  AdminAuditPageComponent,
+  TRUNCATED_EXPORT_NOTICE,
+  auditExportFileName,
+} from './admin-audit-page.component';
 
 interface FakeResourceState<T> {
   value?: T;
@@ -56,7 +67,7 @@ const entry: AuditEntry = {
   occurredAt: '2026-09-26T15:00:00Z',
   actorId: 'usr-admin-1',
   role: 'ADMIN',
-  source: 'tema-12-backoffice-service',
+  source: 'backoffice-service',
   payload: { resource: 'PAR-13' },
 };
 
@@ -64,18 +75,34 @@ describe('AdminAuditPageComponent', () => {
   let fixture: ComponentFixture<AdminAuditPageComponent>;
   let resource: FakeResource<AuditPage>;
   let capturedQuery: (() => AuditQuery) | undefined;
+  let exportFilters: AuditFilters[];
+  let exportResult: Observable<AuditExport>;
+  let exportService: {
+    exportToJson: ReturnType<typeof vi.fn>;
+    exportToCsv: ReturnType<typeof vi.fn>;
+  };
 
   async function createFixture(state: FakeResourceState<AuditPage>): Promise<void> {
     resource = stubResource(state);
+    exportFilters = [];
+    exportResult = of({ entries: [entry], truncated: false });
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
     const serviceStub = {
       auditResource: (query: () => AuditQuery): HttpResourceRef<AuditPage | undefined> => {
         capturedQuery = query;
         return resource as unknown as HttpResourceRef<AuditPage | undefined>;
       },
+      fetchForExport: (filters: AuditFilters): Observable<AuditExport> => {
+        exportFilters.push(filters);
+        return exportResult;
+      },
     };
     await TestBed.configureTestingModule({
       imports: [AdminAuditPageComponent],
-      providers: [{ provide: AdminAuditService, useValue: serviceStub }],
+      providers: [
+        { provide: AdminAuditService, useValue: serviceStub },
+        { provide: ExportService, useValue: exportService },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditPageComponent);
     fixture.detectChanges();
@@ -134,8 +161,8 @@ describe('AdminAuditPageComponent', () => {
 
   it('unavailable_503_retryClicked_reloadsTheResource', async () => {
     // GIVEN
-    await createFixture({ error: backendError(503, 'The identity service is not available') });
-    expect(element().textContent).toContain('El servicio de identidad no está disponible.');
+    await createFixture({ error: backendError(503, 'Service Unavailable') });
+    expect(element().textContent).toContain('El Backoffice no está disponible.');
 
     // WHEN
     button('Reintentar')?.click();
@@ -147,13 +174,11 @@ describe('AdminAuditPageComponent', () => {
   it('badGateway_502_showsBackendDetail', async () => {
     // GIVEN / WHEN
     await createFixture({
-      error: backendError(502, 'The identity service does not expose the audit history'),
+      error: backendError(502, 'The Backoffice did not answer in time'),
     });
 
     // THEN
-    expect(element().textContent).toContain(
-      'The identity service does not expose the audit history',
-    );
+    expect(element().textContent).toContain('The Backoffice did not answer in time');
     expect(button('Reintentar')).toBeDefined();
   });
 
@@ -243,7 +268,7 @@ describe('AdminAuditPageComponent', () => {
   it('applyFilters_afterAnError_queriesTheNewFiltersFromTheFirstPage', async () => {
     // GIVEN
     await createFixture({
-      error: backendError(502, 'The identity service does not expose the audit history'),
+      error: backendError(502, 'The Backoffice did not answer in time'),
     });
     const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13', from: '2026-09-26T00:00' };
 
@@ -252,5 +277,185 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
+  });
+  it('exportHistory_json_downloadsEveryFilteredRecordWithTheFrontKeys', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' };
+    fixture.componentInstance.applyFilters(filters);
+
+    // WHEN
+    fixture.componentInstance.exportHistory('json');
+
+    // THEN
+    expect(exportFilters).toEqual([filters]);
+    expect(exportService.exportToJson).toHaveBeenCalledWith([entry], auditExportFileName());
+    expect(exportService.exportToCsv).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  it('exportHistory_csv_downloadsTheTableColumnsWithThePayload', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+
+    // THEN
+    expect(exportService.exportToCsv).toHaveBeenCalledWith(
+      [toAuditExportRow(entry, 'en-US')],
+      auditExportFileName(),
+      AUDIT_CSV_COLUMNS,
+    );
+  });
+
+  it('exportHistory_truncated_showsThePartialExportNotice', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 5000, nextOffset: 20 } });
+    exportResult = of({ entries: [entry], truncated: true });
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.exportNotice()).toBe(TRUNCATED_EXPORT_NOTICE);
+    expect(element().textContent).toContain(TRUNCATED_EXPORT_NOTICE);
+  });
+
+  it('exportHistory_backendFails_showsTheErrorAndSavesNothing', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    exportResult = throwError(() => backendError(503, 'Service Unavailable'));
+
+    // WHEN
+    fixture.componentInstance.exportHistory('json');
+    fixture.detectChanges();
+
+    // THEN
+    expect(exportService.exportToJson).not.toHaveBeenCalled();
+    expect(element().textContent).toContain('No se pudo exportar la auditoría');
+    expect(element().textContent).toContain('El Backoffice no está disponible.');
+    expect(fixture.componentInstance.exporting()).toBe(false);
+  });
+
+  it('exportHistory_whileExporting_ignoresASecondRequest', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    const pending = new Subject<AuditExport>();
+    exportResult = pending;
+    fixture.componentInstance.exportHistory('json');
+
+    // WHEN
+    fixture.componentInstance.exportHistory('csv');
+    pending.next({ entries: [entry], truncated: false });
+    pending.complete();
+
+    // THEN
+    expect(exportFilters.length).toBe(1);
+    expect(exportService.exportToCsv).not.toHaveBeenCalled();
+  });
+
+  it('exportButtons_click_downloadEachFormat', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    // WHEN
+    button('Exportar CSV')?.querySelector('button')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+    expect(exportService.exportToJson).not.toHaveBeenCalled();
+
+    // WHEN
+    button('Exportar JSON')?.querySelector('button')?.click();
+
+    // THEN
+    expect(exportService.exportToJson).toHaveBeenCalledWith([entry], auditExportFileName());
+    expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
+  });
+
+  it('exportDisabled_whileThePageLoads_isTrue', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null }, isLoading: true });
+
+    // THEN
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
+  });
+
+  it('exportDisabled_afterTheHistoryFailed_isTrue', async () => {
+    // GIVEN / WHEN
+    await createFixture({ error: backendError(503, 'Service Unavailable') });
+
+    // THEN
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
+    fixture.componentInstance.exportHistory('csv');
+    expect(exportFilters).toEqual([]);
+  });
+
+  it('applyFilters_afterATruncatedExport_dropsThePartialNotice', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 5000, nextOffset: 20 } });
+    exportResult = of({ entries: [entry], truncated: true });
+    fixture.componentInstance.exportHistory('csv');
+    fixture.detectChanges();
+    expect(element().textContent).toContain(TRUNCATED_EXPORT_NOTICE);
+
+    // WHEN
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-01' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.exportNotice()).toBeNull();
+    expect(element().textContent).not.toContain(TRUNCATED_EXPORT_NOTICE);
+  });
+
+  it('applyFilters_afterAFailedExport_dropsTheError', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+    exportResult = throwError(() => backendError(503, 'Service Unavailable'));
+    fixture.componentInstance.exportHistory('json');
+    fixture.detectChanges();
+    expect(element().textContent).toContain('No se pudo exportar la auditoría');
+
+    // WHEN
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, resource: 'PAR-01' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(fixture.componentInstance.exportFailure()).toBeNull();
+    expect(element().textContent).not.toContain('No se pudo exportar la auditoría');
+  });
+
+  it('exportHistory_emptyHistory_isDisabledAndDoesNothing', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [], total: 0, nextOffset: null } });
+
+    // WHEN
+    fixture.componentInstance.exportHistory('json');
+
+    // THEN
+    expect(fixture.componentInstance.exportDisabled()).toBe(true);
+    expect(exportFilters).toEqual([]);
+  });
+
+  it('auditExportFileName_givenDay_namesTheFileAfterIt', () => {
+    // GIVEN / WHEN
+    const name = auditExportFileName(new Date(2026, 9, 7, 12, 0));
+
+    // THEN
+    expect(name).toBe('auditoria-administrativa-2026-10-07');
+  });
+
+  it('auditExportFileName_lateAtNight_usesTheLocalDay', () => {
+    // GIVEN 23:30 local time, already the next day in UTC west of Greenwich
+    const lateAtNight = new Date(2026, 9, 8, 23, 30);
+
+    // WHEN
+    const name = auditExportFileName(lateAtNight);
+
+    // THEN
+    expect(name).toBe('auditoria-administrativa-2026-10-08');
   });
 });

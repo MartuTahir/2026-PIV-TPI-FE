@@ -1,0 +1,147 @@
+:host {
+  --text-muted: var(--text-secondary);
+  --tpi-text-secondary: var(--text-secondary);
+
+  display: block;
+  min-width: 0;
+}
+
+.tracking {
+  display: grid;
+  gap: 1.5rem;
+  color: var(--tpi-text);
+}
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+generic-breadcrumb {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-title-1);
+  line-height: 1.5;
+}
+
+h1:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.table-scroll:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
+generic-table {
+  display: block;
+  min-width: 48rem;
+}
+
+.context,
+.cohort,
+.summary-note {
+  color: var(--tpi-text-secondary);
+  margin: 0.5rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.student-detail,
+.summary-note {
+  font-size: var(--fs-small);
+}
+
+.data {
+  min-width: 0;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+  overflow: hidden;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.summary-note {
+  margin: 0;
+  padding: 0 1.25rem 1rem;
+}
+
+.student-name,
+.student-detail {
+  display: block;
+}
+
+.student-name {
+  font-weight: 600;
+}
+
+.student-detail {
+  margin-top: 0.25rem;
+  color: var(--tpi-text-secondary);
+}
+
+.attempt-state {
+  min-width: 11rem;
+}
+
+.status-label {
+  color: var(--tpi-text);
+  display: inline-block;
+  min-width: 9.5rem;
+  text-align: center;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.annul-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.annul-form p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+@media (width <= 64rem) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 40rem) {
+  .breadcrumb {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
@@ -37,13 +37,14 @@ describe('UnitNodeListComponent', () => {
     }).compileComponents();
   });
 
-  function render(nodes: UnitNodeEntry[], selectedNodeId?: string): HTMLElement {
+  function render(nodes: UnitNodeEntry[], selectedNodeId?: string, unitName?: string): HTMLElement {
     const fixture: ComponentFixture<UnitNodeListComponent> =
       TestBed.createComponent(UnitNodeListComponent);
     fixture.componentRef.setInput('nodes', nodes);
     fixture.componentRef.setInput('courseCohortId', 'course-1');
     fixture.componentRef.setInput('sectionId', 'u1');
     fixture.componentRef.setInput('selectedNodeId', selectedNodeId);
+    fixture.componentRef.setInput('unitName', unitName);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -67,13 +68,41 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('ul > li').length).toBe(3);
   });
 
-  it('links every enabled or completed node to its chest in the unit world', () => {
+  it('links every enabled or completed node to its place in the unit world', () => {
     const links = [...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/roadmap/play/course-1/u1?node=n-1',
       '/roadmap/play/course-1/u1?node=n-2',
     ]);
+  });
+
+  it('keeps the query params already in the URL, like a ?biome= preview', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?biome=space');
+    const links = [...render([read]).querySelectorAll('a')];
+
+    expect(links.map(a => a.getAttribute('href'))).toEqual([
+      '/roadmap/play/course-1/u1?biome=space&node=n-1',
+    ]);
+  });
+
+  it('tells the page every tap of a node, also a repeated one', () => {
+    // The router would navigate to an unknown route here: only the event matters
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [read, pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.detectChanges();
+    const picked: string[] = [];
+    fixture.componentInstance.picked.subscribe(id => picked.push(id));
+
+    const [first, second] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
+    first.click();
+    first.click();
+    second.click();
+
+    expect(picked).toEqual(['n-1', 'n-1', 'n-2']);
   });
 
   it('shows non-content nodes with their type and written status', () => {
@@ -155,6 +184,60 @@ describe('UnitNodeListComponent', () => {
     expect(text).toContain('Desafío teórico 1 · bloqueado');
     expect(text).toContain('Contenido 1 · bloqueado');
     expect(text).toContain('Desafío teórico 2 · bloqueado');
+  });
+
+  describe('accessibility (HU-14, T-14.3)', () => {
+    it('names the list after the unit when its name is known', () => {
+      expect(
+        render([read], undefined, 'Unidad 1').querySelector('ul')?.getAttribute('aria-label'),
+      ).toBe('Nodos de Unidad 1');
+    });
+
+    it('falls back to a generic list name when the unit has none', () => {
+      expect(render([read], undefined, '  ').querySelector('ul')?.getAttribute('aria-label')).toBe(
+        'Nodos de la unidad',
+      );
+    });
+
+    it('writes the status of every node as text, never only as a color or an icon', () => {
+      const items = [
+        ...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('ul > li'),
+      ];
+
+      expect(items).toHaveLength(3);
+      for (const item of items) {
+        expect(item.textContent).toMatch(/Leído|Pendiente|Disponible|Completado|Fallido|Bloqueado/);
+      }
+    });
+
+    it('keeps the reason in the same list item as its locked node', () => {
+      const items = render([read, locked('n-3', 'no_lives')]).querySelectorAll('ul > li');
+
+      expect(items[1].textContent).toContain('Contenido 1 · bloqueado');
+      expect(items[1].textContent).toContain(`Motivo: ${NODE_BLOCK_REASON_LABEL.no_lives}`);
+      expect(items[1].textContent).toContain('Bloqueado');
+      expect(items[0].textContent).not.toContain('Motivo');
+    });
+
+    it('lets the keyboard reach every link and none of the locked rows', () => {
+      const el = render([read, pending, locked('n-3', 'no_lives')]);
+
+      const links = [...el.querySelectorAll('a')];
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        expect(link.tabIndex).toBe(0);
+        expect(link.hasAttribute('tabindex')).toBe(false);
+      }
+      expect(el.querySelectorAll('ul > li')[2].querySelector('a, button, [tabindex]')).toBeNull();
+    });
+
+    it('marks only the selected node as the current location', () => {
+      const el = render([read, pending, locked('n-3', 'no_lives')], 'n-2');
+
+      const current = el.querySelectorAll('[aria-current]');
+      expect(current).toHaveLength(1);
+      expect(current[0].textContent).toContain('Condicionales');
+    });
   });
 
   it('marks the node whose chest the character is at', () => {

@@ -1,19 +1,38 @@
 <section class="admin-audit-page">
-  <header>
-    <h2>Auditoría administrativa</h2>
+  <header class="page-head">
+    <generic-title [level]="2">Auditoría</generic-title>
     <p class="context">
-      Historial de acciones administrativas registrado por el servicio de identidad. Solo lo
-      consultan los administradores.
+      Historial de acciones administrativas registrado por el Backoffice: hoy, cada cambio de un
+      parámetro global. Cada registro lleva su identificador de traza para seguirlo entre servicios.
     </p>
   </header>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
 
+  <app-admin-audit-export
+    [disabled]="exportDisabled()"
+    [exporting]="exporting()"
+    (exportRequested)="exportHistory($event)"
+  />
+  @if (exportNotice(); as notice) {
+    <generic-callout tone="warning" title="Exportación parcial">
+      <p>{{ notice }}</p>
+    </generic-callout>
+  }
+  @if (exportFailure(); as error) {
+    <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+      <p>{{ error.message }}</p>
+      @if (error.detail) {
+        <p class="detail">{{ error.detail }}</p>
+      }
+    </generic-callout>
+  }
+
   @if (auditResource.isLoading()) {
     <generic-spinner label="Cargando auditoría..." />
   } @else {
     @if (failure(); as error) {
-      <generic-callout tone="red" title="No se pudo cargar la auditoría">
+      <generic-callout tone="danger" title="No se pudo cargar la auditoría">
         <p>{{ error.message }}</p>
         @if (error.detail) {
           <p class="detail">{{ error.detail }}</p>
@@ -23,6 +42,7 @@
         }
       </generic-callout>
     } @else {
+      <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
       <app-admin-audit-table [entries]="entries()" />
       <nav class="pagination" aria-label="Paginación de la auditoría">
         <span class="range">{{ rangeLabel() }}</span>

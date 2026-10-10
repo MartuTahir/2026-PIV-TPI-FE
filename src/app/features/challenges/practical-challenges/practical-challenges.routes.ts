@@ -2,20 +2,22 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
 
-import { AttemptWorkspacePageComponent } from './pages/attempt-workspace-page/attempt-workspace-page.component';
+import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-launch-page.component';
 
 /**
  * Routes for the practical challenges (G05) slice, mounted by the challenges
  * hub under `/challenges/practical`.
  *
- * The attempt workspace carries the opening notice identifiers: the attempt id
- * is a path parameter, while the challenge and student ids arrive as query
- * parameters. The professor authoring routes are lazy loaded, so the authoring
- * pages never add weight to opening an attempt.
+ * An attempt opens the launch page: coding happens in the desktop assessment
+ * app, and the page pairs it with the attempt (G05-HU-57). The attempt id is a
+ * path parameter; the challenge and student ids that the roadmap still sends
+ * as query parameters are not needed and are ignored. The Monaco web workspace
+ * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
+ * professor authoring routes are lazy loaded, so the authoring pages never add
+ * weight to opening an attempt.
  */
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
-  { path: '', component: AttemptWorkspacePageComponent },
-  { path: 'attempts/:intentoId', component: AttemptWorkspacePageComponent },
+  { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
   {
     path: 'attempts/:intentoId/evidence',
     canMatch: [permissionGuard('viewAttemptEvidence')],

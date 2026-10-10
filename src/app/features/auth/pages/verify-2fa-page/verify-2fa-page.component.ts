@@ -1,82 +1,61 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   OnDestroy,
   OnInit,
   signal,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import { GenericButton, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { LoginChallengeResponse } from '../../../../core/models/auth.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 
 const CHALLENGE_TTL_SECONDS = 5 * 60;
+/** How long the success step stays on screen before entering the app (matches the CSS). */
+const DONE_MS = 1200;
+/** How long the mascot looks startled after a wrong code. */
+const OOPS_MS = 700;
 
 /** Verification-code step of the login flow. */
 @Component({
   selector: 'app-verify-2fa-page',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericTitle],
+  imports: [GenericButton, GenericCallout, GenericInput, FormsModule, TPipe, AuthCardHead],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './verify-2fa-page.component.html',
-  styles: `
-    .auth-page {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 2rem 1rem;
-      background: var(--tpi-bg, #fafafa);
-    }
-    .auth-card {
-      width: min(100%, 28rem);
-      padding: 2rem;
-      text-align: center;
-      border: 1px solid var(--tpi-border, #ddd);
-      border-radius: 1rem;
-      background: var(--tpi-surface, #fff);
-      box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 10%);
-    }
-    .subtitle,
-    .countdown {
-      color: var(--tpi-text-secondary, #666);
-    }
-    .verification-code {
-      display: block;
-      margin: 1.5rem 0 1rem;
-    }
-    .alert {
-      margin: 1rem 0;
-      padding: 0.75rem 1rem;
-      color: var(--tpi-danger, #b42318);
-      background: color-mix(in srgb, currentColor 10%, transparent);
-      border-radius: 0.5rem;
-    }
-    .actions {
-      display: grid;
-      gap: 0.75rem;
-      margin-top: 1.5rem;
-    }
-    generic-button {
-      width: 100%;
-    }
-  `,
+  styleUrl: './verify-2fa-page.component.css',
 })
 export class Verify2faPageComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthService);
   private readonly loginFlowState = inject(LoginFlowState);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly stage = inject(AuthStageController, { optional: true });
+  private readonly toast = inject(ToastService);
 
-  protected readonly email = this.loginFlowState.pending()?.email ?? '';
+  protected readonly maskedEmail = signal(this.loginFlowState.pending()?.maskedEmail ?? '');
+  protected readonly alternateAvailable = signal(
+    this.loginFlowState.pending()?.alternateAvailable ?? false,
+  );
   protected readonly code = signal('');
   protected readonly loading = signal(false);
+  protected readonly done = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly secondsLeft = signal(CHALLENGE_TTL_SECONDS);
 
   private intervalId?: ReturnType<typeof setInterval>;
+  private doneTimer?: ReturnType<typeof setTimeout>;
 
   ngOnInit(): void {
     if (!this.loginFlowState.pending()) {
@@ -84,27 +63,80 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.startCountdown();
+  }
+
+  /** Asks the backend to send the live challenge to the chosen mailbox. */
+  sendTo(channel: LoginChallengeResponse['channel']): void {
+    const pending = this.loginFlowState.pending();
+    if (!pending || this.loading()) return;
+    const previousMask = this.maskedEmail();
+    const previousAlternate = this.alternateAvailable();
+    this.loading.set(true);
+    this.authService.sendAlternateCode({ challengeId: pending.challengeId, channel }).subscribe({
+      next: response => {
+        this.loading.set(false);
+        this.maskedEmail.set(response.maskedEmail);
+        this.alternateAvailable.set(response.alternateAvailable);
+        this.secondsLeft.set(CHALLENGE_TTL_SECONDS);
+        this.errorMessage.set(null);
+        this.startCountdown();
+        if (channel === 'SECONDARY') {
+          this.toast.success(this.i18n.t('auth.verify.sentToSecondary'));
+        }
+      },
+      error: (error: unknown) => {
+        this.loading.set(false);
+        this.maskedEmail.set(previousMask);
+        this.alternateAvailable.set(previousAlternate);
+        this.explainSendFailure(error);
+      },
+    });
+  }
+
+  private explainSendFailure(error: unknown): void {
+    if (!(error instanceof ApiError)) {
+      this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
+      return;
+    }
+    if (error.slug === 'secondary-not-verified') {
+      this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
+      return;
+    }
+    if (error.slug === 'too-many-attempts') {
+      this.errorMessage.set(
+        this.i18n.t('auth.verify.errors.tooManyAttempts', {
+          seconds: error.problem.retryAfterSeconds ?? 60,
+        }),
+      );
+      return;
+    }
+    this.errorMessage.set(error.message);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.intervalId);
+    clearTimeout(this.doneTimer);
+  }
+
+  private startCountdown(): void {
+    clearInterval(this.intervalId);
     this.intervalId = setInterval(() => {
       this.secondsLeft.update(seconds => Math.max(seconds - 1, 0));
       if (this.secondsLeft() === 0) {
         clearInterval(this.intervalId);
         this.intervalId = undefined;
-        this.errorMessage.set('El código venció. Volvé a iniciar sesión para pedir uno nuevo.');
+        this.errorMessage.set(this.i18n.t('auth.verify.errors.expired'));
       }
     }, 1000);
   }
 
-  ngOnDestroy(): void {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-    }
-  }
-
-  protected get formattedCountdown(): string {
-    const minutes = Math.floor(this.secondsLeft() / 60);
-    const seconds = this.secondsLeft() % 60;
+  protected readonly formattedCountdown = computed(() => {
+    const total = this.secondsLeft();
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }
+  });
 
   updateCode(value: string): void {
     const sanitizedCode = value.replace(/\D/g, '').slice(0, 6);
@@ -122,34 +154,45 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
     this.errorMessage.set(null);
     this.loading.set(true);
+
     this.authService.verify2fa({ challengeId: pending.challengeId, code: this.code() }).subscribe({
       next: () => {
         this.loading.set(false);
         const target = pending.returnUrl ?? '/dashboard';
         this.loginFlowState.clear();
-        void this.router.navigateByUrl(target);
+        clearInterval(this.intervalId);
+        this.done.set(true);
+        this.stage?.react('happy');
+        this.doneTimer = setTimeout(() => void this.router.navigateByUrl(target), DONE_MS);
       },
       error: (error: unknown) => {
         this.loading.set(false);
+        this.stage?.react('oops', OOPS_MS);
         if (error instanceof ApiError) {
           if (error.slug === 'invalid-code') {
-            this.errorMessage.set('Código incorrecto o vencido.');
+            this.errorMessage.set(this.i18n.t('auth.verify.errors.invalid'));
           } else if (error.slug === 'too-many-attempts') {
             this.errorMessage.set(
-              `Demasiados intentos. Esperá ${error.problem.retryAfterSeconds ?? 60} segundos y volvé a iniciar sesión.`,
+              this.i18n.t('auth.verify.errors.tooManyAttempts', {
+                seconds: error.problem.retryAfterSeconds ?? 60,
+              }),
             );
           } else {
             this.errorMessage.set(error.message);
           }
         } else {
-          this.errorMessage.set('No pudimos verificar el código. Probá de nuevo.');
+          this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
         }
       },
     });
   }
 
   backToLogin(): void {
-    this.loginFlowState.clear();
-    void this.router.navigateByUrl('/login');
+    const goBack = (): void => {
+      this.loginFlowState.clear();
+      void this.router.navigateByUrl('/login');
+    };
+    if (this.stage) this.stage.turn(goBack);
+    else goBack();
   }
 }

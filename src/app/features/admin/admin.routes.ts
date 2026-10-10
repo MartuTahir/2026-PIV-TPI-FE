@@ -77,7 +77,7 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AdminDashboardHomeComponent,
           ),
       },
-      // 04-parameter-history (reading the audit history is ADMIN-only)
+      // 04-parameter-history (ADMIN-only, as GET /parameters/{key}/history)
       {
         path: 'parameters/:key/history',
         canMatch: [permissionGuard('editGlobalConfig')],
@@ -95,17 +95,19 @@ export const ADMIN_ROUTES: Routes = [
             m => m.ParameterCatalogPageComponent,
           ),
       },
-      // 03-admin-accounts (/admin/users belongs to the user management screens above)
+      // 03-admin-accounts, ADMIN-only (/admin/users belongs to the user management screens above)
       {
         path: 'admins',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
             m => m.AdminAccountsPageComponent,
           ),
       },
-      // 11-admin-audit
+      // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
       {
         path: 'audit',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
             m => m.AdminAuditPageComponent,
@@ -120,41 +122,98 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmProvidersPageComponent,
           ),
       },
-      // 10-llm-models
+      // 10-llm-models (ADMIN-only, as /backoffice/llm/models)
       {
         path: 'llm/models',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/10-llm-models/pages/llm-models-page/llm-models-page.component').then(
             m => m.LlmModelsPageComponent,
           ),
       },
-      // Placeholder; golden set test cases will live in 12-golden-set-cases
+      // Placeholder, ADMIN-only; golden set test cases will live in 12-golden-set-cases
       {
         path: 'llm/golden-set/cases',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Casos del golden set' },
       },
-      // Placeholder; golden set evaluation runs will live in 13-golden-set-runs
+      // 12-golden-set-profile (ADMIN-only, read only; T07 owns the institutional profile)
+      {
+        path: 'llm/golden-set/profile',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
+            m => m.GoldenSetProfilePageComponent,
+          ),
+        data: { sectionTitle: 'Perfil de calibración' },
+      },
+      // 13-golden-set-runs (ADMIN-only)
       {
         path: 'llm/golden-set/runs',
-        loadComponent: loadPlaceholder,
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
+            m => m.GoldenSetRunsPageComponent,
+          ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
-      // 06-ingestion-monitor
+      // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
       {
         path: 'ingestion',
+        canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/06-ingestion-monitor/pages/ingestion-monitor-page/ingestion-monitor-page.component').then(
             m => m.IngestionMonitorPageComponent,
           ),
       },
-      // 14-read-contracts
+      // 16-teacher-panel (HU12). Its own capability, `viewTeacherPanel`: the backend serves ADMIN and
+      // PROFESSOR (own course), but /admin only lets ADMIN and GESTOR in, so for now it is ADMIN only.
+      // `reports/teacher` has no course yet: the page asks for it, then goes to the next path.
       {
-        path: 'contracts',
+        path: 'reports/teacher',
+        canMatch: [permissionGuard('viewTeacherPanel')],
         loadComponent: () =>
-          import('./slices/14-read-contracts/pages/read-contracts-page/read-contracts-page.component').then(
-            m => m.ReadContractsPageComponent,
+          import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
+            m => m.TeacherPanelPageComponent,
           ),
+      },
+      {
+        path: 'reports/teacher/:courseId',
+        canMatch: [permissionGuard('viewTeacherPanel')],
+        loadComponent: () =>
+          import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
+            m => m.TeacherPanelPageComponent,
+          ),
+      },
+      // 15-kpi-dashboard (HU13, ADMIN-only platform view)
+      {
+        path: 'reports/kpis',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component').then(
+            m => m.KpiDashboardPageComponent,
+          ),
+      },
+      // 15-report-builder (US-15 phase 2). The backend serves ADMIN and PROFESSOR, but /admin only
+      // lets ADMIN and GESTOR in, so until reports get their own module this keeps the GESTOR out.
+      {
+        path: 'reports/builder',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/15-report-builder/pages/report-builder-page/report-builder-page.component').then(
+            m => m.ReportBuilderPageComponent,
+          ),
+      },
+      // 14-alerts (HU14 / 14-T3): alert thresholds and active alerts monitoring (ADMIN-only)
+      {
+        path: 'alerts',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/14-alerts/pages/alerts-page/alerts-page.component').then(
+            m => m.AlertsPageComponent,
+          ),
+        data: { sectionTitle: 'Alertas' },
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },

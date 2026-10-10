@@ -6,17 +6,23 @@ import {
   Activity,
   Student,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeMaterial,
+  UnlockedNodeDetail,
   NodeRules,
   PrerequisiteMode,
   Progress,
   Roadmap,
   Section,
+  SectionMaterials,
   SectionReadingProgress,
+  StudentLevel,
 } from './roadmap.models';
+import { levelFromCurve } from '../mocks/level-curve';
 import {
   COURSE_SEED_ID,
   DEMO_STUDENT_ID,
@@ -100,6 +106,11 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       this.save(this.create(courseCohortId));
     }
     return of(void 0);
+  }
+
+  syncSections(courseCohortId: string): Observable<Roadmap> {
+    // The mock has no Courses to reconcile with: the units are left as they are.
+    return this.getRoadmap(courseCohortId);
   }
 
   listCourses(): Observable<CourseSummary[]> {
@@ -271,6 +282,27 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(activity));
   }
 
+  /**
+   * Mock of the Courses material (HU-04, T-04.3): every unit offers two sample files, with ids
+   * derived from the unit so a linked node keeps pointing at the same one after a refresh.
+   */
+  override listSectionMaterials(
+    _courseCohortId: string,
+    sections: Pick<Section, 'id' | 'name'>[],
+  ): Observable<Record<string, SectionMaterials>> {
+    const bySection: Record<string, SectionMaterials> = {};
+    for (const section of sections) {
+      bySection[section.id] = {
+        matched: true,
+        materials: [
+          { contentId: `mat-${section.id}-1`, title: `Guía de lectura — ${section.name}` },
+          { contentId: `mat-${section.id}-2`, title: `Apunte teórico — ${section.name}` },
+        ],
+      };
+    }
+    return of(bySection);
+  }
+
   moveNode(
     courseCohortId: string,
     sectionId: string,
@@ -402,6 +434,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(this.withBlockReasons(courseCohortId, structuredClone(this.loadProgress(studentId))));
   }
 
+  // 'stu-01' is the logged-in student in this adapter (the one whose progress is live).
+  getMyLevel(courseCohortId: string): Observable<StudentLevel> {
+    return this.getProgress('stu-01', courseCohortId).pipe(
+      map(progress => levelFromCurve(progress.xpTotal)),
+    );
+  }
+
   /**
    * Adds the HU-14 `blockReason` to every locked node, like the backend does on the fly. It is not
    * persisted: it depends on the roadmap's current rules, so it is derived on each read.
@@ -475,14 +514,88 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     if (activity.available === false || status === 'locked') {
       return of({ id: nodeId, status: 'locked' });
     }
-    return of({
+    const detail: UnlockedNodeDetail = {
       id: nodeId,
       status: 'unlocked',
       title: activity.name,
       type: activity.type,
       isMandatory: activity.isMandatory,
       readByMe: (p.readingsContent ?? []).some(reading => reading.nodeId === nodeId),
-    });
+    };
+    // Like the backend, the material is optional: only a node with an example link has one.
+    const material = this.exampleMaterialOf(activity);
+    if (material) detail.material = material;
+    return of(detail);
+  }
+
+  /**
+   * Mock of the `material` block (T-42.3): the example link of the seed, served as a published
+   * material that never expires. A video link reads as `LINK`; any other as `FILE`.
+   */
+  private exampleMaterialOf(activity: Activity): NodeMaterial | undefined {
+    if (!activity.resourceUrl) return undefined;
+    return {
+      contentId: `mock-content-${activity.id}`,
+      status: 'published',
+      title: activity.name,
+      type: activity.resourceType === 'video' ? 'LINK' : 'FILE',
+      accessUrl: activity.resourceUrl,
+      accessUrlExpiresAt: '2099-12-31T23:59:59Z',
+    };
+  }
+
+  getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
+    if (!this.roadmapOf(courseCohortId)) {
+      return throwError(
+        () => new RoadmapApiError(`No hay roadmap mock para ${courseCohortId}`, 404),
+      );
+    }
+    // Fixed example that covers the four statuses, so any view of the unit material can be developed without a backend.
+    const expires = '2099-12-31T23:59:59Z';
+    return of({
+      courseCohortId,
+      units: [
+        {
+          sectionId: 'mock-unit-1',
+          name: 'Unidad 1',
+          materials: [
+            {
+              nodeId: 'mock-node-1',
+              contentId: 'mock-content-1',
+              status: 'published',
+              title: 'Guía de la unidad',
+              type: 'FILE',
+              accessUrl: '/mock/materials/mock-content-1',
+              accessUrlExpiresAt: expires,
+            },
+            {
+              nodeId: 'mock-node-2',
+              contentId: 'mock-content-2',
+              status: 'published',
+              title: 'Repositorio de práctica',
+              type: 'GITHUB_REPO',
+              accessUrl: '/mock/materials/mock-content-2',
+              accessUrlExpiresAt: expires,
+            },
+            {
+              nodeId: 'mock-node-3',
+              contentId: 'mock-content-3',
+              status: 'draft',
+              title: 'Apunte de repaso',
+              type: 'LINK',
+            },
+          ],
+        },
+        {
+          sectionId: 'mock-unit-2',
+          name: 'Unidad 2',
+          materials: [
+            { nodeId: 'mock-node-4', contentId: 'mock-content-4', status: 'not-available' },
+            { nodeId: 'mock-node-5', contentId: 'mock-content-5', status: 'locked' },
+          ],
+        },
+      ],
+    } satisfies CourseMaterials);
   }
 
   markContentRead(studentId: string, courseCohortId: string, nodeId: string): Observable<Progress> {
@@ -597,7 +710,14 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,
       available: dto.available ?? previous?.available ?? true,
       iconKey: dto.iconKey ?? previous?.iconKey,
+      contentId: isTheory ? this.contentIdOf(dto, previous) : undefined,
     };
+  }
+
+  /** Linked material after an edit (HU-04): null unlinks, absent keeps the previous one. */
+  private contentIdOf(dto: NewActivity, previous?: Activity): string | undefined {
+    if (dto.contentId === undefined) return previous?.contentId;
+    return dto.contentId ?? undefined;
   }
 
   private node(roadmap: Roadmap, activityId: string): Activity | undefined {

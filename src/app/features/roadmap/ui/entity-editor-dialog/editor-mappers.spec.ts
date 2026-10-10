@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { editedNodeFromEditor, newNodeFromEditor } from './editor-mappers';
+import {
+  editedNodeFromEditor,
+  newNodeFromEditor,
+  toEditorBiome,
+  toRoadmapBiome,
+} from './editor-mappers';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import type { EditorResult } from './entity-editor-dialog.component';
 
@@ -134,5 +139,42 @@ describe('editedNodeFromEditor', () => {
   it('drops the icon when the node stops being a challenge (HU-43)', () => {
     const current = activity({ type: 'practical-challenge', iconKey: 'generic_star' });
     expect(editedNodeFromEditor(result({ nodeType: 'theory' }), current).iconKey).toBeUndefined();
+  });
+});
+
+describe('material of a reading node (T-04.3)', () => {
+  it('carries the chosen material of a new reading node', () => {
+    const dto = newNodeFromEditor(result({ nodeType: 'theory', contentId: 'mat-1' }));
+    expect(dto.contentId).toBe('mat-1');
+  });
+
+  it('carries the change of an edited reading node: a material, unlink or keep', () => {
+    const current = activity({ contentId: 'mat-1' });
+    const edit = (contentId: string | null | undefined): string | null | undefined =>
+      editedNodeFromEditor(result({ nodeType: 'theory', contentId }), current).contentId;
+
+    expect(edit('mat-2')).toBe('mat-2');
+    expect(edit(null)).toBeNull();
+    expect(edit(undefined)).toBeUndefined();
+  });
+
+  it('never sends a material for a node that is not a reading', () => {
+    const chosen = result({ nodeType: 'practical-challenge', contentId: 'mat-1' });
+
+    expect(newNodeFromEditor(chosen).contentId).toBeUndefined();
+    expect(editedNodeFromEditor(chosen, activity()).contentId).toBeUndefined();
+  });
+});
+
+describe('biome round trip (editor <-> roadmap)', () => {
+  it('keeps every editor biome when it is saved and reopened', () => {
+    for (const biome of ['meadow', 'desert', 'snow', 'lava', 'space'] as const) {
+      expect(toEditorBiome(toRoadmapBiome(biome))).toBe(biome);
+    }
+  });
+
+  it('maps the space biome to the roadmap Space folder', () => {
+    expect(toRoadmapBiome('space')).toBe('Space');
+    expect(toEditorBiome('Space')).toBe('space');
   });
 });

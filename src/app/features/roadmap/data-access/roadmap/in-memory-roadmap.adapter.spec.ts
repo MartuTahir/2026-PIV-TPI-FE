@@ -133,6 +133,19 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('getMyLevel (HU-38, mirror of GET /courses/{id}/students/me/level)', () => {
+    it('derives the level of the logged-in student from their live XP', async () => {
+      const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));
+
+      const level = await firstValueFrom(adapter.getMyLevel(COURSE_SEED_ID));
+
+      expect(level.totalXp).toBe(progress.xpTotal);
+      expect(level.level).toBeGreaterThanOrEqual(1);
+      expect(level.maxLevel).toBe(false);
+      expect(level.xpToNextLevel).toBe((level.nextLevelXp ?? 0) - progress.xpTotal);
+    });
+  });
+
   describe('updateRules (HU-13, mirror of PATCH /nodes/{id}/rules)', () => {
     it('saves OR over two prerequisites and returns the effective rule', async () => {
       const [a, b, target] = nodeIds.slice(-3);
@@ -239,7 +252,38 @@ describe('InMemoryRoadmapAdapter', () => {
         type: 'theory',
         isMandatory: theory.isMandatory,
         readByMe: false,
+        material: detail.status === 'unlocked' ? detail.material : undefined,
       });
+      expect(detail.status === 'unlocked' && detail.material?.status).toBe('published');
+    });
+
+    it('serves the example link of the seed as a published material (T-42.3)', async () => {
+      const withLink = seed.sections[0].activities.find(a => a.type === 'theory' && a.resourceUrl);
+      if (!withLink) throw new Error('The seed has no unlocked theory node with a link');
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, withLink.id));
+
+      expect(detail.status === 'unlocked' && detail.material).toMatchObject({
+        status: 'published',
+        title: withLink.name,
+        accessUrl: withLink.resourceUrl,
+      });
+    });
+
+    it('has no material when the node has no link', async () => {
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, seed.sections[0].id, {
+          name: 'Sin enlace',
+          type: 'theory',
+          isMandatory: false,
+          allowedRetries: 0,
+        }),
+      );
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, created.id));
+
+      expect(detail.status).toBe('unlocked');
+      expect(detail.status === 'unlocked' && detail.material).toBeFalsy();
     });
 
     it('reports the node as read once the student marked it', async () => {
@@ -277,6 +321,37 @@ describe('InMemoryRoadmapAdapter', () => {
       );
 
       expect(err.status).toBe(409);
+    });
+  });
+
+  describe('getUnitMaterials (T-46.2, mirror of GET /courses/{id}/materials)', () => {
+    it('serves example materials grouped by unit that cover the four statuses', async () => {
+      const materials = await firstValueFrom(adapter.getUnitMaterials(COURSE_SEED_ID));
+
+      expect(materials.courseCohortId).toBe(COURSE_SEED_ID);
+      expect(materials.units.length).toBeGreaterThan(1);
+      const statuses = new Set(materials.units.flatMap(u => u.materials.map(m => m.status)));
+      expect(statuses).toEqual(new Set(['published', 'draft', 'not-available', 'locked']));
+    });
+
+    it('gives access data only to published materials and nothing to locked ones', async () => {
+      const { units } = await firstValueFrom(adapter.getUnitMaterials(COURSE_SEED_ID));
+      const all = units.flatMap(u => u.materials);
+
+      for (const material of all.filter(m => m.status === 'published')) {
+        expect(material.title).toBeTruthy();
+        expect(material.accessUrl).toBeTruthy();
+      }
+      for (const material of all.filter(
+        m => m.status === 'locked' || m.status === 'not-available',
+      )) {
+        expect(Object.keys(material).sort()).toEqual(['contentId', 'nodeId', 'status']);
+      }
+    });
+
+    it('fails with 404 for a course that has no roadmap', async () => {
+      const err = await failure(firstValueFrom(adapter.getUnitMaterials(OTHER_COURSE)));
+      expect(err.status).toBe(404);
     });
   });
 
@@ -385,5 +460,43 @@ describe('InMemoryRoadmapAdapter', () => {
         'node_unavailable',
       );
     });
+  });
+
+  it('offers sample materials for every unit (T-04.3)', async () => {
+    const section = seed.sections[0];
+
+    const materials = await firstValueFrom(
+      adapter.listSectionMaterials(COURSE_SEED_ID, [{ id: section.id, name: section.name }]),
+    );
+
+    expect(materials[section.id].matched).toBe(true);
+    expect(materials[section.id].materials.map(m => m.contentId)).toEqual([
+      `mat-${section.id}-1`,
+      `mat-${section.id}-2`,
+    ]);
+  });
+
+  it('links, keeps and unlinks the material of a theory node (T-04.3)', async () => {
+    const section = seed.sections[0];
+    const draft = {
+      name: 'Lectura',
+      type: 'theory',
+      isMandatory: true,
+      allowedRetries: 0,
+    } as const;
+
+    const created = await firstValueFrom(
+      adapter.addActivity(COURSE_SEED_ID, section.id, { ...draft, contentId: 'mat-1' }),
+    );
+    const kept = await firstValueFrom(
+      adapter.updateActivity(COURSE_SEED_ID, section.id, created.id, draft),
+    );
+    const unlinked = await firstValueFrom(
+      adapter.updateActivity(COURSE_SEED_ID, section.id, created.id, { ...draft, contentId: null }),
+    );
+
+    expect(created.contentId).toBe('mat-1');
+    expect(kept.contentId).toBe('mat-1');
+    expect(unlinked.contentId).toBeUndefined();
   });
 });

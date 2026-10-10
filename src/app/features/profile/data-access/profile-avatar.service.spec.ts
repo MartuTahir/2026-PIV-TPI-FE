@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
 
@@ -16,7 +17,10 @@ describe('ProfileService avatar upload', () => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(ProfileService);
     http = TestBed.inject(HttpTestingController);
@@ -32,8 +36,12 @@ describe('ProfileService avatar upload', () => {
 
     const req = http.expectOne(r => r.url.endsWith('/api/users/me/avatar/upload-url'));
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({ contentType: 'image/png', size: file.size });
-    req.flush({ url: 'http://garage/put', key: 'avatars/u/1.png', expiresAt: 'x' });
+    expect(req.request.body).toEqual({ content_type: 'image/png', size: file.size });
+    req.flush({
+      url: 'http://garage/put',
+      key: 'avatars/u/1.png',
+      expires_at: '2026-10-01T00:00:00Z',
+    });
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -48,7 +56,7 @@ describe('ProfileService avatar upload', () => {
     );
     expect(confirm.request.method).toBe('PUT');
     expect(confirm.request.body).toEqual({ key: 'avatars/u/1.png' });
-    confirm.flush({ id: 'u', avatarUrl: 'http://img' });
+    confirm.flush({ id: 'u', avatar_url: 'http://img' });
 
     expect((await result).avatarUrl).toBe('http://img');
   });
@@ -61,7 +69,7 @@ describe('ProfileService avatar upload', () => {
 
     http
       .expectOne(r => r.url.endsWith('/upload-url'))
-      .flush({ url: 'http://garage/put', key: 'k', expiresAt: 'x' });
+      .flush({ url: 'http://garage/put', key: 'k', expires_at: '2026-10-01T00:00:00Z' });
 
     expect(await failure).toBeInstanceOf(Error);
     http.expectNone(r => r.url.endsWith('/api/users/me/avatar'));

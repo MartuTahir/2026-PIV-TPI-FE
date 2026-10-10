@@ -9,14 +9,16 @@ import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 
 export type AttachmentType = 'document' | 'video' | 'link' | 'image' | 'exercise';
 
-export type Biome = 'meadow' | 'desert' | 'snow' | 'lava';
+export type Biome = 'meadow' | 'desert' | 'snow' | 'lava' | 'space';
+
+/** Kind of challenge a tower stands for (a boss counts as practical). */
+export type ChallengeKind = 'theoretical' | 'practical';
 
 export interface Attachment {
   id: string;
   title: string;
   type: AttachmentType;
   description?: string;
-  url?: string;
 }
 
 export interface Module {
@@ -29,6 +31,11 @@ export interface Module {
   objectives?: string[];
   /** Icon of the challenge node this tower represents (HU-43, T-43.4) — chosen or type default. */
   iconKey: IconKey;
+  /**
+   * Kind of challenge the tower is; absent for the synthetic "unit content" tower of a section
+   * without challenges. In the space biome a character guards every challenge.
+   */
+  challenge?: ChallengeKind;
 }
 
 export interface Section {

@@ -5,6 +5,7 @@ import { TimeoutError } from 'rxjs';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { parseEnrollmentError } from './enrollment-notice.models';
+import { COURSE_CLOSED_SLUG as COURSE_CLOSED } from './market-api-error';
 
 /**
  * Student-facing messages for a purchase request that tpi-market did not accept.
@@ -18,6 +19,9 @@ export const PURCHASE_ERROR_MESSAGES = {
   OFFER_GONE: 'Esta oferta ya no está disponible.',
   OFFER_INACTIVE: 'Esta oferta ya no está publicada.',
   OUT_OF_STOCK: 'Se agotó el stock de esta oferta.',
+  COURSE_CLOSED: 'La cursada terminó: ya no se pueden hacer compras en este curso.',
+  OFFER_EXPIRED: 'Esta oferta ya venció.',
+  IDEMPOTENCY_CONFLICT: 'Conflicto con la clave de compra. Podés reintentar ahora.',
 } as const;
 
 /**
@@ -30,6 +34,9 @@ const MARKET_SLUGS = {
   OFFER_NOT_FOUND: 'catalog-offer-not-found',
   OFFER_INACTIVE: 'catalog-offer-inactive',
   OFFER_OUT_OF_STOCK: 'catalog-offer-out-of-stock',
+  OFFER_EXPIRED: 'catalog-offer-expired',
+  IDEMPOTENCY_CONFLICT: 'idempotency-key-conflict',
+  COURSE_CLOSED,
 } as const;
 
 /**
@@ -66,6 +73,12 @@ function apiErrorMessage(error: ApiError): string {
       return PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE;
     case MARKET_SLUGS.OFFER_OUT_OF_STOCK:
       return PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK;
+    case MARKET_SLUGS.OFFER_EXPIRED:
+      return PURCHASE_ERROR_MESSAGES.OFFER_EXPIRED;
+    case MARKET_SLUGS.IDEMPOTENCY_CONFLICT:
+      return PURCHASE_ERROR_MESSAGES.IDEMPOTENCY_CONFLICT;
+    case MARKET_SLUGS.COURSE_CLOSED:
+      return PURCHASE_ERROR_MESSAGES.COURSE_CLOSED;
     default:
       return isTransientFailure(error)
         ? PURCHASE_ERROR_MESSAGES.CONNECTION
