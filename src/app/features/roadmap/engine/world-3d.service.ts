@@ -201,8 +201,13 @@ const PIRATE_SCALE: Record<string, number> = {
   [`${PIRATE}/rock.glb`]: 0.75,
   [`${PIRATE}/chest_closed.glb`]: 0.7,
   [`${PIRATE}/cannon.glb`]: 0.8,
+  [`${PIRATE}/small_ship.glb`]: 0.9,
 };
 const isPirateProp = (m: string): boolean => m.startsWith(`${PIRATE}/`);
+const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
+const PIRATE_WATER_Y = -0.1; // water tiles sit at y = -0.15
+const PIRATE_SHIP_SPEED = 1.1; // world units per second
+const PIRATE_SHIP_YAW = 0; // bow correction if the model does not face +Z (tune in the browser pass)
 /** Flickering lights at most (each one is a real point light: kept low for performance). */
 const CEMETERY_LIGHTS_MAX = 3;
 const CEMETERY_LIGHT_INTENSITY = 2.2;
@@ -423,6 +428,14 @@ export class World3dService {
   private rippleMat: THREE.Material | null = null;
   private nextFishJump = 0;
   private waterCoastData: WaterCoastSpot[] = [];
+  /** Pirate ship looping the open coastal water (single ambient prop, no lights). */
+  private pirateShip: {
+    mesh: THREE.Group;
+    route: [number, number][];
+    seg: number;
+    t: number;
+    speed: number;
+  } | null = null;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
   private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
@@ -915,6 +928,7 @@ export class World3dService {
       if (!on) r.mesh.visible = false;
       else if (r.active) r.mesh.visible = true;
     }
+    if (this.pirateShip) this.pirateShip.mesh.visible = on;
   }
 
   /**
@@ -1414,6 +1428,11 @@ export class World3dService {
     // Meadow fauna: little fish jumping in the water and a flock of birds
     if (this.biome === 'meadow') {
       this.initMeadowWildlife(layout);
+    }
+
+    // Pirate seas: a small ship looping the open coastal water
+    if (this.biome === 'pirate') {
+      await this.initPirateSeas(layout);
     }
 
     // Fluffy, volumetric and organic war fog (strictly confined to the playable road)
@@ -2016,6 +2035,9 @@ export class World3dService {
         }
         if (this.meadowFish.length || this.meadowBirds.length) {
           this.updateMeadowWildlife(t, dt);
+        }
+        if (this.biome === 'pirate') {
+          this.updatePirateSeas(t, dt);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
         // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
@@ -3284,6 +3306,156 @@ export class World3dService {
     return new THREE.CanvasTexture(c);
   }
 
+  /**
+   * Open-water spots with room around them, from the layout's own water tiles
+   * (no generator change): shared by the meadow fish and the pirate seas.
+   */
+  private computeWaterCoast(layout: WorldLayout): WaterCoastSpot[] {
+    const landKeys = new Set<string>();
+    const landPts: [number, number][] = [];
+
+    for (const t of layout.tiles) {
+      landKeys.add(`${t.q},${t.r}`);
+      landPts.push(this.ax(t.q, t.r));
+    }
+    for (const r of layout.roads) {
+      landKeys.add(`${r.q},${r.r}`);
+      landPts.push(this.ax(r.q, r.r));
+    }
+    for (const i of layout.islets) {
+      landKeys.add(`${i.q},${i.r}`);
+      landPts.push(this.ax(i.q, i.r));
+    }
+    if (layout.castle) {
+      landKeys.add(`${layout.castle.q},${layout.castle.r}`);
+      landPts.push(this.ax(layout.castle.q, layout.castle.r));
+    }
+    for (const m of layout.modules) {
+      landKeys.add(`${m.q},${m.r}`);
+      landPts.push(this.ax(m.q, m.r));
+    }
+    for (const a of layout.attachments) {
+      landKeys.add(`${a.q},${a.r}`);
+      landPts.push(this.ax(a.q, a.r));
+    }
+    for (const h of layout.hqs) {
+      landKeys.add(`${h.q},${h.r}`);
+      landPts.push(this.ax(h.q, h.r));
+    }
+
+    const roadPts: [number, number][] = [];
+    for (const r of layout.roads) {
+      roadPts.push(this.ax(r.q, r.r));
+    }
+
+    const NB_DIRS: readonly (readonly [number, number])[] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    const coast: WaterCoastSpot[] = [];
+    for (const w of layout.waters) {
+      // 1. Exclude if the coordinate coincides with any land, road or building tile
+      if (landKeys.has(`${w.q},${w.r}`)) continue;
+
+      const [wx, wz] = this.ax(w.q, w.r);
+
+      // 2. Distance to the nearest road: must be more than 3.2u away (far from the playable road)
+      let minDistToRoadSq = Infinity;
+      for (const [rx, rz] of roadPts) {
+        const dSq = (wx - rx) * (wx - rx) + (wz - rz) * (wz - rz);
+        if (dSq < minDistToRoadSq) minDistToRoadSq = dSq;
+      }
+      if (minDistToRoadSq < 3.2 * 3.2) continue;
+
+      // 3. Open coastal water only: discard interior gaps with more than 2 land neighbors
+      let landNeighbors = 0;
+      for (const [dq, dr] of NB_DIRS) {
+        if (landKeys.has(`${w.q + dq},${w.r + dr}`)) landNeighbors++;
+      }
+      if (landNeighbors > 2) continue;
+
+      let minDistSq = Infinity;
+      let closestLx = wx;
+      let closestLz = wz;
+      for (const [lx, lz] of landPts) {
+        const dSq = (wx - lx) * (wx - lx) + (wz - lz) * (wz - lz);
+        if (dSq < minDistSq) {
+          minDistSq = dSq;
+          closestLx = lx;
+          closestLz = lz;
+        }
+      }
+      const distToLand = Math.sqrt(minDistSq);
+      // Must be separated from the center of the adjacent land (minimum 1.7u)
+      if (distToLand < 1.7) continue;
+
+      const dx = wx - closestLx;
+      const dz = wz - closestLz;
+      const len = Math.hypot(dx, dz);
+      const nx = len > 0.001 ? dx / len : 1;
+      const nz = len > 0.001 ? dz / len : 0;
+      const tx = -nz;
+      const tz = nx;
+      coast.push({ wx, wz, nx, nz, tx, tz });
+    }
+    return coast;
+  }
+
+  /**
+   * Pirate seas: one small ship looping the open coastal water (the route visits
+   * the coast in angular order, so it never crosses land and the generator is untouched).
+   */
+  private async initPirateSeas(layout: WorldLayout): Promise<void> {
+    this.stopPirateSeas();
+    const coast = this.computeWaterCoast(layout);
+    if (coast.length < 3) return; // landlocked sections sail nothing
+    // Closed loop visiting the coast in angular order around its centroid.
+    const cx = coast.reduce((n, s) => n + s.wx, 0) / coast.length;
+    const cz = coast.reduce((n, s) => n + s.wz, 0) / coast.length;
+    const route = [...coast]
+      .sort((a, b) => Math.atan2(a.wz - cz, a.wx - cx) - Math.atan2(b.wz - cz, b.wx - cx))
+      .map((s): [number, number] => [s.wx, s.wz]);
+    const mesh = await this.assets.load(PIRATE_SHIP);
+    mesh.scale.multiplyScalar(PIRATE_SCALE[PIRATE_SHIP] ?? PIRATE_DEFAULT_SCALE);
+    mesh.visible = this.effectsOn;
+    this.scene.add(mesh);
+    mesh.position.set(route[0][0], PIRATE_WATER_Y, route[0][1]);
+    this.pirateShip = { mesh, route, seg: 0, t: 0, speed: PIRATE_SHIP_SPEED };
+  }
+
+  /** Advances the pirate ship along its coastal loop (frozen under reduced motion). */
+  private updatePirateSeas(t: number, dt: number): void {
+    const ship = this.pirateShip;
+    if (!ship || this.reducedMotion) return;
+    const from = ship.route[ship.seg];
+    const to = ship.route[(ship.seg + 1) % ship.route.length];
+    const segLen = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    ship.t += (ship.speed * dt) / segLen;
+    if (ship.t >= 1) {
+      ship.seg = (ship.seg + 1) % ship.route.length;
+      ship.t = 0;
+    }
+    const p = Math.min(1, ship.t);
+    const x = from[0] + (to[0] - from[0]) * p;
+    const z = from[1] + (to[1] - from[1]) * p;
+    ship.mesh.position.set(x, PIRATE_WATER_Y + Math.sin(t * 1.1) * 0.12, z);
+    ship.mesh.lookAt(to[0], ship.mesh.position.y, to[1]);
+    ship.mesh.rotateY(PIRATE_SHIP_YAW);
+    ship.mesh.rotateZ(Math.sin(t * 0.9) * 0.04);
+  }
+
+  /** Removes the pirate ship; the cached model stays owned by the asset cache. */
+  private stopPirateSeas(): void {
+    if (!this.pirateShip) return;
+    this.scene.remove(this.pirateShip.mesh);
+    this.pirateShip = null;
+  }
+
   /** Initializes the fauna of the Meadow biome: coastal little fish in blue water and a V-formation flock. */
   private initMeadowWildlife(layout: WorldLayout): void {
     // 1. Multicolor variety of little fish (pool of 10 fish)
@@ -3342,101 +3514,7 @@ export class World3dService {
       });
     }
 
-    // 3. Precompute the coast coordinates with normal vectors toward the open sea
-    // Strict filter: discards cells that coincide with land/roads/buildings,
-    // cells close to the road layout (< 3.2u) and closed pockets of land.
-    const landKeys = new Set<string>();
-    const landPts: [number, number][] = [];
-
-    for (const t of layout.tiles) {
-      landKeys.add(`${t.q},${t.r}`);
-      landPts.push(this.ax(t.q, t.r));
-    }
-    for (const r of layout.roads) {
-      landKeys.add(`${r.q},${r.r}`);
-      landPts.push(this.ax(r.q, r.r));
-    }
-    for (const i of layout.islets) {
-      landKeys.add(`${i.q},${i.r}`);
-      landPts.push(this.ax(i.q, i.r));
-    }
-    if (layout.castle) {
-      landKeys.add(`${layout.castle.q},${layout.castle.r}`);
-      landPts.push(this.ax(layout.castle.q, layout.castle.r));
-    }
-    for (const m of layout.modules) {
-      landKeys.add(`${m.q},${m.r}`);
-      landPts.push(this.ax(m.q, m.r));
-    }
-    for (const a of layout.attachments) {
-      landKeys.add(`${a.q},${a.r}`);
-      landPts.push(this.ax(a.q, a.r));
-    }
-    for (const h of layout.hqs) {
-      landKeys.add(`${h.q},${h.r}`);
-      landPts.push(this.ax(h.q, h.r));
-    }
-
-    const roadPts: [number, number][] = [];
-    for (const r of layout.roads) {
-      roadPts.push(this.ax(r.q, r.r));
-    }
-
-    const NB_DIRS: readonly (readonly [number, number])[] = [
-      [1, 0],
-      [1, -1],
-      [0, -1],
-      [-1, 0],
-      [-1, 1],
-      [0, 1],
-    ];
-
-    this.waterCoastData = [];
-    for (const w of layout.waters) {
-      // 1. Exclude if the coordinate coincides with any land, road or building tile
-      if (landKeys.has(`${w.q},${w.r}`)) continue;
-
-      const [wx, wz] = this.ax(w.q, w.r);
-
-      // 2. Distance to the nearest road: must be more than 3.2u away (far from the playable road)
-      let minDistToRoadSq = Infinity;
-      for (const [rx, rz] of roadPts) {
-        const dSq = (wx - rx) * (wx - rx) + (wz - rz) * (wz - rz);
-        if (dSq < minDistToRoadSq) minDistToRoadSq = dSq;
-      }
-      if (minDistToRoadSq < 3.2 * 3.2) continue;
-
-      // 3. Open coastal water only: discard interior gaps with more than 2 land neighbors
-      let landNeighbors = 0;
-      for (const [dq, dr] of NB_DIRS) {
-        if (landKeys.has(`${w.q + dq},${w.r + dr}`)) landNeighbors++;
-      }
-      if (landNeighbors > 2) continue;
-
-      let minDistSq = Infinity;
-      let closestLx = wx;
-      let closestLz = wz;
-      for (const [lx, lz] of landPts) {
-        const dSq = (wx - lx) * (wx - lx) + (wz - lz) * (wz - lz);
-        if (dSq < minDistSq) {
-          minDistSq = dSq;
-          closestLx = lx;
-          closestLz = lz;
-        }
-      }
-      const distToLand = Math.sqrt(minDistSq);
-      // Must be separated from the center of the adjacent land (minimum 1.7u)
-      if (distToLand < 1.7) continue;
-
-      const dx = wx - closestLx;
-      const dz = wz - closestLz;
-      const len = Math.hypot(dx, dz);
-      const nx = len > 0.001 ? dx / len : 1;
-      const nz = len > 0.001 ? dz / len : 0;
-      const tx = -nz;
-      const tz = nx;
-      this.waterCoastData.push({ wx, wz, nx, nz, tx, tz });
-    }
+    this.waterCoastData = this.computeWaterCoast(layout);
 
     // 4. Flock of birds in V formation ("the typical V formation")
     const BIRD_PALETTES = [
@@ -3701,6 +3779,7 @@ export class World3dService {
       this.scene.remove(this.birdFlockRoot);
       this.birdFlockRoot = null;
     }
+    this.stopPirateSeas();
     this.meadowBirds = [];
     for (const r of this.meadowRipples) {
       this.scene.remove(r.mesh);
@@ -3743,6 +3822,7 @@ export class World3dService {
     this.stopMist();
     this.stopWisps();
     this.stopGraveLights();
+    this.stopPirateSeas();
     this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];
