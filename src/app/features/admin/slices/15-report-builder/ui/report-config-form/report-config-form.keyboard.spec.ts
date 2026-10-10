@@ -118,12 +118,15 @@ describe('ReportConfigFormComponent keyboard', () => {
     return ((label?.firstElementChild ?? label)?.textContent ?? '').trim();
   }
 
-  /** The text, date or select control a label names. The kit generates the ids, so none is stable. */
+  /**
+   * The text, date or select control a label names, a kit field or a native one. The kit generates
+   * its ids, so none is stable.
+   */
   function field<T extends HTMLInputElement | HTMLSelectElement = HTMLInputElement>(
     name: string,
   ): T {
     const found = Array.from(
-      element.querySelectorAll<T>('generic-input input, generic-select select'),
+      element.querySelectorAll<T>('input:not([type="checkbox"]), select'),
     ).find(control => fieldName(control) === name);
     if (!found) {
       throw new Error(`No field "${name}"`);
