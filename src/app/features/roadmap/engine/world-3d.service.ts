@@ -940,10 +940,13 @@ export class World3dService {
     idle.play();
     // Desynchronize the idle loops so the pack does not sway in unison.
     idle.time = Math.random() * idleClip.duration;
-    this.zombieActors.push({ root, mixer, idle, reach, baseYaw: yaw, near: false });
+    const actor: ZombieActor = { root, mixer, idle, reach, baseYaw: yaw, near: false };
+    this.zombieActors.push(actor);
+    this.applyZombieFx(actor);
   }
 
   private updateZombies(dt: number, px: number, pz: number): void {
+    if (!this.effectsOn) return;
     for (const z of this.zombieActors) {
       const dx = px - z.root.position.x;
       const dz = pz - z.root.position.z;
@@ -979,11 +982,14 @@ export class World3dService {
     // Flames and sparks are emissive: they must not cast or receive shadows.
     for (const f of flames) f.castShadow = false;
     if (sparks) {
-      this.campfires.push({ flames, light, sparks, smoke, phase: Math.random() * 10, owner });
+      const fire: Campfire = { flames, light, sparks, smoke, phase: Math.random() * 10, owner };
+      this.campfires.push(fire);
+      this.applyCampfireFx(fire);
     }
   }
 
   private updateCampfires(t: number, dt: number): void {
+    if (!this.effectsOn) return;
     for (const c of this.campfires) {
       const n = Math.sin(t * 13 + c.phase) * 0.5 + Math.sin(t * 7.3 + c.phase * 2) * 0.5;
       c.flames.forEach((f, i) => {
@@ -1112,6 +1118,27 @@ export class World3dService {
       if (!on) r.mesh.visible = false;
       else if (r.active) r.mesh.visible = true;
     }
+    for (const c of this.campfires) this.applyCampfireFx(c);
+    for (const z of this.zombieActors) this.applyZombieFx(z);
+  }
+
+  /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
+  private applyCampfireFx(c: Campfire): void {
+    const on = this.effectsOn;
+    for (const f of c.flames) f.visible = on;
+    c.sparks.visible = on;
+    if (c.smoke) c.smoke.visible = on;
+    if (c.light) c.light.visible = on;
+  }
+
+  /** With the effects off the zombies freeze in their rest pose, facing where they were placed. */
+  private applyZombieFx(z: ZombieActor): void {
+    if (this.effectsOn) return;
+    z.near = false;
+    z.reach.stop();
+    z.idle.reset().play();
+    z.mixer.update(0);
+    z.root.rotation.y = z.baseYaw;
   }
 
   /**
