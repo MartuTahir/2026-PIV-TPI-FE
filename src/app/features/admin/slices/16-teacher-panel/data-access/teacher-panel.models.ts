@@ -63,15 +63,15 @@ export const RISK_LEVELS_BY_SEVERITY: readonly RiskLevel[] = ['RED', 'YELLOW', '
 export const RISK_FACTOR_LABELS: Readonly<Record<string, string>> = {
   INACTIVITY_GT_10_DAYS: 'Más de 10 días sin actividad',
   INACTIVITY_5_TO_10_DAYS: 'Entre 5 y 10 días sin actividad',
-  FAILURE_RATE_GT_60: 'Más del 60 % de intentos fallidos',
-  FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de intentos fallidos',
+  FAILURE_RATE_GT_60: 'Más del 60 % de desafíos reprobados',
+  FAILURE_RATE_40_TO_60: 'Entre 40 % y 60 % de desafíos reprobados',
   APPROVAL_RATE_GE_70: 'Aprobación del 70 % o más',
-  INSUFFICIENT_SAMPLE: 'Pocos intentos para evaluar',
+  INSUFFICIENT_SAMPLE: 'Menos de 3 desafíos evaluados',
   LIVES_EXHAUSTED: 'Se quedó sin vidas',
   MODERATE_PERFORMANCE_GAP: 'Rendimiento algo por debajo del esperado',
 };
 
-/** Shown in place of a rate the backend could not compute (a course without attempts). */
+/** Shown in place of a rate the backend could not compute (a course without settled challenges). */
 export const NO_DATA_LABEL = 'Sin datos';
 
 /**
