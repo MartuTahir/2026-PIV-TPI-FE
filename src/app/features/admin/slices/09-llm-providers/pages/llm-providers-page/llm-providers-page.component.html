@@ -28,37 +28,31 @@
 
   <!-- Section 1: new credential -->
   <generic-card padding="md">
-    <form [formGroup]="form" class="credential-form" (ngSubmit)="submit()">
+    <form [formRoot]="form" class="credential-form" (submit)="submit()">
       <h3 class="section-title">Nueva credencial</h3>
       <div class="form-grid">
         <generic-select
           label="Proveedor"
-          [required]="true"
           [options]="providerOptions()"
+          [formField]="form.providerKey"
           [error]="providerError()"
-          [value]="form.controls.providerKey.value"
-          (valueChange)="form.controls.providerKey.setValue($event)"
         />
         <generic-input
           label="Nombre"
-          [required]="true"
           placeholder="Por ejemplo: OpenAI Producción"
           hint="Para reconocerla en la lista."
+          [formField]="form.displayName"
           [error]="displayNameError()"
-          [value]="form.controls.displayName.value"
-          (valueChange)="form.controls.displayName.setValue($event)"
         />
         <generic-input
           class="full-width"
           label="Clave de API"
           type="password"
           autocomplete="new-password"
-          [required]="true"
           placeholder="sk-…"
           hint="Por seguridad, no se vuelve a mostrar completa."
+          [formField]="form.apiKey"
           [error]="apiKeyError()"
-          [value]="form.controls.apiKey.value"
-          (valueChange)="form.controls.apiKey.setValue($event)"
         />
       </div>
       <div class="form-actions">

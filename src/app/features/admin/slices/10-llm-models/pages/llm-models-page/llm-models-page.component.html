@@ -17,15 +17,15 @@
   }
 
   <generic-card padding="md">
-    <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
+    <form class="create-form" [formRoot]="form" (submit)="submit()">
       <generic-select
         label="Credencial"
         placeholder="Elegí una credencial"
         [required]="true"
         [options]="credentialOptions()"
         [hint]="credentialHint()"
-        [error]="fieldError('credentialId', 'Elegí una credencial.')"
-        [value]="form.controls.credentialId.value ?? ''"
+        [error]="fieldError(form.credentialId, 'Elegí una credencial.')"
+        [value]="form.credentialId().value()"
         (valueChange)="onCredentialChange($event)"
       />
       <generic-select
@@ -41,47 +41,39 @@
         label="Nombre del modelo"
         placeholder="Elegilo de la lista"
         hint="Se completa con el id del modelo elegido."
-        [required]="true"
-        [disabled]="modelNameLocked()"
-        [error]="fieldError('modelName', 'Ingresá el nombre del modelo.')"
-        [value]="form.controls.modelName.value ?? ''"
-        (valueChange)="form.controls.modelName.setValue($event)"
+        [formField]="form.modelName"
+        [error]="fieldError(form.modelName, 'Ingresá el nombre del modelo.')"
       />
       <generic-input
         label="Versión"
         placeholder="2026-06"
         hint="El descubrimiento no la trae: escribí la versión del proveedor."
-        [required]="true"
-        [error]="fieldError('modelVersion', 'Ingresá la versión del modelo.')"
-        [value]="form.controls.modelVersion.value ?? ''"
-        (valueChange)="form.controls.modelVersion.setValue($event)"
+        [formField]="form.modelVersion"
+        [error]="fieldError(form.modelVersion, 'Ingresá la versión del modelo.')"
       />
-      <generic-select
-        label="Función"
-        [options]="functionOptions"
-        [value]="form.controls.function.value ?? ''"
-        (valueChange)="onFunctionChange($event)"
-      />
+      <generic-select label="Función" [options]="functionOptions" [formField]="form.function" />
       <generic-input
         type="number"
         inputmode="decimal"
         label="Temperatura"
         hint="Entre 0 y 2."
-        [error]="fieldError('temperature', 'La temperatura va de 0 a 2.')"
-        [value]="numberText(form.controls.temperature.value)"
-        (valueChange)="onNumberChange('temperature', $event)"
+        [formField]="form.temperature"
+        [error]="fieldError(form.temperature, 'La temperatura va de 0 a 2.')"
       />
       <generic-input
         type="number"
         inputmode="numeric"
         label="Máximo de tokens"
         [hint]="'Entre 1 y ' + maxTokensLimit() + '.'"
+        [formField]="form.maxTokens"
         [error]="maxTokensError()"
-        [value]="numberText(form.controls.maxTokens.value)"
-        (valueChange)="onNumberChange('maxTokens', $event)"
       />
       <div class="form-actions">
-        <generic-button type="submit" variant="primary" [disabled]="form.invalid || isSubmitting()">
+        <generic-button
+          type="submit"
+          variant="primary"
+          [disabled]="form().invalid() || isSubmitting()"
+        >
           {{ isSubmitting() ? 'Registrando…' : 'Registrar modelo' }}
         </generic-button>
       </div>

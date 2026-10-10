@@ -87,7 +87,7 @@ describe('LlmProvidersPageComponent', () => {
     const options = element.querySelectorAll('select option');
     expect(options.length).toBe(4);
     expect(element.textContent).toContain('OpenAI');
-    expect(component.form.value.providerKey).toBe('openai');
+    expect(component.form.providerKey().value()).toBe('openai');
   });
 
   it('renders existing credentials table', () => {
@@ -102,7 +102,7 @@ describe('LlmProvidersPageComponent', () => {
   it('shows error callout when submitting invalid form', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: '',
       displayName: '',
       apiKey: '',
@@ -121,7 +121,7 @@ describe('LlmProvidersPageComponent', () => {
 
     const rawSecret = 'sk-super-secret-key-12345678';
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Production API',
       apiKey: rawSecret,
@@ -151,7 +151,7 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.successMessage()).toContain('Google Production API');
 
     // Control apiKey must be cleared after creation
-    expect(component.form.value.apiKey).toBe('');
+    expect(component.form.apiKey().value()).toBe('');
 
     // STRICT CHECK: Raw secret key must NEVER appear in the rendered DOM text
     const element = fixture.nativeElement as HTMLElement;
@@ -168,7 +168,7 @@ describe('LlmProvidersPageComponent', () => {
   it('clears apiKey control when credential registration fails', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Production API',
       apiKey: 'sk-invalid-secret-key-1234',
@@ -182,7 +182,7 @@ describe('LlmProvidersPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.errorMessage()).toContain('Credencial inválida');
-    expect(component.form.value.apiKey).toBe('');
+    expect(component.form.apiKey().value()).toBe('');
   });
 
   it('discovers models and displays friendly credential name on badge', () => {
@@ -292,7 +292,7 @@ describe('LlmProvidersPageComponent', () => {
   it('prevents reentrant submit when isSubmitting is already true', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Test',
       apiKey: 'sk-abcdef123456',
@@ -486,7 +486,7 @@ describe('LlmProvidersPageComponent', () => {
       flushInitialRequests([], []);
 
       expect(element().querySelectorAll('select option').length).toBe(0);
-      expect(component.form.value.providerKey).toBe('');
+      expect(component.form.providerKey().value()).toBe('');
       expect(element().querySelector('app-llm-provider-credentials-table')).toBeNull();
       expect(element().textContent).toContain('No hay credenciales configuradas');
       expect(element().textContent).not.toContain('OpenAI');
@@ -529,20 +529,20 @@ describe('LlmProvidersPageComponent', () => {
 
       expect(findButton('Reintentar')).toBeUndefined();
       expect(element().textContent).toContain('OpenAI Production');
-      expect(component.form.value.providerKey).toBe('openai');
+      expect(component.form.providerKey().value()).toBe('openai');
     });
 
     it('does not overwrite a provider the user already picked when providers reload', () => {
-      component.form.patchValue({ providerKey: 'mistral' });
+      component.form.providerKey().value.set('mistral');
 
       flushInitialRequests();
 
-      expect(component.form.value.providerKey).toBe('mistral');
+      expect(component.form.providerKey().value()).toBe('mistral');
     });
 
     it('resets the form to the first provider after a successful registration', () => {
       flushInitialRequests();
-      component.form.setValue({
+      component.form().value.set({
         providerKey: 'anthropic',
         displayName: 'Anthropic Prod',
         apiKey: 'sk-ant-12345678',
@@ -559,7 +559,11 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.isSubmitting()).toBe(false);
-      expect(component.form.value).toEqual({ providerKey: 'openai', displayName: '', apiKey: '' });
+      expect(component.credential()).toEqual({
+        providerKey: 'openai',
+        displayName: '',
+        apiKey: '',
+      });
       expect(component.successMessage()).toBe(
         'Credencial "Anthropic Prod" registrada exitosamente con clave enmascarada.',
       );
@@ -567,7 +571,7 @@ describe('LlmProvidersPageComponent', () => {
 
     it('rejects an API key shorter than 8 characters without calling the backend', () => {
       flushInitialRequests();
-      component.form.setValue({ providerKey: 'openai', displayName: 'OpenAI', apiKey: 'sk-1' });
+      component.form().value.set({ providerKey: 'openai', displayName: 'OpenAI', apiKey: 'sk-1' });
 
       component.submit();
 
@@ -577,7 +581,9 @@ describe('LlmProvidersPageComponent', () => {
 
     it('rejects a display name shorter than 3 characters without calling the backend', () => {
       flushInitialRequests();
-      component.form.setValue({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-12345678' });
+      component
+        .form()
+        .value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-12345678' });
 
       component.submit();
 
@@ -585,9 +591,38 @@ describe('LlmProvidersPageComponent', () => {
       httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
     });
 
+    it('shows the field errors only after a failed submit and hides them after a registration', () => {
+      flushInitialRequests();
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+      fixture.detectChanges();
+
+      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
+
+      component.submit();
+      fixture.detectChanges();
+
+      expect(element().textContent).toContain('Ingresá un nombre de al menos 3 caracteres.');
+      expect(element().textContent).toContain('Ingresá la clave de API (mínimo 8 caracteres).');
+      expect(element().textContent).not.toContain('Elegí un proveedor.');
+
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        apiKey: 'sk-12345678',
+      });
+      component.submit();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ credentialId: 'cred-010', displayName: 'OpenAI Prod', status: 'ACTIVE' });
+      fixture.detectChanges();
+
+      expect(component.form().touched()).toBe(false);
+      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
+    });
+
     it('uses the message field of the error body when there is no detail', () => {
       flushInitialRequests();
-      component.form.setValue({
+      component.form().value.set({
         providerKey: 'openai',
         displayName: 'OpenAI Prod',
         apiKey: 'sk-12345678',
