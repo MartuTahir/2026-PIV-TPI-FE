@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatService } from '../../data-access/chat.service';
 import type { ChatRoom } from '../../data-access/chat.models';
 
@@ -14,10 +15,19 @@ import type { ChatRoom } from '../../data-access/chat.models';
   template: `
     <section class="rooms">
       <header class="rooms__header">
-        <h2 class="rooms__title">Chat</h2>
-        <p class="rooms__lead">
-          Salas disponibles. El historial de mensajes todavía no está en el backend.
-        </p>
+        <div class="rooms__header-main">
+          <div>
+            <h2 class="rooms__title">Chat</h2>
+            <p class="rooms__lead">
+              Salas disponibles. El historial de mensajes todavía no está en el backend.
+            </p>
+          </div>
+          @if (isProfessorOrAdmin()) {
+            <generic-button variant="secondary" size="sm" type="button" (click)="goToAppeals()">
+              Bandeja de Apelaciones
+            </generic-button>
+          }
+        </div>
       </header>
 
       @if (roomsResource.isLoading()) {
@@ -59,6 +69,13 @@ import type { ChatRoom } from '../../data-access/chat.models';
       max-width: 40rem;
     }
 
+    .rooms__header-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
     .rooms__title,
     .rooms__lead {
       margin: 0;
@@ -93,10 +110,20 @@ import type { ChatRoom } from '../../data-access/chat.models';
 export class ChannelListPageComponent {
   private readonly chat = inject(ChatService);
   private readonly router = inject(Router);
+  private readonly tokenStore = inject(TokenStoreService);
 
   readonly roomsResource = this.chat.rooms;
 
+  readonly isProfessorOrAdmin = computed(() => {
+    const roles = this.tokenStore.roles();
+    return roles.includes('PROFESSOR') || roles.includes('ADMIN');
+  });
+
   open(room: ChatRoom): void {
     void this.router.navigate(['/chat', room.id]);
+  }
+
+  goToAppeals(): void {
+    void this.router.navigate(['/chat', 'appeals']);
   }
 }

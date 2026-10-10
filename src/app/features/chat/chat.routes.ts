@@ -1,8 +1,26 @@
 import { Routes } from '@angular/router';
+
 import { ChannelListPageComponent } from './pages/channel-list-page/channel-list-page.component';
 import { ChannelPageComponent } from './pages/channel-page/channel-page.component';
+import { ProfessorAppealsInboxComponent } from './pages/professor-appeals-inbox/professor-appeals-inbox.component';
+import { professorAppealGuard } from './data-access/professor-appeal.guard';
 
+/**
+ * Routes for the Chat & Social feature (G11).
+ * Notice: Static routes like 'appeals' must be declared before ':channelId'
+ * to avoid parameter collision.
+ */
 export const CHAT_ROUTES: Routes = [
   { path: '', component: ChannelListPageComponent },
+  {
+    path: 'appeals',
+    component: ProfessorAppealsInboxComponent,
+    canActivate: [professorAppealGuard],
+  },
+  {
+    path: 'courses/:courseId/appeals',
+    component: ProfessorAppealsInboxComponent,
+    canActivate: [professorAppealGuard],
+  },
   { path: ':channelId', component: ChannelPageComponent },
 ];

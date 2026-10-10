@@ -2,19 +2,27 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import {
+  BackendCourseMaterials,
   BackendNodeDetail,
   BackendRoadmapResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
 import { CONTENT_LINK_FAILED } from '../roadmap/roadmap.models';
-import type { NodeDetail, Progress } from '../roadmap/roadmap.models';
+import type {
+  CourseMaterials,
+  NodeDetail,
+  Progress,
+  StudentLevel,
+} from '../roadmap/roadmap.models';
 
 const ROADMAP: BackendRoadmapResponse = {
   id: 'r-1',
@@ -72,7 +80,39 @@ const UNLOCKED_DETAIL: BackendNodeDetail = {
   readByMe: false,
 };
 
+const LEVEL: BackendStudentLevel = {
+  level: 1,
+  totalXp: 450,
+  currentLevelXp: 0,
+  nextLevelXp: 500,
+  xpToNextLevel: 50,
+  maxLevel: false,
+};
+
+const MATERIALS: BackendCourseMaterials = {
+  courseId: 'c-1',
+  units: [
+    {
+      sectionId: 's-1',
+      name: 'Unidad 1',
+      materials: [
+        {
+          nodeId: 'n-1',
+          contentId: 'c-1',
+          title: 'Guía',
+          type: 'FILE',
+          status: 'PUBLISHED',
+          accessUrl: 'https://files.example/guide',
+          accessUrlExpiresAt: '2026-12-31T23:59:59Z',
+        },
+        { nodeId: 'n-2', contentId: 'c-2', status: 'LOCKED' },
+      ],
+    },
+  ],
+};
+
 class HttpGenericServiceStub {
+  levelHandler: (() => Observable<unknown>) | undefined;
   lastEndpoint = '';
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
@@ -81,6 +121,7 @@ class HttpGenericServiceStub {
   /** Entity the next POST answers instead of the default created section. */
   postResult: unknown;
   nodeDetail: BackendNodeDetail = UNLOCKED_DETAIL;
+  materialsHandler: (endpoint: string) => Observable<unknown> = () => of(wrap(MATERIALS));
   getHandler: ((endpoint: string) => Observable<unknown>) | undefined;
   readonly getEndpoints: string[] = [];
 
@@ -90,8 +131,14 @@ class HttpGenericServiceStub {
     if (this.getHandler) {
       return this.getHandler(endpoint) as Observable<T>;
     }
+    if (endpoint.endsWith('/materials')) {
+      return this.materialsHandler(endpoint) as Observable<T>;
+    }
     if (endpoint.endsWith('/progress')) {
       return of(wrap(PROGRESS) as T);
+    }
+    if (endpoint.endsWith('/students/me/level')) {
+      return (this.levelHandler?.() ?? of(wrap(LEVEL))) as Observable<T>;
     }
     if (endpoint.includes('/nodes/')) {
       return of(wrap(this.nodeDetail) as T);
@@ -241,6 +288,26 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/init-mvp');
     expect(httpService.lastBody).toEqual({});
     expect(done).toBe(true);
+  });
+
+  it('syncs the units through POST /sections/sync and maps the roadmap it answers (T-37.2)', () => {
+    httpService.postResult = ROADMAP;
+    let names: string[] = [];
+    adapter.syncSections('c-1').subscribe(roadmap => (names = roadmap.sections.map(s => s.name)));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/sections/sync');
+    expect(httpService.lastBody).toEqual({});
+    expect(names).toEqual(['Unit']);
+  });
+
+  it('keeps the status of a failed sync, so the editor knows whether to offer a retry', () => {
+    httpService.post = <T>(): Observable<T> =>
+      throwError(() => new HttpErrorResponse({ status: 503 }));
+    let failure: unknown;
+    adapter.syncSections('c-1').subscribe({ error: (err: unknown) => (failure = err) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect((failure as RoadmapApiError).status).toBe(503);
   });
 
   it('saves rules through PATCH /rules with mode and ids', () => {
@@ -478,6 +545,61 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
   });
 
+  it('reads my level from the backend and maps it (HU-38)', () => {
+    let level: StudentLevel | undefined;
+    adapter.getMyLevel('c-1').subscribe(l => (level = l));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/me/level');
+    expect(level).toEqual({
+      level: 1,
+      totalXp: 450,
+      currentLevelXp: 0,
+      nextLevelXp: 500,
+      xpToNextLevel: 50,
+      maxLevel: false,
+    });
+  });
+
+  it('maps the omitted next-level fields of the max level to null (HU-38)', () => {
+    httpService.levelHandler = (): Observable<unknown> =>
+      of(wrap({ level: 10, totalXp: 12500, currentLevelXp: 12000, maxLevel: true }));
+
+    let level: StudentLevel | undefined;
+    adapter.getMyLevel('c-1').subscribe(l => (level = l));
+
+    expect(level).toEqual({
+      level: 10,
+      totalXp: 12500,
+      currentLevelXp: 12000,
+      nextLevelXp: null,
+      xpToNextLevel: null,
+      maxLevel: true,
+    });
+  });
+
+  it('maps the 403 of a not enrolled student to RoadmapApiError (HU-38)', () => {
+    httpService.levelHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              type: 'https://tpi.utn.frc/errors/student.not-enrolled',
+              title: 'Forbidden',
+              detail: 'Not enrolled',
+              status: 403,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.getMyLevel('c-1').subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('student.not-enrolled');
+  });
+
   it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {
     httpService.patchHandler = (): Observable<never> =>
       throwError(
@@ -605,6 +727,71 @@ describe('HttpRoadmapAdapter', () => {
       type: 'theory',
       isMandatory: true,
       readByMe: false,
+    });
+  });
+
+  it('reads the course materials from courses/{id}/materials with front names (T-46.2)', () => {
+    let result: CourseMaterials | undefined;
+    adapter.getUnitMaterials('c-1').subscribe(materials => (result = materials));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/materials');
+    expect(result?.courseCohortId).toBe('c-1');
+    const [published, locked] = result?.units[0].materials ?? [];
+    expect(published).toMatchObject({
+      nodeId: 'n-1',
+      status: 'published',
+      title: 'Guía',
+      accessUrl: 'https://files.example/guide',
+    });
+    expect(locked).toEqual({ nodeId: 'n-2', contentId: 'c-2', status: 'locked' });
+  });
+
+  it('maps a 403 student.not-enrolled on materials to RoadmapApiError with its code', () => {
+    httpService.materialsHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              type: 'https://tpi.utn.frc/errors/student.not-enrolled',
+              title: 'Not enrolled',
+              status: 403,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.getUnitMaterials('c-1').subscribe({
+      error: (error: RoadmapApiError) => (failure = error),
+    });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('student.not-enrolled');
+  });
+
+  it('maps the material block of an unlocked node detail (T-42.3)', () => {
+    httpService.nodeDetail = {
+      ...UNLOCKED_DETAIL,
+      material: {
+        contentId: 'c-1',
+        status: 'PUBLISHED',
+        title: 'Guía',
+        type: 'FILE',
+        accessUrl: 'https://files.example/guide',
+        accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+      },
+    };
+    let detail: NodeDetail | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
+
+    expect(detail?.status === 'unlocked' && detail.material).toEqual({
+      contentId: 'c-1',
+      status: 'published',
+      title: 'Guía',
+      type: 'FILE',
+      accessUrl: 'https://files.example/guide',
+      accessUrlExpiresAt: '2099-01-01T00:00:00Z',
     });
   });
 

@@ -9,6 +9,7 @@ import {
   hashFile,
   hashJson,
   inside,
+  inspectCorpus,
   loadRunReport,
   noSymlinks,
   readJson,
@@ -27,7 +28,8 @@ export async function stageAssets(
   const statePath = path.join(scope.runRoot, 'asset-swap-state.json');
   const backupRoot = path.join(scope.runRoot, 'originals');
   const lockPath = path.join(scope.root, 'scripts/3d/generated/active-swap.json');
-  const originals = new Map(scope.manifest.models);
+  // Always the snapshot persisted with the run: staging never rediscovers the corpus.
+  const originals = new Map(scope.snapshot.models);
   const readState = async () => readJson(statePath);
   const persist = async state => {
     await assertRunArtifact(scope, statePath, JSON.stringify(state));
@@ -40,6 +42,27 @@ export async function stageAssets(
   async function releaseLock() {
     await ownsLock();
     await rm(lockPath);
+  }
+  async function currentHash(file) {
+    try {
+      return await hashFile(file);
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  // Differences outside the files this tool replaced. They belong to someone else
+  // (models added, removed or edited meanwhile): reported, never reverted.
+  async function externalChanges(controlled, hashes) {
+    const drift = await inspectCorpus(scope, { hashes });
+    const withPrefix = files => files.map(file => 'src/assets/' + file);
+    const changes = {
+      added: withPrefix(drift.additional),
+      removed: withPrefix(drift.missing).filter(model => !controlled.has(model)),
+      modified: withPrefix(drift.modified).filter(model => !controlled.has(model)),
+    };
+    const matches = !changes.added.length && !changes.removed.length && !changes.modified.length;
+    return { changes, matches, matching: drift.matching };
   }
   async function restoreState(state) {
     assertContext(state.context, scope);
@@ -66,12 +89,40 @@ export async function stageAssets(
     // The original recovery plan is already durable. A failed progress update must
     // not prevent copying the verified backups (e.g. a full generated-artifact disk).
     await persist(state).catch(() => undefined);
+    const conflicts = [];
     for (const entry of state.entries) {
-      await copyFile(inside(scope.root, entry.backup), inside(scope.root, entry.model));
+      const target = inside(scope.root, entry.model);
+      const found = await currentHash(target);
+      if (found === entry.originalSha256) continue;
+      // A copy interrupted halfway leaves bytes that match neither hash but are still ours.
+      const interruptedCopy = state.inProgress === entry.model;
+      if (found !== entry.outputSha256 && !interruptedCopy) {
+        // Neither the original nor what this tool wrote: it may be someone else's work.
+        // Leave it alone; the backup and the recovery plan stay available.
+        conflicts.push({ model: entry.model, found: found ?? 'missing' });
+        continue;
+      }
+      await copyFile(inside(scope.root, entry.backup), target);
+      if ((await hashFile(target)) !== entry.originalSha256) {
+        throw new Error(`Restore verification failed: ${entry.model}`);
+      }
     }
-    const verified = await verifyCorpus(scope);
+    if (conflicts.length) {
+      state.status = 'restore-incomplete';
+      state.conflicts = conflicts;
+      await persist(state);
+      throw new Error(
+        `Restore incomplete: ${conflicts.length} file(s) replaced by this tool now have unexpected content and were not overwritten: ${conflicts.map(conflict => conflict.model).join(', ')}. Backups, recovery state and lock are retained. Resolve each file, then run restore with the same --run-id.`,
+      );
+    }
+    const external = await externalChanges(seen);
     state.status = 'restored';
-    state.verifiedOriginals = verified.count;
+    state.inProgress = null;
+    delete state.conflicts;
+    state.restoredFiles = state.entries.length;
+    state.verifiedOriginals = external.matching;
+    state.corpusMatchesSnapshot = external.matches;
+    state.externalChanges = external.changes;
     await persist(state);
     await releaseLock();
     return state;
@@ -83,19 +134,34 @@ export async function stageAssets(
       throw error;
     });
     if (state) assertContext(state.context, scope);
-    if (state?.status === 'applied') {
+    const active = ['applying', 'applied', 'restoring', 'restore-incomplete', 'rollback-failed'];
+    if (state && active.includes(state.status)) {
       await ownsLock();
       const hashes = new Map(originals);
       for (const entry of state.entries) hashes.set(entry.model, entry.outputSha256);
-      const inventory = await verifyCorpus(scope, { hashes });
+      const controlled = new Set(state.entries.map(entry => entry.model));
+      const external = await externalChanges(controlled, hashes);
+      let replaced = 0;
+      for (const entry of state.entries) {
+        if ((await currentHash(inside(scope.root, entry.model))) === entry.outputSha256)
+          replaced += 1;
+      }
       return {
-        status: 'applied',
-        verifiedModels: inventory.count,
-        replaced: state.completedReplacements,
+        status: state.status,
+        replaced,
+        plannedReplacements: state.plannedReplacements,
+        conflicts: state.conflicts ?? [],
+        corpusMatchesSnapshot: external.matches && replaced === state.plannedReplacements,
+        externalChanges: external.changes,
       };
     }
-    const inventory = await verifyCorpus(scope);
-    return { status: 'originals-intact', verifiedOriginals: inventory.count };
+    const external = await externalChanges(new Set());
+    return {
+      status: external.matches ? 'originals-intact' : 'corpus-changed',
+      verifiedOriginals: external.matching,
+      corpusMatchesSnapshot: external.matches,
+      externalChanges: external.changes,
+    };
   }
   if (command === 'restore') {
     await ownsLock();
@@ -105,9 +171,15 @@ export async function stageAssets(
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
       // A crash before the recovery state was written cannot have mutated assets.
-      const verified = await verifyCorpus(scope);
+      const external = await externalChanges(new Set());
       await releaseLock();
-      return { status: 'restored', verifiedOriginals: verified.count };
+      return {
+        status: 'restored',
+        restoredFiles: 0,
+        verifiedOriginals: external.matching,
+        corpusMatchesSnapshot: external.matches,
+        externalChanges: external.changes,
+      };
     }
     return restoreState(state);
   }
@@ -115,6 +187,7 @@ export async function stageAssets(
     throw new Error('Invalid stage command');
 
   const report = await loadRunReport(scope);
+  // Within a run the corpus must still be exactly its snapshot before anything is replaced.
   await verifyCorpus(scope);
   const quantized = report.models.filter(model => model.action === 'quantize');
   if (!quantized.length) throw new Error('No quantization candidates in report');
@@ -160,11 +233,15 @@ export async function stageAssets(
     const failurePoint =
       command === 'simulate-partial-failure' ? Math.min(3, plan.length) : failAfterReplacements;
     for (const entry of plan) {
+      // Durable before the copy starts, so an interrupted copy is recognised as ours.
+      state.inProgress = entry.model;
+      await persist(state);
       await copyFile(inside(scope.root, entry.output), inside(scope.root, entry.model));
       if ((await hashFile(inside(scope.root, entry.model))) !== entry.outputSha256) {
         throw new Error(`Replacement hash mismatch: ${entry.model}`);
       }
       state.completedReplacements += 1;
+      state.inProgress = null;
       await persist(state);
       if (state.completedReplacements === failurePoint) {
         throw new Error(`Injected apply failure after ${failurePoint} replacements`);

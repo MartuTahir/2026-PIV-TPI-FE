@@ -1,10 +1,12 @@
+import '@angular/compiler';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { Injector } from '@angular/core';
 import { Observable, of } from 'rxjs';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
-import { ChatMessageDto } from './chat.models';
+import { ChatAppealSubmissionResponse, ChatMessageDto } from './chat.models';
 import { ChatService } from './chat.service';
 
 class HttpGenericServiceStub {
@@ -12,7 +14,7 @@ class HttpGenericServiceStub {
   postEndpoint = '';
   postBody: unknown;
   postOptions: RequestOptions | undefined;
-  postResult: ChatMessageDto = {
+  postResult: ChatMessageDto | ChatAppealSubmissionResponse = {
     roomId: 'room-1',
     authorId: 'user-1',
     body: 'hola',
@@ -40,10 +42,10 @@ describe('ChatService', () => {
 
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
-    TestBed.configureTestingModule({
+    const injector = Injector.create({
       providers: [ChatService, { provide: HttpGenericService, useValue: httpStub }],
     });
-    service = TestBed.inject(ChatService);
+    service = injector.get(ChatService);
   });
 
   it('queries GET /chat/rooms without converting camelCase', () => {
@@ -70,6 +72,26 @@ describe('ChatService', () => {
       blocked: false,
     });
     expect(httpStub.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(result).toEqual(httpStub.postResult);
+  });
+
+  it('submits POST /chat/messages/{messageId}/appeals with converted body casing', () => {
+    httpStub.postResult = {
+      appealId: 'appeal-1',
+      messageId: 'server-msg-1',
+      status: 'PENDING',
+      createdAt: '2026-10-09T12:00:00Z',
+    };
+
+    let result: ChatAppealSubmissionResponse | undefined;
+
+    service.submitAppeal('server-msg-1', 'Quiero que revisen este bloqueo.').subscribe(response => {
+      result = response;
+    });
+
+    expect(httpStub.postEndpoint).toBe('/chat/messages/server-msg-1/appeals');
+    expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
+    expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);
   });
 });

@@ -1,4 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { GenericBadge, GenericProgress } from '@2026-p4-fe/ui';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
 import { TeacherPanelStudentDetailComponent } from './student-detail.component';
@@ -188,5 +192,195 @@ describe('TeacherPanelStudentDetailComponent', () => {
     show(null);
 
     expect(dialog()).toBeNull();
+  });
+
+  // --- Semaphore, accessibility and edge cases the specs above do not reach ---
+
+  /** Text of a node as a screen reader says it: without what is hidden from it. */
+  function spokenText(node: Element | null | undefined): string {
+    const copy = node?.cloneNode(true) as HTMLElement | undefined;
+    copy?.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return (copy?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Badge of the risk block: the only one of the dialog whose tone depends on the student. */
+  const riskBadge = (): HTMLElement | undefined =>
+    fixture.debugElement.query(By.css('section.wide generic-badge'))?.nativeElement as
+      HTMLElement | undefined;
+
+  const riskBadgeTone = (): string =>
+    (
+      fixture.debugElement.query(By.css('section.wide generic-badge'))
+        .componentInstance as GenericBadge
+    ).tone();
+
+  const progressTone = (): string =>
+    (
+      fixture.debugElement.query(By.directive(GenericProgress)).componentInstance as GenericProgress
+    ).tone();
+
+  const progressBar = (): HTMLElement | null | undefined =>
+    dialog()?.querySelector<HTMLElement>('[role="progressbar"]');
+
+  const riskCases: readonly (readonly [
+    string,
+    StudentRowView['riskTone'],
+    StudentRowView['progressTone'],
+  ])[] = [
+    ['Riesgo alto', 'danger', 'danger'],
+    ['Sin calcular', 'neutral', 'primary'],
+  ];
+
+  for (const [words, tone, barTone] of riskCases) {
+    it(`should show "${words}" in words on a ${tone} badge, with a ${barTone} bar`, () => {
+      show(student({ riskWords: words, riskTone: tone, progressTone: barTone }));
+
+      expect(riskBadge()?.textContent?.trim()).toBe(words);
+      expect(riskBadgeTone()).toBe(tone);
+      expect(progressTone()).toBe(barTone);
+    });
+  }
+
+  // Known gap (HU12, follow-up task pending): a null `riskComputedAt` reuses the "Sin actividad" label, so the
+  // risk block reads "Calculado el Sin actividad". Left pending instead of pinning that text.
+  it.todo(
+    'should not say "Calculado el Sin actividad" for a student whose risk is not computed (HU12, follow-up task pending)',
+  );
+
+  it('should name the progress bar with how many challenges were passed', () => {
+    show(student());
+
+    expect(progressBar()?.getAttribute('aria-label')).toBe('4 de 10 aprobados');
+  });
+
+  it('should show an empty bar, not a broken one, for a student without attempts', () => {
+    show(
+      student({
+        attempts: 0,
+        passed: 0,
+        failed: 0,
+        progressMax: 1,
+        passedText: '0 aprobados',
+        failedText: '0 fallidos',
+        livesExhaustedText: '0 veces',
+      }),
+    );
+
+    expect(progressBar()?.getAttribute('aria-valuenow')).toBe('0');
+    expect(progressBar()?.getAttribute('aria-valuemax')).toBe('1');
+    expect(progressBar()?.getAttribute('aria-label')).toBe('0 de 0 aprobados');
+    expect(text()).toContain('0 intentos en total');
+    expect(text()).toContain('Se quedó sin vidas 0 veces.');
+  });
+
+  it('should name each block after its own heading', () => {
+    show(student());
+
+    const sections = Array.from(dialog()?.querySelectorAll('section[aria-labelledby]') ?? []);
+    const names = sections.map(section =>
+      section.querySelector(`h3#${section.getAttribute('aria-labelledby')}`)?.textContent?.trim(),
+    );
+    expect(names).toEqual(['Alumno', 'Desafíos', 'Riesgo y evolución']);
+  });
+
+  it('should give the close button a name that says what it closes', () => {
+    show(student());
+
+    expect(dialog()?.querySelector('.tpi-modal-head button')?.getAttribute('aria-label')).toBe(
+      'Cerrar el detalle del alumno',
+    );
+  });
+
+  it('should read the evolution to a screen reader in words, without the symbols', () => {
+    show(student());
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(spokenText(trend)).toBe('Empeoró (Riesgo medio pasó a Riesgo alto)');
+    const hidden = Array.from(trend?.querySelectorAll('[aria-hidden="true"]') ?? []).map(node =>
+      node.textContent?.trim(),
+    );
+    expect(hidden).toEqual(['▼', '→']);
+  });
+
+  it('should read the passed and failed chips in words, without the check and the cross', () => {
+    show(student());
+
+    const chips = Array.from(dialog()?.querySelectorAll('.chips generic-badge') ?? []);
+    expect(chips.map(chip => spokenText(chip))).toEqual(['4 aprobados', '6 fallidos']);
+    expect(chips.map(chip => chip.querySelector('[aria-hidden="true"]')?.textContent)).toEqual([
+      '✓',
+      '✗',
+    ]);
+  });
+
+  it('should show a risk that improved from where to where', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'IMPROVED',
+          words: 'Mejoró',
+          symbol: '▲',
+          from: 'Riesgo alto',
+          to: 'Riesgo medio',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('IMPROVED');
+    expect(spokenText(trend)).toBe('Mejoró (Riesgo alto pasó a Riesgo medio)');
+  });
+
+  it('should show only the words of a first measurement, with no risk to compare with', () => {
+    show(
+      student({
+        evolution: {
+          trend: 'UNKNOWN',
+          words: 'Primera medición',
+          symbol: '•',
+          from: null,
+          to: 'Riesgo bajo',
+        },
+      }),
+    );
+
+    const trend = dialog()?.querySelector('.trend');
+    expect(trend?.getAttribute('data-trend')).toBe('UNKNOWN');
+    expect(spokenText(trend)).toBe('Primera medición');
+  });
+
+  it('should show another student when the row changes with the dialog open', () => {
+    show(student());
+
+    show(
+      student({
+        name: 'Bruno Díaz',
+        email: 'bruno@alumnos.frc.utn.edu.ar',
+        legajo: '100002',
+        riskWords: 'Riesgo bajo',
+        riskTone: 'success',
+        factorList: ['Aprobación del 70 % o más'],
+      }),
+    );
+
+    expect(dialog()?.getAttribute('aria-label')).toBe('Bruno Díaz');
+    expect(text()).toContain('bruno@alumnos.frc.utn.edu.ar');
+    expect(text()).toContain('100002');
+    expect(text()).not.toContain('Ana Pérez');
+    expect(riskBadge()?.textContent?.trim()).toBe('Riesgo bajo');
+    const reasons = Array.from(dialog()?.querySelectorAll('.factors li') ?? []).map(item =>
+      item.textContent?.trim(),
+    );
+    expect(reasons).toEqual(['Aprobación del 70 % o más']);
+  });
+
+  it('should say when a student never had activity', () => {
+    show(student({ lastActivity: 'Sin actividad' }));
+
+    const activity = Array.from(dialog()?.querySelectorAll('dl > div') ?? []).map(
+      item =>
+        `${item.querySelector('dt')?.textContent?.trim()}: ${item.querySelector('dd')?.textContent?.trim()}`,
+    );
+    expect(activity).toEqual(['Legajo: 100001', 'Última actividad: Sin actividad']);
   });
 });

@@ -613,13 +613,22 @@ const MODE_STORAGE_KEY = 'educa_islands_mode';
       animation: toast-bounce 1s infinite;
     }
 
+    /* Bounces with a transform so it never triggers layout. Each step repeats the
+       horizontal centering of .toast, which the animation would otherwise replace. */
     @keyframes toast-bounce {
       0%,
       100% {
-        margin-top: -0.25rem;
+        transform: translate(-50%, -0.25rem);
       }
       50% {
-        margin-top: 0;
+        transform: translate(-50%, 0);
+      }
+    }
+    /* The global reduced-motion baseline cannot override the animation shorthand above
+       (WCAG 2.2.2 / 2.3.3). The toast stays centred through its base transform. */
+    @media (prefers-reduced-motion: reduce) {
+      .toast {
+        animation: none;
       }
     }
     @media (min-width: 640px) {

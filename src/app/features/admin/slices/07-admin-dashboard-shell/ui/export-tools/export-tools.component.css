@@ -23,32 +23,7 @@
   color: var(--tpi-text-secondary);
 }
 
-.export-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.5rem;
-}
-
-.export-actions .action-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.export-actions .action-group .group-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--tpi-text-secondary);
-}
-
-.export-actions .action-group .group-hint {
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary);
-}
-
-.export-actions .action-group .buttons-row {
+.buttons-row {
   display: flex;
   gap: 0.5rem;
 }

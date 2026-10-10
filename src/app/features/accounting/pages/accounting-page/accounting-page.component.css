@@ -6,7 +6,7 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .page-header {
@@ -15,10 +15,23 @@
   gap: 0.25rem;
 }
 
-.courses {
+.tabs {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
+  overflow-x: auto;
+}
+
+.wallet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
   gap: 1.5rem;
+  align-items: start;
+}
+
+@media (width < 1100px) {
+  .wallet {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (width < 640px) {
