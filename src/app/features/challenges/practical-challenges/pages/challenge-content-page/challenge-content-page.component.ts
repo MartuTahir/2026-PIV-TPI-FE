@@ -54,15 +54,6 @@ const TEMPLATE_DIRECTORIES: Record<TemplateFileKind, string> = {
 };
 
 /**
- * Visibility a test case carries, matching the backend contract.
- */
-const CASE_VISIBILITY: Record<TemplateFileKind, 'PUBLIC' | 'PRIVATE'> = {
-  starter: 'PUBLIC',
-  'test-public': 'PUBLIC',
-  'test-private': 'PRIVATE',
-};
-
-/**
  * Tells whether a value is one of the practical challenge types, used when the
  * entry link carries the chosen `type`.
  * @param value value carried by the route, or undefined
@@ -72,10 +63,10 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
 
 /**
- * Extension of a test case file. The backend only counts a public case when it
- * is a `.json` file under `tests/public/`.
+ * Extension of a JUnit test source. The backend only counts a public test when
+ * it is a `.java` file under `tests/public/`.
  */
-const CASE_EXTENSION = '.json';
+const TEST_EXTENSION = '.java';
 
 /**
  * Practical challenge types the professor can choose in the Motor hand-off,
@@ -112,13 +103,13 @@ const buildFilePath = (kind: TemplateFileKind, name: string): string => {
   if (!isTestKind(kind)) {
     return `${TEMPLATE_DIRECTORIES.starter}/${cleaned}`;
   }
-  const withExtension = cleaned.endsWith(CASE_EXTENSION) ? cleaned : `${cleaned}${CASE_EXTENSION}`;
+  const withExtension = cleaned.endsWith(TEST_EXTENSION) ? cleaned : `${cleaned}${TEST_EXTENSION}`;
   return `${TEMPLATE_DIRECTORIES[kind]}/${withExtension}`;
 };
 
 /**
- * Builds the initial content of a new template file. A test starts from a JSON
- * case template so the professor only fills the fields; the starter starts
+ * Builds the initial content of a new template file. A test starts from a bare
+ * JUnit source so the professor only fills the assertions; the starter starts
  * empty.
  * @param kind kind of template file
  * @returns the initial file content
@@ -127,17 +118,19 @@ const buildFileContent = (kind: TemplateFileKind): string => {
   if (!isTestKind(kind)) {
     return '';
   }
-  return JSON.stringify(
-    {
-      name: '',
-      input: '',
-      expectedOutput: '',
-      visibility: CASE_VISIBILITY[kind],
-      code: null,
-    },
-    null,
-    2,
-  );
+  return [
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'class MiTest {',
+    '',
+    '    @Test',
+    '    void caso() {',
+    '        assertEquals(0, Main.metodo());',
+    '    }',
+    '}',
+  ].join('\n');
 };
 
 /**
@@ -145,8 +138,8 @@ const buildFileContent = (kind: TemplateFileKind): string => {
  */
 const EXAMPLE_FILE_NAME: Record<TemplateFileKind, string> = {
   starter: 'Main.java',
-  'test-public': 'suma-basica.json',
-  'test-private': 'suma-oculta.json',
+  'test-public': 'SumaParesTest.java',
+  'test-private': 'ReservadosTest.java',
 };
 
 /**
@@ -166,17 +159,21 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       '}',
     ].join('\n');
   }
-  return JSON.stringify(
-    {
-      name: 'Suma de pares',
-      input: '[2, 3, 4, 5, 6]',
-      expectedOutput: '12',
-      visibility: CASE_VISIBILITY[kind],
-      code: null,
-    },
-    null,
-    2,
-  );
+  return [
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    'import org.junit.jupiter.api.DisplayName;',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'class SumaParesTest {',
+    '',
+    '    @Test',
+    '    @DisplayName("caso: suma de los pares")',
+    '    void sumaDePares() {',
+    '        assertEquals(12, Main.sumaPares(new int[] {2, 3, 4, 5, 6}));',
+    '    }',
+    '}',
+  ].join('\n');
 };
 
 /**
@@ -337,7 +334,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               </select>
               <input
                 id="name"
-                [placeholder]="isTestSelected() ? 'suma.json' : 'Main.java'"
+                [placeholder]="isTestSelected() ? 'SumaParesTest.java' : 'Main.java'"
                 formControlName="name"
               />
             </div>
@@ -345,7 +342,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               Se va a crear en
               <code>{{ addPreview() }}</code>
               @if (isTestSelected()) {
-                — los tests van en formato JSON.
+                — los tests van como fuentes JUnit (.java).
               }
             </p>
             <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
@@ -673,10 +670,10 @@ export class ChallengeContentPageComponent {
   readonly addContent = computed(() => this.addValue().content ?? '');
 
   /**
-   * Monaco language of the content being added: JSON for a test case, Java for
-   * the starter.
+   * Monaco language of the content being added: Java for the starter and for
+   * the JUnit test sources.
    */
-  readonly addLanguage = computed(() => (this.isTestSelected() ? 'json' : 'java'));
+  readonly addLanguage = computed(() => 'java');
 
   /**
    * Preview of the repository path the add form would create.
@@ -896,7 +893,7 @@ export class ChallengeContentPageComponent {
 
   /**
    * Pre-fills the content with the template of the chosen kind when the kind
-   * changes, so a test starts from the JSON case template.
+   * changes, so a test starts from a bare JUnit source.
    */
   onKindChange(): void {
     this.addForm.controls.content.setValue(buildFileContent(this.addForm.controls.kind.value));
@@ -1153,6 +1150,9 @@ export class ChallengeContentPageComponent {
    */
   private describeWriteError(error: unknown, action: string): string {
     if (error instanceof ChallengeAuthoringWriteError) {
+      if (error.type?.includes('incomplete-challenge-content')) {
+        return this.describeIncompleteContent(error, action);
+      }
       const details = describeWriteHttpError(error, `No se pudo ${action}`);
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
@@ -1166,5 +1166,38 @@ export class ChallengeContentPageComponent {
       describeWriteHttpResponseError(error, action) ??
       `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
     );
+  }
+
+  /**
+   * Builds a friendly message for an incomplete-challenge-content rejection,
+   * turning the missing technical pieces into a human sentence.
+   * @param error the write error carrying the missing-pieces detail
+   * @param action the action that failed
+   * @returns the message shown to the professor
+   */
+  private describeIncompleteContent(error: ChallengeAuthoringWriteError, action: string): string {
+    const detail = typeof error.detail === 'string' ? error.detail : '';
+    const raw = detail.includes('it is missing:') ? (detail.split('it is missing:')[1] ?? '') : '';
+    const pieces = raw
+      .split(',')
+      .map(piece => piece.trim())
+      .filter(Boolean);
+    const friendly = pieces.map(piece => {
+      if (piece.includes('consigna')) {
+        return 'la consigna';
+      }
+      if (piece === 'template/starter/') {
+        return 'el código starter';
+      }
+      if (piece.includes('tests/public')) {
+        return 'al menos un test público (.java)';
+      }
+      if (piece.includes('tests/private')) {
+        return 'los tests privados';
+      }
+      return `"${piece}"`;
+    });
+    const joined = friendly.length > 0 ? friendly.join(', ') : 'partes del contenido';
+    return `No se pudo ${action}: el desafío aún no está completo. Falta ${joined}.`;
   }
 }
