@@ -1275,8 +1275,8 @@
       "next": "Página siguiente",
       "page": "Página",
       "columns": {
-        "when": "Fecha",
-        "place": "Lugar",
+        "when": "Fecha y hora",
+        "place": "Ubicación",
         "device": "Dispositivo"
       }
     },

@@ -64,6 +64,18 @@ describe('GoogleButtonComponent', () => {
     expect(received).toHaveBeenCalledWith('google-token');
   });
 
+  it("marks Google's overlay as busy so it stops taking clicks while a request is running", async () => {
+    const host = create({ configured: true, render: () => Promise.resolve() });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('.host')?.classList.contains('busy')).toBe(false);
+
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.host')?.classList.contains('busy')).toBe(true);
+  });
+
   it('keeps the stand-in button when Google cannot be loaded', async () => {
     const render = vi.fn(() => Promise.reject(new Error('offline')));
     const host = create({ configured: true, render });

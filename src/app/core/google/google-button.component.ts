@@ -41,7 +41,7 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
           {{ label() }}
         </generic-button>
       </div>
-      <div #host class="host" [class.ready]="ready()"></div>
+      <div #host class="host" [class.ready]="ready()" [class.busy]="busy()"></div>
     </div>
   `,
   styles: `
@@ -80,7 +80,7 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
       pointer-events: none;
     }
 
-    .host.ready {
+    .host.ready:not(.busy) {
       pointer-events: auto;
     }
   `,
