@@ -159,7 +159,7 @@ describe('describeRiskFactors', () => {
     const factors = describeRiskFactors(raw);
 
     // THEN
-    expect(factors).toEqual(['Se quedó sin vidas', 'Pocos intentos para evaluar']);
+    expect(factors).toEqual(['Se quedó sin vidas', 'Menos de 3 desafíos evaluados']);
   });
 
   it('describeRiskFactors_unknownCode_keepsTheCodeAsItArrives', () => {
