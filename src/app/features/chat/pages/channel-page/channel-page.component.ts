@@ -26,8 +26,11 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
-import { LocalChatMessage } from '../../data-access/chat.models';
+import { ConnectionStatus } from '../../data-access/chat-connection.models';
+import { conversationKindLabel, LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import { ConnectionStatusBannerComponent } from '../../ui/connection-status-banner/connection-status-banner.component';
+import { PresenceIndicatorComponent } from '../../ui/presence-indicator/presence-indicator.component';
 import {
   ChatMessageAppealModalComponent,
   ChatMessageAppealPayload,
@@ -57,6 +60,8 @@ import {
     GenericIcon,
     GenericInput,
     ChatMessageAppealModalComponent,
+    ConnectionStatusBannerComponent,
+    PresenceIndicatorComponent,
   ],
   template: `
     <section class="thread">
@@ -64,10 +69,18 @@ import {
         <generic-button variant="ghost" size="sm" type="button" routerLink="/chat">
           {{ 'chat.channel.backToRooms' | t }}
         </generic-button>
-        <h2 class="thread__title">{{ roomName() }}</h2>
+        <div class="thread__title-row">
+          <h2 class="thread__title">{{ roomName() }}</h2>
+          <app-presence-indicator
+            [status]="bannerStatus()"
+            [participants]="participants()"
+            [available]="presenceAvailable()"
+          />
+        </div>
         <p class="thread__lead">
           {{ 'chat.channel.historyNotice' | t }}
         </p>
+        <app-connection-status-banner [status]="bannerStatus()" />
       </header>
 
       @if (roomsResource.isLoading() && !roomName()) {
@@ -190,6 +203,14 @@ import {
           </div>
         }
 
+        @if (accessResource.value(); as room) {
+          @if (!room.canWrite) {
+            <generic-callout tone="gold" title="Sala cerrada">
+              <p>Se puede ver la conversación y no se puede escribir.</p>
+            </generic-callout>
+          }
+        }
+
         <form
           class="thread__composer"
           (submit)="$event.preventDefault(); send()"
@@ -198,6 +219,7 @@ import {
           <generic-input
             [placeholder]="'chat.channel.placeholder' | t"
             [value]="draft()"
+            [disabled]="!canWrite()"
             (valueChange)="draft.set($event)"
           />
           <generic-button
@@ -240,6 +262,13 @@ import {
     .thread__header {
       display: grid;
       gap: 0.5rem;
+    }
+
+    .thread__title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
     }
 
     .thread__title,
@@ -336,6 +365,9 @@ export class ChannelPageComponent {
     this.route?.snapshot.paramMap.get('channelId') ?? undefined,
   );
   readonly roomsResource = this.chat.rooms;
+  readonly historyResource = this.chat.history(() => this.channelId());
+  readonly accessResource = this.chat.access(() => this.channelId());
+  readonly presenceResource = this.chat.presence(() => this.channelId());
   readonly draft = signal('');
   readonly editingClientMessageId = signal<string | null>(null);
   readonly appealMessage = signal<LocalChatMessage | null>(null);
@@ -343,15 +375,35 @@ export class ChannelPageComponent {
   readonly appealError = signal('');
   readonly appealedMessageIds = signal<readonly string[]>([]);
   readonly appealAnnouncement = signal('');
+  private pendingHistoryChannel: string | null = null;
 
   readonly authorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
+  readonly participants = computed(() =>
+    (this.presenceResource.value() ?? []).map(userId => ({ userId, displayName: userId })),
+  );
+  readonly presenceAvailable = computed(() => this.presenceResource.error() == null);
+  readonly bannerStatus = computed<ConnectionStatus>(() => {
+    const status = this.channelState.connectionStatus();
+    if (status === 'CONNECTED') {
+      return 'CONNECTED';
+    }
+    if (status === 'CONNECTING' || status === 'RECONNECTING') {
+      return 'CONNECTING';
+    }
+    return 'DISCONNECTED';
+  });
   readonly blockedMessages = this.channelState.blockedMessages;
 
   readonly roomName = computed<string>(() => {
+    const conversation = this.accessResource.value();
+    if (conversation) {
+      return conversationKindLabel(conversation.kind);
+    }
     const id = this.channelId();
     const rooms = this.roomsResource.value() ?? [];
     return rooms.find(room => room.id === id)?.name ?? 'Sala';
   });
+  readonly canWrite = computed(() => this.accessResource.value()?.canWrite !== false);
 
   readonly editingMessage = computed<LocalChatMessage | null>(() => {
     const id = this.editingClientMessageId();
@@ -389,7 +441,11 @@ export class ChannelPageComponent {
   });
 
   readonly canSend = computed<boolean>(
-    () => Boolean(this.draft().trim()) && Boolean(this.authorId()) && Boolean(this.channelId()),
+    () =>
+      Boolean(this.draft().trim()) &&
+      Boolean(this.authorId()) &&
+      Boolean(this.channelId()) &&
+      this.canWrite(),
   );
 
   constructor() {
@@ -398,6 +454,21 @@ export class ChannelPageComponent {
       if (id) {
         this.channelState.initializeChannel(id);
       }
+    });
+
+    effect(() => {
+      const id = this.channelId();
+      const viewerId = this.authorId();
+      const status = this.historyStatus();
+      const page = this.historyResource.value();
+      if (status === 'loading' || status === 'reloading') {
+        this.pendingHistoryChannel = id ?? null;
+        return;
+      }
+      if (status !== 'resolved' || !page || !viewerId || !id || this.pendingHistoryChannel !== id) {
+        return;
+      }
+      this.channelState.seedDelivered(page.messages, viewerId);
     });
   }
 
@@ -473,6 +544,11 @@ export class ChannelPageComponent {
         this.appealSubmitting.set(false);
       },
     });
+  }
+
+  private historyStatus(): string {
+    const status = this.historyResource.status;
+    return typeof status === 'function' ? status() : 'idle';
   }
 
   private appealErrorMessage(error: unknown): string {

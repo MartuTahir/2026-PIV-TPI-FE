@@ -1,0 +1,212 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { elementOf, textOf } from '../../../../testing/dom.testing';
+import {
+  GovernanceAlertsQuery,
+  IaGovernanceAlert,
+  IaGovernanceAlertsResponse,
+} from '../../data-access/ia-governance.models';
+import { IaGovernanceService } from '../../data-access/ia-governance.service';
+import { GovernanceAlertsPageComponent } from './governance-alerts-page.component';
+
+function alert(overrides: Partial<IaGovernanceAlert> = {}): IaGovernanceAlert {
+  return {
+    id: 'alert-1',
+    recipientId: 'docente-1',
+    recipientType: 'DOCENTE',
+    eventType: 'CURSO_SIN_CALIBRACION',
+    courseId: 'course-1',
+    deviationMetric: null,
+    severity: 'CRITICA',
+    targetUrl: '/admin/ia-governance/calibration/course-1',
+    eventDate: '2026-03-08T04:00:00Z',
+    read: false,
+    readAt: null,
+    createdAt: '2026-03-08T05:30:00Z',
+    ...overrides,
+  };
+}
+
+function page(items: IaGovernanceAlert[]): IaGovernanceAlertsResponse {
+  return { items, page: 0, size: 10, total: items.length, totalPages: 1, hasNext: false };
+}
+
+class IaGovernanceServiceStub {
+  readonly valueSignal = signal<IaGovernanceAlertsResponse | undefined>(page([alert()]));
+  readonly isLoadingSignal = signal(false);
+  readonly errorSignal = signal<unknown>(undefined);
+
+  lastQuery: GovernanceAlertsQuery | null = null;
+  reloadCalled = false;
+  markedAlertId = '';
+  markFails = false;
+
+  alertsResource(
+    query: () => GovernanceAlertsQuery,
+  ): HttpResourceRef<IaGovernanceAlertsResponse | undefined> {
+    this.lastQuery = query();
+
+    return {
+      value: this.valueSignal,
+      isLoading: this.isLoadingSignal,
+      error: this.errorSignal,
+      status: signal('resolved'),
+      reload: () => {
+        this.reloadCalled = true;
+        return true;
+      },
+      destroy: () => void 0,
+      set: () => void 0,
+      update: () => void 0,
+    } as unknown as HttpResourceRef<IaGovernanceAlertsResponse | undefined>;
+  }
+
+  markAlertAsRead(alertId: string): Observable<void> {
+    this.markedAlertId = alertId;
+    return this.markFails ? throwError(() => new Error('rejected')) : of(undefined);
+  }
+}
+
+describe('GovernanceAlertsPageComponent', () => {
+  let fixture: ComponentFixture<GovernanceAlertsPageComponent>;
+  let serviceStub: IaGovernanceServiceStub;
+  let navigatedTo: string;
+  const isAdmin = signal(false);
+
+  beforeEach(async () => {
+    serviceStub = new IaGovernanceServiceStub();
+    navigatedTo = '';
+    isAdmin.set(false);
+
+    await TestBed.configureTestingModule({
+      imports: [GovernanceAlertsPageComponent],
+      providers: [
+        { provide: IaGovernanceService, useValue: serviceStub },
+        { provide: TokenStoreService, useValue: { isAdmin } },
+        {
+          provide: Router,
+          useValue: {
+            navigateByUrl: (url: string): Promise<boolean> => {
+              navigatedTo = url;
+              return Promise.resolve(true);
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GovernanceAlertsPageComponent);
+    fixture.detectChanges();
+  });
+
+  it('asks the backend for the first page without a course filter', () => {
+    expect(serviceStub.lastQuery).toEqual({ page: 0, size: 10, courseId: null });
+  });
+
+  it('renders the governance condition of each alert', () => {
+    expect(textOf(fixture)).toContain('Curso sin calibración aprobada');
+  });
+
+  it('hides the course filter from a docente', () => {
+    expect(elementOf(fixture).querySelector('#course-filter')).toBeNull();
+  });
+
+  it('offers the course filter to an admin', () => {
+    isAdmin.set(true);
+    fixture.detectChanges();
+
+    expect(elementOf(fixture).querySelector('#course-filter')).not.toBeNull();
+  });
+
+  it('marks the alert as read and follows the deep link the backend stamped', () => {
+    fixture.componentInstance.onOpenConsole(alert());
+
+    expect(serviceStub.markedAlertId).toBe('alert-1');
+    expect(navigatedTo).toBe('/admin/ia-governance/calibration/course-1');
+  });
+
+  it('does not re-send the command for an alert already read', () => {
+    fixture.componentInstance.onOpenConsole(alert({ read: true }));
+
+    expect(serviceStub.markedAlertId).toBe('');
+    expect(navigatedTo).toBe('/admin/ia-governance/calibration/course-1');
+  });
+
+  it('reloads the list from the backend after marking an alert as read', () => {
+    fixture.componentInstance.onMarkAsRead(alert());
+
+    expect(serviceStub.reloadCalled).toBe(true);
+    expect(fixture.componentInstance.operationError()).toBeNull();
+  });
+
+  it('reports a failed mark instead of leaving the row silently unread', () => {
+    serviceStub.markFails = true;
+
+    fixture.componentInstance.onMarkAsRead(alert());
+
+    expect(fixture.componentInstance.operationError()).toBe(
+      'No fue posible marcar la alerta como leída.',
+    );
+  });
+
+  it('returns to the first page when the course filter changes', () => {
+    fixture.componentInstance.page.set(3);
+
+    fixture.componentInstance.onCourseFilterChange({
+      target: { value: ' course-9 ' },
+    } as unknown as Event);
+
+    expect(fixture.componentInstance.courseFilter()).toBe('course-9');
+    expect(fixture.componentInstance.page()).toBe(0);
+  });
+
+  it('clears the filter when the input is emptied', () => {
+    fixture.componentInstance.onCourseFilterChange({
+      target: { value: '   ' },
+    } as unknown as Event);
+
+    expect(fixture.componentInstance.courseFilter()).toBeNull();
+  });
+
+  it('does not advance past the last page', () => {
+    fixture.componentInstance.onNextPage();
+
+    expect(fixture.componentInstance.page()).toBe(0);
+  });
+
+  it('advances while the backend reports another page', () => {
+    serviceStub.valueSignal.set({ ...page([alert()]), hasNext: true, totalPages: 2 });
+    fixture.detectChanges();
+
+    fixture.componentInstance.onNextPage();
+
+    expect(fixture.componentInstance.page()).toBe(1);
+  });
+
+  it('tells an empty inbox apart from a filter that matched nothing', () => {
+    serviceStub.valueSignal.set(page([]));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.emptyDescription()).toBe(
+      'No hay cursos con problemas de calibración pendientes.',
+    );
+
+    fixture.componentInstance.courseFilter.set('course-9');
+
+    expect(fixture.componentInstance.emptyDescription()).toBe(
+      'Ningún curso coincide con el filtro aplicado.',
+    );
+  });
+
+  it('never reports "página 1 de 0" on an empty list', () => {
+    serviceStub.valueSignal.set({ ...page([]), totalPages: 0 });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.totalPages()).toBe(1);
+  });
+});

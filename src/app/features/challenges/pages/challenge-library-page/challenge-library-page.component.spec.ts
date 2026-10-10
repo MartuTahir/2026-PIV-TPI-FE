@@ -103,6 +103,12 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(component.snapshot()?.totalPages).toBe(3);
   });
 
+  it('focuses the page heading on entry', async () => {
+    await respond();
+
+    expect(document.activeElement).toBe(root.querySelector('#library-heading'));
+  });
+
   it('shows a loading state without stale rows', async () => {
     expect(component.resource.isLoading()).toBe(true);
     expect(root.querySelector('generic-spinner')).not.toBeNull();

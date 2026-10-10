@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -8,8 +9,22 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+
+class ExternalGroupsServiceStub {
+  watch() {
+    return {
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      value: signal(undefined),
+    };
+  }
+
+  save = vi.fn(() => of(undefined));
+  createBindCode = vi.fn(() => of({ deepLink: '', expiresAt: '' }));
+}
 
 class CoursesServiceStub {
   activateCourseCohort = vi.fn<(id: string) => Observable<CourseCohortResponse>>();
@@ -84,6 +99,7 @@ describe('CohortSettingsPageComponent', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
+        { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
 

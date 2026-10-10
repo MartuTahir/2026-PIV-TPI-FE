@@ -72,7 +72,7 @@ function isIdentified(f: ListRow): f is RankingRow {
       >
         <span class="rk-row__pos tabular">{{ f.position }}</span>
         <span style="display:flex;align-items:center;gap:0.5rem;min-width:0">
-          <app-avatar-sprite class="rk-row__avatar" [config]="f.avatar" [height]="52" />
+          <app-avatar-sprite label="" class="rk-row__avatar" [config]="f.avatar" [height]="52" />
           <span style="min-width:0">
             <span class="rk-row__name" style="display:block">{{ label(f) }}</span>
             @if (qualifiesForPromotion(f)) {

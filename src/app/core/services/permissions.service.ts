@@ -24,6 +24,8 @@ const RULES = {
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  /** The AI-governance console: the course professor and ADMIN both receive its alerts. */
+  viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /** The teacher panel of a course. ADMIN only until T02 membership lets a PROFESSOR in (C3). */
   viewTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */

@@ -202,3 +202,27 @@ describe('AvatarSprite — head and gear', () => {
     ]);
   });
 });
+
+describe('AvatarSpriteComponent accessibility', () => {
+  const svgOf = (label?: string): SVGElement => {
+    const f = TestBed.createComponent(AvatarSpriteComponent);
+    f.componentRef.setInput('config', defaultAvatar('unspecified'));
+    if (label !== undefined) f.componentRef.setInput('label', label);
+    f.detectChanges();
+    return (f.nativeElement as HTMLElement).querySelector('svg') as SVGElement;
+  };
+
+  it('exposes the default label as an image', () => {
+    const svg = svgOf();
+    expect(svg.getAttribute('role')).toBe('img');
+    expect(svg.getAttribute('aria-label')).toBe('Tu avatar');
+    expect(svg.hasAttribute('aria-hidden')).toBe(false);
+  });
+
+  it('is hidden from assistive technology when the label is empty', () => {
+    const svg = svgOf('');
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    expect(svg.hasAttribute('role')).toBe(false);
+    expect(svg.hasAttribute('aria-label')).toBe(false);
+  });
+});
