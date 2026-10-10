@@ -13,6 +13,15 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
 export const CHALLENGES_ROUTES: Routes = [
   { path: '', component: ChallengeListPageComponent },
   {
+    path: 'new',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeForm.createTitle'),
+    loadComponent: () =>
+      import('./pages/challenge-create-page/challenge-create-page.component').then(
+        m => m.ChallengeCreatePageComponent,
+      ),
+  },
+  {
     path: 'library',
     canMatch: [permissionGuard('authorChallenges')],
     title: () => inject(I18nPort).t('challengeLibrary.title'),

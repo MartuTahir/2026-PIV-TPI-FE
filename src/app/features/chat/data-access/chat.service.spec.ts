@@ -1,12 +1,24 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
+import {
+  HttpResourceRef,
+  HttpResourceRequest,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
-import { ChatMessageDto } from './chat.models';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  ChatAppealSubmissionResponse,
+  ChatMessageDto,
+  DirectoryRequest,
+  OpenConversationRequest,
+} from './chat.models';
 import { ChatService } from './chat.service';
 
 class HttpGenericServiceStub {
@@ -14,7 +26,7 @@ class HttpGenericServiceStub {
   postEndpoint = '';
   postBody: unknown;
   postOptions: RequestOptions | undefined;
-  postResult: ChatMessageDto = {
+  postResult: ChatMessageDto | ChatAppealSubmissionResponse = {
     roomId: 'room-1',
     authorId: 'user-1',
     body: 'hola',
@@ -48,11 +60,81 @@ describe('ChatService', () => {
     service = injector.get(ChatService);
   });
 
-  it('queries GET /chat/rooms without converting camelCase', () => {
+  it('queries GET /chat/channels and leaves casing to the interceptor', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/rooms');
-    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(request.url).toBe('/notifications/chat/channels');
+    expect(request.context).toBeUndefined();
+    expect(request.headers).toBeUndefined();
+  });
+
+  it('lists 1:1 conversations without a user header', () => {
+    const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/conversations');
+    expect(request.params).toBeUndefined();
+    expect(request.headers).toBeUndefined();
+    expect(request.context).toBeUndefined();
+  });
+
+  it('queries history for the open channel', () => {
+    const history = service.history(() => 'room-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(history).toBeTruthy();
+    expect(request.url).toBe('/notifications/chat/channels/room-1/messages');
+    expect(request.context).toBeUndefined();
+  });
+
+  it('queries presence for the open channel', () => {
+    service.presence(() => 'room-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/channels/room-1/presence');
+    expect(request.context).toBeUndefined();
+  });
+
+  it('queries access for the open conversation', () => {
+    service.access(() => 'room-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/conversations/room-1/access');
+    expect(request.headers).toBeUndefined();
+    expect(request.context).toBeUndefined();
+  });
+
+  it('posts the directory and opens one offered conversation in camelCase', () => {
+    const directoryRequest: DirectoryRequest = {
+      actor: { id: 'student-1', role: 'STUDENT' },
+      people: [{ id: 'teacher-1', role: 'TEACHER' }],
+      courses: [
+        {
+          id: 'course-1',
+          phase: 'ACTIVE',
+          studentIds: ['student-1'],
+          teacherIds: ['teacher-1'],
+        },
+      ],
+    };
+    const openRequest: OpenConversationRequest = {
+      actor: { id: 'student-1', role: 'STUDENT' },
+      offer: {
+        kind: 'STUDENT_TEACHER',
+        courseId: 'course-1',
+        peerId: 'teacher-1',
+        access: 'OPEN',
+      },
+    };
+
+    service.directory(directoryRequest).subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/directory');
+    expect(httpStub.postBody).toEqual(directoryRequest);
+    expect(httpStub.postOptions).toBeUndefined();
+
+    service.openConversation(openRequest).subscribe();
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
+    expect(httpStub.postBody).toEqual(openRequest);
+    expect(httpStub.postOptions).toBeUndefined();
   });
 
   it('sends POST /chat/messages as camelCase and returns the backend payload', () => {
@@ -64,14 +146,80 @@ describe('ChatService', () => {
         result = response;
       });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages');
     expect(httpStub.postBody).toEqual({
       roomId: 'room-1',
       authorId: 'user-1',
       body: 'hola',
       blocked: false,
     });
-    expect(httpStub.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);
+  });
+
+  it('submits POST /chat/messages/{messageId}/appeals with converted body casing', () => {
+    httpStub.postResult = {
+      appealId: 'appeal-1',
+      messageId: 'server-msg-1',
+      status: 'PENDING',
+      createdAt: '2026-10-09T12:00:00Z',
+    };
+
+    let result: ChatAppealSubmissionResponse | undefined;
+
+    service.submitAppeal('server-msg-1', 'Quiero que revisen este bloqueo.').subscribe(response => {
+      result = response;
+    });
+
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/server-msg-1/appeals');
+    expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
+    expect(httpStub.postOptions).toBeUndefined();
+    expect(result).toEqual(httpStub.postResult);
+  });
+});
+
+describe('ChatService wire contract', () => {
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('sends room fields as snake_case and reads the answer as camelCase', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const service = TestBed.inject(ChatService);
+    const http = TestBed.inject(HttpTestingController);
+    let result: ChatMessageDto | undefined;
+
+    service
+      .sendMessage({ roomId: 'room-1', authorId: 'user-1', body: 'hola' })
+      .subscribe(response => {
+        result = response;
+      });
+
+    const request = http.expectOne('/api/notifications/chat/messages');
+    expect(request.request.body).toEqual({
+      room_id: 'room-1',
+      author_id: 'user-1',
+      body: 'hola',
+      blocked: false,
+    });
+    request.flush({
+      room_id: 'room-1',
+      author_id: 'user-1',
+      body: 'hola',
+      blocked: true,
+    });
+
+    expect(result).toEqual({
+      roomId: 'room-1',
+      authorId: 'user-1',
+      body: 'hola',
+      blocked: true,
+    });
   });
 });

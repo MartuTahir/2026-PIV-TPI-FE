@@ -1,3 +1,5 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -25,6 +27,7 @@ describe('CourseMarketComingSoonPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseMarketComingSoonPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CourseMarketContextService, useValue: contextStub },
         {
@@ -44,7 +47,7 @@ describe('CourseMarketComingSoonPageComponent', () => {
 
     const header = element().querySelector('app-course-market-header');
     expect(header?.textContent).toContain('Programación IV');
-    expect(header?.querySelectorAll('nav a').length).toBe(4);
+    expect(header?.querySelectorAll('nav a').length).toBe(5);
   });
 
   it('shows the wallet of the course in the header once the balance is known', () => {

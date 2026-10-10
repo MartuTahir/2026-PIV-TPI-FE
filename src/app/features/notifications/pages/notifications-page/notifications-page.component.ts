@@ -5,6 +5,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
+import { NotificationCardComponent } from '../../ui/notification-card/notification-card.component';
 
 const HISTORY_PAGE_SIZE = 20;
 
@@ -12,7 +13,13 @@ const HISTORY_PAGE_SIZE = 20;
 @Component({
   selector: 'app-notifications-page',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericSpinner],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSpinner,
+    NotificationCardComponent,
+  ],
   template: `
     <section class="history">
       <header class="history__header">
@@ -45,17 +52,10 @@ const HISTORY_PAGE_SIZE = 20;
         <ul class="history__list">
           @for (item of service.notifications(); track item.id) {
             <li>
-              <button
-                type="button"
-                class="history__item"
-                [class.history__item--unread]="!item.isRead"
-                (click)="openItem(item)"
-              >
-                <strong>{{ item.title }}</strong>
-                <span>{{ item.body }}</span>
-                <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
-                <span>{{ item.isRead ? 'Leída' : 'No leída' }}</span>
-              </button>
+              <app-notification-card
+                [item]="item"
+                (actionSelected)="onNotificationSelected($event)"
+              />
             </li>
           }
         </ul>
@@ -108,23 +108,6 @@ const HISTORY_PAGE_SIZE = 20;
       padding: 0;
       list-style: none;
     }
-
-    .history__item {
-      display: grid;
-      gap: 0.25rem;
-      width: 100%;
-      padding: 1rem;
-      border: 1px solid var(--tpi-border, #e5e7eb);
-      border-radius: var(--radius-control, 0.375rem);
-      background: var(--tpi-surface, #fff);
-      color: var(--tpi-text, #1a1a2e);
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .history__item--unread {
-      border-color: var(--tpi-danger, #b42318);
-    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -148,21 +131,12 @@ export class NotificationsPageComponent {
     this.service.fetchNotifications(this.service.currentPage() + 1, HISTORY_PAGE_SIZE);
   }
 
-  openItem(item: UserNotification): void {
-    this.service.markAsRead(item.id);
+  onNotificationSelected(item: UserNotification): void {
+    if (!item.isRead) {
+      this.service.markAsRead(item.id);
+    }
     if (item.targetUrl) {
       void this.router.navigateByUrl(item.targetUrl);
     }
-  }
-
-  formatDate(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return value;
-    }
-    return new Intl.DateTimeFormat('es-AR', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
   }
 }

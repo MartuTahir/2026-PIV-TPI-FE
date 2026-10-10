@@ -80,11 +80,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [attr.aria-label]="statusInfo().ariaLabel"
               >
                 <span class="badge-content">
-                  <generic-icon
-                    [name]="statusInfo().icon"
-                    [size]="14"
-                    [label]="statusInfo().label"
-                  />
+                  <generic-icon [name]="statusInfo().icon" [size]="14" />
                   <span>{{ statusInfo().label }}</span>
                 </span>
               </generic-badge>
@@ -96,7 +92,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [attr.aria-label]="'Permiso docente: ' + roleLabel()"
               >
                 <span class="badge-content">
-                  <generic-icon name="user" [size]="14" label="Rol" />
+                  <generic-icon name="user" [size]="14" />
                   <span>{{ roleLabel() }}</span>
                 </span>
               </generic-badge>
@@ -105,7 +101,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
           <div class="dates-row" aria-label="Fechas del ciclo lectivo">
             <span class="date-chip">
-              <generic-icon name="clock" [size]="15" label="Período de cursada" />
+              <generic-icon name="clock" [size]="15" />
               <span>Período: {{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
             </span>
           </div>
@@ -114,7 +110,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
         @if (cohort().invitationCode) {
           <div class="invitation-card" aria-label="Código de invitación de la cohorte">
             <div class="invitation-label-row">
-              <generic-icon name="link" [size]="14" label="Código de invitación" />
+              <generic-icon name="link" [size]="14" />
               <span class="invitation-title">Código de invitación</span>
             </div>
             <div class="invitation-action-row">

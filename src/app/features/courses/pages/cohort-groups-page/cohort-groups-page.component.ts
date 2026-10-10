@@ -95,7 +95,7 @@ interface MembershipChangeResult {
           title="No se pudieron cargar los grupos"
           description="Verificá la conexión con el backend y volvé a intentar."
         >
-          <generic-icon icon name="user" [size]="28" label="Grupos" />
+          <generic-icon icon name="user" [size]="28" />
           <generic-button action variant="ghost" size="sm" (click)="groupsResource.reload()">
             Reintentar
           </generic-button>

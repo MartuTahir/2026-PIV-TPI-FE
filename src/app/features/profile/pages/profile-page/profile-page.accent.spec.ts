@@ -166,12 +166,11 @@ describe('ProfilePageComponent accent colour', () => {
     expect(root.style.getPropertyValue('--accent-primary')).toBe('');
   });
 
-  it('hides the picker while the sober style is active', () => {
+  it('shows the picker while the sober style is active', () => {
     openTab('Apariencia y color');
     TestBed.inject(AppearanceService).set('sober');
     fixture.detectChanges();
 
-    expect(host.querySelector('app-accent-picker')).toBeNull();
-    expect(host.textContent).toContain('solo se puede personalizar en el estilo Arcade');
+    expect(host.querySelector('app-accent-picker')).not.toBeNull();
   });
 });

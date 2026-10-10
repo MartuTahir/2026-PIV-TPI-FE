@@ -1,7 +1,14 @@
 <generic-card tone="default" padding="md" class="profile-card">
   <header class="card-header">
-    <generic-title [level]="3">Datos del perfil</generic-title>
-    <p class="card-subtitle">Información opcional sobre vos que podés completar y cambiar.</p>
+    <div class="card-heading">
+      <generic-title [level]="3">Datos del perfil</generic-title>
+      <p class="card-subtitle">Información opcional sobre vos que podés completar y cambiar.</p>
+    </div>
+    @if (!editing()) {
+      <generic-button variant="ghost" size="md" (click)="editRequested.emit()">
+        Editar datos
+      </generic-button>
+    }
   </header>
 
   @if (editing()) {
@@ -89,10 +96,5 @@
         </div>
       }
     </dl>
-    <div class="actions">
-      <generic-button variant="ghost" size="md" (click)="editRequested.emit()">
-        Editar datos
-      </generic-button>
-    </div>
   }
 </generic-card>

@@ -13,7 +13,6 @@ import { ChallengeHistoryPageComponent } from './challenge-history-page.componen
 const endpoint = '/api/engine-challenge/challenges';
 const challenge = {
   id: 'challenge-a',
-  title: 'Recursión',
   type: 'PRACTICAL',
   current_version: 2,
 };
@@ -103,13 +102,12 @@ describe('Challenge history route isolation', () => {
     http.expectOne(endpoint + '/challenge-b').flush({
       ...challenge,
       id: 'challenge-b',
-      title: 'Challenge B',
       current_version: 7,
     });
     await settle();
     expect(pageB.rows().map(row => row.id)).toEqual(['b-7']);
     expect(pageB.rows()[0].current).toBe(true);
-    expect(harness.routeNativeElement?.textContent).not.toContain(challenge.title);
+    expect(harness.routeNativeElement?.textContent).not.toContain('Recursión');
 
     await navigate('missing');
     http.expectOne(endpoint + '/missing').flush({}, { status: 404, statusText: 'Not Found' });

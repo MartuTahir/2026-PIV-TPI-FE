@@ -130,7 +130,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.errorMessage()).toBe('');
   });
 
-  it('opens the summary modal with the import result after a successful upload', () => {
+  it('shows the inline summary with the import result after a successful upload', () => {
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);

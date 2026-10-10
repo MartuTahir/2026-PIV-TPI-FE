@@ -1,17 +1,24 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+
 import { EMPTY, map, switchMap } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericTitle,
   GenericCallout,
   GenericEmptyState,
   GenericInput,
@@ -23,7 +30,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { DesafioPublishService } from '../../data-access/desafio-publish.service';
@@ -32,11 +40,24 @@ import {
   ChallengeStatus,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import {
+  ChallengeSettings,
+  CHALLENGE_SETTINGS_DEFAULTS,
+  resolveChallengeSettings,
+} from '../../types/challenge-settings';
 import { PublishDesafioRequest } from '../../types/desafio-publish.model';
 import {
   ChallengePublishMessageComponent,
   ChallengePublishMessagePayload,
 } from '../../ui/challenge-publish-message/challenge-publish-message.component';
+import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
+import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import {
+  CHALLENGE_FORM_SECTIONS,
+  isChallengeFormPanel,
+  isChallengeSettingsSection,
+} from '../../types/challenge-form-sections';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 
 /**
  * Challenge detail and edition page.
@@ -46,8 +67,13 @@ import {
   selector: 'app-challenge-detail-page',
   standalone: true,
   imports: [
+    ChallengeFormTabsComponent,
     ChallengePublishMessageComponent,
+    ChallengeSettingsFormComponent,
+    GenericBadge,
     GenericButton,
+    GenericTitle,
+    TPipe,
     GenericCallout,
     GenericEmptyState,
     GenericInput,
@@ -61,17 +87,23 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDetailPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly coursesService = inject(CoursesService);
   private readonly desafioPublishService = inject(DesafioPublishService);
   private readonly auth = inject(AuthService);
+  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Route input parameter binding */
   readonly challengeId = input<string>();
+  /** `?tab=` opens the form directly on the requested panel, e.g. when publishing from the catalog. */
+  readonly tab = input<string>();
 
   /** Background resources */
-  readonly itemsResource = this.service.items;
+  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
   readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
 
   /** Form field signals */
@@ -82,6 +114,10 @@ export class ChallengeDetailPageComponent {
   readonly retries = signal<string>('2');
   readonly approvalThreshold = signal<string>('70');
   readonly baseVersion = signal<number>(1);
+  /** Engine due date (HU33), as the local value a datetime-local input handles. */
+  readonly deadline = signal<string>('');
+  /** Configurable behavior of the loaded version (G09-HU37). */
+  readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
 
   /** Form status and UX signals */
   readonly isSubmitting = signal<boolean>(false);
@@ -90,12 +126,22 @@ export class ChallengeDetailPageComponent {
   readonly isFormInitialized = signal<boolean>(false);
   readonly hasSubmitted = signal<boolean>(false);
 
+  /** Active panel of the form shell; the settings time and scoring groups are their own panels. */
+  readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
+  readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
+
+  setTab(id: string): void {
+    if (!this.isSubmitting()) this.activeTab.set(id);
+  }
+
   /** Difficulty dropdown options */
-  readonly difficultyOptions: { label: string; value: ChallengeDifficulty }[] = [
-    { label: 'Básico', value: 'BASIC' },
-    { label: 'Intermedio', value: 'MEDIUM' },
-    { label: 'Avanzado', value: 'ADVANCED' },
-  ];
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.difficulties.' + value),
+    }));
+  });
 
   /** Resolves the initial challenge data from available resources */
   readonly resolvedChallenge = computed<
@@ -106,59 +152,36 @@ export class ChallengeDetailPageComponent {
         mandatory: boolean;
         retries: number;
         approvalThreshold: number;
+        settings: ChallengeSettings;
+        deadline: string | null;
         currentVersion: number;
-        /**
-         * Only ever sourced from the challenges list resource: the versions
-         * history endpoint doesn't carry a challenge's current status.
-         */
+        /** Lifecycle from the identity lookup; the version history does not carry it. */
         status?: ChallengeStatus;
       }
     | undefined
   >(() => {
-    const id = this.challengeId();
-    const statusFromList =
-      id && !this.itemsResource.error()
-        ? this.itemsResource.value()?.content?.find(c => c.id === id)?.status
-        : undefined;
-
     const latestVersion = this.versionsResource.error()
       ? undefined
       : this.versionsResource.value()?.[0];
-    if (latestVersion) {
-      return {
-        title: latestVersion.title,
-        description: latestVersion.description ?? '',
-        difficulty: latestVersion.difficulty,
-        mandatory: latestVersion.mandatory,
-        retries: latestVersion.retries,
-        approvalThreshold: latestVersion.approvalThreshold,
-        currentVersion: latestVersion.versionNumber,
-        status: statusFromList,
-      };
+    if (!latestVersion) {
+      return undefined;
     }
-
-    if (id) {
-      const fromList = this.itemsResource.error()
-        ? undefined
-        : this.itemsResource.value()?.content?.find(c => c.id === id);
-      if (fromList) {
-        return {
-          title: fromList.title,
-          description: fromList.description ?? '',
-          difficulty: fromList.difficulty,
-          mandatory: fromList.mandatory,
-          retries: fromList.retries,
-          approvalThreshold: fromList.approvalThreshold,
-          currentVersion: fromList.currentVersion,
-          status: fromList.status,
-        };
-      }
-    }
-
-    return undefined;
+    const catalog = this.catalogResource.error() ? undefined : this.catalogResource.value();
+    return {
+      title: latestVersion.title,
+      description: latestVersion.description ?? '',
+      difficulty: latestVersion.difficulty,
+      mandatory: latestVersion.mandatory,
+      retries: latestVersion.retries,
+      approvalThreshold: latestVersion.approvalThreshold,
+      settings: resolveChallengeSettings(latestVersion.settings),
+      deadline: latestVersion.dueDate ?? null,
+      currentVersion: catalog?.currentVersion ?? latestVersion.versionNumber,
+      status: catalog?.status,
+    };
   });
 
-  /* --- Publicar desafío (HU2/5, Tema 11) --- */
+  /* Challenge publication (HU2/5, Tema 11). */
 
   /** Cohorts owned by the authenticated docente, fed into the cohort select. */
   private readonly myCohortsResource = this.coursesService.getMyCohortsResource();
@@ -200,7 +223,7 @@ export class ChallengeDetailPageComponent {
     const id = this.challengeId();
     const currentUser = this.auth.currentUser();
     if (!challenge || !id || !currentUser) {
-      this.publishError.set('No se pudo determinar el desafío o el docente autenticado.');
+      this.publishError.set(this.i18n.t('challengeForm.errors.publishContext'));
       return;
     }
 
@@ -217,7 +240,7 @@ export class ChallengeDetailPageComponent {
       .pipe(
         switchMap(studentUserIds => {
           if (studentUserIds.length === 0) {
-            this.publishError.set('La comisión elegida no tiene alumnos validados para notificar.');
+            this.publishError.set(this.i18n.t('challengeForm.errors.publishRoster'));
             return EMPTY;
           }
           const request: PublishDesafioRequest = {
@@ -238,10 +261,10 @@ export class ChallengeDetailPageComponent {
         next: publishResponse => {
           this.publishing.set(false);
           this.publishSuccessMessage.set(
-            `Desafío publicado correctamente. Se notificó a ${publishResponse.notifiedCount} alumno(s).`,
+            this.i18n.t('challengeForm.publishSuccess', { count: publishResponse.notifiedCount }),
           );
           this.versionsResource.reload();
-          this.itemsResource.reload();
+          this.catalogResource.reload();
         },
         error: (err: unknown) => {
           this.publishing.set(false);
@@ -253,25 +276,9 @@ export class ChallengeDetailPageComponent {
       });
   }
 
-  /** Extracts a user-facing message, matching the ApiError-aware pattern used across this app. */
+  /** Extracts a user-facing message from the interceptor's ApiError. */
   private extractPublishErrorDetail(err: unknown): string {
-    const fallback = 'Ocurrió un error al intentar publicar el desafío.';
-    if (err instanceof ApiError) {
-      return err.problem.detail || fallback;
-    }
-    if (err && typeof err === 'object' && 'error' in err) {
-      const httpError = err as { error?: unknown };
-      if (httpError.error && typeof httpError.error === 'object') {
-        const body = httpError.error as Record<string, unknown>;
-        if (typeof body['detail'] === 'string') {
-          return body['detail'];
-        }
-        if (typeof body['message'] === 'string') {
-          return body['message'];
-        }
-      }
-    }
-    return fallback;
+    return challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish'));
   }
 
   /** Title of the challenge as saved in the backend (does not mutate while editing in the form) */
@@ -285,56 +292,64 @@ export class ChallengeDetailPageComponent {
 
   /** Validation computed errors */
   readonly titleError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.title().trim();
     if (!val) {
-      return 'El título es requerido y no puede estar vacío.';
+      return this.i18n.t('challengeForm.validation.titleRequired');
     }
     if (val.length > 100) {
-      return 'El título no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.titleTooLong');
     }
     return '';
   });
 
   readonly descriptionError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.description().trim();
     if (val.length > 100) {
-      return 'La descripción no puede superar los 100 caracteres.';
+      return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
   });
 
   readonly retriesError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.retries().trim();
     if (val === '') {
-      return 'La cantidad de reintentos es requerida.';
+      return this.i18n.t('challengeForm.validation.retriesRequired');
     }
     const num = Number(val);
-    if (!Number.isInteger(num) || num < 0 || num > 3) {
-      return 'Los reintentos deben ser un número entero entre 0 y 3 inclusive.';
+    if (!Number.isInteger(num) || num < 0) {
+      return this.i18n.t('challengeForm.validation.retriesInvalid');
     }
     return '';
   });
 
+  /** Score scale of the form (G09-HU37): the engine rejects a threshold above it. */
+  readonly maximumThreshold = computed(() => this.settings().maxScore);
+
   readonly approvalThresholdError = computed<string>(() => {
+    this.i18n.lang();
     if (!this.hasSubmitted()) {
       return '';
     }
     const val = this.approvalThreshold().trim();
     if (val === '') {
-      return 'El puntaje de aprobación es requerido.';
+      return this.i18n.t('challengeForm.validation.thresholdRequired');
     }
+    const maximum = this.maximumThreshold();
     const num = Number(val);
-    if (!Number.isInteger(num) || num < 0 || num > 100) {
-      return 'El puntaje debe ser un número entero entre 0 y 100 inclusive.';
+    if (!Number.isInteger(num) || num < 0 || num > maximum) {
+      return this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum });
     }
     return '';
   });
@@ -353,9 +368,13 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
+        this.deadline.set((challenge.deadline ?? '').slice(0, 16));
+        this.settings.set(challenge.settings);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
+        const requestedTab = this.tab();
+        if (requestedTab && isChallengeFormPanel(requestedTab)) this.activeTab.set(requestedTab);
       }
     });
   }
@@ -380,14 +399,26 @@ export class ChallengeDetailPageComponent {
       this.titleError() ||
       this.descriptionError() ||
       this.retriesError() ||
-      this.approvalThresholdError()
+      this.approvalThresholdError() ||
+      this.settingsForm()?.hasErrors()
     ) {
+      afterNextRender(
+        () => {
+          const field = this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]');
+          const section =
+            field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
+            field?.closest('[data-form-view]')?.getAttribute('data-form-view');
+          if (section) this.activeTab.set(section);
+          afterNextRender(() => field?.focus(), { injector: this.injector });
+        },
+        { injector: this.injector },
+      );
       return;
     }
 
     const id = this.challengeId();
     if (!id) {
-      this.errorMessage.set('Identificador de desafío no válido.');
+      this.errorMessage.set(this.i18n.t('challengeForm.errors.invalidId'));
       return;
     }
 
@@ -398,6 +429,8 @@ export class ChallengeDetailPageComponent {
       mandatory: this.mandatory(),
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: this.deadline() || null,
+      settings: this.settings(),
       baseVersion: this.baseVersion(),
     };
 
@@ -408,7 +441,7 @@ export class ChallengeDetailPageComponent {
     this.service.updateChallenge(id, payload).subscribe({
       next: updated => {
         this.isSubmitting.set(false);
-        this.successMessage.set('Los cambios se guardaron exitosamente.');
+        this.successMessage.set(this.i18n.t('challengeForm.saveSuccess'));
         this.baseVersion.set(updated.currentVersion);
         this.title.set(updated.title);
         this.savedChallengeTitle.set(updated.title);
@@ -417,183 +450,51 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
+        this.deadline.set((updated.dueDate ?? '').slice(0, 16));
+        this.settings.set(resolveChallengeSettings(updated.settings));
         this.hasSubmitted.set(false);
         this.versionsResource.reload();
-        this.itemsResource.reload();
+        this.catalogResource.reload();
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);
-        let detail = 'Ocurrió un error al intentar actualizar el desafío.';
-        if (err && typeof err === 'object' && 'error' in err) {
-          const httpError = err as { error?: unknown; status?: number };
-          if (httpError.status === 409) {
-            detail =
-              'Conflicto de edición: la versión base no coincide con la versión vigente en el servidor. Por favor recargá la página.';
-          } else if (httpError.error && typeof httpError.error === 'object') {
-            const body = httpError.error as Record<string, unknown>;
-            if (typeof body['detail'] === 'string') {
-              detail = body['detail'];
-            } else if (typeof body['message'] === 'string') {
-              detail = body['message'];
-            }
-          }
-        }
-        this.errorMessage.set(detail);
+        this.errorMessage.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
       },
     });
   }
 
-  onRetriesKeydown(event: KeyboardEvent): void {
-    if (
-      event.key === 'Backspace' ||
-      event.key === 'Delete' ||
-      event.key === 'Tab' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      (event.ctrlKey && (event.key === 'a' || event.key === 'c' || event.key === 'v'))
-    ) {
-      return;
-    }
-    if (!/^[0-3]$/.test(event.key)) {
-      event.preventDefault();
-      return;
-    }
-    const target = event.target as HTMLInputElement | null;
-    if (target) {
-      let start = 0;
-      let end = 0;
-      try {
-        start = target.selectionStart ?? 0;
-        end = target.selectionEnd ?? 0;
-      } catch {
-        // Fallback
-      }
-      const selectionLength = end - start;
-      if (target.value.length >= 1 && selectionLength === 0) {
-        event.preventDefault();
-      }
-    }
-  }
-
+  /** Keeps retries as a non-negative integer. */
   onRetriesInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     if (!target) {
       return;
     }
-    const raw = target.value.trim();
-    if (raw.startsWith('-')) {
-      target.value = '0';
-      this.retries.set('0');
-      return;
-    }
-    const clean = raw.replace(/[^0-9]/g, '');
+    const clean = target.value.replace(/[^0-9]/g, '');
     if (clean === '') {
       target.value = '';
       this.retries.set('');
       return;
     }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 3) {
-      num = 3;
-    }
-    target.value = String(num);
-    this.retries.set(String(num));
+    target.value = String(parseInt(clean, 10));
+    this.retries.set(target.value);
   }
 
-  onRetriesPaste(event: ClipboardEvent): void {
-    const paste = event.clipboardData?.getData('text') ?? '';
-    const clean = paste.replace(/[^0-9]/g, '');
-    if (!clean) {
-      event.preventDefault();
-      return;
-    }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 3) {
-      num = 3;
-    }
-    event.preventDefault();
-    this.retries.set(String(num));
-  }
-
-  onApprovalThresholdKeydown(event: KeyboardEvent): void {
-    if (
-      event.key === 'Backspace' ||
-      event.key === 'Delete' ||
-      event.key === 'Tab' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight' ||
-      (event.ctrlKey && (event.key === 'a' || event.key === 'c' || event.key === 'v'))
-    ) {
-      return;
-    }
-    if (!/^[0-9]$/.test(event.key)) {
-      event.preventDefault();
-      return;
-    }
-    const target = event.target as HTMLInputElement | null;
-    if (target) {
-      let start = 0;
-      let end = 0;
-      try {
-        start = target.selectionStart ?? 0;
-        end = target.selectionEnd ?? 0;
-      } catch {
-        // Fallback
-      }
-      const val = target.value;
-      const nextVal = val.slice(0, start) + event.key + val.slice(end);
-      const num = parseInt(nextVal, 10);
-      if (!isNaN(num) && num > 100) {
-        event.preventDefault();
-      }
-    }
-  }
-
+  /** Keeps the threshold as an integer inside the loaded score scale. */
   onApprovalThresholdInput(event: Event): void {
     const target = event.target as HTMLInputElement | null;
     if (!target) {
       return;
     }
-    const raw = target.value.trim();
-    if (raw.startsWith('-')) {
-      target.value = '0';
-      this.approvalThreshold.set('0');
-      return;
-    }
-    const clean = raw.replace(/[^0-9]/g, '');
+    const clean = target.value.replace(/[^0-9]/g, '');
     if (clean === '') {
       target.value = '';
       this.approvalThreshold.set('');
       return;
     }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 100) {
-      num = 100;
-    }
-    target.value = String(num);
-    this.approvalThreshold.set(String(num));
-  }
-
-  onApprovalThresholdPaste(event: ClipboardEvent): void {
-    const paste = event.clipboardData?.getData('text') ?? '';
-    const clean = paste.replace(/[^0-9]/g, '');
-    if (!clean) {
-      event.preventDefault();
-      return;
-    }
-    let num = parseInt(clean, 10);
-    if (isNaN(num) || num < 0) {
-      num = 0;
-    } else if (num > 100) {
-      num = 100;
-    }
-    event.preventDefault();
-    this.approvalThreshold.set(String(num));
+    const maximum = this.maximumThreshold();
+    target.value = String(Math.min(parseInt(clean, 10), maximum));
+    this.approvalThreshold.set(target.value);
   }
 }

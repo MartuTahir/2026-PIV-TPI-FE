@@ -1,8 +1,14 @@
 import { ReportConfig } from '../../../data-access/reports.models';
+import { todayIsoDate } from '../../../utils/date-range.util';
 
 /** Reasons a report definition cannot be run, checked before calling the backend. */
 export type ReportConfigError =
-  'NO_METRICS' | 'RISK_LEVEL_REQUIRED' | 'PERIOD_MISSING' | 'PERIOD_REVERSED' | 'PERIOD_TOO_LONG';
+  | 'NO_METRICS'
+  | 'RISK_LEVEL_REQUIRED'
+  | 'PERIOD_MISSING'
+  | 'PERIOD_REVERSED'
+  | 'PERIOD_FUTURE'
+  | 'PERIOD_TOO_LONG';
 
 /** Longest period a report may cover, in calendar days with both ends included. */
 export const MAX_PERIOD_DAYS = 180;
@@ -14,6 +20,7 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
     'La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».',
   PERIOD_MISSING: 'Completá la fecha de inicio y la de fin del período.',
   PERIOD_REVERSED: 'La fecha de fin no puede ser anterior a la de inicio.',
+  PERIOD_FUTURE: 'El período no puede incluir fechas futuras.',
   PERIOD_TOO_LONG: `El período no puede superar los ${MAX_PERIOD_DAYS} días, contando el de inicio y el de fin.`,
 };
 
@@ -26,9 +33,13 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
  * matrix is not checked here.
  *
  * @param config report definition built in the form
+ * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
  * @returns every rule the config breaks; empty when it can be run
  */
-export function validateReportConfig(config: ReportConfig): ReportConfigError[] {
+export function validateReportConfig(
+  config: ReportConfig,
+  today: string = todayIsoDate(),
+): ReportConfigError[] {
   const errors: ReportConfigError[] = [];
   if (config.metrics.length === 0) {
     errors.push('NO_METRICS');
@@ -38,11 +49,16 @@ export function validateReportConfig(config: ReportConfig): ReportConfigError[] 
   }
   if (!config.from || !config.to) {
     errors.push('PERIOD_MISSING');
-  } else if (config.to < config.from) {
-    // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
-    errors.push('PERIOD_REVERSED');
-  } else if (periodDays(config.from, config.to) > MAX_PERIOD_DAYS) {
-    errors.push('PERIOD_TOO_LONG');
+  } else {
+    if (config.to < config.from) {
+      // ISO dates (YYYY-MM-DD) order lexicographically like the calendar.
+      errors.push('PERIOD_REVERSED');
+    } else if (periodDays(config.from, config.to) > MAX_PERIOD_DAYS) {
+      errors.push('PERIOD_TOO_LONG');
+    }
+    if (config.from > today || config.to > today) {
+      errors.push('PERIOD_FUTURE');
+    }
   }
   return errors;
 }

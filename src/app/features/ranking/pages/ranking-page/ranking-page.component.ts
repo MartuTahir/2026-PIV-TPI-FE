@@ -27,6 +27,7 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSpinner,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
@@ -34,6 +35,7 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 const PAGE_SIZE = 10;
 
@@ -45,7 +47,7 @@ interface Line {
   isMe: boolean;
   avatar: RankingRow['avatar'];
   percentile: number;
-  level: number;
+  level: number | null;
   xp: number;
   standing: Standing;
 }
@@ -71,6 +73,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 @Component({
   selector: 'app-ranking-page',
   imports: [
+    GenericTooltip,
     AvatarSpriteComponent,
     GenericBadge,
     GenericButton,
@@ -111,7 +114,9 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                 {{ m.position }}
                 <small>/ {{ total() }}</small>
               </span>
-              <span>Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level }}</span>
+              <span>
+                Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level ?? '—' }}
+              </span>
               <generic-button variant="ghost" size="sm" (click)="goToMe()">
                 Ir a mi posición
               </generic-button>
@@ -125,7 +130,16 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
               <tr>
                 <th class="center">#</th>
                 <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
-                <th class="num">Percentil</th>
+                <th class="num">
+                  <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
+                    <span
+                      tabindex="0"
+                      [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+                    >
+                      Percentil
+                    </span>
+                  </generic-tooltip>
+                </th>
                 <th class="num">Nivel</th>
                 <th class="num">XP</th>
                 <th class="center">Estado</th>
@@ -142,12 +156,12 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                   <td class="center num">{{ row.line.position }}</td>
                   <td>
                     <span class="who">
-                      <app-avatar-sprite [config]="row.line.avatar" [height]="32" />
+                      <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
                       {{ row.line.label }}
                     </span>
                   </td>
                   <td class="num">P{{ row.line.percentile }}</td>
-                  <td class="num">{{ row.line.level }}</td>
+                  <td class="num">{{ row.line.level ?? '—' }}</td>
                   <td class="num">{{ row.line.xp }}</td>
                   <td class="center">
                     @if (row.line.standing === 'promo') {
@@ -275,6 +289,8 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
 

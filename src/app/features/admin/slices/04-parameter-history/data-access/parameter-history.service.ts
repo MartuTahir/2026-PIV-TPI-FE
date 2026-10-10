@@ -1,8 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
+import { API } from '../../../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { HttpGenericService } from '../../../../../core/http';
 
+import { AdminUser } from '../../../data-access/admin-users.model';
 import { ParameterHistoryEntry } from './parameter-history.model';
 
 /** Builds the history endpoint of a parameter, or `undefined` when there is no key yet. */
@@ -26,5 +29,17 @@ export class ParameterHistoryService {
    */
   historyResource(key: () => string): HttpResourceRef<ParameterHistoryEntry[] | undefined> {
     return this.httpService.resource<ParameterHistoryEntry[]>(() => buildHistoryUrl(key()));
+  }
+
+  /**
+   * Users directory of T01, to resolve authors' names and emails for history entries.
+   * It is optional: when it fails, the history keeps showing the author identifiers and
+   * no global toast is raised for it.
+   */
+  usersDirectoryResource(): HttpResourceRef<AdminUser[] | undefined> {
+    return this.httpService.resource<AdminUser[]>(() => ({
+      url: API.users,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    }));
   }
 }

@@ -44,6 +44,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
@@ -79,7 +80,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       : '';
   if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
   if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
-  if (code === 'FORBIDDEN') return 'No tenés permisos de gestor para realizar esta asignación.';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+    return 'No tenés permisos de gestor para realizar esta asignación.';
   return requestErrorMessage(error, 'Revisá que el backend esté activo.');
 }
 
@@ -97,6 +99,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericSpinner,
     CohortStaffListComponent,
     ProfessorAssignmentModalComponent,
+    ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
     SectionReorderListComponent,
@@ -133,6 +136,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         </p>
       </div>
 
+      <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
+
       @if (assignmentError()) {
         <generic-callout tone="red" title="No se pudo asignar el profesor">
           <p>{{ assignmentError() }}</p>
@@ -162,7 +167,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         <header class="workspace-header">
           <div class="workspace-title">
             <span class="title-icon">
-              <generic-icon name="folder" [size]="20" label="Secciones" />
+              <generic-icon name="folder" [size]="20" />
             </span>
             <div>
               <h3 id="sections-title">Contenido del curso</h3>
@@ -283,13 +288,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           [attr.aria-label]="'Restricciones de ' + section.title"
                         >
                           <span class="restriction-heading">
-                            <generic-icon name="lock" [size]="16" label="Restricciones" />
+                            <generic-icon name="lock" [size]="16" />
                             Restricciones de acceso
                           </span>
                           <ul>
                             @for (summary of restrictionSummaries(section); track summary) {
                               <li>
-                                <generic-icon name="lock" [size]="14" label="Bloqueada" />
+                                <generic-icon name="lock" [size]="14" />
                                 <span>{{ summary }}</span>
                               </li>
                             }
@@ -647,6 +652,7 @@ export class CohortGeneralPageComponent {
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
+  readonly courseBaseId = computed(() => this.cohort()?.courseBaseId);
 
   /** Restriction summaries are visible only to the teaching staff, never students. */
   readonly canViewRestrictions = computed(() => {

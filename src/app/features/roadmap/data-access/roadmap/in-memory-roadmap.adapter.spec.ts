@@ -133,6 +133,19 @@ describe('InMemoryRoadmapAdapter', () => {
     });
   });
 
+  describe('getMyLevel (HU-38, mirror of GET /courses/{id}/students/me/level)', () => {
+    it('derives the level of the logged-in student from their live XP', async () => {
+      const progress = await firstValueFrom(adapter.getProgress('stu-01', COURSE_SEED_ID));
+
+      const level = await firstValueFrom(adapter.getMyLevel(COURSE_SEED_ID));
+
+      expect(level.totalXp).toBe(progress.xpTotal);
+      expect(level.level).toBeGreaterThanOrEqual(1);
+      expect(level.maxLevel).toBe(false);
+      expect(level.xpToNextLevel).toBe((level.nextLevelXp ?? 0) - progress.xpTotal);
+    });
+  });
+
   describe('updateRules (HU-13, mirror of PATCH /nodes/{id}/rules)', () => {
     it('saves OR over two prerequisites and returns the effective rule', async () => {
       const [a, b, target] = nodeIds.slice(-3);
@@ -239,7 +252,38 @@ describe('InMemoryRoadmapAdapter', () => {
         type: 'theory',
         isMandatory: theory.isMandatory,
         readByMe: false,
+        material: detail.status === 'unlocked' ? detail.material : undefined,
       });
+      expect(detail.status === 'unlocked' && detail.material?.status).toBe('published');
+    });
+
+    it('serves the example link of the seed as a published material (T-42.3)', async () => {
+      const withLink = seed.sections[0].activities.find(a => a.type === 'theory' && a.resourceUrl);
+      if (!withLink) throw new Error('The seed has no unlocked theory node with a link');
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, withLink.id));
+
+      expect(detail.status === 'unlocked' && detail.material).toMatchObject({
+        status: 'published',
+        title: withLink.name,
+        accessUrl: withLink.resourceUrl,
+      });
+    });
+
+    it('has no material when the node has no link', async () => {
+      const created = await firstValueFrom(
+        adapter.addActivity(COURSE_SEED_ID, seed.sections[0].id, {
+          name: 'Sin enlace',
+          type: 'theory',
+          isMandatory: false,
+          allowedRetries: 0,
+        }),
+      );
+
+      const detail = await firstValueFrom(adapter.getNodeDetail(COURSE_SEED_ID, created.id));
+
+      expect(detail.status).toBe('unlocked');
+      expect(detail.status === 'unlocked' && detail.material).toBeFalsy();
     });
 
     it('reports the node as read once the student marked it', async () => {

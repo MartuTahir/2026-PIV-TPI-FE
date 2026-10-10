@@ -26,12 +26,23 @@
         [hint]="credentialHint()"
         [error]="fieldError('credentialId', 'Elegí una credencial.')"
         [value]="form.controls.credentialId.value ?? ''"
-        (valueChange)="form.controls.credentialId.setValue($event)"
+        (valueChange)="onCredentialChange($event)"
+      />
+      <generic-select
+        label="Modelo"
+        placeholder="Elegí un modelo"
+        [options]="modelOptions()"
+        [hint]="modelHint()"
+        [disabled]="modelOptions().length === 0"
+        [value]="selectedModel()?.modelId ?? ''"
+        (valueChange)="onModelChange($event)"
       />
       <generic-input
         label="Nombre del modelo"
-        placeholder="claude-sonnet"
+        placeholder="Elegilo de la lista"
+        hint="Se completa con el id del modelo elegido."
         [required]="true"
+        [disabled]="modelNameLocked()"
         [error]="fieldError('modelName', 'Ingresá el nombre del modelo.')"
         [value]="form.controls.modelName.value ?? ''"
         (valueChange)="form.controls.modelName.setValue($event)"
@@ -39,6 +50,7 @@
       <generic-input
         label="Versión"
         placeholder="2026-06"
+        hint="El descubrimiento no la trae: escribí la versión del proveedor."
         [required]="true"
         [error]="fieldError('modelVersion', 'Ingresá la versión del modelo.')"
         [value]="form.controls.modelVersion.value ?? ''"
@@ -63,8 +75,8 @@
         type="number"
         inputmode="numeric"
         label="Máximo de tokens"
-        [hint]="'Entre 1 y ' + maxTokensPerCall + '.'"
-        [error]="fieldError('maxTokens', 'El máximo de tokens es inválido.')"
+        [hint]="'Entre 1 y ' + maxTokensLimit() + '.'"
+        [error]="maxTokensError()"
         [value]="numberText(form.controls.maxTokens.value)"
         (valueChange)="onNumberChange('maxTokens', $event)"
       />

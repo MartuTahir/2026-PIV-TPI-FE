@@ -65,7 +65,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
       }
       .avatar-btn {
         font-size: 2rem;
-        background: var(--tpi-surface-alt, #f0f0f0);
+        background: var(--tpi-surface-alt);
         color: var(--tpi-text, inherit);
         border: 2px solid transparent;
         border-radius: 50%;

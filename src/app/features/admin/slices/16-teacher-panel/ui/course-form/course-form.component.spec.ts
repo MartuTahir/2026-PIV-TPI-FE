@@ -258,4 +258,76 @@ describe('TeacherPanelCourseFormComponent', () => {
       expect(selected).toEqual([]);
     });
   });
+
+  // --- What the user sees in the real typed field (no courses given, so there is no list), which
+  // the specs above read from the signals ---
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const field = (): HTMLInputElement => {
+    const input = host().querySelector<HTMLInputElement>('generic-input input');
+    if (!input) {
+      throw new Error('The kit input was not rendered');
+    }
+    return input;
+  };
+
+  function type(value: string): void {
+    field().value = value;
+    field().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  const clickSubmit = (): void => {
+    host().querySelector<HTMLButtonElement>('generic-button button')?.click();
+    fixture.detectChanges();
+  };
+
+  it('form_rendered_namesTheFieldAndTheButton', () => {
+    // GIVEN / WHEN: the form as it is first rendered
+
+    // THEN
+    expect(host().querySelector('generic-input label')?.textContent?.trim()).toBe('Curso');
+    expect(field().placeholder).toBe('Identificador del curso');
+    expect(host().querySelector('generic-button button')?.textContent?.trim()).toBe('Ver panel');
+    expect(host().textContent).not.toContain(COURSE_REQUIRED_MESSAGE);
+  });
+
+  it('form_blankFieldButtonClicked_showsTheMessageAndEmitsNothing', () => {
+    // GIVEN
+    type('   ');
+
+    // WHEN
+    clickSubmit();
+
+    // THEN
+    expect(selected).toEqual([]);
+    expect(host().textContent).toContain(COURSE_REQUIRED_MESSAGE);
+  });
+
+  it('courseId_inputChangesAfterTyping_replacesWhatWasTyped', () => {
+    // GIVEN: the user typed a course and did not send it
+    fixture.componentRef.setInput('courseId', 'CURS-7');
+    fixture.detectChanges();
+    type('CURS-DRAFT');
+
+    // WHEN: the route moves to another course
+    fixture.componentRef.setInput('courseId', 'CURS-8');
+    fixture.detectChanges();
+
+    // THEN: the field follows the course on screen
+    expect(field().value).toBe('CURS-8');
+  });
+
+  it('submit_sameCourseTwice_emitsEachTime', () => {
+    // GIVEN
+    type('CURS-1');
+
+    // WHEN
+    clickSubmit();
+    clickSubmit();
+
+    // THEN: the form keeps no memory of what it already sent
+    expect(selected).toEqual(['CURS-1', 'CURS-1']);
+  });
 });
