@@ -887,7 +887,7 @@ export class CohortParticipantsPageComponent {
         );
         this.toast.show(
           mode === 'approve' ? 'Solicitud aprobada con éxito.' : 'Solicitud rechazada con éxito.',
-          { tone: 'success' },
+          { tone: 'green' },
         );
         this.enrollmentsResource.reload();
         this.pendingEnrollmentsResource.reload();
@@ -944,12 +944,12 @@ export class CohortParticipantsPageComponent {
       .subscribe({
         next: (blob: Blob) => {
           this.blobSaver(blob, `participantes-cohorte-${id}.csv`);
-          this.toast.show('Padrón de participantes exportado correctamente.', { tone: 'success' });
+          this.toast.show('Padrón de participantes exportado correctamente.', { tone: 'green' });
         },
         error: (err: unknown) => {
           const msg = err instanceof Error ? err.message : 'Error al exportar participantes a CSV.';
           this.exportError.set(msg);
-          this.toast.show(msg, { tone: 'danger' });
+          this.toast.show(msg, { tone: 'red' });
         },
       });
   }
@@ -979,7 +979,7 @@ export class CohortParticipantsPageComponent {
       .subscribe({
         next: (blob: Blob) => {
           this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
-          this.toast.show('Plantilla CSV descargada.', { tone: 'success' });
+          this.toast.show('Plantilla CSV descargada.', { tone: 'green' });
         },
         error: (err: unknown) => {
           const msg = err instanceof Error ? err.message : 'No se pudo descargar la plantilla CSV.';
@@ -1005,7 +1005,7 @@ export class CohortParticipantsPageComponent {
           this.closeImportModal();
           this.participantsResource.reload();
           this.pendingEnrollmentsResource.reload();
-          this.toast.show('Padrón CSV procesado correctamente.', { tone: 'success' });
+          this.toast.show('Padrón CSV procesado correctamente.', { tone: 'green' });
         },
         error: (err: unknown) => {
           const msg = err instanceof Error ? err.message : 'Error al importar archivo CSV.';

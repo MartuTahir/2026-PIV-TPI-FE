@@ -112,7 +112,7 @@ describe('ToastService', () => {
       {
         id: 'toast-1',
         message: 'Hello',
-        tone: 'info',
+        tone: 'cyan',
         duration: 4000,
       },
     ]);
