@@ -19,7 +19,6 @@ export interface Attachment {
   title: string;
   type: AttachmentType;
   description?: string;
-  url?: string;
 }
 
 export interface Module {

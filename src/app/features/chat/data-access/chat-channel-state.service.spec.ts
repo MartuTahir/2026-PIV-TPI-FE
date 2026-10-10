@@ -131,6 +131,7 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(messages.length).toBe(1);
 
       const blockedMsg = messages[0];
+      expect(blockedMsg.id).toBe('backend-msg-555');
       expect(blockedMsg.status).toBe('BLOCKED');
       expect(blockedMsg.displayMessage).toBe(
         'Tu mensaje no pudo ser entregado por las políticas de convivencia.',

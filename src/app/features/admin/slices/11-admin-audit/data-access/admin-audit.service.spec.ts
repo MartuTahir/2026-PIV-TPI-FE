@@ -4,20 +4,39 @@ import {
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
-import { AuditQuery, EMPTY_AUDIT_FILTERS } from './admin-audit.models';
+import {
+  AuditEntry,
+  AuditExport,
+  AuditQuery,
+  EMPTY_AUDIT_FILTERS,
+  MAX_EXPORT_ROWS,
+} from './admin-audit.models';
 import {
   AdminAuditService,
   AUDIT_URL,
+  buildAuditParams,
   buildAuditRequest,
   toIsoInstant,
 } from './admin-audit.service';
+
+function entries(count: number, from = 0): AuditEntry[] {
+  return Array.from({ length: count }, (_, index) => ({
+    eventId: `evt-${from + index}`,
+    eventType: 'PARAMETER_CHANGED',
+    occurredAt: '2026-10-06T15:00:00Z',
+  }));
+}
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -101,6 +120,128 @@ describe('AdminAuditService with the real HttpGenericService', () => {
     expect(request.request.params.get('limit')).toBe('20');
     expect(request.request.params.get('offset')).toBe('0');
     request.flush({ items: [], total: 0, nextOffset: null });
+  });
+});
+
+describe('AdminAuditService.fetchForExport', () => {
+  let httpTesting: HttpTestingController;
+  let service: AdminAuditService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpTesting = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(AdminAuditService);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  function expectPage(offset: number): TestRequest {
+    return httpTesting.expectOne(
+      candidate =>
+        candidate.url === '/api/backoffice/audit' &&
+        candidate.params.get('offset') === String(offset),
+    );
+  }
+
+  it('fetchForExport_twoPages_concatenatesThemInOrderWithTheLargestPageSize', () => {
+    // GIVEN
+    const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' };
+    let result: AuditExport | undefined;
+
+    // WHEN
+    service.fetchForExport(filters).subscribe(value => (result = value));
+    const first = expectPage(0);
+    first.flush({ items: entries(100), total: 130, nextOffset: 100 });
+    const second = expectPage(100);
+    second.flush({ items: entries(30, 100), total: 130, nextOffset: null });
+
+    // THEN
+    expect(first.request.params.get('limit')).toBe('100');
+    expect(first.request.params.get('resource')).toBe('PAR-13');
+    expect(second.request.params.get('resource')).toBe('PAR-13');
+    expect(result?.entries.length).toBe(130);
+    expect(result?.entries[0].eventId).toBe('evt-0');
+    expect(result?.entries[129].eventId).toBe('evt-129');
+    expect(result?.truncated).toBe(false);
+  });
+
+  it('fetchForExport_moreRecordsThanTheCap_stopsAtTheCapAndFlagsIt', () => {
+    // GIVEN
+    let result: AuditExport | undefined;
+    service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe(value => (result = value));
+
+    // WHEN
+    for (let offset = 0; offset < MAX_EXPORT_ROWS; offset += 100) {
+      expectPage(offset).flush({
+        items: entries(100, offset),
+        total: 5000,
+        nextOffset: offset + 100,
+      });
+    }
+
+    // THEN
+    expect(result?.entries.length).toBe(MAX_EXPORT_ROWS);
+    expect(result?.truncated).toBe(true);
+  });
+
+  it('fetchForExport_nextOffsetDoesNotMoveForward_stopsInsteadOfLooping', () => {
+    // GIVEN
+    let result: AuditExport | undefined;
+    service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe(value => (result = value));
+
+    // WHEN
+    expectPage(0).flush({ items: entries(2), total: null, nextOffset: 0 });
+
+    // THEN
+    expect(result).toEqual({ entries: entries(2), truncated: false });
+  });
+
+  it('fetchForExport_nullItems_returnsNoRecords', () => {
+    // GIVEN
+    let result: AuditExport | undefined;
+    service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe(value => (result = value));
+
+    // WHEN
+    expectPage(0).flush({ items: null, total: null, nextOffset: null });
+
+    // THEN
+    expect(result).toEqual({ entries: [], truncated: false });
+  });
+
+  it('fetchForExport_backendFails_propagatesTheError', () => {
+    // GIVEN
+    let failure: unknown;
+    service.fetchForExport(EMPTY_AUDIT_FILTERS).subscribe({
+      error: (error: unknown) => {
+        failure = error;
+      },
+    });
+
+    // WHEN
+    expectPage(0).flush(
+      { status: 503, message: 'Service Unavailable' },
+      { status: 503, statusText: 'Service Unavailable' },
+    );
+
+    // THEN
+    expect(failure).toBeDefined();
+  });
+});
+
+describe('buildAuditParams', () => {
+  it('buildAuditParams_customLimit_usesItInsteadOfTheScreenPageSize', () => {
+    // GIVEN
+    const query: AuditQuery = { filters: { ...EMPTY_AUDIT_FILTERS, actorId: 'usr-1' }, offset: 40 };
+
+    // WHEN
+    const params = buildAuditParams(query, 100);
+
+    // THEN
+    expect(params).toEqual({ limit: 100, offset: 40, actorId: 'usr-1' });
   });
 });
 

@@ -1,5 +1,6 @@
 import { HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -9,6 +10,7 @@ import {
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
 import type {
   UnreadCountResponse,
   UserNotification,
@@ -137,9 +139,13 @@ function page(
 describe('NotificationsService', () => {
   let service: NotificationsService;
   let http: HttpStub;
+  let router: { url: string };
+  let toast: { info: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     http = new HttpStub();
+    router = { url: '/dashboard' };
+    toast = { info: vi.fn() };
     FakeEventSource.last = null;
     const factory: NotificationEventSourceFactory = (url, withCredentials) =>
       new FakeEventSource(url, withCredentials) as unknown as EventSource;
@@ -148,10 +154,16 @@ describe('NotificationsService', () => {
       providers: [
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
+        { provide: Router, useValue: router },
+        { provide: ToastService, useValue: toast },
         { provide: NOTIFICATION_EVENT_SOURCE_FACTORY, useValue: factory },
       ],
     });
     service = TestBed.inject(NotificationsService);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('stores the unread count and skips case conversion', () => {
@@ -260,6 +272,59 @@ describe('NotificationsService', () => {
 
     expect(service.unreadCount()).toBe(5);
     expect(service.notifications()[0]?.id).toBe('live');
+  });
+
+  it('marks an active focused chat notification read without showing a toast', () => {
+    router.url = '/chat/channel-101';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-live'),
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(service.unreadCount()).toBe(0);
+    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(http.calls.some(call => call.endpoint === '/api/notifications/chat-live/read')).toBe(
+      true,
+    );
+  });
+
+  it('shows a toast for chat notifications outside the active focused room', () => {
+    router.url = '/chat/other-channel';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-live'),
+      title: 'Nuevo mensaje',
+      body: 'Te escribieron en la sala',
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
+    expect(service.unreadCount()).toBe(1);
+    expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
 
   it('closes the stream', () => {

@@ -14,9 +14,9 @@ export interface AuditErrorView {
  * Maps a failed `GET /backoffice/audit` to a message for the ADMIN.
  *
  * The Backoffice answers `ErrorApi`: 400 for an invalid filter, 401 without a
- * valid session, 403 without the ADMIN role, 502 when T01 rejects the call or
- * does not expose the history, and 503 when T01 is unreachable. A 401 is not
- * redirected here: the session flow of the app owns that.
+ * valid session and 403 without the ADMIN role. It serves the history itself,
+ * so a 502 or 503 comes from the Gateway when the Backoffice cannot answer.
+ * A 401 is not redirected here: the session flow of the app owns that.
  */
 export function describeAuditError(error: unknown): AuditErrorView {
   const errorApi = toErrorApi(error);
@@ -42,13 +42,13 @@ export function describeAuditError(error: unknown): AuditErrorView {
     case 0:
     case 503:
       return {
-        message: 'El servicio de identidad no está disponible. Reintentá en unos minutos.',
+        message: 'El Backoffice no está disponible. Reintentá en unos minutos.',
         detail: null,
         retryable: true,
       };
     case 502:
       return {
-        message: 'El servicio de identidad no pudo devolver el historial de auditoría.',
+        message: 'El Backoffice no pudo devolver el historial de auditoría.',
         detail: errorApi.message,
         retryable: true,
       };
