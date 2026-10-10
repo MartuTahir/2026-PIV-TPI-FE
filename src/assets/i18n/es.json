@@ -1,4 +1,86 @@
 {
+  "challengeForm": {
+    "createTitle": "Crear desafío",
+    "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
+    "editTitle": "Editar desafío",
+    "definition": "Información del desafío",
+    "settings": "Configuración",
+    "basicInformation": "Datos básicos",
+    "optionalDetails": "Descripción y fecha límite",
+    "backToCatalog": "Volver al catálogo",
+    "backToList": "Volver a la lista",
+    "close": "Cerrar",
+    "cancel": "Cancelar",
+    "creating": "Creando...",
+    "saving": "Guardando...",
+    "save": "Guardar cambios",
+    "createError": "No se pudo crear el desafío",
+    "saveError": "No se pudieron guardar los cambios",
+    "saved": "Cambios guardados",
+    "loading": "Cargando desafío...",
+    "loadError": "No se pudo cargar el desafío",
+    "loadErrorDescription": "Verificá el identificador o intentá nuevamente.",
+    "publishTitle": "Publicar desafío",
+    "publishTab": "Publicar",
+    "publishError": "No se pudo publicar el desafío",
+    "published": "Desafío publicado",
+    "publishing": "Publicando...",
+    "fields": {
+      "title": "Título del desafío",
+      "titlePlaceholder": "Ej. Introducción a algoritmos",
+      "titleHint": "Máximo 100 caracteres.",
+      "description": "Descripción (opcional)",
+      "descriptionPlaceholder": "Breve descripción o consigna inicial",
+      "type": "Tipo",
+      "difficulty": "Dificultad",
+      "retries": "Reintentos permitidos",
+      "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
+      "mandatory": "Desafío obligatorio",
+      "mandatoryHint": "Los alumnos deben completarlo para avanzar.",
+      "deadline": "Fecha límite de entrega",
+      "cohort": "Comisión",
+      "cohortPlaceholder": "Elegí una comisión",
+      "publishDeadline": "Fecha límite"
+    },
+    "notification": {
+      "label": "Mensaje personalizado (opcional)",
+      "placeholder": "Escribí un mensaje para tus alumnos",
+      "sanitized": "Mensaje sin formato",
+      "preview": "Vista previa de la notificación",
+      "confirm": "Confirmar mensaje"
+    },
+    "validation": {
+      "titleRequired": "El título es requerido y no puede estar vacío.",
+      "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "descriptionTooLong": "La descripción no puede superar los 100 caracteres.",
+      "typeRequired": "Seleccioná un tipo de desafío válido.",
+      "difficultyRequired": "Seleccioná una dificultad válida.",
+      "retriesRequired": "Los reintentos son obligatorios.",
+      "retriesInvalid": "Los reintentos deben ser un número entero mayor o igual a 0.",
+      "thresholdRequired": "El puntaje de aprobación es obligatorio.",
+      "thresholdInvalid": "El puntaje de aprobación debe ser un número entero entre 0 y {{ maximum }}."
+    },
+    "errors": {
+      "invalidId": "Identificador de desafío no válido.",
+      "create": "Ocurrió un error al intentar crear el desafío en el servidor.",
+      "update": "Ocurrió un error al intentar actualizar el desafío.",
+      "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
+      "publishContext": "No se pudo determinar el desafío o el docente autenticado.",
+      "publishRoster": "La comisión elegida no tiene alumnos validados para notificar.",
+      "publish": "Ocurrió un error al intentar publicar el desafío."
+    },
+    "saveSuccess": "Los cambios se guardaron exitosamente.",
+    "publishSuccess": "Desafío publicado correctamente. Se notificó a {{ count }} alumno(s).",
+    "delete": {
+      "title": "Eliminar desafío",
+      "subtitle": "Confirmación de acción",
+      "question": "¿Deseás eliminar este desafío?",
+      "warning": "Esta acción no se puede deshacer.",
+      "confirm": "Eliminar desafío",
+      "deleting": "Eliminando...",
+      "error": "No se pudo eliminar el desafío"
+    }
+  },
   "evidencePanel": {
     "entry": {
       "viewEvidence": "Ver evidencia"
@@ -287,8 +369,35 @@
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
+    "view": {
+      "label": "Vista del catálogo",
+      "cards": "Grilla",
+      "list": "Tabla"
+    },
+    "noDueDate": "Sin vencimiento",
+    "unavailableDate": "Fecha no disponible",
+    "coins": "Monedas",
+    "xpMultiplier": "Multiplicador de XP",
+    "multiplier": "{{ value }}×",
+    "engineDefault": "Predeterminado",
+    "defaultRewards": "Recompensas predeterminadas",
+    "retriesValue": "{{ count }} reintentos",
+    "coinsValue": "{{ count }} monedas",
+    "xpValue": "{{ value }}× XP",
+    "createdAt": "Creado",
+    "closeDetails": "Cerrar detalles",
+    "details": "Más información",
+    "viewDetails": "Ver detalle",
+    "detailsNamed": "Ver información de {{ title }}",
+    "openChallenge": "Abrir desafío",
+    "loadContentNamed": "Cargar contenido de {{ title }}",
+    "removeNamed": "Eliminar {{ title }}",
     "columns": {
       "title": "Título",
+      "difficulty": "Dificultad",
+      "dueDate": "Vencimiento",
+      "rules": "Evaluación",
+      "rewards": "Recompensas",
       "type": "Tipo",
       "material": "Material",
       "status": "Estado",
@@ -347,6 +456,7 @@
     "type": "Tipo",
     "allTypes": "Todos los tipos",
     "material": "Material",
+    "filters": "Filtros",
     "allMaterials": "Todos los materiales",
     "advanced": "Más filtros",
     "allDifficulties": "Todas las dificultades",
@@ -408,11 +518,13 @@
     "annulled": "Intento anulado correctamente.",
     "closedError": "El intento ya está cerrado. Cerrá este diálogo y actualizá la página para consultar su estado.",
     "annulError": "No se pudo anular el intento. El cambio no fue confirmado. Conservamos el motivo para que puedas reintentar.",
+    "rawScore": "Original: {{ score }}",
+    "late": "Entrega tardía",
     "columns": {
       "student": "Alumno",
       "state": "Estado",
       "started": "Inicio",
-      "score": "Puntaje del corrector",
+      "score": "Puntaje",
       "action": "Acción"
     },
     "types": {
@@ -540,7 +652,125 @@
       "MANDATORY": "obligatoriedad",
       "RETRIES": "reintentos",
       "APPROVAL_THRESHOLD": "umbral de aprobación",
-      "CONTENT_REFERENCE": "contenido"
+      "CONTENT_REFERENCE": "contenido",
+      "DUE_DATE": "fecha límite",
+      "OPENS_AT": "apertura",
+      "CLOSES_AT": "cierre",
+      "LATE_POLICY": "política de entregas tardías",
+      "LATE_PENALTY_PERCENT": "penalización por entrega tardía",
+      "TIME_LIMIT_MINUTES": "límite de tiempo",
+      "ON_TIME_LIMIT": "acción al vencer el tiempo",
+      "COOLDOWN_MINUTES": "espera entre intentos",
+      "GRADING_MODE": "modo de corrección",
+      "MAX_SCORE": "escala de puntaje",
+      "THRESHOLD_INCLUSIVE": "umbral inclusivo",
+      "SCORE_ROUNDING": "redondeo de puntaje",
+      "COUNTED_ATTEMPT": "intento que cuenta",
+      "RETRY_PENALTY_PERCENT": "penalización por reintento",
+      "COINS": "monedas",
+      "XP_MULTIPLIER": "multiplicador de experiencia",
+      "QUALITY_VARIATION_ENABLED": "variación por calidad",
+      "AI_ADJUSTMENT_ENABLED": "ajuste por IA",
+      "ITEMS_ALLOWED": "uso de items",
+      "ALLOWED_ITEM_EFFECTS": "efectos permitidos",
+      "MAX_ITEMS_PER_ATTEMPT": "máximo de items por intento",
+      "LIFE_AT_STAKE_POLICY": "vida en juego",
+      "RECOVERY_ALLOWED": "desafío de recuperación",
+      "LLM_ALLOWED": "variante LLM",
+      "LLM_COMPLEXITY": "complejidad LLM",
+      "VISIBLE_BEFORE_OPEN": "visible antes de abrir",
+      "RESULTS_VISIBILITY": "visibilidad de resultados"
+    }
+  },
+  "challengeSettings": {
+    "window": {
+      "title": "Ventana y tiempo",
+      "opensAt": "Apertura de intentos",
+      "closesAt": "Cierre de intentos",
+      "timeLimitMinutes": "Límite de tiempo (minutos)",
+      "onTimeLimit": "Al vencer el tiempo",
+      "cooldownMinutes": "Espera entre intentos (minutos)",
+      "latePolicy": "Entregas tardías",
+      "latePenaltyPercent": "Penalización por entrega tardía (%)",
+      "orderError": "La apertura debe ser anterior al cierre.",
+      "latePenaltyRequired": "Indicá la penalización para esta política."
+    },
+    "validation": {
+      "range": "Ingresá un valor entre {{ min }} y {{ max }}.",
+      "xpMultiplier": "Ingresá un valor entre 0 y {{ maximum }}, con hasta {{ decimals }} decimales.",
+      "effectsInvalid": "El efecto \"{{ value }}\" no es válido.",
+      "effectsTooMany": "Se permiten hasta {{ maximum }} efectos."
+    },
+    "grading": {
+      "title": "Calificación",
+      "gradingMode": "Quién corrige",
+      "maxScore": "Escala de puntaje",
+      "thresholdInclusive": "El umbral aprueba con igualdad",
+      "scoreRounding": "Redondeo del puntaje",
+      "countedAttempt": "Intento que cuenta",
+      "retryPenaltyPercent": "Penalización por reintento (%)"
+    },
+    "rewards": {
+      "title": "Premios",
+      "coins": "Monedas al aprobar",
+      "xpMultiplier": "Multiplicador de experiencia",
+      "qualityVariationEnabled": "Aplicar variación por calidad (PAR-04)",
+      "aiAdjustmentEnabled": "Aplicar ajuste por IA (PAR-05)"
+    },
+    "items": {
+      "title": "Items",
+      "itemsAllowed": "Permitir items",
+      "allowedItemEffects": "Efectos permitidos",
+      "effectsHint": "Separados por coma; vacío habilita todos los efectos.",
+      "maxItemsPerAttempt": "Máximo de items por intento"
+    },
+    "lives": {
+      "title": "Vidas y variantes",
+      "lifeAtStakePolicy": "Vida en juego en intentos normales",
+      "recoveryAllowed": "Sirve como desafío de recuperación",
+      "llmAllowed": "Admite variante LLM",
+      "llmComplexity": "Complejidad LLM (PAR-02)"
+    },
+    "visibility": {
+      "title": "Visibilidad",
+      "visibleBeforeOpen": "Visible antes de la apertura",
+      "resultsVisibility": "Momento de ver nota y veredicto"
+    },
+    "options": {
+      "latePolicy": {
+        "ACCEPT": "Aceptar",
+        "ACCEPT_WITH_PENALTY": "Aceptar con penalización",
+        "REJECT": "Rechazar"
+      },
+      "onTimeLimit": {
+        "SUBMIT": "Entregar",
+        "CLOSE": "Cerrar",
+        "MARK_LATE": "Marcar como tardío"
+      },
+      "gradingMode": {
+        "AUTOMATIC": "Automática",
+        "MANUAL": "Manual",
+        "MIXED": "Mixta"
+      },
+      "scoreRounding": {
+        "HALF_UP": "Redondeo estándar",
+        "DOWN": "Hacia abajo",
+        "NONE": "Sin redondeo"
+      },
+      "countedAttempt": {
+        "BEST": "Mejor intento",
+        "LAST": "Último intento",
+        "FIRST_PASSED": "Primer aprobado"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Nunca",
+        "LAST_ATTEMPT": "Último intento",
+        "EVERY_ATTEMPT": "Todos los intentos"
+      },
+      "resultsVisibility": {
+        "ON_CORRECTION": "Al corregir",
+        "AFTER_CLOSE": "Al cerrar"
+      }
     }
   },
   "badges": {
@@ -1245,7 +1475,7 @@
   "chat": {
     "channel": {
       "backToRooms": "Volver a salas",
-      "historyNotice": "Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.",
+      "historyNotice": "Se muestra la última página del historial y los mensajes de esta sesión.",
       "loadingRoom": "Cargando sala",
       "errorTitle": "Error",
       "loadError": "No se pudo cargar la sala.",

@@ -1,4 +1,86 @@
 {
+  "challengeForm": {
+    "createTitle": "Create challenge",
+    "createSubtitle": "Set the academic and configuration parameters for the statement.",
+    "editTitle": "Edit challenge",
+    "definition": "Challenge information",
+    "settings": "Settings",
+    "basicInformation": "Basic information",
+    "optionalDetails": "Description and deadline",
+    "backToCatalog": "Back to catalog",
+    "backToList": "Back to list",
+    "close": "Close",
+    "cancel": "Cancel",
+    "creating": "Creating...",
+    "saving": "Saving...",
+    "save": "Save changes",
+    "createError": "Could not create challenge",
+    "saveError": "Could not save changes",
+    "saved": "Changes saved",
+    "loading": "Loading challenge...",
+    "loadError": "Could not load challenge",
+    "loadErrorDescription": "Check the identifier or try again.",
+    "publishTitle": "Publish challenge",
+    "publishTab": "Publish",
+    "publishError": "Could not publish challenge",
+    "published": "Challenge published",
+    "publishing": "Publishing...",
+    "fields": {
+      "title": "Challenge title",
+      "titlePlaceholder": "E.g. Introduction to algorithms",
+      "titleHint": "Maximum 100 characters.",
+      "description": "Description (optional)",
+      "descriptionPlaceholder": "Short description or initial instructions",
+      "type": "Type",
+      "difficulty": "Difficulty",
+      "retries": "Allowed retries",
+      "threshold": "Passing score (0 to {{ maximum }})",
+      "mandatory": "Required challenge",
+      "mandatoryHint": "Students must complete it to advance.",
+      "deadline": "Submission deadline",
+      "cohort": "Cohort",
+      "cohortPlaceholder": "Choose a cohort",
+      "publishDeadline": "Deadline"
+    },
+    "notification": {
+      "label": "Custom message (optional)",
+      "placeholder": "Write a message for your students",
+      "sanitized": "Plain-text message",
+      "preview": "Notification preview",
+      "confirm": "Confirm message"
+    },
+    "validation": {
+      "titleRequired": "Enter a challenge title.",
+      "titleTooLong": "The title cannot exceed 100 characters.",
+      "descriptionTooLong": "The description cannot exceed 100 characters.",
+      "typeRequired": "Select a valid challenge type.",
+      "difficultyRequired": "Select a valid difficulty.",
+      "retriesRequired": "Enter the number of retries.",
+      "retriesInvalid": "Retries must be a whole number greater than or equal to 0.",
+      "thresholdRequired": "Enter the passing score.",
+      "thresholdInvalid": "The passing score must be a whole number between 0 and {{ maximum }}."
+    },
+    "errors": {
+      "invalidId": "Invalid challenge identifier.",
+      "create": "An error occurred while creating the challenge.",
+      "update": "An error occurred while updating the challenge.",
+      "delete": "An error occurred while deleting the challenge. Please try again.",
+      "publishContext": "The challenge or authenticated professor could not be identified.",
+      "publishRoster": "The selected cohort has no validated students to notify.",
+      "publish": "An error occurred while publishing the challenge."
+    },
+    "saveSuccess": "Changes saved successfully.",
+    "publishSuccess": "Challenge published successfully. {{ count }} student(s) were notified.",
+    "delete": {
+      "title": "Delete challenge",
+      "subtitle": "Action confirmation",
+      "question": "Do you want to delete this challenge?",
+      "warning": "This action cannot be undone.",
+      "confirm": "Delete challenge",
+      "deleting": "Deleting...",
+      "error": "Could not delete challenge"
+    }
+  },
   "evidencePanel": {
     "entry": {
       "viewEvidence": "View evidence"
@@ -287,8 +369,35 @@
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
+    "view": {
+      "label": "Catalog view",
+      "cards": "Grid",
+      "list": "Table"
+    },
+    "noDueDate": "No deadline",
+    "unavailableDate": "Date unavailable",
+    "coins": "Coins",
+    "xpMultiplier": "XP multiplier",
+    "multiplier": "{{ value }}×",
+    "engineDefault": "Default",
+    "defaultRewards": "Default rewards",
+    "retriesValue": "{{ count }} retries",
+    "coinsValue": "{{ count }} coins",
+    "xpValue": "{{ value }}× XP",
+    "createdAt": "Created",
+    "closeDetails": "Close details",
+    "details": "More information",
+    "viewDetails": "View details",
+    "detailsNamed": "View information about {{ title }}",
+    "openChallenge": "Open challenge",
+    "loadContentNamed": "Add content to {{ title }}",
+    "removeNamed": "Delete {{ title }}",
     "columns": {
       "title": "Title",
+      "difficulty": "Difficulty",
+      "dueDate": "Due date",
+      "rules": "Evaluation",
+      "rewards": "Rewards",
       "type": "Type",
       "material": "Material",
       "status": "Status",
@@ -347,6 +456,7 @@
     "type": "Type",
     "allTypes": "All types",
     "material": "Material",
+    "filters": "Filters",
     "allMaterials": "All materials",
     "advanced": "More filters",
     "allDifficulties": "All difficulties",
@@ -408,11 +518,13 @@
     "annulled": "Attempt cancelled successfully.",
     "closedError": "This attempt is already closed. Close this dialog and refresh the page to see its status.",
     "annulError": "The attempt could not be cancelled. The change was not confirmed. Your reason has been kept so you can retry.",
+    "rawScore": "Raw: {{ score }}",
+    "late": "Late submission",
     "columns": {
       "student": "Student",
       "state": "Status",
       "started": "Started",
-      "score": "Grader score",
+      "score": "Score",
       "action": "Action"
     },
     "types": {
@@ -540,7 +652,125 @@
       "MANDATORY": "mandatory status",
       "RETRIES": "retries",
       "APPROVAL_THRESHOLD": "approval threshold",
-      "CONTENT_REFERENCE": "content"
+      "CONTENT_REFERENCE": "content",
+      "DUE_DATE": "due date",
+      "OPENS_AT": "opening",
+      "CLOSES_AT": "closing",
+      "LATE_POLICY": "late policy",
+      "LATE_PENALTY_PERCENT": "late penalty",
+      "TIME_LIMIT_MINUTES": "time limit",
+      "ON_TIME_LIMIT": "action on time limit",
+      "COOLDOWN_MINUTES": "cooldown between attempts",
+      "GRADING_MODE": "grading mode",
+      "MAX_SCORE": "score scale",
+      "THRESHOLD_INCLUSIVE": "inclusive threshold",
+      "SCORE_ROUNDING": "score rounding",
+      "COUNTED_ATTEMPT": "counted attempt",
+      "RETRY_PENALTY_PERCENT": "retry penalty",
+      "COINS": "coins",
+      "XP_MULTIPLIER": "experience multiplier",
+      "QUALITY_VARIATION_ENABLED": "quality variation",
+      "AI_ADJUSTMENT_ENABLED": "AI adjustment",
+      "ITEMS_ALLOWED": "item usage",
+      "ALLOWED_ITEM_EFFECTS": "allowed effects",
+      "MAX_ITEMS_PER_ATTEMPT": "max items per attempt",
+      "LIFE_AT_STAKE_POLICY": "life at stake",
+      "RECOVERY_ALLOWED": "recovery challenge",
+      "LLM_ALLOWED": "LLM variant",
+      "LLM_COMPLEXITY": "LLM complexity",
+      "VISIBLE_BEFORE_OPEN": "visible before opening",
+      "RESULTS_VISIBILITY": "result visibility"
+    }
+  },
+  "challengeSettings": {
+    "window": {
+      "title": "Window and time",
+      "opensAt": "Attempts open at",
+      "closesAt": "Attempts close at",
+      "timeLimitMinutes": "Time limit (minutes)",
+      "onTimeLimit": "When the time limit is reached",
+      "cooldownMinutes": "Wait between attempts (minutes)",
+      "latePolicy": "Late submissions",
+      "latePenaltyPercent": "Late penalty (%)",
+      "orderError": "Opening must be before closing.",
+      "latePenaltyRequired": "Set the penalty for this policy."
+    },
+    "validation": {
+      "range": "Enter a value between {{ min }} and {{ max }}.",
+      "xpMultiplier": "Enter a value between 0 and {{ maximum }}, with up to {{ decimals }} decimals.",
+      "effectsInvalid": "The effect \"{{ value }}\" is not valid.",
+      "effectsTooMany": "Up to {{ maximum }} effects are allowed."
+    },
+    "grading": {
+      "title": "Grading",
+      "gradingMode": "Who grades",
+      "maxScore": "Score scale",
+      "thresholdInclusive": "A score equal to the threshold approves",
+      "scoreRounding": "Score rounding",
+      "countedAttempt": "Attempt that counts",
+      "retryPenaltyPercent": "Retry penalty (%)"
+    },
+    "rewards": {
+      "title": "Rewards",
+      "coins": "Coins on approval",
+      "xpMultiplier": "Experience multiplier",
+      "qualityVariationEnabled": "Apply quality variation (PAR-04)",
+      "aiAdjustmentEnabled": "Apply AI adjustment (PAR-05)"
+    },
+    "items": {
+      "title": "Items",
+      "itemsAllowed": "Allow items",
+      "allowedItemEffects": "Allowed effects",
+      "effectsHint": "Comma separated; empty allows every effect.",
+      "maxItemsPerAttempt": "Max items per attempt"
+    },
+    "lives": {
+      "title": "Lives and variants",
+      "lifeAtStakePolicy": "Life at stake on normal attempts",
+      "recoveryAllowed": "Can serve as a recovery challenge",
+      "llmAllowed": "Admits an LLM variant",
+      "llmComplexity": "LLM complexity (PAR-02)"
+    },
+    "visibility": {
+      "title": "Visibility",
+      "visibleBeforeOpen": "Visible before opening",
+      "resultsVisibility": "When score and verdict are shown"
+    },
+    "options": {
+      "latePolicy": {
+        "ACCEPT": "Accept",
+        "ACCEPT_WITH_PENALTY": "Accept with penalty",
+        "REJECT": "Reject"
+      },
+      "onTimeLimit": {
+        "SUBMIT": "Submit",
+        "CLOSE": "Close",
+        "MARK_LATE": "Mark late"
+      },
+      "gradingMode": {
+        "AUTOMATIC": "Automatic",
+        "MANUAL": "Manual",
+        "MIXED": "Mixed"
+      },
+      "scoreRounding": {
+        "HALF_UP": "Standard rounding",
+        "DOWN": "Round down",
+        "NONE": "No rounding"
+      },
+      "countedAttempt": {
+        "BEST": "Best attempt",
+        "LAST": "Last attempt",
+        "FIRST_PASSED": "First passed"
+      },
+      "lifeAtStakePolicy": {
+        "NEVER": "Never",
+        "LAST_ATTEMPT": "Last attempt",
+        "EVERY_ATTEMPT": "Every attempt"
+      },
+      "resultsVisibility": {
+        "ON_CORRECTION": "On correction",
+        "AFTER_CLOSE": "After closing"
+      }
     }
   },
   "badges": {
@@ -1245,7 +1475,7 @@
   "chat": {
     "channel": {
       "backToRooms": "Back to rooms",
-      "historyNotice": "Sent messages are visible in this session. The server does not yet provide chat history.",
+      "historyNotice": "The latest history page and the messages from this session are shown.",
       "loadingRoom": "Loading room",
       "errorTitle": "Error",
       "loadError": "Could not load the room.",

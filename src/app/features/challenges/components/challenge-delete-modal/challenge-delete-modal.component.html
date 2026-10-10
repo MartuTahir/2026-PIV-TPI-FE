@@ -2,35 +2,28 @@
   [open]="open()"
   (openChange)="open.set($event)"
   (closed)="onCancel()"
-  title="Eliminar desafío"
-  subtitle="Confirmación de acción"
+  [title]="'challengeForm.delete.title' | t"
+  [subtitle]="'challengeForm.delete.subtitle' | t"
+  [closeLabel]="'challengeForm.close' | t"
   size="sm"
   [dismissable]="!isDeleting()"
 >
   @if (errorMessage()) {
-    <generic-callout tone="red" title="Error al eliminar">
+    <generic-callout tone="danger" [title]="'challengeForm.delete.error' | t" role="alert">
       <p>{{ errorMessage() }}</p>
     </generic-callout>
   }
-
-  <p class="modal-message">
-    ¿Estás seguro de que deseás eliminar el desafío
-    <strong>"{{ challengeTitle() }}"</strong>
-    ? Esta acción no se puede deshacer.
-  </p>
-
+  <div class="modal-message">
+    <p>{{ 'challengeForm.delete.question' | t }}</p>
+    <strong>{{ challengeTitle() }}</strong>
+    <p>{{ 'challengeForm.delete.warning' | t }}</p>
+  </div>
   <div footer class="modal-footer-actions">
-    <generic-button variant="ghost" size="sm" [disabled]="isDeleting()" (click)="onCancel()">
-      Cancelar
+    <generic-button variant="ghost" [disabled]="isDeleting()" (click)="onCancel()">
+      {{ 'challengeForm.cancel' | t }}
     </generic-button>
-    <generic-button
-      variant="ghost"
-      size="sm"
-      class="btn-confirm-delete"
-      [disabled]="isDeleting()"
-      (click)="onConfirm()"
-    >
-      {{ isDeleting() ? 'Eliminando...' : 'Confirmar eliminación' }}
+    <generic-button variant="danger" [disabled]="isDeleting()" (click)="onConfirm()">
+      {{ (isDeleting() ? 'challengeForm.delete.deleting' : 'challengeForm.delete.confirm') | t }}
     </generic-button>
   </div>
 </generic-modal>
