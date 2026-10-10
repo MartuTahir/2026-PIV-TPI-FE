@@ -17,11 +17,12 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
         <circle cx="12" cy="12" r="3" />
       </symbol>
-      <symbol id="nav-scroll" viewBox="0 0 24 24">
-        <path d="M19 17V5a2 2 0 0 0-2-2H4" />
-        <path
-          d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
-        />
+      <symbol id="nav-report" viewBox="0 0 24 24">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+        <path d="M8 18v-2" />
+        <path d="M12 18v-5" />
+        <path d="M16 18v-3" />
       </symbol>
       <symbol id="nav-home" viewBox="0 0 24 24">
         <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

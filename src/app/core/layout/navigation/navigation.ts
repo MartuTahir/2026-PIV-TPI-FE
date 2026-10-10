@@ -23,7 +23,7 @@ export type NavIconName =
   | 'key'
   | 'users'
   | 'eye'
-  | 'scroll';
+  | 'report';
 
 /** One destination of the shell navigation. */
 export interface NavItem {
@@ -67,8 +67,6 @@ export function injectCurrentUrl(): Signal<string> {
 export interface RoleNavigation {
   readonly primary: readonly NavItem[];
   readonly secondary: readonly NavItem[];
-  /** Tighter rail without vertical centring, for roles whose rail stands for a long list. */
-  readonly dense?: boolean;
 }
 
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
@@ -92,7 +90,6 @@ const surveys: NavItem = { path: '/surveys', labelKey: 'navbar.items.surveys', i
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
  * role may open (it leads to the group's first section, the rest are tabs inside the screen).
- * Courses and challenges stay reachable below.
  *
  * @param can whether the session holds a capability; groups left without sections are left out.
  */
@@ -115,7 +112,8 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...groupItems], secondary: [courses, challenges], dense: true };
+  // Courses and challenges links are disabled for the Backoffice for now.
+  return { primary: [overview, ...groupItems], secondary: [] };
 }
 
 /** Everything the Backoffice offers, for a role that may open it all. */

@@ -21,11 +21,7 @@ import {
   imports: [NgTemplateOutlet, RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <nav
-      class="sidebar"
-      [class.dense]="navigation().dense"
-      [attr.aria-label]="'navbar.mainNav' | t"
-    >
+    <nav class="sidebar" [attr.aria-label]="'navbar.mainNav' | t">
       <a class="brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
 
       <ul class="group" role="list">

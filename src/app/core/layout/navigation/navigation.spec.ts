@@ -52,12 +52,7 @@ describe('shell navigation', () => {
       '/admin/alerts',
       '/admin/reports/builder',
     ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
-      '/courses',
-      '/challenges',
-    ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.dense).toBe(true);
-    expect(NAVIGATION_BY_ROLE.STUDENT.dense).toBeUndefined();
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary).toEqual([]);
   });
 
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {

@@ -129,7 +129,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
   {
     id: 'reports',
     labelKey: 'admin.backoffice.groups.reports',
-    icon: 'scroll',
+    icon: 'report',
     sections: [
       {
         id: 'report-builder',

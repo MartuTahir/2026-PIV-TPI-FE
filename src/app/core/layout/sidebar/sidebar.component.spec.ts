@@ -83,16 +83,4 @@ describe('SidebarComponent', () => {
     expect(current('/admin/admins')).toBe('page');
     expect(current('/admin/reports/builder')).toBeNull();
   });
-
-  it('packs the rail only for a navigation that asks for it', () => {
-    const nav = (): HTMLElement => host().querySelector('nav.sidebar')!;
-
-    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
-    fixture.detectChanges();
-    expect(nav().classList.contains('dense')).toBe(true);
-
-    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
-    fixture.detectChanges();
-    expect(nav().classList.contains('dense')).toBe(false);
-  });
 });
