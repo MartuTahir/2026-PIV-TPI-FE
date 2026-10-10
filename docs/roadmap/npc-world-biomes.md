@@ -108,6 +108,35 @@ only downloads the models a section uses. Measured on the same section (4 challe
 The librarian adds `Mage.glb` (~0.35 MB) + its book to every biome, unless the student's own avatar
 is a mage (then it is cached).
 
+## Zombie biome (post-apocalypse)
+
+Biome `zombie` (front `Zombie`, editor option "🧟 Zombie"). The backend has no `ZOMBIE` value yet, so
+`toBackendBiome` saves it as `MEADOW`. It keeps the standard section layout (no NPCs: chests,
+challenge towers and annexes as in the other non-moon biomes); only models and ambience change.
+
+**Assets** — `decoration/zombie/` (with its `LICENSE.txt`), **3.2 MB** in the repo; the browser only
+downloads what a section uses:
+
+| Folder        | Source                                                                                          | Weight  |
+| ------------- | ----------------------------------------------------------------------------------------------- | ------- |
+| `characters/` | Quaternius _Post Apocalypse Pack_ (3 zombies; some are CC-BY, credit kept in the `LICENSE.txt`) | 1.85 MB |
+| `props/`      | Quaternius _Post Apocalypse Pack_ (containers, barriers, street pieces, water tower), CC0       | 0.83 MB |
+| `city/`       | Kenney _City Kit (Commercial)_ (ruined skyline), CC0                                            | 0.48 MB |
+
+Paths and per-model fit live in `domain/world-gen/zombie-assets.ts` (`ZOMBIE_FIT` normalizes the
+size of each model to a hex).
+
+**Buildings** — no entry in `BIOME_BUILDINGS`: the challenge tower is the procedural
+`proc:container_stack` and the annexes are `container-green`/`container-red`. The water tower stands
+where the castle is. The positions are the same as with the medieval pack.
+
+**Effects** (all off with the effects toggle): animated campfires (`proc:fogata`) with sparks and
+smoke, zombies rooted beside the road that move as you pass (frozen in rest pose when off), and a
+ruined skyline in the backdrop. No graphic violence (blood is a flat splat).
+
+**Not done:** guardians and annexes handed by characters (as on the moon, HU-51) — optional task
+T-56.4.
+
 ## Known limitations
 
 - The section's biome is stored by the backend (`section.biome`, tpi-roadmap V22) and chosen in

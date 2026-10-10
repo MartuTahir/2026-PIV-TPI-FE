@@ -498,7 +498,7 @@ describe('world-gen v2 (world per section)', () => {
     const towers = wZ1.modules.filter(m => !m.moduleId.startsWith('__'));
     expect(towers.every(t => t.model === 'proc:container_stack')).toBe(true);
     expect(wZ1.attachments.every(x => x.model.includes('container-'))).toBe(true);
-    expect(wZ1.decor.some(d => d.model.includes('/Zombie/Characters/'))).toBe(true);
+    expect(wZ1.decor.some(d => d.model.includes('/zombie/characters/'))).toBe(true);
     const models = [...wZ1.decor.map(d => d.model), ...wZ1.ridge.map(m => m.model)];
     expect(
       models.some(m => m.includes('tree_') || m.includes('_grass') || m.includes('cactus')),
@@ -507,21 +507,21 @@ describe('world-gen v2 (world per section)', () => {
 
   it('zombie: ruined skyline in the backdrop, only there', () => {
     const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
-    expect(wZ.ridge.some(m => m.model.includes('/Zombie/City/'))).toBe(true);
+    expect(wZ.ridge.some(m => m.model.includes('/zombie/city/'))).toBe(true);
     expect(
       wZ.ridge.every(
-        m => m.model.includes('/Zombie/City/') || /mountain_[ABC]\.gltf$/.test(m.model),
+        m => m.model.includes('/zombie/city/') || /mountain_[ABC]\.gltf$/.test(m.model),
       ),
     ).toBe(true);
     const wP = genSectionWorld(section(), 'a1');
-    expect(wP.ridge.some(m => m.model.includes('/Zombie/'))).toBe(false);
+    expect(wP.ridge.some(m => m.model.includes('/zombie/'))).toBe(false);
   });
 
   it('zombie: rooted zombies beside the road and animated campfires, only in zombie', () => {
     const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
     const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
       (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-    const zombies = wZ.decor.filter(d => d.model.includes('/Zombie/Characters/'));
+    const zombies = wZ.decor.filter(d => d.model.includes('/zombie/characters/'));
     expect(zombies.length).toBeGreaterThanOrEqual(3);
     for (const z of zombies) expect(wZ.roads.some(r => dd(r, z) <= 2)).toBe(true);
     expect(wZ.decor.filter(d => d.model === 'proc:fogata').length).toBeGreaterThanOrEqual(1);

@@ -1,16 +1,15 @@
 /**
- * Post-apocalypse models of the zombie biome. They are the same GLBs the 3D viewer iframe
- * ships (`assets/roadmap/world-3d/Assets`), so nothing is duplicated. They come from a
- * different pack than the Hexagon kit, so their native size is unrelated to a tile:
+ * Post-apocalypse models of the zombie biome (`decoration/zombie/`, with its LICENSE.txt, next to
+ * the other biome kits). They come from a different pack than the Hexagon kit, so their native size is unrelated to a tile:
  * `ZOMBIE_FIT` normalizes each one so the engine can drop it on a hex without per-model code.
  */
 
-const BASE = '/assets/roadmap/world-3d/Assets';
-const DECO = `${BASE}/Zombie/Decoration`;
-const CHARS = `${BASE}/Zombie/Characters`;
+const BASE = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/zombie';
+const DECO = `${BASE}/props`;
+const CHARS = `${BASE}/characters`;
 
 export const ZOMBIE_MODELS = {
-  containerGreen: `${BASE}/House/Zombie/container-green.glb`,
+  containerGreen: `${DECO}/container-green.glb`,
   containerRed: `${DECO}/container-red.glb`,
   waterTower: `${DECO}/water-tower.glb`,
   trafficBarrier: `${DECO}/traffic-barrier.glb`,
@@ -33,7 +32,7 @@ export const ZOMBIE_MODELS = {
 } as const;
 
 /** Ruined city blocks (Kenney City Kit Commercial, CC0) used as the backdrop skyline. */
-const CITY = `${BASE}/Zombie/City`;
+const CITY = `${BASE}/city`;
 export const ZOMBIE_CITY_LOW: readonly string[] = [
   'low-detail-building-a',
   'low-detail-building-b',
