@@ -4,7 +4,7 @@ import { vi } from 'vitest';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type {
   CourseAccounting,
   EquipItemRequest,
@@ -17,7 +17,7 @@ import { EconomyInventoryComponent } from './economy-inventory.component';
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
-  const [course] = USER_ACCOUNTING_MOCK.courses;
+  const [course] = COURSES_FIXTURE;
 
   const show = (value: CourseAccounting): void => {
     fixture.componentRef.setInput('course', value);

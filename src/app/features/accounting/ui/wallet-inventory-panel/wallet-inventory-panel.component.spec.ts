@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { WalletInventoryPanelComponent } from './wallet-inventory-panel.component';
 
 describe('WalletInventoryPanelComponent', () => {
   let fixture: ComponentFixture<WalletInventoryPanelComponent>;
   let host: HTMLElement;
-  const [first, second] = USER_ACCOUNTING_MOCK.courses;
+  const [first, second] = COURSES_FIXTURE;
 
   const showCourse = (course: CourseAccounting): void => {
     fixture.componentRef.setInput('course', course);

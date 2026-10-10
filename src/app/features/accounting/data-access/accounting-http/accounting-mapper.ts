@@ -1,7 +1,18 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
-import { AccountingItem, CourseAccounting } from '../accounting.models';
+import {
+  AccountingChallengeType,
+  AccountingItem,
+  CHALLENGE_TYPE_META,
+  CourseAccounting,
+  CourseRef,
+  MAX_EQUIPPED_ITEMS_PER_CHALLENGE,
+} from '../accounting.models';
+import { levelFromXp } from '../level-curve';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
+
+/** Every course offers every challenge type until Course says otherwise. */
+const CHALLENGE_TYPES = Object.keys(CHALLENGE_TYPE_META) as AccountingChallengeType[];
 
 /** Icon drawn for each known Accounting `itemType`; unknown types fall back to a scroll. */
 const ITEM_TYPE_ICONS: Readonly<Record<string, GenericIconName>> = {
@@ -49,34 +60,32 @@ export function backendItemsToAccountingItems(items: BackendInventoryItem[]): Ac
 }
 
 /**
- * Overlays whatever Accounting returned on top of a course. `null` means that
- * endpoint was not available, so the current values are kept.
+ * Accounting of one course built only from what the services answered: balance and lives
+ * from Accounting `/me`, the inventory from `/me/items` and the XP from Roadmap.
+ * `totalXp` is `null` when Roadmap did not answer: the course is then marked
+ * `xpUnavailable` and its level is not to be shown.
  *
- * When the inventory is replaced every slot is freed: Accounting knows an
- * instance is `EQUIPPED`, but not for which challenge type or slot.
+ * Every slot starts free: Accounting knows an instance is `EQUIPPED`, but not for which
+ * challenge type or slot.
  */
-export function applyAccountingData(
-  course: CourseAccounting,
-  account: BackendAccountState | null,
-  items: BackendInventoryItem[] | null,
+export function toCourseAccounting(
+  course: CourseRef,
+  account: BackendAccountState,
+  items: BackendInventoryItem[],
+  totalXp: number | null,
 ): CourseAccounting {
-  const withAccount: CourseAccounting = account
-    ? {
-        ...course,
-        coins: account.availableBalance,
-        lives: account.currentLives,
-        maxLives: account.maxLives,
-      }
-    : course;
-  if (!items) {
-    return withAccount;
-  }
   return {
-    ...withAccount,
-    unlockedItems: backendItemsToAccountingItems(items),
-    equippedItems: withAccount.equippedItems.map(group => ({
-      ...group,
-      slots: group.slots.map(() => null),
+    ...course,
+    coins: account.availableBalance,
+    lives: account.currentLives,
+    maxLives: account.maxLives,
+    ...levelFromXp(totalXp ?? 0),
+    ...(totalXp === null ? { xpUnavailable: true } : {}),
+    challengeTypes: [...CHALLENGE_TYPES],
+    equippedItems: CHALLENGE_TYPES.map(challengeType => ({
+      challengeType,
+      slots: Array.from({ length: MAX_EQUIPPED_ITEMS_PER_CHALLENGE }, () => null),
     })),
+    unlockedItems: backendItemsToAccountingItems(items),
   };
 }

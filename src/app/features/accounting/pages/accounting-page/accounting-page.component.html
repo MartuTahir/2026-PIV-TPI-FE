@@ -1,8 +1,8 @@
 <section class="page">
   <app-economy-breadcrumb
     [section]="section()"
-    [course]="course()?.courseName ?? null"
-    [courseId]="course()?.courseId ?? null"
+    [course]="selected()?.courseName ?? null"
+    [courseId]="selected()?.courseId ?? null"
   />
 
   <header class="page-header">
@@ -16,16 +16,16 @@
     </generic-subtitle>
   </header>
 
-  @if (accounting.isLoading()) {
-    <generic-spinner label="Cargando tu economía..." />
-  } @else if (accounting.error()) {
+  @if (enrollments.isLoading()) {
+    <generic-spinner label="Cargando tus cursos..." />
+  } @else if (enrollments.error()) {
     <generic-callout tone="danger" title="Error">
-      <p>No pudimos cargar tu economía.</p>
-      <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
+      <p>No pudimos cargar tus cursos.</p>
+      <generic-button variant="ghost" size="sm" (click)="enrollments.reload()">
         Reintentar
       </generic-button>
     </generic-callout>
-  } @else if (course(); as current) {
+  } @else if (selected(); as current) {
     <app-economy-nav
       [current]="isInventory() ? 'inventory' : 'wallet'"
       [course]="current.courseId"
@@ -39,30 +39,41 @@
       />
     </div>
 
-    @if (isInventory()) {
-      <app-economy-inventory
-        [course]="current"
-        (equip)="accountingService.equipItem($event)"
-        (unequip)="accountingService.unequipItem($event)"
-      />
+    @if (accounting.error()) {
+      <generic-callout tone="danger" title="Error">
+        <p>No pudimos cargar tu economía en este curso.</p>
+        <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
+          Reintentar
+        </generic-button>
+      </generic-callout>
+    } @else if (course(); as loaded) {
+      @if (isInventory()) {
+        <app-economy-inventory
+          [course]="loaded"
+          (equip)="accounting.equipItem($event)"
+          (unequip)="accounting.unequipItem($event)"
+        />
+      } @else {
+        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <div class="wallet">
+          <app-wallet-movements
+            [movements]="movements()"
+            [loading]="movementsLoading()"
+            [error]="movementsError()"
+            [truncatedAt]="truncatedAt()"
+            [(resource)]="resourceFilter"
+            [(period)]="period"
+            (retry)="reloadMovements()"
+          />
+          <app-wallet-inventory-panel
+            [course]="loaded"
+            (manage)="goToInventory()"
+            (market)="goToMarket()"
+          />
+        </div>
+      }
     } @else {
-      <app-economy-stats [course]="current" (filter)="filterBy($event)" />
-      <div class="wallet">
-        <app-wallet-movements
-          [movements]="movements()"
-          [loading]="movementsLoading()"
-          [error]="movementsError()"
-          [truncatedAt]="truncatedAt()"
-          [(resource)]="resourceFilter"
-          [(period)]="period"
-          (retry)="reloadMovements()"
-        />
-        <app-wallet-inventory-panel
-          [course]="current"
-          (manage)="goToInventory()"
-          (market)="goToMarket()"
-        />
-      </div>
+      <generic-spinner label="Cargando tu economía..." />
     }
   } @else {
     <generic-empty-state

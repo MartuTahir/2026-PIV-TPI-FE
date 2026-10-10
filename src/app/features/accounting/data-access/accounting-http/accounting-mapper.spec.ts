@@ -1,5 +1,5 @@
-import { CourseAccounting } from '../accounting.models';
-import { applyAccountingData, backendItemsToAccountingItems } from './accounting-mapper';
+import { CourseRef } from '../accounting.models';
+import { backendItemsToAccountingItems, toCourseAccounting } from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
 const instance = (
@@ -26,25 +26,10 @@ const ACCOUNT: BackendAccountState = {
   isActive: true,
 };
 
-const COURSE: CourseAccounting = {
+const COURSE: CourseRef = {
   courseId: 'c-1',
   courseName: 'Course',
-  level: 1,
-  coins: 999,
-  lives: 5,
-  maxLives: 5,
-  totalXp: 0,
-  currentXp: 0,
-  levelXp: 100,
-  challengeTypes: ['practical'],
   backpack: { tone: 'red' },
-  equippedItems: [
-    {
-      challengeType: 'practical',
-      slots: [{ id: 'mock', name: 'Mock', icon: 'star', type: 'general', quantity: 1 }, null, null],
-    },
-  ],
-  unlockedItems: [{ id: 'mock', name: 'Mock', icon: 'star', type: 'general', quantity: 1 }],
 };
 
 describe('backendItemsToAccountingItems', () => {
@@ -87,25 +72,41 @@ describe('backendItemsToAccountingItems', () => {
   });
 });
 
-describe('applyAccountingData', () => {
-  it('keeps the course untouched when nothing was available', () => {
-    expect(applyAccountingData(COURSE, null, null)).toBe(COURSE);
-  });
+describe('toCourseAccounting', () => {
+  it('takes balance, lives and max lives from the account state', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
 
-  it('overlays balance, lives and max lives from the account state', () => {
-    const course = applyAccountingData(COURSE, ACCOUNT, null);
-
+    expect(course.courseId).toBe('c-1');
+    expect(course.courseName).toBe('Course');
+    expect(course.backpack).toEqual({ tone: 'red' });
     expect(course.coins).toBe(120);
     expect(course.lives).toBe(2);
     expect(course.maxLives).toBe(4);
-    expect(course.unlockedItems).toBe(COURSE.unlockedItems);
   });
 
-  it('replaces the inventory and frees every slot when items are available', () => {
-    const course = applyAccountingData(COURSE, null, [instance('i-1', 'LOOT_CHEST', 'Cofre')]);
+  it('derives the level from the Roadmap XP', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
 
-    expect(course.coins).toBe(999);
+    expect(course.totalXp).toBe(1250);
+    expect(course.level).toBe(3);
+    expect(course.xpUnavailable).toBeUndefined();
+  });
+
+  it('marks the XP as unavailable when Roadmap did not answer', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], null);
+
+    expect(course.xpUnavailable).toBe(true);
+  });
+
+  it('maps the inventory and starts with every slot free', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [instance('i-1', 'LOOT_CHEST', 'Cofre')], 0);
+
     expect(course.unlockedItems.map(i => i.id)).toEqual(['LOOT_CHEST:Cofre']);
-    expect(course.equippedItems[0].slots).toEqual([null, null, null]);
+    expect(course.challengeTypes).toEqual(['practical', 'theoretical', 'llm']);
+    expect(course.equippedItems.map(g => g.slots)).toEqual([
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+    ]);
   });
 });

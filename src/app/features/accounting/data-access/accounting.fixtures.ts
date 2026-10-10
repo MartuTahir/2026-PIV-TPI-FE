@@ -1,4 +1,4 @@
-import { AccountingItem, UserAccounting } from './accounting.models';
+import { AccountingItem, CourseAccounting } from './accounting.models';
 
 const ANGULAR_ITEMS = {
   scroll: {
@@ -97,74 +97,66 @@ const QA_ITEMS = {
 } satisfies Record<string, AccountingItem>;
 
 /**
- * Base data of `AccountingService`: courses, names, XP and backpacks come from here, and
- * balance, lives and inventory too while Accounting does not answer for a course.
- * `unlockedItems` is everything the student owns (`quantity` = owned units);
+ * Test data only: the app never falls back to it. Three courses with every challenge
+ * type; `unlockedItems` is everything the student owns (`quantity` = owned units) and
  * each equipped slot uses one unit of one of those items.
  */
-export const USER_ACCOUNTING_MOCK: UserAccounting = {
-  userId: '7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10',
-  name: 'Melina A.',
-  level: 7,
-  lives: 4,
-  maxLives: 5,
-  courses: [
-    {
-      courseId: 'course-angular-advanced',
-      courseName: 'Angular Avanzado',
-      level: 8,
-      coins: 450,
-      lives: 4,
-      maxLives: 5,
-      totalXp: 4540,
-      currentXp: 340,
-      levelXp: 700,
-      challengeTypes: ['practical', 'theoretical', 'llm'],
-      backpack: { tone: 'red', emblemText: 'A' },
-      equippedItems: [
-        { challengeType: 'practical', slots: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.star, null] },
-        { challengeType: 'theoretical', slots: [ANGULAR_ITEMS.clock, null, null] },
-        { challengeType: 'llm', slots: [ANGULAR_ITEMS.chat, ANGULAR_ITEMS.medal, null] },
-      ],
-      unlockedItems: Object.values(ANGULAR_ITEMS),
-    },
-    {
-      courseId: 'course-node-api',
-      courseName: 'Node API',
-      level: 6,
-      coins: 820,
-      lives: 3,
-      maxLives: 5,
-      totalXp: 3510,
-      currentXp: 510,
-      levelXp: 600,
-      challengeTypes: ['practical', 'theoretical', 'llm'],
-      backpack: { tone: 'green', emblemText: 'JS' },
-      equippedItems: [
-        { challengeType: 'practical', slots: [NODE_ITEMS.shield, NODE_ITEMS.fire, null] },
-        { challengeType: 'theoretical', slots: [NODE_ITEMS.search, null, null] },
-        { challengeType: 'llm', slots: [null, null, null] },
-      ],
-      unlockedItems: Object.values(NODE_ITEMS),
-    },
-    {
-      courseId: 'course-testing-qa',
-      courseName: 'Testing QA',
-      level: 5,
-      coins: 350,
-      lives: 5,
-      maxLives: 5,
-      totalXp: 2120,
-      currentXp: 120,
-      levelXp: 500,
-      challengeTypes: ['practical', 'theoretical', 'llm'],
-      backpack: { tone: 'cyan', emblemIcon: 'check' },
-      equippedItems: [
-        { challengeType: 'practical', slots: [QA_ITEMS.check, QA_ITEMS.bell, QA_ITEMS.medal] },
-        { challengeType: 'theoretical', slots: [QA_ITEMS.replay, null, null] },
-        { challengeType: 'llm', slots: [null, null, null] },
-      ],
-      unlockedItems: Object.values(QA_ITEMS),
-    },
-  ],
-};
+export const COURSES_FIXTURE: CourseAccounting[] = [
+  {
+    courseId: 'course-angular-advanced',
+    courseName: 'Angular Avanzado',
+    level: 8,
+    coins: 450,
+    lives: 4,
+    maxLives: 5,
+    totalXp: 4540,
+    currentXp: 340,
+    levelXp: 700,
+    challengeTypes: ['practical', 'theoretical', 'llm'],
+    backpack: { tone: 'red', emblemText: 'A' },
+    equippedItems: [
+      { challengeType: 'practical', slots: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.star, null] },
+      { challengeType: 'theoretical', slots: [ANGULAR_ITEMS.clock, null, null] },
+      { challengeType: 'llm', slots: [ANGULAR_ITEMS.chat, ANGULAR_ITEMS.medal, null] },
+    ],
+    unlockedItems: Object.values(ANGULAR_ITEMS),
+  },
+  {
+    courseId: 'course-node-api',
+    courseName: 'Node API',
+    level: 6,
+    coins: 820,
+    lives: 3,
+    maxLives: 5,
+    totalXp: 3510,
+    currentXp: 510,
+    levelXp: 600,
+    challengeTypes: ['practical', 'theoretical', 'llm'],
+    backpack: { tone: 'green', emblemText: 'JS' },
+    equippedItems: [
+      { challengeType: 'practical', slots: [NODE_ITEMS.shield, NODE_ITEMS.fire, null] },
+      { challengeType: 'theoretical', slots: [NODE_ITEMS.search, null, null] },
+      { challengeType: 'llm', slots: [null, null, null] },
+    ],
+    unlockedItems: Object.values(NODE_ITEMS),
+  },
+  {
+    courseId: 'course-testing-qa',
+    courseName: 'Testing QA',
+    level: 5,
+    coins: 350,
+    lives: 5,
+    maxLives: 5,
+    totalXp: 2120,
+    currentXp: 120,
+    levelXp: 500,
+    challengeTypes: ['practical', 'theoretical', 'llm'],
+    backpack: { tone: 'cyan', emblemIcon: 'check' },
+    equippedItems: [
+      { challengeType: 'practical', slots: [QA_ITEMS.check, QA_ITEMS.bell, QA_ITEMS.medal] },
+      { challengeType: 'theoretical', slots: [QA_ITEMS.replay, null, null] },
+      { challengeType: 'llm', slots: [null, null, null] },
+    ],
+    unlockedItems: Object.values(QA_ITEMS),
+  },
+];

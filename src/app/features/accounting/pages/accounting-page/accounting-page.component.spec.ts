@@ -1,4 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -15,9 +16,13 @@ import type {
   BackendHistoryPage,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
-import type { CourseAccounting, UserAccounting } from '../../data-access/accounting.models';
-import { AccountingService } from '../../data-access/accounting.service';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
+import type { CourseAccounting } from '../../data-access/accounting.models';
+import {
+  CourseAccountingRef,
+  CourseAccountingService,
+} from '../../data-access/course-accounting.service';
+import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
 
 interface State {
@@ -59,6 +64,9 @@ type LivesPage = BackendHistoryPage<BackendLivesMovement>;
 interface Options {
   coins?: CoinsPage;
   lives?: LivesPage;
+  /** State of the enrollments request, the list of courses. */
+  enrollments?: State;
+  /** State of the picked course request. */
   accounting?: State;
   /** State of the coins ledger request. */
   coinsState?: State;
@@ -75,27 +83,38 @@ interface Opened {
   host: HTMLElement;
   asked: Asked;
   harness: RouterTestingHarness;
-  accounting: HttpResourceRef<UserAccounting | undefined>;
+  enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined>;
+  accounting: CourseAccountingRef;
   coins: HttpResourceRef<CoinsPage | undefined>;
   lives: HttpResourceRef<LivesPage | undefined>;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
   const asked = {} as Asked;
-  const accounting = stubResource<UserAccounting>(
-    options.accounting?.error
-      ? undefined
-      : { ...USER_ACCOUNTING_MOCK, courses: options.courses ?? USER_ACCOUNTING_MOCK.courses },
-    options.accounting,
-  );
+  const courses = options.courses ?? COURSES_FIXTURE;
+  const listed = !options.enrollments?.loading && !options.enrollments?.error;
+  const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
+  const loaded = !options.accounting?.loading && !options.accounting?.error;
+  let accounting = {} as CourseAccountingRef;
+  const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
+    accounting = {
+      value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
+      isLoading: signal(options.accounting?.loading ?? false),
+      error: signal(options.accounting?.error ? new Error('boom') : undefined),
+      reload: vi.fn<() => void>(),
+      equipItem: vi.fn(),
+      unequipItem: vi.fn(),
+    };
+    return accounting;
+  };
   const coins = stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
   const lives = stubResource(options.lives ?? movementsPage([], 0));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([{ path: 'accounting', children: ACCOUNTING_ROUTES }]),
       {
-        provide: AccountingService,
-        useValue: { userAccounting: accounting, equipItem: vi.fn(), unequipItem: vi.fn() },
+        provide: CourseAccountingService,
+        useValue: { enrollments, courses: signal(listed ? courses : []), courseAccounting },
       },
       {
         provide: AccountingApiService,
@@ -119,12 +138,20 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url, AccountingPageComponent);
   harness.detectChanges();
-  return { host: harness.routeNativeElement!, asked, harness, accounting, coins, lives };
+  return {
+    host: harness.routeNativeElement!,
+    asked,
+    harness,
+    enrollments,
+    accounting,
+    coins,
+    lives,
+  };
 }
 
 describe('AccountingPageComponent', () => {
   describe('picked course', () => {
-    const [first, second, third] = USER_ACCOUNTING_MOCK.courses;
+    const [first, second, third] = COURSES_FIXTURE;
     const crumb = (host: HTMLElement): string =>
       host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
     const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
@@ -255,7 +282,7 @@ describe('AccountingPageComponent', () => {
   });
 
   describe('sections and states', () => {
-    const [first] = USER_ACCOUNTING_MOCK.courses;
+    const [first] = COURSES_FIXTURE;
     const DAY = 24 * 60 * 60 * 1000;
     const daysAgo = (iso: string | undefined): number =>
       (Date.now() - new Date(iso ?? '').getTime()) / DAY;
@@ -286,20 +313,56 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain('Arrastrá');
     });
 
-    it('shows a spinner while the economy loads', async () => {
-      const { host } = await open('/accounting', { accounting: { loading: true } });
+    it('shows a spinner while the courses load', async () => {
+      const { host } = await open('/accounting', { enrollments: { loading: true } });
 
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-nav')).toBeNull();
     });
 
-    it('offers a retry when the economy fails to load', async () => {
+    it('offers a retry when the courses fail to load, without sample courses', async () => {
+      const { host, enrollments } = await open('/accounting', { enrollments: { error: true } });
+
+      expect(host.textContent).toContain('No pudimos cargar tus cursos');
+      expect(host.querySelector('generic-tabs')).toBeNull();
+      button(host, 'Reintentar')?.click();
+
+      expect(enrollments.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the course tabs while the picked course loads', async () => {
+      const { host } = await open('/accounting', { accounting: { loading: true } });
+
+      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats')).toBeNull();
+    });
+
+    it('offers a retry when the picked course fails, without sample data', async () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
-      expect(host.textContent).toContain('No pudimos cargar tu economía');
+      expect(host.textContent).toContain('No pudimos cargar tu economía en este curso');
+      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('equips through the picked course', async () => {
+      const { harness, accounting } = await open('/accounting/inventory');
+      const request = {
+        courseId: first.courseId,
+        challengeType: 'llm' as const,
+        slotIndex: 2,
+        itemId: 'ang-7',
+      };
+
+      harness.fixture.debugElement
+        .query(By.css('app-economy-inventory'))
+        .triggerEventHandler('equip', request);
+
+      expect(accounting.equipItem).toHaveBeenCalledWith(request);
     });
 
     it('says so when the student has no courses', async () => {

@@ -33,8 +33,8 @@ import type {
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import type { CourseAccounting } from '../../data-access/accounting.models';
-import { AccountingService } from '../../data-access/accounting.service';
+import type { CourseRef } from '../../data-access/accounting.models';
+import { CourseAccountingService } from '../../data-access/course-accounting.service';
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -77,12 +77,13 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountingPageComponent {
-  protected readonly accountingService = inject(AccountingService);
+  private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly accounting = this.accountingService.userAccounting;
+  /** Enrollments of the student in Course: the list of courses the page offers. */
+  protected readonly enrollments = this.data.enrollments;
 
   private readonly viewData = toSignal(
     this.route.data.pipe(map(data => data['view'] === 'inventory')),
@@ -106,13 +107,17 @@ export class AccountingPageComponent {
   );
 
   /** The course named by the URL, or the first one while none is named (or it disappeared). */
-  protected readonly course = computed((): CourseAccounting | undefined => {
-    const courses = this.accounting.value()?.courses ?? [];
+  protected readonly selected = computed((): CourseRef | undefined => {
+    const courses = this.data.courses();
     return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
-  private readonly courseId = computed(() => this.course()?.courseId);
+  private readonly courseId = computed(() => this.selected()?.courseId);
+
+  /** Accounting of the picked course, read from Accounting and Roadmap. */
+  protected readonly accounting = this.data.courseAccounting(() => this.courseId());
+  protected readonly course = this.accounting.value;
 
   /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
   protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
@@ -121,11 +126,11 @@ export class AccountingPageComponent {
   });
 
   protected readonly courseTabs = computed<GenericTabItem[]>(() =>
-    (this.accounting.value()?.courses ?? []).map(c => ({ id: c.courseId, label: c.courseName })),
+    this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
   );
 
   private readonly movementsQuery = computed(() => {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
     return courseId
       ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
@@ -159,14 +164,14 @@ export class AccountingPageComponent {
   );
 
   protected goToInventory(): void {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     void this.router.navigate(['/accounting/inventory'], {
       queryParams: courseId ? { course: courseId } : undefined,
     });
   }
 
   protected goToMarket(): void {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     if (courseId) {
       void this.router.navigate(['/marketplace/course', courseId]);
     }

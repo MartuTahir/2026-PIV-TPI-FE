@@ -116,10 +116,19 @@ export interface EquippedItemsGroup {
   slots: (AccountingItem | null)[];
 }
 
-/** Accounting and progress of the student inside a single course. */
-export interface CourseAccounting {
+/**
+ * One course the student is enrolled in, as Course lists it: `courseId` is the cohort id
+ * Accounting and Roadmap use. The backpack is derived from the course, since no service
+ * defines it.
+ */
+export interface CourseRef {
   courseId: string;
   courseName: string;
+  backpack: CourseBackpack;
+}
+
+/** Accounting and progress of the student inside a single course. */
+export interface CourseAccounting extends CourseRef {
   level: number;
   coins: number;
   lives: number;
@@ -130,21 +139,32 @@ export interface CourseAccounting {
   currentXp: number;
   /** XP the current level requires. */
   levelXp: number;
+  /**
+   * `true` when Roadmap did not answer: level and XP are then not known and must not be
+   * shown as if they were.
+   */
+  xpUnavailable?: boolean;
   challengeTypes: AccountingChallengeType[];
-  backpack: CourseBackpack;
   equippedItems: EquippedItemsGroup[];
   unlockedItems: AccountingItem[];
 }
 
-/** Aggregated view of a single student and all of their course inventories. */
-export interface UserAccounting {
-  userId: string;
-  name: string;
-  avatarUrl?: string;
-  level: number;
+/** Balance and lives of the student in one course, from Accounting `/me`. */
+export interface CourseBalance {
+  courseId: string;
+  courseName: string;
+  coins: number;
   lives: number;
   maxLives: number;
-  courses: CourseAccounting[];
+}
+
+/**
+ * Balances of the signed-in student across their courses. A course whose account could
+ * not be read is left out, so a reader never sees an invented balance.
+ */
+export interface UserAccounting {
+  userId: string;
+  courses: CourseBalance[];
 }
 
 /** Identifies one equipped slot of a course. */
