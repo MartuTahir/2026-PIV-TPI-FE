@@ -51,13 +51,12 @@
   box-shadow: 0 0 0 3px var(--focus-glow, rgb(2 132 199 / 45%));
 }
 
-/* Table and role panel side by side: the card keeps its natural height, so a short page has no
-   dead space inside it. The pagination sits right below, following the list size (at most one page
-   of 8 rows). */
+/* Table and side panel side by side and equally tall: the panel's content is absolutely
+   positioned, so the table alone sets the row height and the panel stretches to match it.
+   Keep the default `stretch` here; `flex-start` collapses the panel to its 20rem floor. */
 .users-layout {
   display: flex;
   gap: 1.25rem;
-  align-items: flex-start;
 }
 
 .layout-main {
@@ -118,11 +117,18 @@ tbody tr.is-editing {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
 }
 
-/* The card grows with its rows; no fixed height leaves dead space when few rows show. */
+/* Rows have a fixed height and the card always holds a full page (header + 8 rows), so the
+   pagination below never moves up on a short last page or a narrow filter. */
 .table-card {
+  --row-height: 3.5rem;
+
   flex: 1 1 0;
   min-width: 0;
-  min-height: 0;
+  min-height: calc(9 * var(--row-height) + 0.5rem);
+}
+
+.table-card tr {
+  height: var(--row-height);
 }
 
 /* Summary left, page numbers centred in the remaining width. */
@@ -171,10 +177,26 @@ tbody tr.is-editing {
   font-variant-numeric: tabular-nums;
 }
 
-/* Sort buttons sit flush with the header text instead of indenting it. */
-.sort-button {
-  display: inline-block;
-  margin-inline: -0.5rem;
+/* Sortable headers use the kit's markup (th.tpi-sortable-th + chevron), as GenericTable does,
+   so every sorted table in the Backoffice looks the same. The kit scopes these two rules to its
+   own table component, so the page repeats them. */
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.tpi-sort-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
 }
 
 .user-link {

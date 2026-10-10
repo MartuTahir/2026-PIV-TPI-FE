@@ -68,7 +68,7 @@
             <th scope="col" class="col-fit">Rol</th>
             <th scope="col" class="col-fit">Estado</th>
             <th scope="col" class="col-fit">Alta</th>
-            <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
+            <th scope="col" class="col-fit actions">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -110,62 +110,59 @@
           <table class="tpi-data">
             <thead>
               <tr>
-                <th scope="col" [attr.aria-sort]="ariaSort('name')">
-                  <generic-button
-                    class="sort-button"
-                    variant="quiet"
-                    size="sm"
-                    (click)="toggleSort('name')"
-                  >
+                <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
                     Usuario
-                    <span aria-hidden="true">{{ sortIcon('name') }}</span>
-                  </generic-button>
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </th>
-                <th scope="col" [attr.aria-sort]="ariaSort('email')">
-                  <generic-button
-                    class="sort-button"
-                    variant="quiet"
-                    size="sm"
-                    (click)="toggleSort('email')"
-                  >
+                <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
                     Email
-                    <span aria-hidden="true">{{ sortIcon('email') }}</span>
-                  </generic-button>
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </th>
-                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('role')">
-                  <generic-button
-                    class="sort-button"
-                    variant="quiet"
-                    size="sm"
-                    (click)="toggleSort('role')"
-                  >
+                <th scope="col" class="tpi-sortable-th col-fit" [attr.aria-sort]="ariaSort('role')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
                     Rol
-                    <span aria-hidden="true">{{ sortIcon('role') }}</span>
-                  </generic-button>
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </th>
-                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('status')">
-                  <generic-button
-                    class="sort-button"
-                    variant="quiet"
-                    size="sm"
-                    (click)="toggleSort('status')"
-                  >
+                <th
+                  scope="col"
+                  class="tpi-sortable-th col-fit"
+                  [attr.aria-sort]="ariaSort('status')"
+                >
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
                     Estado
-                    <span aria-hidden="true">{{ sortIcon('status') }}</span>
-                  </generic-button>
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </th>
-                <th scope="col" class="col-fit" [attr.aria-sort]="ariaSort('createdAt')">
-                  <generic-button
-                    class="sort-button"
-                    variant="quiet"
-                    size="sm"
+                <th
+                  scope="col"
+                  class="tpi-sortable-th col-fit"
+                  [attr.aria-sort]="ariaSort('createdAt')"
+                >
+                  <button
+                    type="button"
+                    class="tpi-th-content sort"
                     (click)="toggleSort('createdAt')"
                   >
                     Alta
-                    <span aria-hidden="true">{{ sortIcon('createdAt') }}</span>
-                  </generic-button>
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
                 </th>
-                <th scope="col" class="col-fit"><span class="visually-hidden">Acciones</span></th>
+                <th scope="col" class="col-fit actions">Acciones</th>
               </tr>
             </thead>
             <tbody>

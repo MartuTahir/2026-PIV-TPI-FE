@@ -98,16 +98,22 @@
   color: var(--tpi-text, #1a1a2e);
 }
 
-/* The results just flow: list first, pagination right below it. No fixed height — the list grows
-   with its rows (at most one page of 8) and the pagination follows it. */
+/* List first, pagination right below it. Rows have a fixed height and the list always holds a
+   full page (header + 8 rows), so the pagination never moves up on a short last page or search. */
 .results {
   display: flex;
   flex-direction: column;
 }
 
 .results .list {
+  --row-height: 3.5rem;
+
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: calc(9 * var(--row-height) + 0.5rem);
+}
+
+.results .list tr {
+  height: var(--row-height);
 }
 
 .results .pager-row {

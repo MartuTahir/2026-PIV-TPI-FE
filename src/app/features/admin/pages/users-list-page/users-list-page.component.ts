@@ -305,12 +305,6 @@ export class UsersListPageComponent {
     return this.sortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
-  /** Decorative arrow; the state itself is announced through `aria-sort`. */
-  protected sortIcon(key: SortKey): string {
-    if (this.sortKey() !== key) return '↕';
-    return this.sortDir() === 'asc' ? '↑' : '↓';
-  }
-
   protected toggleSort(key: SortKey): void {
     const dir =
       this.sortKey() === key ? (this.sortDir() === 'asc' ? 'desc' : 'asc') : DEFAULT_DIR[key];
