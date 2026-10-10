@@ -139,7 +139,7 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
 
 /**
  * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
- * The editor only produces Forest (meadow), Desert, Snow, Nether (lava) and Space, so those
+ * The editor only produces Forest (meadow), Desert, Snow, Nether (lava), Space and Cyberpunk, so those
  * round-trip; Sandstone (mock data only) has no map of its own and is saved as meadow.
  */
 const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
@@ -149,6 +149,7 @@ const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
   Snow: 'SNOW',
   Nether: 'LAVA',
   Space: 'SPACE',
+  Cyberpunk: 'CYBERPUNK',
 };
 const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
   MEADOW: 'Forest',
@@ -156,6 +157,7 @@ const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
   SNOW: 'Snow',
   LAVA: 'Nether',
   SPACE: 'Space',
+  CYBERPUNK: 'Cyberpunk',
 };
 
 /** Front biome -> backend biome; none chosen goes as null (meadow). */
