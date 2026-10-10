@@ -68,6 +68,8 @@ export class GoogleIdentityService {
       size: 'large',
       text,
       locale: 'es',
+      // Google's button is a fixed-width iframe: size it to the button it covers (400px at most).
+      width: Math.min(400, Math.round(host.clientWidth)) || undefined,
     });
   }
 

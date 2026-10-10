@@ -33,7 +33,7 @@ export class AccentService {
   readonly active = signal<string | null>(this.accent());
 
   constructor() {
-    // The sidebar tint depends on the theme, and the "sober" palette must not be overridden,
+    // The sidebar tint depends on the theme and each style ships its own base palette,
     // so the accent is applied again when either changes.
     effect(() => {
       this.themeService.theme();
@@ -77,7 +77,7 @@ export class AccentService {
   private apply(hex: string | null): void {
     if (typeof document === 'undefined') return;
     const style = document.documentElement.style;
-    if (!hex || this.appearanceService.appearance() === 'sober') {
+    if (!hex) {
       ACCENT_PROPERTIES.forEach(name => style.removeProperty(name));
       return;
     }

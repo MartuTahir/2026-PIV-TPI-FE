@@ -41,7 +41,7 @@ describe('GoogleButtonComponent', () => {
     expect(credential).not.toHaveBeenCalled();
   });
 
-  it("draws Google's own button when configured, hides the stand-in and forwards the token", async () => {
+  it("draws Google's own button over ours when configured and forwards the token", async () => {
     let callback: (value: string) => void = () => undefined;
     const render = vi.fn((_host: HTMLElement, _text: string, onCredential: (v: string) => void) => {
       callback = onCredential;
@@ -58,7 +58,8 @@ describe('GoogleButtonComponent', () => {
       'continue_with',
       expect.any(Function),
     );
-    expect(host.querySelector('button')).toBeNull();
+    expect(host.querySelector('.face')?.hasAttribute('inert')).toBe(true);
+    expect(host.querySelector('.host')?.classList.contains('ready')).toBe(true);
     callback('google-token');
     expect(received).toHaveBeenCalledWith('google-token');
   });
@@ -69,5 +70,6 @@ describe('GoogleButtonComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(host.textContent).toContain('Vincular Google');
+    expect(host.querySelector('.face')?.hasAttribute('inert')).toBe(false);
   });
 });
