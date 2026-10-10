@@ -106,7 +106,10 @@ export function trackingState(attempt: TrackingAttempt | null): TrackingState {
 
 export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
   return (
-    !!attempt && ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING'].includes(attempt.status)
+    !!attempt &&
+    ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(
+      attempt.status,
+    )
   );
 }
 

@@ -244,8 +244,8 @@ describe('submission tracking projection', () => {
     );
     expect(trackingState(attempt({ status: 'FUTURE_STATE' }))).toBe('unknown');
   });
-  it('only permits annulment of the four backend open states', () => {
-    for (const status of ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING']) {
+  it('only permits annulment of the states the engine still considers open', () => {
+    for (const status of ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL']) {
       expect(canAnnulAttempt(attempt({ status }))).toBe(true);
     }
     for (const status of ['COMPLETED', 'FAILED', 'UNKNOWN']) {
