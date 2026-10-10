@@ -7,7 +7,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 import { ChatService } from '../../data-access/chat.service';
 import type { ChatRoom } from '../../data-access/chat.models';
 
-/** Lists chat rooms from `GET /api/chat/rooms`. */
+/** Lists chat rooms from `GET /api/notifications/chat/rooms`. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,

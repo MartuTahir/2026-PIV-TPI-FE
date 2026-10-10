@@ -5,7 +5,7 @@
  */
 
 /**
- * Chat room representation returned by `GET /api/chat/rooms` (tpi-notifications chat module).
+ * Chat room representation returned by `GET /api/notifications/chat/rooms` (tpi-notifications chat module).
  * Native wire format is camelCase.
  */
 export interface ChatRoom {
@@ -16,7 +16,7 @@ export interface ChatRoom {
 }
 
 /**
- * Legacy HTTP payload returned by `POST /api/chat/messages`.
+ * Legacy HTTP payload returned by `POST /api/notifications/chat/messages`.
  * Kept for backward compatibility with existing REST endpoints.
  */
 export interface ChatMessageDto {
@@ -33,7 +33,7 @@ export interface ChatMessageDto {
 /** Lifecycle status for a blocked-message appeal. */
 export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-/** Request payload for `POST /api/chat/messages/{messageId}/appeals`. */
+/** Request payload for `POST /api/notifications/chat/messages/{messageId}/appeals`. */
 export interface ChatAppealSubmissionRequest {
   readonly appealReason: string;
 }

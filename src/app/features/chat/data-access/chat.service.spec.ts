@@ -51,7 +51,7 @@ describe('ChatService', () => {
   it('queries GET /chat/rooms without converting camelCase', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/rooms');
+    expect(request.url).toBe('/notifications/chat/rooms');
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
@@ -64,7 +64,7 @@ describe('ChatService', () => {
         result = response;
       });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages');
     expect(httpStub.postBody).toEqual({
       roomId: 'room-1',
       authorId: 'user-1',
@@ -89,7 +89,7 @@ describe('ChatService', () => {
       result = response;
     });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages/server-msg-1/appeals');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/server-msg-1/appeals');
     expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
     expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);
