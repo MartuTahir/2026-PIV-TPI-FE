@@ -32,6 +32,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
+    path: 'generator',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/question-generator-page/question-generator-page.component').then(
+        m => m.QuestionGeneratorPageComponent,
+      ),
+  },
+  {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>

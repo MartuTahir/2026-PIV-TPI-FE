@@ -115,6 +115,9 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           <generic-button variant="magenta" (click)="goToCreateQuestion()">
             Nueva pregunta
           </generic-button>
+          <generic-button variant="secondary" (click)="goToGenerator()">
+            Generar con IA
+          </generic-button>
           @if (items.hasValue()) {
             <generic-badge tone="cyan" appearance="outline">
               {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
@@ -418,6 +421,14 @@ export class TheoryBankPageComponent implements OnInit {
    */
   goToCreateQuestion(): void {
     void this.router.navigate(['/challenges/theoretical/questions/new']);
+  }
+
+  /**
+   * HU85: opens the question generator of LLM, where the professor asks for
+   * generated questions to review and import into this bank.
+   */
+  goToGenerator(): void {
+    void this.router.navigate(['/challenges/theoretical/generator']);
   }
 
   /**

@@ -14,6 +14,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         Mis cuestionarios
       </a>
       <a routerLink="/challenges/theoretical/bank" routerLinkActive="active">Banco de preguntas</a>
+      <a routerLink="/challenges/theoretical/generator" routerLinkActive="active">Generar con IA</a>
       <a routerLink="/challenges/theoretical/corrections" routerLinkActive="active">
         Corrección pendiente
       </a>
