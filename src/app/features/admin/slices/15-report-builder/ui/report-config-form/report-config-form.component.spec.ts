@@ -527,8 +527,10 @@ describe('ReportConfigFormComponent', () => {
 
       const box = metricCheckbox('CSAT: % satisfechos');
       expect(box.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-      expect(box.textContent).toContain('Próximamente disponible (integración en curso).');
+      // The reason heads the group once, not under every metric
       expect(renderedText()).toContain('No disponibles todavía');
+      expect(renderedText()).toContain('Próximamente disponible (integración en curso).');
+      expect(box.textContent).not.toContain('Próximamente disponible');
     });
 
     it('prefers the note of the backend as the reason and sanitizes internal team codes', () => {
@@ -541,9 +543,12 @@ describe('ReportConfigFormComponent', () => {
       ]);
       fixture.detectChanges();
 
-      const text = metricCheckbox('CSAT: % satisfechos').textContent ?? '';
-      expect(text).toContain('La fuente de datos no publica encuestas para este período.');
-      expect(text).not.toMatch(/\bT02\b/);
+      // The backend note is the tooltip of its metric; the group keeps the plain reason
+      const box = metricCheckbox('CSAT: % satisfechos');
+      const tooltip = box.closest('generic-checkbox')?.getAttribute('title') ?? '';
+      expect(tooltip).toContain('La fuente de datos no publica encuestas para este período.');
+      expect(tooltip).not.toMatch(/\bT02\b/);
+      expect(renderedText()).toContain('Dato no suministrado por la fuente actual.');
     });
 
     it('renders unavailable metric as checked when preset includes it and allows unchecking', () => {
@@ -594,8 +599,10 @@ describe('ReportConfigFormComponent', () => {
       ]);
       fixture.detectChanges();
 
-      const text = metricCheckbox('CSAT: % satisfechos').textContent ?? '';
-      expect(text).toContain('Próximamente disponible (integración en curso).');
+      const box = metricCheckbox('CSAT: % satisfechos');
+      expect(box.closest('generic-checkbox')?.getAttribute('title')).toBe(
+        'Próximamente disponible (integración en curso).',
+      );
     });
 
     it('never selects a metric that is not available', () => {
