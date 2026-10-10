@@ -35,8 +35,6 @@ const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'El padrón debe tener al menos un estudiante activo antes de activar la cohorte.',
   'Course Cohort calibration must be APPROVED':
     'La calibración de la cohorte debe estar aprobada antes de activarla.',
-  'Only a GESTOR can activate a Course Cohort':
-    'Solo un usuario con rol Gestor puede activar la cohorte.',
 };
 
 function activationErrorMessage(error: HttpErrorResponse): string {
