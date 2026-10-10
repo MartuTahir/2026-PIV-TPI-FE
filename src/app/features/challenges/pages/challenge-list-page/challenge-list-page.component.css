@@ -7,6 +7,9 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
+
+  /* Reserve space for the fixed pager, including its wrapped mobile layout. */
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   color: var(--tpi-text);
 }
 
@@ -37,37 +40,28 @@
 
 .filter-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+
+  /* max-content keeps the toggle at its natural width instead of squeezing its label out. */
+  grid-template-columns: minmax(0, 1fr) max-content;
   gap: 0.75rem;
   align-items: end;
   width: 100%;
 }
 
-.filter-bar > * {
+.filter-bar generic-search-field {
   min-width: 0;
 }
 
 .filter-toggle {
-  height: 38px;
-}
-
-.filter-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 1.25rem;
-  padding-inline: 0.375rem;
-  border-radius: 999px;
-  background: var(--tpi-primary);
-  color: var(--tpi-bg);
-  font-size: var(--fs-micro);
-  font-weight: 600;
+  min-width: max-content;
 }
 
 .filter-panel {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 1rem;
+
+  /* Fields share the row with the switch and the reset action, all seated on the control line. */
+  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content max-content;
+  gap: 0.75rem 1rem;
   align-items: end;
   padding: 1rem;
   border: 1px solid var(--tpi-border);
@@ -80,7 +74,7 @@
 }
 
 .filter-panel generic-switch {
-  align-self: center;
+  align-self: end;
 }
 
 .filter-panel .reset-filters {
@@ -110,9 +104,20 @@
 }
 
 .pagination {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 4rem 0; /* Keep the footer outside the shell's 64px sidebar. */
+  z-index: 20;
   display: flex;
   justify-content: center;
-  padding-block: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--tpi-border);
+  background: var(--tpi-bg);
+}
+
+.pagination generic-pagination {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .loading {
@@ -124,7 +129,25 @@
   grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
 }
 
+@media (width <= 80rem) {
+  .filter-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) max-content;
+  }
+}
+
+/* Match the shell breakpoint and keep the pager above its 60px bottom navigation. */
+@media (width <= 820px) {
+  .pagination {
+    inset-block-end: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    inset-inline-start: 0;
+  }
+}
+
 @media (width <= 40rem) {
+  .filter-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .catalog-topbar {
     align-items: stretch;
   }

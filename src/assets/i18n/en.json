@@ -95,6 +95,7 @@
     "xpMultiplier": "XP multiplier",
     "multiplier": "{{ value }}×",
     "engineDefault": "Default",
+    "defaultRewards": "Default rewards",
     "retriesValue": "{{ count }} retries",
     "coinsValue": "{{ count }} coins",
     "xpValue": "{{ value }}× XP",

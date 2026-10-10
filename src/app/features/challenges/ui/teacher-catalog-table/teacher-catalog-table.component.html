@@ -14,31 +14,31 @@
                 [ngTemplateOutletContext]="{ $implicit: item }"
               />
             </div>
-            <h2 class="card-title">{{ item.title }}</h2>
-            @if (item.description) {
-              <p class="card-description">{{ item.description }}</p>
-            }
-            <p class="fact-line card-meta">
-              <span>{{ 'teacherCatalog.types.' + item.type | t }}</span>
-              <span>
+            <div class="card-summary">
+              <generic-title class="card-title" [level]="2">{{ item.title }}</generic-title>
+              @if (item.description) {
+                <generic-text class="card-description" size="sm" [muted]="true">
+                  {{ item.description }}
+                </generic-text>
+              }
+              <generic-text class="card-meta" size="sm" [muted]="true">
+                {{ 'teacherCatalog.types.' + item.type | t }} ·
                 {{
                   (item.contentReference
                     ? 'teacherCatalog.withMaterial'
                     : 'teacherCatalog.withoutMaterial'
                   ) | t
                 }}
-              </span>
-            </p>
+              </generic-text>
+            </div>
             <dl class="facts card-facts">
               <div>
                 <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
-                <dd class="fact-difficulty">
-                  <span class="pips" [attr.data-level]="item.difficulty" aria-hidden="true">
-                    <i></i>
-                    <i></i>
-                    <i></i>
-                  </span>
-                  {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
+                <dd>
+                  <ng-container
+                    [ngTemplateOutlet]="difficultyIndicator"
+                    [ngTemplateOutletContext]="{ $implicit: item }"
+                  />
                 </dd>
               </div>
               <div>
@@ -54,34 +54,42 @@
               <div>
                 <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
                 <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
-                <dd class="fact-note">
-                  {{ 'teacherCatalog.retriesValue' | t: { count: item.retries } }}
-                </dd>
               </div>
               <div>
-                <dt>{{ 'teacherCatalog.columns.rewards' | t }}</dt>
-                @let cardRewards = rewardFacts(item);
-                @if (cardRewards.xp) {
-                  <dd class="fact-xp">{{ cardRewards.xp }}</dd>
-                }
-                @if (cardRewards.coins) {
-                  <dd class="fact-note">{{ cardRewards.coins }}</dd>
-                }
-                @if (!cardRewards.xp && !cardRewards.coins) {
-                  <dd>{{ 'teacherCatalog.engineDefault' | t }}</dd>
-                }
+                <dt>{{ 'teacherCatalog.retries' | t }}</dt>
+                <dd>{{ item.retries }}</dd>
               </div>
             </dl>
-            <div class="card-actions">
-              <button
-                genericIconButton
-                type="button"
+            <div class="card-footer">
+              @let cardRewards = rewardFacts(item);
+              <generic-text
+                class="card-rewards"
                 size="sm"
-                [attr.aria-label]="'teacherCatalog.detailsNamed' | t: { title: item.title }"
-                (click)="openDetails(item)"
+                [muted]="!cardRewards.xp && !cardRewards.coins"
               >
-                <generic-icon name="eye" [size]="16" />
-              </button>
+                @if (cardRewards.xp || cardRewards.coins) {
+                  <span class="fact-xp">
+                    {{ cardRewards.xp }}{{ cardRewards.xp && cardRewards.coins ? ' · ' : ''
+                    }}{{ cardRewards.coins }}
+                  </span>
+                } @else {
+                  {{ 'teacherCatalog.defaultRewards' | t }}
+                }
+              </generic-text>
+              <div class="card-actions">
+                <button
+                  genericButton
+                  variant="ghost"
+                  type="button"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  [attr.aria-label]="'teacherCatalog.detailsNamed' | t: { title: item.title }"
+                  (click)="openDetails(item)"
+                >
+                  <generic-icon name="eye" [size]="16" />
+                  {{ 'teacherCatalog.viewDetails' | t }}
+                </button>
+              </div>
             </div>
           </article>
         </generic-card>
@@ -130,15 +138,10 @@
         {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
       </ng-template>
       <ng-template genericTableCell="difficulty" let-row>
-        @let difficultyItem = rowFor(row);
-        <span class="fact-difficulty">
-          <span class="pips" [attr.data-level]="difficultyItem.difficulty" aria-hidden="true">
-            <i></i>
-            <i></i>
-            <i></i>
-          </span>
-          {{ 'teacherCatalog.difficulties.' + difficultyItem.difficulty | t }}
-        </span>
+        <ng-container
+          [ngTemplateOutlet]="difficultyIndicator"
+          [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
+        />
       </ng-template>
       <ng-template genericTableCell="dueDate" let-row>
         @let dueItem = rowFor(row);
@@ -229,10 +232,6 @@
 >
   @if (selectedChallenge(); as item) {
     <div class="preview">
-      <div class="identity-meta">
-        <span>{{ 'teacherCatalog.types.' + item.type | t }}</span>
-        <span>{{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}</span>
-      </div>
       <div class="preview-badges">
         <ng-container
           [ngTemplateOutlet]="statusBadge"
@@ -242,13 +241,28 @@
           [ngTemplateOutlet]="requirementBadge"
           [ngTemplateOutletContext]="{ $implicit: item }"
         />
-        <ng-container
-          [ngTemplateOutlet]="difficultyBadge"
-          [ngTemplateOutletContext]="{ $implicit: item }"
-        />
       </div>
-      <p class="description">{{ item.description || ('teacherCatalog.noDescription' | t) }}</p>
+      <generic-text class="description" size="sm" [muted]="true">
+        {{ item.description || ('teacherCatalog.noDescription' | t) }}
+      </generic-text>
+      <generic-text size="sm" [muted]="true">
+        {{ 'teacherCatalog.types.' + item.type | t }} ·
+        {{
+          (item.contentReference ? 'teacherCatalog.withMaterial' : 'teacherCatalog.withoutMaterial')
+            | t
+        }}
+        · {{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}
+      </generic-text>
       <dl class="preview-facts facts">
+        <div>
+          <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
+          <dd>
+            <ng-container
+              [ngTemplateOutlet]="difficultyIndicator"
+              [ngTemplateOutletContext]="{ $implicit: item }"
+            />
+          </dd>
+        </div>
         <div>
           <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
           <dd>
@@ -260,26 +274,27 @@
           </dd>
         </div>
         <div>
-          <dt>{{ 'teacherCatalog.approval' | t }}</dt>
+          <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
           <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'teacherCatalog.coins' | t }}</dt>
-          <dd>{{ item.settings?.coins ?? ('teacherCatalog.engineDefault' | t) }}</dd>
         </div>
         <div>
           <dt>{{ 'teacherCatalog.retries' | t }}</dt>
           <dd>{{ item.retries }}</dd>
         </div>
+      </dl>
+      <dl class="preview-details facts">
         <div>
-          <dt>{{ 'teacherCatalog.xpMultiplier' | t }}</dt>
-          <dd>
-            @if (
-              item.settings?.xpMultiplier !== null && item.settings?.xpMultiplier !== undefined
-            ) {
-              {{ 'teacherCatalog.multiplier' | t: { value: item.settings.xpMultiplier } }}
-            } @else {
-              {{ 'teacherCatalog.engineDefault' | t }}
+          <dt>{{ 'teacherCatalog.columns.rewards' | t }}</dt>
+          @let previewRewards = rewardFacts(item);
+          <dd class="preview-rewards">
+            @if (previewRewards.xp) {
+              <span class="fact-xp">{{ previewRewards.xp }}</span>
+            }
+            @if (previewRewards.coins) {
+              <span class="fact-xp">{{ previewRewards.coins }}</span>
+            }
+            @if (!previewRewards.xp && !previewRewards.coins) {
+              <span class="fact-note">{{ 'teacherCatalog.defaultRewards' | t }}</span>
             }
           </dd>
         </div>
@@ -312,14 +327,15 @@
   </generic-badge>
 </ng-template>
 
-<ng-template #difficultyBadge let-item>
-  <generic-badge
-    [tone]="
-      item.difficulty === 'ADVANCED' ? 'danger' : item.difficulty === 'MEDIUM' ? 'gold' : 'success'
-    "
-  >
+<ng-template #difficultyIndicator let-item>
+  <span class="fact-difficulty">
+    <span class="pips" [attr.data-level]="item.difficulty" aria-hidden="true">
+      <i></i>
+      <i></i>
+      <i></i>
+    </span>
     {{ 'teacherCatalog.difficulties.' + item.difficulty | t }}
-  </generic-badge>
+  </span>
 </ng-template>
 
 <ng-template #statusBadge let-item>
@@ -327,7 +343,7 @@
     [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
     [appearance]="item.status === 'PUBLISHED' ? 'soft' : 'outline'"
   >
-    {{ 'teacherCatalog.statuses.' + item.status | t }}
+    <span class="status-label">{{ 'teacherCatalog.statuses.' + item.status | t }}</span>
   </generic-badge>
 </ng-template>
 

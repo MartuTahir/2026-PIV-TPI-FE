@@ -70,7 +70,7 @@ for (const mode of ['cards', 'list'] as const) {
         'Sin material',
         '70 / 100',
         'Sin vencimiento',
-        'Predeterminado',
+        mode === 'cards' ? 'Recompensas predeterminadas' : 'Predeterminado',
       ]) {
         expect(text).toContain(label);
       }
@@ -87,7 +87,21 @@ for (const mode of ['cards', 'list'] as const) {
         const actions = element.querySelectorAll<HTMLButtonElement>('.card-actions button');
         expect(actions.length).toBe(1);
         expect(actions[0].getAttribute('aria-label')).toBe('Ver información de Ordenamiento');
-        expect(element.querySelector('.card-title')?.tagName).toBe('H2');
+        expect(actions[0].textContent).toContain('Ver detalle');
+        expect(actions[0].getAttribute('aria-haspopup')).toBe('dialog');
+        expect(
+          element.querySelector('.card-title [role="heading"]')?.getAttribute('aria-level'),
+        ).toBe('2');
+        const facts = element.querySelector('.card-facts')!;
+        expect(
+          Array.from(facts.querySelectorAll('dt')).map(label => label.textContent?.trim()),
+        ).toEqual(['Dificultad', 'Vencimiento', 'Evaluación', 'Límite de reintentos']);
+        expect(
+          Array.from(facts.querySelectorAll('dd')).map(value => value.textContent?.trim()),
+        ).toEqual(['Intermedio', 'Sin vencimiento', '70 / 100', '3']);
+        expect(element.querySelector('.card-footer')?.textContent).toContain(
+          'Recompensas predeterminadas',
+        );
         expect(element.querySelector('.challenge-card .actions')).toBeNull();
 
         clickDetails();
@@ -125,6 +139,15 @@ for (const mode of ['cards', 'list'] as const) {
       const dialog = element.querySelector('[role="dialog"]')!;
       expect(dialog.textContent).toContain('Ordenar un arreglo.');
       expect(dialog.textContent).toContain('01/10/2026');
+      expect(dialog.querySelector('.fact-difficulty')?.textContent?.trim()).toBe('Intermedio');
+      expect(
+        Array.from(dialog.querySelectorAll('.preview-facts dt')).map(label =>
+          label.textContent?.trim(),
+        ),
+      ).toEqual(['Dificultad', 'Vencimiento', 'Evaluación', 'Límite de reintentos']);
+      expect(dialog.querySelector('.preview-rewards')?.textContent?.trim()).toBe(
+        'Recompensas predeterminadas',
+      );
       expect(element.querySelector('generic-disclosure')).toBeNull();
     });
 
@@ -175,7 +198,9 @@ for (const mode of ['cards', 'list'] as const) {
         clickDetails();
         await fixture.whenStable();
       }
-      expect(element.textContent).toContain('Predeterminado');
+      expect(element.querySelector('.preview-rewards')?.textContent).toContain(
+        'Recompensas predeterminadas',
+      );
       expect(element.textContent).not.toContain('100 XP');
     });
 

@@ -9,7 +9,9 @@ import {
 import { Router } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
   GenericSkeleton,
@@ -40,7 +42,9 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
   standalone: true,
   imports: [
     GenericEmptyState,
+    GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericIcon,
     GenericSkeleton,
     GenericViewToggle,

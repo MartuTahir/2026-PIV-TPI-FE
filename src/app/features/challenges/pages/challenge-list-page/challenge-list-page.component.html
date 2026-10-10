@@ -34,7 +34,7 @@
       <generic-icon name="sliders" [size]="16" />
       {{ 'teacherCatalog.filters' | t }}
       @if (activeFilterCount() > 0) {
-        <span class="filter-count">{{ activeFilterCount() }}</span>
+        <generic-badge tone="primary" size="sm">{{ activeFilterCount() }}</generic-badge>
       }
     </button>
   </div>

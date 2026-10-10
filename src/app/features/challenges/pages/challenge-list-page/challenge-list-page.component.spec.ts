@@ -1,8 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
+
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
@@ -81,6 +84,26 @@ describe('ChallengeListPageComponent', () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('uses the kit filter button and updates its expanded state and active count', async () => {
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+    const toggle = fixture.debugElement.query(By.css('.filter-toggle'));
+    expect(toggle.injector.get(GenericButtonStyle, null)).not.toBeNull();
+    const button = toggle.nativeElement as HTMLButtonElement;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    button.click();
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLElement>('#catalog-filters')?.hidden).toBe(false);
+
+    element.querySelector<HTMLInputElement>('generic-switch input')!.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
+    expect(button.querySelector('generic-badge')?.textContent?.trim()).toBe('1');
+  });
 
   it('defaults to grid and remembers the view without changing filters, page or data', () => {
     expect(page.viewMode()).toBe('cards');
