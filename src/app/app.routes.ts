@@ -133,6 +133,19 @@ export const routes: Routes = [
               import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
           },
 
+          // ── G11: AI governance (HU 2/6) ─────────────────────────────
+          // Before `admin`: notifications stamps `/admin/ia-governance/...` into
+          // alerts, and the recipients are the professor and ADMIN, not the
+          // backoffice pair that guards the route below.
+          {
+            path: 'admin/ia-governance',
+            canMatch: [permissionGuard('viewIaGovernanceAlerts')],
+            loadChildren: () =>
+              import('./features/ia-governance/ia-governance.routes').then(
+                m => m.IA_GOVERNANCE_ROUTES,
+              ),
+          },
+
           // ── G12: Backoffice (Admin) ──────────────────────────────────
           {
             path: 'admin',

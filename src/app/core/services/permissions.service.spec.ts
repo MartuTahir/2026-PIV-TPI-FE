@@ -27,7 +27,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'authorChallenges',
     'manageCourseCatalog',
     'editCourseCatalog',
+    'viewIaGovernanceAlerts',
     'listOwnCohorts',
+    'viewAttemptEvidence',
   ],
   GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog', 'listOwnCohorts'],
   ADMIN: [
@@ -36,6 +38,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageWhitelist',
     'editGlobalConfig',
     'editCourseCatalog',
+    'viewIaGovernanceAlerts',
     'viewTeacherPanel',
   ],
 };

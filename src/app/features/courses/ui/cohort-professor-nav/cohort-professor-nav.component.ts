@@ -40,7 +40,7 @@ interface NavTab {
                     <generic-icon name="user" [size]="12" label="" />
                   </span>
                 } @else {
-                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
+                  <generic-icon [name]="tab.icon" [size]="16" />
                 }
                 <span class="nav-label">{{ tab.label }}</span>
               </a>

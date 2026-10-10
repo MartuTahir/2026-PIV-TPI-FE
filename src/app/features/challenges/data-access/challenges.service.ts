@@ -2,9 +2,10 @@ import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../core/http';
 import {
   Challenge,
+  ChallengeCatalog,
   ChallengeQueryFilters,
   ChallengeResponse,
   ChallengeStatus,
@@ -24,11 +25,6 @@ import {
 export class ChallengesService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges';
-
-  /**
-   * Reactive query for the paginated challenges list using Angular 22's native httpResource.
-   */
-  readonly items = this.httpService.resource<ChallengeResponse>(() => this.endpoint);
 
   /**
    * Creates a reactive httpResource ref that re-fetches whenever signals in filtersFn change.
@@ -59,17 +55,14 @@ export class ChallengesService {
   }
 
   /**
-   * Retrieves a single challenge by its UUID.
-   *
-   * @param id The challenge UUID.
+   * Reactive identity and lifecycle lookup for a single challenge.
+   * Academic content (title, instructions, material) must be read from the
+   * version history or the list, never from this endpoint.
    */
-  getChallengeById(id: string): Observable<Challenge> {
-    return this.httpService.get<Challenge>(`${this.endpoint}/${id}`);
-  }
-
-  /** Reactive form of the existing challenge lookup, including direct history links. */
-  getChallengeResource(idFn: () => string | undefined): HttpResourceRef<Challenge | undefined> {
-    return this.httpService.resource<Challenge>(() => {
+  getChallengeResource(
+    idFn: () => string | undefined,
+  ): HttpResourceRef<ChallengeCatalog | undefined> {
+    return this.httpService.resource<ChallengeCatalog>(() => {
       const id = idFn();
       return id ? `${this.endpoint}/${id}` : undefined;
     });
@@ -79,9 +72,11 @@ export class ChallengesService {
    * Retrieves the versions history of a challenge.
    *
    * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast for a lookup
+   *   whose failure the caller already absorbs.
    */
-  getChallengeVersions(id: string): Observable<ChallengeVersion[]> {
-    return this.httpService.get<ChallengeVersion[]>(`${this.endpoint}/${id}/versiones`);
+  getChallengeVersions(id: string, options?: RequestOptions): Observable<ChallengeVersion[]> {
+    return this.httpService.get<ChallengeVersion[]>(`${this.endpoint}/${id}/versiones`, options);
   }
 
   /**
@@ -129,15 +124,6 @@ export class ChallengesService {
    */
   updateChallenge(id: string, payload: UpdateChallengeRequest): Observable<Challenge> {
     return this.httpService.put<Challenge>(`${this.endpoint}/${id}`, payload);
-  }
-
-  /**
-   * Deletes a challenge by its UUID.
-   *
-   * @param id The challenge UUID.
-   */
-  deleteChallenge(id: string): Observable<void> {
-    return this.httpService.delete<void>(`${this.endpoint}/${id}`);
   }
 
   /**

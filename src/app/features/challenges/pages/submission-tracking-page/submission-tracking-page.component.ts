@@ -4,6 +4,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -32,6 +33,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -65,6 +67,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericTable,
     GenericTableCell,
     GenericTextarea,
+    GenericTitle,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',
@@ -76,6 +79,8 @@ export class SubmissionTrackingPageComponent {
   private readonly service = inject(SubmissionTrackingService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -83,7 +88,9 @@ export class SubmissionTrackingPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
   readonly context = computed<TrackingContext | undefined>(() => {
     const challengeId = this.params().get('challengeId')?.trim();
     const cohortId = this.query().get('cohortId')?.trim();
@@ -211,10 +218,24 @@ export class SubmissionTrackingPageComponent {
         }).format(parsed);
   }
 
+  /** Score that counts (G09-HU41): the effective one when the engine reports it. */
   scoreLabel(row: TrackingRow): string {
-    const score = row.attempt?.score;
+    const attempt = row.attempt;
+    const score = attempt?.effectiveScore ?? attempt?.score;
     // Motor returns a raw corrector score, not a guaranteed /100 scale.
-    return score == null ? '—' : new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return score == null ? '—' : this.formatScore(score);
+  }
+
+  /** Original score, shown only when the retry penalty changed it. */
+  rawScoreLabel(row: TrackingRow): string {
+    const attempt = row.attempt;
+    if (attempt?.effectiveScore == null || attempt.score == null) return '';
+    if (attempt.effectiveScore === attempt.score) return '';
+    return this.i18n.t('submissionTracking.rawScore', { score: this.formatScore(attempt.score) });
+  }
+
+  private formatScore(score: number): string {
+    return new Intl.NumberFormat(this.i18n.lang()).format(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */
@@ -247,7 +268,17 @@ export class SubmissionTrackingPageComponent {
     this.submitted.set(true);
     const row = this.selected();
     const context = this.context();
-    if (!context || !row?.attempt || !this.canAnnul(row) || this.reasonError()) return;
+    if (!context || !row?.attempt || !this.canAnnul(row)) return;
+    if (this.reasonError()) {
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLElement>('.annul-form [aria-invalid="true"]')
+            ?.focus(),
+        { injector: this.injector },
+      );
+      return;
+    }
     this.submitting.set(true);
     this.mutationError.set('');
     this.service

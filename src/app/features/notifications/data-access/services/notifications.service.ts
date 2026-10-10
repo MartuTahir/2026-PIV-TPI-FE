@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -8,8 +7,8 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
   type NotificationStreamEvent,
@@ -48,7 +47,8 @@ type NotificationBroadcastMessage =
 
 /**
  * Signal state and HTTP/SSE access for the in-app notification bell.
- * Every REST call opts out of the snake_case converter: this API is camelCase.
+ * REST bodies stay camelCase in the app. The case converter writes snake_case on the wire.
+ * SSE bypasses that interceptor, so the stream parser uses the same key transform.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
@@ -253,7 +253,7 @@ export class NotificationsService {
       return;
     }
     try {
-      const parsed: unknown = JSON.parse(trimmed);
+      const parsed: unknown = transformKeys(JSON.parse(trimmed), snakeToCamel);
       if (!isNotificationStreamEvent(parsed)) {
         return;
       }
@@ -294,10 +294,7 @@ export class NotificationsService {
   }
 
   private requestOptions(params?: RequestOptions['params']): RequestOptions {
-    return {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-      params,
-    };
+    return params ? { params } : {};
   }
 
   private isBroadcastMessage(value: unknown): value is NotificationBroadcastMessage {

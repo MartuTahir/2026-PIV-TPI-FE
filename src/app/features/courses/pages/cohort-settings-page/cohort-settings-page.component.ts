@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { finalize } from 'rxjs';
 
 import {
@@ -9,15 +16,24 @@ import {
   GenericIcon,
   GenericModal,
   GenericSpinner,
+  GenericSwitch,
 } from '@2026-p4-fe/ui';
 
+import {
+  archiveErrorMessage,
+  endsAfter,
+  toLocalIsoDate,
+} from '../../data-access/cohort-archive.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
   UpdateCohortConfigurationRequest,
+  cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
@@ -28,8 +44,6 @@ const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'El padrón debe tener al menos un estudiante activo antes de activar la cohorte.',
   'Course Cohort calibration must be APPROVED':
     'La calibración de la cohorte debe estar aprobada antes de activarla.',
-  'Only a GESTOR can activate a Course Cohort':
-    'Solo un usuario con rol Gestor puede activar la cohorte.',
 };
 
 function activationErrorMessage(error: HttpErrorResponse): string {
@@ -47,7 +61,7 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     return ACTIVATION_ERROR_MESSAGES[backendMessage];
   }
   if (error.status === 403) {
-    return 'No tenés permisos para activar esta cohorte. La operación está reservada al Gestor.';
+    return 'No tenés permisos para activar esta cohorte. La operación está reservada al Gestor y a los profesores con permiso de edición.';
   }
   if (error.status === 409) {
     return 'La cohorte todavía no cumple todos los requisitos para activarse.';
@@ -68,6 +82,9 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     case 403:
       return 'No tenés permiso para modificar esta cohorte.';
     case 409:
+      if (detail.includes('calibration')) {
+        return 'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.';
+      }
       return detail.includes('maxStudents')
         ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
         : 'La cohorte está archivada y ya no se puede modificar.';
@@ -81,6 +98,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
+    CohortArchiveCardComponent,
+    ExternalGroupsPanelComponent,
     OverlayFocusDirective,
     CohortSettingsFormComponent,
     GenericBadge,
@@ -89,6 +108,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     GenericIcon,
     GenericModal,
     GenericSpinner,
+    GenericSwitch,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
@@ -132,25 +152,34 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       @if (errorMessage()) {
         <generic-callout tone="red" title="No se pudo activar la cohorte">
           <p>{{ errorMessage() }}</p>
-          <p class="error-help">Revisá el padrón y la calibración antes de volver a intentar.</p>
+          <p class="error-help">
+            {{
+              aiEnabled()
+                ? 'Revisá el padrón y la calibración antes de volver a intentar.'
+                : 'Revisá el padrón antes de volver a intentar.'
+            }}
+          </p>
         </generic-callout>
       }
 
       <article class="activation-card">
         <div class="card-copy">
           <div class="card-title">
-            <generic-icon name="check" [size]="20" label="Activación" />
+            <generic-icon name="check" [size]="20" />
             <h3>Activación</h3>
           </div>
-          <p>
+          <p class="activation-copy">
             Al activar la cohorte se generará el código de invitación y quedará disponible para el
-            inicio de la cursada.
+            inicio de la cursada,
+            {{ aiEnabled() ? 'con el uso de IA habilitado' : 'sin uso de IA' }}.
           </p>
 
           <ul class="requirements" aria-label="Requisitos para activar la cohorte">
             <li>La cohorte debe estar en estado Borrador.</li>
             <li>El padrón debe tener al menos un estudiante activo.</li>
-            <li>La calibración debe estar aprobada.</li>
+            @if (aiEnabled()) {
+              <li>La calibración de la IA debe estar aprobada.</li>
+            }
           </ul>
         </div>
 
@@ -164,15 +193,75 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
             Activar cohorte
           </generic-button>
 
-          @if (!isManager()) {
-            <span class="action-hint">Solo el Gestor puede realizar esta acción.</span>
+          @if (!canActivate()) {
+            <span class="action-hint">
+              Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.
+            </span>
           } @else if (!isDraft()) {
             <span class="action-hint">La cohorte ya no está en estado Borrador.</span>
           }
         </div>
       </article>
 
+      @if (aiMessage()) {
+        <generic-callout tone="green" [title]="aiMessage()">
+          <p>El cambio se guardó correctamente.</p>
+        </generic-callout>
+      }
+
+      @if (aiError()) {
+        <generic-callout tone="red" title="No se pudo cambiar el uso de IA">
+          <p>{{ aiError() }}</p>
+        </generic-callout>
+      }
+
+      <article class="ai-card">
+        <div class="card-copy">
+          <div class="card-title">
+            <generic-icon name="star" [size]="20" label="Inteligencia artificial" />
+            <h3>Inteligencia artificial</h3>
+          </div>
+          <p>Habilitá o deshabilitá el uso de IA en esta cohorte.</p>
+        </div>
+
+        <div class="card-action">
+          <generic-switch
+            label="Usar IA"
+            [(checked)]="aiSwitch"
+            [disabled]="readOnlyReason() !== '' || isSavingAi() || aiBlockedReason() !== ''"
+            (checkedChange)="toggleAi($event)"
+          />
+
+          @if (aiBlockedReason()) {
+            <span class="action-hint ai-blocked-hint">{{ aiBlockedReason() }}</span>
+          }
+        </div>
+      </article>
+
+      @if (archiveSuccess()) {
+        <generic-callout tone="green" title="Cohorte archivada">
+          <p>La cohorte quedó archivada y en solo lectura.</p>
+        </generic-callout>
+      }
+
+      @if (archiveError()) {
+        <generic-callout tone="red" title="No se pudo archivar la cohorte">
+          <p>{{ archiveError() }}</p>
+        </generic-callout>
+      }
+
       @if (cohort(); as current) {
+        <app-cohort-archive-card
+          [status]="current.status"
+          [cohortName]="cohortName()"
+          [endDate]="current.endDate"
+          [endsInFuture]="endsInFuture()"
+          [canWrite]="facade.canWrite()"
+          [archiving]="isArchiving()"
+          [(confirmationOpen)]="isArchiveConfirmationOpen"
+          (archive)="archiveCohort()"
+        />
+
         <app-cohort-settings-form
           [settings]="settings()"
           [initialStartDate]="current.startDate"
@@ -181,6 +270,10 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           (saved)="save($event)"
+        />
+        <app-external-groups-panel
+          [courseId]="current.courseBaseId"
+          [canConfigure]="readOnlyReason() === ''"
         />
       }
 
@@ -193,7 +286,11 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         closeLabel="Cerrar confirmación"
       >
         <p class="modal-message">
-          ¿Confirmás que el padrón y la calibración están listos para activar
+          {{
+            aiEnabled()
+              ? '¿Confirmás que el padrón y la calibración están listos para activar'
+              : '¿Confirmás que el padrón está listo para activar'
+          }}
           <strong>{{ cohort()?.courseBaseName }}</strong>
           ?
         </p>
@@ -244,6 +341,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
     .page-header,
     .activation-card,
+    .ai-card,
     .card-title,
     .card-action,
     .modal-actions,
@@ -257,7 +355,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       gap: 1rem;
     }
 
-    .activation-card {
+    .activation-card,
+    .ai-card {
       justify-content: space-between;
       gap: 2rem;
       padding: 1.5rem;
@@ -324,7 +423,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     }
 
     @media (max-width: 46rem) {
-      .activation-card {
+      .activation-card,
+      .ai-card {
         align-items: stretch;
         flex-direction: column;
       }
@@ -342,7 +442,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsPageComponent {
-  private readonly facade = inject(CohortContextFacade);
+  protected readonly facade = inject(CohortContextFacade);
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
 
@@ -358,6 +458,34 @@ export class CohortSettingsPageComponent {
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
 
+  readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
+  /** Why AI cannot be turned on, or an empty string when it can. Turning it off is never blocked. */
+  readonly aiBlockedReason = computed(() => {
+    const current = this.cohort();
+    const blocked =
+      current?.status === 'ACTIVE' && !this.aiEnabled() && current.calibrationStatus !== 'APPROVED';
+    return blocked
+      ? 'Para habilitar la IA en una cohorte activa, la calibración de la IA debe estar aprobada.'
+      : '';
+  });
+  /** Value shown by the AI switch; follows the cohort and is reset when a change fails. */
+  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
+  readonly isSavingAi = signal(false);
+  readonly aiMessage = signal('');
+  readonly aiError = signal('');
+
+  readonly isArchiveConfirmationOpen = signal(false);
+  readonly isArchiving = signal(false);
+  readonly archiveError = signal('');
+  readonly archiveSuccess = signal(false);
+  readonly cohortName = computed(() => {
+    const current = this.cohort();
+    return current ? cohortDisplayName(current) : '';
+  });
+  readonly endsInFuture = computed(() =>
+    endsAfter(this.cohort()?.endDate, toLocalIsoDate(new Date())),
+  );
+
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
   readonly statusLabel = computed(() => {
     const status = this.cohort()?.status;
@@ -371,11 +499,10 @@ export class CohortSettingsPageComponent {
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
-  readonly isManager = computed(
-    () => this.facade.membership()?.role === 'GESTOR' || this.cohort()?.professorRole === 'GESTOR',
-  );
+  /** The Gestor and professors with write access on the cohort can activate it. */
+  readonly canActivate = computed(() => this.facade.canWrite());
   readonly activationDisabled = computed(
-    () => !this.isDraft() || !this.isManager() || this.isActivating(),
+    () => !this.isDraft() || !this.canActivate() || this.isActivating(),
   );
 
   /** Why the form cannot be edited, or an empty string when it can. */
@@ -411,7 +538,7 @@ export class CohortSettingsPageComponent {
     this.successMessage.set('');
 
     this.service
-      .activateCourseCohort(currentCohort.id)
+      .activateCourseCohort(currentCohort.id, this.aiEnabled())
       .pipe(finalize(() => this.isActivating.set(false)))
       .subscribe({
         next: activatedCohort => {
@@ -430,6 +557,63 @@ export class CohortSettingsPageComponent {
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
           this.errorMessage.set(activationErrorMessage(error));
+        },
+      });
+  }
+
+  /** Turns the AI usage of the cohort on or off. */
+  toggleAi(enabled: boolean): void {
+    const cohortId = this.cohort()?.id;
+    if (!cohortId || this.readOnlyReason() || enabled === this.aiEnabled()) return;
+    if (enabled && this.aiBlockedReason()) {
+      this.aiSwitch.set(false);
+      return;
+    }
+
+    this.isSavingAi.set(true);
+    this.aiMessage.set('');
+    this.aiError.set('');
+    this.service
+      .updateCohortConfiguration(cohortId, { aiEnabled: enabled })
+      .pipe(finalize(() => this.isSavingAi.set(false)))
+      .subscribe({
+        next: updated => {
+          this.facade.applyConfiguration(updated);
+          this.aiMessage.set(updated.aiEnabled ? 'IA habilitada' : 'IA deshabilitada');
+        },
+        error: (error: HttpErrorResponse) => {
+          this.aiSwitch.set(this.aiEnabled());
+          this.aiError.set(configurationErrorMessage(error));
+        },
+      });
+  }
+
+  archiveCohort(): void {
+    const currentCohort = this.cohort();
+    if (!currentCohort || this.isArchiving()) return;
+
+    this.isArchiving.set(true);
+    this.archiveError.set('');
+    this.archiveSuccess.set(false);
+
+    this.service
+      .archiveCourseCohort(currentCohort.id)
+      .pipe(finalize(() => this.isArchiving.set(false)))
+      .subscribe({
+        next: archivedCohort => {
+          this.isArchiveConfirmationOpen.set(false);
+          this.archiveSuccess.set(true);
+          this.facade.setCohort({
+            ...currentCohort,
+            ...archivedCohort,
+            courseBaseName: archivedCohort.courseBaseName ?? currentCohort.courseBaseName,
+            professorRole: currentCohort.professorRole,
+          });
+          this.cohortList.reload();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.isArchiveConfirmationOpen.set(false);
+          this.archiveError.set(archiveErrorMessage(error));
         },
       });
   }
