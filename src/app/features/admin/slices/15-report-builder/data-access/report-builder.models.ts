@@ -39,6 +39,22 @@ export const METRIC_LABELS: Record<ReportMetric, string> = {
   LATE_SUBMISSIONS: 'Entregas tardías',
 };
 
+/**
+ * UI name of the theme that supplies a metric, keyed by the `sourceTeam` code of the
+ * catalog. Internal codes (T03, Tema 03) never reach the screen; an unknown code has no entry.
+ */
+export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = {
+  T02: 'Cursos',
+  T03: 'Desafíos',
+  T05: 'Prácticos',
+  T10: 'Roadmap',
+};
+
+/** Reason of a metric its source never supplies, when the generic one would say too little. */
+export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>>> = {
+  AI_TUTOR_USAGE: 'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+};
+
 /** UI label of every dimension a report can be grouped by (there is no teacher dimension). */
 export const DIMENSION_LABELS: Record<ReportDimension, string> = {
   WEEK: 'Semana',

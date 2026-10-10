@@ -58,7 +58,7 @@ export interface ReportMetricInfo {
   /** Theme that supplies the data, e.g. "T03" ("T12" is this Backoffice). */
   sourceTeam: string;
   availability: MetricAvailability;
-  /** Caveat the user should know, or null. */
+  /** Caveat of the backend, or null. It is English and may name theme codes: the builder does not show it. */
   note: string | null;
 }
 

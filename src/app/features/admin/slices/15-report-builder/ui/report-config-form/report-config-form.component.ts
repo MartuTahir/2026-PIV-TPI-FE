@@ -30,6 +30,8 @@ import {
 import {
   DIMENSION_LABELS,
   METRIC_LABELS,
+  METRIC_SOURCE_NAMES,
+  NOT_PROVIDED_REASONS,
   RISK_LEVEL_LABELS,
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -68,29 +70,10 @@ interface Choice<T extends string> {
   description?: string;
 }
 
-/** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
-const INTERNAL_TEAM_CODE_PATTERN = /\b(?:tema\s*\d{1,2}|t\d{1,2})\b/gi;
-
 /**
- * Sanitizes backend notes so internal team codes (e.g., T02, T2, Tema 2) are replaced with user-friendly terms.
- *
- * @param note Raw note from the backend.
- * @returns Sanitized note safe for UI display.
- */
-export function sanitizeMetricNote(note: string): string {
-  const trimmed = note.trim();
-  if (trimmed === '') {
-    return '';
-  }
-  return trimmed
-    .replace(INTERNAL_TEAM_CODE_PATTERN, (_match, offset: number) =>
-      offset === 0 ? 'La fuente de datos' : 'la fuente de datos',
-    )
-    .trim();
-}
-
-/**
- * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
+ * Why a metric of the catalog cannot be used yet, in the words of the screen. The backend
+ * note is not shown: it is an English caveat that names internal theme codes, so the reason
+ * is built from the availability and the source of the metric.
  *
  * @param info catalog entry
  * @returns the reason, or an empty string for an available metric
@@ -99,13 +82,19 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
   if (info.availability === 'AVAILABLE') {
     return '';
   }
-  const sanitized = info.note ? sanitizeMetricNote(info.note) : '';
-  if (sanitized.length > 0) {
-    return sanitized;
+  const source = METRIC_SOURCE_NAMES[info.sourceTeam];
+  if (info.availability === 'NOT_PROVIDED') {
+    const ownReason = NOT_PROVIDED_REASONS[info.metric];
+    if (ownReason) {
+      return ownReason;
+    }
+    return source
+      ? `El módulo de ${source} no informa este dato.`
+      : 'Su fuente de datos no informa este dato.';
   }
-  return info.availability === 'AWAITING_CONTRACT'
-    ? 'Próximamente disponible (integración en curso).'
-    : 'Dato no suministrado por la fuente actual.';
+  return source
+    ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
+    : 'Se habilita cuando se complete la integración con su fuente de datos.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
