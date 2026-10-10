@@ -99,14 +99,13 @@ const RESEND_COOLDOWN_SECONDS = 30;
       border-radius: 0.5rem;
     }
 
+    /* Side by side and centered; they wrap onto a new line when the card is too narrow. */
     .actions {
-      display: grid;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 0.75rem;
       margin-top: 1.5rem;
-    }
-
-    generic-button {
-      width: 100%;
     }
   `,
 })

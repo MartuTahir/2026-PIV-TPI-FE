@@ -80,7 +80,7 @@ export function isInstitutionalEmail(value: string): boolean {
 
       <div class="single-entry" role="group" aria-labelledby="single-email-label">
         <span class="control-label" id="single-email-label">Alta de un mail suelto</span>
-        <div class="single-email-row">
+        <div class="single-email-row" [class.has-error]="!!singleEmailError()">
           <generic-input
             label="Email institucional"
             placeholder="alumno@frc.utn.edu.ar"
@@ -118,7 +118,7 @@ export function isInstitutionalEmail(value: string): boolean {
         }
 
         @if (successMessage()) {
-          <generic-callout tone="green" title="Padrón importado">
+          <generic-callout tone="green" [title]="successTitle()">
             <p>{{ successMessage() }}</p>
           </generic-callout>
         }
@@ -216,10 +216,17 @@ export function isInstitutionalEmail(value: string): boolean {
       border-top: 1px solid var(--border-subtle);
     }
 
+    /* The button lines up with the input box, not with its label: the label sits above the box,
+       so the row aligns to the bottom. An error adds a line below the box, about as tall as the
+       label above it, so the row then centers instead. */
     .single-email-row {
       display: flex;
-      align-items: flex-start;
+      align-items: flex-end;
       gap: 0.75rem;
+    }
+
+    .single-email-row.has-error {
+      align-items: center;
     }
 
     .single-email-row generic-input {
@@ -253,7 +260,8 @@ export function isInstitutionalEmail(value: string): boolean {
         align-items: flex-start;
       }
 
-      .single-email-row {
+      .single-email-row,
+      .single-email-row.has-error {
         flex-direction: column;
         align-items: stretch;
         width: 100%;
@@ -279,6 +287,9 @@ export class CsvImportPanelComponent {
 
   /** Success message shown after a completed import. */
   readonly successMessage = input('');
+
+  /** Title of the success callout; a single-email addition replaces the import one. */
+  readonly successTitle = input('Padrón importado');
 
   /** Emitted when the user requests the CSV template download. */
   readonly downloadTemplate = output<void>();

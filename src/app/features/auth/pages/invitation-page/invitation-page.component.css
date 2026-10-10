@@ -37,8 +37,10 @@
   margin: 0;
 }
 
+/* The kit button keeps its own width inside the host, so the host centers it in the card. */
 .submit {
-  display: block;
+  display: flex;
+  justify-content: center;
   width: 100%;
   margin-top: 0.75rem;
 }

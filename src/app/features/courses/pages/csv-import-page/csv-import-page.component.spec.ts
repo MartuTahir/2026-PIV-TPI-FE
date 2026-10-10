@@ -205,12 +205,34 @@ describe('CsvImportPageComponent', () => {
   });
 
   describe('single email entry', () => {
-    it('adds the email and reports where the invitation stands', () => {
+    it('reports the student as invited when the cohort is active', () => {
       component.addSingleEmail('ana@frc.utn.edu.ar');
 
       expect(service.addedEmails).toEqual(['ana@frc.utn.edu.ar']);
-      expect(component.successMessage()).toContain('Se agregó ana@frc.utn.edu.ar al padrón');
+      expect(component.successTitle()).toBe('Alumno invitado');
+      expect(component.successMessage()).toBe(
+        'Le enviamos la invitación a ana@frc.utn.edu.ar. Podés seguir su estado en Invitaciones.',
+      );
       expect(component.isAddingEmail()).toBe(false);
+    });
+
+    it('reports the student as added, invitation pending, when the cohort is a draft', () => {
+      const cohort = facadeStub.cohort();
+      facadeStub.cohort.set(cohort ? { ...cohort, status: 'DRAFT' } : null);
+
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+
+      expect(component.successTitle()).toBe('Alumno agregado');
+      expect(component.successMessage()).toBe(
+        'Agregamos a ana@frc.utn.edu.ar al padrón. La invitación se envía cuando actives la cohorte.',
+      );
+    });
+
+    it('goes back to the import title after a CSV upload', () => {
+      component.addSingleEmail('ana@frc.utn.edu.ar');
+      component.submitRoster(new File(['email\n'], 'padron.csv', { type: 'text/csv' }));
+
+      expect(component.successTitle()).toBe('Padrón importado');
     });
 
     it('reports a duplicate roster email as such', () => {

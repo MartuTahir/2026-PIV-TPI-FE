@@ -16,6 +16,9 @@ import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
+/** Title of the success callout after a CSV import. */
+const IMPORT_SUCCESS_TITLE = 'Padrón importado';
+
 /**
  * Container page for the CSV roster import workflow: downloads the template
  * and sends the completed CSV file to the backend for a specific cohort.
@@ -58,6 +61,7 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
         [addingEmail]="isAddingEmail()"
         [errorMessage]="errorMessage()"
         [successMessage]="successMessage()"
+        [successTitle]="successTitle()"
         (downloadTemplate)="downloadTemplate()"
         (uploadFile)="submitRoster($event)"
         (addEmail)="addSingleEmail($event)"
@@ -179,6 +183,9 @@ export class CsvImportPageComponent {
   /** Success message shown after a completed import. */
   readonly successMessage = signal('');
 
+  /** Title of the success callout: the import one, or the single-email one. */
+  readonly successTitle = signal(IMPORT_SUCCESS_TITLE);
+
   /** Last import result, used to feed the summary panel. */
   readonly importResult = signal<CsvImportResult | null>(null);
 
@@ -221,6 +228,7 @@ export class CsvImportPageComponent {
         next: result => {
           this.importResult.set(result);
           this.isSummaryOpen.set(true);
+          this.successTitle.set(IMPORT_SUCCESS_TITLE);
           this.successMessage.set(
             `Se procesaron ${result.processedCount} filas (${result.addedCount} agregadas).`,
           );
@@ -263,9 +271,18 @@ export class CsvImportPageComponent {
       .pipe(finalize(() => this.isAddingEmail.set(false)))
       .subscribe({
         next: () => {
-          this.successMessage.set(
-            `Se agregó ${email} al padrón. Si la cohorte está activa, la invitación sale enseguida.`,
-          );
+          // An active cohort sends the invitation right away; a draft keeps it until activation.
+          if (this.cohortFacade.cohort()?.status === 'ACTIVE') {
+            this.successTitle.set('Alumno invitado');
+            this.successMessage.set(
+              `Le enviamos la invitación a ${email}. Podés seguir su estado en Invitaciones.`,
+            );
+          } else {
+            this.successTitle.set('Alumno agregado');
+            this.successMessage.set(
+              `Agregamos a ${email} al padrón. La invitación se envía cuando actives la cohorte.`,
+            );
+          }
         },
         error: (error: unknown) => {
           if (error instanceof ApiError && error.problem.status === 409) {
