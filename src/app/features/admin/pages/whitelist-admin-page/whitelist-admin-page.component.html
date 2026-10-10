@@ -49,60 +49,10 @@
   @switch (view()) {
     <!-- ───────── Habilitados ───────── -->
     @case ('enabled') {
-      @switch (enabledState()) {
-        @case ('loading') {
-          <div class="list tpi-table-wrap" aria-busy="true">
-            <table class="tpi-data t-enabled">
-              <colgroup>
-                <col />
-                <col />
-                <col />
-                <col />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">Email</th>
-                  <th scope="col">Rol</th>
-                  <th scope="col">Agregado</th>
-                  <th scope="col" class="end">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of skeletonRows; track row) {
-                  <tr>
-                    <td><generic-skeleton variant="text" [lines]="1" /></td>
-                    <td><generic-skeleton variant="text" [lines]="1" /></td>
-                    <td><generic-skeleton variant="text" [lines]="1" /></td>
-                    <td></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-        @case ('error') {
-          <generic-callout
-            tone="danger"
-            [title]="
-              searching() ? 'No pudimos buscar en la lista.' : 'No pudimos cargar la lista blanca.'
-            "
-          >
-            @if (!searching()) {
-              {{ entriesError() }}
-            }
-            <generic-button
-              action
-              variant="ghost"
-              size="sm"
-              (click)="searching() ? retryPool() : retryEntries()"
-            >
-              Reintentar
-            </generic-button>
-          </generic-callout>
-        }
-        @default {
-          @if (visibleEntries().length) {
-            <div class="list tpi-table-wrap">
+      <div class="results">
+        @switch (enabledState()) {
+          @case ('loading') {
+            <div class="list tpi-table-wrap" aria-busy="true">
               <table class="tpi-data t-enabled">
                 <colgroup>
                   <col />
@@ -119,75 +69,129 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @for (entry of visibleEntries(); track entry.id) {
+                  @for (row of skeletonRows; track row) {
                     <tr>
-                      <td [title]="entry.email">{{ entry.email }}</td>
-                      <td>{{ entry.role | roleLabel }}</td>
-                      <td class="date" [title]="entry.createdAt | date: 'dd/MM/yyyy HH:mm'">
-                        {{ entry.createdAt | date: 'dd/MM/yyyy' }}
-                      </td>
-                      <td class="end">
-                        <generic-button
-                          variant="ghost"
-                          size="sm"
-                          [destructive]="true"
-                          [disabled]="removingId() !== null"
-                          [ariaLabel]="'Quitar ' + entry.email"
-                          (click)="askRemove(entry, $event)"
-                        >
-                          Quitar
-                        </generic-button>
-                      </td>
+                      <td><generic-skeleton variant="text" [lines]="1" /></td>
+                      <td><generic-skeleton variant="text" [lines]="1" /></td>
+                      <td><generic-skeleton variant="text" [lines]="1" /></td>
+                      <td></td>
                     </tr>
                   }
                 </tbody>
               </table>
             </div>
-          } @else if (searching()) {
-            @if (!proposedEmail()) {
-              <generic-empty-state
-                title="Ningún email habilitado coincide."
-                description="Escribí el email completo para habilitarlo."
-              />
+          }
+          @case ('error') {
+            <generic-callout
+              tone="danger"
+              [title]="
+                searching()
+                  ? 'No pudimos buscar en la lista.'
+                  : 'No pudimos cargar la lista blanca.'
+              "
+            >
+              @if (!searching()) {
+                {{ entriesError() }}
+              }
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                (click)="searching() ? retryPool() : retryEntries()"
+              >
+                Reintentar
+              </generic-button>
+            </generic-callout>
+          }
+          @default {
+            @if (visibleEntries().length) {
+              <div class="list tpi-table-wrap">
+                <table class="tpi-data t-enabled">
+                  <colgroup>
+                    <col />
+                    <col />
+                    <col />
+                    <col />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th scope="col">Email</th>
+                      <th scope="col">Rol</th>
+                      <th scope="col">Agregado</th>
+                      <th scope="col" class="end">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (entry of visibleEntries(); track entry.id) {
+                      <tr>
+                        <td [title]="entry.email">{{ entry.email }}</td>
+                        <td>{{ entry.role | roleLabel }}</td>
+                        <td class="date" [title]="entry.createdAt | date: 'dd/MM/yyyy HH:mm'">
+                          {{ entry.createdAt | date: 'dd/MM/yyyy' }}
+                        </td>
+                        <td class="end">
+                          <generic-button
+                            variant="ghost"
+                            size="sm"
+                            [destructive]="true"
+                            [disabled]="removingId() !== null"
+                            [ariaLabel]="'Quitar ' + entry.email"
+                            (click)="askRemove(entry, $event)"
+                          >
+                            Quitar
+                          </generic-button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else if (searching()) {
+              @if (!proposedEmail()) {
+                <generic-empty-state
+                  title="Ningún email habilitado coincide."
+                  description="Escribí el email completo para habilitarlo."
+                />
+              }
+            } @else {
+              <generic-empty-state title="Todavía no hay emails habilitados." />
             }
-          } @else {
-            <generic-empty-state title="Todavía no hay emails habilitados." />
-          }
-          @if (searching() && poolTotal() > poolSize) {
-            <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
+            @if (searching() && poolTotal() > poolSize) {
+              <p class="note">Se buscó entre los primeros {{ poolSize }} emails.</p>
+            }
           }
         }
-      }
 
-      <p class="visually-hidden page-status" role="status" aria-live="polite" aria-atomic="true">
-        @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
-          Página {{ totalPages() === 0 ? 0 : page() + 1 }} de {{ totalPages() }} ·
-          {{ totalElements() }} emails
+        <p class="visually-hidden page-status" role="status" aria-live="polite" aria-atomic="true">
+          @if (!entriesLoading() && entries() !== null && entries() !== undefined) {
+            Página {{ totalPages() === 0 ? 0 : page() + 1 }} de {{ totalPages() }} ·
+            {{ totalElements() }} emails
+          }
+        </p>
+
+        @if (showPager()) {
+          <div class="pager-row">
+            <p class="pager-summary">
+              Mostrando
+              <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
+              de
+              <b>{{ totalElements() }}</b>
+              emails
+            </p>
+            <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
+            <generic-pagination
+              noun="emails"
+              summaryText=" "
+              [page]="page()"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="totalElements()"
+              (pageChange)="goToPage($event)"
+            />
+            <span></span>
+          </div>
         }
-      </p>
-
-      @if (showPager()) {
-        <div class="pager-row">
-          <p class="pager-summary">
-            Mostrando
-            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
-            de
-            <b>{{ totalElements() }}</b>
-            emails
-          </p>
-          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
-          <generic-pagination
-            noun="emails"
-            summaryText=" "
-            [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
-            [total]="totalElements()"
-            (pageChange)="goToPage($event)"
-          />
-          <span></span>
-        </div>
-      }
+      </div>
     }
 
     <!-- ───────── Pendientes ───────── -->

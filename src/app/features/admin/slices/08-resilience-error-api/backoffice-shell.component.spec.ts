@@ -115,11 +115,7 @@ describe('BackofficeShellComponent', () => {
       const { host } = await renderAt('/admin/users', [allowing('all')]);
 
       expect(host.querySelector('.group-label')).toBeNull();
-      expect(tabButtons(host).map(tabName)).toEqual([
-        'Administradores',
-        'Usuarios',
-        'Solicitudes de acceso',
-      ]);
+      expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });

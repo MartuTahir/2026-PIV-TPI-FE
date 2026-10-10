@@ -46,7 +46,7 @@ describe('shell navigation', () => {
   it('gives admins the overview and one item per Backoffice group', () => {
     expect(primaryPaths('ADMIN')).toEqual([
       '/admin',
-      '/admin/admins',
+      '/admin/users',
       '/admin/parameters',
       '/admin/llm/providers',
       '/admin/alerts',
@@ -76,7 +76,7 @@ describe('isNavItemActive', () => {
   const byPath = (role: keyof typeof NAVIGATION_BY_ROLE, path: string): NavItem =>
     NAVIGATION_BY_ROLE[role].primary.find(item => item.path === path)!;
   const overview = byPath('ADMIN', '/admin');
-  const accounts = byPath('ADMIN', '/admin/admins');
+  const accounts = byPath('ADMIN', '/admin/users');
   const monitoring = byPath('ADMIN', '/admin/alerts');
   const courses = byPath('STUDENT', '/courses');
 
@@ -87,7 +87,7 @@ describe('isNavItemActive', () => {
   });
 
   it('lights a group on any of its sections, not only on the one it leads to', () => {
-    expect(isNavItemActive(accounts, '/admin/admins')).toBe(true);
+    expect(isNavItemActive(accounts, '/admin/users')).toBe(true);
     expect(isNavItemActive(accounts, '/admin/users/3/role')).toBe(true);
     expect(isNavItemActive(accounts, '/admin/whitelist')).toBe(true);
     expect(isNavItemActive(monitoring, '/admin/reports/kpis')).toBe(true);

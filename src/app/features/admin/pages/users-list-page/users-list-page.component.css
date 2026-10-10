@@ -6,7 +6,7 @@
 
 @media (width >= 640px) {
   .toolbar {
-    grid-template-columns: 11rem 12rem auto 1fr auto;
+    grid-template-columns: 13rem 13rem auto 1fr auto;
     align-items: end;
   }
 
@@ -21,7 +21,7 @@
 
 @media (width >= 900px) {
   .toolbar {
-    grid-template-columns: minmax(16rem, 28rem) 11rem 12rem auto 1fr auto;
+    grid-template-columns: minmax(16rem, 28rem) 13rem 13rem auto 1fr auto;
   }
 
   .toolbar-search {
@@ -37,13 +37,27 @@
 .toolbar-clear {
   display: flex;
   align-items: center;
-  min-height: 2rem;
+  min-height: 2.375rem;
 }
 
-/* Table and role panel side by side and equally tall; below 1024px the panel drops under the table. */
+/* "Nuevo usuario" hugs the glow to the button: the host is rounded like the button inside, and the
+   shadow fades in gently instead of popping on (same glow as the search field on hover). */
+.toolbar-new {
+  border-radius: var(--radius-control, 0.375rem);
+  transition: box-shadow 0.2s ease;
+}
+
+.toolbar-new:hover {
+  box-shadow: 0 0 0 3px var(--focus-glow, rgb(2 132 199 / 45%));
+}
+
+/* Table and role panel side by side: the card keeps its natural height, so a short page has no
+   dead space inside it. The pagination sits right below, following the list size (at most one page
+   of 8 rows). */
 .users-layout {
   display: flex;
   gap: 1.25rem;
+  align-items: flex-start;
 }
 
 .layout-main {
@@ -104,11 +118,46 @@ tbody tr.is-editing {
   background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
 }
 
-/* Stable height matching 10 rows so pagination does not jump on pages with fewer records. */
+/* The card grows with its rows; no fixed height leaves dead space when few rows show. */
 .table-card {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 19.625rem;
+  min-height: 0;
+}
+
+/* Summary left, page numbers centred in the remaining width. */
+.pager-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pager-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-summary b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.pager {
+  grid-column: 2;
+  justify-self: center;
+  display: block;
+}
+
+/* The results just flow: list first, pagination right below it. */
+.results {
+  display: flex;
+  flex-direction: column;
+}
+
+.results .pager-row {
+  margin-top: 0.75rem;
 }
 
 /* Every column but the user takes only what it needs; the user column gets the rest. */
@@ -166,35 +215,6 @@ tbody tr.is-editing {
   white-space: nowrap;
 }
 
-/* Summary left, page numbers centred, page size right. */
-.pager-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 1rem;
-  margin-top: 0.75rem;
-}
-
-.pager-summary {
-  margin: 0;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-  font-variant-numeric: tabular-nums;
-}
-
-.pager-summary b {
-  color: var(--tpi-text, #1a1a2e);
-}
-
-.pager {
-  display: block;
-}
-
-.page-size {
-  justify-self: end;
-  width: 7rem;
-}
-
 @media (width < 640px) {
   .pager-row {
     display: flex;
@@ -214,12 +234,6 @@ tbody tr.is-editing {
 
   .pager {
     flex-shrink: 0;
-  }
-
-  .page-size {
-    flex-shrink: 0;
-    justify-self: auto;
-    width: auto;
   }
 }
 

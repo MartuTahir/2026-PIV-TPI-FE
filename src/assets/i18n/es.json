@@ -1306,7 +1306,6 @@
         "reports": "Reportes y auditoría"
       },
       "sections": {
-        "admins": "Administradores",
         "users": "Usuarios",
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros",

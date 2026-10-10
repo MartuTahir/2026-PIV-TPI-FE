@@ -1,6 +1,14 @@
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -12,8 +20,6 @@ import {
   GenericMenuItem,
   GenericPagination,
   GenericSearchField,
-  GenericSelect,
-  GenericSelectOption,
   GenericSkeleton,
   GenericTitle,
   Tone,
@@ -26,6 +32,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
+import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
 import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
 import {
   UserDeleteDialogComponent,
@@ -34,21 +41,33 @@ import {
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
-/** 8 rows fit the screen next to the toolbar without scrolling the page. */
-const PAGE_SIZES: readonly number[] = [8, 20, 50];
+/** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
+ *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
+ *  list stays visible in the viewport. */
 const DEFAULT_PAGE_SIZE = 8;
-const PAGE_SIZE_OPTIONS: GenericSelectOption[] = PAGE_SIZES.map(size => ({
-  value: String(size),
-  label: String(size),
-}));
-const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
-type SortKey = 'name' | 'createdAt';
+type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
 type SortDir = 'asc' | 'desc';
 
-/** Newest accounts first; a name column reads naturally from A to Z. */
+/** Newest accounts first; textual columns read naturally from A to Z. */
 const DEFAULT_SORT: SortKey = 'createdAt';
-const DEFAULT_DIR: Record<SortKey, SortDir> = { name: 'asc', createdAt: 'desc' };
+const DEFAULT_DIR: Record<SortKey, SortDir> = {
+  name: 'asc',
+  email: 'asc',
+  createdAt: 'desc',
+  role: 'asc',
+  status: 'asc',
+};
+
+/** Canonical filter order makes the ascending sort match the options a user sees. */
+const ROLE_RANK: Record<Role, number> = { STUDENT: 0, PROFESSOR: 1, GESTOR: 2, ADMIN: 3 };
+const STATUS_ORDER: readonly AccountStatus[] = [
+  'ACTIVE',
+  'PENDING_EMAIL',
+  'PENDING_COURSE',
+  'DEACTIVATED',
+];
 
 interface StatusMeta {
   label: string;
@@ -64,11 +83,6 @@ const STATUS_META: Record<string, StatusMeta> = {
   DEACTIVATED: { label: 'Desactivado', tone: 'neutral', appearance: 'outline' },
 };
 
-const STATUS_OPTIONS: GenericSelectOption[] = [
-  { value: '', label: 'Todos' },
-  ...Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.label })),
-];
-
 const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
 
 /** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
@@ -81,9 +95,30 @@ const EDIT_MENU: GenericMenuItem[] = [
 
 /** Query params that `updateParams` may write; `null` removes the param from the URL. */
 type ParamsPatch = Partial<
-  Record<'q' | 'role' | 'status' | 'page' | 'size' | 'sort' | 'dir', string | null>
+  Record<'q' | 'role' | 'status' | 'page' | 'sort' | 'dir', string | null>
 >;
 
+/** Splits a comma-joined query param into its allowed values, dropping unknown entries. */
+function toValueList(raw: string | undefined, allowed: readonly string[]): string[] {
+  return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
+}
+
+/** Splits and validates the role filter against the platform roles. */
+function roleValues(raw: string | undefined): string[] {
+  return toValueList(raw, ROLES);
+}
+
+/** Splits and validates the status filter against the known account statuses. */
+function statusValues(raw: string | undefined): string[] {
+  return toValueList(raw, STATUS_ORDER);
+}
+
+/**
+ * Users directory of the Backoffice. Lists every platform account with its role and status,
+ * lets the ADMIN filter by role and status (multi-select) and sort by user, email, creation
+ * date, role or status. Pagination is fixed at 8 rows: the pager lets the ADMIN flip pages
+ * but not change how many rows it shows.
+ */
 @Component({
   selector: 'app-users-list-page',
   standalone: true,
@@ -92,6 +127,7 @@ type ParamsPatch = Partial<
     NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
+    MultiSelectDropdownComponent,
     GenericAvatar,
     GenericBadge,
     GenericButton,
@@ -103,7 +139,6 @@ type ParamsPatch = Partial<
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
-    GenericSelect,
     GenericSkeleton,
     GenericTitle,
   ],
@@ -122,7 +157,6 @@ export class UsersListPageComponent {
   readonly role = input<string>();
   readonly status = input<string>();
   readonly page = input<string>();
-  readonly size = input<string>();
   readonly sort = input<string>();
   readonly dir = input<string>();
 
@@ -134,34 +168,39 @@ export class UsersListPageComponent {
   /** Account being deleted in the confirmation modal; `null` hides it. */
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
-  protected readonly pageSizes = PAGE_SIZES;
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly statusOptions = STATUS_OPTIONS;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
+  protected readonly statusOptions = STATUS_ORDER.map(status => ({
+    value: status,
+    label: STATUS_META[status].label,
+  }));
 
-  protected readonly roleOptions = computed<GenericSelectOption[]>(() => {
+  protected readonly roleOptions = computed(() => {
     this.i18n.lang();
-    return [
-      { value: '', label: 'Todos' },
-      ...ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) })),
-    ];
+    return ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
   });
 
-  protected readonly query = computed(() => this.q() ?? '');
-  protected readonly roleFilter = computed(() => this.role() ?? '');
-  protected readonly statusFilter = computed(() => this.status() ?? '');
+  /**
+   * Text of the search box while the user types. Binding the field straight to the URL would
+   * rewrite it with the previous value on every keystroke (the query param updates asynchronously),
+   * which drops the caret. This local mirror updates immediately and follows the URL externally.
+   */
+  protected readonly searchText = linkedSignal(() => this.q() ?? '');
+  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
-    () => !!(this.query() || this.roleFilter() || this.statusFilter()),
+    () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
   );
 
-  protected readonly pageSize = computed(() => {
-    const size = Number(this.size());
-    return PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
+  protected readonly sortKey = computed<SortKey>(() => {
+    const requested = this.sort();
+    return requested === 'name' ||
+      requested === 'email' ||
+      requested === 'role' ||
+      requested === 'status'
+      ? requested
+      : DEFAULT_SORT;
   });
-
-  protected readonly sortKey = computed<SortKey>(() =>
-    this.sort() === 'name' ? 'name' : DEFAULT_SORT,
-  );
 
   protected readonly sortDir = computed<SortDir>(() => {
     const dir = this.dir();
@@ -170,54 +209,87 @@ export class UsersListPageComponent {
 
   protected readonly filtered = computed<AdminUser[]>(() => {
     const list = this.users.value() ?? [];
-    const q = this.query().trim().toLowerCase();
-    const role = this.roleFilter();
-    const status = this.statusFilter();
+    const q = this.searchText().trim().toLowerCase();
+    const roles = this.roleFilter();
+    const statuses = this.statusFilter();
     return list.filter(
       u =>
-        (!role || u.role === role) &&
-        (!status || u.accountStatus === status) &&
+        (roles.length === 0 || roles.includes(u.role)) &&
+        (statuses.length === 0 || statuses.includes(u.accountStatus)) &&
         (!q || `${u.firstNames} ${u.lastNames} ${u.email}`.toLowerCase().includes(q)),
     );
   });
 
-  /** A sorted copy; accounts without a creation date go last in both directions. */
+  /** A sorted copy; a missing value goes last in both directions. */
   protected readonly sorted = computed<AdminUser[]>(() => {
     const factor = this.sortDir() === 'asc' ? 1 : -1;
-    if (this.sortKey() === 'name') {
-      const fullName = (u: AdminUser): string => `${u.firstNames} ${u.lastNames}`;
-      return [...this.filtered()].sort(
-        (a, b) => factor * fullName(a).localeCompare(fullName(b), 'es', { sensitivity: 'base' }),
-      );
-    }
-    const time = (u: AdminUser): number => (u.createdAt ? Date.parse(u.createdAt) : NaN);
-    return [...this.filtered()].sort((a, b) => {
+    const key = this.sortKey();
+
+    const byName = (a: AdminUser, b: AdminUser): number =>
+      factor *
+      `${a.firstNames} ${a.lastNames}`.localeCompare(`${b.firstNames} ${b.lastNames}`, 'es', {
+        sensitivity: 'base',
+      });
+
+    const byEmail = (a: AdminUser, b: AdminUser): number =>
+      factor * a.email.localeCompare(b.email, 'es', { sensitivity: 'base' });
+
+    const byTime = (a: AdminUser, b: AdminUser): number => {
+      const time = (u: AdminUser): number => (u.createdAt ? Date.parse(u.createdAt) : NaN);
       const ta = time(a);
       const tb = time(b);
       if (Number.isNaN(ta) || Number.isNaN(tb)) {
         return Number.isNaN(ta) === Number.isNaN(tb) ? 0 : Number.isNaN(ta) ? 1 : -1;
       }
       return factor * (ta - tb);
-    });
+    };
+
+    const byRole = (a: AdminUser, b: AdminUser): number =>
+      factor *
+      ((ROLE_RANK[a.role] ?? Number.MAX_SAFE_INTEGER) -
+        (ROLE_RANK[b.role] ?? Number.MAX_SAFE_INTEGER));
+
+    const byStatus = (a: AdminUser, b: AdminUser): number => {
+      const rank = (u: AdminUser): number => {
+        const index = STATUS_ORDER.indexOf(u.accountStatus);
+        return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+      };
+      return factor * (rank(a) - rank(b));
+    };
+
+    const compare =
+      key === 'name'
+        ? byName
+        : key === 'email'
+          ? byEmail
+          : key === 'role'
+            ? byRole
+            : key === 'status'
+              ? byStatus
+              : byTime;
+    return [...this.filtered()].sort(compare);
   });
 
   /** Zero-based; clamped so a stale `?page=` never lands past the last page. */
   protected readonly pageIndex = computed(() => {
     const requested = Math.max(0, (Number(this.page()) || 1) - 1);
-    const last = Math.max(0, Math.ceil(this.filtered().length / this.pageSize()) - 1);
+    const last = Math.max(0, Math.ceil(this.filtered().length / DEFAULT_PAGE_SIZE) - 1);
     return Math.min(requested, last);
   });
 
   /** First and last row number of the current page, for the "Mostrando 1–10 de 33" line. */
-  protected readonly rangeFrom = computed(() => this.pageIndex() * this.pageSize() + 1);
+  protected readonly rangeFrom = computed(() => this.pageIndex() * DEFAULT_PAGE_SIZE + 1);
   protected readonly rangeTo = computed(() =>
-    Math.min((this.pageIndex() + 1) * this.pageSize(), this.filtered().length),
+    Math.min((this.pageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
   );
 
   protected readonly pageRows = computed(() => {
-    const start = this.pageIndex() * this.pageSize();
-    return this.sorted().slice(start, start + this.pageSize());
+    const start = this.pageIndex() * DEFAULT_PAGE_SIZE;
+    return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
   });
+
+  /** The pagination stays visible with any result set, so its position never changes. */
+  protected readonly showPager = computed(() => this.filtered().length > 0);
 
   protected statusMeta(status: AccountStatus): StatusMeta {
     return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
@@ -250,30 +322,24 @@ export class UsersListPageComponent {
   }
 
   protected setQuery(q: string): void {
+    this.searchText.set(q);
     this.updateParams({ q: q || null, page: null });
   }
 
-  protected setRole(role: string): void {
-    this.updateParams({ role: role || null, page: null });
+  protected setRole(roles: string[]): void {
+    this.updateParams({ role: roles.length ? roles.join(',') : null, page: null });
   }
 
-  protected setStatus(status: string): void {
-    this.updateParams({ status: status || null, page: null });
+  protected setStatus(statuses: string[]): void {
+    this.updateParams({ status: statuses.length ? statuses.join(',') : null, page: null });
   }
 
   protected setPage(index: number): void {
     this.updateParams({ page: index > 0 ? String(index + 1) : null });
   }
 
-  protected setPageSize(size: number): void {
-    this.updateParams({ size: size === DEFAULT_PAGE_SIZE ? null : String(size), page: null });
-  }
-
-  protected onPageSizeSelect(value: string): void {
-    this.setPageSize(Number(value));
-  }
-
   protected clearFilters(): void {
+    this.searchText.set('');
     this.updateParams({ q: null, role: null, status: null, page: null });
   }
 
