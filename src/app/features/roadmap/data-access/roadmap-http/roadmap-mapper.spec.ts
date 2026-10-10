@@ -235,6 +235,31 @@ describe('roadmap-mapper', () => {
     expect(toBackendRulesBody('OR', ['n-1'])).toEqual({ mode: 'OR', prerequisiteNodeIds: ['n-1'] });
   });
 
+  it('maps backend editor fields into the activity (T-41.2)', () => {
+    const activity = backendNodeToActivity({
+      id: 'n-1',
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: false,
+      description: 'What is a roadmap',
+      difficulty: 'BASIC',
+      resourceUrl: 'https://example.test/m.pdf',
+      resourceType: 'pdf',
+      positionX: 3,
+      positionY: 7,
+      biome: 'Desert',
+    });
+
+    expect(activity.description).toBe('What is a roadmap');
+    expect(activity.difficulty).toBe('BASIC');
+    expect(activity.resourceUrl).toBe('https://example.test/m.pdf');
+    expect(activity.resourceType).toBe('pdf');
+    expect(activity.positionX).toBe(3);
+    expect(activity.positionY).toBe(7);
+    expect(activity.biome).toBe('Desert');
+  });
+
   it('builds the node body with the backend icon key when chosen (HU-43)', () => {
     expect(
       toBackendNodeBody(
@@ -266,6 +291,42 @@ describe('roadmap-mapper', () => {
     expect(toBackendNodePatchBody({ iconKey: 'generic_medal' })).toEqual({
       iconKey: 'GENERIC_MEDAL',
     });
+  });
+
+  it('builds create and PATCH bodies with the editor fields (T-41.2)', () => {
+    expect(
+      toBackendNodeBody(
+        {
+          name: 'Intro',
+          type: 'theory',
+          isMandatory: false,
+          allowedRetries: 0,
+          description: 'What is a roadmap',
+          difficulty: 'BASIC',
+          resourceUrl: 'https://example.test/m.pdf',
+          resourceType: 'pdf',
+          positionX: 3,
+          positionY: 7,
+          biome: 'Desert',
+        },
+        1,
+      ),
+    ).toEqual({
+      type: 'CONTENT',
+      name: 'Intro',
+      sortOrder: 1,
+      mandatory: false,
+      description: 'What is a roadmap',
+      difficulty: 'BASIC',
+      resourceUrl: 'https://example.test/m.pdf',
+      resourceType: 'pdf',
+      positionX: 3,
+      positionY: 7,
+      biome: 'Desert',
+    });
+    expect(
+      toBackendNodePatchBody({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 }),
+    ).toEqual({ description: 'Other text', difficulty: 'ADVANCED', positionX: 4 });
   });
 
   it('falls back to the requested ids when the rules response omits them', () => {
