@@ -374,8 +374,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 
       .answer {
         padding: 0.75rem;
-        border-left: 3px solid var(--tpi-cyan-400, #22d3ee);
-        background: var(--tpi-surface-muted, rgb(255 255 255 / 4%));
+        border-left: 3px solid var(--tpi-primary);
+        background: var(--tpi-surface-alt);
       }
 
       .answer-label {

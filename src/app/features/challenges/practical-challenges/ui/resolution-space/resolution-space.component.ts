@@ -144,7 +144,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         gap: 1rem;
         padding: 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
       }
 
@@ -203,13 +203,13 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         background: transparent;
         border: 1px solid transparent;
         border-bottom: none;
-        border-radius: var(--tpi-radius-sm, 0.25rem) var(--tpi-radius-sm, 0.25rem) 0 0;
+        border-radius: var(--tpi-radius-sm) var(--tpi-radius-sm) 0 0;
         cursor: pointer;
       }
 
       .resolution-space__tab--active {
         color: var(--tpi-text, #111827);
-        background: var(--tpi-surface-muted, #f3f4f6);
+        background: var(--tpi-surface-alt);
         border-color: var(--tpi-border, #e5e7eb);
       }
 
@@ -217,14 +217,14 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         width: 0.5rem;
         height: 0.5rem;
         border-radius: 9999px;
-        background: var(--tpi-tone-gold, #b45309);
+        background: var(--tpi-warning);
       }
 
       .resolution-space__editor {
         display: block;
         min-height: 28rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         overflow: hidden;
       }
 
@@ -235,7 +235,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.875rem;
         border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
       }
 
       .resolution-space__empty {
@@ -244,7 +244,7 @@ import { MonacoEditorComponent } from '../monaco/monaco-editor.component';
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.875rem;
         border: 1px dashed var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         text-align: center;
       }
     `,

@@ -80,9 +80,9 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
       max-width: 56rem;
       margin: 0 auto;
       padding: 2rem 2.25rem;
-      background: var(--surface-card, #232220);
-      border: 2px solid var(--border-panel, #5c5549);
-      box-shadow: 0 16px 36px var(--shadow-modal, rgba(0, 0, 0, 0.45));
+      background: var(--tpi-surface);
+      border: 2px solid var(--tpi-border);
+      box-shadow: var(--tpi-shadow-modal);
     }
 
     .pixel {
