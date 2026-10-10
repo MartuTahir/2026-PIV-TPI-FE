@@ -55,11 +55,19 @@ describe('ChallengeContentPageComponent', () => {
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const setChallenge = (id = 'challenge-1', course = 'course-1', cohort?: string): void => {
+  const setChallenge = (
+    id = 'challenge-1',
+    course = 'course-1',
+    cohort?: string,
+    type?: ChallengeType,
+  ): void => {
     fixture.componentRef.setInput('challengeId', id);
     fixture.componentRef.setInput('courseId', course);
     if (cohort !== undefined) {
       fixture.componentRef.setInput('cohortId', cohort);
+    }
+    if (type !== undefined) {
+      fixture.componentRef.setInput('type', type);
     }
   };
 
@@ -124,6 +132,23 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
+  it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1', ChallengeType.TimedHackathon);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(false);
+    expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.TimedHackathon);
+    expect(nativeText()).not.toContain('¿En qué curso');
+    expect(nativeText()).not.toContain('Tipo de desafío');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.TimedHackathon,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
   it('asks for the course and the type before importing when the route did not carry one', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -133,7 +158,10 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
     expect(nativeText()).toContain('¿En qué curso');
     expect(nativeText()).toContain('Tipo de desafío');
-    expect(nativeText()).toContain('Comisión (courseCohortId)');
+    expect(nativeText()).toContain('Comisión (opcional)');
+    expect(nativeText()).toContain('pantalla anterior');
+    expect(nativeText()).toContain('único lenguaje soportado');
+    expect(nativeText()).not.toContain('Motor');
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-9');
     fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-9');

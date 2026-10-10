@@ -24,7 +24,11 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  ChallengeType,
+  ProgrammingLanguage,
+  WorkspaceFileDto,
+} from '../../data-access/practical-challenges.models';
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
@@ -57,6 +61,15 @@ const CASE_VISIBILITY: Record<TemplateFileKind, 'PUBLIC' | 'PRIVATE'> = {
   'test-public': 'PUBLIC',
   'test-private': 'PRIVATE',
 };
+
+/**
+ * Tells whether a value is one of the practical challenge types, used when the
+ * entry link carries the chosen `type`.
+ * @param value value carried by the route, or undefined
+ * @returns whether the value is a known challenge type
+ */
+const isChallengeType = (value: string | undefined): value is ChallengeType =>
+  Object.values(ChallengeType).includes(value as ChallengeType);
 
 /**
  * Extension of a test case file. The backend only counts a public case when it
@@ -193,27 +206,33 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
 
       @if (needsCourse()) {
         <section class="card">
-          <h2>¿En qué curso dictás este desafío?</h2>
+          <h2>¿En qué curso se dicta este desafío?</h2>
           <p class="add__hint">
-            El desafío se creó en Motor. Para preparar su contenido acá necesitamos el curso, que
-            resuelve la configuración Git del template.
+            Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos
+            la plantilla de trabajo del desafío.
           </p>
           <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
-            <label for="course">Curso (courseId)</label>
+            <label for="course">Curso</label>
             <input id="course" formControlName="course" placeholder="ID del curso" />
-            <label for="cohort">Comisión (courseCohortId) — opcional</label>
+            <label for="cohort">Comisión (opcional)</label>
             <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
-            <p class="add__hint">
-              Si la comisión (cohorte) está, se usa para resolver el Git del template; si no, se cae
-              al curso.
-            </p>
-            <label for="type">Tipo de desafío</label>
-            <select id="type" formControlName="type">
-              @for (option of typeOptions; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-            <p class="add__hint">El lenguaje queda fijo en Java.</p>
+            <div class="add__row">
+              <div class="add__field">
+                <label for="language">Lenguaje</label>
+                <select id="language" formControlName="language">
+                  <option value="JAVA">Java</option>
+                </select>
+              </div>
+              <div class="add__field">
+                <label for="type">Tipo de desafío</label>
+                <select id="type" formControlName="type">
+                  @for (option of typeOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <p class="add__hint">Por ahora, Java es el único lenguaje soportado.</p>
             <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
               Preparar desafío
             </generic-button>
@@ -463,6 +482,13 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         width: 100%;
       }
 
+      .add__field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        flex: 1 1 12rem;
+      }
+
       .add__row input {
         flex: 1;
         min-width: 12rem;
@@ -526,6 +552,14 @@ export class ChallengeContentPageComponent {
   readonly cohortId = input<string>();
 
   /**
+   * Practical challenge type carried by the route query parameters, when the
+   * entry link already knows the professor's choice. When absent the default
+   * (algorithms with automatic tests) is used, and the professor can still
+   * change it in the course form when the entry did not carry a course.
+   */
+  readonly type = input<string>();
+
+  /**
    * Course the professor is authoring the challenge for. It travels with the
    * Motor hand-off and resolves the Git configuration of the template, so the
    * page asks for it when the route did not carry one.
@@ -563,6 +597,7 @@ export class ChallengeContentPageComponent {
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
     cohort: [''],
+    language: [ProgrammingLanguage.Java, [Validators.required]],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
@@ -780,6 +815,7 @@ export class ChallengeContentPageComponent {
       this.ensureError.set(undefined);
       this.courseChosen.set(undefined);
       this.cohortChosen.set(undefined);
+      this.typeChosen.set(ChallengeType.AlgorithmsWithAutomaticTests);
       this.contentSaved.set(false);
       this.contentError.set(undefined);
       this.statement.set('');
@@ -787,8 +823,8 @@ export class ChallengeContentPageComponent {
       this.statementError.set(undefined);
     });
 
-    // Uses the course and the course cohort carried by the route, when the
-    // hand-off knows them.
+    // Uses the course, the course cohort and the challenge type carried by the
+    // route, when the hand-off knows them.
     effect(() => {
       const courseId = this.courseId();
       if (courseId?.trim() && !this.courseChosen()) {
@@ -797,6 +833,10 @@ export class ChallengeContentPageComponent {
       const cohortId = this.cohortId();
       if (cohortId?.trim() && !this.cohortChosen()) {
         this.cohortChosen.set(cohortId.trim());
+      }
+      const typeFromRoute = this.type();
+      if (isChallengeType(typeFromRoute)) {
+        this.typeChosen.set(typeFromRoute);
       }
     });
 
