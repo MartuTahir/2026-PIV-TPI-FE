@@ -102,12 +102,12 @@ export function zombieFitOf(model: string): ZombieFit | undefined {
 
 /** Backdrop city blocks (they get the "ruin" tint instead of the soot cap). */
 export function isZombieBuilding(model: string): boolean {
-  return model.includes('/Zombie/City/');
+  return model.includes('/zombie/city/');
 }
 
 /** The rigged characters (they need precise bounds and must never be frustum-culled). */
 export function isZombieCharacter(model: string): boolean {
-  return model.includes('/Zombie/Characters/');
+  return model.includes('/zombie/characters/');
 }
 
 /** Static zombies scattered over the world, in rotation. */
@@ -146,3 +146,7 @@ export const ZOMBIE_JUNK: readonly string[] = [
   ZOMBIE_MODELS.damagedCouch,
   ZOMBIE_MODELS.bloodSplat,
 ];
+
+/** Zombies that pace the street of the biome (at most), and the length of their patrol in world units. */
+export const ZOMBIE_WALKERS_MAX = 4;
+export const ZOMBIE_PATROL = 3;

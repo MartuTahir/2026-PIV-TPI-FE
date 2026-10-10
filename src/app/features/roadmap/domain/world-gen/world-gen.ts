@@ -53,6 +53,8 @@ import {
   ZOMBIE_CONTAINER_STACK,
   ZOMBIE_JUNK,
   ZOMBIE_MODELS,
+  ZOMBIE_PATROL,
+  ZOMBIE_WALKERS_MAX,
   ZOMBIE_WASTELAND,
 } from './zombie-assets';
 
@@ -150,6 +152,8 @@ export interface Placed extends TileRef {
   s?: number; // scale (mountain ring)
   /** Extra kit pieces drawn with the same transform (e.g. stilts and roof of a moon tower). */
   parts?: string[];
+  /** Zombie only: length in world units of the stretch the engine paces it along (its heading). */
+  wander?: number;
 }
 export interface SectionHq extends Placed {
   sectionId: string;
@@ -1238,6 +1242,30 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
           rotY: rand() * Math.PI * 2,
         });
       });
+
+    // Walkers: a few zombies shamble up and down the street (the engine paces them along their
+    // heading). They take the lane beside the barricades and stay on the pieces between them,
+    // so they never walk through the junk. No rand() here: the rest of the layout is unchanged.
+    const walkerModels = [ZOMBIE_MODELS.zombieGreen, ZOMBIE_MODELS.zombieBlue];
+    let walkers = 0;
+    for (const row of streetRows) {
+      streets
+        .filter(s => s.r === row.r)
+        .forEach((piece, i) => {
+          if (i % 4 !== 1 || walkers >= ZOMBIE_WALKERS_MAX) return;
+          const east = walkers % 2 === 0;
+          decor.push({
+            q: piece.q,
+            r: piece.r,
+            ox: piece.ox,
+            oz: east ? 0.38 : -0.38,
+            model: walkerModels[walkers % walkerModels.length],
+            rotY: east ? Math.PI / 2 : -Math.PI / 2,
+            wander: ZOMBIE_PATROL,
+          });
+          walkers++;
+        });
+    }
   }
 
   return {

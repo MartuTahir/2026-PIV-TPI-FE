@@ -523,12 +523,32 @@ describe('world-gen v2 (world per section)', () => {
     const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
     const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
       (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
-    const zombies = wZ.decor.filter(d => d.model.includes('/zombie/characters/'));
+    const zombies = wZ.decor.filter(
+      d => d.model.includes('/zombie/characters/') && d.wander === undefined,
+    );
     expect(zombies.length).toBeGreaterThanOrEqual(3);
     for (const z of zombies) expect(wZ.roads.some(r => dd(r, z) <= 2)).toBe(true);
     expect(wZ.decor.filter(d => d.model === 'proc:fogata').length).toBeGreaterThanOrEqual(1);
     const wP = genSectionWorld(section(), 'a1');
     expect(wP.decor.some(d => d.model === 'proc:fogata')).toBe(false);
+  });
+
+  it('zombie: a few walkers pace the street, only in zombie', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const walkers = wZ.decor.filter(d => d.wander !== undefined);
+    expect(walkers.length).toBeGreaterThanOrEqual(2);
+    expect(walkers.length).toBeLessThanOrEqual(4);
+    const streetRows = new Set(wZ.streets.map(s => s.r));
+    for (const w of walkers) {
+      expect(w.model.includes('/zombie/characters/')).toBe(true);
+      expect(w.wander).toBeGreaterThan(0);
+      expect(streetRows.has(w.r)).toBe(true);
+      // They pace along the street (east-west), never across it
+      expect(Math.abs(Math.sin(w.rotY))).toBeCloseTo(1, 5);
+    }
+    expect(genSectionWorld(section({ biome: 'zombie' }), 'a1')).toEqual(wZ);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.decor.some(d => d.wander !== undefined)).toBe(false);
   });
 
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {

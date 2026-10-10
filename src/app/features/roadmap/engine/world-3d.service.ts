@@ -67,7 +67,24 @@ interface ZombieActor {
   reach: THREE.AnimationAction;
   baseYaw: number;
   near: boolean;
+  /** Walkers only: they pace back and forth along their heading while the player is away. */
+  patrol?: ZombiePatrol;
 }
+
+/** Back-and-forth stretch of a walking zombie: start point, unit heading, length and position. */
+interface ZombiePatrol {
+  x0: number;
+  z0: number;
+  dx: number;
+  dz: number;
+  len: number;
+  /** Distance already walked from the start point, and the way it is going (1 or -1). */
+  t: number;
+  dir: 1 | -1;
+}
+
+/** Walking speed of a patrolling zombie (world units per second). */
+const ZOMBIE_WALK_SPEED = 0.55;
 
 /** Animated campfire: flickering flames, a warm light and rising sparks. */
 interface Campfire {
@@ -998,12 +1015,21 @@ export class World3dService {
     return g;
   }
 
-  /** Gives a static zombie its idle loop and the arms-out reach used when the player is near. */
-  private async rootZombie(root: THREE.Group, model: string, yaw: number): Promise<void> {
+  /**
+   * Gives a zombie its idle loop and the arms-out reach used when the player is near. With a
+   * `wander` length it paces that far along its heading instead (Walk clip) and stops to reach
+   * when the player comes close.
+   */
+  private async rootZombie(
+    root: THREE.Group,
+    model: string,
+    yaw: number,
+    wander?: number,
+  ): Promise<void> {
     const clips = await this.assets.loadClips(model);
     const find = (...names: string[]): THREE.AnimationClip | undefined =>
       clips.find(c => names.includes(c.name.split('|').pop() ?? ''));
-    const idleClip = find('Idle') ?? clips[0];
+    const idleClip = (wander ? find('Walk') : undefined) ?? find('Idle') ?? clips[0];
     // The half-zombie has no attack clip: it drags itself toward you (Crawl) instead.
     const reachClip = find('Idle_Attack', 'Crawl') ?? idleClip;
     if (!idleClip || !reachClip || this.isDestroyed) return;
@@ -1014,6 +1040,20 @@ export class World3dService {
     // Desynchronize the idle loops so the pack does not sway in unison.
     idle.time = Math.random() * idleClip.duration;
     const actor: ZombieActor = { root, mixer, idle, reach, baseYaw: yaw, near: false };
+    if (wander) {
+      // Start where it was placed, in the middle of its stretch, heading along its yaw.
+      const dx = Math.sin(yaw);
+      const dz = Math.cos(yaw);
+      actor.patrol = {
+        x0: root.position.x - (dx * wander) / 2,
+        z0: root.position.z - (dz * wander) / 2,
+        dx,
+        dz,
+        len: wander,
+        t: wander / 2,
+        dir: 1,
+      };
+    }
     this.zombieActors.push(actor);
     this.applyZombieFx(actor);
   }
@@ -1032,8 +1072,19 @@ export class World3dService {
         to.reset().play();
         from.crossFadeTo(to, 0.25, false);
       }
-      // Turn toward the player (fixed feet) or settle back to the original pose.
-      const target = z.near ? Math.atan2(dx, dz) : z.baseYaw;
+      const patrol = z.patrol;
+      if (patrol && !z.near) {
+        patrol.t += patrol.dir * ZOMBIE_WALK_SPEED * dt;
+        if (patrol.t >= patrol.len) [patrol.t, patrol.dir] = [patrol.len, -1];
+        else if (patrol.t <= 0) [patrol.t, patrol.dir] = [0, 1];
+        z.root.position.x = patrol.x0 + patrol.dx * patrol.t;
+        z.root.position.z = patrol.z0 + patrol.dz * patrol.t;
+      }
+      // Turn toward the player (fixed feet), face the way it paces, or settle back to its pose.
+      const heading = patrol
+        ? Math.atan2(patrol.dx * patrol.dir, patrol.dz * patrol.dir)
+        : z.baseYaw;
+      const target = z.near ? Math.atan2(dx, dz) : heading;
       let diff = target - z.root.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       z.root.rotation.y += diff * Math.min(1, dt * (z.near ? 6 : 2));
@@ -1219,6 +1270,14 @@ export class World3dService {
     z.idle.reset().play();
     z.mixer.update(0);
     z.root.rotation.y = z.baseYaw;
+    const patrol = z.patrol;
+    if (patrol) {
+      // Back to the placed spot (the middle of the stretch), facing the way it was placed.
+      patrol.t = patrol.len / 2;
+      patrol.dir = 1;
+      z.root.position.x = patrol.x0 + patrol.dx * patrol.t;
+      z.root.position.z = patrol.z0 + patrol.dz * patrol.t;
+    }
   }
 
   /**
@@ -1250,6 +1309,16 @@ export class World3dService {
     if (this.biome === 'zombie') this.applyZombieBackdrop();
   }
 
+  /** Center and radius (world units) of the board: the tiles and the roads, from their mean. */
+  private islandBounds(): { cx: number; cz: number; radius: number } {
+    const layout = this.layout;
+    const pts = layout ? [...layout.tiles, ...layout.roads].map(t => this.ax(t.q, t.r)) : [];
+    if (!pts.length) return { cx: 0, cz: 0, radius: 14 * this.sx };
+    const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+    const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+    return { cx, cz, radius: Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) };
+  }
+
   /**
    * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
    * standing on a dark plain around the island (the store image does not fit the apocalypse).
@@ -1258,7 +1327,10 @@ export class World3dService {
     const haze = 0x6f7873;
     this.scene.background = new THREE.Color(0x2a302e);
     if (this.environmentGroup) this.environmentGroup.visible = false;
-    const radius = (this.layout?.boundR ?? 14) * this.sx * 1.7 + 12;
+    // Centered on the island itself: boundR is measured from the spawn, which is off to one side
+    // of a long island, so a ring sized from it left the blocks very far from the other edge.
+    const { cx, cz, radius: islandR } = this.islandBounds();
+    const radius = islandR + 60;
     this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
     if (this.zombieSkyline) {
       const old = this.zombieSkyline;
@@ -1267,10 +1339,11 @@ export class World3dService {
       this.zombieSkyline = null;
     }
     const root = new THREE.Group();
+    root.position.set(cx, 0, cz);
     this.zombieSkyline = root;
     this.scene.add(root);
     root.add(this.buildStormSky());
-    void this.buildZombieSkyline(root, radius);
+    void this.buildZombieSkyline(root, radius, islandR);
   }
 
   /** Overcast storm sky: dark slate overhead, pale haze at the horizon, drifting clouds. */
@@ -1330,7 +1403,11 @@ export class World3dService {
     return tex;
   }
 
-  private async buildZombieSkyline(root: THREE.Group, radius: number): Promise<void> {
+  private async buildZombieSkyline(
+    root: THREE.Group,
+    radius: number,
+    islandR: number,
+  ): Promise<void> {
     // Deterministic jitter (no Math.random): the skyline looks the same on every visit.
     const jitter = (i: number, k: number): number => {
       const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
@@ -1518,34 +1595,52 @@ export class World3dService {
       return true;
     };
 
-    // Far skyline (towers and blocks) and a nearer ring of low, heavily damaged blocks
+    // Skyline in depth: a far ring of towers, a middle ring that mixes towers and blocks, and a
+    // near ring of low, heavily damaged blocks. Each ring is smaller and denser than the one
+    // behind it, so the blocks overlap and the haze (fog) separates them like real distance.
     const pool = [...ZOMBIE_CITY_LOW, ...ZOMBIE_CITY_TALL];
-    const count = 34;
+    const count = 46;
     for (let i = 0; i < count; i++) {
       const model = pool[Math.floor(jitter(i, 1) * pool.length)];
       const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
-      const r = radius * (1 + jitter(i, 3) * 0.55);
+      const r = islandR + 50 + jitter(i, 3) * 55;
       const ok = await addBlock(
         model,
         Math.cos(a) * r,
         Math.sin(a) * r,
-        2.2 + jitter(i, 5) * 2.4,
+        2.4 + jitter(i, 5) * 2.4,
         -a + Math.PI / 2 + (jitter(i, 4) - 0.5) * 0.4,
         100 + i,
         0.4,
       );
       if (!ok) return;
     }
-    const innerCount = 17;
-    for (let i = 0; i < innerCount; i++) {
-      const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
-      const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
-      const r = radius * (0.64 + jitter(i, 43) * 0.22);
+    const midCount = 36;
+    for (let i = 0; i < midCount; i++) {
+      const model = pool[Math.floor(jitter(i, 51) * pool.length)];
+      const a = nudge((i / midCount) * Math.PI * 2 + (jitter(i, 52) - 0.5) * 0.2);
+      const r = islandR + 26 + jitter(i, 53) * 26;
       const ok = await addBlock(
         model,
         Math.cos(a) * r,
         Math.sin(a) * r,
-        1.5 + jitter(i, 45) * 1.5,
+        1.8 + jitter(i, 55) * 1.8,
+        -a + Math.PI / 2 + (jitter(i, 54) - 0.5) * 0.5,
+        300 + i,
+        0.5,
+      );
+      if (!ok) return;
+    }
+    const innerCount = 34;
+    for (let i = 0; i < innerCount; i++) {
+      const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
+      const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
+      const r = islandR + 12 + jitter(i, 43) * 12;
+      const ok = await addBlock(
+        model,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        1.4 + jitter(i, 45) * 1.4,
         -a + Math.PI / 2 + (jitter(i, 44) - 0.5) * 0.6,
         500 + i,
         0.65,
@@ -1566,7 +1661,6 @@ export class World3dService {
       ZOMBIE_MODELS.trafficCone,
       ZOMBIE_MODELS.barrel,
     ];
-    const islandR = (this.layout?.boundR ?? 14) * this.sx;
     let burning = 0;
     for (let j = 0; j < 82; j++) {
       const rnd = seededRand(900 + j);
@@ -2043,7 +2137,7 @@ export class World3dService {
       }
       shadowed(g);
       this.scene.add(g);
-      if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY);
+      if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
       else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
         this.registerCampfire(g);
     }
