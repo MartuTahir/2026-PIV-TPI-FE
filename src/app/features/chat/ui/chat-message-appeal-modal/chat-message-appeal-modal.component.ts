@@ -10,6 +10,7 @@ import {
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LocalChatMessage } from '../../data-access/chat.models';
 
@@ -26,7 +27,14 @@ export interface ChatMessageAppealPayload {
 @Component({
   selector: 'app-chat-message-appeal-modal',
   standalone: true,
-  imports: [TPipe, GenericButton, GenericCallout, GenericModal, GenericTextarea],
+  imports: [
+    OverlayFocusDirective,
+    TPipe,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericTextarea,
+  ],
   template: `
     <generic-modal
       [open]="true"
