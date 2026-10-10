@@ -1475,7 +1475,8 @@
         "INSUFFICIENT_FUNDS": "Saldo insuficiente",
         "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
         "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
-        "EXPIRED": "El pedido venció"
+        "EXPIRED": "El pedido venció",
+        "REJECTED": "La reserva de monedas fue rechazada"
       }
     },
     "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -14,12 +15,16 @@ import { GenericButton, GenericCallout, GenericInput, GenericSpinner } from '@20
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
-import { normalizeSearch } from '../../data-access/sales-summary.format';
+import { normalizeSearch, offerDisplayName } from '../../data-access/sales-summary.format';
+import { SalesPeriod } from '../../data-access/sales-summary.models';
 import { SalesSummaryService } from '../../data-access/sales-summary.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { SalesFailuresTableComponent } from '../../ui/sales-failures-table/sales-failures-table.component';
 import { SalesOffersTableComponent } from '../../ui/sales-offers-table/sales-offers-table.component';
 import { SalesSummaryStatsComponent } from '../../ui/sales-summary-stats/sales-summary-stats.component';
+
+/** Wait after the last keystroke before a typed period is applied: typing a year emits partial dates. */
+const PERIOD_DEBOUNCE_MS = 400;
 
 /**
  * Teacher-facing sales summary of one course: coins spent, confirmed and failed
@@ -90,6 +95,8 @@ import { SalesSummaryStatsComponent } from '../../ui/sales-summary-stats/sales-s
               {{ 'salesSummary.error.retry' | t }}
             </generic-button>
           </generic-callout>
+        } @else if (periodInvalid()) {
+          <generic-callout tone="warning" [title]="'salesSummary.period.invalid' | t" />
         } @else if (data(); as figures) {
           <app-sales-summary-stats
             [totalCoinsSpent]="figures.totalCoinsSpent"
@@ -127,12 +134,19 @@ export class SalesSummaryPageComponent {
   readonly from = signal('');
   readonly to = signal('');
 
+  /** The period the summary is requested for: `from`/`to` once typing has paused. */
+  private readonly applied = signal<SalesPeriod>(
+    { from: '', to: '' },
+    { equal: (a, b) => a.from === b.from && a.to === b.to }, // an unchanged period must not refetch
+  );
+
   readonly hasPeriod = computed(() => this.from() !== '' || this.to() !== '');
 
-  /** True when both bounds are set and the start is after the end. */
-  private readonly periodInvalid = computed(
-    () => this.from() !== '' && this.to() !== '' && this.from() > this.to(), // ISO dates compare as strings
-  );
+  /** True when both applied bounds are set and the start is after the end. */
+  protected readonly periodInvalid = computed(() => {
+    const { from, to } = this.applied();
+    return !!from && !!to && from > to; // ISO dates compare as strings
+  });
 
   readonly periodError = computed(() => {
     this.i18n.lang();
@@ -144,7 +158,7 @@ export class SalesSummaryPageComponent {
   /** Idle (no request) for a user who may not see it and for an invalid period. */
   readonly summary = this.salesService.salesSummaryResource(
     () => (this.canView() && !this.periodInvalid() ? this.courseId() : undefined),
-    () => ({ from: this.from(), to: this.to() }),
+    this.applied,
   );
 
   // `.value()` throws while the resource is in error state, so it is only read without an error.
@@ -163,15 +177,18 @@ export class SalesSummaryPageComponent {
   readonly filteredOffers = computed(() => {
     const term = normalizeSearch(this.offerSearch());
     const offers = this.data()?.offers ?? [];
-    return term ? offers.filter(offer => normalizeSearch(offer.offerName).includes(term)) : offers;
+    return term
+      ? offers.filter(offer =>
+          normalizeSearch(offer.offerName && offerDisplayName(offer.offerName)).includes(term),
+        )
+      : offers;
   });
 
   /** Zero-based page of the offers table; back to the first one on a new period, answer or search. */
   readonly offersPage = linkedSignal<unknown, number>({
     source: () => ({
       data: this.data(),
-      from: this.from(),
-      to: this.to(),
+      period: this.applied(),
       term: this.offerSearch(),
     }),
     computation: () => 0,
@@ -195,8 +212,17 @@ export class SalesSummaryPageComponent {
     return marketErrorMessage(error, this.i18n.t('salesSummary.error.fallback'));
   });
 
+  constructor() {
+    effect(onCleanup => {
+      const period = { from: this.from(), to: this.to() };
+      const timer = setTimeout(() => this.applied.set(period), PERIOD_DEBOUNCE_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
   clearPeriod(): void {
     this.from.set('');
     this.to.set('');
+    this.applied.set({ from: '', to: '' });
   }
 }

@@ -88,6 +88,10 @@ describe('SalesSummaryPageComponent', () => {
     fixture.detectChanges();
   }
 
+  function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
   function dateInput(label: string): HTMLInputElement {
     const labelElement = Array.from(elementOf(fixture).querySelectorAll('label')).find(
       candidate => candidate.textContent?.trim() === label,
@@ -104,6 +108,15 @@ describe('SalesSummaryPageComponent', () => {
   function type(input: HTMLInputElement, value: string): void {
     input.value = value;
     input.dispatchEvent(new Event('input'));
+  }
+
+  /** Waits for the typing pause after which the typed period is applied. */
+  async function applyPeriod(): Promise<void> {
+    fixture.detectChanges();
+    TestBed.tick();
+    await sleep(450);
+    fixture.detectChanges();
+    TestBed.tick();
   }
 
   function button(label: string): HTMLButtonElement | undefined {
@@ -200,8 +213,7 @@ describe('SalesSummaryPageComponent', () => {
 
     type(dateInput('Desde'), '2026-01-01');
     type(dateInput('Hasta'), '2026-01-31');
-    fixture.detectChanges();
-    TestBed.tick();
+    await applyPeriod();
     const requests = http.match(r => r.url === SUMMARY_URL);
     const last = requests[requests.length - 1];
     expect(last.request.params.get('from')).toBe('2026-01-01');
@@ -221,6 +233,25 @@ describe('SalesSummaryPageComponent', () => {
     expect(button('Quitar período')).toBeUndefined();
   });
 
+  it('waits until typing pauses before requesting the period', async () => {
+    await renderAs('PROFESSOR');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    for (const partial of ['0002-01-01', '0020-01-01', '2026-01-01']) {
+      type(dateInput('Desde'), partial);
+      fixture.detectChanges();
+      TestBed.tick();
+      await sleep(100);
+    }
+    http.expectNone(r => r.url === SUMMARY_URL);
+
+    await applyPeriod();
+    const request = http.expectOne(r => r.url === SUMMARY_URL);
+    expect(request.request.params.get('from')).toBe('2026-01-01');
+    request.flush(WIRE_EMPTY);
+  });
+
   it('blocks a period that starts after it ends and explains why', async () => {
     await renderAs('PROFESSOR');
     http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
@@ -228,11 +259,11 @@ describe('SalesSummaryPageComponent', () => {
 
     type(dateInput('Desde'), '2026-02-10');
     type(dateInput('Hasta'), '2026-02-01');
-    fixture.detectChanges();
-    TestBed.tick();
+    await applyPeriod();
     await settle();
 
     http.expectNone(() => true);
+    expect(elementOf(fixture).querySelector('generic-callout')).not.toBeNull();
     expect(textOf(fixture)).toContain('La fecha “Desde” no puede ser posterior a “Hasta”.');
     expect(dateInput('Hasta').getAttribute('aria-invalid')).toBe('true');
   });
@@ -292,8 +323,7 @@ describe('SalesSummaryPageComponent', () => {
       expect(offerRows()[0]).toContain('Oferta 6');
 
       type(dateInput('Desde'), '2026-01-01');
-      fixture.detectChanges();
-      TestBed.tick();
+      await applyPeriod();
       http.expectOne(r => r.url === SUMMARY_URL).flush(WIRE_MANY_OFFERS);
       await settle();
 

@@ -56,6 +56,13 @@ describe('SalesOffersTableComponent', () => {
     expect(textOf(element)).toContain('Oferta sin nombre (#9)');
   });
 
+  it('shows the Spanish name of the item type when the backend names the offer after it', () => {
+    const element = render([{ offerId: 3, offerName: 'BOOST_XP', unitsSold: 1, coinsSpent: 40 }]);
+
+    expect(textOf(element)).toContain('Potenciador de XP');
+    expect(textOf(element)).not.toContain('BOOST_XP');
+  });
+
   it('shows the empty message when there are no sales', () => {
     const element = render([]);
 

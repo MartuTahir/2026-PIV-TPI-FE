@@ -1,4 +1,4 @@
-import { normalizeSearch, salesNumberFormat } from './sales-summary.format';
+import { normalizeSearch, offerDisplayName, salesNumberFormat } from './sales-summary.format';
 
 describe('sales summary formatting', () => {
   it('groups thousands in Spanish, four-digit numbers included', () => {
@@ -13,5 +13,10 @@ describe('sales summary formatting', () => {
   it('normalizes case, accents and surrounding spaces for searching', () => {
     expect(normalizeSearch('  ReforZÁdo ')).toBe('reforzado');
     expect(normalizeSearch(null)).toBe('');
+  });
+
+  it('turns an item type code into its Spanish name and leaves a custom name alone', () => {
+    expect(offerDisplayName('SHIELD')).toBe('Escudo');
+    expect(offerDisplayName('Escudo Arcano')).toBe('Escudo Arcano');
   });
 });

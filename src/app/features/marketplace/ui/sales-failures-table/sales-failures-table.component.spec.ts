@@ -37,6 +37,7 @@ describe('SalesFailuresTableComponent', () => {
       { reason: 'ITEM_PROVISION_FAILED', count: 2 },
       { reason: 'HOLD_NOT_SETTLED', count: 1 },
       { reason: 'EXPIRED', count: 1 },
+      { reason: 'REJECTED', count: 1 },
     ]);
 
     const text = textOf(element);
@@ -44,8 +45,9 @@ describe('SalesFailuresTableComponent', () => {
     expect(text).toContain('No se pudo entregar el ítem');
     expect(text).toContain('No se pudo cobrar la reserva de monedas');
     expect(text).toContain('El pedido venció');
+    expect(text).toContain('La reserva de monedas fue rechazada');
     expect(text).not.toContain('INSUFFICIENT_FUNDS');
-    expect(element.querySelectorAll('tbody tr').length).toBe(4);
+    expect(element.querySelectorAll('tbody tr').length).toBe(5);
   });
 
   it('groups the thousands of a count', () => {

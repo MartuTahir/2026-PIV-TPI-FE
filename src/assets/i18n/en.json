@@ -1475,7 +1475,8 @@
         "INSUFFICIENT_FUNDS": "Insufficient funds",
         "ITEM_PROVISION_FAILED": "The item could not be delivered",
         "HOLD_NOT_SETTLED": "The coin hold could not be settled",
-        "EXPIRED": "The order expired"
+        "EXPIRED": "The order expired",
+        "REJECTED": "The coin hold was rejected"
       }
     },
     "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."

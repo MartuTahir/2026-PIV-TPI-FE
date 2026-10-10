@@ -1,5 +1,8 @@
 import { LangCode } from '../../../core/i18n';
 
+import { MARKETPLACE_ITEM_TYPES } from './marketplace.models';
+import { describeItemType } from './offer-effect.text';
+
 /**
  * Number format of the active language. Spanish uses `es-AR` because the plain
  * `es` locale does not group four-digit numbers (it prints 7150, not 7.150).
@@ -15,4 +18,13 @@ export function normalizeSearch(text: string | null | undefined): string {
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .trim();
+}
+
+/**
+ * Name to show for an offer. The backend names an offer without a custom name
+ * after its item type (`SHIELD`), so that code becomes the type's Spanish name.
+ */
+export function offerDisplayName(name: string): string {
+  const itemType = MARKETPLACE_ITEM_TYPES.find(type => type === name);
+  return itemType ? describeItemType(itemType) : name;
 }

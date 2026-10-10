@@ -1,6 +1,6 @@
 /** Why an order did not complete, as reported by tpi-market. */
 export type SalesFailureReason =
-  'INSUFFICIENT_FUNDS' | 'ITEM_PROVISION_FAILED' | 'HOLD_NOT_SETTLED' | 'EXPIRED';
+  'INSUFFICIENT_FUNDS' | 'ITEM_PROVISION_FAILED' | 'HOLD_NOT_SETTLED' | 'EXPIRED' | 'REJECTED';
 
 /** Sales of one offer inside the requested period. */
 export interface SalesSummaryOffer {

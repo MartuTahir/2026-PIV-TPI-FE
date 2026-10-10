@@ -9,7 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { salesNumberFormat } from '../../data-access/sales-summary.format';
+import { offerDisplayName, salesNumberFormat } from '../../data-access/sales-summary.format';
 import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
 
 /**
@@ -96,7 +96,10 @@ export class SalesOffersTableComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     const format = salesNumberFormat(this.i18n.lang());
     return this.offers().map(offer => ({
-      offer: offer.offerName ?? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId }),
+      offer:
+        offer.offerName === null
+          ? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId })
+          : offerDisplayName(offer.offerName),
       unitsSold: format.format(offer.unitsSold),
       coinsSpent: format.format(offer.coinsSpent),
     }));
