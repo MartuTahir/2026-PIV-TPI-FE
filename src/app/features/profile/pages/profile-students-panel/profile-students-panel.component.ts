@@ -245,7 +245,7 @@ const PAGE_SIZES = [10, 25, 50];
 
     /*
      * Summary on the left, page buttons in the middle of the row (the empty third column keeps
-     * them centred whatever the summary's width).
+     * them centred whatever the summary's width), a rem below the table.
      * TODO: drop this once GenericPagination supports this alignment natively.
      */
     :host ::ng-deep generic-pagination .tpi-pager {
@@ -253,6 +253,7 @@ const PAGE_SIZES = [10, 25, 50];
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 12px 24px;
+      margin-top: 1rem;
     }
 
     :host ::ng-deep generic-pagination .tpi-pager-controls {
