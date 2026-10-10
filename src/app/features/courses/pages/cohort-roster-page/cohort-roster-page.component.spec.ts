@@ -57,6 +57,7 @@ class RosterFacadeStub {
   ]);
   readonly searchTerm = signal('');
   readonly page = signal(0);
+  readonly pageSize = signal(10);
   readonly totalPages = signal(1);
   readonly totalElements = signal(2);
   readonly isLoading = signal(false);
@@ -76,12 +77,8 @@ class RosterFacadeStub {
     this.page.set(0);
   }
 
-  nextPage(): void {
-    this.page.update(p => p + 1);
-  }
-
-  prevPage(): void {
-    this.page.update(p => p - 1);
+  goToPage(index: number): void {
+    this.page.set(index);
   }
 
   reload(): void {
@@ -195,31 +192,30 @@ describe('CohortRosterPageComponent', () => {
     expect(emptyState?.textContent).toContain('Sin resultados para la búsqueda');
   });
 
-  it('paginates with keyboard-operable buttons bounded by the total pages', () => {
+  it('paginates with the shared pagination bounded by the total pages', () => {
     facade.totalPages.set(3);
     facade.totalElements.set(25);
     fixture.detectChanges();
 
-    const pagination = compiled.querySelector('.pagination-bar');
-    expect(pagination).not.toBeNull();
+    expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    const previous = (): HTMLButtonElement =>
+      compiled.querySelector<HTMLButtonElement>('button[aria-label="Página anterior"]')!;
+    const next = (): HTMLButtonElement =>
+      compiled.querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!;
+    expect(previous().disabled).toBe(true);
 
-    const buttons = fixture.debugElement.queryAll(By.css('.pagination-buttons generic-button'));
-    expect(buttons.length).toBe(2);
-    expect((buttons[0].nativeElement as HTMLElement).textContent).toContain('Anterior');
-    expect((buttons[1].nativeElement as HTMLElement).textContent).toContain('Siguiente');
-
-    buttons[1].triggerEventHandler('click', undefined);
+    next().click();
     expect(facade.page()).toBe(1);
 
     fixture.detectChanges();
-    expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Página 2 de 3');
+    expect(compiled.querySelector('generic-pagination')?.textContent).toContain('de 25');
 
-    buttons[0].triggerEventHandler('click', undefined);
+    previous().click();
     expect(facade.page()).toBe(0);
   });
 
-  it('hides the pagination bar when there is a single page', () => {
-    expect(compiled.querySelector('.pagination-bar')).toBeNull();
+  it('hides the pagination when there is a single page', () => {
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
   it('renders the import and export actions when canWrite is true', () => {

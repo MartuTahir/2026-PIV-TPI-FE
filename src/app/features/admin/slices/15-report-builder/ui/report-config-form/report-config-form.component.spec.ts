@@ -8,6 +8,7 @@ import {
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../data-access/report-config.validation';
 import {
   COURSE_REQUIRED_MESSAGE,
+  FUTURE_DATE_MESSAGE,
   ReportConfigFormComponent,
   sanitizeMetricNote,
 } from './report-config-form.component';
@@ -364,9 +365,7 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const to = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'generic-input input[type="date"]',
-    )[1];
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll('input[type="date"]')[1];
     expect(emitted).toEqual([]);
     expect(renderedText()).toContain(REPORT_CONFIG_ERROR_MESSAGES.PERIOD_TOO_LONG);
     expect(to?.getAttribute('aria-invalid')).toBe('true');
@@ -383,9 +382,7 @@ describe('ReportConfigFormComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const to = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'generic-input input[type="date"]',
-    )[1];
+    const to = (fixture.nativeElement as HTMLElement).querySelectorAll('input[type="date"]')[1];
     expect(emitted.length).toBe(1);
     expect(to?.hasAttribute('aria-invalid')).toBe(false);
   });
@@ -449,7 +446,7 @@ describe('ReportConfigFormComponent', () => {
     // GIVEN / WHEN
     const controls = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-        '.scope generic-input input, .scope generic-select select',
+        '.scope input, .scope select',
       ),
     );
 
@@ -468,7 +465,7 @@ describe('ReportConfigFormComponent', () => {
   it('typing_inTheDateField_updatesThePeriod', () => {
     // GIVEN
     const element = fixture.nativeElement as HTMLElement;
-    const from = element.querySelector<HTMLInputElement>('generic-input input[type="date"]');
+    const from = element.querySelector<HTMLInputElement>('input[type="date"]');
 
     // WHEN
     if (from) {
@@ -478,6 +475,25 @@ describe('ReportConfigFormComponent', () => {
 
     // THEN
     expect(component.from()).toBe('2026-09-01');
+  });
+
+  it('typing_aFutureDate_showsTheFieldErrorAndMarksItInvalid', () => {
+    // GIVEN a valid definition and a future day typed into the start field
+    fillValidDefinition();
+    const element = fixture.nativeElement as HTMLElement;
+    const from = element.querySelector<HTMLInputElement>('#report-from');
+
+    // WHEN
+    if (from) {
+      from.value = '2999-01-01';
+      from.dispatchEvent(new Event('input'));
+    }
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.fromError()).toBe(FUTURE_DATE_MESSAGE);
+    expect(element.querySelector('#report-from')?.getAttribute('aria-invalid')).toBe('true');
+    expect(renderedText()).toContain(FUTURE_DATE_MESSAGE);
   });
 
   it('saveAsTemplate_withoutName_marksTheFieldInvalidAndDescribesIt', () => {

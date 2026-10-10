@@ -148,6 +148,24 @@ describe('CoursesService', () => {
     expect(httpService.postOptions).toBeUndefined();
   });
 
+  it('sends the AI choice when creating a Course Cohort', () => {
+    service
+      .createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2026-04-01',
+        endDate: '2026-07-31',
+        aiEnabled: false,
+      })
+      .subscribe();
+
+    expect(httpService.postBody).toEqual({
+      courseBaseId: 'course-1',
+      startDate: '2026-04-01',
+      endDate: '2026-07-31',
+      aiEnabled: false,
+    });
+  });
+
   it('posts to regenerate invitation code endpoint', () => {
     service.regenerateInvitationCode('cohort-uuid-123').subscribe();
 
@@ -159,6 +177,19 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
     expect(httpService.patchBody).toEqual({});
+  });
+
+  it('sends the AI choice when activating a cohort', () => {
+    service.activateCourseCohort('cohort-uuid-123', false).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
+    expect(httpService.patchBody).toEqual({ aiEnabled: false });
+  });
+
+  it('posts to the archive endpoint of the cohort', () => {
+    service.archiveCourseCohort('cohort-uuid-123').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/archive');
   });
 
   it('sends patch request to deactivateCourseCohort endpoint', () => {
@@ -436,5 +467,11 @@ describe('CoursesService', () => {
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+  });
+
+  it('queries the safe Git configuration of a cohort', () => {
+    service.getCohortGitConfig('cohort-git-1').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
   });
 });

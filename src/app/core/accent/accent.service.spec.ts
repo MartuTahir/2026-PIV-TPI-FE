@@ -66,15 +66,14 @@ describe('AccentService', () => {
     expect(service.accent()).toBeNull();
   });
 
-  it('leaves the sober palette alone and brings the accent back on arcade', () => {
+  it('keeps the accent when switching between arcade and sober', () => {
     const service = TestBed.inject(AccentService);
     const appearance = TestBed.inject(AppearanceService);
     service.set('#10b981');
 
     appearance.set('sober');
     TestBed.tick();
-    expect(root.style.getPropertyValue('--accent-primary')).toBe('');
-    expect(service.accent()).toBe('#10b981');
+    expect(root.style.getPropertyValue('--accent-primary')).toBe('#10b981');
 
     appearance.set('arcade');
     TestBed.tick();

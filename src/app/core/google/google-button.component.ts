@@ -15,9 +15,11 @@ import { GenericButton } from '@2026-p4-fe/ui';
 import { GoogleButtonText, GoogleIdentityService } from './google-identity.service';
 
 /**
- * Google's own button, drawn once its script is ready. Until then (or when
- * Google cannot be reached or no client id is configured) a plain button with
- * the same label stands in, and pressing it only reports that Google is not
+ * Sign-in with Google, wearing the app's own button. Google only issues its ID token
+ * through its own button (an iframe that cannot be styled), so that button is drawn
+ * invisible on top of ours: the person sees and tabs to the themed button, and the click
+ * lands on Google's. Until Google is ready (or when it cannot be reached or no client id is
+ * configured) our button is the only one, and pressing it only reports that Google is not
  * available. It never calls the backend.
  */
 @Component({
@@ -26,32 +28,68 @@ import { GoogleButtonText, GoogleIdentityService } from './google-identity.servi
   imports: [GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div #host class="host" [class.ready]="ready()"></div>
-    @if (!ready()) {
-      <generic-button
-        type="button"
-        variant="secondary"
-        [block]="true"
-        [disabled]="busy()"
-        (click)="unavailable.emit()"
-      >
-        {{ label() }}
-      </generic-button>
-    }
+    <div class="wrap" [class.block]="block()">
+      <!-- Once Google's button covers it this one is only paint: out of the tab order and the a11y tree.
+           The tab stop is Google's iframe, so the focus ring is drawn on this one (see .wrap:focus-within). -->
+      <div class="face" [attr.inert]="ready() ? '' : null">
+        <generic-button
+          type="button"
+          variant="primary"
+          [block]="block()"
+          [disabled]="busy()"
+          (click)="unavailable.emit()"
+        >
+          {{ label() }}
+        </generic-button>
+      </div>
+      <div #host class="host" [class.ready]="ready()" [class.busy]="busy()"></div>
+    </div>
   `,
   styles: `
     :host {
       display: block;
     }
 
-    .host {
-      display: none;
-      justify-content: center;
-      min-height: 2.75rem;
+    .wrap {
+      position: relative;
+      width: fit-content;
+      max-width: 100%;
+      margin-left: auto;
     }
 
-    .host.ready {
+    /* A flex box has no line box, so the button is not padded by the font's descender. */
+    .face {
       display: flex;
+    }
+
+    .wrap.block .face > generic-button {
+      flex: 1 1 auto;
+    }
+
+    .wrap.block {
+      width: auto;
+      max-width: 400px;
+      margin-inline: auto;
+    }
+
+    .host {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Google's iframe is invisible and draws no ring: show it on the button underneath. */
+    .wrap:focus-within .face {
+      border-radius: var(--tpi-radius-md, 8px);
+      outline: 2px solid var(--tpi-primary, currentColor);
+      outline-offset: 2px;
+    }
+
+    .host.ready:not(.busy) {
+      pointer-events: auto;
     }
   `,
 })
@@ -64,6 +102,8 @@ export class GoogleButtonComponent {
   /** What Google writes on its own button. */
   readonly gisText = input<GoogleButtonText>('continue_with');
   readonly busy = input(false);
+  /** Full-width button (login form) instead of one that is as wide as its label. */
+  readonly block = input(true);
 
   /** The ID token Google returned. */
   readonly credential = output<string>();

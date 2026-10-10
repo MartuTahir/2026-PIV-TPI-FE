@@ -18,10 +18,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../audit-event-types';
 
 /** Message shown when the time range is inverted. */
 export const INVERTED_RANGE_MESSAGE = 'La fecha "desde" debe ser anterior a la fecha "hasta".';
+
+/** Message shown when a custom range date is in the future: the history has nothing there yet. */
+export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
 
 export const PERIOD_OPTIONS: GenericSelectOption[] = [
   { value: '7d', label: 'Últimos 7 días' },
@@ -59,6 +63,8 @@ export class AdminAuditFiltersComponent {
   readonly period = signal('7d');
   readonly customFrom = signal('');
   readonly customTo = signal('');
+  /** Local today (`yyyy-MM-dd`): caps the custom range pickers; refreshed when a date field takes focus. */
+  readonly today = signal(todayIsoDate());
 
   readonly isEventMenuOpen = signal(false);
 
@@ -77,12 +83,25 @@ export class AdminAuditFiltersComponent {
     return all.length > 0 && all.every(v => this.selectedEvents().includes(v));
   });
 
+  // Plain string comparison is enough: the values are zero-padded `yyyy-MM-dd` in local time.
   readonly rangeError = computed(() => {
-    if (this.period() === 'custom' && this.customFrom() && this.customTo()) {
-      return this.customFrom() > this.customTo() ? INVERTED_RANGE_MESSAGE : '';
+    if (this.period() !== 'custom') {
+      return '';
+    }
+    const today = this.today();
+    if (this.customFrom() > today || this.customTo() > today) {
+      return FUTURE_DATE_MESSAGE;
+    }
+    if (this.customFrom() && this.customTo() && this.customFrom() > this.customTo()) {
+      return INVERTED_RANGE_MESSAGE;
     }
     return '';
   });
+
+  /** Refreshes the today cap, so a screen left open past midnight keeps working. */
+  refreshToday(): void {
+    this.today.set(todayIsoDate());
+  }
 
   readonly hasFilters = computed(() => {
     const hasSearch = this.search().trim() !== '';

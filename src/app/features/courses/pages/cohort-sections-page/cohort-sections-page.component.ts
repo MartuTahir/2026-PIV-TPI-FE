@@ -10,7 +10,13 @@ import {
 import { Router } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -59,6 +65,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSpinner,
   ],
   template: `
@@ -165,31 +172,15 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
           </div>
 
           @if (totalPages() > 1) {
-            <nav class="pagination-bar" aria-label="Paginación de secciones">
-              <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} secciones)
-              </span>
-              <div class="pagination-buttons">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() === 0"
-                  aria-label="Página anterior"
-                  (click)="prevPage()"
-                >
-                  Anterior
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() >= totalPages() - 1"
-                  aria-label="Página siguiente"
-                  (click)="nextPage()"
-                >
-                  Siguiente
-                </generic-button>
-              </div>
-            </nav>
+            <generic-pagination
+              class="pagination"
+              [page]="page()"
+              (pageChange)="goToPage($event)"
+              [pageSize]="pageSize"
+              [pageSizeOptions]="[]"
+              [total]="totalElements()"
+              noun="secciones"
+            />
           }
         }
       </main>
@@ -305,25 +296,13 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       align-items: stretch;
     }
 
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 1.5rem;
+    .pagination {
+      display: block;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle);
-      font-size: 0.875rem;
-      color: var(--text-muted);
-    }
-
-    .pagination-buttons {
-      display: flex;
-      gap: 0.5rem;
     }
 
     @media (max-width: 40rem) {
-      .page-header,
-      .pagination-bar {
+      .page-header {
         flex-direction: column;
         align-items: stretch;
         gap: 0.75rem;
@@ -345,7 +324,7 @@ export class CohortSectionsPageComponent {
 
   /** Zero-based page index for the sections listing. */
   readonly page = signal(0);
-  private readonly pageSize = SECTIONS_PAGE_SIZE;
+  readonly pageSize = SECTIONS_PAGE_SIZE;
 
   /** Create/edit form modal state. */
   readonly isFormOpen = signal(false);
@@ -395,15 +374,10 @@ export class CohortSectionsPageComponent {
     });
   }
 
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) {
-      this.page.update(current => current + 1);
-    }
-  }
-
-  prevPage(): void {
-    if (this.page() > 0) {
-      this.page.update(current => current - 1);
+  /** Moves to a zero-based page, ignoring indexes outside the available pages. */
+  goToPage(index: number): void {
+    if (index >= 0 && index < this.totalPages()) {
+      this.page.set(index);
     }
   }
 

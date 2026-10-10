@@ -7,6 +7,7 @@
 } @else {
   <div
     class="hex rm-dark"
+    data-theme="dark"
     [class.bg-[#1a110b]]="theme.environment() === 'tabletop'"
     [class.bg-[#0f0b1a]]="theme.environment() === 'arcade'"
   >
@@ -29,10 +30,7 @@
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
       @if (readingProgressLabel(); as label) {
-        <span
-          class="hex-pill hex-pill-violet"
-          title="Avance de lectura obligatoria de la unidad (HU-19)"
-        >
+        <span class="hex-pill hex-pill-violet" title="Avance de lectura obligatoria de la unidad">
           📖 {{ label }}
         </span>
       }
@@ -72,7 +70,55 @@
       >
         ✨ {{ theme.effects() ? 'FX: ON' : 'FX: OFF' }}
       </generic-button>
+      <!-- T-40.3: the inventory is a panel, not part of the bar, so it never covers the world.
+           Only a real student session sees it: for any other role the endpoint answers 403 and
+           "not enrolled" would be a lie. The stale mark is text, not only a colour. -->
+      @if (isStudentSession()) {
+        <generic-button
+          #inventoryToggle
+          variant="ghost"
+          size="sm"
+          [attr.aria-expanded]="inventoryOpen()"
+          [attr.aria-controls]="'inventory-panel'"
+          (click)="inventoryOpen.set(!inventoryOpen())"
+          title="Mostrar u ocultar tu inventario"
+        >
+          🎒 Inventario
+          @if (inventoryView()?.stale) {
+            <span class="inventory-stale-mark">· desactualizado</span>
+          }
+        </generic-button>
+      }
     </div>
+
+    @if (isStudentSession() && inventoryOpen()) {
+      <aside
+        #inventoryPanel
+        id="inventory-panel"
+        class="hud-panel hud-panel-inventory"
+        aria-label="Tu inventario"
+      >
+        @if (inventory.isLoading()) {
+          <generic-spinner size="sm" label="Cargando inventario" />
+        } @else if (inventoryError(); as copy) {
+          <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
+            <p>{{ copy.body }}</p>
+          </generic-callout>
+          @if (copy.retryable) {
+            <generic-button
+              variant="primary"
+              size="sm"
+              class="hud-btn"
+              (click)="inventory.reload()"
+            >
+              Reintentar
+            </generic-button>
+          }
+        } @else if (inventoryView(); as view) {
+          <app-inventory-hud [view]="view" (refresh)="inventory.reload()" />
+        }
+      </aside>
+    }
     <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible

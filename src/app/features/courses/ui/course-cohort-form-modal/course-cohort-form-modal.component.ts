@@ -22,6 +22,7 @@ import {
   GenericSelectOption,
   GenericStep,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -60,6 +61,7 @@ export interface ProfessorOption {
     GenericDrawer,
     GenericSelect,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
   ],
   template: `
@@ -183,6 +185,13 @@ export interface ProfessorOption {
                   <span class="error-msg">{{ cohortNameError() }}</span>
                 }
               </div>
+
+              <generic-input
+                label="Organización de GitHub (opcional)"
+                placeholder="Ej. utn-frc-piv-2026"
+                [disabled]="submitting()"
+                [(value)]="gitOrganization"
+              />
 
               <!-- Opciones de Herencia / Clonación -->
               <div class="card-box clone">
@@ -388,8 +397,8 @@ export interface ProfessorOption {
                 [(value)]="description"
               />
 
-              <!-- Color y Visibilidad -->
-              <div class="grid-2">
+              <!-- Color, uso de IA y Visibilidad -->
+              <div class="grid-3">
                 <div class="color-select-row">
                   <generic-select
                     label="Color"
@@ -401,6 +410,16 @@ export interface ProfessorOption {
                   @if (color()) {
                     <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
                   }
+                </div>
+
+                <div class="field-box">
+                  <span class="field-label" id="ai-enabled-label">Uso de IA</span>
+                  <generic-switch
+                    label="Usar IA en esta cohorte"
+                    aria-labelledby="ai-enabled-label"
+                    [disabled]="submitting()"
+                    [(checked)]="aiEnabled"
+                  />
                 </div>
 
                 <generic-select
@@ -418,6 +437,14 @@ export interface ProfessorOption {
                 placeholder="Ej. turno-noche, react, utn"
                 [disabled]="submitting()"
                 [(value)]="tags"
+              />
+
+              <!-- Integración GitHub -->
+              <generic-input
+                label="Organización de GitHub (opcional)"
+                placeholder="Ej. utn-frc-piv-2026"
+                [disabled]="submitting()"
+                [(value)]="gitOrganization"
               />
 
               <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
@@ -673,6 +700,12 @@ export interface ProfessorOption {
                       <span class="summary-key">Hereda:</span>
                       <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                     </div>
+                    @if (gitOrganization().trim()) {
+                      <div class="flex-between summary-row">
+                        <span class="summary-key">GitHub:</span>
+                        <span class="summary-val">{{ gitOrganization() }}</span>
+                      </div>
+                    }
                   </div>
                 </div>
               </div>
@@ -810,6 +843,10 @@ export interface ProfessorOption {
                     </span>
                   </div>
                 }
+                <div class="flex-between summary-row">
+                  <span class="summary-key">Uso de IA:</span>
+                  <span class="summary-val">{{ aiEnabled() ? 'Sí' : 'No' }}</span>
+                </div>
                 @if (visibility()) {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Visibilidad:</span>
@@ -828,6 +865,12 @@ export interface ProfessorOption {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Color:</span>
                     <span class="summary-val" [style.color]="color()">{{ color() }}</span>
+                  </div>
+                }
+                @if (gitOrganization().trim()) {
+                  <div class="flex-between summary-row">
+                    <span class="summary-key">GitHub:</span>
+                    <span class="summary-val">{{ gitOrganization() }}</span>
                   </div>
                 }
               </div>
@@ -894,11 +937,13 @@ export interface ProfessorOption {
       min-height: 17rem;
     }
     .grid-2,
+    .grid-3,
     .modality-pills {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
     }
+    .grid-3,
     .modality-pills {
       grid-template-columns: repeat(3, 1fr);
     }
@@ -1136,6 +1181,7 @@ export interface ProfessorOption {
     }
     @media (max-width: 36rem) {
       .grid-2,
+      .grid-3,
       .modality-pills {
         grid-template-columns: 1fr;
       }
@@ -1220,6 +1266,7 @@ export class CourseCohortFormModalComponent {
   readonly color = signal('');
   readonly tags = signal('');
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
+  readonly gitOrganization = signal('');
 
   // Paso 1: Período y Modalidad
   readonly startDate = signal('');
@@ -1233,6 +1280,7 @@ export class CourseCohortFormModalComponent {
   readonly enrollmentStartDate = signal('');
   readonly maxStudents = signal('');
   readonly enrollmentDeadline = signal('');
+  readonly aiEnabled = signal(true);
 
   readonly selectsReady = signal(false);
 
@@ -1456,6 +1504,7 @@ export class CourseCohortFormModalComponent {
         this.maxStudents.set(s.maxStudents?.toString() ?? '');
         this.tags.set(s.tags.join(', '));
         this.visibility.set(s.visibility);
+        this.gitOrganization.set(s.gitOrganization);
       } else {
         const initialId = this.initialCourseBaseId();
         if (initialId) {
@@ -1727,6 +1776,7 @@ export class CourseCohortFormModalComponent {
         assigned.length > 0
           ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
           : undefined;
+      const gitOrg = this.gitOrganization().trim() || undefined;
 
       this.cloneSubmitted.emit({
         originCohortId: this.selectedOriginCohortId(),
@@ -1734,6 +1784,7 @@ export class CourseCohortFormModalComponent {
           startDate: this.startDate().trim(),
           endDate: this.endDate().trim(),
           name: this.cohortName().trim(),
+          ...(gitOrg ? { organization: gitOrg, gitOrganization: gitOrg } : {}),
           inheritSettings: this.inheritSettings(),
           inheritModality: this.inheritModality(),
           inheritSchedule: this.inheritSchedule(),
@@ -1778,6 +1829,7 @@ export class CourseCohortFormModalComponent {
     const colorVal = this.color() || undefined;
     const visVal = this.visibility() || undefined;
     const dispNameVal = this.displayName().trim() || undefined;
+    const gitOrg = this.gitOrganization().trim() || undefined;
     const tagsList = this.tags()
       .split(',')
       .map(t => t.trim())
@@ -1792,6 +1844,7 @@ export class CourseCohortFormModalComponent {
       ...(colorVal ? { color: colorVal } : {}),
       ...(visVal ? { visibility: visVal } : {}),
       ...(tagsList.length > 0 ? { tags: tagsList } : {}),
+      ...(gitOrg ? { gitOrganization: gitOrg } : {}),
       ...(startT ? { startTime: startT } : {}),
       ...(endT ? { endTime: endT } : {}),
       ...(classroomVal ? { classroom: classroomVal } : {}),
@@ -1804,9 +1857,11 @@ export class CourseCohortFormModalComponent {
       courseBaseId: this.courseBaseId(),
       startDate: this.startDate().trim(),
       endDate: this.endDate().trim(),
+      ...(gitOrg ? { organization: gitOrg } : {}),
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
       settings: settingsPayload,
+      aiEnabled: this.aiEnabled(),
     });
   }
 }

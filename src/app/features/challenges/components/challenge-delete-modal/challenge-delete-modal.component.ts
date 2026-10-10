@@ -7,10 +7,14 @@ import {
   output,
   signal,
 } from '@angular/core';
+
 import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
@@ -21,13 +25,14 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 @Component({
   selector: 'app-challenge-delete-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout],
+  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout, TPipe],
   templateUrl: './challenge-delete-modal.component.html',
   styleUrl: './challenge-delete-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDeleteModalComponent {
   private readonly challengesService = inject(ChallengesService);
+  private readonly i18n = inject(I18nPort);
 
   /** Controls modal visibility (two-way signal model) */
   readonly open = model(false);
@@ -65,7 +70,7 @@ export class ChallengeDeleteModalComponent {
   onConfirm(): void {
     const id = this.challengeId();
     if (!id) {
-      this.errorMessage.set('Identificador de desafío no válido.');
+      this.errorMessage.set(this.i18n.t('challengeForm.errors.invalidId'));
       return;
     }
 
@@ -82,19 +87,9 @@ export class ChallengeDeleteModalComponent {
       },
       error: (err: unknown) => {
         this.isDeleting.set(false);
-        let detail = 'Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.';
-        if (err && typeof err === 'object' && 'error' in err) {
-          const httpError = err as { error?: unknown };
-          if (httpError.error && typeof httpError.error === 'object') {
-            const body = httpError.error as Record<string, unknown>;
-            if (typeof body['detail'] === 'string') {
-              detail = body['detail'];
-            } else if (typeof body['message'] === 'string') {
-              detail = body['message'];
-            }
-          }
-        }
-        this.errorMessage.set(detail);
+        this.errorMessage.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.delete')),
+        );
       },
     });
   }

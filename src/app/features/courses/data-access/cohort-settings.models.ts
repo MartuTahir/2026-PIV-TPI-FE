@@ -29,6 +29,7 @@ export interface CohortSettings {
   maxStudents: number | null;
   tags: string[];
   visibility: 'PUBLIC' | 'PRIVATE';
+  gitOrganization: string;
 }
 
 /**
@@ -40,12 +41,15 @@ export type CohortSettingsChanges = {
 } & Record<string, unknown>;
 
 /**
- * Payload of PATCH /course-cohorts/{id}: the dates, which are cohort columns,
- * and the settings keys that changed. Omitted fields keep their value.
+ * Payload of PATCH /course-cohorts/{id}: the dates and the AI flag, which are
+ * cohort columns, and the settings keys that changed. Omitted fields keep their value.
  */
 export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
+  aiEnabled?: boolean;
+  organization?: string;
+  gitOrganization?: string;
   settings?: CohortSettingsChanges;
 }
 
@@ -89,7 +93,7 @@ const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: keyof CohortSettings): string => {
+  const text = (key: string): string => {
     const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
@@ -107,6 +111,11 @@ export function readCohortSettings(
   }
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
+  const gitOrganization =
+    text('gitOrganization') ||
+    text('organization') ||
+    text('githubOrganization') ||
+    text('git_organization');
   return {
     displayName: text('displayName'),
     description: text('description'),
@@ -123,6 +132,7 @@ export function readCohortSettings(
         : null,
     tags,
     visibility,
+    gitOrganization,
   };
 }
 

@@ -26,7 +26,8 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
-  GenericSpinner,
+  GenericSkeleton,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
@@ -34,6 +35,7 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 const PAGE_SIZE = 10;
 
@@ -45,7 +47,7 @@ interface Line {
   isMe: boolean;
   avatar: RankingRow['avatar'];
   percentile: number;
-  level: number;
+  level: number | null;
   xp: number;
   standing: Standing;
 }
@@ -71,13 +73,14 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
 @Component({
   selector: 'app-ranking-page',
   imports: [
+    GenericTooltip,
     AvatarSpriteComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
-    GenericSpinner,
+    GenericSkeleton,
   ],
   template: `
     <section class="ranking-page">
@@ -90,7 +93,39 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
       </header>
 
       @if (loading()) {
-        <generic-spinner label="Cargando el ranking..." />
+        <div aria-busy="true">
+          <p class="visually-hidden" role="status">Cargando el ranking...</p>
+          <!-- Same table the ranking renders, so the page does not jump when the data arrives. -->
+          <div class="table-wrap" aria-hidden="true">
+            <table>
+              <thead>
+                <tr>
+                  <th class="sk-pos"><generic-skeleton /></th>
+                  <th><generic-skeleton /></th>
+                  <th class="sk-num"><generic-skeleton /></th>
+                  <th class="sk-num"><generic-skeleton /></th>
+                  <th class="sk-num"><generic-skeleton /></th>
+                  <th class="sk-state"><generic-skeleton /></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (placeholder of skeletonRows; track placeholder) {
+                  <tr>
+                    <td><generic-skeleton /></td>
+                    <td class="sk-who">
+                      <generic-skeleton variant="avatar" />
+                      <generic-skeleton class="sk-name" />
+                    </td>
+                    <td><generic-skeleton /></td>
+                    <td><generic-skeleton /></td>
+                    <td><generic-skeleton /></td>
+                    <td><generic-skeleton /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
       } @else if (view() === null) {
         <generic-empty-state
           title="No pudimos traer el ranking"
@@ -111,7 +146,9 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                 {{ m.position }}
                 <small>/ {{ total() }}</small>
               </span>
-              <span>Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level }}</span>
+              <span>
+                Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level ?? '—' }}
+              </span>
               <generic-button variant="ghost" size="sm" (click)="goToMe()">
                 Ir a mi posición
               </generic-button>
@@ -125,7 +162,16 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
               <tr>
                 <th class="center">#</th>
                 <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
-                <th class="num">Percentil</th>
+                <th class="num">
+                  <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
+                    <span
+                      tabindex="0"
+                      [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+                    >
+                      Percentil
+                    </span>
+                  </generic-tooltip>
+                </th>
                 <th class="num">Nivel</th>
                 <th class="num">XP</th>
                 <th class="center">Estado</th>
@@ -142,12 +188,12 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                   <td class="center num">{{ row.line.position }}</td>
                   <td>
                     <span class="who">
-                      <app-avatar-sprite [config]="row.line.avatar" [height]="32" />
+                      <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
                       {{ row.line.label }}
                     </span>
                   </td>
                   <td class="num">P{{ row.line.percentile }}</td>
-                  <td class="num">{{ row.line.level }}</td>
+                  <td class="num">{{ row.line.level ?? '—' }}</td>
                   <td class="num">{{ row.line.xp }}</td>
                   <td class="center">
                     @if (row.line.standing === 'promo') {
@@ -271,10 +317,38 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
       font-size: 0.8125rem;
       color: var(--tpi-text-secondary);
     }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .sk-pos {
+      width: 3.5rem;
+    }
+    .sk-num {
+      width: 5.5rem;
+    }
+    .sk-state {
+      width: 7rem;
+    }
+    .sk-who {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .sk-name {
+      flex: 1;
+      min-width: 6rem;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
 
@@ -285,6 +359,8 @@ export class RankingPageComponent {
 
   protected readonly page = signal(0);
   protected readonly pageSize = PAGE_SIZE;
+  /** One placeholder row per row of a full page. */
+  protected readonly skeletonRows = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
   /**
    * `undefined` while loading, `null` when the fetch failed. Refetches (back to loading, first

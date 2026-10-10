@@ -13,7 +13,7 @@
   <!-- PAR-01 -->
   <section class="card">
     <generic-title [level]="2">XP base por desafío superado</generic-title>
-    <p class="hint">PAR-01 · según la dificultad del desafío.</p>
+    <p class="hint">Según la dificultad del desafío.</p>
     <div class="grid grid-3">
       <generic-input
         label="Básico"
@@ -39,7 +39,7 @@
   <!-- PAR-02 -->
   <section class="card">
     <generic-title [level]="2">XP de desafíos generados por LLM</generic-title>
-    <p class="hint">PAR-02 · desafíos personalizados generados por IA, según dificultad.</p>
+    <p class="hint">Desafíos personalizados generados por IA, según dificultad.</p>
     <div class="grid grid-3">
       <generic-input
         label="Básico"
@@ -65,7 +65,7 @@
   <!-- PAR-03 -->
   <section class="card">
     <generic-title [level]="2">Monedas por desafío superado</generic-title>
-    <p class="hint">PAR-03 · según si el desafío es obligatorio u opcional.</p>
+    <p class="hint">Según si el desafío es obligatorio u opcional.</p>
     <div class="grid grid-2">
       <generic-input
         label="Obligatorio"
@@ -85,7 +85,7 @@
   <!-- PAR-04 -->
   <section class="card">
     <generic-title [level]="2">Variación de XP por calidad/tiempo</generic-title>
-    <p class="hint">PAR-04 · rango de ajuste aplicado sobre el XP base.</p>
+    <p class="hint">Rango de ajuste aplicado sobre el XP base.</p>
     <generic-input
       label="Rango (±%)"
       type="number"
@@ -98,10 +98,10 @@
   <!-- PAR-11 / PAR-14 -->
   <section class="card">
     <generic-title [level]="2">Umbrales de IA</generic-title>
-    <p class="hint">PAR-11 y PAR-14 · tutor y evaluador automáticos.</p>
+    <p class="hint">Tutor y evaluador automáticos.</p>
     <div class="grid grid-2">
       <generic-input
-        label="Similitud anti-fuga del tutor (RF-IA-20)"
+        label="Similitud anti-fuga del tutor"
         type="number"
         [value]="antiLeakThreshold().toString()"
         (valueChange)="antiLeakThreshold.set(+$event)"
@@ -153,7 +153,7 @@
   <section class="card card-table">
     <div class="card-header">
       <generic-title [level]="2">Asignación modelo de IA por función</generic-title>
-      <p class="hint">RF-IA-23/24 · global, no configurable por curso ni por PROFESOR.</p>
+      <p class="hint">Global, no configurable por curso ni por PROFESOR.</p>
     </div>
     <div class="table-scroll">
       <table class="tpi-data">

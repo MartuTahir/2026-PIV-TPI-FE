@@ -104,6 +104,10 @@ describe('ActiveSessionsPageComponent', () => {
     ).toBe(false);
   });
 
+  it('does not show IP addresses', () => {
+    expect(host.textContent).not.toContain('192.0.2');
+  });
+
   it('keeps the current sessions visible while reloading', () => {
     isLoading.set(true);
     fixture.detectChanges();

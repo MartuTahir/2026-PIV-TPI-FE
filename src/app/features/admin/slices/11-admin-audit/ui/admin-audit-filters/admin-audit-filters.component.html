@@ -116,6 +116,8 @@
           type="date"
           class="native-date-input"
           [value]="customFrom()"
+          [attr.max]="customTo() || today()"
+          (focus)="refreshToday()"
           (input)="customFrom.set($any($event.target).value)"
         />
       </div>
@@ -126,6 +128,9 @@
           type="date"
           class="native-date-input"
           [value]="customTo()"
+          [attr.min]="customFrom() || null"
+          [attr.max]="today()"
+          (focus)="refreshToday()"
           (input)="customTo.set($any($event.target).value)"
         />
       </div>

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuditFilters, EMPTY_AUDIT_FILTERS } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
+  FUTURE_DATE_MESSAGE,
   INVERTED_RANGE_MESSAGE,
   calculatePeriodBounds,
 } from './admin-audit-filters.component';
@@ -117,6 +118,20 @@ describe('AdminAuditFiltersComponent', () => {
 
     // THEN
     expect(component.rangeError()).toBe(INVERTED_RANGE_MESSAGE);
+    expect(emitted).toEqual([]);
+  });
+
+  it('rangeError_customPeriodWithAFutureDate_blocksApply', () => {
+    // GIVEN a range that ends far in the future
+    component.period.set('custom');
+    component.customFrom.set('2026-09-27');
+    component.customTo.set('2999-01-01');
+
+    // WHEN
+    component.apply();
+
+    // THEN
+    expect(component.rangeError()).toBe(FUTURE_DATE_MESSAGE);
     expect(emitted).toEqual([]);
   });
 

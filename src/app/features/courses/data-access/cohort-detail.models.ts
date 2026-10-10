@@ -1,4 +1,4 @@
-import { CohortProfessorRole, CohortStatus } from './course-cohort.models';
+import { CalibrationStatus, CohortProfessorRole, CohortStatus } from './course-cohort.models';
 
 /**
  * Detailed representation of a course cohort for the cohort layout.
@@ -17,6 +17,8 @@ export interface CourseCohortDetail {
   courseCohortOriginId?: string;
   createdAt?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
+  calibrationStatus?: CalibrationStatus;
 }
 
 /**

@@ -25,6 +25,9 @@ import type { NpcKind } from '../domain/npc/npc-dialogue';
 import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
 import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
+import { buildNeonOutlines } from './cyberpunk-neon';
+import { buildSkyline, driftClouds } from './cyberpunk-skyline';
+import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -152,6 +155,50 @@ const SPACE_LIFT: Record<string, number> = {
   [`${SPACE}/pickup_crate_1.glb`]: 0.429,
 };
 const isSpaceProp = (m: string): boolean => m.startsWith(`${SPACE}/`);
+// Graveyard kit (Kenney) is close to the hexagon pack's size: scales measured from each .glb's
+// bounding box so a gravestone reaches the student's waist (~0.7u), a pine ~1.8u and the crypt
+// fits a tile. A model without an entry takes CEMETERY_DEFAULT_SCALE.
+const CEMETERY = `${G}/decoration/cemetery`;
+const CEMETERY_DEFAULT_SCALE = 1.2;
+const CEMETERY_SCALE: Record<string, number> = {
+  [`${CEMETERY}/gravestone_bevel.glb`]: 1.3,
+  [`${CEMETERY}/gravestone_round.glb`]: 1.3,
+  [`${CEMETERY}/gravestone_roof.glb`]: 1.3,
+  [`${CEMETERY}/gravestone_decorative.glb`]: 1.3,
+  [`${CEMETERY}/gravestone_broken.glb`]: 1.3,
+  [`${CEMETERY}/gravestone_cross.glb`]: 1.1,
+  [`${CEMETERY}/cross.glb`]: 1.0,
+  [`${CEMETERY}/cross_wood.glb`]: 1.0,
+  [`${CEMETERY}/cross_column.glb`]: 1.0,
+  [`${CEMETERY}/crypt.glb`]: 1.4,
+  [`${CEMETERY}/lantern_candle.glb`]: 1.5,
+  [`${CEMETERY}/lightpost_single.glb`]: 1.1,
+  [`${CEMETERY}/pine_fall.glb`]: 0.8,
+  [`${CEMETERY}/pine_fall_crooked.glb`]: 0.8,
+  [`${CEMETERY}/rocks.glb`]: 0.8,
+  [`${CEMETERY}/rocks_tall.glb`]: 0.8,
+  [`${CEMETERY}/trunk.glb`]: 1.0,
+  [`${CEMETERY}/urn_round.glb`]: 1.3,
+  [`${CEMETERY}/shovel_dirt.glb`]: 1.1,
+};
+// The pines have their base below the origin (min y = -0.10): they must be lifted
+const CEMETERY_LIFT: Record<string, number> = {
+  [`${CEMETERY}/pine_fall.glb`]: 0.1,
+  [`${CEMETERY}/pine_fall_crooked.glb`]: 0.1,
+};
+const isCemeteryProp = (m: string): boolean => m.startsWith(`${CEMETERY}/`);
+/** Lit props of the cemetery and the height of their flame in the model (before scaling). */
+const CEMETERY_FLAME_HEIGHT: Record<string, number> = {
+  [`${CEMETERY}/lightpost_single.glb`]: 1.05,
+  [`${CEMETERY}/lantern_candle.glb`]: 0.22,
+};
+/** Flickering lights at most (each one is a real point light: kept low for performance). */
+const CEMETERY_LIGHTS_MAX = 3;
+const CEMETERY_LIGHT_INTENSITY = 2.2;
+/** Ground mist banks drifting over the island, and will-o'-the-wisps floating above it. */
+const MIST_COUNT = 16;
+const MIST_OPACITY = 0.2;
+const WISP_COUNT = 36;
 // Planets floating around the board (ambience only: no collision, not part of the seed).
 const SPACE_PLANETS = [
   { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
@@ -265,6 +312,21 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
+  // Night graveyard: withered grass, dark earth path and murky water
+  cemetery: {
+    sky: 0x232838,
+    hemiGround: 0x3d4450,
+    sand: 0x5b6152,
+    road: 0x2e2a26,
+    water: 0x1f3a3d,
+  },
+  cyberpunk: {
+    sky: CYBER_NEON.sky,
+    hemiGround: CYBER_NEON.hemiGround,
+    sand: CYBER_NEON.roadBase,
+    road: CYBER_NEON.road,
+    water: CYBER_NEON.water,
+  },
 };
 
 const SNOW_COUNT = 500;
@@ -336,6 +398,10 @@ export class World3dService {
   private dustTimer = 0;
   private dustTex: THREE.Texture | null = null;
   private lastCharXZ: { x: number; z: number } | null = null;
+  private neonGlow: THREE.MeshBasicMaterial[] = [];
+  private neonObjs: THREE.Object3D[] = [];
+  private skylineClouds: THREE.Sprite[] = [];
+  private tileTop = 0.5;
   private volcanoSmoke: { s: THREE.Sprite; seed: number; bx: number; by: number; bz: number }[] =
     [];
   private volcanoes: VolcanoState[] = [];
@@ -364,6 +430,13 @@ export class World3dService {
     null;
   private talkingNpc: NpcController | null = null;
   private stars: THREE.Points | null = null;
+  /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
+  private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
+  /** Cemetery: will-o'-the-wisps (one draw call) hovering around `wispBase` (x, y, z per point). */
+  private wisps: THREE.Points | null = null;
+  private wispBase: Float32Array | null = null;
+  /** Cemetery: flickering lights of the lampposts and lanterns, each with its glow sprite. */
+  private graveLights: { light: THREE.PointLight; glow: THREE.Sprite; seed: number }[] = [];
   /** Space sky dome + Earth (space only): follows the camera so it reads as infinitely far. */
   private spaceSky: THREE.Group | null = null;
   private earth: THREE.Mesh | null = null;
@@ -457,6 +530,36 @@ export class World3dService {
       mat.needsUpdate = true;
       mesh.material = mat;
     });
+  }
+
+  /** Neon tile: flat dark base plus a soft emissive glow (cyberpunk floor and water). */
+  private neon(g: THREE.Group, baseHex: number, glowHex: number, glow: number): void {
+    g.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mat.map = null;
+      mat.color.setHex(baseHex);
+      mat.emissive = new THREE.Color(glowHex);
+      mat.emissiveIntensity = glow;
+      mat.needsUpdate = true;
+      mesh.material = mat;
+    });
+  }
+
+  /** Neon colours of a hex, cycling the palette by position so the floor reads as a lit grid. */
+  private neonTile(g: THREE.Group, q: number, r: number): void {
+    const n = CYBER_NEON.tiles.length;
+    const i = (((q + 2 * r) % n) + n) % n;
+    this.neon(g, CYBER_NEON.tiles[i], CYBER_NEON.tileGlow[i], 0.16);
+  }
+
+  /** Cyberpunk kit pieces differ in size and origin: scale and lift them onto the tile. */
+  private fitCyber(g: THREE.Group, model: string): void {
+    if (this.biome !== 'cyberpunk') return;
+    const f = cyberFitOf(model);
+    g.scale.multiplyScalar(f.s);
+    g.position.y += f.lift;
   }
 
   /** Magma rivers: dark base + pulsing orange emissive (see loop). */
@@ -811,6 +914,13 @@ export class World3dService {
     if (this.snow) this.snow.visible = on;
     if (this.embers) this.embers.visible = on;
     if (this.stars) this.stars.visible = on;
+    for (const m of this.mist) m.s.visible = on;
+    if (this.wisps) this.wisps.visible = on;
+    // Intensity instead of `visible`: hiding a light changes the light count and recompiles shaders
+    for (const l of this.graveLights) {
+      l.light.intensity = on ? CEMETERY_LIGHT_INTENSITY : 0;
+      l.glow.visible = on;
+    }
     for (const p of this.planets) p.g.visible = on;
     this.voidUniforms.uVoidOn.value = on ? 1 : 0;
     this.skyUniforms.uSkyOn.value = on ? 1 : 0;
@@ -818,6 +928,9 @@ export class World3dService {
     if (!on) for (const d of this.dust) d.s.visible = false;
     if (this.eruptionSparks) this.eruptionSparks.visible = on;
     for (const tw of this.tumbleweeds) tw.visible = on;
+    // Cyberpunk: neon halo and cloud sea (the outlines and skyline are scenery, they stay)
+    for (const m of this.neonGlow) m.visible = on;
+    for (const c of this.skylineClouds) c.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
     for (const v of this.volcanoes) v.light.visible = on;
     for (const b of this.lavaBombs) {
@@ -849,11 +962,46 @@ export class World3dService {
       this.hemiLight?.groundColor.setHex(style.hemiGround);
       return;
     }
-    if (this.biome === 'desert' || this.biome === 'snow' || this.biome === 'lava') {
+    if (
+      this.biome === 'desert' ||
+      this.biome === 'snow' ||
+      this.biome === 'lava' ||
+      this.biome === 'cemetery'
+    ) {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
       else this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
+    } else if (this.biome === 'cyberpunk') {
+      const fog = this.scene.fog as THREE.Fog | null;
+      if (fog) fog.color.setHex(style.sky);
+      else this.scene.fog = new THREE.Fog(style.sky, 40, 110);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      // Dim, cool light: the kit pieces are near-white and burn out under the tabletop sun
+      if (this.hemiLight) {
+        this.hemiLight.color.setHex(0x8b7cff);
+        this.hemiLight.intensity = 0.5;
+      }
+      if (this.dirLight) {
+        this.dirLight.color.setHex(0x9aa8ff);
+        this.dirLight.intensity = 0.55;
+      }
+      // Night city void instead of the wooden table and the store backdrop
+      this.scene.background = new THREE.Color(style.sky);
+      if (this.environmentGroup) this.environmentGroup.visible = false;
+      // Magenta / cyan rim lights from opposite sides, like neon signage
+      if (this.accentLight1) {
+        this.accentLight1.position.set(-15, 10, 8);
+        this.accentLight1.color.setHex(0x00e5ff);
+        this.accentLight1.intensity = 1.5;
+        this.accentLight1.visible = true;
+      }
+      if (this.accentLight2) {
+        this.accentLight2.position.set(15, 10, 8);
+        this.accentLight2.color.setHex(0xff2bd6);
+        this.accentLight2.intensity = 1.5;
+        this.accentLight2.visible = true;
+      }
     }
   }
 
@@ -872,6 +1020,8 @@ export class World3dService {
     this.reducedMotion = prefersReducedMotion();
     this.tumbleweeds = [];
     this.magmaMats = [];
+    this.neonGlow = [];
+    this.neonObjs = [];
     this.volcanoSmoke = [];
 
     const w = canvas.clientWidth || window.innerWidth;
@@ -919,15 +1069,18 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      // In space the sky is the background: the store image arrives later and must not cover it
-      if (this.currentTheme === 'tabletop' && this.biome !== 'space') this.scene.background = tex;
+      // In space and cyberpunk the sky is the background: the store image arrives later and must
+      // not cover it
+      if (this.currentTheme === 'tabletop' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+        this.scene.background = tex;
     });
 
     texLoader.load('/assets/roadmap/world/arcade_bg.jpg', tex => {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade' && this.biome !== 'space') this.scene.background = tex;
+      if (this.currentTheme === 'arcade' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+        this.scene.background = tex;
     });
 
     // Measure the tile's real dimensions
@@ -936,6 +1089,7 @@ export class World3dService {
     const size = box.getSize(new THREE.Vector3());
     this.sx = size.x;
     this.sz = size.z * 0.75;
+    this.tileTop = box.max.y;
 
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
@@ -997,14 +1151,17 @@ export class World3dService {
     const snow = this.biome === 'snow';
     const lava = this.biome === 'lava';
     const space = this.biome === 'space';
-    const tinted = this.biome === 'desert' || snow || lava || space;
+    const cemetery = this.biome === 'cemetery';
+    const cyber = this.biome === 'cyberpunk';
+    const tinted = this.biome === 'desert' || snow || lava || space || cemetery || cyber;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(TILE_GRASS);
       m.position.set(x, 0, z);
-      if (tinted) this.sand(m, style.sand, true);
+      if (cyber) this.neonTile(m, t.q, t.r);
+      else if (tinted) this.sand(m, style.sand, true);
       shadowed(m);
       this.scene.add(m);
       tick();
@@ -1016,6 +1173,7 @@ export class World3dService {
       m.position.set(x, -0.15, z);
       if (lava) this.magma(m);
       else if (this.biome === 'space') this.starryVoid(m);
+      else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.18);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
       this.scene.add(m);
@@ -1026,7 +1184,8 @@ export class World3dService {
       const [x, z] = this.ax(t.q, t.r);
       const m = await this.assets.load(TILE_GRASS);
       m.position.set(x, 0, z);
-      if (tinted) this.sand(m, style.sand, true);
+      if (cyber) this.neonTile(m, t.q, t.r);
+      else if (tinted) this.sand(m, style.sand, true);
       this.scene.add(m);
       tick();
     }
@@ -1045,7 +1204,9 @@ export class World3dService {
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
       if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
+      this.fitCyber(m, p.model);
       if (snow) this.snowcap(m);
+      if (cemetery) this.sand(m, 0x8a8f9c, false); // cold, darker rock under the night sky
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
         if (isVolcano) {
@@ -1081,6 +1242,27 @@ export class World3dService {
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
       tick();
     }
+    if (cyber) {
+      const neon = buildNeonOutlines({
+        scene: this.scene,
+        layout,
+        ax: (q, r) => this.ax(q, r),
+        radius: this.sz / 1.5,
+        tileTop: this.tileTop,
+      });
+      this.neonGlow = neon.glow;
+      this.neonObjs = neon.objs;
+      const sky = buildSkyline({
+        scene: this.scene,
+        layout,
+        ax: (q, r) => this.ax(q, r),
+        cloudTexture: this.fogTexture(),
+      });
+      this.skylineClouds = sky.clouds;
+      this.neonObjs.push(...sky.objs);
+      for (const m of this.neonGlow) m.visible = this.effectsOn;
+      for (const c of this.skylineClouds) c.visible = this.effectsOn;
+    }
 
     const solid = async (
       q: number,
@@ -1097,6 +1279,7 @@ export class World3dService {
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
+      this.fitCyber(m, model);
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
@@ -1134,6 +1317,8 @@ export class World3dService {
       g.position.x = x;
       g.position.z = z;
       g.rotation.y = m.rotY;
+      if (m.s) g.scale.setScalar(m.s);
+      this.fitCyber(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
@@ -1183,6 +1368,7 @@ export class World3dService {
       const g = await this.assets.load(x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
+      this.fitCyber(g, x.model);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -1204,6 +1390,8 @@ export class World3dService {
       this.floaters.push({ s: spr, y: 1.6, p: Math.random() * 6 });
     }
 
+    /** Flames of the cemetery's lampposts and lanterns (world position), for `startGraveLights`. */
+    const flames: THREE.Vector3[] = [];
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
@@ -1212,6 +1400,8 @@ export class World3dService {
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
+      if (d.y) g.position.y += d.y;
+      this.fitCyber(g, d.model);
       if (d.model === TUMBLEWEED) g.scale.multiplyScalar(TUMBLEWEED_SCALE);
       else if (isCactus(d.model)) {
         g.scale.multiplyScalar(CACTUS_SCALE[d.model] ?? 0.06);
@@ -1221,6 +1411,11 @@ export class World3dService {
         g.position.y += (SNOW_LIFT[d.model] ?? 0) * g.scale.x;
       } else if (isSpaceProp(d.model)) {
         this.normalizeSpaceProp(g, d.model);
+      } else if (isCemeteryProp(d.model)) {
+        g.scale.multiplyScalar(CEMETERY_SCALE[d.model] ?? CEMETERY_DEFAULT_SCALE);
+        g.position.y += (CEMETERY_LIFT[d.model] ?? 0) * g.scale.x;
+        const flame = CEMETERY_FLAME_HEIGHT[d.model];
+        if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {
@@ -1283,6 +1478,14 @@ export class World3dService {
     // Snowfall (snow only): 1 draw call following the character
     if (this.biome === 'snow') {
       this.startSnowfall((layout.boundR ?? 14) * this.sx);
+    }
+
+    // Cemetery: ground mist + will-o'-the-wisps over the island, and flickering lamp lights
+    if (cemetery) {
+      const spots = layout.tiles.map(t => this.ax(t.q, t.r));
+      this.startMist(spots);
+      this.startWisps(spots);
+      this.startGraveLights(flames);
     }
 
     // Volcanoes (lava only): glowing crater + smoke column + embers + eruptions
@@ -1886,8 +2089,15 @@ export class World3dService {
         }
         attr.needsUpdate = true;
       }
+      // Cemetery: drifting mist, hovering wisps and flickering lamps (still with reduced motion)
+      if (this.effectsOn && !this.reducedMotion) this.updateCemeteryAmbience(t);
       // Magma: incandescent pulse + volcano smoke + rising embers
       for (const m of this.magmaMats) m.emissiveIntensity = 1 + Math.sin(t * 2.2) * 0.3;
+      // Cyberpunk: slow neon pulse (~0.4 Hz, under the 3 flashes/s limit) and cloud drift
+      if (this.effectsOn && !this.reducedMotion) {
+        for (const m of this.neonGlow) m.opacity = 0.14 + Math.sin(t * 2.4) * 0.05;
+        driftClouds(this.skylineClouds, t);
+      }
       if (this.effectsOn) {
         for (const p of this.volcanoSmoke) {
           const nearV = this.volcanoes.find(v => Math.hypot(v.x - p.bx, v.z - p.bz) < 1.2);
@@ -2328,6 +2538,146 @@ export class World3dService {
     }
     this.dustTex = new THREE.CanvasTexture(c);
     return this.dustTex;
+  }
+
+  /** Mist (cemetery only): soft banks low over random tiles; the loop drifts them around. */
+  private startMist(spots: [number, number][]): void {
+    this.stopMist();
+    if (!spots.length) return;
+    const map = this.fogTexture();
+    for (let i = 0; i < MIST_COUNT; i++) {
+      const [bx, bz] = spots[Math.floor(Math.random() * spots.length)];
+      const s = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map,
+          color: 0xb9c6cf,
+          transparent: true,
+          opacity: MIST_OPACITY,
+          depthWrite: false,
+        }),
+      );
+      const size = 3.2 + Math.random() * 2.2;
+      s.scale.set(size, size * 0.45, 1);
+      s.position.set(bx, 0.35, bz);
+      s.visible = this.effectsOn;
+      this.scene.add(s);
+      this.mist.push({ s, bx, bz, seed: Math.random() * 10 });
+    }
+  }
+
+  private stopMist(): void {
+    // One texture shared by every bank: disposed once
+    this.mist[0]?.s.material.map?.dispose();
+    for (const m of this.mist) {
+      this.scene.remove(m.s);
+      m.s.material.dispose();
+    }
+    this.mist = [];
+  }
+
+  /** Will-o'-the-wisps (cemetery only): pale green lights hovering over random tiles. */
+  private startWisps(spots: [number, number][]): void {
+    this.stopWisps();
+    if (!spots.length) return;
+    this.wispBase = new Float32Array(WISP_COUNT * 3);
+    for (let i = 0; i < WISP_COUNT; i++) {
+      const [bx, bz] = spots[Math.floor(Math.random() * spots.length)];
+      this.wispBase[i * 3] = bx + (Math.random() - 0.5) * this.sx;
+      this.wispBase[i * 3 + 1] = 0.5 + Math.random() * 1.3;
+      this.wispBase[i * 3 + 2] = bz + (Math.random() - 0.5) * this.sz;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.wispBase.slice(), 3));
+    const mat = new THREE.PointsMaterial({
+      map: this.snowTexture(),
+      color: 0x8dffc0,
+      size: 0.26,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true,
+    });
+    this.wisps = new THREE.Points(geo, mat);
+    this.wisps.frustumCulled = false;
+    this.wisps.visible = this.effectsOn;
+    this.scene.add(this.wisps);
+  }
+
+  private stopWisps(): void {
+    if (!this.wisps) return;
+    this.scene.remove(this.wisps);
+    this.wisps.geometry.dispose();
+    const mat = this.wisps.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+    this.wisps = null;
+    this.wispBase = null;
+  }
+
+  /** Lamp lights (cemetery only): a warm point light and a glow on the first few flames. */
+  private startGraveLights(flames: THREE.Vector3[]): void {
+    this.stopGraveLights();
+    for (const at of flames.slice(0, CEMETERY_LIGHTS_MAX)) {
+      const light = new THREE.PointLight(
+        0xffb060,
+        this.effectsOn ? CEMETERY_LIGHT_INTENSITY : 0,
+        6,
+      );
+      light.position.copy(at);
+      const glow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.dustTexture(),
+          color: 0xffc070,
+          transparent: true,
+          opacity: 0.8,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      glow.scale.setScalar(0.6);
+      glow.position.copy(at);
+      glow.visible = this.effectsOn;
+      this.scene.add(light, glow);
+      this.graveLights.push({ light, glow, seed: Math.random() * 10 });
+    }
+  }
+
+  private stopGraveLights(): void {
+    for (const l of this.graveLights) {
+      this.scene.remove(l.light, l.glow);
+      l.light.dispose();
+      // The glow's texture is the shared dust texture, released in destroy()
+      l.glow.material.dispose();
+    }
+    this.graveLights = [];
+  }
+
+  /** Cemetery ambience per frame: the mist drifts, the wisps hover and pulse, the lamps flicker. */
+  private updateCemeteryAmbience(t: number): void {
+    for (const m of this.mist) {
+      m.s.position.x = m.bx + Math.sin(t * 0.12 + m.seed) * 1.6;
+      m.s.position.z = m.bz + Math.cos(t * 0.09 + m.seed * 1.7) * 1.1;
+      m.s.material.opacity = MIST_OPACITY * (0.7 + 0.3 * Math.sin(t * 0.4 + m.seed));
+    }
+    if (this.wisps && this.wispBase) {
+      const attr = this.wisps.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      for (let i = 0; i < WISP_COUNT; i++) {
+        const j = i * 3;
+        arr[j] = this.wispBase[j] + Math.sin(t * 0.5 + i * 1.3) * 0.5;
+        arr[j + 1] = this.wispBase[j + 1] + Math.sin(t * 0.9 + i * 2.1) * 0.25;
+        arr[j + 2] = this.wispBase[j + 2] + Math.cos(t * 0.4 + i * 1.9) * 0.5;
+      }
+      attr.needsUpdate = true;
+      (this.wisps.material as THREE.PointsMaterial).opacity = 0.65 + 0.2 * Math.sin(t * 1.3);
+    }
+    for (const l of this.graveLights) {
+      // Two out-of-phase sines read as a candle flicker without per-frame randomness
+      const k = 0.85 + 0.1 * Math.sin(t * 9 + l.seed) + 0.05 * Math.sin(t * 23 + l.seed * 3);
+      l.light.intensity = CEMETERY_LIGHT_INTENSITY * k;
+      l.glow.scale.setScalar(0.6 * k);
+    }
   }
 
   /** Brings a space kit model to the hexagon pack's scale (on top of the layout's own `s`). */
@@ -3491,6 +3841,9 @@ export class World3dService {
     this.stopEmbers();
     this.stopStarfield();
     this.stopSpaceSky();
+    this.stopMist();
+    this.stopWisps();
+    this.stopGraveLights();
     this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];
@@ -3499,6 +3852,19 @@ export class World3dService {
     this.dustTex?.dispose();
     this.dustTex = null;
     this.lastCharXZ = null;
+    for (const o of this.neonObjs) {
+      o.traverse(n => {
+        const m = n as THREE.Mesh;
+        if (m.geometry && !(n as THREE.Sprite).isSprite) m.geometry.dispose();
+        const mat = m.material as THREE.MeshStandardMaterial | undefined;
+        mat?.emissiveMap?.dispose();
+        mat?.map?.dispose(); // the cloud sprites' texture
+        mat?.dispose();
+      });
+    }
+    this.neonObjs = [];
+    this.skylineClouds = [];
+    this.neonGlow = [];
     this.clickCleanups.forEach(d => d());
     this.clickCleanups = [];
     this.spinners = [];
