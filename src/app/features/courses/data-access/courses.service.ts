@@ -108,6 +108,17 @@ export class CoursesService {
     );
   }
 
+  /**
+   * Archives an active Course Cohort. Rejected with 409 (reason in `code`) while
+   * something academic is pending, or 503 when Motor de Desafíos is unavailable.
+   */
+  archiveCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, Record<string, never>>(
+      `/course/course-cohorts/${cohortId}/archive`,
+      {},
+    );
+  }
+
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
     return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});

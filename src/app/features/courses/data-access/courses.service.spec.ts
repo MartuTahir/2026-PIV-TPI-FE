@@ -161,6 +161,12 @@ describe('CoursesService', () => {
     expect(httpService.patchBody).toEqual({});
   });
 
+  it('posts to the archive endpoint of the cohort', () => {
+    service.archiveCourseCohort('cohort-uuid-123').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/archive');
+  });
+
   it('sends patch request to deactivateCourseCohort endpoint', () => {
     service.deactivateCourseCohort('cohort-uuid-123').subscribe();
 

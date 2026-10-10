@@ -24,6 +24,8 @@ export const API = {
   verify2fa: `${API_BASE}/api/users/public/auth/2fa/verify`,
   refresh: `${API_BASE}/api/users/public/auth/refresh`,
   logout: `${API_BASE}/api/users/auth/logout`,
+  sessions: `${API_BASE}/api/users/auth/sessions`,
+  session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
   passwordResetConfirm: `${API_BASE}/api/users/public/auth/password/reset/confirm`,

@@ -1,9 +1,8 @@
-<generic-modal
+<generic-drawer
   [open]="row() !== null"
   [title]="row()?.name ?? ''"
   [subtitle]="row()?.email ?? ''"
-  size="xl"
-  [dismissable]="true"
+  size="lg"
   closeLabel="Cerrar el detalle del alumno"
   (closed)="closed.emit()"
 >
@@ -90,4 +89,4 @@
       </section>
     </div>
   }
-</generic-modal>
+</generic-drawer>

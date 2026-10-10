@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -20,10 +19,11 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericModal,
+  GenericDrawer,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
+  GenericTitle,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -33,22 +33,24 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Read-only published library. Unsupported cloning deliberately has no handler. */
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     TPipe,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericModal,
+    GenericDrawer,
     GenericPagination,
     GenericSearchField,
     GenericSpinner,
+    GenericTitle,
     GenericTable,
     GenericTableCell,
   ],
@@ -60,7 +62,9 @@ export class ChallengeLibraryPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
   readonly pageSize = 8;
   readonly page = signal(0);
   readonly query = signal('');

@@ -1,0 +1,134 @@
+<section class="create-page">
+  <header class="page-header">
+    <generic-title [level]="1">{{ 'challengeForm.createTitle' | t }}</generic-title>
+    <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
+      {{ 'challengeForm.backToList' | t }}
+    </generic-button>
+  </header>
+  <app-challenge-form-tabs
+    [activeId]="activeTab()"
+    [disabled]="submitting()"
+    (activeIdChange)="setTab($event)"
+  />
+  <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
+    @if (errorMessage()) {
+      <generic-callout tone="danger" [title]="'challengeForm.createError' | t" role="alert">
+        <p>{{ errorMessage() }}</p>
+      </generic-callout>
+    }
+    <section
+      class="form-section"
+      data-form-view="basic"
+      [hidden]="activeTab() !== 'basic'"
+      role="tabpanel"
+      id="challenge-form-panel-basic"
+      aria-labelledby="challenge-form-tab-basic"
+    >
+      <generic-input
+        [label]="'challengeForm.fields.title' | t"
+        [placeholder]="'challengeForm.fields.titlePlaceholder' | t"
+        [hint]="'challengeForm.fields.titleHint' | t"
+        [required]="true"
+        [maxlength]="100"
+        [(value)]="title"
+        [error]="titleError()"
+        [disabled]="submitting()"
+      />
+      <div class="form-row">
+        <generic-select
+          [label]="'challengeForm.fields.type' | t"
+          [required]="true"
+          [options]="typeOptions()"
+          [(value)]="type"
+          [error]="typeError()"
+          [disabled]="submitting()"
+        />
+        <generic-select
+          [label]="'challengeForm.fields.difficulty' | t"
+          [required]="true"
+          [options]="difficultyOptions()"
+          [(value)]="difficulty"
+          [error]="difficultyError()"
+          [disabled]="submitting()"
+        />
+      </div>
+      <div class="form-row">
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeForm.fields.retries' | t"
+          [required]="true"
+          [(value)]="retries"
+          (input)="onRetriesInput($event)"
+          [error]="retriesError()"
+          [disabled]="submitting()"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeForm.fields.threshold' | t: { maximum: maximumThreshold() }"
+          [required]="true"
+          [(value)]="approvalThreshold"
+          (input)="onApprovalThresholdInput($event)"
+          [error]="approvalThresholdError()"
+          [disabled]="submitting()"
+        />
+      </div>
+      <generic-switch
+        [label]="'challengeForm.fields.mandatory' | t"
+        [hint]="'challengeForm.fields.mandatoryHint' | t"
+        [checked]="mandatory()"
+        (checkedChange)="mandatory.set($event)"
+        [disabled]="submitting()"
+      />
+    </section>
+    <section
+      class="form-section"
+      data-form-view="details"
+      [hidden]="activeTab() !== 'details'"
+      role="tabpanel"
+      id="challenge-form-panel-details"
+      aria-labelledby="challenge-form-tab-details"
+    >
+      <div class="form-section">
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="submitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
+        />
+        <generic-input
+          type="datetime-local"
+          [label]="'challengeForm.fields.deadline' | t"
+          [(value)]="deadline"
+          [disabled]="submitting()"
+        />
+      </div>
+    </section>
+    <section
+      class="form-section"
+      [hidden]="!settingsTab()"
+      role="tabpanel"
+      [id]="settingsTab() ? 'challenge-form-panel-' + activeTab() : 'challenge-form-panel-settings'"
+      [attr.aria-labelledby]="settingsTab() ? 'challenge-form-tab-' + activeTab() : null"
+    >
+      <app-challenge-settings-form
+        [(settings)]="settings"
+        [disabled]="submitting()"
+        [activeSection]="activeTab()"
+      />
+    </section>
+  </form>
+  <footer class="page-actions">
+    <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
+      {{ 'challengeForm.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" [disabled]="submitting()" (click)="onSubmit()">
+      {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
+    </generic-button>
+  </footer>
+</section>

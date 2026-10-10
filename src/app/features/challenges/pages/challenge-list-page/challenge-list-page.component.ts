@@ -6,13 +6,17 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
-  GenericCallout,
+  GenericButtonStyle,
   GenericEmptyState,
-  GenericSpinner,
+  GenericIcon,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
   GenericTitle,
   GenericTabs,
   GenericTabItem,
@@ -20,28 +24,30 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericPagination,
-  GenericDisclosure,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
-import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
 
 @Component({
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericEmptyState,
-    GenericCallout,
+    GenericBadge,
     GenericButton,
-    GenericSpinner,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericSkeleton,
+    GenericViewToggle,
     TeacherCatalogTableComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
@@ -49,10 +55,8 @@ import { ChallengeCreateModalComponent } from '../../components/challenge-create
     GenericSearchField,
     GenericSelect,
     GenericPagination,
-    GenericDisclosure,
     GenericSwitch,
     TPipe,
-    ChallengeCreateModalComponent,
   ],
   templateUrl: './challenge-list-page.component.html',
   styleUrls: ['./challenge-list-page.component.css'],
@@ -62,9 +66,35 @@ export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /** Authoring actions need the challenge author: the engine rejects anyone else. */
+  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
+  readonly isAdmin = this.tokenStore.isAdmin;
 
   readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
   readonly material = signal('ALL');
+  readonly filtersOpen = signal(false);
+  /** Challenges default to cards; the user's layout preference survives subsequent visits. */
+  readonly viewMode = signal<ViewMode>(this.readViewMode());
+
+  private readViewMode(): ViewMode {
+    try {
+      return localStorage.getItem('tpi.view.challenges.catalog') === 'list' ? 'list' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  }
+
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem('tpi.view.challenges.catalog', mode);
+    } catch {
+      // The layout still works when browser storage is unavailable.
+    }
+  }
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
 
@@ -164,6 +194,21 @@ export class ChallengeListPageComponent {
     if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages)
       this.activeFilters.update(current => ({ ...current, page }));
   }
+  /** Filters other than the status tabs stay folded behind the toggle, which counts them. */
+  readonly activeFilterCount = computed(() => {
+    const filters = this.activeFilters();
+    return [
+      filters.type !== 'ALL',
+      filters.difficulty !== 'ALL',
+      filters.mandatoryOnly,
+      this.material() !== 'ALL',
+    ].filter(Boolean).length;
+  });
+
+  toggleFilters(): void {
+    this.filtersOpen.update(open => !open);
+  }
+
   resetFilters(): void {
     this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
     this.material.set('ALL');
@@ -171,6 +216,11 @@ export class ChallengeListPageComponent {
   openDetail(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id]);
   }
+  /** Publishing lives in its own panel of the edition page. */
+  openPublish(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
+  }
+
   openContent(challenge: Challenge): void {
     void this.router.navigate(['/challenges/practical/authoring', challenge.id]);
   }
@@ -178,9 +228,6 @@ export class ChallengeListPageComponent {
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
   }
-
-  /** Controls challenge creation modal visibility */
-  readonly isCreateModalOpen = signal(false);
 
   /** Active challenges returned by Motor. */
   readonly currentChallenges = computed<Challenge[]>(() =>
@@ -222,7 +269,7 @@ export class ChallengeListPageComponent {
       if (
         query &&
         !challenge.title.toLowerCase().includes(query) &&
-        !challenge.description.toLowerCase().includes(query)
+        !challenge.description?.toLowerCase().includes(query)
       ) {
         return false;
       }
@@ -251,22 +298,8 @@ export class ChallengeListPageComponent {
     });
   });
 
-  /**
-   * Opens the challenge creation modal.
-   */
-  openCreateModal(): void {
-    this.isCreateModalOpen.set(true);
-  }
-
-  /** Opens the authoring page for the created challenge type. */
-  onChallengeCreated(newChallenge: Challenge): void {
-    this.isCreateModalOpen.set(false);
-    this.itemsResource.reload();
-    if (newChallenge.type === 'PRACTICAL') {
-      void this.router.navigate(['/challenges/practical/authoring', newChallenge.id]);
-    } else if (newChallenge.type === 'THEORETICAL') {
-      void this.router.navigate(['/challenges/theoretical/authoring', newChallenge.id]);
-    }
+  openCreatePage(): void {
+    void this.router.navigate(['/challenges/new']);
   }
 
   /** Reloads the catalog after deleting or archiving a challenge. */

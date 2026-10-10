@@ -77,11 +77,7 @@ function marketNotification(id: string): UserNotification {
     ...notification(id),
     title: 'Canje de prueba',
     body: 'Nuevo item en la tienda de canjes. Costo: 120 puntos.',
-    targetUrl: null,
-    notificationType: 'NEW_TRADE_AVAILABLE',
-    courseId: 'course-101',
-    tradeItemId: 'offer-123',
-    coinCost: 120,
+    targetUrl: '/courses/course-101/trades/offer-123',
   };
 }
 
@@ -177,15 +173,13 @@ describe('NotificationBellComponent', () => {
     );
   });
 
-  it('renders a market notification with item title, type and coin cost', async () => {
+  it('renders a market notification from title, body and target url', async () => {
     http.items = [marketNotification('market-1')];
     await create();
     clickTrigger();
 
     expect(host().textContent).toContain('Canje de prueba');
-    expect(host().textContent).toContain('Canje disponible');
-    expect(host().textContent).toContain('120 monedas');
-    expect(host().querySelector('.bell__market-head generic-icon')).not.toBeNull();
+    expect(host().textContent).toContain('Costo: 120 puntos');
   });
 
   it('closes the panel on Escape and returns focus to the bell', async () => {
@@ -223,7 +217,7 @@ describe('NotificationBellComponent', () => {
     expect(service.isPanelOpen()).toBe(false);
   });
 
-  it('builds the trade route for market notifications without target url', async () => {
+  it('follows the target url the backend stored for a market notification', async () => {
     http.items = [marketNotification('market-1')];
     await create();
     clickTrigger();

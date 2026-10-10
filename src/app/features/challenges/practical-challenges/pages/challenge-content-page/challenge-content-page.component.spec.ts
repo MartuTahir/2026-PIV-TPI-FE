@@ -15,9 +15,11 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('ChallengeContentPageComponent', () => {
+  const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
   const resourceStub = {
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
@@ -53,15 +55,21 @@ describe('ChallengeContentPageComponent', () => {
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const setChallenge = (id = 'challenge-1', course = 'course-1'): void => {
+  const setChallenge = (
+    id = 'challenge-1',
+    course = 'course-1',
+    cohort?: string,
+    type?: ChallengeType,
+  ): void => {
     fixture.componentRef.setInput('challengeId', id);
     fixture.componentRef.setInput('courseId', course);
+    if (cohort !== undefined) {
+      fixture.componentRef.setInput('cohortId', cohort);
+    }
+    if (type !== undefined) {
+      fixture.componentRef.setInput('type', type);
+    }
   };
-
-  const parseCase = (
-    content: string | undefined,
-  ): { visibility: string; input: string; expectedOutput: string } =>
-    JSON.parse(content ?? '{}') as { visibility: string; input: string; expectedOutput: string };
 
   const seedReady = (files: { path: string; content: string }[]): void => {
     serviceStub.challenge.hasValue = (): boolean => true;
@@ -97,11 +105,46 @@ describe('ChallengeContentPageComponent', () => {
     setChallenge();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
-  it('asks for the course before importing when the route did not carry one', () => {
+  it('imports the Motor challenge with the route cohort when the entry carries one', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1', ChallengeType.TimedHackathon);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.needsCourse()).toBe(false);
+    expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.TimedHackathon);
+    expect(nativeText()).not.toContain('¿En qué curso');
+    expect(nativeText()).not.toContain('Tipo de desafío');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.TimedHackathon,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('asks for the course and the type before importing when the route did not carry one', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
     fixture.detectChanges();
@@ -109,12 +152,23 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.needsCourse()).toBe(true);
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
     expect(nativeText()).toContain('¿En qué curso');
+    expect(nativeText()).toContain('Tipo de desafío');
+    expect(nativeText()).toContain('Comisión (opcional)');
+    expect(nativeText()).toContain('único lenguaje soportado');
+    expect(nativeText()).not.toContain('Motor');
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-9');
+    fixture.componentInstance.courseForm.controls.type.setValue(ChallengeType.Refactoring);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-9');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-9',
+      ChallengeType.Refactoring,
+      'cohort-9',
+    );
   });
 
   it('resets the prepared state when the route changes to another challenge', () => {
@@ -122,22 +176,39 @@ describe('ChallengeContentPageComponent', () => {
     // must never be imported with the first one's course.
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
 
     fixture.componentRef.setInput('challengeId', 'challenge-2');
     fixture.componentRef.setInput('courseId', undefined);
+    fixture.componentRef.setInput('cohortId', undefined);
     fixture.detectChanges();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.needsCourse()).toBe(true);
-    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith('challenge-2', 'course-1');
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith(
+      'challenge-2',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-2');
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-2', 'course-2');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-2',
+      'course-2',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
   });
 
   it('shows the Motor hand-off failure and retries it', () => {
@@ -187,6 +258,80 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.updateStatement).not.toHaveBeenCalled();
   });
 
+  it('collapses the consigna editor after a successful save and reopens it', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+
+    fixture.componentInstance.statement.set('Nueva consigna');
+    fixture.componentInstance.saveStatement();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.statementOpen()).toBe(false);
+    expect(fixture.componentInstance.statementSaved()).toBe(true);
+
+    fixture.componentInstance.toggleStatement();
+    expect(fixture.componentInstance.statementOpen()).toBe(true);
+  });
+
+  it('shows a small missing hint near the save button instead of a prominent banner', () => {
+    serviceStub.contentStatus.hasValue = (): boolean => true;
+    serviceStub.contentStatus.value = (): unknown => ({
+      complete: false,
+      missing: ['template/tests/public/'],
+    });
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
+    expect(fixture.componentInstance.missingHint()).toContain('un test público');
+    expect(nativeText()).not.toContain('Contenido incompleto');
+  });
+
+  it('shows the files as tabs grouped by code and tests', () => {
+    seedReady([
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+      { path: 'template/tests/public/SumaParesTest.java', content: 'class SumaParesTest {}' },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('code');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe('template/starter/Main.java');
+    expect(nativeText()).toContain('Main.java');
+
+    fixture.componentInstance.setMainTab('tests');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
+    expect(fixture.componentInstance.selectedFile()?.path).toBe(
+      'template/tests/public/SumaParesTest.java',
+    );
+    expect(nativeText()).toContain('SumaParesTest.java');
+  });
+
+  it('keeps the consigna out of the code tabs and of the saved payload', () => {
+    seedReady([
+      { path: 'template/consigna.md', content: '# Consigna' },
+      { path: 'template/starter/Main.java', content: 'class Main {}' },
+    ]);
+    serviceStub.syncTemplate.mockReturnValue(
+      of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
+    );
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.codeFiles().map(file => file.path)).toEqual([
+      'template/starter/Main.java',
+    ]);
+    expect(fixture.componentInstance.selectedFile()?.path).toBe('template/starter/Main.java');
+
+    fixture.componentInstance.saveContent();
+
+    expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
+      [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
+      [],
+    );
+  });
+
   it('seeds the working copy from the loaded content', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
@@ -196,7 +341,7 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('adds a public test under tests/public with a JSON case template', () => {
+  it('adds a public test under tests/public as a JUnit source', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.addForm.controls.kind.setValue('test-public');
@@ -206,27 +351,25 @@ describe('ChallengeContentPageComponent', () => {
 
     const added = fixture.componentInstance
       .draft()
-      .find(file => file.path === 'template/tests/public/suma.json');
+      .find(file => file.path === 'template/tests/public/suma.java');
     expect(added).toBeDefined();
-    const parsed = parseCase(added?.content);
-    expect(parsed.visibility).toBe('PUBLIC');
-    expect(parsed.input).toBe('');
-    expect(parsed.expectedOutput).toBe('');
+    expect(added?.content).toContain('class MiTest');
+    expect(added?.content).toContain('@Test');
   });
 
-  it('adds a private test under tests/private with PRIVATE visibility', () => {
+  it('adds a private test under tests/private as a JUnit source', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.addForm.controls.kind.setValue('test-private');
     fixture.componentInstance.onKindChange();
-    fixture.componentInstance.addForm.controls.name.setValue('secreta.json');
+    fixture.componentInstance.addForm.controls.name.setValue('secreta');
     fixture.componentInstance.addFile();
 
     const added = fixture.componentInstance
       .draft()
-      .find(file => file.path === 'template/tests/private/secreta.json');
+      .find(file => file.path === 'template/tests/private/secreta.java');
     expect(added).toBeDefined();
-    expect(parseCase(added?.content).visibility).toBe('PRIVATE');
+    expect(added?.content).toContain('class MiTest');
   });
 
   it('fills the starter example content and a default name when none was typed', () => {
@@ -238,18 +381,17 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.addForm.controls.content.value).toContain('sumaPares');
   });
 
-  it('fills the test example as valid JSON and keeps a name already typed', () => {
+  it('fills the JUnit test example and keeps a name already typed', () => {
     fixture.detectChanges();
 
     fixture.componentInstance.addForm.controls.kind.setValue('test-public');
-    fixture.componentInstance.addForm.controls.name.setValue('mi-caso.json');
+    fixture.componentInstance.addForm.controls.name.setValue('mi-caso');
     fixture.componentInstance.insertExample();
 
-    expect(fixture.componentInstance.addForm.controls.name.value).toBe('mi-caso.json');
-    const parsed = parseCase(fixture.componentInstance.addForm.controls.content.value);
-    expect(parsed.visibility).toBe('PUBLIC');
-    expect(parsed.input).toBe('[2, 3, 4, 5, 6]');
-    expect(parsed.expectedOutput).toBe('12');
+    expect(fixture.componentInstance.addForm.controls.name.value).toBe('mi-caso');
+    const content = fixture.componentInstance.addForm.controls.content.value;
+    expect(content).toContain('class SumaParesTest');
+    expect(content).toContain('assertEquals');
   });
 
   it('does not add a file whose path already exists', () => {
@@ -266,23 +408,44 @@ describe('ChallengeContentPageComponent', () => {
   it('retires a loaded file through deletedPaths on save', () => {
     seedReady([
       { path: 'template/starter/Main.java', content: 'class Main {}' },
-      { path: 'template/tests/public/case-1.json', content: '{}' },
+      { path: 'template/tests/public/case-1.java', content: '{}' },
     ]);
     serviceStub.syncTemplate.mockReturnValue(
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
     );
     fixture.detectChanges();
 
-    fixture.componentInstance.removeFile('template/tests/public/case-1.json');
+    fixture.componentInstance.removeFile('template/tests/public/case-1.java');
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
       [{ path: 'template/starter/Main.java', content: 'class Main {}' }],
-      ['template/tests/public/case-1.json'],
+      ['template/tests/public/case-1.java'],
     );
   });
 
-  it('shows the incomplete-content message when a save is rejected with a 400', () => {
+  it('shows a friendly message naming the missing pieces when the content is incomplete', () => {
+    seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
+    serviceStub.syncTemplate.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(400, 'incomplete-challenge-content', {
+            type: 'https://tpi.utn.frc/errors/incomplete-challenge-content',
+            title: 'Incomplete challenge content',
+            detail: 'The challenge content is incomplete; it is missing: template/tests/public/',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    fixture.detectChanges();
+
+    fixture.componentInstance.saveContent();
+
+    expect(fixture.componentInstance.contentError()).toContain('aún no está completo');
+    expect(fixture.componentInstance.contentError()).toContain('un test público');
+  });
+
+  it('shows a generic incomplete message when the 400 carries no type', () => {
     seedReady([{ path: 'template/starter/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
@@ -361,7 +524,7 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(fixture.componentInstance.modifiedPaths()).toEqual([
       'template/starter/Main.java',
-      'template/tests/public/suma.json',
+      'template/tests/public/suma.java',
     ]);
   });
 
@@ -380,7 +543,7 @@ describe('ChallengeContentPageComponent', () => {
     const stored = readAuthoringDraft(storage, 'challenge-1');
     expect(stored?.files).toEqual([
       { path: 'template/starter/Main.java', content: 'class Main {}' },
-      { path: 'template/tests/public/suma.json', content: '{}' },
+      { path: 'template/tests/public/suma.java', content: '{}' },
     ]);
   });
 

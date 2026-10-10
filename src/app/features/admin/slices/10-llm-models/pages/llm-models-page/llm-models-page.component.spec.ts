@@ -1,11 +1,13 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { it, vi } from 'vitest';
 
 import {
   DEFAULT_MASKED_SECRET,
+  DiscoveredModel,
   ProviderCredentialSummary,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
@@ -119,10 +121,13 @@ describe('LlmModelsPageComponent', () => {
   let createMock: ReturnType<typeof vi.fn>;
   let activateMock: ReturnType<typeof vi.fn>;
   let retireMock: ReturnType<typeof vi.fn>;
+  let discoverMock: ReturnType<typeof vi.fn>;
 
   async function setup(
     state: { value?: LlmModel[]; isLoading?: boolean; error?: unknown } = { value: CATALOG },
     loadCredentials: () => Observable<ProviderCredentialSummary[]> = () => of(CREDENTIALS),
+    queryParams: Record<string, string> = {},
+    discovered: DiscoveredModel[] = [],
   ): Promise<void> {
     resource = stubResource<LlmModel[]>(state);
     credentials = signal(CREDENTIALS);
@@ -132,6 +137,7 @@ describe('LlmModelsPageComponent', () => {
     createMock = vi.fn(() => createSubject.asObservable());
     activateMock = vi.fn(() => activateSubject.asObservable());
     retireMock = vi.fn(() => retireSubject.asObservable());
+    discoverMock = vi.fn(() => of(discovered));
 
     await TestBed.configureTestingModule({
       imports: [LlmModelsPageComponent],
@@ -148,7 +154,15 @@ describe('LlmModelsPageComponent', () => {
         },
         {
           provide: LlmProvidersService,
-          useValue: { credentials, loadCredentials: vi.fn(loadCredentials) },
+          useValue: {
+            credentials,
+            loadCredentials: vi.fn(loadCredentials),
+            discoverModels: discoverMock,
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { queryParamMap: convertToParamMap(queryParams) } },
         },
       ],
     }).compileComponents();
@@ -690,9 +704,12 @@ describe('LlmModelsPageComponent', () => {
 
     it('registers through the real controls and the submit button, then shows the success banner', () => {
       fill('.create-form generic-select select', VALID_FORM.credentialId);
-      fill('.create-form generic-input input[placeholder="claude-sonnet"]', VALID_FORM.modelName);
+      fill(
+        '.create-form generic-input input[placeholder="Elegilo de la lista"]',
+        VALID_FORM.modelName,
+      );
       fill('.create-form generic-input input[placeholder="2026-06"]', VALID_FORM.modelVersion);
-      fill('.create-form generic-select:nth-of-type(2) select', VALID_FORM.function);
+      fill('.create-form generic-select:nth-of-type(3) select', VALID_FORM.function);
       fill('.create-form generic-input:nth-of-type(3) input', String(VALID_FORM.temperature));
       fill('.create-form generic-input:nth-of-type(4) input', String(VALID_FORM.maxTokens));
 
@@ -737,6 +754,72 @@ describe('LlmModelsPageComponent', () => {
       component.reloadModels();
 
       expect(resource.reloadCalls).toBe(1);
+    });
+  });
+
+  describe('model picker (FX-09)', () => {
+    const DISCOVERED: DiscoveredModel[] = [
+      {
+        modelId: 'gpt-4o',
+        displayName: 'GPT-4o',
+        name: 'GPT-4o',
+        description: 'Flagship',
+        contextWindow: 128000,
+        maxOutputTokens: 4096,
+      },
+    ];
+
+    it('discovers the models of the chosen credential', async () => {
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+
+      component.onCredentialChange(CREDENTIALS[0].id);
+
+      expect(discoverMock).toHaveBeenCalledWith(CREDENTIALS[0].id);
+      expect(component.discoveredModels().length).toBe(1);
+      expect(component.modelOptions()[0].value).toBe('gpt-4o');
+    });
+
+    it('fills the read-only name from the model id and caps the tokens when a model is picked', async () => {
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+
+      component.onModelChange('gpt-4o');
+
+      // T07 deploys by id: the name is the model id, not the visible label
+      expect(component.form.controls.modelName.value).toBe('gpt-4o');
+      // the discovery carries no version, so it stays empty for the admin to fill
+      expect(component.form.controls.modelVersion.value).toBe('');
+      expect(component.modelNameLocked()).toBe(true);
+      expect(component.maxTokensLimit()).toBe(4096);
+    });
+
+    it('resets the picker after a successful registration', async () => {
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.onModelChange('gpt-4o');
+      component.form.controls.modelVersion.setValue('2024-08');
+      component.form.controls.function.setValue('TUTOR');
+
+      component.submit();
+      createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'gpt-4o' });
+
+      expect(component.selectedModel()).toBeNull();
+      expect(component.discoveredModels().length).toBe(0);
+      expect(component.modelNameLocked()).toBe(false);
+      expect(component.maxTokensLimit()).toBe(MAX_TOKENS_PER_CALL);
+    });
+
+    it('preselects the credential and the model from the FX-08 query params', async () => {
+      await setup(
+        { value: CATALOG },
+        () => of(CREDENTIALS),
+        { credentialId: CREDENTIALS[0].id, modelId: 'gpt-4o' },
+        DISCOVERED,
+      );
+
+      expect(component.form.controls.credentialId.value).toBe(CREDENTIALS[0].id);
+      expect(component.form.controls.modelName.value).toBe('gpt-4o');
+      expect(component.selectedModel()?.modelId).toBe('gpt-4o');
     });
   });
 });

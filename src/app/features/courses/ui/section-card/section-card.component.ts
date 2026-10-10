@@ -46,7 +46,7 @@ interface VisibilityAction {
           [attr.aria-label]="visibility().ariaLabel"
         >
           <span class="badge-content">
-            <generic-icon [name]="visibility().icon" [size]="14" [label]="visibility().label" />
+            <generic-icon [name]="visibility().icon" [size]="14" />
             <span class="badge-text">{{ visibility().label }}</span>
           </span>
         </generic-badge>
@@ -61,11 +61,11 @@ interface VisibilityAction {
 
         <div class="section-meta">
           <span class="meta-chip" [attr.aria-label]="'Orden: ' + (section().orderIndex + 1)">
-            <generic-icon name="scroll" [size]="14" label="Orden" />
+            <generic-icon name="scroll" [size]="14" />
             Orden {{ section().orderIndex + 1 }}
           </span>
           <span class="meta-chip" [attr.aria-label]="activityCountLabel()">
-            <generic-icon name="quiz" [size]="14" label="Actividades activas" />
+            <generic-icon name="quiz" [size]="14" />
             {{ section().activeActivityCount }} actividad(es) activa(s)
           </span>
         </div>
