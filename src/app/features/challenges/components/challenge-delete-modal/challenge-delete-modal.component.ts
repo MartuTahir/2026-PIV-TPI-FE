@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +15,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Confirmation modal dialog for deleting a challenge.
@@ -25,7 +25,7 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
 @Component({
   selector: 'app-challenge-delete-modal',
   standalone: true,
-  imports: [A11yModule, GenericModal, GenericButton, GenericCallout, TPipe],
+  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout, TPipe],
   templateUrl: './challenge-delete-modal.component.html',
   styleUrl: './challenge-delete-modal.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

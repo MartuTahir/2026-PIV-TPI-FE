@@ -4,6 +4,7 @@ import {
   backendCourseMaterialsToCourseMaterials,
   backendIconKeyToFront,
   backendMaterialToUnitMaterial,
+  backendNodeDetailToNodeDetail,
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
@@ -340,6 +341,87 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason(null)).toBeUndefined();
       expect(toNodeBlockReason('no_lives')).toBe('no_lives');
       expect(toNodeBlockReason('')).toBe('unknown');
+    });
+  });
+
+  describe('material of the node detail (T-42.3)', () => {
+    const base = { id: 'n-1', status: 'UNLOCKED' as const, title: 'Intro', mandatory: true };
+
+    function materialOf(
+      material: Parameters<typeof backendNodeDetailToNodeDetail>[0]['material'],
+    ): unknown {
+      const detail = backendNodeDetailToNodeDetail({ ...base, material });
+      return detail.status === 'unlocked' ? detail.material : 'locked';
+    }
+
+    it('keeps title, type, access URL and expiry of a published material', () => {
+      expect(
+        materialOf({
+          contentId: 'c-1',
+          status: 'PUBLISHED',
+          title: 'Guide',
+          type: 'FILE',
+          accessUrl: 'https://files.example/guide',
+          accessUrlExpiresAt: '2026-12-31T23:59:59Z',
+        }),
+      ).toEqual({
+        contentId: 'c-1',
+        status: 'published',
+        title: 'Guide',
+        type: 'FILE',
+        accessUrl: 'https://files.example/guide',
+        accessUrlExpiresAt: '2026-12-31T23:59:59Z',
+      });
+    });
+
+    it('keeps title and type of a draft but never an access URL', () => {
+      expect(
+        materialOf({
+          contentId: 'c-1',
+          status: 'DRAFT',
+          title: 'Notes',
+          type: 'LINK',
+          accessUrl: 'https://files.example/leak',
+        }),
+      ).toEqual({ contentId: 'c-1', status: 'draft', title: 'Notes', type: 'LINK' });
+    });
+
+    it.each(['NOT_AVAILABLE', 'SOMETHING_NEW', ''])(
+      'reveals only the id and a not-available status for %j',
+      status => {
+        expect(
+          materialOf({
+            contentId: 'c-1',
+            status,
+            title: 'Secret',
+            accessUrl: 'https://files.example/secret',
+          }),
+        ).toEqual({ contentId: 'c-1', status: 'not-available' });
+      },
+    );
+
+    it.each([undefined, null])('has no material when the block is %s', block => {
+      const detail = backendNodeDetailToNodeDetail({ ...base, material: block });
+
+      expect(detail).toEqual({
+        id: 'n-1',
+        status: 'unlocked',
+        title: 'Intro',
+        type: 'theory',
+        isMandatory: true,
+        readByMe: false,
+      });
+      expect('material' in detail).toBe(false);
+    });
+
+    it('drops the material of a locked node', () => {
+      const detail = backendNodeDetailToNodeDetail({
+        id: 'n-1',
+        status: 'LOCKED',
+        material: { contentId: 'c-1', status: 'PUBLISHED', accessUrl: 'https://x.example/a' },
+      });
+
+      expect(detail).toEqual({ id: 'n-1', status: 'locked' });
     });
   });
 

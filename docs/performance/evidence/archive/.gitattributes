@@ -1,0 +1,2 @@
+# Keep the archive and its manifest byte-identical on every platform.
+* -text

@@ -11,6 +11,7 @@ import {
   IconKey,
   LivesPolicy,
   MaterialStatus,
+  NodeMaterial,
   NewActivity,
   NodeBlockReason,
   NodeDetail,
@@ -21,7 +22,9 @@ import {
   Progress,
   Roadmap,
   Section,
+  StudentLevel,
   UnitMaterial,
+  UnlockedNodeDetail,
   CourseMaterials,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -29,6 +32,7 @@ import type { Biome } from '../roadmap/biomes';
 import {
   BackendBiome,
   BackendCourseMaterials,
+  BackendNodeMaterial,
   BackendUnitMaterial,
   BackendIconKey,
   BackendNodeDetail,
@@ -41,6 +45,7 @@ import {
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 
@@ -294,6 +299,18 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
   };
 }
 
+/** Backend level -> front level; an omitted next-level field means "no next level" (`null`). */
+export function backendLevelToStudentLevel(dto: BackendStudentLevel): StudentLevel {
+  return {
+    level: dto.level,
+    totalXp: dto.totalXp,
+    currentLevelXp: dto.currentLevelXp,
+    nextLevelXp: dto.nextLevelXp ?? null,
+    xpToNextLevel: dto.xpToNextLevel ?? null,
+    maxLevel: dto.maxLevel,
+  };
+}
+
 const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'not_enrolled',
   'course_archived',
@@ -318,7 +335,7 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
   if (dto.status === 'LOCKED') {
     return { id: dto.id, status: 'locked' };
   }
-  return {
+  const detail: UnlockedNodeDetail = {
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
@@ -326,6 +343,8 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
   };
+  if (dto.material) detail.material = backendMaterialToNodeMaterial(dto.material);
+  return detail;
 }
 
 const BACKEND_TO_FRONT_MATERIAL_STATUS: Record<string, MaterialStatus> = {
@@ -346,8 +365,17 @@ export function toMaterialStatus(raw: string | null | undefined): MaterialStatus
  * `not-available` material never shows data even if the payload carried some.
  */
 export function backendMaterialToUnitMaterial(dto: BackendUnitMaterial): UnitMaterial {
+  return { nodeId: dto.nodeId, ...backendMaterialToNodeMaterial(dto) };
+}
+
+/**
+ * Backend `material` block of a node detail -> front material (T-42.3), with the same rule as
+ * {@link backendMaterialToUnitMaterial}: an unknown status reads as `not-available`, and only
+ * what the status allows is kept.
+ */
+export function backendMaterialToNodeMaterial(dto: BackendNodeMaterial): NodeMaterial {
   const status = toMaterialStatus(dto.status);
-  const material: UnitMaterial = { nodeId: dto.nodeId, contentId: dto.contentId, status };
+  const material: NodeMaterial = { contentId: dto.contentId, status };
   if (status === 'published' || status === 'draft') {
     if (dto.title) material.title = dto.title;
     if (dto.type) material.type = dto.type;

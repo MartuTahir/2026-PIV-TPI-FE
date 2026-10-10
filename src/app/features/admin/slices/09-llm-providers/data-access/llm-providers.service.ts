@@ -11,12 +11,12 @@ import {
   ProviderCredentialSummary,
   ProviderSummary,
   RawCredentialDto,
-  RawDiscoveredModelDto,
+  RawDiscoveredModelsResponse,
   RawProviderDto,
   RawTestModelResponseDto,
   TestModelRequest,
   TestModelResponse,
-  toDiscoveredModel,
+  toDiscoveredModels,
   toProviderCredentialSummary,
   toProviderSummary,
   toTestModelResponse,
@@ -215,12 +215,12 @@ export class LlmProvidersService {
     }
 
     return this.http
-      .post<RawDiscoveredModelDto[]>(
+      .post<RawDiscoveredModelsResponse>(
         `${LLM_CREDENTIALS_ENDPOINT}/${encodeURIComponent(credentialId)}/discover-models`,
         {},
       )
       .pipe(
-        map(items => (items ?? []).map(toDiscoveredModel)),
+        map(toDiscoveredModels),
         tap(models => {
           this.selectedCredentialId.set(credentialId);
           this.discoveredModels.set(models);

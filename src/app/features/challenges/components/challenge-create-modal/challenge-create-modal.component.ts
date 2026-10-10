@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,7 +17,7 @@ import {
   GenericTitle,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -32,6 +31,7 @@ import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/chal
 import { Challenge, ChallengeType, CreateChallengeRequest } from '../../types/challenge-response';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Modal form component for creating a new challenge.
@@ -41,9 +41,9 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
   selector: 'app-challenge-create-modal',
   standalone: true,
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     ChallengeSettingsFormComponent,
-    GenericModal,
+    GenericDrawer,
     GenericInput,
     GenericTextarea,
     GenericSelect,

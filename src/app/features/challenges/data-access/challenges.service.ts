@@ -2,7 +2,7 @@ import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, RequestOptions } from '../../../core/http';
 import {
   Challenge,
   ChallengeCatalog,
@@ -72,9 +72,11 @@ export class ChallengesService {
    * Retrieves the versions history of a challenge.
    *
    * @param id The challenge UUID.
+   * @param options Optional request options, e.g. silencing the global toast for a lookup
+   *   whose failure the caller already absorbs.
    */
-  getChallengeVersions(id: string): Observable<ChallengeVersion[]> {
-    return this.httpService.get<ChallengeVersion[]>(`${this.endpoint}/${id}/versiones`);
+  getChallengeVersions(id: string, options?: RequestOptions): Observable<ChallengeVersion[]> {
+    return this.httpService.get<ChallengeVersion[]>(`${this.endpoint}/${id}/versiones`, options);
   }
 
   /**

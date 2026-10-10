@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -30,6 +30,7 @@ import {
   nodesThatWouldCloseCycle,
   prerequisitesOf,
 } from '../../domain/unlock-rules';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export type RulesWizardStepId = 'node' | 'mode' | 'prerequisites' | 'review';
 
@@ -75,20 +76,20 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericCheckbox,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
-      tone="cyan"
       title="🔗 Asistente de reglas"
       subtitle="Modo y prerrequisitos del nodo antes de guardar"
       (closed)="cancelled.emit()"
@@ -228,7 +229,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

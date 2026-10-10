@@ -11,6 +11,11 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 const data: TrackingSnapshot = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
@@ -286,5 +291,51 @@ describe('SubmissionTrackingPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+
+  // Keyboard-only pass over the real annulment modal, per the accessibility
+  // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and
+  // returns focus to the trigger. This page swapped a hand-rolled
+  // `cdkTrapFocus` wrapper for `OverlayFocusDirective`; nothing here
+  // previously verified that the swap kept focus management working.
+  describe('keyboard navigation (real overlay)', () => {
+    let fixture: ComponentFixture<SubmissionTrackingPageComponent>;
+    let root: HTMLElement;
+
+    beforeEach(() => {
+      mockOverlayLayout();
+      fixture = render();
+      root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      root.remove();
+    });
+
+    it('opens the annulment modal with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'button[aria-label="Anular intento de Test Student"]',
+      )!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = root.querySelector('generic-modal [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

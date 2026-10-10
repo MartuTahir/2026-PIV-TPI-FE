@@ -127,35 +127,32 @@
   </div>
 </section>
 @if (selected(); as item) {
-  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <generic-modal
-      [open]="true"
-      size="lg"
-      [title]="'challengeLibrary.preview' | t"
-      [subtitle]="item.title"
-      [closeLabel]="'challengeLibrary.close' | t"
-      (closed)="closePreview()"
-    >
-      <div class="preview">
-        <dl>
-          <div>
-            <dt>{{ 'challengeLibrary.type' | t }}</dt>
-            <dd>{{ typeLabel(item) }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'challengeLibrary.difficulty' | t }}</dt>
-            <dd>{{ difficultyLabel(item) }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'challengeLibrary.version' | t }}</dt>
-            <dd>{{ item.currentVersion }}</dd>
-          </div>
-        </dl>
-        <generic-title [level]="3">{{ 'challengeLibrary.statement' | t }}</generic-title>
-        <p class="statement">{{ item.description || ('challengeLibrary.unavailable' | t) }}</p>
-        <p class="note">{{ 'challengeLibrary.previewScope' | t }}</p>
-        <p class="note">{{ 'challengeLibrary.cloneSoon' | t }}</p>
-      </div>
-    </generic-modal>
-  </div>
+  <generic-drawer
+    [open]="true"
+    [title]="'challengeLibrary.preview' | t"
+    [subtitle]="item.title"
+    [closeLabel]="'challengeLibrary.close' | t"
+    (closed)="closePreview()"
+  >
+    <div class="preview">
+      <dl>
+        <div>
+          <dt>{{ 'challengeLibrary.type' | t }}</dt>
+          <dd>{{ typeLabel(item) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'challengeLibrary.difficulty' | t }}</dt>
+          <dd>{{ difficultyLabel(item) }}</dd>
+        </div>
+        <div>
+          <dt>{{ 'challengeLibrary.version' | t }}</dt>
+          <dd>{{ item.currentVersion }}</dd>
+        </div>
+      </dl>
+      <generic-title [level]="3">{{ 'challengeLibrary.statement' | t }}</generic-title>
+      <p class="statement">{{ item.description || ('challengeLibrary.unavailable' | t) }}</p>
+      <p class="note">{{ 'challengeLibrary.previewScope' | t }}</p>
+      <p class="note">{{ 'challengeLibrary.cloneSoon' | t }}</p>
+    </div>
+  </generic-drawer>
 }

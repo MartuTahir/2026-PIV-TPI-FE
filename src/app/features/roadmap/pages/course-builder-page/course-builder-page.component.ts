@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -19,6 +20,7 @@ import type {
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   editedNodeFromEditor,
@@ -546,11 +548,16 @@ export class CourseBuilderPageComponent {
     this.retriesFromMotor.set(null);
     if (!challengeId) return;
     // Retries live in the academic version, and only its author (or an admin) can read
-    // the history. A professor editing someone else's node falls back to the catalogue.
-    this.challenges.getChallengeVersions(challengeId).subscribe({
-      next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
-      error: () => this.loadRetriesFromCatalog(challengeId),
-    });
+    // the history. A professor editing someone else's node falls back to the catalogue,
+    // so that refusal is not worth a toast.
+    this.challenges
+      .getChallengeVersions(challengeId, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .subscribe({
+        next: versions => this.retriesFromMotor.set(versions[0]?.retries ?? null),
+        error: () => this.loadRetriesFromCatalog(challengeId),
+      });
   }
 
   /** Retries of a foreign challenge, read from the published catalogue instead of its history. */

@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -17,6 +18,7 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
@@ -98,13 +100,16 @@ export class SubmissionTrackingService {
   /**
    * Header data of the tracked challenge. The identity lookup never carries the
    * title, so it is read from the owned version history; a professor who is not
-   * the author cannot read that history and the header degrades to no title.
+   * the author cannot read that history, the header degrades to no title and the
+   * refusal stays out of the global toast, since this screen already absorbs it.
    */
   private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
     return forkJoin({
       catalog: this.http.get<ChallengeCatalog>(challengePath),
       versions: this.http
-        .get<ChallengeVersion[]>(challengePath + '/versiones')
+        .get<ChallengeVersion[]>(challengePath + '/versiones', {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
         .pipe(catchError(() => of(null))),
     }).pipe(
       map(({ catalog, versions }) => ({

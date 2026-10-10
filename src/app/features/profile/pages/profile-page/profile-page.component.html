@@ -279,7 +279,7 @@
     </div>
   </generic-modal>
 
-  <generic-modal
+  <generic-drawer
     [open]="termsOpen()"
     [title]="'profile.terms.title' | t"
     [closeLabel]="'profile.terms.close' | t"
@@ -295,7 +295,7 @@
     } @else {
       <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
     }
-  </generic-modal>
+  </generic-drawer>
 } @else {
   <generic-empty-state
     [title]="'profile.error.title' | t"

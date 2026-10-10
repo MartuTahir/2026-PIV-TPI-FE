@@ -23,13 +23,13 @@ Any AI agent (Claude, Gemini, Cursor, Copilot, Antigravity) or human developer m
 
 ---
 
-## 🎨 Design & Accessibility Skill (`docs/design/`)
+## 🎨 Design & UI Skills (`docs/design/`, `docs/skills/`)
 
-The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **single source of truth for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. In short:
+The repository ships a local skill at [`docs/design/SKILL.md`](./docs/design/SKILL.md). It is the **entry point for how UI is designed and built** in this frontend, and every AI agent or developer must apply it to any visual change. It routes to companion skills under [`docs/skills/`](./docs/skills/) for the detailed rules. In short:
 
 1. **Impeccable** drives the design process (`/impeccable shape`, `audit`, `polish`, ...), using `PRODUCT.md` as product context.
 2. **Generic components come only from `@2026-p4-fe/ui`.** If the component (or a variant/input of it) does not exist, open an issue in [2026-P4-FE/2026-PIV-TPI-UI-KIT](https://github.com/2026-P4-FE/2026-PIV-TPI-UI-KIT/issues) using the template in the skill instead of building a local copy.
-3. **Accessibility is a release criterion**: every screen must be usable with only a keyboard, with a screen reader, without perceiving color, and at 200% zoom. The skill's Definition of Done checklist must be satisfied before a UI PR is marked ready for review.
+3. **Accessibility is a release criterion**: every screen must be usable with only a keyboard, with a screen reader, without perceiving color, and at 200% zoom. The detailed rules and Definition of Done live in [`docs/skills/accessibility/SKILL.md`](./docs/skills/accessibility/SKILL.md) and must be satisfied before a UI PR is marked ready for review.
 
 ---
 
@@ -104,7 +104,7 @@ Whenever an AI agent works on this project (scaffolding features, generating doc
     - Specs for components that use `I18nPort` or the `t` pipe provide `provideFakeI18n()` from `core/i18n/i18n-testing`.
 13. **FORBIDDEN: Shipping Inaccessible UI**:
     - Never use `<div (click)>` instead of `<button>`/`<a>`, icon-only controls without a translated `aria-label`, `tabindex` > 0, `outline: none` without a visible `:focus-visible` replacement, or color as the only way to convey information.
-    - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`docs/design/SKILL.md`](./docs/design/SKILL.md#3-accessibility-rules-wcag-22-aa).
+    - **Mandatory**: Follow the accessibility rules (WCAG 2.2 AA) in [`docs/skills/accessibility/SKILL.md`](./docs/skills/accessibility/SKILL.md#1-rules-wcag-22-aa).
 
 ---
 

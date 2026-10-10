@@ -1,4 +1,3 @@
-import { A11yModule } from '@angular/cdk/a11y';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -20,7 +19,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericModal,
+  GenericDrawer,
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
@@ -34,19 +33,20 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeResponse } from '../../types/challenge-response';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Read-only published library. Unsupported cloning deliberately has no handler. */
 @Component({
   selector: 'app-challenge-library-page',
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     TPipe,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericModal,
+    GenericDrawer,
     GenericPagination,
     GenericSearchField,
     GenericSpinner,

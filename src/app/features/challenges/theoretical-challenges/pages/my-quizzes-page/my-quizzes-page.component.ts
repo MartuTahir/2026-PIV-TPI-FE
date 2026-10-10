@@ -113,7 +113,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
       .dev-authoring-link,
       .dev-attempt-link {
         font-size: 0.875rem;
-        color: var(--tpi-cyan-400, #22d3ee);
+        color: var(--tpi-primary);
         text-decoration: underline;
         padding: 0.5rem 0.75rem;
         border: 1px dashed var(--tpi-border, #4b5563);
@@ -122,7 +122,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
 
       .dev-authoring-link:hover,
       .dev-attempt-link:hover {
-        border-color: var(--tpi-cyan-400, #22d3ee);
+        border-color: var(--tpi-primary);
       }
     `,
   ],

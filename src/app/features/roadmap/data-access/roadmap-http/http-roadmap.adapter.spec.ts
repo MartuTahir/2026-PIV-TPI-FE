@@ -12,11 +12,17 @@ import {
   BackendRoadmapResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
 import { CONTENT_LINK_FAILED } from '../roadmap/roadmap.models';
-import type { CourseMaterials, NodeDetail, Progress } from '../roadmap/roadmap.models';
+import type {
+  CourseMaterials,
+  NodeDetail,
+  Progress,
+  StudentLevel,
+} from '../roadmap/roadmap.models';
 
 const ROADMAP: BackendRoadmapResponse = {
   id: 'r-1',
@@ -74,6 +80,15 @@ const UNLOCKED_DETAIL: BackendNodeDetail = {
   readByMe: false,
 };
 
+const LEVEL: BackendStudentLevel = {
+  level: 1,
+  totalXp: 450,
+  currentLevelXp: 0,
+  nextLevelXp: 500,
+  xpToNextLevel: 50,
+  maxLevel: false,
+};
+
 const MATERIALS: BackendCourseMaterials = {
   courseId: 'c-1',
   units: [
@@ -97,6 +112,7 @@ const MATERIALS: BackendCourseMaterials = {
 };
 
 class HttpGenericServiceStub {
+  levelHandler: (() => Observable<unknown>) | undefined;
   lastEndpoint = '';
   lastBody: unknown;
   lastOptions: RequestOptions | undefined;
@@ -120,6 +136,9 @@ class HttpGenericServiceStub {
     }
     if (endpoint.endsWith('/progress')) {
       return of(wrap(PROGRESS) as T);
+    }
+    if (endpoint.endsWith('/students/me/level')) {
+      return (this.levelHandler?.() ?? of(wrap(LEVEL))) as Observable<T>;
     }
     if (endpoint.includes('/nodes/')) {
       return of(wrap(this.nodeDetail) as T);
@@ -526,6 +545,61 @@ describe('HttpRoadmapAdapter', () => {
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1');
   });
 
+  it('reads my level from the backend and maps it (HU-38)', () => {
+    let level: StudentLevel | undefined;
+    adapter.getMyLevel('c-1').subscribe(l => (level = l));
+
+    expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/students/me/level');
+    expect(level).toEqual({
+      level: 1,
+      totalXp: 450,
+      currentLevelXp: 0,
+      nextLevelXp: 500,
+      xpToNextLevel: 50,
+      maxLevel: false,
+    });
+  });
+
+  it('maps the omitted next-level fields of the max level to null (HU-38)', () => {
+    httpService.levelHandler = (): Observable<unknown> =>
+      of(wrap({ level: 10, totalXp: 12500, currentLevelXp: 12000, maxLevel: true }));
+
+    let level: StudentLevel | undefined;
+    adapter.getMyLevel('c-1').subscribe(l => (level = l));
+
+    expect(level).toEqual({
+      level: 10,
+      totalXp: 12500,
+      currentLevelXp: 12000,
+      nextLevelXp: null,
+      xpToNextLevel: null,
+      maxLevel: true,
+    });
+  });
+
+  it('maps the 403 of a not enrolled student to RoadmapApiError (HU-38)', () => {
+    httpService.levelHandler = (): Observable<never> =>
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: {
+              type: 'https://tpi.utn.frc/errors/student.not-enrolled',
+              title: 'Forbidden',
+              detail: 'Not enrolled',
+              status: 403,
+            },
+          }),
+      );
+
+    let failure: RoadmapApiError | undefined;
+    adapter.getMyLevel('c-1').subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    expect(failure).toBeInstanceOf(RoadmapApiError);
+    expect(failure?.status).toBe(403);
+    expect(failure?.code).toBe('student.not-enrolled');
+  });
+
   it('maps a 409 cycle rejection to RoadmapApiError reading the problem type', () => {
     httpService.patchHandler = (): Observable<never> =>
       throwError(
@@ -694,6 +768,31 @@ describe('HttpRoadmapAdapter', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.status).toBe(403);
     expect(failure?.code).toBe('student.not-enrolled');
+  });
+
+  it('maps the material block of an unlocked node detail (T-42.3)', () => {
+    httpService.nodeDetail = {
+      ...UNLOCKED_DETAIL,
+      material: {
+        contentId: 'c-1',
+        status: 'PUBLISHED',
+        title: 'Guía',
+        type: 'FILE',
+        accessUrl: 'https://files.example/guide',
+        accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+      },
+    };
+    let detail: NodeDetail | undefined;
+    adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
+
+    expect(detail?.status === 'unlocked' && detail.material).toEqual({
+      contentId: 'c-1',
+      status: 'published',
+      title: 'Guía',
+      type: 'FILE',
+      accessUrl: 'https://files.example/guide',
+      accessUrlExpiresAt: '2099-01-01T00:00:00Z',
+    });
   });
 
   it('keeps only id and status for a locked node detail', () => {

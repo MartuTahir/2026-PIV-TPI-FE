@@ -15,7 +15,7 @@
     "mock:auth": "node mock-server/server.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check .",
+    "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check . && node scripts/check-overlay-focus-coverage.mjs",
     "verify": "npm run lint:all && npm run test",
     "pre-push": "npm run verify",
     "prepare": "husky"

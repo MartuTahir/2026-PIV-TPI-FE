@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericAvatar, GenericBadge, GenericModal, GenericProgress } from '@2026-p4-fe/ui';
+import { GenericAvatar, GenericBadge, GenericDrawer, GenericProgress } from '@2026-p4-fe/ui';
 
 import { StudentRowView } from '../../data-access/teacher-panel.view';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Everything the panel knows about one student (HU12), in a dialog: who they are, their challenges
@@ -12,7 +13,7 @@ import { StudentRowView } from '../../data-access/teacher-panel.view';
  */
 @Component({
   selector: 'app-teacher-panel-student-detail',
-  imports: [GenericAvatar, GenericBadge, GenericModal, GenericProgress],
+  imports: [OverlayFocusDirective, GenericAvatar, GenericBadge, GenericDrawer, GenericProgress],
   templateUrl: './student-detail.component.html',
   styleUrl: './student-detail.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

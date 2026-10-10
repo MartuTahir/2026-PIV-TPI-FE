@@ -175,41 +175,37 @@
   }
 </section>
 @if (selected(); as row) {
-  <div cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <generic-modal
-      [open]="true"
-      [title]="'submissionTracking.annul' | t"
-      [subtitle]="studentLabel(row)"
-      [dismissable]="!submitting()"
-      [closeLabel]="'submissionTracking.close' | t"
-      (closed)="closeAnnulment()"
-    >
-      <form class="annul-form" (submit)="submitAnnulment($event)">
-        <p>{{ 'submissionTracking.annulExplanation' | t }}</p>
-        @if (mutationError()) {
-          <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
-            {{ mutationError() }}
-          </generic-callout>
-        }
-        <generic-textarea
-          [label]="'submissionTracking.reason' | t"
-          [required]="true"
-          [rows]="4"
-          [(value)]="reason"
-          [error]="reasonError()"
-          [disabled]="submitting()"
-        />
-        <div class="actions">
-          <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
-            {{ 'submissionTracking.cancel' | t }}
-          </generic-button>
-          <generic-button type="submit" variant="danger" [disabled]="submitting()">
-            {{
-              (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t
-            }}
-          </generic-button>
-        </div>
-      </form>
-    </generic-modal>
-  </div>
+  <generic-modal
+    [open]="true"
+    [title]="'submissionTracking.annul' | t"
+    [subtitle]="studentLabel(row)"
+    [dismissable]="!submitting()"
+    [closeLabel]="'submissionTracking.close' | t"
+    (closed)="closeAnnulment()"
+  >
+    <form class="annul-form" (submit)="submitAnnulment($event)">
+      <p>{{ 'submissionTracking.annulExplanation' | t }}</p>
+      @if (mutationError()) {
+        <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
+          {{ mutationError() }}
+        </generic-callout>
+      }
+      <generic-textarea
+        [label]="'submissionTracking.reason' | t"
+        [required]="true"
+        [rows]="4"
+        [(value)]="reason"
+        [error]="reasonError()"
+        [disabled]="submitting()"
+      />
+      <div class="actions">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
+          {{ 'submissionTracking.cancel' | t }}
+        </generic-button>
+        <generic-button type="submit" variant="danger" [disabled]="submitting()">
+          {{ (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t }}
+        </generic-button>
+      </div>
+    </form>
+  </generic-modal>
 }
