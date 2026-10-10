@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Challenge } from '../../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { TeacherCatalogTableComponent } from './teacher-catalog-table.component';
 
 const draft: Challenge = {
@@ -33,6 +34,7 @@ describe('TeacherCatalogTableComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(TeacherCatalogTableComponent);
     fixture.componentRef.setInput('challenges', [draft]);
+    fixture.componentRef.setInput('currentUserId', 'teacher-1');
     fixture.detectChanges();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -104,6 +106,52 @@ describe('TeacherCatalogTableComponent', () => {
     expect(element.textContent).not.toContain('Publicar');
     expect(element.textContent).not.toContain('Seguimiento');
     expect(element.textContent).not.toContain('Despublicar');
+  });
+
+  it('reads the approval threshold against the version score scale', () => {
+    fixture.componentRef.setInput('challenges', [
+      {
+        ...draft,
+        approvalThreshold: 7,
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 10 },
+      },
+    ]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.expand-trigger')!.click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('7 / 10');
+  });
+
+  it('hides authoring actions on challenges owned by another author', () => {
+    fixture.componentRef.setInput('challenges', [
+      { ...draft, authorId: 'teacher-2', status: 'PUBLISHED', incomplete: false },
+    ]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.expand-trigger')!.click();
+    fixture.detectChanges();
+
+    const labels = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).map(button =>
+      button.textContent?.trim(),
+    );
+    for (const action of ['Historial', 'Editar', 'Eliminar', 'Publicar']) {
+      expect(labels).not.toContain(action);
+    }
+  });
+
+  it('keeps archived rows read-only with their history available', () => {
+    fixture.componentRef.setInput('challenges', [{ ...draft, status: 'ARCHIVED' }]);
+    fixture.detectChanges();
+    element.querySelector<HTMLButtonElement>('.expand-trigger')!.click();
+    fixture.detectChanges();
+
+    const labels = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).map(button =>
+      button.textContent?.trim(),
+    );
+    expect(labels).toContain('Historial');
+    expect(labels).not.toContain('Editar');
+    expect(labels).not.toContain('Eliminar');
+    expect(labels).not.toContain('Cargar contenido');
   });
 
   it('keeps archived history available and escapes server-provided text', () => {

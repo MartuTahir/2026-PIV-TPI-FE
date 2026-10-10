@@ -15,6 +15,11 @@
 }
 
 .page-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
   margin-bottom: 0.5rem;
 }
 
@@ -54,9 +59,13 @@
   align-items: center;
 }
 
-.advanced a {
-  color: var(--tpi-primary);
-  text-underline-offset: 0.2em;
+.advanced generic-select {
+  flex: 1;
+  min-width: min(100%, 14rem);
+}
+
+.page-hint {
+  flex-basis: 100%;
 }
 
 .page-hint,

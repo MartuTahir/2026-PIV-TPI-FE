@@ -1,5 +1,10 @@
-<div class="table-scroll" role="region" [attr.aria-label]="'teacherCatalog.title' | t" tabindex="0">
-  <table>
+<div
+  class="table-scroll tpi-table-wrap"
+  role="region"
+  [attr.aria-label]="'teacherCatalog.title' | t"
+  tabindex="0"
+>
+  <table class="tpi-data">
     <caption class="visually-hidden">{{ 'teacherCatalog.title' | t }}</caption>
     <thead>
       <tr>
@@ -15,20 +20,20 @@
         <tr [class.expanded]="expandedIds().has(item.id)">
           <th scope="row" class="title-cell">
             <button
+              genericButton
+              variant="quiet"
               type="button"
               class="expand-trigger"
               [attr.aria-expanded]="expandedIds().has(item.id)"
               [attr.aria-controls]="'catalog-detail-' + item.id"
               (click)="toggle(item.id)"
             >
-              <svg
+              <generic-icon
                 class="chevron"
+                name="chevron"
                 [class.open]="expandedIds().has(item.id)"
-                viewBox="0 0 16 16"
                 aria-hidden="true"
-              >
-                <path d="m6 3 5 5-5 5" />
-              </svg>
+              />
               <span>
                 <span class="challenge-title">{{ item.title }}</span>
                 <span class="version">
@@ -38,7 +43,7 @@
             </button>
           </th>
           <td>
-            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'primary' : 'secondary'">
+            <generic-badge [tone]="item.type === 'THEORETICAL' ? 'secondary' : 'primary'">
               {{ 'teacherCatalog.types.' + item.type | t }}
             </generic-badge>
           </td>
@@ -58,14 +63,14 @@
           <td>
             <generic-badge
               [tone]="item.status === 'PUBLISHED' ? 'success' : 'neutral'"
-              appearance="outline"
+              [appearance]="item.status === 'PUBLISHED' ? 'soft' : 'outline'"
             >
               {{ 'teacherCatalog.statuses.' + item.status | t }}
             </generic-badge>
           </td>
           <td>
             <div class="actions">
-              @if (item.status === 'DRAFT') {
+              @if (item.status === 'DRAFT' && canManage(item)) {
                 <generic-button
                   variant="ghost"
                   size="sm"
@@ -75,15 +80,17 @@
                   {{ 'teacherCatalog.publish' | t }}
                 </generic-button>
               }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
-                (click)="edit.emit(item)"
-              >
-                {{ 'teacherCatalog.edit' | t }}
-              </generic-button>
-              @if (item.status === 'ARCHIVED') {
+              @if (canManage(item) && item.status !== 'ARCHIVED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
+                  (click)="edit.emit(item)"
+                >
+                  {{ 'teacherCatalog.edit' | t }}
+                </generic-button>
+              }
+              @if (canManage(item) && item.status === 'ARCHIVED') {
                 <generic-button
                   variant="ghost"
                   size="sm"
@@ -140,7 +147,7 @@
                 <dl class="detail-grid">
                   <div>
                     <dt>{{ 'teacherCatalog.approval' | t }}</dt>
-                    <dd>{{ item.approvalThreshold }} / 100</dd>
+                    <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
                   </div>
                   <div>
                     <dt>{{ 'teacherCatalog.retries' | t }}</dt>
@@ -153,19 +160,28 @@
                 </dl>
                 <div class="detail-actions">
                   <div class="actions">
-                    <generic-button variant="ghost" size="sm" (click)="history.emit(item)">
-                      <generic-icon name="clock" aria-hidden="true" />
-                      {{ 'teacherCatalog.history' | t }}
-                    </generic-button>
-                    <generic-button variant="ghost" size="sm" (click)="edit.emit(item)">
-                      {{ 'teacherCatalog.edit' | t }}
-                    </generic-button>
-                    @if (item.type === 'PRACTICAL' && item.incomplete) {
+                    @if (canManage(item)) {
+                      <generic-button variant="ghost" size="sm" (click)="history.emit(item)">
+                        <generic-icon name="clock" aria-hidden="true" />
+                        {{ 'teacherCatalog.history' | t }}
+                      </generic-button>
+                    }
+                    @if (canManage(item) && item.status !== 'ARCHIVED') {
+                      <generic-button variant="ghost" size="sm" (click)="edit.emit(item)">
+                        {{ 'teacherCatalog.edit' | t }}
+                      </generic-button>
+                    }
+                    @if (
+                      canManage(item) &&
+                      item.status !== 'ARCHIVED' &&
+                      item.type === 'PRACTICAL' &&
+                      item.incomplete
+                    ) {
                       <generic-button variant="secondary" size="sm" (click)="content.emit(item)">
                         {{ 'teacherCatalog.loadContent' | t }}
                       </generic-button>
                     }
-                    @if (item.status !== 'ARCHIVED') {
+                    @if (canManage(item) && item.status !== 'ARCHIVED') {
                       <generic-button
                         variant="ghost"
                         size="sm"
@@ -176,7 +192,7 @@
                       </generic-button>
                     }
                   </div>
-                  @if (item.status === 'DRAFT') {
+                  @if (item.status === 'DRAFT' && canManage(item)) {
                     <generic-button variant="primary" size="sm" (click)="publish.emit(item)">
                       {{ 'teacherCatalog.publish' | t }}
                     </generic-button>

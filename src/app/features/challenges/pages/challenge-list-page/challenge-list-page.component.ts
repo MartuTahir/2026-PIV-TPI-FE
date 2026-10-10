@@ -10,6 +10,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericSpinner,
@@ -25,6 +26,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
@@ -41,6 +44,7 @@ import { ChallengeCreateModalComponent } from '../../components/challenge-create
     GenericEmptyState,
     GenericCallout,
     GenericButton,
+    GenericButtonStyle,
     GenericSpinner,
     TeacherCatalogTableComponent,
     ChallengeDeleteModalComponent,
@@ -62,6 +66,12 @@ export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /** Authoring actions need the challenge author: the engine rejects anyone else. */
+  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
+  readonly isAdmin = this.tokenStore.isAdmin;
 
   readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
   readonly material = signal('ALL');
@@ -222,7 +232,7 @@ export class ChallengeListPageComponent {
       if (
         query &&
         !challenge.title.toLowerCase().includes(query) &&
-        !challenge.description.toLowerCase().includes(query)
+        !challenge.description?.toLowerCase().includes(query)
       ) {
         return false;
       }

@@ -1,73 +1,32 @@
 :host {
+  --text-muted: var(--text-secondary);
+
   display: block;
   min-width: 0;
 }
 
-.table-scroll {
-  overflow-x: auto;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: var(--fs-body);
-}
-
-th,
-td {
-  padding: 1rem;
-  border-bottom: 1px solid var(--tpi-border);
-  vertical-align: middle;
-}
-
-thead th {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  background: var(--tpi-surface);
-}
-
-.title-cell {
-  min-width: 15rem;
-  width: 42%;
-}
-
-.expand-trigger {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.25rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--tpi-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  min-height: 2.75rem;
-}
-
-.expand-trigger:hover {
-  color: var(--tpi-primary);
-}
-
-.expand-trigger:focus-visible,
 .table-scroll:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: -2px;
 }
 
+.title-cell {
+  min-width: 17rem;
+  width: 42%;
+}
+
+.expand-trigger {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
 .chevron {
-  width: 1rem;
-  height: 1rem;
   flex: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  transition: transform 150ms ease;
+  transform: none;
 }
 
 .chevron.open {
@@ -88,10 +47,6 @@ thead th {
   color: var(--tpi-text-secondary);
 }
 
-.expanded {
-  background: var(--tpi-surface);
-}
-
 .actions {
   display: flex;
   align-items: center;
@@ -99,15 +54,32 @@ thead th {
   gap: 0.5rem;
 }
 
-.detail-row > td {
+.detail-row[hidden] {
+  display: none;
+}
+
+table.tpi-data .detail-row > td {
   padding: 0;
+}
+
+/* The challenge title is the row header, so screen readers announce the row with it,
+   but it reads as a normal cell: the kit styles every `th` as a column header. */
+table.tpi-data tbody th.title-cell {
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  color: inherit;
+  background: transparent;
 }
 
 .detail {
   display: grid;
   gap: 1rem;
-  padding: 1.5rem;
-  background: var(--tpi-surface);
+  padding: 1.25rem;
+  background: var(--bg-surface-alt);
 }
 
 .description h2 {
@@ -143,8 +115,6 @@ dd {
   display: flex;
   flex-wrap: wrap;
   gap: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--tpi-border);
 }
 
 .detail-grid {
@@ -172,23 +142,8 @@ dd {
   white-space: nowrap;
 }
 
-@media (width <= 640px) {
-  th,
-  td {
-    padding: 0.75rem;
-  }
-
-  .detail {
-    padding: 1rem;
-  }
-
+@media (width <= 40rem) {
   .detail-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chevron {
-    transition: none;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

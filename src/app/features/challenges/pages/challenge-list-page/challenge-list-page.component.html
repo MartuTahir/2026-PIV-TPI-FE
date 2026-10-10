@@ -1,7 +1,12 @@
 <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
   <header class="page-head">
-    <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
-    <p>{{ 'teacherCatalog.subtitle' | t }}</p>
+    <div>
+      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
+      <p>{{ 'teacherCatalog.subtitle' | t }}</p>
+    </div>
+    <generic-button variant="primary" (click)="openCreateModal()">
+      {{ 'teacherCatalog.create' | t }}
+    </generic-button>
   </header>
   <div class="catalog-topbar">
     <generic-tabs
@@ -9,9 +14,6 @@
       [activeId]="activeFilters().status"
       (activeIdChange)="setStatus($event)"
     />
-    <generic-button variant="primary" (click)="openCreateModal()">
-      {{ 'teacherCatalog.create' | t }}
-    </generic-button>
   </div>
   <div class="toolbar">
     <generic-search-field
@@ -49,10 +51,13 @@
       <generic-button variant="ghost" size="sm" (click)="resetFilters()">
         {{ 'teacherCatalog.reset' | t }}
       </generic-button>
-      <a routerLink="/challenges/theoretical">{{ 'teacherCatalog.theoreticalBank' | t }}</a>
+      <a genericButton variant="link" size="sm" routerLink="/challenges/theoretical">
+        {{ 'teacherCatalog.theoreticalBank' | t }}
+      </a>
+      <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
     </div>
   </generic-disclosure>
-  <p class="page-hint">{{ 'teacherCatalog.pageHint' | t }}</p>
+
   <div [attr.aria-busy]="itemsResource.isLoading()">
     @if (itemsResource.isLoading()) {
       <generic-spinner [label]="'teacherCatalog.loading' | t" />
@@ -82,6 +87,8 @@
       } @else {
         <app-teacher-catalog-table
           [challenges]="filteredChallenges()"
+          [currentUserId]="currentUserId()"
+          [isAdmin]="isAdmin()"
           (edit)="openDetail($event)"
           (publish)="openDetail($event)"
           (history)="onHistoryRequested($event)"
