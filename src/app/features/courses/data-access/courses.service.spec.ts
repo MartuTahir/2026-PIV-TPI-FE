@@ -148,6 +148,24 @@ describe('CoursesService', () => {
     expect(httpService.postOptions).toBeUndefined();
   });
 
+  it('sends the AI choice when creating a Course Cohort', () => {
+    service
+      .createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2026-04-01',
+        endDate: '2026-07-31',
+        aiEnabled: false,
+      })
+      .subscribe();
+
+    expect(httpService.postBody).toEqual({
+      courseBaseId: 'course-1',
+      startDate: '2026-04-01',
+      endDate: '2026-07-31',
+      aiEnabled: false,
+    });
+  });
+
   it('posts to regenerate invitation code endpoint', () => {
     service.regenerateInvitationCode('cohort-uuid-123').subscribe();
 

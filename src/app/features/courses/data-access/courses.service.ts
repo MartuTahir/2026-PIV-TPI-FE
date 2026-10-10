@@ -74,6 +74,7 @@ export class CoursesService {
         ? { professorIds: payload.professorIds }
         : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
+      ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),
     };
     return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
