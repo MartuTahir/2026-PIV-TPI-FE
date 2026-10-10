@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { ChannelListPageComponent } from './pages/channel-list-page/channel-list-page.component';
 import { ChannelPageComponent } from './pages/channel-page/channel-page.component';
+import { CourseChannelPageComponent } from './pages/course-channel-page/course-channel-page.component';
 import { ProfessorAppealsInboxComponent } from './pages/professor-appeals-inbox/professor-appeals-inbox.component';
 import { professorAppealGuard } from './data-access/professor-appeal.guard';
 
@@ -22,5 +23,6 @@ export const CHAT_ROUTES: Routes = [
     component: ProfessorAppealsInboxComponent,
     canActivate: [professorAppealGuard],
   },
+  { path: 'courses/:courseId', component: CourseChannelPageComponent },
   { path: ':channelId', component: ChannelPageComponent },
 ];
