@@ -13,10 +13,16 @@
 html,
 body {
   max-width: 100vw;
+}
+
+html {
   overflow-x: hidden;
 }
 
 body {
+  /* `clip`, not `hidden`: with both on html and body, body becomes its own scroll container
+     and the sticky sidebar sticks to it instead of to the viewport. */
+  overflow-x: clip;
   font-family: var(--tpi-font-family, 'Inter', system-ui, sans-serif);
   background-color: var(--tpi-bg, #fafafa);
   color: var(--tpi-text, #1a1a2e);
