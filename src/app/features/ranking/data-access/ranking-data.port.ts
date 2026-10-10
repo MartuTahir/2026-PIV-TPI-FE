@@ -6,8 +6,8 @@ import { RankingView } from './ranking.models';
  * (01-arquitectura-y-stack.md §4). No component builds the per-role view: it asks for it here
  * and the adapter (Phases 0-2) or the BFF (Phase 3) returns it already filtered by the token.
  *
- * Switching implementation is one line in `app.config.ts`:
- *   { provide: RankingDataPort, useClass: InMemoryRankingAdapter }  // → HttpRankingAdapter
+ * Switching implementation is one line in `ranking.providers.ts`:
+ *   { provide: RankingDataPort, useClass: HttpRankingAdapter }  // or InMemoryRankingAdapter
  */
 export abstract class RankingDataPort {
   /**
