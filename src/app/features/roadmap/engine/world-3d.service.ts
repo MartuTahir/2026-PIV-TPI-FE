@@ -189,6 +189,20 @@ const CEMETERY_FLAME_HEIGHT: Record<string, number> = {
   [`${CEMETERY}/lightpost_single.glb`]: 1.05,
   [`${CEMETERY}/lantern_candle.glb`]: 0.22,
 };
+// Pirate kit (Quaternius) runs bigger than the hexagon pack, like the space kit:
+// palms come out ~2.6-3.6u tall, the chest ~1.4u wide. A model without an entry
+// keeps its raw size (PIRATE_DEFAULT_SCALE).
+const PIRATE = `${G}/decoration/pirate`;
+const PIRATE_DEFAULT_SCALE = 1.0;
+const PIRATE_SCALE: Record<string, number> = {
+  [`${PIRATE}/palm_tree.glb`]: 0.6,
+  [`${PIRATE}/palm_tree_a6ckjyfsib.glb`]: 0.6,
+  [`${PIRATE}/palm_tree_p0tgwyxbgr.glb`]: 0.6,
+  [`${PIRATE}/rock.glb`]: 0.75,
+  [`${PIRATE}/chest_closed.glb`]: 0.7,
+  [`${PIRATE}/cannon.glb`]: 0.8,
+};
+const isPirateProp = (m: string): boolean => m.startsWith(`${PIRATE}/`);
 /** Flickering lights at most (each one is a real point light: kept low for performance). */
 const CEMETERY_LIGHTS_MAX = 3;
 const CEMETERY_LIGHT_INTENSITY = 2.2;
@@ -317,6 +331,8 @@ const BIOME_STYLE: Record<
     road: 0x2e2a26,
     water: 0x1f3a3d,
   },
+  // Pirate island: bright sky, palm green light, beach sand, wooden path, turquoise water
+  pirate: { sky: 0x7fd4f2, hemiGround: 0x6fae7f, sand: 0xe8d8a0, road: 0x8a5a2b, water: 0x1fb6c9 },
 };
 
 const SNOW_COUNT = 500;
@@ -1069,7 +1085,8 @@ export class World3dService {
     const lava = this.biome === 'lava';
     const space = this.biome === 'space';
     const cemetery = this.biome === 'cemetery';
-    const tinted = this.biome === 'desert' || snow || lava || space || cemetery;
+    const pirate = this.biome === 'pirate';
+    const tinted = this.biome === 'desert' || snow || lava || space || cemetery || pirate;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -1301,6 +1318,8 @@ export class World3dService {
         g.position.y += (CEMETERY_LIFT[d.model] ?? 0) * g.scale.x;
         const flame = CEMETERY_FLAME_HEIGHT[d.model];
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
+      } else if (isPirateProp(d.model)) {
+        g.scale.multiplyScalar(PIRATE_SCALE[d.model] ?? PIRATE_DEFAULT_SCALE);
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {

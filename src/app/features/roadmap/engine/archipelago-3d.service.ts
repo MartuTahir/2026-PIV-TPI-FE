@@ -1134,7 +1134,9 @@ export class Archipelago3dService {
             ? 0xcfe6f6
             : biome === 'desert'
               ? 0xfde68a
-              : 0xfae8b0;
+              : biome === 'pirate'
+                ? 0xe8d8a0
+                : 0xfae8b0;
 
     const cliffColor =
       biome === 'meadow'
@@ -1145,7 +1147,9 @@ export class Archipelago3dService {
             ? 0x64748b // Frosted slate
             : biome === 'space'
               ? 0x374151 // Lunar bedrock
-              : 0x1c1917; // Volcanic basalt
+              : biome === 'pirate'
+                ? 0xb98a5a // Sandy rock
+                : 0x1c1917; // Volcanic basalt
 
     const plateColor =
       biome === 'meadow'
@@ -1156,7 +1160,9 @@ export class Archipelago3dService {
             ? 0xf8fafc // White snow
             : biome === 'space'
               ? 0xc7c9d1 // Lunar regolith
-              : 0x18181b; // Dark volcanic soil
+              : biome === 'pirate'
+                ? 0x43a06b // Palm green
+                : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1458,6 +1464,16 @@ export class Archipelago3dService {
         dome.position.set(x, y + 0.3, z);
         dome.castShadow = true;
         group.add(dome);
+      } else if (biome === 'pirate') {
+        // Sandy mound with a palm instead of a volcano
+        const mound = new THREE.Mesh(
+          new THREE.ConeGeometry(1.1, 1.6, 7),
+          new THREE.MeshStandardMaterial({ color: 0xe8d8a0, flatShading: true, roughness: 0.9 }),
+        );
+        mound.position.set(x, y + 0.8, z);
+        mound.castShadow = true;
+        group.add(mound);
+        this.addKenneyPalm(group, x, y + 1.6, z, 1.0);
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1513,6 +1529,8 @@ export class Archipelago3dService {
         this.addKenneyRoundTree(group, x + 0.4, y, z + 0.2, 1.0);
       } else if (biome === 'desert') {
         this.addKenneyPalm(group, x, y, z, 1.15);
+      } else if (biome === 'pirate') {
+        this.addKenneyPalm(group, x, y, z, 1.15);
       } else if (biome === 'snow') {
         this.addKenneyPine(group, x - 0.3, y, z - 0.2, 1.2, true);
         this.addKenneyPine(group, x + 0.4, y, z + 0.3, 0.9, true);
@@ -1543,7 +1561,14 @@ export class Archipelago3dService {
     } else if (tile.role === 'road') {
       // Dirt path / cobblestones connecting the hexagon
       const pathMat = new THREE.MeshStandardMaterial({
-        color: biome === 'snow' ? 0x94a3b8 : biome === 'space' ? 0x6b7280 : 0x78350f,
+        color:
+          biome === 'snow'
+            ? 0x94a3b8
+            : biome === 'space'
+              ? 0x6b7280
+              : biome === 'pirate'
+                ? 0x8a5a2b
+                : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });

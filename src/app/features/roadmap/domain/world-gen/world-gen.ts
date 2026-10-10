@@ -10,6 +10,7 @@ export const WORLD_BIOMES: readonly Biome[] = [
   'lava',
   'space',
   'cemetery',
+  'pirate',
 ];
 
 /** Narrows free text (e.g. a query param) to a world biome. */
@@ -93,6 +94,26 @@ export const CEMETERY_LANDMARKS = cemeteryModels('crypt', 'cross_column', 'pilla
 /** Lit props: the engine hangs a flickering light on a few of them (at least one always exists). */
 export const CEMETERY_LIGHTS = cemeteryModels('lightpost_single', 'lantern_candle');
 const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin_carved');
+
+// Pirate biome: Quaternius' Pirate Kit (CC0), lowercased into gltf/decoration/pirate/.
+// Measured with @gltf-transform/cli: palms ~2.6-3.6u raw, props near waist size;
+// world-3d.service.ts normalizes them (PIRATE_SCALE).
+const PIRATE_DIR = `${G}/decoration/pirate`;
+const pirateModels = (...names: string[]): string[] => names.map(n => `${PIRATE_DIR}/${n}.glb`);
+const PIRATE_TREES = pirateModels('palm_tree', 'palm_tree_a6ckjyfsib', 'palm_tree_p0tgwyxbgr');
+const PIRATE_ROCKS = pirateModels('rock', 'rocks');
+const PIRATE_PROPS = pirateModels(
+  'chest_closed',
+  'barrel',
+  'cannon',
+  'skull',
+  'red_x',
+  'gold_bag',
+  'coins',
+  'bird',
+  'wood',
+  'gem_blue',
+);
 
 /**
  * Buildings of the nodes per biome: the tower of each challenge and the building at each annex
@@ -224,6 +245,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const lava = biome === 'lava';
   const space = biome === 'space';
   const cemetery = biome === 'cemetery';
+  const pirate = biome === 'pirate';
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -550,20 +572,22 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const isletDecor: Placed[] = [];
   const mounts = space
     ? SPACE_MOUNTS
-    : (desert || snow || lava || cemetery
-        ? ['mountain_A', 'mountain_B', 'mountain_C']
-        : [
-            'mountain_A',
-            'mountain_B',
-            'mountain_C',
-            'mountain_A_grass',
-            'mountain_B_grass',
-            'mountain_C_grass',
-            'mountain_A_grass_trees',
-            'mountain_B_grass_trees',
-            'mountain_C_grass_trees',
-          ]
-      ).map(m => `${G}/decoration/nature/${m}.gltf`);
+    : pirate
+      ? [...PIRATE_TREES, ...PIRATE_ROCKS]
+      : (desert || snow || lava || cemetery
+          ? ['mountain_A', 'mountain_B', 'mountain_C']
+          : [
+              'mountain_A',
+              'mountain_B',
+              'mountain_C',
+              'mountain_A_grass',
+              'mountain_B_grass',
+              'mountain_C_grass',
+              'mountain_A_grass_trees',
+              'mountain_B_grass_trees',
+              'mountain_C_grass_trees',
+            ]
+        ).map(m => `${G}/decoration/nature/${m}.gltf`);
   const centers: TileRef[] = [];
   const nR = 6 + Math.floor(rand() * 3);
   const SZ = [3, 5, 7];
@@ -573,13 +597,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...SPACE_ROCKS, ...SPACE_PLANTS]
     : cemetery
       ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
-      : desert || snow || lava
-        ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-        : [
-            `${G}/decoration/nature/tree_single_A.gltf`,
-            `${G}/decoration/nature/tree_single_B.gltf`,
-            `${G}/decoration/nature/trees_A_medium.gltf`,
-          ];
+      : pirate
+        ? [...PIRATE_TREES, ...PIRATE_ROCKS]
+        : desert || snow || lava
+          ? [
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ]
+          : [
+              `${G}/decoration/nature/tree_single_A.gltf`,
+              `${G}/decoration/nature/tree_single_B.gltf`,
+              `${G}/decoration/nature/trees_A_medium.gltf`,
+            ];
 
   for (let i = 0; i < nR; i++) {
     let center: TileRef | null = null;
@@ -706,30 +735,32 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
     : cemetery
       ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
-      : desert
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-          ]
-        : snow
+      : pirate
+        ? [...PIRATE_TREES, ...PIRATE_ROCKS, ...PIRATE_PROPS]
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
+              ...CACTUS,
             ]
-          : lava
+          : snow
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
               ]
-            : [
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-              ];
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -757,35 +788,37 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
           ...CEMETERY_GRAVES.slice(0, 3),
           ...CEMETERY_TREES,
         ]
-      : desert
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-            TUMBLEWEED,
-            'proc:huesos',
-          ]
-        : snow
+      : pirate
+        ? [...PIRATE_PROPS, ...PIRATE_ROCKS]
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
+              ...CACTUS,
+              TUMBLEWEED,
+              'proc:huesos',
             ]
-          : lava
+          : snow
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
               ]
-            : [
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-                `${G}/decoration/props/tent.gltf`,
-                `${G}/decoration/props/barrel.gltf`,
-                `${G}/decoration/props/crate_A_small.gltf`,
-              ];
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                  `${G}/decoration/props/tent.gltf`,
+                  `${G}/decoration/props/barrel.gltf`,
+                  `${G}/decoration/props/crate_A_small.gltf`,
+                ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
