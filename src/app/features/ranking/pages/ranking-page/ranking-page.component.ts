@@ -30,10 +30,15 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
 import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-sprite.component';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
-import type { RankingAnonRow, RankingRow } from '../../data-access/ranking.models';
+import type {
+  RankingAnonRow,
+  RankingRow,
+  TiebreakCriterion,
+} from '../../data-access/ranking.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
@@ -50,6 +55,8 @@ interface Line {
   level: number | null;
   xp: number;
   standing: Standing;
+  /** Dictionary key of the criterion that settled the XP tie of the row; null when not tied. */
+  tiebreakKey: string | null;
 }
 
 const ZONE_LABEL: Record<Standing, string> = {
@@ -59,6 +66,14 @@ const ZONE_LABEL: Record<Standing, string> = {
 };
 
 const ZONE_ORDER: Standing[] = ['promo', 'regular', 'risk'];
+
+/** Short text shown under the name of a row tied on XP (HU-25, CA4). */
+const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
+  badges: 'ranking.tiebreak.badges',
+  lostLives: 'ranking.tiebreak.lostLives',
+  completedExercises: 'ranking.tiebreak.completedExercises',
+  shared: 'ranking.tiebreak.shared',
+};
 
 function standingOf(row: RankingRow | RankingAnonRow): Standing {
   if (isCandidatePromotion(row)) return 'promo';
@@ -81,6 +96,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <section class="ranking-page">
@@ -146,7 +162,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
               </tr>
             </thead>
             <tbody>
-              @for (row of pageRows(); track row.line.position) {
+              @for (row of pageRows(); track $index) {
                 @if (row.zone) {
                   <tr class="zone" [class]="row.line.standing">
                     <td colspan="6">{{ row.zone }}</td>
@@ -157,7 +173,12 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                   <td>
                     <span class="who">
                       <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
-                      {{ row.line.label }}
+                      <span class="who-text">
+                        <span>{{ row.line.label }}</span>
+                        @if (row.line.tiebreakKey; as key) {
+                          <span class="tiebreak">{{ key | t }}</span>
+                        }
+                      </span>
                     </span>
                   </td>
                   <td class="num">P{{ row.line.percentile }}</td>
@@ -190,6 +211,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
           Percentil: P92 significa que tu XP supera al 92% de la cohorte. Candidatos a promoción:
           P90, sin vidas perdidas y con el 100% de los obligatorios aprobados.
         </p>
+        <p class="foot">{{ 'ranking.tiebreak.legend' | t }}</p>
       }
     </section>
   `,
@@ -259,6 +281,15 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
+    }
+    .who-text {
+      display: grid;
+      gap: 0.125rem;
+    }
+    .tiebreak {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: var(--tpi-text-secondary);
     }
     .muted {
       color: var(--tpi-text-secondary);
@@ -390,6 +421,7 @@ export class RankingPageComponent {
       level: r.nodeLevel,
       xp: r.xpTotal,
       standing: standingOf(r),
+      tiebreakKey: r.tiebreak ? TIEBREAK_KEY[r.tiebreak] : null,
     };
   }
 }

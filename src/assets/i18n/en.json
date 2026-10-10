@@ -1470,6 +1470,15 @@
       "insufficient": "You do not have enough coins. You were not charged."
     }
   },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Tie broken by badges",
+      "lostLives": "Tie broken by lost lives",
+      "completedExercises": "Tie broken by exercises",
+      "shared": "Shared position",
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
+    }
+  },
   "chat": {
     "channel": {
       "backToRooms": "Back to rooms",
