@@ -45,7 +45,7 @@ interface Line {
   isMe: boolean;
   avatar: RankingRow['avatar'];
   percentile: number;
-  level: number;
+  level: number | null;
   xp: number;
   standing: Standing;
 }
@@ -111,7 +111,9 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                 {{ m.position }}
                 <small>/ {{ total() }}</small>
               </span>
-              <span>Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level }}</span>
+              <span>
+                Percentil P{{ m.percentile }} · {{ m.xp }} XP · Nivel {{ m.level ?? '—' }}
+              </span>
               <generic-button variant="ghost" size="sm" (click)="goToMe()">
                 Ir a mi posición
               </generic-button>
@@ -147,7 +149,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                     </span>
                   </td>
                   <td class="num">P{{ row.line.percentile }}</td>
-                  <td class="num">{{ row.line.level }}</td>
+                  <td class="num">{{ row.line.level ?? '—' }}</td>
                   <td class="num">{{ row.line.xp }}</td>
                   <td class="center">
                     @if (row.line.standing === 'promo') {

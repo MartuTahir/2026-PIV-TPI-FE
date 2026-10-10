@@ -1057,6 +1057,7 @@
       "errorTitle": "We couldn't load your courses",
       "errorDescription": "Try again in a few seconds.",
       "enter": "Open",
+      "enterCourse": "Open {{ course }}",
       "columns": {
         "course": "Course",
         "period": "Term"
@@ -1140,8 +1141,7 @@
       "reset": "Reset",
       "save": "Save",
       "saved": "Colour saved: {{ hex }}",
-      "resetDone": "Colour reset to the theme default",
-      "accentSober": "The Fabio style uses its own palette, so the accent colour can only be customised in the Arcade style."
+      "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
@@ -1171,8 +1171,6 @@
       "close": "Close",
       "location": "Location",
       "locationUnavailable": "Location unavailable",
-      "ip": "IP",
-      "unavailable": "Unavailable",
       "startedAt": "Started",
       "lastUsedAt": "Last used",
       "noData": "No data",
@@ -1266,6 +1264,7 @@
       "empty": "No sign-ins recorded yet.",
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
+      "unknownDevice": "Unknown",
       "noun": "sign-ins",
       "showing": "Showing",
       "of": "of",
@@ -1276,7 +1275,7 @@
       "columns": {
         "when": "Date and time",
         "place": "Location",
-        "ip": "IP address"
+        "device": "Device"
       }
     },
     "details": {
