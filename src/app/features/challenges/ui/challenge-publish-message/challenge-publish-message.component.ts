@@ -10,7 +10,9 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericCard, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericTextarea } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
 
 import {
   CUSTOM_TEXT_MAX_LENGTH,
@@ -45,7 +47,7 @@ export interface ChallengePublishMessagePayload {
  */
 @Component({
   selector: 'app-challenge-publish-message',
-  imports: [GenericButton, GenericCallout, GenericCard, GenericTextarea],
+  imports: [GenericButton, GenericCallout, GenericTextarea, TPipe],
   templateUrl: './challenge-publish-message.component.html',
   styleUrl: './challenge-publish-message.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
