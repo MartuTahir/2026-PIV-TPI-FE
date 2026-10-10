@@ -11,6 +11,7 @@ import {
 
 import { ButtonVariant, GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AppealsService } from '../../data-access/appeals.service';
 import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/appeals.models';
 
@@ -21,7 +22,7 @@ import type { AppealQueueItem, AppealResolutionResult } from '../../data-access/
 @Component({
   selector: 'app-appeal-resolution-modal',
   standalone: true,
-  imports: [GenericModal, GenericButton, GenericCallout],
+  imports: [OverlayFocusDirective, GenericModal, GenericButton, GenericCallout],
   template: `
     <generic-modal
       [open]="open()"

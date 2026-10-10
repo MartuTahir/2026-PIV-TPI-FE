@@ -22,6 +22,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ActiveSession } from '../../data-access/active-sessions.models';
@@ -32,6 +33,7 @@ import { ActiveSessionsService } from '../../data-access/active-sessions.service
   selector: 'app-active-sessions-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericBackLink,
     GenericButton,
