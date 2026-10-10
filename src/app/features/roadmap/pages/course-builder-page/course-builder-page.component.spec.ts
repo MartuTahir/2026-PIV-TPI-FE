@@ -2,11 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
-import { Section } from '../../data-access/roadmap/roadmap.models';
+import { Roadmap, Section } from '../../data-access/roadmap/roadmap.models';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
@@ -30,7 +30,10 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeById: (_id: string): Observable<{ retries: number }> => of({ retries: 2 }),
+            getChallengeVersions: (_id: string): Observable<{ retries: number }[]> =>
+              of([{ retries: 2 }]),
+            getOwnChallenges: (): Observable<{ content: { id: string; retries: number }[] }> =>
+              of({ content: [] }),
           },
         },
         {
@@ -362,9 +365,9 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     const fixture = await create(COURSE_SEED_ID);
     const component = fixture.componentInstance;
     const challenges = TestBed.inject(ChallengesService) as unknown as {
-      getChallengeById: (id: string) => ReturnType<ChallengesService['getChallengeById']>;
+      getChallengeVersions: (id: string) => ReturnType<ChallengesService['getChallengeVersions']>;
     };
-    vi.spyOn(challenges, 'getChallengeById').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
       throwError(() => new Error('motor down')),
     );
     const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
@@ -375,6 +378,30 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
     expect(component.editing()?.nodeId).toBe(node.id);
     expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('reads the retries from the catalogue when the version history is not owned', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const challenges = TestBed.inject(ChallengesService) as unknown as {
+      getChallengeVersions: (id: string) => ReturnType<ChallengesService['getChallengeVersions']>;
+      getOwnChallenges: () => ReturnType<ChallengesService['getOwnChallenges']>;
+    };
+    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
+      throwError(() => new Error('403 forbidden')),
+    );
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+    vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
+      of({
+        content: [{ id: node.challengeId, retries: 4 }],
+      }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.retriesFromMotor()).toBe(4);
   });
 
   describe('read-only sections with editable nodes (HU-37, T-37.5)', () => {
@@ -540,6 +567,173 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
       expect(sectionsSnapshot()).toEqual(before);
       expect(sectionNames(fixture).length).toBe(component.counts().sections);
+    });
+  });
+
+  describe('sync with Courses (HU-37, T-37.2)', () => {
+    type Fixture = ComponentFixture<CourseBuilderPageComponent>;
+
+    function button(fixture: Fixture, label: string): HTMLElement | undefined {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
+      ).find(b => b.textContent?.includes(label));
+    }
+
+    function click(fixture: Fixture, label: string): void {
+      const target = button(fixture, label);
+      if (!target) throw new Error(`no "${label}" button to click`);
+      target.click();
+      fixture.detectChanges();
+    }
+
+    function failSyncWith(status: number): void {
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        throwError(() => Object.assign(new Error('sync failed'), { status })),
+      );
+    }
+
+    it('shows the units Courses answers after syncing', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const current = fixture.componentInstance.store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...current.sections[0], name: 'Renombrada en Cursos' }] }),
+      );
+
+      click(fixture, 'Sincronizar con Materias');
+
+      expect(text(fixture)).toContain('1. Renombrada en Cursos');
+      expect(fixture.componentInstance.counts().sections).toBe(1);
+      expect(text(fixture)).not.toContain('No se sincronizaron las unidades');
+    });
+
+    it('disables the button and says it is syncing while Courses answers', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const pending = new Subject<Roadmap>();
+      vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+        pending.asObservable(),
+      );
+
+      click(fixture, 'Sincronizar con Materias');
+
+      const waiting = button(fixture, 'Sincronizando…');
+      expect(waiting?.querySelector('button')?.disabled).toBe(true);
+      expect(button(fixture, 'Sincronizar con Materias')).toBeUndefined();
+    });
+
+    it('shows the error with Courses down, keeps the units and syncs on the retry', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const port = TestBed.inject(RoadmapDataPort);
+      const before = fixture.componentInstance.counts().sections;
+      failSyncWith(503);
+
+      click(fixture, 'Sincronizar con Materias');
+
+      expect(text(fixture)).toContain('No se sincronizaron las unidades');
+      expect(text(fixture)).toContain('Materias no responde');
+      expect(fixture.componentInstance.counts().sections).toBe(before);
+
+      vi.mocked(port.syncSections).mockRestore();
+      click(fixture, 'Reintentar');
+
+      expect(text(fixture)).not.toContain('No se sincronizaron las unidades');
+      expect(button(fixture, 'Reintentar')).toBeUndefined();
+    });
+
+    it('explains an archived course without offering a retry', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      failSyncWith(409);
+
+      click(fixture, 'Sincronizar con Materias');
+
+      expect(text(fixture)).toContain('La materia está archivada');
+      expect(button(fixture, 'Reintentar')).toBeUndefined();
+    });
+
+    it('offers the sync on a course without roadmap too', async () => {
+      const fixture = await create(NEW_COURSE);
+
+      expect(button(fixture, 'Sincronizar con Materias')).toBeDefined();
+    });
+  });
+
+  describe('material of a reading node (T-04.3)', () => {
+    /** First unit of the seed course and its first reading node. */
+    function reading(component: CourseBuilderPageComponent): { section: Section; nodeId: string } {
+      const section = component.store.sections().find(s => s.activities.some(isTheory));
+      const node = section?.activities.find(isTheory);
+      if (!section || !node) throw new Error('The seed course has no reading node');
+      return { section, nodeId: node.id };
+    }
+
+    function isTheory(activity: { type: string }): boolean {
+      return activity.type === 'theory';
+    }
+
+    it('links the material chosen in the dialog and shows the title Courses gives it', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const material = component.store.materialChoicesOf(section.id).materials[0];
+      const node = section.activities.find(a => a.id === nodeId);
+      if (!node) throw new Error('Reading node not found');
+
+      expect(text(fixture)).toContain('Material: Sin material');
+      component.editNode(section.id, node);
+      component.onSave({
+        title: node.name,
+        description: '',
+        nodeType: 'theory',
+        contentId: material.contentId,
+      });
+      fixture.detectChanges();
+
+      const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+      expect(saved?.contentId).toBe(material.contentId);
+      expect(text(fixture)).toContain(`Material: ${material.title}`);
+    });
+
+    it('preloads the linked material into the dialog and unlinks it on request', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const material = component.store.materialChoicesOf(section.id).materials[1];
+      const edit = (contentId: string | null): void => {
+        const node = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+        if (!node) throw new Error('Reading node not found');
+        component.editNode(section.id, node);
+        if (contentId === null) expect(component.editing()?.contentId).toBe(material.contentId);
+        component.onSave({ title: node.name, description: '', nodeType: 'theory', contentId });
+      };
+
+      edit(material.contentId);
+      edit(null);
+
+      const saved = component.store.sectionById(section.id)?.activities.find(a => a.id === nodeId);
+      expect(saved?.contentId).toBeUndefined();
+    });
+
+    it('flags a linked material Courses no longer lists', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section } = reading(component);
+
+      expect(component.materialLabel(section.id, 'mat-gone')).toBe('no disponible en Materias');
+    });
+
+    it('reads the materials once: editing a node does not ask Courses again', async () => {
+      const fixture = await create(COURSE_SEED_ID);
+      const component = fixture.componentInstance;
+      const { section, nodeId } = reading(component);
+      const node = section.activities.find(a => a.id === nodeId);
+      if (!node) throw new Error('Reading node not found');
+      const list = vi.spyOn(TestBed.inject(RoadmapDataPort), 'listSectionMaterials');
+
+      component.editNode(section.id, node);
+      component.onSave({ title: 'Otro nombre', description: '', nodeType: 'theory' });
+      fixture.detectChanges();
+
+      expect(list).not.toHaveBeenCalled();
     });
   });
 });

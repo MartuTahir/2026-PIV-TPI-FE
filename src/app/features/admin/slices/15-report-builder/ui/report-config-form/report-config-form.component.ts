@@ -1,0 +1,401 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericInput,
+  GenericDrawer,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTabs,
+} from '@2026-p4-fe/ui';
+
+import {
+  ReportConfig,
+  ReportDimension,
+  ReportMetric,
+  ReportMetricInfo,
+  ReportTemplate,
+  RiskLevel,
+} from '../../../../data-access/reports.models';
+import {
+  DIMENSION_LABELS,
+  METRIC_LABELS,
+  RISK_LEVEL_LABELS,
+  TEMPLATE_NAME_REQUIRED_MESSAGE,
+  TemplateSaveRequest,
+  sortTemplates,
+} from '../../data-access/report-builder.models';
+import {
+  REPORT_CONFIG_ERROR_MESSAGES,
+  ReportConfigError,
+  validateReportConfig,
+} from '../../data-access/report-config.validation';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+
+/** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
+export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
+
+/** Sections of the definition; only the active one is shown, to keep the form short. */
+export type FilterTab = 'metrics' | 'groupBy' | 'risk';
+
+const DIMENSIONS: ReportDimension[] = ['WEEK', 'CHALLENGE', 'RISK_LEVEL', 'COURSE'];
+const RISK_LEVELS: RiskLevel[] = ['RED', 'YELLOW', 'GREEN'];
+
+/** One checkbox of a closed list, with its label already resolved. */
+interface Choice<T extends string> {
+  value: T;
+  label: string;
+  /** True when the option cannot be picked today. */
+  disabled?: boolean;
+  /** Why it cannot be picked, shown under the label. */
+  description?: string;
+}
+
+/** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
+const INTERNAL_TEAM_CODE_PATTERN = /\b(?:tema\s*\d{1,2}|t\d{1,2})\b/gi;
+
+/**
+ * Sanitizes backend notes so internal team codes (e.g., T02, T2, Tema 2) are replaced with user-friendly terms.
+ *
+ * @param note Raw note from the backend.
+ * @returns Sanitized note safe for UI display.
+ */
+export function sanitizeMetricNote(note: string): string {
+  const trimmed = note.trim();
+  if (trimmed === '') {
+    return '';
+  }
+  return trimmed
+    .replace(INTERNAL_TEAM_CODE_PATTERN, (_match, offset: number) =>
+      offset === 0 ? 'La fuente de datos' : 'la fuente de datos',
+    )
+    .trim();
+}
+
+/**
+ * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
+ *
+ * @param info catalog entry
+ * @returns the reason, or an empty string for an available metric
+ */
+export function metricUnavailableReason(info: ReportMetricInfo): string {
+  if (info.availability === 'AVAILABLE') {
+    return '';
+  }
+  const sanitized = info.note ? sanitizeMetricNote(info.note) : '';
+  if (sanitized.length > 0) {
+    return sanitized;
+  }
+  return info.availability === 'AWAITING_CONTRACT'
+    ? 'Próximamente disponible (integración en curso).'
+    : 'Dato no suministrado por la fuente actual.';
+}
+
+/** Shape of GenericTabs items; the UI kit does not export its type. */
+interface FilterTabItem {
+  id: FilterTab;
+  label: string;
+}
+
+/**
+ * Presentational form of the report builder (15-T8). The scope (template,
+ * course and period) sits in one row and the long lists (metrics, grouping,
+ * risk filter) share a tab strip, so the form stays short; a summary line
+ * shows every choice at once. It emits a validated ReportConfig to run, a save
+ * request from the "save as template" dialog and the template picked to load;
+ * it never calls the backend. Each field follows `preset`, so loading a
+ * template refills the form.
+ * Text, date and select fields are native controls with a `<label for>`: the
+ * UI kit's GenericInput draws a label that is not associated with its input
+ * (WCAG 1.3.1 / 4.1.2).
+ */
+@Component({
+  selector: 'app-report-config-form',
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericCheckbox,
+    GenericInput,
+    GenericDrawer,
+    GenericSelect,
+    GenericTabs,
+  ],
+  templateUrl: './report-config-form.component.html',
+  styleUrl: './report-config-form.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReportConfigFormComponent {
+  /** Metric catalog the backend offers (GET /reports/metrics), with each metric availability. */
+  readonly metrics = input.required<ReportMetricInfo[]>();
+
+  /** True for a non-ADMIN: the platform scope (no course) is ADMIN only. */
+  readonly requiresCourse = input(false);
+
+  /** True while a report is running, to block a second submit. */
+  readonly running = input(false);
+
+  /** True while a template is being saved, to block a second save. */
+  readonly saving = input(false);
+
+  /** Definition to load into the form (a template); a new object refills every field. */
+  readonly preset = input<ReportConfig | null>(null);
+
+  /** Templates owned by the caller, offered in the template picker. */
+  readonly templates = input<ReportTemplate[]>([]);
+
+  /** True when the templates could not be loaded. */
+  readonly templatesUnavailable = input(false);
+
+  /** Emitted with a valid definition when the user runs the report. */
+  readonly configSubmitted = output<ReportConfig>();
+
+  /** Emitted with a valid definition and a name when the user saves it as a template. */
+  readonly templateSaveRequested = output<TemplateSaveRequest>();
+
+  /** Emitted with the template the user picked, to load it into the form. */
+  readonly templateSelected = output<ReportTemplate>();
+
+  /** Emitted when the user retries loading the templates. */
+  readonly templatesReloadRequested = output<void>();
+
+  readonly courseId = linkedSignal(() => this.preset()?.courseId ?? '');
+  readonly selectedMetrics = linkedSignal<ReportMetric[]>(() => [
+    ...(this.preset()?.metrics ?? []),
+  ]);
+  readonly groupBy = linkedSignal<ReportDimension[]>(() => [...(this.preset()?.groupBy ?? [])]);
+  readonly riskLevels = linkedSignal<RiskLevel[]>(() => [...(this.preset()?.riskLevels ?? [])]);
+  /** `date` inputs: `yyyy-MM-dd`, so text order is chronological. */
+  readonly from = linkedSignal(() => this.preset()?.from ?? '');
+  readonly to = linkedSignal(() => this.preset()?.to ?? '');
+
+  /** Errors are shown only after the first attempt; loading a template starts over. */
+  readonly attempted = linkedSignal(() => {
+    this.preset();
+    return false;
+  });
+
+  readonly activeTab = signal<FilterTab>('metrics');
+
+  readonly saveDialogOpen = signal(false);
+  readonly templateName = signal('');
+  readonly templateFavorite = signal(false);
+  readonly saveAttempted = signal(false);
+
+  readonly templateNameError = computed(() =>
+    this.saveAttempted() && this.templateName().trim() === '' ? TEMPLATE_NAME_REQUIRED_MESSAGE : '',
+  );
+
+  readonly sortedTemplates = computed(() => sortTemplates(this.templates()));
+
+  /** Templates as options of the picker; favorites carry a star. */
+  readonly templateOptions = computed<GenericSelectOption[]>(() =>
+    this.sortedTemplates().map(template => ({
+      value: String(template.id),
+      label: `${template.favorite ? '★ ' : ''}${template.name}`,
+    })),
+  );
+
+  /** Changes after every pick, so the picker is recreated and shows its prompt again. */
+  readonly pickerKey = signal(0);
+
+  readonly metricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metrics().map(info => ({
+      value: info.metric,
+      // An unknown metric shows its code instead of an empty checkbox.
+      label: METRIC_LABELS[info.metric] ?? info.metric,
+      disabled: info.availability !== 'AVAILABLE',
+      description: metricUnavailableReason(info),
+    })),
+  );
+
+  /** Metrics currently supported and selectable in the builder. */
+  readonly availableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => !choice.disabled),
+  );
+
+  /** Metrics pending integration or contract agreement, displayed grouped and disabled. */
+  readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => choice.disabled),
+  );
+
+  readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
+    value: dimension,
+    label: DIMENSION_LABELS[dimension],
+  }));
+
+  readonly riskLevelChoices: Choice<RiskLevel>[] = RISK_LEVELS.map(level => ({
+    value: level,
+    label: RISK_LEVEL_LABELS[level],
+  }));
+
+  /** Tab labels carry how much is chosen in each section, so nothing is hidden by surprise. */
+  readonly tabs = computed<FilterTabItem[]>(() => [
+    { id: 'metrics', label: `Métricas · ${this.selectedMetrics().length}` },
+    { id: 'groupBy', label: `Agrupar por · ${this.groupBy().length || 'ninguna'}` },
+    { id: 'risk', label: `Riesgo · ${this.riskLevels().length || 'todos'}` },
+  ]);
+
+  /** Accessible name of the visible tab panel: the label of the active tab. */
+  readonly activeTabLabel = computed(
+    () => this.tabs().find(tab => tab.id === this.activeTab())?.label ?? '',
+  );
+
+  /** Every choice in one line, also read by screen readers (aria-live). */
+  readonly summary = computed(() => {
+    const metrics = this.selectedMetrics().length;
+    const parts = [
+      metrics === 1 ? '1 métrica' : `${metrics} métricas`,
+      this.groupBy().length
+        ? `por ${this.groupBy()
+            .map(dimension => DIMENSION_LABELS[dimension].toLowerCase())
+            .join(' y ')}`
+        : 'sin agrupar',
+      this.riskLevels().length
+        ? this.riskLevels()
+            .map(level => RISK_LEVEL_LABELS[level].toLowerCase())
+            .join(', ')
+        : 'todos los niveles de riesgo',
+      this.config().courseId ?? 'toda la plataforma',
+    ];
+    return parts.join(' · ');
+  });
+
+  /** Definition as the backend receives it; an empty course means the whole platform. */
+  readonly config = computed<ReportConfig>(() => ({
+    courseId: this.courseId().trim() === '' ? null : this.courseId().trim(),
+    metrics: this.selectedMetrics(),
+    groupBy: this.groupBy(),
+    riskLevels: this.riskLevels(),
+    from: this.from(),
+    to: this.to(),
+  }));
+
+  /** Every rule of the report definition the current choices break. */
+  readonly configErrors = computed<ReportConfigError[]>(() => validateReportConfig(this.config()));
+
+  /** Every rule the current definition breaks, as messages for the user. */
+  readonly errors = computed<string[]>(() => {
+    const messages = this.configErrors().map(error => REPORT_CONFIG_ERROR_MESSAGES[error]);
+    if (this.requiresCourse() && this.config().courseId === null) {
+      messages.unshift(COURSE_REQUIRED_MESSAGE);
+    }
+    return messages;
+  });
+
+  readonly visibleErrors = computed(() => (this.attempted() ? this.errors() : []));
+
+  /** True once the period error is on screen, to mark the end date as invalid. */
+  readonly periodTooLong = computed(
+    () => this.attempted() && this.configErrors().includes('PERIOD_TOO_LONG'),
+  );
+
+  /** True once the grouping error is on screen, to tie it to the "group by" choices. */
+  readonly riskLevelRequired = computed(
+    () => this.attempted() && this.configErrors().includes('RISK_LEVEL_REQUIRED'),
+  );
+
+  /** Value of the control that fired the event. */
+  selectTab(tab: { id: string }): void {
+    if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
+      this.activeTab.set(tab.id);
+    }
+  }
+
+  toggleMetric(metric: ReportMetric, checked: boolean): void {
+    const info = this.metrics().find(entry => entry.metric === metric);
+    if (checked && info?.availability !== 'AVAILABLE') {
+      return;
+    }
+    this.selectedMetrics.update(current => toggle(current, metric, checked));
+  }
+
+  toggleDimension(dimension: ReportDimension, checked: boolean): void {
+    this.groupBy.update(current => toggle(current, dimension, checked));
+  }
+
+  toggleRiskLevel(level: RiskLevel, checked: boolean): void {
+    this.riskLevels.update(current => toggle(current, level, checked));
+  }
+
+  /**
+   * Loads the picked template and puts the picker back on its prompt, so it
+   * never claims the form still matches a template after the user edits it.
+   */
+  pickTemplate(id: string): void {
+    const template = this.sortedTemplates().find(candidate => String(candidate.id) === id);
+    this.pickerKey.update(key => key + 1);
+    if (template) {
+      this.templateSelected.emit(template);
+    }
+  }
+
+  submit(): void {
+    this.attempted.set(true);
+    if (this.running() || this.showErrors()) {
+      return;
+    }
+    this.configSubmitted.emit(this.config());
+  }
+
+  /** Opens the save dialog only for a definition that could also be run. */
+  openSaveDialog(): void {
+    this.attempted.set(true);
+    if (this.showErrors()) {
+      return;
+    }
+    this.templateName.set('');
+    this.templateFavorite.set(false);
+    this.saveAttempted.set(false);
+    this.saveDialogOpen.set(true);
+  }
+
+  closeSaveDialog(): void {
+    this.saveDialogOpen.set(false);
+  }
+
+  /** Saves the current definition: it must be runnable and have a name. */
+  saveAsTemplate(): void {
+    this.attempted.set(true);
+    this.saveAttempted.set(true);
+    const name = this.templateName().trim();
+    if (this.saving() || this.errors().length > 0 || name === '') {
+      return;
+    }
+    this.templateSaveRequested.emit({
+      name,
+      favorite: this.templateFavorite(),
+      config: this.config(),
+    });
+    this.templateName.set('');
+    this.templateFavorite.set(false);
+    this.saveAttempted.set(false);
+    this.saveDialogOpen.set(false);
+  }
+
+  /** True when the definition breaks a rule; jumps to the tab the first broken rule is about. */
+  private showErrors(): boolean {
+    if (this.selectedMetrics().length === 0) {
+      this.activeTab.set('metrics');
+    } else if (this.configErrors().includes('RISK_LEVEL_REQUIRED')) {
+      this.activeTab.set('groupBy');
+    }
+    return this.errors().length > 0;
+  }
+}
+
+/** Adds or removes a value keeping the list free of duplicates. */
+function toggle<T>(current: T[], value: T, checked: boolean): T[] {
+  const without = current.filter(item => item !== value);
+  return checked ? [...without, value] : without;
+}

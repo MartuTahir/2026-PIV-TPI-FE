@@ -15,6 +15,8 @@ import type { EditorResult } from './entity-editor-dialog.component';
 export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Desert') return 'desert';
   if (biome === 'Snow') return 'snow';
+  if (biome === 'Nether') return 'lava';
+  if (biome === 'Space') return 'space';
   return 'meadow';
 }
 
@@ -23,6 +25,7 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'desert') return 'Desert';
   if (biome === 'snow') return 'Snow';
   if (biome === 'lava') return 'Nether';
+  if (biome === 'space') return 'Space';
   return 'Forest';
 }
 
@@ -57,6 +60,7 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
     available: r.available ?? true,
     iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
+    contentId: nodeType === 'theory' ? r.contentId : undefined,
   };
 }
 
@@ -85,5 +89,7 @@ export function editedNodeFromEditor(r: EditorResult, current: Activity): NewAct
     livesPolicy,
     available: r.available ?? current.available ?? true,
     iconKey,
+    // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
+    contentId: nodeType === 'theory' ? r.contentId : undefined,
   };
 }

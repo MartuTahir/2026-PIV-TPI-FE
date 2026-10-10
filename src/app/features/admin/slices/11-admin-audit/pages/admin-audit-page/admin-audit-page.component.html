@@ -2,12 +2,31 @@
   <header class="page-head">
     <generic-title [level]="2">Auditoría</generic-title>
     <p class="context">
-      Historial de acciones administrativas. Cada registro lleva su identificador de traza para
-      seguirlo entre servicios.
+      Historial de acciones administrativas registrado por el Backoffice: hoy, cada cambio de un
+      parámetro global. Cada registro lleva su identificador de traza para seguirlo entre servicios.
     </p>
   </header>
 
   <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
+
+  <app-admin-audit-export
+    [disabled]="exportDisabled()"
+    [exporting]="exporting()"
+    (exportRequested)="exportHistory($event)"
+  />
+  @if (exportNotice(); as notice) {
+    <generic-callout tone="warning" title="Exportación parcial">
+      <p>{{ notice }}</p>
+    </generic-callout>
+  }
+  @if (exportFailure(); as error) {
+    <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+      <p>{{ error.message }}</p>
+      @if (error.detail) {
+        <p class="detail">{{ error.detail }}</p>
+      }
+    </generic-callout>
+  }
 
   @if (auditResource.isLoading()) {
     <generic-spinner label="Cargando auditoría..." />

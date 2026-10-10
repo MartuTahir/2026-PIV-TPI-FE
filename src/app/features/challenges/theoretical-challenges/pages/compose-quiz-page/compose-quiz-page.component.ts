@@ -5,7 +5,6 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -43,6 +42,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericInput,
+  GenericDrawer,
   GenericModal,
   GenericSearchField,
   GenericSelect,
@@ -91,6 +91,7 @@ import {
   isEditableTheoryItemType,
   joinPositions,
 } from '../../ui/theory-item-form/theory-item-form.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /** A real bank question selected for the new content. */
 interface BankSelection {
@@ -132,7 +133,7 @@ type PointsProblem = 'empty' | 'invalid' | 'notPositive' | null;
 const ALL_TYPES = 'ALL';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const POINTS_PATTERN = /^-?\d{1,3}([.,]\d{1,2})?$/;
-const TOTAL_MISMATCH_KEY = 'content.points.total-mismatch';
+const TOTAL_MISMATCH_KEY = 'content.points.total_mismatch';
 export const MAX_DRAFTS_PER_ADD = 20;
 
 const isDraftSaveError = (value: unknown): value is DraftSaveError =>
@@ -153,7 +154,7 @@ const pointsProblem = (raw: string): PointsProblem => {
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
@@ -165,6 +166,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     GenericEmptyState,
     GenericIcon,
     GenericInput,
+    GenericDrawer,
     GenericModal,
     GenericSearchField,
     GenericSelect,
@@ -691,8 +693,8 @@ export class ComposeQuizPageComponent {
         ? [
             {
               itemVersionId: item.itemVersionId,
-              orden: index + 1,
-              puntaje: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
+              order: index + 1,
+              points: toStoredCents(toCents(selection.pointsInput), gradeScale) / 100,
             },
           ]
         : [];
@@ -742,8 +744,8 @@ export class ComposeQuizPageComponent {
 
   private totalMismatchMessage(error: unknown): string | null {
     const { fieldErrors } = parseBackendError(error);
-    if (fieldErrors['puntaje'] !== TOTAL_MISMATCH_KEY) return null;
-    const sum = fieldErrors['suma'];
+    if (fieldErrors['points'] !== TOTAL_MISMATCH_KEY) return null;
+    const sum = fieldErrors['sum'];
     if (sum === undefined)
       return this.i18n.t('myQuiz.save.totalMismatch', { total: this.fullScoreLabel() });
     const cents = toScaleCents(toCents(sum) / 100, this.gradeScale());

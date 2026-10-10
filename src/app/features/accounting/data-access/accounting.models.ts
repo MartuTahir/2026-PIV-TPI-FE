@@ -11,17 +11,17 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Single source of truth for how each challenge type is rendered with
- * `generic-badge`, wherever it appears. Practical uses `red` rather than
- * `magenta` because the magenta fill token is teal in the light theme and
- * would be indistinguishable from `cyan`.
+ * `generic-badge`, wherever it appears. Practical uses `danger` rather than
+ * `secondary` because the secondary fill token is teal in the light theme and
+ * would be indistinguishable from `primary`.
  */
 export const CHALLENGE_TYPE_META: Record<
   AccountingChallengeType,
   { label: string; tone: ArcadeTone; appearance: BadgeAppearance }
 > = {
-  practical: { label: 'Prácticos', tone: 'red', appearance: 'solid' },
-  theoretical: { label: 'Teóricos', tone: 'cyan', appearance: 'solid' },
-  llm: { label: 'LLM', tone: 'green', appearance: 'solid' },
+  practical: { label: 'Prácticos', tone: 'danger', appearance: 'solid' },
+  theoretical: { label: 'Teóricos', tone: 'primary', appearance: 'solid' },
+  llm: { label: 'LLM', tone: 'success', appearance: 'solid' },
 };
 
 /**
@@ -79,6 +79,11 @@ export interface AccountingItem {
   id: string;
   name: string;
   icon: GenericIconName;
+  /**
+   * What the item is for, as Accounting names it (`LIFE`, `SHIELD`, ...). The icon is only how it is
+   * drawn, so rules such as "how many life potions" must read this and never the icon.
+   */
+  kind?: string;
   /** Which challenge types the item can be equipped for (see `canEquipItem`). */
   type: AccountingItemType;
   description?: string;

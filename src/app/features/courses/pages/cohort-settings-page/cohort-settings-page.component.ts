@@ -27,6 +27,7 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'Only a DRAFT Course Cohort can be activated':
@@ -89,6 +90,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     CohortSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -242,7 +244,6 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         [(open)]="isConfirmationOpen"
         title="Activar cohorte"
         subtitle="Esta acción habilitará la cohorte y generará su código de invitación."
-        tone="green"
         size="md"
         [dismissable]="!isActivating()"
         closeLabel="Cerrar confirmación"

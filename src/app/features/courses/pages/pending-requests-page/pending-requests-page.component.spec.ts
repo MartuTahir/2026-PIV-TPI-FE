@@ -66,6 +66,17 @@ class CoursesServiceStub {
   rejectEnrollment = vi.fn((enrollmentId: string, reason: string): Observable<EnrollmentResponse> =>
     of({ ...pendingRequest(), id: enrollmentId, status: 'REJECTED', decisionReason: reason }),
   );
+
+  withdrawEnrollment = vi.fn(
+    (enrollmentId: string, reason: string): Observable<EnrollmentResponse> =>
+      of({
+        ...pendingRequest(),
+        id: enrollmentId,
+        status: 'VALIDATED',
+        active: false,
+        decisionReason: reason,
+      }),
+  );
 }
 
 describe('PendingRequestsPageComponent', () => {
@@ -196,6 +207,63 @@ describe('PendingRequestsPageComponent', () => {
     expect(compiled.textContent).not.toContain('Aprobar');
     expect(compiled.textContent).not.toContain('Rechazar');
     expect(compiled.textContent).toContain('Validada');
+  });
+
+  function listValidated(overrides: Partial<EnrollmentResponse> = {}): void {
+    service.enrollmentsValue.set({
+      content: [pendingRequest({ status: 'VALIDATED', ...overrides })],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+  }
+
+  it('offers the withdrawal on a validated enrollment', () => {
+    listValidated();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Dar de baja');
+  });
+
+  it('does not offer the withdrawal on a pending enrollment', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Dar de baja');
+  });
+
+  it('hides the withdrawal from a read-only professor', () => {
+    grantWrite(false);
+    listValidated();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Dar de baja');
+  });
+
+  it('withdraws a validated enrollment sending the mandatory reason', () => {
+    const enrollment = pendingRequest({ id: 'enroll-3', status: 'VALIDATED' });
+    component.openDecision(enrollment, 'withdraw');
+    component.confirmDecision(enrollment, 'Abandono de la cursada');
+
+    expect(service.withdrawEnrollment).toHaveBeenCalledWith('enroll-3', 'Abandono de la cursada');
+    expect(service.rejectEnrollment).not.toHaveBeenCalled();
+    expect(service.approveEnrollmentException).not.toHaveBeenCalled();
+    expect(component.decisionSuccessMessage()).toContain('dada de baja');
+    expect(component.activeRequest()).toBeNull();
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('keeps the modal open with the backend detail when the withdrawal fails', () => {
+    service.withdrawEnrollment.mockReturnValueOnce(
+      throwError(() => new ApiError(problemDetail('Enrollment is already withdrawn'), null)),
+    );
+
+    const enrollment = pendingRequest({ status: 'VALIDATED' });
+    component.openDecision(enrollment, 'withdraw');
+    component.confirmDecision(enrollment, 'Motivo');
+
+    expect(component.decisionRequestError()).toBe('Enrollment is already withdrawn');
+    expect(component.activeRequest()).not.toBeNull();
   });
 
   it('clears a previous decision message when the filter changes', () => {

@@ -437,4 +437,11 @@ describe('CoursesService', () => {
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-2/reject');
     expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
   });
+
+  it('posts the mandatory reason when withdrawing an enrollment', () => {
+    service.withdrawEnrollment('enroll-3', 'Abandono de la cursada').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
+    expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+  });
 });

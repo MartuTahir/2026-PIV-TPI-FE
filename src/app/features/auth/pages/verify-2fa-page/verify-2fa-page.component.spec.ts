@@ -17,7 +17,13 @@ describe('Verify2faPageComponent', () => {
       providers: [provideRouter([]), provideSpanishI18n(), { provide: AuthService, useValue: {} }],
     });
     if (withChallenge) {
-      TestBed.inject(LoginFlowState).set({ challengeId: 'c-1', email: 'ana@frc.utn.edu.ar' });
+      TestBed.inject(LoginFlowState).set({
+        challengeId: 'c-1',
+        email: 'ana@frc.utn.edu.ar',
+        maskedEmail: 'a****@frc.utn.edu.ar',
+        channel: 'INSTITUTIONAL',
+        alternateAvailable: false,
+      });
     }
     fixture = TestBed.createComponent(Verify2faPageComponent);
     host = fixture.nativeElement as HTMLElement;
@@ -40,6 +46,12 @@ describe('Verify2faPageComponent', () => {
     create(true);
 
     expect(countdown()).toBe('5:00');
+  });
+
+  it('marks the code field as a one-time code so the browser can offer it', () => {
+    create(true);
+
+    expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
   });
 
   it('ticks every second and keeps the seconds zero-padded', () => {

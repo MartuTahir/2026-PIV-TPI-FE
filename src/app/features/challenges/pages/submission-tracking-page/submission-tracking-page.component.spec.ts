@@ -11,23 +11,19 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 const data: TrackingSnapshot = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
   challenge: {
     id: 'challenge-1',
-    authorId: 'teacher',
     title: 'Test challenge',
-    description: '',
     currentVersion: 2,
     type: 'PRACTICAL',
-    status: 'PUBLISHED',
-    incomplete: false,
-    difficulty: 'BASIC',
-    mandatory: true,
-    retries: 2,
-    approvalThreshold: 70,
-    createdAt: '2026-10-01',
   },
   cohort: {
     id: 'cohort-1',
@@ -62,8 +58,10 @@ const data: TrackingSnapshot = {
       attemptNumber: 1,
       status: 'STARTED',
       score: null,
+      effectiveScore: null,
       verdict: null,
       closureReason: null,
+      late: false,
       startedAt: '2026-10-03T10:00:00',
       submittedAt: null,
       completedAt: null,
@@ -135,6 +133,16 @@ describe('SubmissionTrackingPageComponent', () => {
     const page = render().componentInstance;
     expect(page.scoreLabel(page.rows()[0])).toBe('0');
   });
+  it('shows the effective score and keeps the original when the retry penalty applied', () => {
+    response.set({
+      ...data,
+      attempts: [{ ...data.attempts[0], score: 8, effectiveScore: 6.4 }],
+    });
+    const page = render().componentInstance;
+
+    expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
+    expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
+  });
   it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
     const page = render().componentInstance;
     const pending = new Subject<unknown>();
@@ -156,6 +164,20 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.selected()).toBeNull();
     expect(page.submitting()).toBe(false);
   });
+  it('focuses the required reason when annulment is invalid', async () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.openAnnulment(page.rows()[0]);
+    await fixture.whenStable();
+    page.submitAnnulment(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('.annul-form textarea'),
+    );
+    expect(annul).not.toHaveBeenCalled();
+  });
+
   it('preserves the reason and reports a concurrent closure without claiming success', () => {
     const page = render().componentInstance;
     const pending = new Subject<unknown>();
@@ -269,5 +291,51 @@ describe('SubmissionTrackingPageComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('No tenés permiso');
     expect(element.querySelector('generic-table')).toBeNull();
+  });
+
+  // Keyboard-only pass over the real annulment modal, per the accessibility
+  // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and
+  // returns focus to the trigger. This page swapped a hand-rolled
+  // `cdkTrapFocus` wrapper for `OverlayFocusDirective`; nothing here
+  // previously verified that the swap kept focus management working.
+  describe('keyboard navigation (real overlay)', () => {
+    let fixture: ComponentFixture<SubmissionTrackingPageComponent>;
+    let root: HTMLElement;
+
+    beforeEach(() => {
+      mockOverlayLayout();
+      fixture = render();
+      root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      root.remove();
+    });
+
+    it('opens the annulment modal with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'button[aria-label="Anular intento de Test Student"]',
+      )!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = root.querySelector('generic-modal [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

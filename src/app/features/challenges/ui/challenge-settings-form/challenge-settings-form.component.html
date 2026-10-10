@@ -1,0 +1,314 @@
+<div class="settings">
+  <ng-template #windowFields>
+    <div class="settings-section">
+      <div class="settings-row">
+        <generic-input
+          type="datetime-local"
+          [label]="'challengeSettings.window.opensAt' | t"
+          [value]="instantValue('opensAt')"
+          (valueChange)="setInstant('opensAt', $event)"
+          [error]="windowError()"
+          [disabled]="disabled()"
+        />
+        <generic-input
+          type="datetime-local"
+          [label]="'challengeSettings.window.closesAt' | t"
+          [value]="instantValue('closesAt')"
+          (valueChange)="setInstant('closesAt', $event)"
+          [error]="windowError()"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <div class="settings-row">
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.window.timeLimitMinutes' | t"
+          [value]="numberValue('timeLimitMinutes')"
+          (valueChange)="setInteger('timeLimitMinutes', $event)"
+          [error]="errorFor('timeLimitMinutes')"
+          [disabled]="disabled()"
+        />
+        <generic-select
+          [label]="'challengeSettings.window.onTimeLimit' | t"
+          [options]="options().onTimeLimit"
+          [value]="settings().onTimeLimit ?? ''"
+          (valueChange)="setTimeLimitAction($any($event))"
+          [disabled]="disabled() || settings().timeLimitMinutes === null"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.window.cooldownMinutes' | t"
+          [value]="numberValue('cooldownMinutes')"
+          (valueChange)="setInteger('cooldownMinutes', $event)"
+          [error]="errorFor('cooldownMinutes')"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <div class="settings-row">
+        <generic-select
+          [label]="'challengeSettings.window.latePolicy' | t"
+          [options]="options().latePolicy"
+          [value]="settings().latePolicy"
+          (valueChange)="setLatePolicy($any($event))"
+          [disabled]="disabled()"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.window.latePenaltyPercent' | t"
+          [value]="numberValue('latePenaltyPercent')"
+          (valueChange)="setInteger('latePenaltyPercent', $event)"
+          [error]="latePenaltyError()"
+          [disabled]="disabled() || settings().latePolicy !== 'ACCEPT_WITH_PENALTY'"
+        />
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #gradingFields>
+    <div class="settings-section">
+      <div class="settings-row">
+        <generic-select
+          [label]="'challengeSettings.grading.gradingMode' | t"
+          [options]="options().gradingMode"
+          [value]="settings().gradingMode"
+          (valueChange)="setGradingMode($any($event))"
+          [disabled]="disabled()"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.grading.maxScore' | t"
+          [value]="numberValue('maxScore')"
+          (valueChange)="setInteger('maxScore', $event)"
+          [error]="errorFor('maxScore')"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <div class="settings-row">
+        <generic-select
+          [label]="'challengeSettings.grading.scoreRounding' | t"
+          [options]="options().scoreRounding"
+          [value]="settings().scoreRounding"
+          (valueChange)="setScoreRounding($any($event))"
+          [disabled]="disabled()"
+        />
+        <generic-select
+          [label]="'challengeSettings.grading.countedAttempt' | t"
+          [options]="options().countedAttempt"
+          [value]="settings().countedAttempt"
+          (valueChange)="setCountedAttempt($any($event))"
+          [disabled]="disabled()"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.grading.retryPenaltyPercent' | t"
+          [value]="numberValue('retryPenaltyPercent')"
+          (valueChange)="setInteger('retryPenaltyPercent', $event)"
+          [error]="errorFor('retryPenaltyPercent')"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <generic-switch
+        [label]="'challengeSettings.grading.thresholdInclusive' | t"
+        [checked]="settings().thresholdInclusive"
+        (checkedChange)="setBoolean('thresholdInclusive', $event)"
+        [disabled]="disabled()"
+      />
+    </div>
+  </ng-template>
+
+  <ng-template #rewardsFields>
+    <div class="settings-section">
+      <div class="settings-row">
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.rewards.coins' | t"
+          [value]="numberValue('coins')"
+          (valueChange)="setInteger('coins', $event)"
+          [error]="errorFor('coins')"
+          [disabled]="disabled()"
+        />
+        <generic-input
+          type="text"
+          inputmode="decimal"
+          [label]="'challengeSettings.rewards.xpMultiplier' | t"
+          [value]="xpValue()"
+          (valueChange)="setXpMultiplier($event)"
+          [error]="errorFor('xpMultiplier')"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <div class="settings-switches">
+        <generic-switch
+          [label]="'challengeSettings.rewards.qualityVariationEnabled' | t"
+          [checked]="settings().qualityVariationEnabled"
+          (checkedChange)="setBoolean('qualityVariationEnabled', $event)"
+          [disabled]="disabled()"
+        />
+        <generic-switch
+          [label]="'challengeSettings.rewards.aiAdjustmentEnabled' | t"
+          [checked]="settings().aiAdjustmentEnabled"
+          (checkedChange)="setBoolean('aiAdjustmentEnabled', $event)"
+          [disabled]="disabled()"
+        />
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #itemsFields>
+    <div class="settings-section">
+      <generic-switch
+        [label]="'challengeSettings.items.itemsAllowed' | t"
+        [checked]="settings().itemsAllowed"
+        (checkedChange)="setBoolean('itemsAllowed', $event)"
+        [disabled]="disabled()"
+      />
+
+      <div class="settings-row">
+        <generic-input
+          type="text"
+          [label]="'challengeSettings.items.allowedItemEffects' | t"
+          [hint]="'challengeSettings.items.effectsHint' | t"
+          [value]="effectsDraft()"
+          (valueChange)="setEffects($event)"
+          [error]="errorFor('allowedItemEffects')"
+          [disabled]="disabled() || !settings().itemsAllowed"
+        />
+        <generic-input
+          type="text"
+          inputmode="numeric"
+          [label]="'challengeSettings.items.maxItemsPerAttempt' | t"
+          [value]="numberValue('maxItemsPerAttempt')"
+          (valueChange)="setInteger('maxItemsPerAttempt', $event)"
+          [error]="errorFor('maxItemsPerAttempt')"
+          [disabled]="disabled() || !settings().itemsAllowed"
+        />
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #livesFields>
+    <div class="settings-section">
+      <generic-select
+        [label]="'challengeSettings.lives.lifeAtStakePolicy' | t"
+        [options]="options().lifeAtStakePolicy"
+        [value]="settings().lifeAtStakePolicy"
+        (valueChange)="setLifeAtStakePolicy($any($event))"
+        [disabled]="disabled()"
+      />
+
+      <div class="settings-switches">
+        <generic-switch
+          [label]="'challengeSettings.lives.recoveryAllowed' | t"
+          [checked]="settings().recoveryAllowed"
+          (checkedChange)="setBoolean('recoveryAllowed', $event)"
+          [disabled]="disabled()"
+        />
+        <generic-switch
+          [label]="'challengeSettings.lives.llmAllowed' | t"
+          [checked]="settings().llmAllowed"
+          (checkedChange)="setBoolean('llmAllowed', $event)"
+          [disabled]="disabled()"
+        />
+      </div>
+
+      <generic-input
+        type="text"
+        [label]="'challengeSettings.lives.llmComplexity' | t"
+        [value]="llmValue()"
+        (valueChange)="setLlmComplexity($event)"
+        [disabled]="disabled() || !settings().llmAllowed"
+      />
+    </div>
+  </ng-template>
+
+  <ng-template #visibilityFields>
+    <div class="settings-section">
+      <div class="settings-row">
+        <generic-switch
+          [label]="'challengeSettings.visibility.visibleBeforeOpen' | t"
+          [checked]="settings().visibleBeforeOpen"
+          (checkedChange)="setBoolean('visibleBeforeOpen', $event)"
+          [disabled]="disabled()"
+        />
+        <generic-select
+          [label]="'challengeSettings.visibility.resultsVisibility' | t"
+          [options]="options().resultsVisibility"
+          [value]="settings().resultsVisibility"
+          (valueChange)="setResultsVisibility($any($event))"
+          [disabled]="disabled()"
+        />
+      </div>
+    </div>
+  </ng-template>
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.window.title' | t" [open]="true">
+      <ng-container [ngTemplateOutlet]="windowFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="window" [hidden]="activeSection() !== 'window'">
+      <ng-container [ngTemplateOutlet]="windowFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.grading.title' | t">
+      <ng-container [ngTemplateOutlet]="gradingFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="grading" [hidden]="activeSection() !== 'grading'">
+      <ng-container [ngTemplateOutlet]="gradingFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.rewards.title' | t">
+      <ng-container [ngTemplateOutlet]="rewardsFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="rewards" [hidden]="activeSection() !== 'rewards'">
+      <ng-container [ngTemplateOutlet]="rewardsFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.items.title' | t">
+      <ng-container [ngTemplateOutlet]="itemsFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="items" [hidden]="activeSection() !== 'items'">
+      <ng-container [ngTemplateOutlet]="itemsFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.lives.title' | t">
+      <ng-container [ngTemplateOutlet]="livesFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="lives" [hidden]="activeSection() !== 'lives'">
+      <ng-container [ngTemplateOutlet]="livesFields" />
+    </section>
+  }
+
+  @if (activeSection() === null) {
+    <generic-disclosure [title]="'challengeSettings.visibility.title' | t">
+      <ng-container [ngTemplateOutlet]="visibilityFields" />
+    </generic-disclosure>
+  } @else {
+    <section data-settings-section="visibility" [hidden]="activeSection() !== 'visibility'">
+      <ng-container [ngTemplateOutlet]="visibilityFields" />
+    </section>
+  }
+</div>

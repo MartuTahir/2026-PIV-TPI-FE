@@ -4,8 +4,10 @@ import { Route } from '@angular/router';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { CohortRosterPageComponent } from './pages/cohort-roster-page/cohort-roster-page.component';
+import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
 import { CsvImportPageComponent } from './pages/csv-import-page/csv-import-page.component';
@@ -28,7 +30,14 @@ describe('COURSES_ROUTES', () => {
   it('nests every cohort section under the guarded cohort route', () => {
     const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
 
-    for (const section of ['general', 'roster', 'import', 'pending-requests', 'settings']) {
+    for (const section of [
+      'general',
+      'roster',
+      'import',
+      'pending-requests',
+      'groups',
+      'settings',
+    ]) {
       expect(childPaths).toContain(section);
     }
   });
@@ -60,6 +69,21 @@ describe('COURSES_ROUTES', () => {
     expect(paths.indexOf('access-denied')).toBeLessThan(paths.indexOf(':cohortId'));
   });
 
+  it('declares the trade deep link before the guarded cohort param route', () => {
+    const paths = COURSES_ROUTES.map(route => route.path);
+
+    expect(paths.indexOf(':courseId/trades/:tradeItemId')).toBeLessThan(paths.indexOf(':cohortId'));
+  });
+
+  it('lazy loads the marketplace offer detail for trade deep links', async () => {
+    const loadComponent = routeAt(':courseId/trades/:tradeItemId').loadComponent;
+    if (!loadComponent) {
+      throw new Error('trade deep link is not lazy loaded');
+    }
+
+    expect((await loadComponent()) as Type<unknown>).toBe(OfferDetailPageComponent);
+  });
+
   it('lazy loads the submodule page for the generic cohort sections', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const byPath = new Map(children.map(child => [child.path, child]));
@@ -81,6 +105,16 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await roster.loadComponent()) as Type<unknown>).toBe(CohortRosterPageComponent);
+  });
+
+  it('lazy loads the groups page for the groups section', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const groups = children.find(child => child.path === 'groups');
+    if (!groups?.loadComponent) {
+      throw new Error('groups is not lazy loaded');
+    }
+
+    expect((await groups.loadComponent()) as Type<unknown>).toBe(CohortGroupsPageComponent);
   });
 
   it('lazy loads the csv import page for the import section', async () => {
