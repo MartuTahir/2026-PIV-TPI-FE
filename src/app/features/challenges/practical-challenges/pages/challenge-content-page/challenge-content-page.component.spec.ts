@@ -15,9 +15,11 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
 
 describe('ChallengeContentPageComponent', () => {
+  const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
   const resourceStub = {
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
@@ -53,9 +55,12 @@ describe('ChallengeContentPageComponent', () => {
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  const setChallenge = (id = 'challenge-1', course = 'course-1'): void => {
+  const setChallenge = (id = 'challenge-1', course = 'course-1', cohort?: string): void => {
     fixture.componentRef.setInput('challengeId', id);
     fixture.componentRef.setInput('courseId', course);
+    if (cohort !== undefined) {
+      fixture.componentRef.setInput('cohortId', cohort);
+    }
   };
 
   const parseCase = (
@@ -97,11 +102,29 @@ describe('ChallengeContentPageComponent', () => {
     setChallenge();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
-  it('asks for the course before importing when the route did not carry one', () => {
+  it('imports the Motor challenge with the route cohort when the entry carries one', () => {
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('asks for the course and the type before importing when the route did not carry one', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
     fixture.detectChanges();
@@ -109,12 +132,21 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.needsCourse()).toBe(true);
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
     expect(nativeText()).toContain('¿En qué curso');
+    expect(nativeText()).toContain('Tipo de desafío');
+    expect(nativeText()).toContain('Comisión (courseCohortId)');
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-9');
+    fixture.componentInstance.courseForm.controls.type.setValue(ChallengeType.Refactoring);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-9');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-9',
+      ChallengeType.Refactoring,
+      'cohort-9',
+    );
   });
 
   it('resets the prepared state when the route changes to another challenge', () => {
@@ -122,22 +154,39 @@ describe('ChallengeContentPageComponent', () => {
     // must never be imported with the first one's course.
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-1', 'course-1');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
 
     fixture.componentRef.setInput('challengeId', 'challenge-2');
     fixture.componentRef.setInput('courseId', undefined);
+    fixture.componentRef.setInput('cohortId', undefined);
     fixture.detectChanges();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.needsCourse()).toBe(true);
-    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith('challenge-2', 'course-1');
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalledWith(
+      'challenge-2',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-2');
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith('challenge-2', 'course-2');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-2',
+      'course-2',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+    );
   });
 
   it('shows the Motor hand-off failure and retries it', () => {

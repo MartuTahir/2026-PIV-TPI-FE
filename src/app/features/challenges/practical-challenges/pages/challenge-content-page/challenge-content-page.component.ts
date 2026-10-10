@@ -24,7 +24,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
@@ -63,6 +63,23 @@ const CASE_VISIBILITY: Record<TemplateFileKind, 'PUBLIC' | 'PRIVATE'> = {
  * is a `.json` file under `tests/public/`.
  */
 const CASE_EXTENSION = '.json';
+
+/**
+ * Practical challenge types the professor can choose in the Motor hand-off,
+ * with the Spanish label shown in the selector. The language stays Java.
+ */
+const PRACTICAL_TYPE_OPTIONS: readonly { value: ChallengeType; label: string }[] = [
+  { value: ChallengeType.AlgorithmsWithAutomaticTests, label: 'Algoritmos con tests automáticos' },
+  { value: ChallengeType.Refactoring, label: 'Refactorización' },
+  { value: ChallengeType.TimedHackathon, label: 'Hackathon cronometrado' },
+  {
+    value: ChallengeType.ArchitectureAndMicroservicesModeling,
+    label: 'Arquitectura y microservicios',
+  },
+  { value: ChallengeType.CodeCompletion, label: 'Completar código' },
+  { value: ChallengeType.BugHunting, label: 'Búsqueda de bugs' },
+  { value: ChallengeType.VirtualPeerCodeReview, label: 'Revisión de código entre pares' },
+];
 
 /**
  * Tells whether a kind is a test case (as opposed to the starter code).
@@ -184,6 +201,19 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
           <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
             <label for="course">Curso (courseId)</label>
             <input id="course" formControlName="course" placeholder="ID del curso" />
+            <label for="cohort">Comisión (courseCohortId) — opcional</label>
+            <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
+            <p class="add__hint">
+              Si la comisión (cohorte) está, se usa para resolver el Git del template; si no, se cae
+              al curso.
+            </p>
+            <label for="type">Tipo de desafío</label>
+            <select id="type" formControlName="type">
+              @for (option of typeOptions; track option.value) {
+                <option [value]="option.value">{{ option.label }}</option>
+              }
+            </select>
+            <p class="add__hint">El lenguaje queda fijo en Java.</p>
             <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
               Preparar desafío
             </generic-button>
@@ -490,6 +520,12 @@ export class ChallengeContentPageComponent {
   readonly courseId = input<string>();
 
   /**
+   * Course cohort (comisión) carried by the route query parameters, when the
+   * entry knows it. It resolves the Git configuration ahead of the course.
+   */
+  readonly cohortId = input<string>();
+
+  /**
    * Course the professor is authoring the challenge for. It travels with the
    * Motor hand-off and resolves the Git configuration of the template, so the
    * page asks for it when the route did not carry one.
@@ -497,16 +533,37 @@ export class ChallengeContentPageComponent {
   readonly courseChosen = signal<string | undefined>(undefined);
 
   /**
+   * Course cohort (comisión) the professor is authoring the challenge for,
+   * optional. When present it wins over the course to resolve the Git
+   * configuration; absent, the backend falls back to the course.
+   */
+  readonly cohortChosen = signal<string | undefined>(undefined);
+
+  /**
+   * Practical challenge type the professor chose for the hand-off. It defaults
+   * to algorithms with automatic tests, the service's default when none travels.
+   */
+  readonly typeChosen = signal<ChallengeType>(ChallengeType.AlgorithmsWithAutomaticTests);
+
+  /**
+   * Type options shown in the hand-off selector.
+   */
+  readonly typeOptions = PRACTICAL_TYPE_OPTIONS;
+
+  /**
    * Whether the page still needs the course before it can prepare anything.
    */
   readonly needsCourse = computed(() => !this.courseChosen());
 
   /**
-   * Form the professor uses to choose the course when the entry did not carry
-   * one.
+   * Form the professor uses to choose the course, the optional course cohort
+   * and the challenge type when the entry did not carry a course. The language
+   * stays Java.
    */
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
+    cohort: [''],
+    type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
   /**
@@ -722,6 +779,7 @@ export class ChallengeContentPageComponent {
       this.ensuring.set(false);
       this.ensureError.set(undefined);
       this.courseChosen.set(undefined);
+      this.cohortChosen.set(undefined);
       this.contentSaved.set(false);
       this.contentError.set(undefined);
       this.statement.set('');
@@ -729,23 +787,28 @@ export class ChallengeContentPageComponent {
       this.statementError.set(undefined);
     });
 
-    // Uses the course carried by the route, when the hand-off knows it.
+    // Uses the course and the course cohort carried by the route, when the
+    // hand-off knows them.
     effect(() => {
       const courseId = this.courseId();
       if (courseId?.trim() && !this.courseChosen()) {
         this.courseChosen.set(courseId.trim());
       }
+      const cohortId = this.cohortId();
+      if (cohortId?.trim() && !this.cohortChosen()) {
+        this.cohortChosen.set(cohortId.trim());
+      }
     });
 
     // Materializes the challenge Motor hands over, then selects it: the entry
     // point of this page is a challenge Motor already owns, so it is imported
-    // here first (an existing challenge is answered as it is). The course the
-    // professor is authoring for travels with the request.
+    // here first (an existing challenge is answered as it is). The course, the
+    // optional course cohort and the chosen type travel with the request.
     effect(() => {
       const id = this.challengeId();
       const course = this.courseChosen();
       if (isWellFormedIdentifier(id) && course) {
-        this.ensureFromMotor(id, course);
+        this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
       }
     });
 
@@ -930,12 +993,15 @@ export class ChallengeContentPageComponent {
    * challenge that does not exist in this service yet.
    * @param id challenge identifier carried by the route
    * @param course course the professor is authoring the challenge for
+   * @param type practical challenge type chosen by the professor
+   * @param cohort optional course cohort (comisión) that resolves the Git
+   *        configuration ahead of the course
    */
-  private ensureFromMotor(id: string, course: string): void {
+  private ensureFromMotor(id: string, course: string, type: ChallengeType, cohort?: string): void {
     const generation = ++this.ensureGeneration;
     this.ensuring.set(true);
     this.ensureError.set(undefined);
-    this.service.ensureFromMotor(id, course).subscribe({
+    this.service.ensureFromMotor(id, course, type, cohort).subscribe({
       next: () => {
         if (generation !== this.ensureGeneration) {
           return;
@@ -954,8 +1020,8 @@ export class ChallengeContentPageComponent {
   }
 
   /**
-   * Takes the course typed by the professor and starts the Motor hand-off with
-   * it.
+   * Takes the course, the optional course cohort and the challenge type chosen
+   * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
     const course = this.courseForm.controls.course.value.trim();
@@ -963,6 +1029,9 @@ export class ChallengeContentPageComponent {
       return;
     }
     this.courseChosen.set(course);
+    const cohort = this.courseForm.controls.cohort.value.trim();
+    this.cohortChosen.set(cohort || undefined);
+    this.typeChosen.set(this.courseForm.controls.type.value);
   }
 
   /**
@@ -972,7 +1041,7 @@ export class ChallengeContentPageComponent {
     const id = this.challengeId();
     const course = this.courseChosen();
     if (isWellFormedIdentifier(id) && course) {
-      this.ensureFromMotor(id, course);
+      this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
     }
   }
 
