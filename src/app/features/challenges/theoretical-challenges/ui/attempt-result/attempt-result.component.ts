@@ -217,16 +217,16 @@ export const toResultRows = (
       }
 
       .outcome-correct .outcome-icon {
-        color: var(--tpi-green-400, #22c55e);
+        color: var(--tpi-success);
       }
 
       .outcome-partial .outcome-icon {
-        color: var(--tpi-gold-400, #f59e0b);
+        color: var(--tpi-warning);
       }
 
       .outcome-incorrect .outcome-icon,
       .outcome-penalized .outcome-icon {
-        color: var(--tpi-red-400, #ef4444);
+        color: var(--tpi-danger);
       }
 
       .statement,

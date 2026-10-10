@@ -1,3 +1,5 @@
+import { ChallengeSettings } from './challenge-settings';
+
 export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
@@ -21,19 +23,32 @@ export interface StartAttemptResponse {
  */
 export interface Challenge {
   id: string; // UUID
-  authorId: string; // UUID del profesor autor
+  authorId: string; // authoring professor UUID
   type: ChallengeType;
   status: ChallengeStatus;
-  incomplete: boolean; // true si aún no tiene material asociado
+  incomplete: boolean; // true while the current version has no material yet
   currentVersion: number;
   title: string;
-  description: string;
+  description: string | null;
   difficulty: ChallengeDifficulty;
   mandatory: boolean;
   retries: number;
-  approvalThreshold: number; // 0 a 100
-  contentReference?: string | null; // Referencia al material (null o undefined si está incomplete)
+  approvalThreshold: number; // within the score scale of the version (settings.maxScore)
+  dueDate?: string | null; // submission deadline (LocalDateTime, no time zone)
+  contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
+  settings?: ChallengeSettings;
+}
+
+/**
+ * Identity and lifecycle view returned by GET /challenges/{id}.
+ * The engine deliberately leaves title, instructions and material out of it.
+ */
+export interface ChallengeCatalog {
+  id: string; // UUID
+  status: ChallengeStatus;
+  currentVersion: number | null;
+  type: ChallengeType;
 }
 
 /**
@@ -46,9 +61,6 @@ export interface ChallengeResponse {
   totalElements: number;
   totalPages: number;
 }
-
-/** Alias for ChallengeResponse */
-export type ChallengeListResponse = ChallengeResponse;
 
 /**
  * Query parameter filters supported by the GET /api/engine-challenge/challenges endpoint.
@@ -73,6 +85,8 @@ export interface CreateChallengeRequest {
   mandatory: boolean;
   retries: number;
   approvalThreshold: number;
+  dueDate?: string | null;
+  settings?: ChallengeSettings;
 }
 
 /**
@@ -89,7 +103,34 @@ export type ChallengeFieldChange =
   | 'MANDATORY'
   | 'RETRIES'
   | 'APPROVAL_THRESHOLD'
-  | 'CONTENT_REFERENCE';
+  | 'DUE_DATE'
+  | 'CONTENT_REFERENCE'
+  | 'OPENS_AT'
+  | 'CLOSES_AT'
+  | 'LATE_POLICY'
+  | 'LATE_PENALTY_PERCENT'
+  | 'TIME_LIMIT_MINUTES'
+  | 'ON_TIME_LIMIT'
+  | 'COOLDOWN_MINUTES'
+  | 'GRADING_MODE'
+  | 'MAX_SCORE'
+  | 'THRESHOLD_INCLUSIVE'
+  | 'SCORE_ROUNDING'
+  | 'COUNTED_ATTEMPT'
+  | 'RETRY_PENALTY_PERCENT'
+  | 'COINS'
+  | 'XP_MULTIPLIER'
+  | 'QUALITY_VARIATION_ENABLED'
+  | 'AI_ADJUSTMENT_ENABLED'
+  | 'ITEMS_ALLOWED'
+  | 'ALLOWED_ITEM_EFFECTS'
+  | 'MAX_ITEMS_PER_ATTEMPT'
+  | 'LIFE_AT_STAKE_POLICY'
+  | 'RECOVERY_ALLOWED'
+  | 'LLM_ALLOWED'
+  | 'LLM_COMPLEXITY'
+  | 'VISIBLE_BEFORE_OPEN'
+  | 'RESULTS_VISIBILITY';
 
 /**
  * Historical version entry of a challenge returned by GET /challenges/{id}/versiones.
@@ -98,15 +139,17 @@ export interface ChallengeVersion {
   id: string; // UUID
   versionNumber: number;
   title: string;
-  description: string;
+  description: string | null;
   difficulty: ChallengeDifficulty;
   mandatory: boolean;
   retries: number;
   approvalThreshold: number;
+  dueDate?: string | null;
   contentReference?: string | null;
   changedFields: ChallengeFieldChange[];
   createdBy: string;
   createdAt: string;
+  settings?: ChallengeSettings;
 }
 
 /**
@@ -119,5 +162,7 @@ export interface UpdateChallengeRequest {
   mandatory: boolean;
   retries: number;
   approvalThreshold: number;
+  dueDate?: string | null;
+  settings?: ChallengeSettings;
   baseVersion: number;
 }

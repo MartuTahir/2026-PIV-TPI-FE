@@ -6,8 +6,8 @@ export interface CsatKpi {
   /** Course the KPIs belong to, or null for the whole platform (ADMIN). */
   courseId: string | null;
 
-  /** Answers per star, keyed by "1" to "5". */
-  distribution: Record<string, number>;
+  /** Answers per star, keyed by "1" to "5"; empty while the KPI is hidden (insufficient sample or before the course closes). */
+  distribution: Partial<Record<string, number>>;
 
   /** Answers received, not counting abstentions. */
   responses: number;

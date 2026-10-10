@@ -42,7 +42,12 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
               <td class="tabular">{{ f.position }}</td>
               <td class="staff__student">
                 <div class="staff__identity">
-                  <app-avatar-sprite class="rk-row__avatar" [config]="f.avatar" [height]="43" />
+                  <app-avatar-sprite
+                    label=""
+                    class="rk-row__avatar"
+                    [config]="f.avatar"
+                    [height]="43"
+                  />
                   <b class="staff__name">{{ f.name }} {{ f.lastName }}</b>
                 </div>
               </td>

@@ -1,5 +1,5 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { finalize } from 'rxjs';
 
@@ -7,7 +7,8 @@ import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
+import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
   type NotificationStreamEvent,
@@ -46,11 +47,14 @@ type NotificationBroadcastMessage =
 
 /**
  * Signal state and HTTP/SSE access for the in-app notification bell.
- * Every REST call opts out of the snake_case converter: this API is camelCase.
+ * REST bodies stay camelCase in the app. The case converter writes snake_case on the wire.
+ * SSE bypasses that interceptor, so the stream parser uses the same key transform.
  */
 @Injectable({ providedIn: 'root' })
 export class NotificationsService {
   private readonly http = inject(HttpGenericService);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(NOTIFICATIONS_CHANNEL) : null;
@@ -216,9 +220,11 @@ export class NotificationsService {
     }
     const incoming = event.notification;
     if (event.type === 'NOTIFICATION_RECEIVED') {
-      this.notificationsState.update(items =>
-        items.some(item => item.id === incoming.id) ? items : [incoming, ...items],
-      );
+      const alreadyExists = this.notificationsState().some(item => item.id === incoming.id);
+      this.notificationsState.update(items => (alreadyExists ? items : [incoming, ...items]));
+      if (!alreadyExists) {
+        this.handleReceivedNotification(incoming);
+      }
       return;
     }
     this.notificationsState.update(items =>
@@ -247,7 +253,7 @@ export class NotificationsService {
       return;
     }
     try {
-      const parsed: unknown = JSON.parse(trimmed);
+      const parsed: unknown = transformKeys(JSON.parse(trimmed), snakeToCamel);
       if (!isNotificationStreamEvent(parsed)) {
         return;
       }
@@ -257,15 +263,38 @@ export class NotificationsService {
     }
   }
 
+  private handleReceivedNotification(notification: UserNotification): void {
+    if (!this.isChatNotification(notification)) {
+      return;
+    }
+    if (this.isActiveFocusedChat(notification)) {
+      this.markAsRead(notification.id);
+      return;
+    }
+    this.toast.info(notification.title, notification.body);
+  }
+
+  private isChatNotification(notification: UserNotification): boolean {
+    return this.normalizeUrl(notification.targetUrl).startsWith('/chat/');
+  }
+
+  private isActiveFocusedChat(notification: UserNotification): boolean {
+    return (
+      document.hasFocus() &&
+      this.normalizeUrl(this.router.url) === this.normalizeUrl(notification.targetUrl)
+    );
+  }
+
+  private normalizeUrl(url: string | null): string {
+    return (url ?? '').split(/[?#]/, 1)[0];
+  }
+
   private publish(message: NotificationBroadcastMessage): void {
     this.channel?.postMessage(message);
   }
 
   private requestOptions(params?: RequestOptions['params']): RequestOptions {
-    return {
-      context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-      params,
-    };
+    return params ? { params } : {};
   }
 
   private isBroadcastMessage(value: unknown): value is NotificationBroadcastMessage {

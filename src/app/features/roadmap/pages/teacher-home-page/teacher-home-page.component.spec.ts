@@ -79,6 +79,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
 
     expect(links(fixture)).toContain(`/roadmap/teacher/build/${COURSE_SEED_ID}`);
     expect(links(fixture)).toContain(`/roadmap/teacher/map/${COURSE_SEED_ID}`);
+    expect(links(fixture)).toContain(`/roadmap/badges/${COURSE_SEED_ID}`);
   });
 
   it('creates a course and opens its editor', async () => {

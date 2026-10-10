@@ -10,6 +10,7 @@ import {
   COURSE_REQUIRED_MESSAGE,
   FUTURE_DATE_MESSAGE,
   ReportConfigFormComponent,
+  sanitizeMetricNote,
 } from './report-config-form.component';
 
 const CATALOG: ReportMetricInfo[] = [
@@ -542,18 +543,75 @@ describe('ReportConfigFormComponent', () => {
 
       const box = metricCheckbox('CSAT: % satisfechos');
       expect(box.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-      expect(box.textContent).toContain('Espera el contrato con T02.');
+      expect(box.textContent).toContain('Próximamente disponible (integración en curso).');
+      expect(renderedText()).toContain('No disponibles todavía');
     });
 
-    it('prefers the note of the backend as the reason', () => {
+    it('prefers the note of the backend as the reason and sanitizes internal team codes', () => {
       fixture.componentRef.setInput('metrics', [
-        { ...AWAITING, availability: 'NOT_PROVIDED', note: 'T02 no publica encuestas.' },
+        {
+          ...AWAITING,
+          availability: 'NOT_PROVIDED',
+          note: 'T02 no publica encuestas para este período.',
+        },
       ]);
       fixture.detectChanges();
 
-      expect(metricCheckbox('CSAT: % satisfechos').textContent).toContain(
-        'T02 no publica encuestas.',
-      );
+      const text = metricCheckbox('CSAT: % satisfechos').textContent ?? '';
+      expect(text).toContain('La fuente de datos no publica encuestas para este período.');
+      expect(text).not.toMatch(/\bT02\b/);
+    });
+
+    it('renders unavailable metric as checked when preset includes it and allows unchecking', () => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+      fixture.componentRef.setInput('preset', {
+        metrics: ['CSAT_SATISFIED_PCT'],
+        groupBy: [],
+        riskLevels: [],
+      });
+      fixture.detectChanges();
+
+      const box = metricCheckbox('CSAT: % satisfechos');
+      const input = box.querySelector<HTMLInputElement>('input');
+      expect(input?.disabled).toBe(false);
+      expect(input?.checked).toBe(true);
+    });
+
+    it('allows unchecking an unavailable metric if it was loaded from a preset', () => {
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+      fixture.componentRef.setInput('preset', {
+        metrics: ['CSAT_SATISFIED_PCT', 'APPROVAL_RATE'],
+        groupBy: [],
+        riskLevels: [],
+      });
+      fixture.detectChanges();
+
+      const box = metricCheckbox('CSAT: % satisfechos');
+      const input = box.querySelector<HTMLInputElement>('input');
+      expect(input?.disabled).toBe(false);
+      expect(input?.checked).toBe(true);
+
+      component.toggleMetric('CSAT_SATISFIED_PCT', false);
+      fixture.detectChanges();
+
+      expect(component.selectedMetrics()).not.toContain('CSAT_SATISFIED_PCT');
+      expect(component.selectedMetrics()).toContain('APPROVAL_RATE');
+      expect(input?.disabled).toBe(true);
+      expect(input?.checked).toBe(false);
+    });
+
+    it('falls back to default unavailable message when note is empty or whitespace only', () => {
+      fixture.componentRef.setInput('metrics', [
+        {
+          ...AWAITING,
+          availability: 'AWAITING_CONTRACT',
+          note: '   ',
+        },
+      ]);
+      fixture.detectChanges();
+
+      const text = metricCheckbox('CSAT: % satisfechos').textContent ?? '';
+      expect(text).toContain('Próximamente disponible (integración en curso).');
     });
 
     it('never selects a metric that is not available', () => {
@@ -572,6 +630,34 @@ describe('ReportConfigFormComponent', () => {
       fixture.detectChanges();
 
       expect(metricCheckbox('NEW_METRIC')).toBeTruthy();
+    });
+  });
+
+  describe('sanitizeMetricNote', () => {
+    it('returns empty string when input is empty or whitespace', () => {
+      expect(sanitizeMetricNote('')).toBe('');
+      expect(sanitizeMetricNote('   ')).toBe('');
+    });
+
+    it('replaces team codes at start of sentence with capitalized phrasing', () => {
+      expect(sanitizeMetricNote('T02 no publica encuestas.')).toBe(
+        'La fuente de datos no publica encuestas.',
+      );
+      expect(sanitizeMetricNote('T2 no publica encuestas.')).toBe(
+        'La fuente de datos no publica encuestas.',
+      );
+      expect(sanitizeMetricNote('Tema 02 no publica encuestas.')).toBe(
+        'La fuente de datos no publica encuestas.',
+      );
+    });
+
+    it('replaces team codes mid-sentence with lowercase phrasing', () => {
+      expect(sanitizeMetricNote('Esperando contrato con T02 para este período.')).toBe(
+        'Esperando contrato con la fuente de datos para este período.',
+      );
+      expect(sanitizeMetricNote('Integración de T11 pendiente.')).toBe(
+        'Integración de la fuente de datos pendiente.',
+      );
     });
   });
 });

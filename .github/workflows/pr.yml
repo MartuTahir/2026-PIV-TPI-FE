@@ -36,7 +36,7 @@ jobs:
             echo "$PROTECTED_MODIFIED"
 
             IS_AUTHORIZED=false
-            CODEOWNERS=("MercadoFabio" "JoaquinBenegas2" "Chapadiex" "412449-PICCO" "412061-Ibazeta" "421648-1W3-Sanchez-German-Manuel")
+            CODEOWNERS=("MercadoFabio" "JoaquinBenegas2" "Chapadiex" "412449-PICCO" "412061-Ibazeta" "martinatahir" "421648-1W3-Sanchez-German-Manuel")
             for owner in "${CODEOWNERS[@]}"; do
               if [ "${AUTHOR,,}" = "${owner,,}" ] || [ "${ACTOR,,}" = "${owner,,}" ]; then
                 IS_AUTHORIZED=true
@@ -54,7 +54,7 @@ jobs:
             if [ "$IS_AUTHORIZED" = false ]; then
               echo "::error::⛔ ACCESO DENEGADO: El usuario @$AUTHOR no tiene permisos para modificar archivos protegidos de configuración del proyecto."
               echo "::error::Archivos afectados: $(echo "$PROTECTED_MODIFIED" | tr '\n' ' ')"
-              echo "Solo los CODEOWNERS (@MercadoFabio, @JoaquinBenegas2, @Chapadiex, @412449-PICCO, @412061-Ibazeta, @421648-1W3-Sanchez-German-Manuel) o administradores del repositorio pueden modificar estos archivos."
+              echo "Solo los CODEOWNERS (@MercadoFabio, @JoaquinBenegas2, @Chapadiex, @412449-PICCO, @412061-Ibazeta, @martinatahir, @421648-1W3-Sanchez-German-Manuel) o administradores del repositorio pueden modificar estos archivos."
               exit 1
             else
               echo "✅ Modificación autorizada para @$AUTHOR (CODEOWNER/Admin)."

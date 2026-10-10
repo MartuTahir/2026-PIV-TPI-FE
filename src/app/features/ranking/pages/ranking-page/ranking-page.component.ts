@@ -142,7 +142,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
                   <td class="center num">{{ row.line.position }}</td>
                   <td>
                     <span class="who">
-                      <app-avatar-sprite [config]="row.line.avatar" [height]="32" />
+                      <app-avatar-sprite label="" [config]="row.line.avatar" [height]="32" />
                       {{ row.line.label }}
                     </span>
                   </td>

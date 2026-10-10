@@ -1,4 +1,7 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+
+import { I18nPort } from '../../core/i18n';
 
 /**
  * Routes for the Profile feature.
@@ -8,6 +11,14 @@ export const PROFILE_ROUTES: Routes = [
     path: '',
     loadComponent: () =>
       import('./pages/profile-page/profile-page.component').then(m => m.ProfilePageComponent),
+  },
+  {
+    path: 'sessions',
+    title: () => inject(I18nPort).t('profile.sessions.title'),
+    loadComponent: () =>
+      import('./pages/active-sessions-page/active-sessions-page.component').then(
+        m => m.ActiveSessionsPageComponent,
+      ),
   },
   {
     path: 'public/:id',

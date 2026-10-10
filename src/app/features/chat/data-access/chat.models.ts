@@ -5,14 +5,117 @@
  */
 
 /**
- * Chat room representation returned by `GET /api/chat/rooms` (tpi-notifications chat module).
- * Native wire format is camelCase.
+ * Channel returned by `GET /api/chat/channels`.
+ * The HTTP interceptor turns the snake_case wire into these camelCase fields.
  */
 export interface ChatRoom {
   /** Unique identifier of the chat room / channel. */
   readonly id: string;
   /** Human-readable display name of the room. */
   readonly name: string;
+}
+
+/** Room kinds stored by the notifications chat API. */
+export type ConversationKind =
+  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP';
+
+/** Who may read or write a room. */
+export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
+
+/** Role a person has inside one room. */
+export type ParticipantRole = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'AGENT';
+
+/** What an archive keeps. The interceptor reads the snake_case wire. */
+export interface ArchiveFlags {
+  readonly archiveEffect: 'NONE' | 'ARCHIVED';
+  readonly aiInteractionsPreserved: boolean;
+  readonly pendingModerationKept: boolean;
+}
+
+/** One room returned by `GET /api/chat/conversations`. */
+export interface Conversation {
+  readonly id: string;
+  readonly kind: ConversationKind;
+  readonly courseId: string | null;
+  readonly access: RoomAccess;
+  readonly canWrite: boolean;
+  readonly archive: ArchiveFlags;
+  readonly memberIds: readonly string[];
+}
+
+/** One person the caller already knows and offers to chat. */
+export interface DirectoryPerson {
+  readonly id: string;
+  readonly role: ParticipantRole;
+}
+
+/** One course roster the caller already knows. */
+export interface DirectoryCourse {
+  readonly id: string;
+  readonly phase: string;
+  readonly studentIds: readonly string[];
+  readonly teacherIds: readonly string[];
+}
+
+/** `POST /api/chat/directory`. Chat does not own users, so the caller supplies them. */
+export interface DirectoryRequest {
+  readonly actor: DirectoryPerson;
+  readonly people: readonly DirectoryPerson[];
+  readonly courses: readonly DirectoryCourse[];
+}
+
+/** One room the directory says the actor may open. */
+export interface ConversationOffer {
+  readonly kind: ConversationKind;
+  readonly courseId: string | null;
+  readonly peerId: string | null;
+  readonly access: RoomAccess;
+}
+
+/** `POST /api/chat/conversations`. Opens the room for one offer. */
+export interface OpenConversationRequest {
+  readonly actor: DirectoryPerson;
+  readonly offer: ConversationOffer;
+}
+
+/** Spanish label for a room kind. */
+export function conversationKindLabel(kind: ConversationKind): string {
+  switch (kind) {
+    case 'STUDENT_PAIR':
+      return 'Compañeros';
+    case 'STUDENT_TEACHER':
+      return 'Alumno y docente';
+    case 'STAFF':
+      return 'Equipo docente';
+    case 'ADMIN_DIRECT':
+      return 'Administración';
+    case 'GROUP':
+      return 'Grupo del curso';
+  }
+}
+
+/** One stored line from `GET /api/chat/channels/{channelId}/messages`. */
+export interface ChannelMessage {
+  readonly id: string;
+  readonly authorId: string;
+  readonly authorRole: string;
+  readonly content: string;
+  readonly createdAt: string;
+}
+
+/** Newest-first page of a channel the caller belongs to. */
+export interface ChannelMessagePage {
+  readonly messages: readonly ChannelMessage[];
+  readonly nextCursor: string | null;
+}
+
+/** Live line pushed to `/topic/channels/{channelId}`. */
+export interface ChatLiveMessage {
+  readonly messageId: string;
+  readonly channelId: string;
+  readonly authorId: string;
+  readonly body: string;
+  readonly createdAt: string;
 }
 
 /**
@@ -30,6 +133,22 @@ export interface ChatMessageDto {
   readonly blocked: boolean;
 }
 
+/** Lifecycle status for a blocked-message appeal. */
+export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+/** Request payload for `POST /api/chat/messages/{messageId}/appeals`. */
+export interface ChatAppealSubmissionRequest {
+  readonly appealReason: string;
+}
+
+/** Response returned after a blocked-message appeal is created. */
+export interface ChatAppealSubmissionResponse {
+  readonly appealId: string;
+  readonly messageId: string;
+  readonly status: ChatAppealStatus;
+  readonly createdAt: string;
+}
+
 /**
  * Client payload for sending a message via HTTP REST command.
  */
@@ -43,36 +162,9 @@ export interface SendChatMessageRequest {
 }
 
 /**
- * Wire DTO sent by Spring STOMP backend to the private user feedback destination:
- * `/user/queue/chat-feedback`.
- *
- * Wire format is strictly snake_case due to global Jackson serialization
- * (specified in `GUIA_FRONTEND_HU4_4.md` and `CONTRATO-MODERACION-LLM-CHAT.md`).
- */
-export interface MessageBlockedFeedbackDto {
-  /** Backend-generated message UUID (persisted as BLOCKED). */
-  readonly message_id: string;
-  /** Target channel/room UUID where the message was originally sent. */
-  readonly channel_id?: string;
-  /**
-   * Client-generated correlation UUIDv4 sent during STOMP publication.
-   * Used by the frontend state manager to match the provisional local bubble.
-   */
-  readonly client_message_id?: string;
-  /** Fixed delivery status string indicating moderation rejection. */
-  readonly delivery_status: 'BLOCKED';
-  /**
-   * Opaque, neutral explanatory copy provided by backend to display in the UI.
-   * Example: "Tu mensaje no pudo ser entregado por las políticas de convivencia."
-   */
-  readonly display_message: string;
-  /** ISO-8601 server timestamp when the block verdict was recorded. */
-  readonly timestamp: string;
-}
-
-/**
- * Normalized domain representation of the blocked feedback event.
- * Mapped to camelCase for clean architecture usage across application layers.
+ * Blocked-message feedback from `/user/queue/chat-feedback`.
+ * The STOMP client applies the same key transform as the HTTP interceptor,
+ * so this type is camelCase like the rest of the app.
  */
 export interface MessageBlockedFeedback {
   /** Backend message UUID. */
@@ -132,20 +224,15 @@ export interface LocalChatMessage {
 }
 
 /**
- * Payload sent to STOMP destination `/app/channel/{channelId}/messages`.
- * Includes dual-cased correlation identifiers to ensure interoperability.
+ * Body of `SEND /app/channels/{channelId}/send`.
+ * The author is the session principal and the channel is the destination.
+ * `ChatStompService` turns these camelCase keys into snake_case on the frame.
  */
 export interface SendStompChatMessagePayload {
-  /** Correlation UUID generated by the frontend. */
+  /** Plain text. Wire key: `content`. */
+  readonly content: string;
+  /** Client correlation id. Wire key: `client_message_id`. */
   readonly clientMessageId: string;
-  /** Snake_case alias for Spring Jackson mapping compatibility. */
-  readonly client_message_id: string;
-  /** Channel or room identifier. */
-  readonly channelId: string;
-  /** Author UUID. */
-  readonly authorId: string;
-  /** Message text content. */
-  readonly body: string;
 }
 
 /**
@@ -185,9 +272,20 @@ export interface StompFrame {
 export type StompConnectionStatus =
   'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'ERROR';
 
-/**
- * Active subscription handle returned by the STOMP client.
- */
+/** Lifecycle the composer uses to decide if a room still accepts messages. */
+export type ChatChannelStatus = 'OPEN' | 'READ_ONLY';
+
+/** Access result for the caller of a conversation. */
+export type ChatChannelAccess = 'OPEN' | 'CLOSED';
+
+/** Broker or REST rejection the composer is allowed to explain. */
+export interface ChatQueueError {
+  readonly status?: number;
+  readonly code?: string;
+  readonly retryAfterSeconds?: number;
+}
+
+/** Active subscription handle returned by the STOMP client. */
 export interface StompSubscriptionHandle {
   /** Internal unique subscription identifier. */
   readonly id: string;

@@ -26,7 +26,7 @@ describe('ROADMAP_ROUTES', () => {
     expect(TestBed.inject(Router).url).toBe('/teacher');
   });
 
-  it.each(['/teacher', '/student', '/badges'])(
+  it.each(['/teacher', '/student', '/badges/test-cohort'])(
     'renders %s with the data ports provided by the route injector',
     async url => {
       const harness = await RouterTestingHarness.create();

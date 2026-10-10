@@ -36,7 +36,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       }
 
       a.active {
-        color: var(--tpi-cyan-400, #22d3ee);
+        color: var(--tpi-primary);
         border-bottom-color: currentcolor;
       }
     `,

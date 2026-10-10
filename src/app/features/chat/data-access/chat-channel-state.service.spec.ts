@@ -3,7 +3,7 @@ import { DestroyRef, Injector } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MessageBlockedFeedbackDto, SendStompChatMessagePayload } from './chat.models';
+import { MessageBlockedFeedback, SendStompChatMessagePayload } from './chat.models';
 import { ChatChannelStateService, CHAT_FEEDBACK_DESTINATION } from './chat-channel-state.service';
 import { ChatStompService } from './chat-stomp.service';
 
@@ -86,14 +86,13 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       // Verify STOMP frame dispatched
       expect(stompMock.sentMessages.length).toBe(1);
       const dispatched = stompMock.sentMessages[0];
-      expect(dispatched.destination).toBe('/app/channel/channel-101/messages');
+      expect(dispatched.destination).toBe('/app/channels/channel-101/send');
 
       const payload = dispatched.payload as SendStompChatMessagePayload;
       expect(payload.clientMessageId).toBe(correlationId);
-      expect(payload.client_message_id).toBe(correlationId);
-      expect(payload.body).toBe('Hola a todos');
-      expect(payload.channelId).toBe('channel-101');
-      expect(payload.authorId).toBe('user-99');
+      expect(payload.content).toBe('Hola a todos');
+      expect(payload).not.toHaveProperty('authorId');
+      expect(payload).not.toHaveProperty('client_message_id');
     });
 
     it('throws error when attempting to send without active channel', () => {
@@ -116,12 +115,12 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages()[0].status).toBe('SENDING');
 
       // Incoming feedback event matching client_message_id
-      const feedbackDto: MessageBlockedFeedbackDto = {
-        message_id: 'backend-msg-555',
-        channel_id: 'channel-101',
-        client_message_id: correlationId,
-        delivery_status: 'BLOCKED',
-        display_message: 'Tu mensaje no pudo ser entregado por las políticas de convivencia.',
+      const feedbackDto: MessageBlockedFeedback = {
+        messageId: 'backend-msg-555',
+        channelId: 'channel-101',
+        clientMessageId: correlationId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Tu mensaje no pudo ser entregado por las políticas de convivencia.',
         timestamp: '2026-10-08T12:00:00Z',
       };
 
@@ -131,6 +130,7 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(messages.length).toBe(1);
 
       const blockedMsg = messages[0];
+      expect(blockedMsg.id).toBe('backend-msg-555');
       expect(blockedMsg.status).toBe('BLOCKED');
       expect(blockedMsg.displayMessage).toBe(
         'Tu mensaje no pudo ser entregado por las políticas de convivencia.',
@@ -158,11 +158,11 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       service.initializeChannel('channel-101');
       service.sendMessage('user-99', 'Mensaje válido');
 
-      const unmatchedDto: MessageBlockedFeedbackDto = {
-        message_id: 'backend-msg-999',
-        client_message_id: 'unmatched-uuid-888',
-        delivery_status: 'BLOCKED',
-        display_message: 'Mensaje no entregado.',
+      const unmatchedDto: MessageBlockedFeedback = {
+        messageId: 'backend-msg-999',
+        clientMessageId: 'unmatched-uuid-888',
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Mensaje no entregado.',
         timestamp: '2026-10-08T12:05:00Z',
       };
 
@@ -178,10 +178,10 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       service.initializeChannel('channel-101');
       const correlationId = service.sendMessage('user-99', 'Mensaje sospechoso');
 
-      const fallbackDto: MessageBlockedFeedbackDto = {
-        message_id: correlationId,
-        delivery_status: 'BLOCKED',
-        display_message: 'Tu mensaje fue retenido.',
+      const fallbackDto: MessageBlockedFeedback = {
+        messageId: correlationId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Tu mensaje fue retenido.',
         timestamp: '2026-10-08T12:10:00Z',
       };
 
@@ -198,10 +198,10 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       const initialId = service.sendMessage('user-99', 'Texto bloqueado');
 
       stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        message_id: 'msg-1',
-        client_message_id: initialId,
-        delivery_status: 'BLOCKED',
-        display_message: 'Bloqueado por convivencia.',
+        messageId: 'msg-1',
+        clientMessageId: initialId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado por convivencia.',
         timestamp: '2026-10-08T12:00:00Z',
       });
 
@@ -221,8 +221,9 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       // Verify second STOMP dispatch
       expect(stompMock.sentMessages.length).toBe(2);
       const retryDispatch = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
+      expect(stompMock.sentMessages[1].destination).toBe('/app/channels/channel-101/send');
       expect(retryDispatch.clientMessageId).toBe(newCorrelationId);
-      expect(retryDispatch.body).toBe('Texto bloqueado');
+      expect(retryDispatch.content).toBe('Texto bloqueado');
     });
 
     it('edits a blocked message body, resets status to SENDING, and re-dispatches', () => {
@@ -230,10 +231,10 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       const initialId = service.sendMessage('user-99', 'Texto con error');
 
       stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        message_id: 'msg-1',
-        client_message_id: initialId,
-        delivery_status: 'BLOCKED',
-        display_message: 'Bloqueado.',
+        messageId: 'msg-1',
+        clientMessageId: initialId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
         timestamp: '2026-10-08T12:00:00Z',
       });
 
@@ -247,7 +248,7 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
 
       expect(stompMock.sentMessages.length).toBe(2);
       const editDispatch = stompMock.sentMessages[1].payload as SendStompChatMessagePayload;
-      expect(editDispatch.body).toBe('Texto corregido y educado');
+      expect(editDispatch.content).toBe('Texto corregido y educado');
     });
 
     it('discards a blocked message removing it from the local messages list', () => {
@@ -255,10 +256,10 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       const initialId = service.sendMessage('user-99', 'Texto a descartar');
 
       stompMock.emitToDestination(CHAT_FEEDBACK_DESTINATION, {
-        message_id: 'msg-1',
-        client_message_id: initialId,
-        delivery_status: 'BLOCKED',
-        display_message: 'Bloqueado.',
+        messageId: 'msg-1',
+        clientMessageId: initialId,
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Bloqueado.',
         timestamp: '2026-10-08T12:00:00Z',
       });
 
@@ -281,23 +282,28 @@ describe('ChatChannelStateService (HU 4/4 & RF-CHT-12 Correlation)', () => {
       expect(service.messages()[0].status).toBe('SENDING');
 
       // Public broadcast arrives reflecting the sent message
-      stompMock.emitToDestination('/topic/channel.channel-101', {
-        id: 'server-id-1',
-        clientMessageId: myId,
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-id-1',
+        channelId: 'channel-101',
         authorId: 'user-99',
         body: 'Mensaje exitoso',
+        createdAt: '2026-10-08T12:00:00Z',
       });
 
       expect(service.messages()[0].status).toBe('DELIVERED');
+      expect(service.messages()[0].id).toBe('server-id-1');
+      expect(service.messages()[0].clientMessageId).toBe(myId);
     });
 
     it('appends incoming message from other authors as DELIVERED with from: them', () => {
       service.initializeChannel('channel-101');
 
-      stompMock.emitToDestination('/topic/channel.channel-101', {
-        id: 'server-id-2',
+      stompMock.emitToDestination('/topic/channels/channel-101', {
+        messageId: 'server-id-2',
+        channelId: 'channel-101',
         authorId: 'other-user',
         body: 'Hola compañero',
+        createdAt: '2026-10-08T12:00:00Z',
       });
 
       const messages = service.messages();

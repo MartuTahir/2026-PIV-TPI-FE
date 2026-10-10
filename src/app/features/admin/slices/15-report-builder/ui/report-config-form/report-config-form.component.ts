@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericTabs,
@@ -40,6 +40,7 @@ import {
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
@@ -67,6 +68,27 @@ interface Choice<T extends string> {
   description?: string;
 }
 
+/** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
+const INTERNAL_TEAM_CODE_PATTERN = /\b(?:tema\s*\d{1,2}|t\d{1,2})\b/gi;
+
+/**
+ * Sanitizes backend notes so internal team codes (e.g., T02, T2, Tema 2) are replaced with user-friendly terms.
+ *
+ * @param note Raw note from the backend.
+ * @returns Sanitized note safe for UI display.
+ */
+export function sanitizeMetricNote(note: string): string {
+  const trimmed = note.trim();
+  if (trimmed === '') {
+    return '';
+  }
+  return trimmed
+    .replace(INTERNAL_TEAM_CODE_PATTERN, (_match, offset: number) =>
+      offset === 0 ? 'La fuente de datos' : 'la fuente de datos',
+    )
+    .trim();
+}
+
 /**
  * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
  *
@@ -77,12 +99,13 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
   if (info.availability === 'AVAILABLE') {
     return '';
   }
-  if (info.note) {
-    return info.note;
+  const sanitized = info.note ? sanitizeMetricNote(info.note) : '';
+  if (sanitized.length > 0) {
+    return sanitized;
   }
   return info.availability === 'AWAITING_CONTRACT'
-    ? `Espera el contrato con ${info.sourceTeam}.`
-    : 'La fuente no provee este dato.';
+    ? 'Próximamente disponible (integración en curso).'
+    : 'Dato no suministrado por la fuente actual.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -106,11 +129,12 @@ interface FilterTabItem {
 @Component({
   selector: 'app-report-config-form',
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericTabs,
   ],
@@ -203,6 +227,16 @@ export class ReportConfigFormComponent {
       disabled: info.availability !== 'AVAILABLE',
       description: metricUnavailableReason(info),
     })),
+  );
+
+  /** Metrics currently supported and selectable in the builder. */
+  readonly availableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => !choice.disabled),
+  );
+
+  /** Metrics pending integration or contract agreement, displayed grouped and disabled. */
+  readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
+    this.metricChoices().filter(choice => choice.disabled),
   );
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({

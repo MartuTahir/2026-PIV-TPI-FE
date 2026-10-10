@@ -3,12 +3,11 @@ import { formatDate } from '@angular/common';
 
 import { AuditEntry } from '../../data-access/admin-audit.models';
 import {
-  AdminAuditTableComponent,
   AUDIT_TIMESTAMP_FORMAT,
   MISSING_VALUE,
   resourceOf,
-  traceOf,
-} from './admin-audit-table.component';
+} from '../../data-access/audit-entry.view';
+import { AdminAuditTableComponent, traceOf } from './admin-audit-table.component';
 
 const entry: AuditEntry = {
   eventId: 'evt-1',

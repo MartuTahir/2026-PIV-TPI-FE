@@ -9,6 +9,7 @@ import {
   Activity,
   CONTENT_LINK_FAILED,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -21,17 +22,20 @@ import {
   SectionMaterials,
   SectionReadingProgress,
   Student,
+  StudentLevel,
 } from '../roadmap/roadmap.models';
 import { RoadmapDataPort } from '../roadmap/roadmap-data.port';
 import {
   BackendAvailabilityRequest,
   BackendContentLinkRequest,
   BackendContentRead,
+  BackendCourseMaterials,
   BackendNodeDetail,
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendRulesResponse,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 import {
@@ -42,7 +46,9 @@ import {
   toLinkableMaterials,
 } from './courses-material';
 import {
+  backendCourseMaterialsToCourseMaterials,
   backendNodeDetailToNodeDetail,
+  backendLevelToStudentLevel,
   backendNodeToActivity,
   backendProgressToProgress,
   backendRoadmapToRoadmap,
@@ -635,6 +641,23 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
+  /**
+   * HU-38: level of the authenticated student (`LevelController.myLevel`, `hasRole('STUDENT')`:
+   * teachers/admins and students not enrolled in the course get 403).
+   */
+  override getMyLevel(courseCohortId: string): Observable<StudentLevel> {
+    return this.http
+      .get<ApiResponse<BackendStudentLevel>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/me/level`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendStudentLevel>) =>
+          backendLevelToStudentLevel(response.data),
+        ),
+        this.fail('getMyLevel'),
+      );
+  }
+
   override getSectionReadingProgress(
     studentId: string,
     courseCohortId: string,
@@ -688,6 +711,24 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           backendNodeDetailToNodeDetail(response.data),
         ),
         this.fail('getNodeDetail'),
+      );
+  }
+
+  /**
+   * T-46.2: theory material of the course grouped by unit. The backend takes the student from the
+   * Gateway principal (`hasRole('STUDENT')` only); a student who is not enrolled gets 403
+   * `student.not-enrolled`. It degrades to `NOT_AVAILABLE` per material when Courses fails, still 200.
+   */
+  override getUnitMaterials(courseCohortId: string): Observable<CourseMaterials> {
+    return this.http
+      .get<ApiResponse<BackendCourseMaterials>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/materials`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendCourseMaterials>) =>
+          backendCourseMaterialsToCourseMaterials(courseCohortId, response.data),
+        ),
+        this.fail('getUnitMaterials'),
       );
   }
 
