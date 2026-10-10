@@ -48,6 +48,7 @@ describe('shell navigation', () => {
       '/admin',
       '/admin/admins',
       '/admin/parameters',
+      '/admin/llm/providers',
       '/admin/alerts',
       '/admin/reports/builder',
     ]);

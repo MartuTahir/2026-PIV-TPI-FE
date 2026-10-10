@@ -830,14 +830,15 @@
       },
       "groups": {
         "accounts": "Cuentas",
-        "config": "Configuración e IA",
+        "config": "Configuración",
+        "ai": "IA",
         "monitoring": "Monitoreo",
         "reports": "Reportes y auditoría"
       },
       "sections": {
         "admins": "Administradores",
         "users": "Usuarios",
-        "whitelist": "Whitelist",
+        "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",

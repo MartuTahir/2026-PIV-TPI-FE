@@ -67,6 +67,13 @@ export const GROUPS: readonly BackofficeGroup[] = [
         route: '/admin/parameters',
         capability: 'editGlobalConfig',
       },
+    ],
+  },
+  {
+    id: 'ai',
+    labelKey: 'admin.backoffice.groups.ai',
+    icon: 'bot',
+    sections: [
       {
         id: 'providers',
         labelKey: `${NAV}.providers`,

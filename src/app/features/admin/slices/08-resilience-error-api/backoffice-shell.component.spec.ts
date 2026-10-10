@@ -115,7 +115,11 @@ describe('BackofficeShellComponent', () => {
       const { host } = await renderAt('/admin/users', [allowing('all')]);
 
       expect(host.querySelector('.group-label')).toBeNull();
-      expect(tabButtons(host).map(tabName)).toEqual(['Administradores', 'Usuarios', 'Whitelist']);
+      expect(tabButtons(host).map(tabName)).toEqual([
+        'Administradores',
+        'Usuarios',
+        'Solicitudes de acceso',
+      ]);
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
       expect(selected.map(tabName)).toEqual(['Usuarios']);
     });
@@ -130,7 +134,7 @@ describe('BackofficeShellComponent', () => {
     it('keeps the group of a screen that hangs from one of its sections', async () => {
       const { host } = await renderAt('/admin/llm/golden-set/runs', [allowing('all')]);
 
-      expect(trail(host)).toContain('Configuración e IA');
+      expect(trail(host)).toContain('IA');
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
       expect(selected.map(tabName)).toEqual(['Calibración']);
     });
@@ -148,7 +152,7 @@ describe('BackofficeShellComponent', () => {
       ]);
 
       // THEN: no tab leads to a route the GESTOR cannot open
-      expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Whitelist']);
+      expect(tabButtons(host).map(tabName)).toEqual(['Usuarios', 'Solicitudes de acceso']);
     });
 
     it('does not request health data for a user who cannot read it', () => {
@@ -253,9 +257,7 @@ describe('BackofficeShellComponent', () => {
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
       const { shell } = await openAt('/admin/parameters/PAR-01/history');
 
-      expect(trail(shell)).toBe(
-        'Backoffice / Configuración e IA / Parámetros / Historial de PAR-01',
-      );
+      expect(trail(shell)).toBe('Backoffice / Configuración / Parámetros / Historial de PAR-01');
       expect(shell.querySelector('.tpi-current')?.getAttribute('aria-current')).toBe('page');
     });
 
@@ -278,9 +280,7 @@ describe('BackofficeShellComponent', () => {
     it('keeps the calibration section as the parent of its runs', async () => {
       const { shell } = await openAt('/admin/llm/golden-set/runs');
 
-      expect(trail(shell)).toBe(
-        'Backoffice / Configuración e IA / Calibración / Corridas de calibración',
-      );
+      expect(trail(shell)).toBe('Backoffice / IA / Calibración / Corridas de calibración');
     });
 
     it('goes back to the section when its crumb is clicked', async () => {
@@ -298,7 +298,7 @@ describe('BackofficeShellComponent', () => {
       shell.querySelectorAll<HTMLButtonElement>('nav.tpi-campus-breadcrumb .crumb')[1]?.click();
       await settle();
 
-      expect(router.url).toBe('/admin/parameters');
+      expect(router.url).toBe('/admin/llm/providers');
     });
 
     it('goes back to the overview from the home shortcut', async () => {
