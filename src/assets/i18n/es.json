@@ -213,7 +213,11 @@
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
     "no": "No",
-    "difficulties": { "BASIC": "Básico", "MEDIUM": "Intermedio", "ADVANCED": "Avanzado" },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    },
     "title": "Historial de versiones",
     "catalog": "Catálogo de desafíos",
     "breadcrumb": "Migas de navegación",
@@ -233,7 +237,10 @@
     "updated": "Se modificaron: {{ fields }}.",
     "unknownAuthor": "Responsable no informado",
     "close": "Cerrar",
-    "types": { "PRACTICAL": "Práctico", "THEORETICAL": "Teórico" },
+    "types": {
+      "PRACTICAL": "Práctico",
+      "THEORETICAL": "Teórico"
+    },
     "columns": {
       "version": "Versión",
       "date": "Fecha",
@@ -855,6 +862,56 @@
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
+    }
+  },
+  "marketplace": {
+    "purchases": {
+      "title": "Mis compras",
+      "subtitle": "Consultá tus compras y el estado de cada entrega.",
+      "unavailableTitle": "Historial no disponible",
+      "unavailableDescription": "Solo podés consultar tus propias compras como alumno del curso.",
+      "loading": "Cargando tus compras...",
+      "errorTitle": "No pudimos cargar tus compras",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay compras en esta página",
+      "emptyDescription": "Las compras que hagas en este curso aparecen acá.",
+      "storefront": "Ir a la vitrina",
+      "listLabel": "Historial de compras",
+      "reward": "Recompensa del curso",
+      "coins": "monedas",
+      "purchase": "Compra",
+      "pages": "Páginas de compras",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "refresh": "Actualizar",
+      "pageSummary": "Página {{ page }} de {{ total }}",
+      "tryLater": "Volvé a intentarlo en unos segundos.",
+      "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
+      "checkStatus": "Consultar estado",
+      "validationErrors": "Errores de validación"
+    },
+    "orderStatus": {
+      "processingLabel": "En proceso",
+      "processingTitle": "Compra en proceso",
+      "processingDetail": "Tu compra está en proceso…",
+      "confirmedLabel": "Confirmada",
+      "confirmedTitle": "¡Compra confirmada!",
+      "confirmedDetail": "El ítem ya está en tu inventario.",
+      "rejectedLabel": "Rechazada",
+      "rejectedTitle": "La compra fue rechazada",
+      "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
+      "expiredLabel": "Expirada",
+      "expiredTitle": "La reserva expiró",
+      "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
+      "cancelledLabel": "Cancelada",
+      "cancelledTitle": "La compra fue cancelada",
+      "notCharged": "La compra no se completó y no se descontaron monedas.",
+      "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
+      "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",
+      "uncreditedLabel": "Cobrada sin ítem",
+      "uncreditedTitle": "No pudimos entregarte el ítem",
+      "uncreditedDetail": "Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.",
+      "insufficient": "No te alcanzan las monedas. No se te cobró nada."
     }
   },
   "chat": {

@@ -213,7 +213,11 @@
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
     "no": "No",
-    "difficulties": { "BASIC": "Basic", "MEDIUM": "Intermediate", "ADVANCED": "Advanced" },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    },
     "title": "Version history",
     "catalog": "Challenge catalog",
     "breadcrumb": "Breadcrumb navigation",
@@ -233,7 +237,10 @@
     "updated": "Updated: {{ fields }}.",
     "unknownAuthor": "Author not provided",
     "close": "Close",
-    "types": { "PRACTICAL": "Practical", "THEORETICAL": "Theoretical" },
+    "types": {
+      "PRACTICAL": "Practical",
+      "THEORETICAL": "Theoretical"
+    },
     "columns": {
       "version": "Version",
       "date": "Date",
@@ -855,6 +862,56 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+    }
+  },
+  "marketplace": {
+    "purchases": {
+      "title": "My purchases",
+      "subtitle": "Review your purchases and each delivery status.",
+      "unavailableTitle": "History unavailable",
+      "unavailableDescription": "You can only view your own purchases as a student in this course.",
+      "loading": "Loading your purchases...",
+      "errorTitle": "We could not load your purchases",
+      "retry": "Retry",
+      "emptyTitle": "There are no purchases on this page yet",
+      "emptyDescription": "Purchases made in this course appear here.",
+      "storefront": "Go to the storefront",
+      "listLabel": "Purchase history",
+      "reward": "Course reward",
+      "coins": "coins",
+      "purchase": "Purchase",
+      "pages": "Purchase pages",
+      "previous": "Previous",
+      "next": "Next",
+      "refresh": "Refresh",
+      "pageSummary": "Page {{ page }} of {{ total }}",
+      "tryLater": "Try again in a few seconds.",
+      "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
+      "checkStatus": "Check status",
+      "validationErrors": "Validation errors"
+    },
+    "orderStatus": {
+      "processingLabel": "Processing",
+      "processingTitle": "Purchase processing",
+      "processingDetail": "Your purchase is processing…",
+      "confirmedLabel": "Confirmed",
+      "confirmedTitle": "Purchase confirmed!",
+      "confirmedDetail": "The item is now in your inventory.",
+      "rejectedLabel": "Rejected",
+      "rejectedTitle": "The purchase was rejected",
+      "genericFailure": "We could not complete the purchase. You were not charged.",
+      "expiredLabel": "Expired",
+      "expiredTitle": "The reservation expired",
+      "expiredDetail": "The coin reservation expired. You were not charged; try again.",
+      "cancelledLabel": "Cancelled",
+      "cancelledTitle": "The purchase was cancelled",
+      "notCharged": "The purchase was not completed and no coins were deducted.",
+      "refunded": "The item could not be delivered. Your coins were refunded.",
+      "cancelledDetail": "The purchase could not be completed. You can try again.",
+      "uncreditedLabel": "Charged without item",
+      "uncreditedTitle": "We could not deliver your item",
+      "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
+      "insufficient": "You do not have enough coins. You were not charged."
     }
   },
   "chat": {
