@@ -930,9 +930,10 @@
       "registerTitle": "Invitation for {{ role }}",
       "expires": "The link expires on {{ date }}.",
       "email": "Invited email:",
-      "firstNames": "First names",
-      "lastNames": "Last names",
+      "firstNames": "First name",
+      "lastNames": "Last name",
       "password": "Password",
+      "confirmPassword": "Repeat password",
       "acceptTerms": "I accept the current terms and conditions.",
       "continue": "Continue",
       "existingAccount": "Already have an account?",
@@ -940,9 +941,11 @@
       "errors": {
         "title": "We couldn't validate the invitation",
         "invalid": "The invitation link is invalid or expired.",
-        "firstNames": "Enter your first names.",
-        "lastNames": "Enter your last names.",
+        "firstNames": "Enter your first name.",
+        "lastNames": "Enter your last name.",
         "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "confirmPassword": "Repeat the password.",
+        "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
         "termsUnavailable": "We couldn't load the current terms. Reload the page."
       },
@@ -958,7 +961,7 @@
       "login": {
         "title": "Your email is verified",
         "description": "Sign in with your account and complete the usual verification to continue.",
-        "action": "Go to sign in"
+        "action": "Go to the portal"
       }
     },
     "passwordReset": {
@@ -1007,7 +1010,12 @@
       "resendGeneric": "If the invitation is still available, a new link will be sent.",
       "errors": {
         "roleDenied": "You don't have permission to grant that role.",
-        "invitationCreate": "We couldn't create the invitation for that email."
+        "invitationCreate": "We couldn't create the invitation for that email.",
+        "institutional": "The email has to be an institutional address.",
+        "duplicate": "That email is already enabled or already has an account.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "validation": "Check the email address you entered."
       },
       "invitationStates": {
         "ISSUED": "Sent",
@@ -1162,9 +1170,17 @@
       "action": "Request access"
     },
     "whitelistRequest": {
+      "sent": "We sent the request. An administrator or manager will review it.",
+      "sentTitle": "Request sent",
+      "errorTitle": "The request could not be sent",
+      "dismiss": "Got it",
       "errors": {
         "validation": "Check the email address you entered.",
         "accessDenied": "You don't have permission to send this request.",
+        "duplicate": "There is already a pending request for that email.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "institutional": "The email has to be an institutional address.",
         "generic": "We couldn't send the request. Try again."
       }
     },

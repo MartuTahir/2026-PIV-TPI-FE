@@ -11,7 +11,6 @@ import {
 } from '../../admin/data-access/admin-users.model';
 import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
 import {
-  NotificationPreference,
   NotificationPreferenceKey,
   NotificationPreferencesResponse,
   NotificationPreferencesService,
@@ -64,7 +63,7 @@ export class ProfileService {
   updateNotificationPreference(
     key: NotificationPreferenceKey,
     enabled: boolean,
-  ): Observable<NotificationPreference> {
+  ): Observable<NotificationPreferencesResponse> {
     return this.notificationPreferencesService.update(key, enabled);
   }
 

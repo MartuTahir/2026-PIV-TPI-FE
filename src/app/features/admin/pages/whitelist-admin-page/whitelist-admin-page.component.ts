@@ -253,11 +253,43 @@ export class WhitelistAdminPageComponent {
           this.page.set(0);
           this.loadEntries();
         },
-        error: () => {
+        error: (error: unknown) => {
           this.adding.set(false);
-          this.toast.error(this.i18n.t('admin.whitelist.errors.invitationCreate'));
+          this.toast.error(this.invitationError(error));
         },
       });
+  }
+
+  private invitationError(error: unknown): string {
+    const registered = this.registeredAccountMessage(error);
+    if (registered) return registered;
+    const slug = error instanceof ApiError ? error.slug : null;
+    if (slug === 'email-not-whitelisted') {
+      return this.i18n.t('admin.whitelist.errors.institutional');
+    }
+    if (slug === 'duplicate-email') {
+      return this.i18n.t('admin.whitelist.errors.duplicate');
+    }
+    if (slug === 'validation') {
+      return this.i18n.t('admin.whitelist.errors.validation');
+    }
+    if (slug === 'access-denied') {
+      return this.i18n.t('admin.whitelist.errors.roleDenied');
+    }
+    return this.i18n.t('admin.whitelist.errors.invitationCreate');
+  }
+
+  private registeredAccountMessage(error: unknown): string | null {
+    if (!(error instanceof ApiError)) return null;
+    if (error.slug === 'already-registered') {
+      return this.i18n.t('admin.whitelist.errors.alreadyRegistered');
+    }
+    if (error.slug === 'already-registered-other-role') {
+      const role = error.problem.currentRole ?? '';
+      const roleName = role ? this.i18n.t(`navbar.roles.${role}`) : '';
+      return this.i18n.t('admin.whitelist.errors.alreadyRegisteredOtherRole', { role: roleName });
+    }
+    return null;
   }
 
   protected setDirectRole(role: string): void {
@@ -425,6 +457,11 @@ export class WhitelistAdminPageComponent {
         },
         error: (error: unknown) => {
           this.processingId.set(null);
+          const registered = this.registeredAccountMessage(error);
+          if (registered) {
+            this.toast.error(registered);
+            return;
+          }
           if (error instanceof ApiError && error.slug === 'whitelist-request-expired') {
             this.confirmedExpiredIds.add(request.id);
             this.setRejectionReason(request.id, '');

@@ -34,7 +34,12 @@ export class NotificationPreferencesService {
     return this.http.get<NotificationPreferencesResponse>(API.notificationPreferences);
   }
 
-  update(key: NotificationPreferenceKey, enabled: boolean): Observable<NotificationPreference> {
-    return this.http.put<NotificationPreference>(API.notificationPreference(key), { enabled });
+  update(
+    key: NotificationPreferenceKey,
+    enabled: boolean,
+  ): Observable<NotificationPreferencesResponse> {
+    return this.http.put<NotificationPreferencesResponse>(API.notificationPreference(key), {
+      enabled,
+    });
   }
 }

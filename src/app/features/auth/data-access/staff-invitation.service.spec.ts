@@ -27,6 +27,7 @@ describe('StaffInvitationService', () => {
         firstNames: 'Ana',
         lastNames: 'Paz',
         password: 'secret-pass',
+        passwordConfirmation: 'secret-pass',
         termsVersion: 'v1',
       })
       .subscribe();
@@ -47,6 +48,7 @@ describe('StaffInvitationService', () => {
           firstNames: 'Ana',
           lastNames: 'Paz',
           password: 'secret-pass',
+          passwordConfirmation: 'secret-pass',
           termsVersion: 'v1',
         },
       },

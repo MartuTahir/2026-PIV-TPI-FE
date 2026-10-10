@@ -1,16 +1,17 @@
 import { Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { Title } from '@angular/platform-browser';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
-import { GenericButton, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TermsOfService } from '../../../../core/models/auth.model';
-import { AuthShell } from '../../ui/auth-shell/auth-shell';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
 import {
   StaffInvitationPeek,
   StaffInvitationService,
@@ -18,23 +19,32 @@ import {
 
 type InvitationState = 'loading' | 'register' | 'otp' | 'login' | 'error';
 
+function passwordsMatch(group: {
+  value: { password: string; passwordConfirmation: string };
+}): ValidationErrors | null {
+  return group.value.password === group.value.passwordConfirmation ? null : { mismatch: true };
+}
+
 @Component({
   selector: 'app-staff-invitation-page',
   standalone: true,
   imports: [
-    AuthShell,
+    AuthCardHead,
     ReactiveFormsModule,
     RouterLink,
     GenericButton,
+    GenericCallout,
     GenericCheckbox,
     GenericInput,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-invitation.component.html',
+  styleUrl: './staff-invitation.component.css',
 })
 export class StaffInvitationComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly fb = inject(FormBuilder);
   private readonly invitationService = inject(StaffInvitationService);
@@ -48,19 +58,23 @@ export class StaffInvitationComponent {
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
-  protected readonly form = this.fb.nonNullable.group({
-    firstNames: ['', Validators.required],
-    lastNames: ['', Validators.required],
-    password: [
-      '',
-      [
-        Validators.required,
-        Validators.minLength(12),
-        Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+  protected readonly form = this.fb.nonNullable.group(
+    {
+      firstNames: ['', Validators.required],
+      lastNames: ['', Validators.required],
+      password: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(12),
+          Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+        ],
       ],
-    ],
-    acceptedTerms: [false, Validators.requiredTrue],
-  });
+      passwordConfirmation: ['', Validators.required],
+      acceptedTerms: [false, Validators.requiredTrue],
+    },
+    { validators: passwordsMatch },
+  );
   protected readonly otpForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(8)]],
   });
@@ -72,6 +86,16 @@ export class StaffInvitationComponent {
     if (control === 'firstNames') return this.i18n.t('auth.staffInvitation.errors.firstNames');
     if (control === 'lastNames') return this.i18n.t('auth.staffInvitation.errors.lastNames');
     return this.i18n.t('auth.staffInvitation.errors.password');
+  }
+
+  protected confirmError(): string {
+    const field = this.form.controls.passwordConfirmation;
+    if (!field.touched) return '';
+    if (field.hasError('required'))
+      return this.i18n.t('auth.staffInvitation.errors.confirmPassword');
+    if (this.form.hasError('mismatch'))
+      return this.i18n.t('auth.staffInvitation.errors.passwordMismatch');
+    return '';
   }
 
   constructor() {
@@ -108,16 +132,34 @@ export class StaffInvitationComponent {
       return;
     }
     this.busy.set(true);
-    const { firstNames, lastNames, password } = this.form.getRawValue();
+    const { firstNames, lastNames, password, passwordConfirmation } = this.form.getRawValue();
     this.invitationService
-      .register({ token: this.token, firstNames, lastNames, password, termsVersion })
+      .register({
+        token: this.token,
+        firstNames,
+        lastNames,
+        password,
+        passwordConfirmation,
+        termsVersion,
+      })
       .subscribe({
         next: () => {
           this.busy.set(false);
           this.state.set('otp');
         },
-        error: () => {
+        error: (error: unknown) => {
           this.busy.set(false);
+          if (error instanceof ApiError && error.slug === 'validation') {
+            const detail = error.problem.detail.toLowerCase();
+            if (detail.includes('confirmation')) {
+              this.message.set(this.i18n.t('auth.staffInvitation.errors.passwordMismatch'));
+              return;
+            }
+            if (detail.includes('password')) {
+              this.message.set(this.i18n.t('auth.staffInvitation.errors.password'));
+              return;
+            }
+          }
           this.showInvalid();
         },
       });
@@ -130,7 +172,20 @@ export class StaffInvitationComponent {
     }
     this.busy.set(true);
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
-      next: () => {
+      next: step => {
+        if (step.nextStep === 'portal' && step.expiresIn != null) {
+          this.authService.adoptSession({ expiresIn: step.expiresIn }).subscribe({
+            next: () => {
+              this.busy.set(false);
+              this.state.set('login');
+            },
+            error: () => {
+              this.busy.set(false);
+              this.showInvalid();
+            },
+          });
+          return;
+        }
         this.busy.set(false);
         this.state.set('login');
       },
@@ -139,6 +194,10 @@ export class StaffInvitationComponent {
         this.showInvalid();
       },
     });
+  }
+
+  protected goToPortal(): void {
+    void this.router.navigateByUrl('/dashboard');
   }
 
   protected resendOtp(): void {

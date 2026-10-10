@@ -16,11 +16,14 @@ export interface StaffInvitationRegistration {
   firstNames: string;
   lastNames: string;
   password: string;
+  passwordConfirmation: string;
   termsVersion: string;
 }
 
 export interface StaffInvitationStep {
-  nextStep: 'verify_email' | 'login';
+  nextStep: 'verify_email' | 'login' | 'sign_in' | 'portal';
+  /** Present only when {@code nextStep} is {@code portal}: the access-token lifetime in seconds. */
+  expiresIn?: number;
 }
 
 @Injectable({ providedIn: 'root' })

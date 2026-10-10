@@ -50,7 +50,7 @@ describe('ProfilePageComponent accent colour', () => {
             myEnrollments: (): Observable<never[]> => of([]),
             notificationPreferences: () => of({ preferences: [] }),
             updateNotificationPreference: () =>
-              of({ key: 'STAFF_ACCESS_REQUESTED', enabled: true }),
+              of({ preferences: [{ key: 'STAFF_ACCESS_REQUESTED', enabled: true }] }),
             profileDetailsResource: (): object => ({
               hasValue: (): boolean => false,
               value: (): undefined => undefined,

@@ -52,6 +52,26 @@ describe('AuthStage', () => {
     await create();
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
+    expect(host.querySelector('app-auth-mascot')).not.toBeNull();
+  });
+
+  it('hides the mascot on the staff invitation', async () => {
+    TestBed.configureTestingModule({
+      imports: [AuthStage],
+      providers: [
+        provideRouter([{ path: 'staff-invitation', component: StepStub }]),
+        provideSpanishI18n(),
+      ],
+    });
+    fixture = TestBed.createComponent(AuthStage);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/staff-invitation');
+    fixture.detectChanges();
+
+    expect(host.querySelector('section.card #email')).not.toBeNull();
+    expect(host.querySelector('app-auth-mascot')).toBeNull();
+    expect(host.querySelector('.rig.plain')).not.toBeNull();
   });
 
   it('keeps the mascot idle until a password field takes the focus', async () => {

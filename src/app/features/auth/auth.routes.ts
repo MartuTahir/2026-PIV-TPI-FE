@@ -36,6 +36,15 @@ export const AUTH_ROUTES: Routes = [
             m => m.Verify2faPageComponent,
           ),
       },
+      {
+        // Public email link (`/staff-invitation#token=`). No guestGuard: a session
+        // must not drop the fragment before the page reads it.
+        path: 'staff-invitation',
+        loadComponent: () =>
+          import('./pages/staff-invitation-page/staff-invitation.component').then(
+            m => m.StaffInvitationComponent,
+          ),
+      },
     ],
   },
   {
@@ -99,14 +108,6 @@ export const AUTH_ROUTES: Routes = [
         m => m.SecondaryEmailPageComponent,
       ),
   },
-  {
-    path: 'staff-invitation',
-    loadComponent: () =>
-      import('./pages/staff-invitation-page/staff-invitation.component').then(
-        m => m.StaffInvitationComponent,
-      ),
-  },
-
   // ── Session required, gates skipped ────────────────────────────
   {
     path: 'account-pending',

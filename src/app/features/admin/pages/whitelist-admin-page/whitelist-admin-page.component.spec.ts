@@ -443,6 +443,60 @@ describe('WhitelistAdminPageComponent pagination', () => {
     expect(compiled.querySelector('.pagination-info')?.textContent).toContain('Page 1 of 3');
   });
 
+  it('tells the inviter when the email is already registered with the same role', () => {
+    loadPage(0);
+    fixture.debugElement
+      .query(By.css('generic-input'))
+      .triggerEventHandler('valueChange', 'ana@utn.edu.ar');
+    fixture.detectChanges();
+    click('Invitar');
+    http
+      .expectOne(request => request.url === API.whitelist && request.method === 'POST')
+      .flush(
+        {
+          type: 'https://tpi.utn.frc/errors/already-registered',
+          title: 'Already registered',
+          status: 409,
+          detail: 'An account with that email is already registered.',
+          instance: '/api/users/whitelist',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+    fixture.detectChanges();
+    expect(errors).toEqual(['Ese correo ya está registrado.']);
+  });
+
+  it('names the current role when the account has a different one', () => {
+    loadPage(0);
+    fixture.debugElement
+      .query(By.css('generic-select'))
+      .triggerEventHandler('valueChange', 'GESTOR');
+    fixture.debugElement
+      .query(By.css('generic-input'))
+      .triggerEventHandler('valueChange', 'ana@utn.edu.ar');
+    fixture.detectChanges();
+    click('Invitar');
+    const post = http.expectOne(
+      request => request.url === API.whitelist && request.method === 'POST',
+    );
+    expect(post.request.body).toEqual({ email: 'ana@utn.edu.ar', role: 'GESTOR' });
+    post.flush(
+      {
+        type: 'https://tpi.utn.frc/errors/already-registered-other-role',
+        title: 'Already registered',
+        status: 409,
+        detail: 'An account with that email is already registered with another role.',
+        instance: '/api/users/whitelist',
+        currentRole: 'PROFESSOR',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    fixture.detectChanges();
+    expect(errors).toEqual([
+      'Ese correo ya está registrado como Profesor. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
+    ]);
+  });
+
   it('cancels older navigation on approval and hides unconfirmed pagination status', () => {
     loadPage(0);
     click('Next');
@@ -745,4 +799,23 @@ describe('WhitelistAdminPageComponent · expiration', () => {
       );
     });
   }
+
+  it('names the current role when approving a request for an account with another role', () => {
+    load([request('PENDING')]);
+    clickAction('Aprobar');
+    http.expectOne('/api/users/whitelist/requests/request-1').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/already-registered-other-role',
+        title: 'Already registered',
+        status: 409,
+        detail: 'An account with that email is already registered with another role.',
+        instance: '/api/users/whitelist/requests/request-1',
+        current_role: 'GESTOR',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(toast.error).toHaveBeenCalledWith(
+      'Ese correo ya está registrado como Gestor. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
+    );
+  });
 });

@@ -7,6 +7,8 @@ export interface ProblemDetails {
   instance: string;
   requestId: string;
   retryAfterSeconds?: number;
+  /** Role the account already has. Present on `already-registered-other-role`. */
+  currentRole?: string;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
@@ -27,6 +29,8 @@ export type ErrorTypeSlug =
   | 'invalid-audience'
   | 'route-not-found'
   | 'duplicate-email'
+  | 'already-registered'
+  | 'already-registered-other-role'
   | 'last-admin'
   | 'invalid-transition'
   | 'too-many-attempts'
@@ -99,6 +103,9 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'invalid-audience': 'No tenés acceso a esta sección.',
   'route-not-found': 'No encontramos lo que buscabas.',
   'duplicate-email': 'Ya existe una cuenta con ese email.',
+  'already-registered': 'Ese correo ya está registrado.',
+  'already-registered-other-role':
+    'Ese correo ya está registrado con otro rol. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',

@@ -275,8 +275,14 @@ export class ProfilePageComponent {
     this.notificationPreferencesError.set('');
     this.notificationPreferenceSaving.set(key);
     this.profileService.updateNotificationPreference(key, enabled).subscribe({
-      next: preference => {
-        this.notificationPreferences.update(current => ({ ...current, [key]: preference.enabled }));
+      next: response => {
+        this.notificationPreferences.update(current => {
+          const next = { ...current };
+          for (const preference of response.preferences) {
+            next[preference.key] = preference.enabled;
+          }
+          return next;
+        });
         this.notificationPreferenceSaving.set(null);
       },
       error: (error: unknown) => {

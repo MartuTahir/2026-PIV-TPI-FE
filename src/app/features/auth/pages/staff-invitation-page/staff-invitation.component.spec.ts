@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +13,7 @@ describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { replaceState: ReturnType<typeof vi.fn> };
   let loadTerms: ReturnType<typeof vi.fn>;
+  let adoptSession: ReturnType<typeof vi.fn>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -23,6 +24,7 @@ describe('StaffInvitationComponent', () => {
   function create(fragment = 'token=private-token'): void {
     location = { replaceState: vi.fn() };
     loadTerms = vi.fn(() => of({ version: '2026-1', text: 'Terms' }));
+    adoptSession = vi.fn(() => of({ expiresIn: 600 }));
     api = {
       peek: vi.fn(() =>
         of({
@@ -33,7 +35,7 @@ describe('StaffInvitationComponent', () => {
         }),
       ),
       register: vi.fn(() => of({ nextStep: 'verify_email' })),
-      verifyOtp: vi.fn(() => of({ nextStep: 'login' })),
+      verifyOtp: vi.fn(() => of({ nextStep: 'portal', expiresIn: 600 })),
       resendOtp: vi.fn(() => of({ accepted: true })),
     };
     TestBed.configureTestingModule({
@@ -48,7 +50,7 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { terms: loadTerms },
+          useValue: { terms: loadTerms, adoptSession },
         },
         { provide: StaffInvitationService, useValue: api },
       ],
@@ -83,6 +85,7 @@ describe('StaffInvitationComponent', () => {
       firstNames: 'Ana',
       lastNames: 'Paz',
       password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
       acceptedTerms: true,
     });
     component.submitRegistration();
@@ -91,12 +94,14 @@ describe('StaffInvitationComponent', () => {
       firstNames: 'Ana',
       lastNames: 'Paz',
       password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
       termsVersion: '2026-1',
     });
   });
 
-  it('submits registration, verifies OTP, and shows the login step', () => {
+  it('submits registration, verifies OTP, and offers a button to the portal', () => {
     create();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
@@ -107,6 +112,7 @@ describe('StaffInvitationComponent', () => {
       firstNames: 'Ana',
       lastNames: 'Paz',
       password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
       acceptedTerms: true,
     });
     component.submitRegistration();
@@ -117,6 +123,7 @@ describe('StaffInvitationComponent', () => {
       firstNames: 'Ana',
       lastNames: 'Paz',
       password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
       termsVersion: '2026-1',
     });
 
@@ -124,8 +131,14 @@ describe('StaffInvitationComponent', () => {
     component.verifyOtp();
     fixture.detectChanges();
     expect(api.verifyOtp).toHaveBeenCalledWith('private-token', '123456');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir a iniciar sesión');
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('lobby');
+    expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+    expect(navigate).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
+    button?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
   it('resends only with the invitation token and uses a generic response', () => {
@@ -139,6 +152,7 @@ describe('StaffInvitationComponent', () => {
       firstNames: 'Ana',
       lastNames: 'Paz',
       password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
       acceptedTerms: true,
     });
     component.submitRegistration();
@@ -149,6 +163,23 @@ describe('StaffInvitationComponent', () => {
       'recibirás un nuevo código',
     );
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('staff@example.edu');
+  });
+
+  it('does not submit when the repeated password does not match', () => {
+    create();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword43',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    expect(api.register).not.toHaveBeenCalled();
   });
 
   it('uses the same invalid-link message when peek fails', () => {
@@ -193,6 +224,9 @@ describe('StaffInvitationComponent', () => {
     const component = fixture.componentInstance as unknown as { submitRegistration(): void };
     component.submitRegistration();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ingresá tus nombres.');
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Ingresá tu nombre.');
+    expect(text).toContain('Ingresá tu apellido.');
+    expect(text).toContain('Repetí la contraseña.');
   });
 });

@@ -13,6 +13,7 @@ describe('GithubLinkPageComponent', () => {
   let host: HTMLElement;
   let navigate: ReturnType<typeof vi.fn>;
   let onboardingPending: boolean;
+  let links: { provider: string; username: string; linkedAt: string }[];
 
   function setup(): void {
     navigate = vi.fn().mockResolvedValue(true);
@@ -36,7 +37,7 @@ describe('GithubLinkPageComponent', () => {
           provide: GitLinkService,
           useValue: {
             hasNotice: () => false,
-            list: (): Observable<never[]> => of([]),
+            list: () => of(links),
             takeNotice: () => null,
           },
         },
@@ -59,8 +60,20 @@ describe('GithubLinkPageComponent', () => {
     click('Continuar');
   }
 
+  it('shows a loading state and enters when a provider is already linked', () => {
+    onboardingPending = false;
+    links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
+    setup();
+
+    expect(host.querySelector('generic-spinner')).not.toBeNull();
+    expect(host.textContent).toContain('Entrando al portal…');
+    expect(host.textContent).not.toContain('¡Bienvenido!');
+    expect(navigate).toHaveBeenCalledWith('/dashboard');
+  });
+
   it('enters when the tour alone already closed onboarding', () => {
     onboardingPending = false;
+    links = [];
     setup();
     finishTour();
 
@@ -70,6 +83,7 @@ describe('GithubLinkPageComponent', () => {
 
   it('shows the provider step when a link is still required', () => {
     onboardingPending = true;
+    links = [];
     setup();
     finishTour();
 

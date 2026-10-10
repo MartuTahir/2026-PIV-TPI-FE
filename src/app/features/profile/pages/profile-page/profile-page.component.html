@@ -85,6 +85,9 @@
                           | t
                       }}
                     } @else if (pendingRequests() === 0) {
+                      <generic-badge tone="secondary" size="sm">
+                        <span class="tpi-num">0</span>
+                      </generic-badge>
                       {{ 'profile.admin.noPending' | t }}
                     }
                   </span>

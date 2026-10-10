@@ -152,22 +152,24 @@
           [value]="directEmail()"
           (valueChange)="directEmail.set($event)"
         />
-        <generic-select
-          label="Rol"
-          [options]="roleOptions()"
-          class="direct-role"
-          [value]="directRole()"
-          (valueChange)="setDirectRole($event)"
-        />
-        <generic-button
-          variant="primary"
-          size="sm"
-          class="direct-submit"
-          [disabled]="adding()"
-          (click)="addDirect(directEmail())"
-        >
-          {{ (adding() ? 'admin.whitelist.inviting' : 'admin.whitelist.invite') | t }}
-        </generic-button>
+        <div class="direct-role-row">
+          <generic-select
+            label="Rol"
+            [options]="roleOptions()"
+            class="direct-role"
+            [value]="directRole()"
+            (valueChange)="setDirectRole($event)"
+          />
+          <generic-button
+            variant="primary"
+            class="direct-submit"
+            [block]="true"
+            [disabled]="adding()"
+            (click)="addDirect(directEmail())"
+          >
+            {{ (adding() ? 'admin.whitelist.inviting' : 'admin.whitelist.invite') | t }}
+          </generic-button>
+        </div>
       </div>
     </generic-card>
 
@@ -180,7 +182,6 @@
         (valueChange)="search.set($event)"
       />
       <generic-segmented
-        size="sm"
         label="Filtrar por rol"
         [options]="roleFilterOptions"
         [value]="roleFilter()"

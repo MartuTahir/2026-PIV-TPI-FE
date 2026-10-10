@@ -80,10 +80,18 @@ export class AuthService {
    * HttpOnly session cookies.
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.verify2fa, body).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<SessionResponse>(API.verify2fa, body)
+      .pipe(switchMap(session => this.adoptSession(session)));
+  }
+
+  /**
+   * Loads the claims of a session the server just issued in the HttpOnly cookies.
+   * Used when a flow other than the login code opens that same session.
+   */
+  adoptSession(session: SessionResponse): Observable<SessionResponse> {
+    this.scheduleSilentRefresh(session.expiresIn);
+    return this.populateClaims(session);
   }
 
   /**

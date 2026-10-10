@@ -930,9 +930,10 @@
       "registerTitle": "Invitación para {{ role }}",
       "expires": "El enlace vence el {{ date }}.",
       "email": "Correo invitado:",
-      "firstNames": "Nombres",
-      "lastNames": "Apellidos",
+      "firstNames": "Nombre",
+      "lastNames": "Apellido",
       "password": "Contraseña",
+      "confirmPassword": "Repetir contraseña",
       "acceptTerms": "Acepto los términos y condiciones vigentes.",
       "continue": "Continuar",
       "existingAccount": "¿Ya tenés una cuenta?",
@@ -940,9 +941,11 @@
       "errors": {
         "title": "No se pudo validar la invitación",
         "invalid": "El enlace de invitación no es válido o venció.",
-        "firstNames": "Ingresá tus nombres.",
-        "lastNames": "Ingresá tus apellidos.",
+        "firstNames": "Ingresá tu nombre.",
+        "lastNames": "Ingresá tu apellido.",
         "password": "Usá al menos 12 caracteres con mayúscula, minúscula y número.",
+        "confirmPassword": "Repetí la contraseña.",
+        "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
         "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página."
       },
@@ -958,7 +961,7 @@
       "login": {
         "title": "Tu correo está verificado",
         "description": "Iniciá sesión con tu cuenta y completá la verificación habitual para acceder.",
-        "action": "Ir a iniciar sesión"
+        "action": "Ir al portal"
       }
     },
     "passwordReset": {
@@ -1007,7 +1010,12 @@
       "resendGeneric": "Si la invitación sigue disponible, se enviará un nuevo enlace.",
       "errors": {
         "roleDenied": "No tenés permisos para habilitar ese rol.",
-        "invitationCreate": "No pudimos crear la invitación para ese email."
+        "invitationCreate": "No pudimos crear la invitación para ese email.",
+        "institutional": "El correo tiene que ser institucional.",
+        "duplicate": "Ese correo ya está habilitado o ya tiene una cuenta.",
+        "alreadyRegistered": "Ese correo ya está registrado.",
+        "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
+        "validation": "Revisá el correo ingresado."
       },
       "invitationStates": {
         "ISSUED": "Enviada",
@@ -1162,9 +1170,17 @@
       "action": "Solicitar habilitación"
     },
     "whitelistRequest": {
+      "sent": "Enviamos la solicitud. Un administrador o gestor la va a revisar.",
+      "sentTitle": "Solicitud enviada",
+      "errorTitle": "No se pudo enviar la solicitud",
+      "dismiss": "Entendido",
       "errors": {
         "validation": "Revisá el email ingresado.",
         "accessDenied": "No tenés permisos para enviar esta solicitud.",
+        "duplicate": "Ya hay una solicitud pendiente para ese correo.",
+        "alreadyRegistered": "Ese correo ya está registrado.",
+        "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
+        "institutional": "El correo tiene que ser institucional.",
         "generic": "No pudimos enviar la solicitud. Probá de nuevo."
       }
     },

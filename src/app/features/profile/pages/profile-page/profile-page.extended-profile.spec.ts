@@ -79,8 +79,8 @@ class ProfileServiceStub {
     return of({ preferences: [] });
   }
 
-  updateNotificationPreference(): Observable<{ key: string; enabled: boolean }> {
-    return of({ key: 'STAFF_ACCESS_REQUESTED', enabled: true });
+  updateNotificationPreference(): Observable<{ preferences: { key: string; enabled: boolean }[] }> {
+    return of({ preferences: [{ key: 'STAFF_ACCESS_REQUESTED', enabled: true }] });
   }
 }
 

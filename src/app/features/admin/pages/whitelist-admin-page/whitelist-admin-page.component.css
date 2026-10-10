@@ -24,18 +24,21 @@
   align-items: flex-start;
 }
 
+.direct-role-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  width: 100%;
+}
+
 @media (width >= 640px) {
   .direct-form {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: flex-start;
   }
 
-  .direct-submit {
-    font-family: var(--font-arcade), sans-serif;
-    font-size: 1rem;
-    line-height: normal;
-    height: calc(1lh + 1rem + 2 * var(--border-width, 2px) - var(--press-y, 4px));
-    margin-bottom: var(--press-y, 4px);
+  .direct-role-row {
+    width: auto;
   }
 }
 
@@ -46,6 +49,11 @@
 
 .direct-role {
   width: 100%;
+}
+
+.direct-submit {
+  flex: 0 0 9.5rem;
+  width: 9.5rem;
 }
 
 @media (width >= 640px) {
@@ -242,6 +250,10 @@ generic-textarea {
   align-items: flex-end;
   gap: 0.75rem;
   margin-bottom: 1rem;
+}
+
+.filters generic-segmented ::ng-deep .tpi-seg button {
+  height: calc(38px - 2 * var(--border-width, 2px));
 }
 
 .filters .search {

@@ -44,7 +44,9 @@ describe('ProfilePageComponent logout confirmation', () => {
     logoutCalls = 0;
     notificationPreferences = {
       get: vi.fn(() => of({ preferences: [] })),
-      update: vi.fn(() => of({ key: 'STAFF_ACCESS_REQUESTED', enabled: false })),
+      update: vi.fn(() =>
+        of({ preferences: [{ key: 'STAFF_ACCESS_REQUESTED' as const, enabled: false }] }),
+      ),
     };
 
     TestBed.configureTestingModule({
@@ -64,7 +66,7 @@ describe('ProfilePageComponent logout confirmation', () => {
                 notificationPreferences.update as (
                   preferenceKey: NotificationPreferenceKey,
                   isEnabled: boolean,
-                ) => Observable<{ key: string; enabled: boolean }>
+                ) => Observable<{ preferences: { key: string; enabled: boolean }[] }>
               )(key, enabled),
             // The extended profile is not under test here: a resource without a value.
             profileDetailsResource: (): object => ({

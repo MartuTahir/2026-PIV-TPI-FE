@@ -30,13 +30,24 @@
         "
       />
 
-      @if (errorMessage()) {
-        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
-      }
-
       <generic-button variant="cyan" type="submit" [disabled]="loading()" class="submit">
         {{ loading() ? 'Enviando…' : 'Enviar solicitud' }}
       </generic-button>
     </form>
   </generic-card>
+
+  <generic-modal
+    [open]="noticeMessage() !== null"
+    [title]="noticeTitle()"
+    size="sm"
+    (closed)="closeNotice()"
+    (openChange)="onNoticeOpen($event)"
+  >
+    <p>{{ noticeMessage() }}</p>
+    <div footer>
+      <generic-button variant="cyan" (click)="closeNotice()">
+        {{ 'profile.whitelistRequest.dismiss' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
 </div>
