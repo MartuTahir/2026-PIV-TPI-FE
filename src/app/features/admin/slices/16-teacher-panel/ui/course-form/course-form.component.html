@@ -1,0 +1,32 @@
+<form class="course-form" (submit)="submit($event)" novalidate>
+  @if (mode() === 'list') {
+    <generic-select
+      label="Curso"
+      placeholder="Elegí uno de tus cursos"
+      [options]="courses()"
+      [value]="picked()"
+      [error]="error()"
+      (valueChange)="picked.set($event)"
+    />
+  } @else {
+    <generic-input
+      label="Curso"
+      placeholder="Identificador del curso"
+      [value]="draft()"
+      [error]="error()"
+      (valueChange)="draft.set($event)"
+    />
+  }
+  <generic-button type="submit" variant="primary" size="md">Ver panel</generic-button>
+  @if (courses().length > 0) {
+    <generic-button
+      class="mode-switch"
+      type="button"
+      variant="ghost"
+      size="sm"
+      (click)="switchMode()"
+    >
+      {{ mode() === 'list' ? 'Escribir el identificador' : 'Elegir de mis cursos' }}
+    </generic-button>
+  }
+</form>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericBadge,
@@ -7,6 +7,8 @@ import {
   GenericStatusTone,
   Tone,
 } from '@2026-p4-fe/ui';
+
+import { I18nPort } from '../../../../core/i18n';
 
 import { OrderStatusEvent, isFinalOrderStatus } from '../../data-access/order-status.models';
 
@@ -48,12 +50,48 @@ const CONFIRMED_VIEW: OrderStatusView = {
 };
 
 /** Rejected, cancelled and expired orders all end without the purchase being completed. */
-const FAILED_VIEW: OrderStatusView = {
+const REJECTED_VIEW: OrderStatusView = {
   badgeTone: 'danger',
   calloutTone: 'danger',
   label: 'Rechazada',
   title: 'La compra fue rechazada',
   detail: GENERIC_FAILURE_DETAIL,
+  busy: false,
+};
+
+const EXPIRED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Expirada',
+  title: 'La reserva expiró',
+  detail: 'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.',
+  busy: false,
+};
+
+const CANCELLED_HOLD_NOT_SETTLED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se completó y no se descontaron monedas.',
+  busy: false,
+};
+
+const CANCELLED_PROVISION_FAILED_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
+  busy: false,
+};
+
+const CANCELLED_GENERIC_VIEW: OrderStatusView = {
+  badgeTone: 'danger',
+  calloutTone: 'danger',
+  label: 'Cancelada',
+  title: 'La compra fue cancelada',
+  detail: 'La compra no se pudo completar. Podés intentar de nuevo.',
   busy: false,
 };
 
@@ -63,13 +101,43 @@ const SETTLED_UNCREDITED_VIEW: OrderStatusView = {
   calloutTone: 'danger',
   label: 'Cobrada sin ítem',
   title: 'No pudimos entregarte el ítem',
-  detail: 'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente.',
+  detail:
+    'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.',
   busy: false,
+};
+
+const STATUS_TEXT_KEYS: Record<string, string> = {
+  'En proceso': 'marketplace.orderStatus.processingLabel',
+  'Compra en proceso': 'marketplace.orderStatus.processingTitle',
+  'Tu compra está en proceso…': 'marketplace.orderStatus.processingDetail',
+  Confirmada: 'marketplace.orderStatus.confirmedLabel',
+  '¡Compra confirmada!': 'marketplace.orderStatus.confirmedTitle',
+  'El ítem ya está en tu inventario.': 'marketplace.orderStatus.confirmedDetail',
+  Rechazada: 'marketplace.orderStatus.rejectedLabel',
+  'La compra fue rechazada': 'marketplace.orderStatus.rejectedTitle',
+  'No pudimos completar la compra. No se te cobró nada.': 'marketplace.orderStatus.genericFailure',
+  Expirada: 'marketplace.orderStatus.expiredLabel',
+  'La reserva expiró': 'marketplace.orderStatus.expiredTitle',
+  'La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.':
+    'marketplace.orderStatus.expiredDetail',
+  Cancelada: 'marketplace.orderStatus.cancelledLabel',
+  'La compra fue cancelada': 'marketplace.orderStatus.cancelledTitle',
+  'La compra no se completó y no se descontaron monedas.': 'marketplace.orderStatus.notCharged',
+  'No se pudo entregar el ítem. Te devolvimos las monedas.': 'marketplace.orderStatus.refunded',
+  'La compra no se pudo completar. Podés intentar de nuevo.':
+    'marketplace.orderStatus.cancelledDetail',
+  'Cobrada sin ítem': 'marketplace.orderStatus.uncreditedLabel',
+  'No pudimos entregarte el ítem': 'marketplace.orderStatus.uncreditedTitle',
+  'Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.':
+    'marketplace.orderStatus.uncreditedDetail',
+  'No te alcanzan las monedas. No se te cobró nada.': 'marketplace.orderStatus.insufficient',
 };
 
 const FAILURE_DETAILS: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'No te alcanzan las monedas. No se te cobró nada.',
+  ITEM_PROVISION_FAILED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
   ITEM_PROVISION_FAILED_FUNDS_RELEASED: 'No se pudo entregar el ítem. Te devolvimos las monedas.',
+  HOLD_NOT_SETTLED: 'La compra no se completó y no se descontaron monedas.',
 };
 
 function failureDetail(reason: string | undefined): string {
@@ -96,7 +164,32 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   if (!isFinalOrderStatus(event.status)) {
     return PROCESSING_VIEW;
   }
-  return { ...FAILED_VIEW, detail: failureDetail(event.reason) };
+  if (event.status === 'EXPIRED') {
+    return EXPIRED_VIEW;
+  }
+  if (event.status === 'CANCELLED') {
+    const isHoldNotSettled =
+      event.reason === 'HOLD_NOT_SETTLED' ||
+      (event.message != null &&
+        (event.message.includes('no se descontaron monedas') ||
+          event.message.includes('HOLD_NOT_SETTLED')));
+    if (isHoldNotSettled) {
+      return CANCELLED_HOLD_NOT_SETTLED_VIEW;
+    }
+
+    const isProvisionFailed =
+      event.reason === 'ITEM_PROVISION_FAILED' ||
+      event.reason === 'ITEM_PROVISION_FAILED_FUNDS_RELEASED' ||
+      (event.message != null &&
+        (event.message.includes('devolvieron las monedas') ||
+          event.message.includes('ITEM_PROVISION_FAILED')));
+    if (isProvisionFailed) {
+      return CANCELLED_PROVISION_FAILED_VIEW;
+    }
+
+    return CANCELLED_GENERIC_VIEW;
+  }
+  return { ...REJECTED_VIEW, detail: failureDetail(event.reason) };
 }
 
 /**
@@ -169,11 +262,24 @@ export function describeOrderStatus(event: OrderStatusEvent): OrderStatusView {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OrderStatusComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly translatedTexts = Object.fromEntries(
+    Object.entries(STATUS_TEXT_KEYS).map(([text, key]) => [text, this.i18n.translate(key)]),
+  );
+
   /** Latest order status event, or null while there is no order to show. */
   readonly event = input<OrderStatusEvent | null>(null);
 
   readonly view = computed(() => {
     const event = this.event();
-    return event ? describeOrderStatus(event) : null;
+    if (!event) return null;
+    this.i18n.lang();
+    const view = describeOrderStatus(event);
+    return {
+      ...view,
+      label: this.translatedTexts[view.label]?.() ?? view.label,
+      title: this.translatedTexts[view.title]?.() ?? view.title,
+      detail: this.translatedTexts[view.detail]?.() ?? view.detail,
+    };
   });
 }

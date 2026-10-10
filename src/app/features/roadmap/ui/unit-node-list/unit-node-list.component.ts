@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
@@ -24,7 +24,8 @@ interface NodeRow {
 /**
  * Every node of a unit with its status and, when locked, why (HU-05 T-05.4, HU-14 T-14.2): the
  * student's entry point to each node of the unit's world. Each visible node links to the same world
- * with `?node=<id>`, which takes the character to that node's chest. Status and reason are always
+ * with `?node=<id>`, which takes the character to that node (its chest, its tower or, on the moon,
+ * the character that has it). Status and reason are always
  * written, never only a color or an icon. A locked node never reveals its title and has no link
  * (HU-05 CA2), but it always says why it is locked: a missing reason reads as the generic one.
  */
@@ -53,8 +54,13 @@ interface NodeRow {
       text-decoration: none;
     }
     a.node-row:hover,
+    a.node-row:focus-visible,
     .node-row[aria-current='location'] {
       border-color: var(--accent-secondary);
+    }
+    a.node-row:focus-visible {
+      outline: 2px solid var(--accent-secondary);
+      outline-offset: 2px;
     }
     .node-row-locked {
       border-style: dashed;
@@ -81,7 +87,7 @@ interface NodeRow {
     }
   `,
   template: `
-    <ul class="node-list" aria-label="Nodos de la unidad">
+    <ul class="node-list" [attr.aria-label]="listLabel()">
       @for (row of rows(); track row.id) {
         <li>
           @if (row.locked) {
@@ -97,7 +103,9 @@ interface NodeRow {
               class="node-row"
               [routerLink]="worldLink()"
               [queryParams]="{ node: row.id }"
+              queryParamsHandling="merge"
               [attr.aria-current]="row.selected ? 'location' : null"
+              (click)="picked.emit(row.id)"
             >
               <span class="node-main">
                 <span class="node-title">{{ row.title }}</span>
@@ -117,8 +125,21 @@ export class UnitNodeListComponent {
   readonly sectionId = input.required<string>();
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
+  /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
+  readonly unitName = input<string | null>();
+  /**
+   * Fires on every tap of a node, also when its `?node=` is already in the URL: tapping the same
+   * node again does not change the URL, so the page would not notice it otherwise.
+   */
+  readonly picked = output<string>();
 
-  /** The unit's world; each row adds `?node=<id>` so the character goes to that chest. */
+  /** Accessible name of the list: the unit's own name when it is known. */
+  protected readonly listLabel = computed(() => {
+    const name = this.unitName()?.trim();
+    return name ? `Nodos de ${name}` : 'Nodos de la unidad';
+  });
+
+  /** The unit's world; each row adds `?node=<id>` so the character goes to that node. */
   protected readonly worldLink = computed(() => [
     '/roadmap/play',
     this.courseCohortId(),

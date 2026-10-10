@@ -1,4 +1,289 @@
 {
+  "evidencePanel": {
+    "entry": {
+      "viewEvidence": "Ver evidencia"
+    },
+    "loading": "Cargando evidencia",
+    "retry": "Reintentar",
+    "states": {
+      "forbidden": {
+        "title": "Sin acceso",
+        "description": "No tenés acceso a la evidencia de este intento."
+      },
+      "disabled": {
+        "title": "Entorno deshabilitado",
+        "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+      },
+      "notFound": {
+        "title": "Intento no encontrado",
+        "description": "No existe la evidencia de este intento."
+      },
+      "error": {
+        "title": "No se pudo cargar la evidencia",
+        "description": "Hubo un problema al leer la evidencia."
+      },
+      "empty": {
+        "title": "Sin evidencia",
+        "description": "Este intento todavía no tiene datos de entorno para revisar."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Resumen de evidencia",
+      "anchors": {
+        "title": "Anclajes por día",
+        "empty": "Este intento todavía no tiene anclajes diarios publicados."
+      },
+      "sessions": {
+        "title": "Sesiones",
+        "empty": "Este intento no tiene sesiones de evaluación."
+      },
+      "chain": {
+        "title": "Estado de la cadena"
+      },
+      "confidence": {
+        "title": "Conteo por confianza"
+      },
+      "flags": {
+        "title": "Señales"
+      },
+      "gaps": {
+        "title": "Huecos",
+        "empty": "Este intento no tiene huecos registrados."
+      },
+      "capturers": {
+        "title": "Componentes de captura",
+        "empty": "Este intento no tiene componentes de captura registrados."
+      }
+    },
+    "confidence": {
+      "labels": {
+        "attested": "Comprobado por el servidor",
+        "corroborated": "Coincide con evidencia comprobada",
+        "clientReported": "Declarado por el equipo del alumno"
+      },
+      "explanations": {
+        "attested": "El servidor lo observó directamente. No dice nada sobre la intención del alumno.",
+        "corroborated": "Cruza una declaración del equipo con evidencia comprobada. Es un cruce de fuentes, no una verdad.",
+        "clientReported": "Lo declaró el equipo del alumno y no fue verificado por el servidor por sí solo."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Señales para revisar",
+      "notice": "Estas señales señalan puntos para revisar. No son hallazgos ni determinan una sanción.",
+      "empty": {
+        "title": "Sin señales",
+        "description": "Este intento no tiene señales para revisar."
+      },
+      "viewEvidence": "Ver evidencia de {{ label }}",
+      "labels": {
+        "chainBreak": "La cadena de eventos no cierra entre dos hechos presentes.",
+        "unexplainedGap": "Hay un tramo de la historia sin explicación registrada.",
+        "pushWithoutTelemetry": "Hubo un push aceptado sin actividad registrada antes.",
+        "pasteBurstVsAi": "Un pegado grande siguió de cerca a una respuesta de la IA.",
+        "clockSkew": "El reloj del equipo del alumno difiere del reloj del servidor.",
+        "unexplainedDiffLines": "El push trae líneas que no explican los eventos de edición.",
+        "imageDigestMismatch": "Una imagen reportada no está en la configuración del desafío.",
+        "deviceChanged": "El intento siguió en otro equipo (cambió la instalación).",
+        "egressBlocked": "Se bloquearon intentos de conexión a un host no permitido."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "Hubo una interrupción de señales entre {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan señales entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "sequence": {
+        "reconciled": "Hubo un corte entre los eventos {{ from }} y {{ to }}. Los eventos llegaron después.",
+        "unexplained": "Faltan eventos entre {{ from }} y {{ to }}. Sin explicación registrada."
+      },
+      "row": {
+        "silence": "Hueco por latido ({{ from }} a {{ to }}), {{ status }}",
+        "sequence": "Hueco de secuencia (del {{ from }} al {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "filters": {
+        "type": "Tipo",
+        "allTypes": "Todos",
+        "confidence": "Confianza",
+        "allConfidences": "Todas"
+      },
+      "loaded": {
+        "loadingOne": "Cargando más eventos ({{ count }} cargado)",
+        "loadingMany": "Cargando más eventos ({{ count }} cargados)",
+        "moreOne": "Mostrando {{ count }} evento cargado",
+        "moreMany": "Mostrando {{ count }} eventos cargados",
+        "completeOne": "{{ count }} evento cargado, historia completa",
+        "completeMany": "{{ count }} eventos cargados, historia completa"
+      },
+      "clockSkew": "Hora del equipo: {{ timestamp }}",
+      "flagCountOne": "{{ count }} señal",
+      "flagCountMany": "{{ count }} señales",
+      "payloadErased": "Contenido borrado",
+      "payloadAvailable": "Contenido disponible",
+      "paging": {
+        "failedTitle": "No se pudo cargar más",
+        "failedDescription": "Se perdió la conexión al pedir más eventos. Podés reintentar sin perder lo ya cargado.",
+        "loading": "Cargando más eventos",
+        "loadMore": "Cargar más eventos",
+        "end": "No hay más eventos para mostrar."
+      }
+    },
+    "detail": {
+      "ariaAvailable": "Ver el detalle del hecho",
+      "ariaErased": "Ver el aviso de contenido retirado",
+      "ariaUnavailable": "Detalle no disponible",
+      "titleAvailable": "Ver detalle",
+      "titleErased": "El contenido de este hecho fue retirado; podés ver el aviso",
+      "titleUnavailable": "El contenido de este hecho no está disponible",
+      "action": "Ver detalle",
+      "drawer": {
+        "title": "Hecho: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Cerrar el detalle del hecho"
+      },
+      "states": {
+        "loading": "Cargando el detalle del hecho",
+        "denied": {
+          "title": "Sin acceso al detalle",
+          "description": "No tenés acceso al contenido de este hecho."
+        },
+        "notFound": {
+          "title": "Hecho no encontrado",
+          "description": "Este hecho no existe o no pertenece a este intento."
+        },
+        "disabled": {
+          "title": "Entorno deshabilitado",
+          "description": "El entorno de evaluación está deshabilitado para este intento. Es temporal: podés reintentar."
+        },
+        "error": {
+          "title": "No se pudo cargar el detalle",
+          "description": "Hubo un problema al leer el contenido de este hecho."
+        }
+      },
+      "erased": {
+        "title": "Contenido retirado",
+        "notice": "El contenido de este hecho fue retirado. La historia académica se conserva: identidad, horas, hashes y cadena siguen disponibles.",
+        "auditTitle": "Registro de la retirada",
+        "reason": "Motivo",
+        "erasedAt": "Fecha de retirada",
+        "actorId": "Responsable",
+        "reasonLabels": {
+          "credentialExposure": "Exposición de credenciales",
+          "personalDataExposure": "Exposición de datos personales",
+          "sensitiveDataExposure": "Exposición de datos sensibles"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Ruta",
+          "op": "Operación",
+          "changes": "Líneas agregadas / quitadas",
+          "diff": "Diferencia"
+        },
+        "fileSnapshot": {
+          "contentHash": "Hash del contenido",
+          "content": "Contenido"
+        },
+        "terminalCommand": {
+          "command": "Comando",
+          "cwd": "Directorio",
+          "startedAt": "Inicio"
+        },
+        "terminalOutput": {
+          "chunk": "Salida",
+          "truncatedNote": "Esta salida está truncada: se guardó solo una parte."
+        },
+        "run": {
+          "runId": "Identificador de la ejecución",
+          "runKind": "Tipo de ejecución",
+          "toolchainAlias": "Cadena de herramientas",
+          "imageDigest": "Imagen",
+          "exitCode": "Código de salida",
+          "durationMs": "Duración",
+          "terminatedBy": "Terminó por",
+          "testSummary": "Resumen de pruebas",
+          "testsPassed": "Aprobadas",
+          "testsFailed": "Fallidas",
+          "testsSkipped": "Omitidas"
+        },
+        "ai": {
+          "interactionKey": "Clave de interacción",
+          "message": "Mensaje",
+          "request": {
+            "clientRequestId": "Identificador de la solicitud",
+            "aiPolicy": "Política de IA",
+            "contextDigest": "Huella del contexto"
+          },
+          "response": {
+            "state": "Estado",
+            "conversationId": "Conversación",
+            "latencyMs": "Latencia",
+            "llmInteractionId": "Identificador del modelo",
+            "model": "Modelo",
+            "tokens": "Tokens",
+            "guardAction": "Acción de la guardia"
+          }
+        },
+        "push": {
+          "ref": "Referencia",
+          "oldSha": "SHA anterior",
+          "newSha": "SHA nuevo",
+          "commitCount": "Commits",
+          "packBytes": "Tamaño del paquete",
+          "changedFiles": "Archivos modificados",
+          "changes": "Líneas agregadas / quitadas",
+          "clientTrigger": "Origen del push",
+          "reasonCode": "Motivo del rechazo",
+          "claimedOldSha": "SHA anterior declarado",
+          "claimedNewSha": "SHA nuevo declarado"
+        },
+        "fields": {
+          "payload": "Contenido"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "op": {
+          "create": "Creación",
+          "modify": "Modificación",
+          "delete": "Eliminación",
+          "rename": "Renombrado"
+        },
+        "runKind": {
+          "build": "Compilación",
+          "run": "Ejecución",
+          "test": "Pruebas"
+        },
+        "terminatedBy": {
+          "exit": "Salida normal",
+          "timeout": "Tiempo agotado",
+          "oom": "Memoria agotada",
+          "cancelled": "Cancelada",
+          "daemonError": "Error del demonio"
+        },
+        "aiState": {
+          "completed": "Completada",
+          "blocked": "Bloqueada",
+          "unavailable": "No disponible"
+        },
+        "pushReason": {
+          "forbiddenRef": "Referencia no permitida",
+          "forcePush": "Push forzado",
+          "deletion": "Eliminación de una rama",
+          "attemptNotActive": "El intento no está activo",
+          "sessionNotActive": "La sesión no está activa",
+          "packTooLarge": "Paquete demasiado grande"
+        },
+        "clientTrigger": {
+          "student": "Envío del alumno",
+          "autoPeriodic": "Envío automático periódico",
+          "submit": "Envío de la entrega"
+        }
+      }
+    }
+  },
   "teacherCatalog": {
     "title": "Catálogo de desafíos",
     "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
@@ -213,7 +498,11 @@
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
     "no": "No",
-    "difficulties": { "BASIC": "Básico", "MEDIUM": "Intermedio", "ADVANCED": "Avanzado" },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    },
     "title": "Historial de versiones",
     "catalog": "Catálogo de desafíos",
     "breadcrumb": "Migas de navegación",
@@ -233,7 +522,10 @@
     "updated": "Se modificaron: {{ fields }}.",
     "unknownAuthor": "Responsable no informado",
     "close": "Cerrar",
-    "types": { "PRACTICAL": "Práctico", "THEORETICAL": "Teórico" },
+    "types": {
+      "PRACTICAL": "Práctico",
+      "THEORETICAL": "Teórico"
+    },
     "columns": {
       "version": "Versión",
       "date": "Fecha",
@@ -249,6 +541,46 @@
       "RETRIES": "reintentos",
       "APPROVAL_THRESHOLD": "umbral de aprobación",
       "CONTENT_REFERENCE": "contenido"
+    }
+  },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
+      "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay insignias creadas",
+      "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
+      "errors": {
+        "title": "No se pudo crear la insignia",
+        "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
+        "forbidden": "No tenés permisos de edición en este curso.",
+        "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+      }
+    },
+    "mine": {
+      "earned": "Insignias obtenidas",
+      "pending": "Insignias pendientes",
+      "earnedOn": "Obtenida el {{ date }}",
+      "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap.",
+      "errorTitle": "No se pudieron cargar las insignias",
+      "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
+      "retry": "Reintentar",
+      "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+    },
+    "criteria": {
+      "MIN_XP": "XP mínimo acumulado",
+      "SECTION_NO_LIVES_LOST": "Sección completada sin perder vidas",
+      "NODE_NO_RETRIES": "Nodo completado sin reintentos",
+      "LIFE_RECOVERED": "Vida recuperada",
+      "LEVEL_REACHED": "Nivel alcanzado",
+      "ZONE_P90": "Entrada a zona P90",
+      "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
+      "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
+      "SECTION_IN_ONE_DAY": "Sección completa en un día",
+      "FIRST_ON_NODE": "Primero en completar un nodo"
     }
   },
   "navbar": {
@@ -345,20 +677,130 @@
       "submit": "Confirmar código",
       "submitting": "Verificando…",
       "back": "Volver a ingresar",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sentToSecondary": "Enviamos el código al correo secundario.",
+      "sendSecondary": "Enviar al secundario",
+      "sendInstitutional": "Enviar al institucional",
       "errors": {
         "expired": "El código venció. Volvé a ingresar para pedir uno nuevo.",
         "invalid": "Ese código no es el que te mandamos, o ya venció.",
         "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y volvé a ingresar.",
-        "network": "No pudimos verificar el código. Probá de nuevo."
+        "network": "No pudimos verificar el código. Probá de nuevo.",
+        "secondaryNotVerified": "No hay un correo secundario verificado"
       },
       "done": {
         "title": "¡Hola de nuevo!",
         "text": "Entrando a tu inicio."
       }
+    },
+    "passwordReset": {
+      "email": "Correo institucional",
+      "noPrimaryAccess": "No tengo acceso a mi mail principal, enviar al secundario",
+      "sendSecondary": "Enviar al secundario",
+      "sentTo": "Te enviamos el enlace a {{ email }}.",
+      "noAlternate": "No hay un correo alternativo verificado. Comunicate con el soporte.",
+      "httpError": "No pudimos enviar el enlace"
+    },
+    "google": {
+      "or": "o",
+      "continue": "Continuar con Google",
+      "errors": {
+        "notLinked": "Entrá con tu correo institucional y vinculá Google desde el perfil",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "emailUnusable": "Google informó un correo que no se puede usar",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirmar correo secundario",
+      "intro": "Presioná el botón para confirmar el correo. Por seguridad, no lo confirmamos al abrir el enlace.",
+      "confirm": "Confirmar correo",
+      "confirming": "Confirmando…",
+      "success": "El correo secundario quedó verificado.",
+      "invalid": "El enlace no es válido, venció o ya se usó.",
+      "missing": "El enlace no tiene un token válido.",
+      "backToPlatform": "Volver a la plataforma",
+      "login": "Iniciar sesión"
     }
   },
   "profile": {
     "loading": "Cargando tu perfil…",
+    "googleAccount": {
+      "title": "Entrar con Google",
+      "emptyTitle": "Sin cuenta de Google vinculada",
+      "emptyDescription": "Vinculá tu cuenta de Google para entrar sin contraseña.",
+      "link": "Vincular Google",
+      "linked": "Vinculada",
+      "linkedHint": "Podés entrar con Continuar con Google. Ese correo también es tu correo secundario.",
+      "unlink": "Desvincular",
+      "unlinkTitle": "Desvincular Google",
+      "unlinkText": "Dejás de poder entrar con Google. El correo secundario sigue como está.",
+      "codeSent": "Te mandamos un código al correo institucional. Ingresalo para terminar de vincular.",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "replaceTitle": "Reemplazar correo secundario",
+      "replaceText": "Ya tenés otro correo secundario. Si seguís, se reemplaza por el de tu cuenta de Google.",
+      "replaceAccept": "Reemplazar y seguir",
+      "linkedToast": "Google quedó vinculado.",
+      "unlinkedToast": "Desvinculamos Google.",
+      "errors": {
+        "alreadyLinked": "Google ya está vinculado",
+        "subjectTaken": "Esa cuenta de Google ya está usada",
+        "emailTaken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "invalidCredential": "No pudimos validar Google",
+        "unavailable": "Entrar con Google no está disponible",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "notLinked": "Google no está vinculado",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
+    "secondaryEmail": {
+      "title": "Correo secundario",
+      "add": "Agregar correo",
+      "replace": "Reemplazar",
+      "remove": "Quitar",
+      "resend": "Reenviar verificación",
+      "pending": "Pendiente",
+      "verified": "Verificado",
+      "emptyTitle": "Sin correo secundario",
+      "emptyDescription": "Agregá un correo personal de respaldo.",
+      "verifiedHint": "En el inicio de sesión se puede pedir ahí el código y el restablecimiento si no entra al institucional.",
+      "modalTitle": "Correo secundario",
+      "emailLabel": "Correo personal",
+      "codeLabel": "Código",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "unchanged": "Ese correo ya está verificado y no se envió nada.",
+      "removeTitle": "Quitar correo secundario",
+      "removeText": "¿Querés quitar el correo secundario?",
+      "saved": "Guardamos el correo. Falta verificarlo desde el enlace.",
+      "savedFromGoogle": "Guardamos el correo. Quedó verificado con tu cuenta de Google.",
+      "sentNoticeTitle": "Revisá tu correo",
+      "sentNoticeText": "Enviamos un enlace de verificación a {{ email }}.",
+      "sentNoticeClose": "Entendido",
+      "resent": "Reenviamos la verificación.",
+      "removed": "Quitamos el correo secundario.",
+      "fromGoogle": "Este correo viene de tu cuenta de Google.",
+      "unlinkNoticeTitle": "Esto desvincula Google",
+      "unlinkNoticeText": "Si guardás este correo, tu cuenta de Google se desvincula y ya no vas a poder entrar con ella. Podés volver a vincularla después.",
+      "unlinkNoticeAccept": "Desvincular y seguir",
+      "errors": {
+        "taken": "Ese correo ya está usado",
+        "institutional": "Tiene que ser un correo personal",
+        "notVerified": "No hay un correo secundario verificado",
+        "alreadyVerified": "Ese correo ya está verificado",
+        "notFound": "No hay un correo secundario",
+        "mismatch": "El correo no coincide con el que pediste",
+        "invalidCode": "El código no es válido",
+        "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
+        "unknown": "No pudimos completar la acción"
+      }
+    },
     "identity": {
       "verified": "Verificado",
       "unverified": "Mail sin verificar",
@@ -476,8 +918,50 @@
       "lead": "Gestioná la contraseña de tu cuenta institucional.",
       "password": "Contraseña",
       "changePassword": "Cambiar contraseña",
+      "sessionsTitle": "Sesiones activas",
+      "sessionsLead": "Revisá los dispositivos con acceso a tu cuenta y cerrá los que no reconozcas.",
+      "sessions": "Dispositivos conectados",
+      "manageSessions": "Administrar sesiones",
       "mustChangeTitle": "Actualizá tu contraseña",
       "mustChange": "Te pedimos actualizar tu contraseña para asegurar tu cuenta antes del próximo ingreso."
+    },
+    "sessions": {
+      "back": "Volver al perfil",
+      "title": "Sesiones activas",
+      "lead": "Revisá dónde está abierta tu cuenta y cerrá cualquier sesión que no reconozcas.",
+      "loading": "Cargando sesiones activas",
+      "closeOthers": "Cerrar todas las demás",
+      "loadErrorTitle": "No pudimos cargar tus sesiones",
+      "loadErrorDescription": "Probá nuevamente para ver los dispositivos con acceso a tu cuenta.",
+      "retry": "Reintentar",
+      "emptyTitle": "No hay sesiones activas",
+      "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
+      "listLabel": "Sesiones activas",
+      "current": "Sesión actual",
+      "close": "Cerrar",
+      "location": "Ubicación",
+      "locationUnavailable": "Ubicación no disponible",
+      "ip": "IP",
+      "unavailable": "No disponible",
+      "startedAt": "Inicio",
+      "lastUsedAt": "Último uso",
+      "noData": "Sin datos",
+      "currentHint": "Esta sesión se mantiene activa mientras administrás las demás.",
+      "confirmAllTitle": "¿Cerrar todas las demás sesiones?",
+      "confirmOneTitle": "¿Cerrar esta sesión?",
+      "confirmOnePrefix": "Se cerrará la sesión de",
+      "confirmOneSuffix": "y ese dispositivo tendrá que volver a iniciar sesión.",
+      "confirmAllDescription": "Se cerrarán todas las sesiones excepto la que estás usando ahora.",
+      "closeDialog": "Cerrar diálogo",
+      "cancel": "Cancelar",
+      "closing": "Cerrando…",
+      "confirm": "Confirmar",
+      "closedOneTitle": "Sesión cerrada",
+      "closedAllTitle": "Sesiones cerradas",
+      "closedOneDescription": "El dispositivo seleccionado ya no tiene acceso.",
+      "closedAllDescription": "Se cerraron todas las sesiones excepto la actual.",
+      "closeErrorTitle": "No pudimos cerrar la sesión",
+      "closeErrorDescription": "Probá de nuevo en unos segundos."
     },
     "terms": {
       "title": "Términos y condiciones",
@@ -540,12 +1024,43 @@
       "last": "Último acceso",
       "first": "Primer acceso"
     },
+    "accessHistory": {
+      "title": "Historial de accesos",
+      "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
+      "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
+      "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
+      "loading": "Cargando historial…",
+      "retry": "Reintentar",
+      "errorTitle": "No pudimos traer el historial",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "empty": "Todavía no hay accesos registrados.",
+      "unknownPlace": "Ubicación desconocida",
+      "unknownDate": "Fecha desconocida",
+      "noun": "accesos",
+      "showing": "Mostrando",
+      "of": "de",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "columns": {
+        "when": "Fecha y hora",
+        "place": "Ubicación",
+        "ip": "Dirección IP"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     }
+  },
+  "levelHud": {
+    "level": "Nivel",
+    "max": "Nivel máximo",
+    "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
+    "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
   "myQuiz": {
     "back": "Catálogo de desafíos",
@@ -674,6 +1189,109 @@
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
+    }
+  },
+  "marketplace": {
+    "purchases": {
+      "title": "Mis compras",
+      "subtitle": "Consultá tus compras y el estado de cada entrega.",
+      "unavailableTitle": "Historial no disponible",
+      "unavailableDescription": "Solo podés consultar tus propias compras como alumno del curso.",
+      "loading": "Cargando tus compras...",
+      "errorTitle": "No pudimos cargar tus compras",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay compras en esta página",
+      "emptyDescription": "Las compras que hagas en este curso aparecen acá.",
+      "storefront": "Ir a la vitrina",
+      "listLabel": "Historial de compras",
+      "reward": "Recompensa del curso",
+      "coins": "monedas",
+      "purchase": "Compra",
+      "pages": "Páginas de compras",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "refresh": "Actualizar",
+      "pageSummary": "Página {{ page }} de {{ total }}",
+      "tryLater": "Volvé a intentarlo en unos segundos.",
+      "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
+      "checkStatus": "Consultar estado",
+      "validationErrors": "Errores de validación"
+    },
+    "orderStatus": {
+      "processingLabel": "En proceso",
+      "processingTitle": "Compra en proceso",
+      "processingDetail": "Tu compra está en proceso…",
+      "confirmedLabel": "Confirmada",
+      "confirmedTitle": "¡Compra confirmada!",
+      "confirmedDetail": "El ítem ya está en tu inventario.",
+      "rejectedLabel": "Rechazada",
+      "rejectedTitle": "La compra fue rechazada",
+      "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
+      "expiredLabel": "Expirada",
+      "expiredTitle": "La reserva expiró",
+      "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
+      "cancelledLabel": "Cancelada",
+      "cancelledTitle": "La compra fue cancelada",
+      "notCharged": "La compra no se completó y no se descontaron monedas.",
+      "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
+      "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",
+      "uncreditedLabel": "Cobrada sin ítem",
+      "uncreditedTitle": "No pudimos entregarte el ítem",
+      "uncreditedDetail": "Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.",
+      "insufficient": "No te alcanzan las monedas. No se te cobró nada."
+    }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Volver a salas",
+      "historyNotice": "Los mensajes enviados se ven en esta sesión. El backend todavía no devuelve el historial.",
+      "loadingRoom": "Cargando sala",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar la sala.",
+      "retry": "Reintentar",
+      "missingChannelTitle": "Sala no indicada",
+      "missingChannelDescription": "Volvé al listado y elegí una sala.",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar",
+      "editingTitle": "Editando mensaje no entregado",
+      "cancelEdit": "Cancelar edición",
+      "saveAndResend": "Guardar y reenviar",
+      "unauthenticated": "Iniciá sesión para enviar mensajes.",
+      "genericSendError": "No se pudo enviar el mensaje.",
+      "blockedBannerTitle": "Aviso de entrega",
+      "blockedNotice": "Tu mensaje no pudo ser entregado por las políticas de convivencia.",
+      "statusSending": "Enviando…",
+      "statusDelivered": "Entregado",
+      "statusBlocked": "No entregado",
+      "statusFailed": "Error de envío",
+      "actionRetry": "Reintentar",
+      "actionEdit": "Editar",
+      "actionAppeal": "Pedir revisión",
+      "actionDiscard": "Descartar",
+      "actionRetryAria": "Reintentar envío de mensaje no entregado",
+      "actionEditAria": "Editar mensaje no entregado",
+      "actionAppealAria": "Pedir revisión docente del mensaje no entregado",
+      "actionDiscardAria": "Descartar mensaje no entregado"
+    },
+    "appeal": {
+      "title": "Pedir revisión",
+      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "reviewNoticeTitle": "Antes de enviar",
+      "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
+      "reasonLabel": "Motivo de la revisión",
+      "reasonPlaceholder": "Ej.: El mensaje era parte de una explicación académica y no buscaba incumplir las normas.",
+      "help": "Usá entre 10 y 500 caracteres. Podés enviar con Ctrl + Enter.",
+      "cancel": "Cancelar",
+      "submit": "Enviar revisión",
+      "submitting": "Enviando...",
+      "pendingLabel": "En revisión por el profesor",
+      "pendingAria": "Solicitud de revisión enviada, en revisión por el profesor",
+      "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
+      "errorTitle": "No se pudo pedir la revisión",
+      "errorTooShort": "Escribí al menos 10 caracteres.",
+      "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
+      "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
+      "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     }
   }
 }

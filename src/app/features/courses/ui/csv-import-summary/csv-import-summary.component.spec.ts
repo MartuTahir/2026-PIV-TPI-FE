@@ -54,7 +54,6 @@ describe('CsvImportSummaryComponent', () => {
 
   function renderWith(result: CsvImportResult): void {
     fixture.componentRef.setInput('result', result);
-    component.open.set(true);
     fixture.detectChanges();
   }
 
@@ -129,29 +128,22 @@ describe('CsvImportSummaryComponent', () => {
     expect(text).not.toContain('duplicada(s)');
   });
 
-  it('closes the modal through the Cerrar button', () => {
-    component.open.set(true);
+  it('emits closed through the Cerrar button', () => {
+    const closedSpy = vi.fn();
+    component.closed.subscribe(closedSpy);
     renderWith(mixedResult);
-    expect(component.open()).toBe(true);
 
     const button = fixture.debugElement.query(By.css('.summary-actions button'));
     expect(button).not.toBeNull();
     (button.nativeElement as HTMLElement).click();
-    fixture.detectChanges();
-    expect(component.open()).toBe(false);
+    expect(closedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('forwards modal events to the open model and the closed output', () => {
-    const closedSpy = vi.fn();
-    component.closed.subscribe(closedSpy);
-    component.open.set(true);
+  it('renders inline as a labelled region instead of a modal', () => {
     renderWith(cleanResult);
 
-    const modal = fixture.debugElement.query(By.css('generic-modal'));
-    modal.triggerEventHandler('openChange', false);
-    expect(component.open()).toBe(false);
-
-    modal.triggerEventHandler('closed', undefined);
-    expect(closedSpy).toHaveBeenCalledTimes(1);
+    expect(fixture.debugElement.query(By.css('generic-modal'))).toBeNull();
+    const region = fixture.debugElement.query(By.css('section[aria-labelledby="summary-title"]'));
+    expect(region).not.toBeNull();
   });
 });

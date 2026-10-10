@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
 import { TPipe } from '../../i18n';
-import { NavItem } from '../navigation/navigation';
+import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/navigation';
 
 /**
  * Bottom tab bar that replaces the rail on small screens (≤ 820px). The secondary items of the
@@ -11,7 +11,7 @@ import { NavItem } from '../navigation/navigation';
 @Component({
   selector: 'app-bottom-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, TPipe],
+  imports: [RouterLink, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <nav class="bottom-nav" [attr.aria-label]="'navbar.mainNav' | t">
@@ -19,9 +19,7 @@ import { NavItem } from '../navigation/navigation';
         <a
           class="item"
           [routerLink]="item.path"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+          [attr.aria-current]="isActive(item) ? 'page' : null"
         >
           <svg class="tpi-icon" aria-hidden="true" focusable="false">
             <use [attr.href]="'#nav-' + item.icon" />
@@ -50,8 +48,7 @@ import { NavItem } from '../navigation/navigation';
           <a
             class="more-link"
             [routerLink]="item.path"
-            routerLinkActive
-            ariaCurrentWhenActive="page"
+            [attr.aria-current]="isActive(item) ? 'page' : null"
             (click)="moreOpen.set(false)"
           >
             <svg class="tpi-icon" aria-hidden="true" focusable="false">
@@ -158,7 +155,7 @@ import { NavItem } from '../navigation/navigation';
 
     .more-link:hover,
     .more-link[aria-current='page'] {
-      background: var(--bg-hover, rgb(255 255 255 / 6%));
+      background: var(--tpi-surface-alt);
       color: var(--accent-primary);
     }
 
@@ -173,4 +170,10 @@ export class BottomNavComponent {
   readonly items = input.required<readonly NavItem[]>();
   readonly secondary = input<readonly NavItem[]>([]);
   protected readonly moreOpen = signal(false);
+
+  private readonly url = injectCurrentUrl();
+
+  protected isActive(item: NavItem): boolean {
+    return isNavItemActive(item, this.url());
+  }
 }

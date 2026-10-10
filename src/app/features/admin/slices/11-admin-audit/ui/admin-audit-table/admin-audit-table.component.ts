@@ -6,7 +6,6 @@ import {
   inject,
   input,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 
 import {
   GenericBadge,
@@ -18,13 +17,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuditEntry } from '../../data-access/admin-audit.models';
+import { MISSING_VALUE, toAuditExportRow } from '../../data-access/audit-entry.view';
 import { eventLabel, eventTone } from '../audit-event-types';
-
-/** Local-time format of the audit timestamps; largest unit first, so text sort is chronological. */
-export const AUDIT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
-
-/** Placeholder for a value T01 did not report. */
-export const MISSING_VALUE = '—';
 
 const COLUMNS: GenericTableColumn[] = [
   { key: 'occurredAt', header: 'Cuándo', sortable: true },
@@ -99,41 +93,24 @@ export class AdminAuditTableComponent {
     eventTone(String(type));
 
   readonly rows = computed<GenericTableRow[]>(() =>
-    this.entries().map(entry => ({
-      occurredAt: this.formatTimestamp(entry.occurredAt),
-      actor: entry.actorId ?? MISSING_VALUE,
-      role: entry.role ?? MISSING_VALUE,
-      action: entry.eventType,
-      resource: resourceOf(entry),
-      source: entry.source ?? MISSING_VALUE,
-      correlationId: entry.correlationId ?? '',
-      trace: traceOf(entry),
-    })),
+    this.entries().map(entry => {
+      // Same values as the CSV export (FX-02); the table shows the trace shortened.
+      const { occurredAt, actor, role, action, resource, source } = toAuditExportRow(
+        entry,
+        this.locale,
+      );
+      return {
+        occurredAt,
+        actor,
+        role,
+        action,
+        resource,
+        source,
+        correlationId: entry.correlationId ?? '',
+        trace: traceOf(entry),
+      };
+    }),
   );
-
-  private formatTimestamp(value: string): string {
-    // formatDate throws on an unparseable date: show the raw value instead.
-    try {
-      return formatDate(value, AUDIT_TIMESTAMP_FORMAT, this.locale);
-    } catch {
-      return value;
-    }
-  }
-}
-
-/**
- * Audited resource of an entry. T01 has not fixed the payload yet, so the
- * known keys are tried in order: `resource`, then `targetKey`.
- */
-export function resourceOf(entry: AuditEntry): string {
-  const payload = entry.payload ?? {};
-  for (const key of ['resource', 'targetKey']) {
-    const value = payload[key];
-    if (typeof value === 'string' && value.trim() !== '') {
-      return value;
-    }
-  }
-  return MISSING_VALUE;
 }
 
 /** Short, scannable form of the entry's correlation id. */

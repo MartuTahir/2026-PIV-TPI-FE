@@ -15,6 +15,7 @@
 >
   <generic-input
     type="email"
+    autocomplete="username"
     [label]="'auth.login.email' | t"
     [placeholder]="'auth.login.emailPlaceholder' | t"
     [required]="true"
@@ -30,6 +31,7 @@
 
   <generic-input
     type="password"
+    autocomplete="current-password"
     [label]="'auth.login.password' | t"
     [required]="true"
     [value]="form.controls.password.value"
@@ -59,6 +61,8 @@
     {{ (loading() ? 'auth.login.submitting' : 'auth.login.submit') | t }}
   </generic-button>
 </form>
+
+<app-google-login />
 
 <p class="foot">
   {{ 'auth.login.noAccount' | t }}

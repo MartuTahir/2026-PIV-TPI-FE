@@ -1,0 +1,372 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { EvidenceDetailState } from '../../evidence-event-detail.state';
+import { ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { EvidenceEventDetailComponent } from './evidence-event-detail.component';
+
+/** One timeline item, minimal but complete. */
+const item = (overrides: Partial<TimelineItem> = {}): TimelineItem => ({
+  eventId: 'evt-1',
+  sessionId: 's-1',
+  type: 'FILE_CHANGED',
+  serverTs: '2026-01-01T00:00:00Z',
+  clientTs: null,
+  confidence: 'ATTESTED',
+  confidenceExplanation: 'observed',
+  confidenceReferences: [],
+  source: 'SERVER',
+  summary: 'changed Main.java',
+  payloadAvailable: true,
+  payloadErased: false,
+  flagCodes: [],
+  ...overrides,
+});
+
+/** The erasure audit payload of the erased tests. */
+const auditPayload: ErasureAuditPayload = {
+  targetEventIds: ['evt-1'],
+  targets: [{ eventId: 'evt-1', payloadHash: 'sha256:abc' }],
+  actorId: 'prof-1',
+  reason: 'CREDENTIAL_EXPOSURE',
+  erasedAt: '2026-01-01T01:00:00Z',
+};
+
+/**
+ * The detail drawer of one fact (#6579): the erasure notice of #6439, every
+ * per-type structured view, the allowed states, and the close / retry wiring.
+ */
+describe('EvidenceEventDetailComponent', () => {
+  let fixture: ComponentFixture<EvidenceEventDetailComponent>;
+  let component: EvidenceEventDetailComponent;
+
+  const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  /** Renders one state with optional payload, audit and item overrides. */
+  const render = (
+    state: EvidenceDetailState,
+    payload: unknown = undefined,
+    audit: ErasureAuditPayload | null = null,
+    itemOverrides: Partial<TimelineItem> = {},
+  ): void => {
+    fixture.componentRef.setInput('item', item(itemOverrides));
+    fixture.componentRef.setInput('state', state);
+    fixture.componentRef.setInput('payload', payload);
+    fixture.componentRef.setInput('audit', audit);
+    fixture.detectChanges();
+  };
+
+  /** The first button whose visible text contains the label. */
+  const buttonWithText = (label: string): HTMLButtonElement | undefined =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(button =>
+      (button.textContent ?? '').includes(label),
+    );
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EvidenceEventDetailComponent],
+      providers: [provideSpanishI18n()],
+    });
+    fixture = TestBed.createComponent(EvidenceEventDetailComponent);
+    component = fixture.componentInstance;
+  });
+
+  it('names the fact in the drawer: type, timestamp and confidence', () => {
+    render('ready', { path: 'Main.java' });
+
+    // The accessible name comes from the drawer title; it must identify the
+    // concrete fact, not only its type.
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    const accessibleName = dialog?.getAttribute('aria-label') ?? '';
+    expect(accessibleName).toContain('FILE_CHANGED');
+    expect(accessibleName).toContain('2026-01-01T00:00:00Z');
+    expect(text()).toContain('Comprobado por el servidor');
+  });
+
+  it('shows a spinner while the payload is loading', () => {
+    render('loading');
+
+    const spinner = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+    expect(spinner?.getAttribute('aria-label')).toBe('Cargando el detalle del hecho');
+  });
+
+  it('renders a FILE_CHANGED with its localized op, counts and diff', () => {
+    render('ready', {
+      path: 'src/Main.java',
+      op: 'MODIFY',
+      linesAdded: 4,
+      linesRemoved: 2,
+      diff: '@@ -1 +1 @@',
+    });
+
+    expect(text()).toContain('src/Main.java');
+    expect(text()).toContain('Modificación');
+    expect(text()).toContain('+4 / −2');
+    expect(text()).toContain('@@ -1 +1 @@');
+  });
+
+  it('renders a chosen operation verbatim when the code is unknown', () => {
+    render('ready', { path: 'x', op: 'SQUASH' });
+
+    expect(text()).toContain('SQUASH');
+  });
+
+  it('renders a FILE_SNAPSHOT with its hash and bounded content', () => {
+    render('ready', { path: 'pom.xml', contentHash: 'sha256:abc', content: '<project />' }, null, {
+      type: 'FILE_SNAPSHOT',
+    });
+
+    expect(text()).toContain('pom.xml');
+    expect(text()).toContain('sha256:abc');
+    expect(text()).toContain('<project />');
+  });
+
+  it('renders a PTY_COMMAND with its command, directory and start time', () => {
+    render(
+      'ready',
+      {
+        command: './mvnw test',
+        cwd: '/workspace',
+        startedAt: '2026-01-01T00:00:00Z',
+      },
+      null,
+      { type: 'PTY_COMMAND' },
+    );
+
+    expect(text()).toContain('./mvnw test');
+    expect(text()).toContain('/workspace');
+    expect(text()).toContain('Inicio');
+  });
+
+  it('renders a PTY_OUTPUT and states the truncation in words', () => {
+    render('ready', { chunk: 'BUILD OK', truncated: true }, null, { type: 'PTY_OUTPUT' });
+
+    expect(text()).toContain('BUILD OK');
+    expect(text()).toContain('Esta salida está truncada');
+  });
+
+  it('does not claim truncation when the output is not truncated', () => {
+    render('ready', { chunk: 'BUILD OK', truncated: false }, null, { type: 'PTY_OUTPUT' });
+
+    expect(text()).not.toContain('Esta salida está truncada');
+  });
+
+  it('renders a RUN_STARTED with the localized kind and command', () => {
+    render(
+      'ready',
+      {
+        runId: 'run-1',
+        kind: 'BUILD',
+        toolchainAlias: 'java-21',
+        imageDigest: 'sha256:abc',
+        command: './mvnw package',
+      },
+      null,
+      { type: 'RUN_STARTED' },
+    );
+
+    expect(text()).toContain('Compilación');
+    expect(text()).toContain('./mvnw package');
+    expect(text()).toContain('java-21');
+  });
+
+  it('renders a RUN_FINISHED with exit code, duration, termination and counts', () => {
+    render(
+      'ready',
+      {
+        runId: 'run-1',
+        kind: 'TEST',
+        exitCode: 1,
+        durationMs: 4200,
+        terminatedBy: 'TIMEOUT',
+        testSummary: { passed: 3, failed: 1, skipped: 2 },
+      },
+      null,
+      { type: 'RUN_FINISHED' },
+    );
+
+    expect(text()).toContain('Código de salida');
+    expect(text()).toContain('4200 ms');
+    expect(text()).toContain('Tiempo agotado');
+    expect(text()).toContain('Aprobadas');
+    expect(text()).toContain('Fallidas');
+    expect(text()).toContain('Omitidas');
+  });
+
+  it('renders an AI_REQUEST with its message and policy', () => {
+    render(
+      'ready',
+      {
+        clientRequestId: 'req-1',
+        interactionKey: 'key-1',
+        aiPolicy: 'TUTOR',
+        message: '¿Cómo resuelvo esto?',
+        contextDigest: 'digest-1',
+      },
+      null,
+      { type: 'AI_REQUEST' },
+    );
+
+    expect(text()).toContain('¿Cómo resuelvo esto?');
+    expect(text()).toContain('key-1');
+    expect(text()).toContain('TUTOR');
+  });
+
+  it('renders an AI_RESPONSE with its localized state and model metadata', () => {
+    render(
+      'ready',
+      {
+        interactionKey: 'key-1',
+        state: 'blocked',
+        message: 'No puedo ayudarte con eso.',
+        conversationId: 'conv-1',
+        latencyMs: 800,
+        model: 'tutor-mini',
+        tokens: 120,
+      },
+      null,
+      { type: 'AI_RESPONSE' },
+    );
+
+    expect(text()).toContain('No puedo ayudarte con eso.');
+    expect(text()).toContain('Bloqueada');
+    expect(text()).toContain('tutor-mini');
+    expect(text()).toContain('800 ms');
+  });
+
+  it('renders a GIT_PUSH_ACCEPTED with shortened shas and the changed files', () => {
+    render(
+      'ready',
+      {
+        ref: 'refs/heads/main',
+        oldSha: '1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        newSha: '2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        commitCount: 2,
+        packBytes: 4096,
+        changedFiles: ['A.java', 'B.java'],
+        addedLines: 10,
+        removedLines: 4,
+        clientTrigger: 'SUBMIT',
+      },
+      null,
+      { type: 'GIT_PUSH_ACCEPTED' },
+    );
+
+    expect(text()).toContain('refs/heads/main');
+    expect(text()).toContain('A.java');
+    expect(text()).toContain('B.java');
+    expect(text()).toContain('Envío de la entrega');
+    expect(text()).toContain('1111111');
+    expect(text()).not.toContain('1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  });
+
+  it('renders a GIT_PUSH_REJECTED with its localized reason', () => {
+    render(
+      'ready',
+      {
+        ref: 'refs/heads/main',
+        reasonCode: 'FORCE_PUSH',
+        claimedOldSha: 'aaa',
+        claimedNewSha: 'bbb',
+      },
+      null,
+      { type: 'GIT_PUSH_REJECTED' },
+    );
+
+    expect(text()).toContain('refs/heads/main');
+    expect(text()).toContain('Push forzado');
+  });
+
+  it('renders the generic field list for an unknown type, nested values as JSON', () => {
+    render('ready', { note: 'alive', nested: { a: 1 } }, null, { type: 'HEARTBEAT' });
+
+    expect(text()).toContain('alive');
+    expect(text()).toContain('{"a":1}');
+    expect(text()).toContain('note');
+  });
+
+  it('states the erasure and shows the permitted audit when it is provided', () => {
+    render('erased', { erased: true, erasureEventId: 'erase-1' }, auditPayload);
+
+    expect(text()).toContain('Contenido retirado');
+    expect(text()).toContain('La historia académica se conserva');
+    expect(text()).toContain('Registro de la retirada');
+    expect(text()).toContain('Exposición de credenciales');
+    expect(text()).toContain('prof-1');
+    expect(text()).toContain('2026-01-01T01:00:00Z');
+    // The removed content (and its hash) is never rendered.
+    expect(text()).not.toContain('sha256:abc');
+  });
+
+  it('shows an unknown erasure reason verbatim', () => {
+    render(
+      'erased',
+      { erased: true, erasureEventId: 'erase-1' },
+      {
+        ...auditPayload,
+        reason: 'FUTURE_REASON',
+      },
+    );
+
+    expect(text()).toContain('FUTURE_REASON');
+  });
+
+  it('stands alone when the audit could not be read', () => {
+    render('erased', { erased: true, erasureEventId: 'erase-1' }, null);
+
+    expect(text()).toContain('Contenido retirado');
+    expect(text()).not.toContain('Registro de la retirada');
+  });
+
+  it('denies without a retry control', () => {
+    render('denied');
+
+    expect(text()).toContain('Sin acceso al detalle');
+    expect(buttonWithText('Reintentar')).toBeUndefined();
+  });
+
+  it('reports the missing event without a retry control', () => {
+    render('notFound');
+
+    expect(text()).toContain('Hecho no encontrado');
+    expect(buttonWithText('Reintentar')).toBeUndefined();
+  });
+
+  it('offers a retry on a disabled environment and emits it', () => {
+    render('disabled');
+
+    expect(text()).toContain('deshabilitado');
+    const emitted = vi.fn();
+    component.retry.subscribe(emitted);
+
+    buttonWithText('Reintentar')!.click();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a retry on an error and emits it', () => {
+    render('error');
+
+    const emitted = vi.fn();
+    component.retry.subscribe(emitted);
+
+    buttonWithText('Reintentar')!.click();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('emits closed when the drawer close control is used', () => {
+    render('ready', { path: 'Main.java' });
+    const emitted = vi.fn();
+    component.closed.subscribe(emitted);
+
+    const close = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button[aria-label="Cerrar el detalle del hecho"]',
+    );
+    close!.click();
+
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+});

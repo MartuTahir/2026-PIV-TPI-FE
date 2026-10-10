@@ -30,6 +30,7 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
   if (biome === 'Desert') return 'desert';
   if (biome === 'Snow') return 'snow';
   if (biome === 'Nether') return 'lava';
+  if (biome === 'Space') return 'space';
   return 'meadow';
 }
 
@@ -51,7 +52,9 @@ export function worldSectionOf(section: Section): WorldSection {
     }
     if (TOWER_TYPES.has(node.type)) {
       const iconKey = node.iconKey ?? defaultIconKeyOf(node.type);
-      modules.push(tower(node.id, node.name, node.description, modules.length, pending, iconKey));
+      const t = tower(node.id, node.name, node.description, modules.length, pending, iconKey);
+      t.challenge = node.type === 'theoretical-challenge' ? 'theoretical' : 'practical';
+      modules.push(t);
       pending = [];
     } else {
       pending.push(chest(node));
@@ -92,12 +95,11 @@ function chest(node: Activity): Attachment {
     title: node.name,
     type: chestType(node),
     description: node.description,
-    url: node.resourceUrl,
   };
 }
 
 function chestType(node: Activity): AttachmentType {
   if (node.resourceType === 'video') return 'video';
   if (node.resourceType === 'pdf' || node.resourceType === 'ppt') return 'document';
-  return node.resourceUrl ? 'link' : 'document';
+  return 'document';
 }

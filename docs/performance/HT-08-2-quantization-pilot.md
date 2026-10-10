@@ -84,13 +84,15 @@ in the repository.
 | Spaceprobe | 2.107.760 B |    2.107.232 B | 2.076.048 B |                 0,03 % |                           1,48 % |
 | Avatar     | 1.916.676 B |    1.877.512 B |   883.792 B |                 2,04 % |                          52,93 % |
 
-Control hashes and values are available in
-[`copy-control-results.json`](./evidence/t-08-2/copy-control-results.json).
+Control hashes and values were recorded in `t-08-2/copy-control-results.json`, later removed from
+the working tree; it remains in Git history (see the evidence
+[`README.md`](./evidence/README.md)).
 
 ## Structural and functional validation
 
-The complete comparison and hashes are available in
-[`pilot-analysis.json`](./evidence/t-08-2/pilot-analysis.json). The analysis can be repeated with
+The complete comparison and hashes were recorded in `t-08-2/pilot-analysis.json`, later removed
+from the working tree; it remains in Git history (see the evidence
+[`README.md`](./evidence/README.md)). The analysis can be repeated with
 [`analyze-pilot.mjs`](./evidence/t-08-2/analyze-pilot.mjs).
 
 The following was confirmed for all four models:
@@ -162,8 +164,9 @@ considered a disadvantage of the current pipeline before applying it in bulk.
 ## Visual evidence
 
 The isolated viewer uses the same `GLTFLoader` r160 as the current world. It renders original and
-quantized variants with the same camera calculated from the original bounds. Browser results are
-stored in [`browser-results`](./evidence/t-08-2/browser-results/), and the reproducible procedure in
+quantized variants with the same camera calculated from the original bounds. Browser results were
+stored in `t-08-2/browser-results/`, later removed from the working tree (see the evidence
+[`README.md`](./evidence/README.md)); the reproducible procedure is in
 [`viewer.html`](./evidence/t-08-2/viewer.html),
 [`serve-pilot.mjs`](./evidence/t-08-2/serve-pilot.mjs) y
 [`capture-pilot.mjs`](./evidence/t-08-2/capture-pilot.mjs).

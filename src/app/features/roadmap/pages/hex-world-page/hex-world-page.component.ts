@@ -8,10 +8,12 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
@@ -30,14 +32,17 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
   genSectionWorld,
+  isWorldBiome,
   type AttachmentMarker,
   type Avatar,
   type Biome,
   type ModulePlaced,
+  type NpcSpot,
   type WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { genQuestion, type Question } from '../../domain/quiz/math';
@@ -57,8 +62,30 @@ const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
+import {
+  NpcDialogueComponent,
+  type NpcDialogueFrame,
+} from '../../ui/npc-dialogue/npc-dialogue.component';
+import {
+  afterReadingLine,
+  annexIdOf,
+  challengeTalk,
+  departureLine,
+  LIBRARIAN,
+  librarianTalk,
+  towerHint,
+  type LibrarianContext,
+  type NpcAnnex,
+  type NpcChallengeContext,
+  type NpcCharacter,
+} from '../../domain/npc/npc-dialogue';
+
+/** Step of a talk: a line of it, back from reading an annex, or leaving for the challenge. */
+type TalkStep = number | { read: string } | 'going';
+import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
@@ -76,12 +103,15 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     RouterLink,
     MarketAccessComponent,
     ShopInteriorComponent,
+    NpcDialogueComponent,
     GenericButton,
     GenericSpinner,
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
+    MaterialAccessComponent,
     UnitNodeListComponent,
+    LevelHudComponent,
     Icon3dComponent,
   ],
   providers: [World3dService],
@@ -90,6 +120,8 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
   private port = inject(RoadmapDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
@@ -102,6 +134,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private challengesService = inject(ChallengesService);
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
   protected readonly openingAttempt = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -115,6 +148,125 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
+  /** Character within talking range (space biome: a keeper per challenge, and the librarian). */
+  readonly nearNpc = signal<NpcSpot | null>(null);
+  /**
+   * Conversation with a character (null = not talking): which line of its talk is showing, the
+   * annex just read when the student comes back from it, or 'going' once they accepted the
+   * challenge and are about to be sent there.
+   */
+  protected readonly talk = signal<{ npc: NpcSpot; step: TalkStep } | null>(null);
+  /** Pause on the departure line before moving to the challenge, so it can be read. */
+  private static readonly DEPARTURE_MS = 1800;
+  private departureTimer?: ReturnType<typeof setTimeout>;
+  /**
+   * Space: annex a character handed. Its panel is the chest's one (HU-05 node detail and "Leer"),
+   * and once read the student is back in the talk with that character.
+   */
+  protected readonly handedAnnex = signal<{ annex: AttachmentMarker; from: NpcSpot } | null>(null);
+  /** Annex whose panel shows: the chest the student stands at, or the one a character handed. */
+  protected readonly shownAnnex = computed(() => this.near() ?? this.handedAnnex()?.annex ?? null);
+
+  /** Annexes of a stretch as the characters hand them, with whether they were read. */
+  private annexesOf(moduleId?: string): NpcAnnex[] {
+    const visited = new Set(this.visitedIds());
+    return (this.layout?.attachments ?? [])
+      .filter(x => moduleId === undefined || x.moduleId === moduleId)
+      .map(x => ({
+        id: x.attachmentId,
+        title: x.title,
+        emoji: ATTACHMENT_EMOJI[x.type],
+        read: visited.has(x.attachmentId),
+      }));
+  }
+
+  /** What a keeper says about its challenge, from the student's current progress. */
+  private keeperContext(npc: NpcSpot): NpcChallengeContext {
+    const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
+    const towers = this.towerIds();
+    return {
+      character: npc.character,
+      sectionTitle: this.title(),
+      challengeTitle: tower?.title ?? '',
+      challenge: tower?.challenge ?? 'practical',
+      passed: this.towerPassed(npc.moduleId),
+      annexes: this.annexesOf(npc.moduleId),
+      unit: {
+        annexesRead: this.visitedIds().length,
+        annexesTotal: this.total(),
+        challengesPassed: towers.filter(id => this.towerPassed(id)).length,
+        challengesTotal: towers.length,
+      },
+    };
+  }
+
+  /** What the librarian keeps: every annex read, and those of the stretches with no challenge. */
+  private libraryContext(): LibrarianContext {
+    const byNpc = !!this.layout?.annexesByNpc;
+    // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
+    // elsewhere those are chests too
+    const loose = new Set(
+      (this.layout?.modules ?? [])
+        .filter(m => byNpc && !m.moduleId.startsWith('__') && !m.challenge)
+        .map(m => m.moduleId),
+    );
+    const all = this.annexesOf();
+    const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
+    return {
+      sectionTitle: this.title(),
+      read: all.filter(a => a.read),
+      held: all.filter(a => held.some(x => x.attachmentId === a.id)),
+      fromChests: !byNpc,
+    };
+  }
+
+  /** The line the dialogue box shows, with who says it. */
+  protected readonly dialogue = computed(
+    (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
+      const talk = this.talk();
+      if (!talk) return null;
+      const { npc, step } = talk;
+      if (npc.role === 'librarian') {
+        const lines = librarianTalk(this.libraryContext());
+        const at = typeof step === 'number' ? step : lines.length - 1;
+        return { character: npc.character, frame: lines[Math.min(at, lines.length - 1)] };
+      }
+      const ctx = this.keeperContext(npc);
+      if (step === 'going') return { character: npc.character, frame: departureLine(ctx) };
+      if (typeof step === 'object') {
+        return { character: npc.character, frame: afterReadingLine(ctx, step.read) };
+      }
+      const lines = challengeTalk(ctx);
+      return { character: npc.character, frame: lines[Math.min(step, lines.length - 1)] };
+    },
+  );
+
+  /** Character who hands a stretch's annexes: its keeper, or the librarian if it has none. */
+  private holderOf(moduleId: string): NpcSpot | undefined {
+    const npcs = this.layout?.npcs ?? [];
+    return (
+      npcs.find(n => n.role === 'keeper' && n.moduleId === moduleId) ??
+      npcs.find(n => n.role === 'librarian')
+    );
+  }
+
+  /**
+   * Space: a tower whose annexes are unread says who has them (instead of "read the chests") and
+   * points that character out on the map.
+   */
+  protected readonly towerHint = computed((): string | null => {
+    const tower = this.nearTower();
+    if (!tower || !this.layout?.annexesByNpc || this.canChallenge(tower.moduleId)) return null;
+    const holder = this.holderOf(tower.moduleId);
+    return holder ? towerHint(holder.character) : null;
+  });
+
+  /** Points out (arrow + wave) who holds the annexes of the tower the student is at. */
+  protected showHolder(): void {
+    const tower = this.nearTower();
+    const holder = tower && this.holderOf(tower.moduleId);
+    if (holder) this.world3d.highlightNpc(holder.moduleId);
+  }
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
 
@@ -126,12 +278,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
    * keep the node id; idle for chests that are not content nodes (e.g. milestones).
    */
+  /** Id of the content node whose detail is shown (chest or reading), if any. */
+  private readonly detailNodeId = computed((): string | undefined => {
+    const m = this.reading() ?? this.shownAnnex();
+    return m && this.isContentNode(m.attachmentId) ? m.attachmentId : undefined;
+  });
+
   protected readonly nodeDetail = rxResource({
     params: () => {
-      const m = this.reading() ?? this.near();
-      return m && this.isContentNode(m.attachmentId)
-        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
-        : undefined;
+      const nodeId = this.detailNodeId();
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -144,6 +300,57 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const detail = this.currentNodeDetail();
     return detail?.status === 'unlocked' ? detail : undefined;
   });
+
+  /** Whether the last attempt to open the material of the shown node failed; resets per node. */
+  protected readonly materialOpenFailed = linkedSignal<string | undefined, boolean>({
+    source: () => this.currentNodeDetail()?.id,
+    computation: () => false,
+  });
+
+  /**
+   * Set while a fresh URL is awaited: the node the student asked to open and the detail they had
+   * when its URL was found expired. The renewal only ever opens that node's material.
+   */
+  private readonly renewalBase = signal<{
+    nodeId: string;
+    detail: NodeDetail | undefined;
+  } | null>(null);
+
+  /**
+   * The signed URL of the material is expired or about to be (T-42.3): fetch the node detail again
+   * (the resource's `reload()`) and open the URL it brings. Ignored while a renewal is in flight.
+   */
+  protected renewMaterial(): void {
+    if (this.renewalBase()) return;
+    const nodeId = this.detailNodeId();
+    if (!nodeId) return;
+    this.materialOpenFailed.set(false);
+    const base = { nodeId, detail: this.currentNodeDetail() };
+    if (!this.nodeDetail.reload()) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    this.renewalBase.set(base);
+  }
+
+  /** Opens the renewed URL in a new tab, or flags the failure when it is still expired or missing. */
+  private finishMaterialRenewal(): void {
+    this.renewalBase.set(null);
+    const material = this.unlockedNodeDetail()?.material;
+    const url = openableUrlOf(material);
+    if (!url || isMaterialUrlExpired(material?.accessUrlExpiresAt, Date.now())) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    // Not `noopener` in the features string: it makes `open` return null, which hides a blocked
+    // pop-up. The opener is cut by hand instead.
+    const tab = this.document.defaultView?.open(url, '_blank');
+    if (!tab) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    tab.opener = null;
+  }
 
   protected readonly nodeDetailErrorMessage = computed((): string => {
     const error: unknown = this.nodeDetail.error();
@@ -223,7 +430,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly passedIds = computed(() =>
     this.mergeWithCompleted(this.localPassed(), this.layoutIds().towers),
   );
-  /** Class of the character created in the city (informative badge, no selector). */
+  /** Class of the character created in the avatar editor (informative badge, no selector). */
   readonly avatarName = signal('');
   /** Camera view: free (orbital), third (behind) or first (eyes). */
   readonly view = signal<View>('free');
@@ -241,7 +448,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         ? '❄️'
         : this.biome() === 'lava'
           ? '🌋'
-          : '🌿',
+          : this.biome() === 'space'
+            ? '🚀'
+            : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
@@ -255,6 +464,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private syncSub?: Subscription;
 
   constructor() {
+    // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
+    // only schedules the request, so a still-resolved status with the old detail is not the end.
+    // If the student moves to another node first, the renewal is dropped without opening anything.
+    effect(() => {
+      const base = this.renewalBase();
+      if (!base) return;
+      if (this.detailNodeId() !== base.nodeId) {
+        untracked(() => this.renewalBase.set(null));
+        return;
+      }
+      const status = this.nodeDetail.status();
+      const done =
+        status === 'error' || (status === 'resolved' && this.nodeDetail.value() !== base.detail);
+      if (done) untracked(() => this.finishMaterialRenewal());
+    });
     effect(() => {
       const currentEnv = this.theme.environment();
       this.world3d.applyTheme(currentEnv);
@@ -262,11 +486,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
-    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
-    // the world is loaded; the proximity check then opens the chest detail.
+    // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
+    // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
+    // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
+      if (node && !this.loading()) untracked(() => this.goToNode(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -309,7 +534,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       return;
     }
     id = found.courseCohortId;
-    const u = found.section;
+    // The section's biome comes from the backend (chosen in the editor). `?biome=space` only
+    // previews another world without editing the section (demos, trying a new biome).
+    const forcedBiome = this.route.snapshot.queryParamMap.get('biome');
+    const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
     this.store.open(id);
     this.activeUnitId.set(u.id);
@@ -323,7 +551,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.localVisited.set(this.visits.list(id));
     this.localPassed.set(this.visits.passed(id));
 
-    // Character created in the city (modular config); without config, legacy Knight.
+    // Character created in the avatar editor (modular config); without config, legacy Knight.
     let avatarSpec: Avatar | AvatarBuild = 'Knight';
     const saved = this.avatarModular.read();
     if (saved) {
@@ -343,13 +571,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         {
           onProgress: p => this.pct.set(p),
           onNearAttachment: attachment => this.near.set(attachment),
-          onNearTower: tower => this.nearTower.set(tower),
+          onNearTower: tower => {
+            this.nearTower.set(tower);
+            // Space: a locked tower points out right away who has its annexes
+            if (this.towerHint()) this.showHolder();
+          },
           onNearMarket: market => this.nearMarket.set(market),
           onAtCastle: atCastle => {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
           onHitFogBarrier: () => this.showToast('🌫️ Completa este tramo para avanzar'),
+          onNearNpc: near => this.nearNpc.set(near),
           isOpenGroup: key => this.isOpenGroup(key),
           unlockedCount: () => this.unlockedCount(),
           towerIds: () => this.towerIds(),
@@ -386,12 +619,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onKeyDown(e: KeyboardEvent): void {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-    if (e.key === 'v' || e.key === 'V') {
+    // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
+    const onControl = tag === 'A' || tag === 'BUTTON';
+    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
+    if (this.talk()) {
+      if (e.key === 'Escape') this.closeTalk();
+      return;
+    }
+    if (
+      (e.key === 'e' || e.key === 'E') &&
+      this.nearNpc() &&
+      !this.reading() &&
+      !this.challenge()
+    ) {
+      e.preventDefault();
+      this.openTalk();
+    } else if (e.key === 'v' || e.key === 'V') {
       this.toggleView();
     } else if (e.key === 'x' || e.key === 'X') {
       this.toggleEffects();
     } else if (
-      (e.key === 'e' || e.key === 'E' || e.key === 'Enter') &&
+      (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
       !this.inShop() &&
       this.nearMarket() &&
       !this.reading() &&
@@ -480,6 +728,39 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
   }
 
+  /**
+   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
+   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
+   * walk short with the keyboard) and repeats the fog message.
+   */
+  protected pickNode(nodeId: string): void {
+    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+  }
+
+  /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
+  private goToNode(nodeId: string): void {
+    const trip = this.world3d.goToNode(nodeId);
+    if (trip === 'fogged') {
+      // The stretch opens when the last open challenge is complete (passed and its annexes read)
+      const ids = this.towerIds();
+      const blocking = ids[Math.max(0, this.unlockedCount() - 1)];
+      const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
+      this.showToast(
+        title
+          ? `🌫️ Todavía está bajo la niebla: primero completá «${title}».`
+          : '🌫️ Todavía está bajo la niebla: completá el desafío anterior.',
+      );
+    } else if (trip === 'nowhere') {
+      const activity = this.activityOf(nodeId);
+      const name = activity?.name ?? 'Ese nodo';
+      this.showToast(
+        activity?.type === 'milestone'
+          ? `📍 «${name}» es el hito de la unidad: no tiene un lugar en el mapa.`
+          : `📍 «${name}» no tiene un lugar en este mapa.`,
+      );
+    }
+  }
+
   private showToast(msg: string): void {
     this.toastService.info(msg);
   }
@@ -513,6 +794,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.readingProgress.reload();
       });
       this.audio.playUnlock();
+      // A chest read for the first time goes to the Biblioteca (on the moon the keeper says it)
+      if (!this.layout?.annexesByNpc) {
+        this.showToast(`📚 ${LIBRARIAN.name} lo guardó en la Biblioteca`);
+      }
       if (!this.towerPassed(m.moduleId) && this.canChallenge(m.moduleId)) {
         this.showToast('⚔️ ¡Torre desbloqueada!');
       }
@@ -521,11 +806,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.finishReading();
     this.checkNewClearSegment();
     this.maybeCelebrate();
+    // Space: an annex a character handed brings the student back to that character
+    if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
   }
 
   openChallenge(t: ModulePlaced, practice = false): void {
     this.audio.playClick();
     if (!practice && !this.canChallenge(t.moduleId)) {
+      const holder = this.layout?.annexesByNpc ? this.holderOf(t.moduleId) : undefined;
+      if (holder) {
+        this.world3d.highlightNpc(holder.moduleId);
+        this.showToast(`👋 Primero hablá con ${holder.character.name}`);
+        return;
+      }
       const r = this.attachmentsRead(t.moduleId);
       this.showToast(`🔒 Lee los cofres ${r.done}/${r.total} primero`);
       return;
@@ -624,6 +917,73 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * orders. The local coin balance and the locally owned list are gone, together
    * with the simulated purchase that contradicted the Accounting ownership.
    */
+  /** Starts talking with the character in range (E key or the "Hablar" button). */
+  protected openTalk(): void {
+    if (this.talk()) return;
+    const npc = this.world3d.startDialogue();
+    if (!npc) return;
+    this.audio.playClick();
+    this.handedAnnex.set(null);
+    this.talk.set({ npc, step: 0 });
+  }
+
+  /**
+   * The student picked an option: "next" continues the talk; an annex is handed (its panel opens,
+   * and reading it brings the student back here); "go" gets a last line from the character and then
+   * takes the student to its theoretical challenge, through the same flow as the tower (the Motor
+   * opens the attempt and the page moves to /challenges/theoretical/attempts/:id).
+   */
+  protected onTalkChoice(id: string): void {
+    const talk = this.talk();
+    if (!talk || talk.step === 'going') return;
+    const annexId = annexIdOf(id);
+    const annex = annexId && this.layout?.attachments.find(x => x.attachmentId === annexId);
+    if (id === 'next' && typeof talk.step === 'number') {
+      this.talk.set({ npc: talk.npc, step: talk.step + 1 });
+    } else if (annex) {
+      this.world3d.npcReact('yes');
+      this.closeTalk();
+      this.handedAnnex.set({ annex, from: talk.npc });
+    } else if (id === 'go') {
+      this.world3d.npcReact('yes');
+      this.audio.playUnlock();
+      this.talk.set({ npc: talk.npc, step: 'going' });
+      this.departureTimer = setTimeout(
+        () => this.departTo(talk.npc),
+        HexWorldPageComponent.DEPARTURE_MS,
+      );
+    } else {
+      this.closeTalk();
+    }
+  }
+
+  private departTo(npc: NpcSpot): void {
+    const tower = this.layout?.modules.find(m => m.moduleId === npc.moduleId);
+    this.closeTalk();
+    if (tower) this.openChallenge(tower, this.towerPassed(tower.moduleId));
+  }
+
+  private closeTalk(): void {
+    clearTimeout(this.departureTimer);
+    this.talk.set(null);
+    this.world3d.finishDialogue();
+  }
+
+  /**
+   * Back to the character that handed an annex: after reading it (it says where to see it again
+   * and what comes next) or without reading it (its last line again).
+   */
+  protected backToTalk(readTitle?: string): void {
+    const from = this.handedAnnex()?.from;
+    this.handedAnnex.set(null);
+    if (!from || !this.world3d.startDialogue(from.moduleId)) return;
+    const step: TalkStep =
+      readTitle !== undefined && from.role === 'keeper'
+        ? { read: readTitle }
+        : Number.MAX_SAFE_INTEGER;
+    this.talk.set({ npc: from, step });
+  }
+
   goToMarket(): void {
     this.audio.playClick();
     this.world3d.finishReading();
@@ -712,6 +1072,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.departureTimer);
     this.syncSub?.unsubscribe();
     this.world3d.destroy();
   }

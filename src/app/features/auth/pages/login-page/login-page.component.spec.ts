@@ -16,8 +16,21 @@ describe('LoginPageComponent', () => {
 
   function create(query: Record<string, string> = {}): void {
     const queryParamMap = convertToParamMap(query);
-    login = vi.fn((): Observable<{ challengeId: string; message: string }> =>
-      of({ challengeId: 'c-1', message: 'sent' }),
+    login = vi.fn(
+      (): Observable<{
+        challengeId: string;
+        message: string;
+        maskedEmail: string;
+        channel: 'INSTITUTIONAL';
+        alternateAvailable: boolean;
+      }> =>
+        of({
+          challengeId: 'c-1',
+          message: 'sent',
+          maskedEmail: 'a****@frc.utn.edu.ar',
+          channel: 'INSTITUTIONAL',
+          alternateAvailable: false,
+        }),
     );
     TestBed.configureTestingModule({
       imports: [LoginPageComponent],
@@ -74,6 +87,16 @@ describe('LoginPageComponent', () => {
     expect(host.querySelector('generic-callout')).toBeNull();
   });
 
+  it('tells the browser which field is the username and which the current password', () => {
+    create();
+
+    const email = host.querySelector<HTMLInputElement>('input[type="email"]');
+    const password = host.querySelector<HTMLInputElement>('input[type="password"]');
+
+    expect(email?.getAttribute('autocomplete')).toBe('username');
+    expect(password?.getAttribute('autocomplete')).toBe('current-password');
+  });
+
   it('does not submit an invalid form', () => {
     create();
 
@@ -93,6 +116,9 @@ describe('LoginPageComponent', () => {
       challengeId: 'c-1',
       email: 'ana@frc.utn.edu.ar',
       returnUrl: '/courses',
+      maskedEmail: 'a****@frc.utn.edu.ar',
+      channel: 'INSTITUTIONAL',
+      alternateAvailable: false,
     });
     expect(navigate).toHaveBeenCalledWith('/verify-code');
   });

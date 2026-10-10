@@ -3,22 +3,24 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericButton, GenericCallout, GenericModal } from '@2026-p4-fe/ui';
 
 import { LlmModel } from '../../data-access/llm-model.models';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Confirmation modal shown before switching the active model of a function.
  * It displays the current active model and the new one and requires an
- * explicit confirmation before the switch is executed (CA4).
+ * explicit confirmation before the switch is executed (CA4). Stays a
+ * `GenericModal` (not a drawer): it's a blocking confirmation, the only
+ * allowed exception in the `overlays-and-disclosure` skill.
  */
 @Component({
   selector: 'app-llm-model-switch-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal],
   template: `
     <generic-modal
       [open]="true"
       title="Activar modelo"
       subtitle="La conmutación reemplaza el modelo activo de esta función."
-      tone="gold"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -34,7 +36,7 @@ import { LlmModel } from '../../data-access/llm-model.models';
           <span class="model-role">Modelo actual</span>
           @if (currentModel(); as current) {
             <span class="model-name">
-              {{ current.providerName }} · {{ current.modelName }} {{ current.modelVersion }}
+              {{ current.provider }} · {{ current.modelName }} {{ current.modelVersion }}
             </span>
           } @else {
             <span class="model-name">Sin modelo activo</span>
@@ -44,7 +46,7 @@ import { LlmModel } from '../../data-access/llm-model.models';
         <div class="model-box model-box--new">
           <span class="model-role">Nuevo modelo</span>
           <span class="model-name">
-            {{ targetModel().providerName }} · {{ targetModel().modelName }}
+            {{ targetModel().provider }} · {{ targetModel().modelName }}
             {{ targetModel().modelVersion }}
           </span>
         </div>

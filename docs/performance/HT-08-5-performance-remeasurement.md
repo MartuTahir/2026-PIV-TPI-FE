@@ -102,4 +102,4 @@ Across the ten measured runs there were:
 
 The request counts and workload remain consistent with the baseline. The 3.9240% complete-corpus size reduction and the lower cold transfer volume directly support a smaller payload. Load time also depends on parsing, scene construction, GPU work, local machine scheduling, and the uncontrolled external module requests. For that reason, the table reports the observed end-to-end improvement without claiming that file-size reduction alone explains the entire timing difference.
 
-The compact raw measurements, individual samples, summaries, errors, and baseline references are stored in [`browser-remeasurement.json`](evidence/t-08-5/browser-remeasurement.json).
+The compact raw measurements, individual samples, summaries, errors, and baseline references were stored in `t-08-5/browser-remeasurement.json`, later removed from the working tree; it remains in Git history (see the evidence [`README.md`](evidence/README.md)).

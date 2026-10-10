@@ -15,11 +15,19 @@
   width: 100%;
 }
 
+/* The strip spans the page so its line does; the tabs sit centred on it. */
 .tabs {
   display: block;
   width: 100%;
-  max-width: 700px;
-  margin: 8px auto 4px;
+  margin: 8px 0 4px;
+}
+
+/*
+ * TODO(ui-kit#53): drop this ::ng-deep once GenericTabs supports centered alignment natively.
+ * `safe` keeps the first tab reachable when the strip scrolls on a narrow screen.
+ */
+.tabs ::ng-deep .tpi-tabs {
+  justify-content: safe center;
 }
 
 .pane {
@@ -61,18 +69,30 @@ app-accent-picker {
   margin-top: 14px;
 }
 
-/* Security: password and terms stacked on the left, sign out on the right. */
-.security-grid {
+/* Security: cards sit side by side in rows that wrap as the width shrinks. */
+.security-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 12px;
-  align-items: start;
 }
 
-.security-col {
+/* Cards in a row end at the same height: a grid host lets the surface inside fill it. */
+.security-row > generic-card,
+.security-row > app-google-account-panel,
+.security-row > app-secondary-email-panel,
+.security-row > app-access-history-panel {
+  display: grid;
+}
+
+/* The stretched password card keeps its action at the bottom, like the others. */
+.security-row > generic-card .panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  height: 100%;
+}
+
+.security-row > generic-card .panel .row {
+  margin-top: auto;
 }
 
 .panel.danger h2 {

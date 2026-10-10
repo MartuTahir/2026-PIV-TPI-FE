@@ -9,12 +9,13 @@
   </div>
 } @else {
   <app-auth-card-head titleId="verification-title" [title]="'auth.verify.title' | t">
-    {{ 'auth.verify.subtitle' | t: { email: maskedEmail } }}
+    {{ 'auth.verify.subtitle' | t: { email: maskedEmail() } }}
   </app-auth-card-head>
 
   <form class="step" (ngSubmit)="submit()" aria-labelledby="verification-title" novalidate>
     <generic-input
       type="tel"
+      autocomplete="one-time-code"
       [label]="'auth.verify.code' | t"
       [hint]="'auth.verify.codeHint' | t"
       [required]="true"
@@ -43,5 +44,11 @@
     <generic-button type="button" variant="ghost" [block]="true" (click)="backToLogin()">
       {{ 'auth.verify.back' | t }}
     </generic-button>
+
+    @if (alternateAvailable()) {
+      <button type="button" class="link" [disabled]="loading()" (click)="sendTo('SECONDARY')">
+        {{ 'auth.verify.noPrimaryAccess' | t }}
+      </button>
+    }
   </form>
 }

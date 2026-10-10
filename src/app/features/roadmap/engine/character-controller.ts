@@ -35,6 +35,8 @@ export class CharacterController {
   private disposers: (() => void)[] = [];
   private wallToastAt = 0;
   private target: { x: number; z: number } | null = null;
+  /** Points still to walk after `target` (a route along the road), in order. */
+  private route: { x: number; z: number }[] = [];
   private stuckFrames = 0;
   /** Modular avatar effects (RGB + pets): advanced by the world loop. */
   private fxTick: ((t: number, dt: number) => void) | null = null;
@@ -54,7 +56,7 @@ export class CharacterController {
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-        this.target = null; // the keyboard takes control
+        this.clearTarget(); // the keyboard takes control (also of a route)
       }
       this.keys.add(k);
     };
@@ -73,11 +75,20 @@ export class CharacterController {
 
   /** Click-to-move destination (left click / tap). */
   setTarget(x: number, z: number): void {
+    this.route = [];
     this.target = { x, z };
+  }
+
+  /** Walks through every point in order (e.g. the road to a node), stopping at the last one. */
+  setRoute(points: { x: number; z: number }[]): void {
+    const [first, ...rest] = points;
+    this.target = first ?? null;
+    this.route = first ? rest : [];
   }
 
   clearTarget(): void {
     this.target = null;
+    this.route = [];
   }
 
   hasTarget(): boolean {
@@ -127,7 +138,7 @@ export class CharacterController {
       this.body = g;
       h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
     } else {
-      // Modular character created in the city: it already comes assembled.
+      // Modular character created in the avatar editor: it already comes assembled.
       this.avatarBuild = avatar;
       g = avatar.group;
       this.body = avatar.body;
@@ -233,15 +244,17 @@ export class CharacterController {
       if (mv.lengthSq() === 0 && this.target && char) {
         const dx = this.target.x - char.position.x;
         const dz = this.target.z - char.position.z;
-        if (Math.hypot(dx, dz) < 0.3) {
-          this.target = null; // arrived
+        // A route's middle points are passed loosely (wider radius), so the walk does not zigzag
+        const reach = this.route.length ? 0.5 : 0.3;
+        if (Math.hypot(dx, dz) < reach) {
+          this.target = this.route.shift() ?? null; // arrived: next point of the route, or stop
         } else {
           mv.set(dx, dz);
           seekingTarget = true;
         }
       }
     } else {
-      this.target = null;
+      this.clearTarget();
     }
 
     const moving = mv.lengthSq() > 0;
@@ -311,7 +324,7 @@ export class CharacterController {
       if (Math.hypot(char.position.x - px0, char.position.z - pz0) < 0.0005) {
         this.stuckFrames++;
         if (this.stuckFrames > 60) {
-          this.target = null;
+          this.clearTarget();
           this.stuckFrames = 0;
         }
       } else {

@@ -36,6 +36,21 @@ const INLINE_HANDLED = new Set([
   'provider-not-linked',
   'provider-unavailable',
   'provider-invalid-identity',
+  'secondary-email-taken',
+  'institutional-email',
+  'secondary-already-verified',
+  'secondary-not-found',
+  'pending-mismatch',
+  'secondary-not-verified',
+  // Google account: the screen that asked shows these (a toast, or the notice that asks first).
+  'replacement-required',
+  'google-unlink-required',
+  'google-already-linked',
+  'google-subject-taken',
+  'invalid-google-credential',
+  'google-not-linked',
+  'google-email-unusable',
+  'google-unavailable',
   // Profile photo upload: the profile explains these next to the photo.
   'invalid-avatar',
   'avatar-not-uploaded',
@@ -52,6 +67,13 @@ const RETRIED_503 = new HttpContextToken<boolean>(() => false);
  * route the person actually meant to open.
  */
 export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
+
+/**
+ * For optional lookups whose failure the screen already absorbs (for example, resolving
+ * author names in the parameter history): the error still reaches the caller, but no
+ * global toast is shown for it.
+ */
+export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 function isProblemDetails(value: unknown): value is ProblemDetails {
   return (
@@ -123,7 +145,9 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
-          toast.error(apiError.message);
+          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
+            toast.error(apiError.message);
+          }
           return throwError(() => apiError);
         }
         const rawRetry = error.headers.get('Retry-After');
@@ -140,7 +164,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       default:
-        if (!INLINE_HANDLED.has(slug ?? '')) {
+        if (!INLINE_HANDLED.has(slug ?? '') && !currentReq.context.get(SKIP_ERROR_TOAST)) {
           toast.error(apiError.message);
         }
         return throwError(() => apiError);

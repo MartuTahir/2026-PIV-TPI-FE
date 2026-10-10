@@ -1,4 +1,289 @@
 {
+  "evidencePanel": {
+    "entry": {
+      "viewEvidence": "View evidence"
+    },
+    "loading": "Loading evidence",
+    "retry": "Try again",
+    "states": {
+      "forbidden": {
+        "title": "Access denied",
+        "description": "You do not have access to this attempt's evidence."
+      },
+      "disabled": {
+        "title": "Environment disabled",
+        "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+      },
+      "notFound": {
+        "title": "Attempt not found",
+        "description": "Evidence for this attempt does not exist."
+      },
+      "error": {
+        "title": "Could not load evidence",
+        "description": "There was a problem reading the evidence."
+      },
+      "empty": {
+        "title": "No evidence",
+        "description": "This attempt does not have environment data to review yet."
+      }
+    },
+    "summary": {
+      "ariaLabel": "Evidence summary",
+      "anchors": {
+        "title": "Daily anchors",
+        "empty": "This attempt does not have published daily anchors yet."
+      },
+      "sessions": {
+        "title": "Sessions",
+        "empty": "This attempt does not have assessment sessions."
+      },
+      "chain": {
+        "title": "Chain status"
+      },
+      "confidence": {
+        "title": "Confidence counts"
+      },
+      "flags": {
+        "title": "Flags"
+      },
+      "gaps": {
+        "title": "Gaps",
+        "empty": "This attempt has no recorded gaps."
+      },
+      "capturers": {
+        "title": "Capture components",
+        "empty": "This attempt has no registered capture components."
+      }
+    },
+    "confidence": {
+      "labels": {
+        "attested": "Attested by the server",
+        "corroborated": "Matches attested evidence",
+        "clientReported": "Reported by the student's device"
+      },
+      "explanations": {
+        "attested": "The server observed it directly. It says nothing about the student's intent.",
+        "corroborated": "Cross-checks a device report against attested evidence. It is a cross-source check, not a truth.",
+        "clientReported": "The student's device reported it; the server did not verify it independently."
+      }
+    },
+    "flags": {
+      "ariaLabel": "Flags to review",
+      "notice": "These flags point to items for review. They are not findings and do not determine a sanction.",
+      "empty": {
+        "title": "No flags",
+        "description": "This attempt has no flags to review."
+      },
+      "viewEvidence": "View evidence for {{ label }}",
+      "labels": {
+        "chainBreak": "The event chain does not close between two present events.",
+        "unexplainedGap": "Part of the timeline has no recorded explanation.",
+        "pushWithoutTelemetry": "A push was accepted without prior recorded activity.",
+        "pasteBurstVsAi": "A large paste closely followed an AI response.",
+        "clockSkew": "The student's device clock differs from the server clock.",
+        "unexplainedDiffLines": "The push contains lines not explained by edit events.",
+        "imageDigestMismatch": "A reported image is not in the challenge configuration.",
+        "deviceChanged": "The attempt continued on another device (the installation changed).",
+        "egressBlocked": "Connection attempts to a disallowed host were blocked."
+      }
+    },
+    "gaps": {
+      "silence": {
+        "reconciled": "A signal interruption occurred between {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Signals are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "sequence": {
+        "reconciled": "There was a break between events {{ from }} and {{ to }}. The events arrived later.",
+        "unexplained": "Events are missing between {{ from }} and {{ to }}. No explanation was recorded."
+      },
+      "row": {
+        "silence": "Heartbeat gap ({{ from }} to {{ to }}), {{ status }}",
+        "sequence": "Sequence gap ({{ from }} to {{ to }}), {{ status }}"
+      }
+    },
+    "timeline": {
+      "filters": {
+        "type": "Type",
+        "allTypes": "All",
+        "confidence": "Confidence",
+        "allConfidences": "All"
+      },
+      "loaded": {
+        "loadingOne": "Loading more events ({{ count }} loaded)",
+        "loadingMany": "Loading more events ({{ count }} loaded)",
+        "moreOne": "Showing {{ count }} loaded event",
+        "moreMany": "Showing {{ count }} loaded events",
+        "completeOne": "{{ count }} event loaded, full history",
+        "completeMany": "{{ count }} events loaded, full history"
+      },
+      "clockSkew": "Device time: {{ timestamp }}",
+      "flagCountOne": "{{ count }} flag",
+      "flagCountMany": "{{ count }} flags",
+      "payloadErased": "Content erased",
+      "payloadAvailable": "Content available",
+      "paging": {
+        "failedTitle": "Could not load more",
+        "failedDescription": "The connection was lost while requesting more events. You can retry without losing the events already loaded.",
+        "loading": "Loading more events",
+        "loadMore": "Load more events",
+        "end": "There are no more events to show."
+      }
+    },
+    "detail": {
+      "ariaAvailable": "View event details",
+      "ariaErased": "View the erased-content notice",
+      "ariaUnavailable": "Details unavailable",
+      "titleAvailable": "View details",
+      "titleErased": "This event's content was retired; you can view the notice",
+      "titleUnavailable": "This event's content is not available",
+      "action": "View details",
+      "drawer": {
+        "title": "Fact: {{ type }} · {{ timestamp }}",
+        "subtitle": "{{ confidence }}",
+        "close": "Close event details"
+      },
+      "states": {
+        "loading": "Loading event details",
+        "denied": {
+          "title": "No access to details",
+          "description": "You do not have access to this event's content."
+        },
+        "notFound": {
+          "title": "Event not found",
+          "description": "This event does not exist or does not belong to this attempt."
+        },
+        "disabled": {
+          "title": "Environment disabled",
+          "description": "The assessment environment is disabled for this attempt. This is temporary; you can try again."
+        },
+        "error": {
+          "title": "Could not load details",
+          "description": "There was a problem reading this event's content."
+        }
+      },
+      "erased": {
+        "title": "Content retired",
+        "notice": "This event's content was retired. The academic history is preserved: identity, times, hashes and chain remain available.",
+        "auditTitle": "Erasure record",
+        "reason": "Reason",
+        "erasedAt": "Erased at",
+        "actorId": "Actor",
+        "reasonLabels": {
+          "credentialExposure": "Credential exposure",
+          "personalDataExposure": "Personal data exposure",
+          "sensitiveDataExposure": "Sensitive data exposure"
+        }
+      },
+      "families": {
+        "fileChange": {
+          "path": "Path",
+          "op": "Operation",
+          "changes": "Lines added / removed",
+          "diff": "Diff"
+        },
+        "fileSnapshot": {
+          "contentHash": "Content hash",
+          "content": "Content"
+        },
+        "terminalCommand": {
+          "command": "Command",
+          "cwd": "Directory",
+          "startedAt": "Started at"
+        },
+        "terminalOutput": {
+          "chunk": "Output",
+          "truncatedNote": "This output is truncated: only part of it was stored."
+        },
+        "run": {
+          "runId": "Run id",
+          "runKind": "Run kind",
+          "toolchainAlias": "Toolchain",
+          "imageDigest": "Image",
+          "exitCode": "Exit code",
+          "durationMs": "Duration",
+          "terminatedBy": "Terminated by",
+          "testSummary": "Test summary",
+          "testsPassed": "Passed",
+          "testsFailed": "Failed",
+          "testsSkipped": "Skipped"
+        },
+        "ai": {
+          "interactionKey": "Interaction key",
+          "message": "Message",
+          "request": {
+            "clientRequestId": "Request id",
+            "aiPolicy": "AI policy",
+            "contextDigest": "Context digest"
+          },
+          "response": {
+            "state": "State",
+            "conversationId": "Conversation",
+            "latencyMs": "Latency",
+            "llmInteractionId": "Model interaction id",
+            "model": "Model",
+            "tokens": "Tokens",
+            "guardAction": "Guard action"
+          }
+        },
+        "push": {
+          "ref": "Ref",
+          "oldSha": "Previous SHA",
+          "newSha": "New SHA",
+          "commitCount": "Commits",
+          "packBytes": "Pack size",
+          "changedFiles": "Changed files",
+          "changes": "Lines added / removed",
+          "clientTrigger": "Push trigger",
+          "reasonCode": "Rejection reason",
+          "claimedOldSha": "Claimed previous SHA",
+          "claimedNewSha": "Claimed new SHA"
+        },
+        "fields": {
+          "payload": "Content"
+        }
+      },
+      "values": {
+        "linesChanged": "+{{ added }} / −{{ removed }}",
+        "milliseconds": "{{ value }} ms",
+        "op": {
+          "create": "Created",
+          "modify": "Modified",
+          "delete": "Deleted",
+          "rename": "Renamed"
+        },
+        "runKind": {
+          "build": "Build",
+          "run": "Run",
+          "test": "Tests"
+        },
+        "terminatedBy": {
+          "exit": "Normal exit",
+          "timeout": "Timed out",
+          "oom": "Out of memory",
+          "cancelled": "Cancelled",
+          "daemonError": "Daemon error"
+        },
+        "aiState": {
+          "completed": "Completed",
+          "blocked": "Blocked",
+          "unavailable": "Unavailable"
+        },
+        "pushReason": {
+          "forbiddenRef": "Ref not allowed",
+          "forcePush": "Force push",
+          "deletion": "Branch deletion",
+          "attemptNotActive": "Attempt is not active",
+          "sessionNotActive": "Session is not active",
+          "packTooLarge": "Pack too large"
+        },
+        "clientTrigger": {
+          "student": "Student push",
+          "autoPeriodic": "Periodic auto push",
+          "submit": "Submission push"
+        }
+      }
+    }
+  },
   "teacherCatalog": {
     "title": "Challenge catalog",
     "subtitle": "Manage your challenges, review their rules and check their status.",
@@ -213,7 +498,11 @@
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
     "no": "No",
-    "difficulties": { "BASIC": "Basic", "MEDIUM": "Intermediate", "ADVANCED": "Advanced" },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    },
     "title": "Version history",
     "catalog": "Challenge catalog",
     "breadcrumb": "Breadcrumb navigation",
@@ -233,7 +522,10 @@
     "updated": "Updated: {{ fields }}.",
     "unknownAuthor": "Author not provided",
     "close": "Close",
-    "types": { "PRACTICAL": "Practical", "THEORETICAL": "Theoretical" },
+    "types": {
+      "PRACTICAL": "Practical",
+      "THEORETICAL": "Theoretical"
+    },
     "columns": {
       "version": "Version",
       "date": "Date",
@@ -249,6 +541,46 @@
       "RETRIES": "retries",
       "APPROVAL_THRESHOLD": "approval threshold",
       "CONTENT_REFERENCE": "content"
+    }
+  },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "Could not load the catalog",
+      "loadErrorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "emptyTitle": "No badges created yet",
+      "emptyDescription": "Create the first badge for this course using the button above.",
+      "errors": {
+        "title": "The badge could not be created",
+        "duplicateName": "A badge with this name already exists in the course. Choose another name.",
+        "forbidden": "You do not have edit permissions in this course.",
+        "invalid": "The criterion, value or icon is not valid. Check them and try again.",
+        "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+      }
+    },
+    "mine": {
+      "earned": "Earned badges",
+      "pending": "Pending badges",
+      "earnedOn": "Earned on {{ date }}",
+      "emptyTitle": "No badges earned in this course yet",
+      "emptyDescription": "They are earned by completing roadmap nodes and challenges.",
+      "errorTitle": "Could not load badges",
+      "errorDescription": "An error occurred while loading course badges.",
+      "retry": "Retry",
+      "otherStudentsUnavailable": "Other students' badges are not available yet",
+      "openFromCourse": "Open the ranking from one of your courses to see your badges"
+    },
+    "criteria": {
+      "MIN_XP": "Minimum accumulated XP",
+      "SECTION_NO_LIVES_LOST": "Section completed without losing lives",
+      "NODE_NO_RETRIES": "Node completed without retries",
+      "LIFE_RECOVERED": "Life recovered",
+      "LEVEL_REACHED": "Level reached",
+      "ZONE_P90": "Entered the P90 zone",
+      "SPECIFIC_MANDATORY_NODE": "Specific mandatory node completed",
+      "OPTIONAL_NODE_COMPLETED": "Optional node completed",
+      "SECTION_IN_ONE_DAY": "Section completed in one day",
+      "FIRST_ON_NODE": "First to complete a node"
     }
   },
   "navbar": {
@@ -345,20 +677,130 @@
       "submit": "Confirm code",
       "submitting": "Verifying…",
       "back": "Back to sign in",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sentToSecondary": "We sent the code to your backup email.",
+      "sendSecondary": "Send to the backup address",
+      "sendInstitutional": "Send to the institutional address",
       "errors": {
         "expired": "The code expired. Sign in again to get a new one.",
         "invalid": "That code isn't the one we sent, or it expired.",
         "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and sign in again.",
-        "network": "We couldn't verify the code. Try again."
+        "network": "We couldn't verify the code. Try again.",
+        "secondaryNotVerified": "There is no verified backup address"
       },
       "done": {
         "title": "Welcome back!",
         "text": "Taking you to your dashboard."
       }
+    },
+    "passwordReset": {
+      "email": "Institutional email",
+      "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
+      "sendSecondary": "Send to the backup address",
+      "sentTo": "We sent the link to {{ email }}.",
+      "noAlternate": "There is no verified backup address. Contact support.",
+      "httpError": "We couldn't send the link"
+    },
+    "google": {
+      "or": "or",
+      "continue": "Continue with Google",
+      "errors": {
+        "notLinked": "Sign in with your institutional email and link Google from your profile",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "emailUnusable": "Google reported an address that cannot be used",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We could not complete the action"
+      }
+    },
+    "secondaryEmailLink": {
+      "title": "Confirm backup email",
+      "intro": "Press the button to confirm the address. For safety, opening the link does not confirm it.",
+      "confirm": "Confirm email",
+      "confirming": "Confirming…",
+      "success": "The backup email is verified.",
+      "invalid": "The link is invalid, expired or already used.",
+      "missing": "The link has no valid token.",
+      "backToPlatform": "Back to the platform",
+      "login": "Sign in"
     }
   },
   "profile": {
     "loading": "Loading your profile…",
+    "googleAccount": {
+      "title": "Sign in with Google",
+      "emptyTitle": "No Google account linked",
+      "emptyDescription": "Link your Google account to sign in without a password.",
+      "link": "Link Google",
+      "linked": "Linked",
+      "linkedHint": "You can sign in with Continue with Google. That address is also your backup email.",
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink Google",
+      "unlinkText": "You will no longer be able to sign in with Google. The backup email stays as it is.",
+      "codeSent": "We sent a code to your institutional email. Enter it to finish linking.",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "replaceTitle": "Replace backup email",
+      "replaceText": "You already have another backup email. If you continue, it is replaced by your Google address.",
+      "replaceAccept": "Replace and continue",
+      "linkedToast": "Google is linked.",
+      "unlinkedToast": "We unlinked Google.",
+      "errors": {
+        "alreadyLinked": "Google is already linked",
+        "subjectTaken": "That Google account is already in use",
+        "emailTaken": "That email is already in use",
+        "institutional": "It has to be a personal email",
+        "invalidCredential": "We could not validate Google",
+        "unavailable": "Signing in with Google is not available",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "notLinked": "Google is not linked",
+        "unknown": "We could not complete the action"
+      }
+    },
+    "secondaryEmail": {
+      "title": "Backup email",
+      "add": "Add email",
+      "replace": "Replace",
+      "remove": "Remove",
+      "resend": "Resend verification",
+      "pending": "Pending",
+      "verified": "Verified",
+      "emptyTitle": "No backup email",
+      "emptyDescription": "Add a personal email as a backup.",
+      "verifiedHint": "At sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox.",
+      "modalTitle": "Backup email",
+      "emailLabel": "Personal email",
+      "codeLabel": "Code",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "unchanged": "That email is already verified and nothing was sent.",
+      "removeTitle": "Remove backup email",
+      "removeText": "Do you want to remove the backup email?",
+      "saved": "We saved the email. It still has to be verified from the link.",
+      "savedFromGoogle": "We saved the email. It is already verified with your Google account.",
+      "sentNoticeTitle": "Check your email",
+      "sentNoticeText": "We sent a verification link to {{ email }}.",
+      "sentNoticeClose": "Got it",
+      "resent": "We resent the verification.",
+      "removed": "We removed the backup email.",
+      "fromGoogle": "This address comes from your Google account.",
+      "unlinkNoticeTitle": "This unlinks Google",
+      "unlinkNoticeText": "If you save this email, your Google account is unlinked and you will not be able to sign in with it. You can link it again later.",
+      "unlinkNoticeAccept": "Unlink and continue",
+      "errors": {
+        "taken": "That email is already used",
+        "institutional": "It has to be a personal email",
+        "notVerified": "There is no verified backup email",
+        "alreadyVerified": "That email is already verified",
+        "notFound": "There is no backup email",
+        "mismatch": "The email does not match the one you requested",
+        "invalidCode": "The code is not valid",
+        "tooManyAttempts": "Wait a few seconds and try again",
+        "unknown": "We couldn't complete the action"
+      }
+    },
     "identity": {
       "verified": "Verified",
       "unverified": "Email not verified",
@@ -476,8 +918,50 @@
       "lead": "Manage the password of your institutional account.",
       "password": "Password",
       "changePassword": "Change password",
+      "sessionsTitle": "Active sessions",
+      "sessionsLead": "Review the devices with access to your account and close any you do not recognize.",
+      "sessions": "Connected devices",
+      "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "sessions": {
+      "back": "Back to profile",
+      "title": "Active sessions",
+      "lead": "Review where your account is signed in and close any session you do not recognize.",
+      "loading": "Loading active sessions",
+      "closeOthers": "Close all other sessions",
+      "loadErrorTitle": "We couldn't load your sessions",
+      "loadErrorDescription": "Try again to see the devices with access to your account.",
+      "retry": "Try again",
+      "emptyTitle": "No active sessions",
+      "emptyDescription": "Your account has no sessions available to display.",
+      "listLabel": "Active sessions",
+      "current": "Current session",
+      "close": "Close",
+      "location": "Location",
+      "locationUnavailable": "Location unavailable",
+      "ip": "IP",
+      "unavailable": "Unavailable",
+      "startedAt": "Started",
+      "lastUsedAt": "Last used",
+      "noData": "No data",
+      "currentHint": "This session stays active while you manage the others.",
+      "confirmAllTitle": "Close all other sessions?",
+      "confirmOneTitle": "Close this session?",
+      "confirmOnePrefix": "The session for",
+      "confirmOneSuffix": "will be closed and that device will need to sign in again.",
+      "confirmAllDescription": "All sessions except the one you are using now will be closed.",
+      "closeDialog": "Close dialog",
+      "cancel": "Cancel",
+      "closing": "Closing…",
+      "confirm": "Confirm",
+      "closedOneTitle": "Session closed",
+      "closedAllTitle": "Sessions closed",
+      "closedOneDescription": "The selected device no longer has access.",
+      "closedAllDescription": "All sessions except the current one were closed.",
+      "closeErrorTitle": "We couldn't close the session",
+      "closeErrorDescription": "Try again in a few seconds."
     },
     "terms": {
       "title": "Terms and conditions",
@@ -540,12 +1024,43 @@
       "last": "Last access",
       "first": "First access"
     },
+    "accessHistory": {
+      "title": "Access history",
+      "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
+      "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
+      "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
+      "loading": "Loading history…",
+      "retry": "Try again",
+      "errorTitle": "We couldn't load the history",
+      "errorDescription": "Try again in a few seconds.",
+      "empty": "No sign-ins recorded yet.",
+      "unknownPlace": "Unknown location",
+      "unknownDate": "Unknown date",
+      "noun": "sign-ins",
+      "showing": "Showing",
+      "of": "of",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page",
+      "columns": {
+        "when": "Date and time",
+        "place": "Location",
+        "ip": "IP address"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "levelHud": {
+    "level": "Level",
+    "max": "Max level",
+    "missing": "{{ xp }} XP left to level {{ next }}",
+    "missingOne": "1 XP left to level {{ next }}"
   },
   "myQuiz": {
     "back": "Challenge catalog",
@@ -674,6 +1189,109 @@
       "totalMismatch": "Scores must add up to exactly {{total}}.",
       "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+    }
+  },
+  "marketplace": {
+    "purchases": {
+      "title": "My purchases",
+      "subtitle": "Review your purchases and each delivery status.",
+      "unavailableTitle": "History unavailable",
+      "unavailableDescription": "You can only view your own purchases as a student in this course.",
+      "loading": "Loading your purchases...",
+      "errorTitle": "We could not load your purchases",
+      "retry": "Retry",
+      "emptyTitle": "There are no purchases on this page yet",
+      "emptyDescription": "Purchases made in this course appear here.",
+      "storefront": "Go to the storefront",
+      "listLabel": "Purchase history",
+      "reward": "Course reward",
+      "coins": "coins",
+      "purchase": "Purchase",
+      "pages": "Purchase pages",
+      "previous": "Previous",
+      "next": "Next",
+      "refresh": "Refresh",
+      "pageSummary": "Page {{ page }} of {{ total }}",
+      "tryLater": "Try again in a few seconds.",
+      "trackingInterrupted": "We could not confirm the outcome. Your purchase is still recorded: do not repeat it.",
+      "checkStatus": "Check status",
+      "validationErrors": "Validation errors"
+    },
+    "orderStatus": {
+      "processingLabel": "Processing",
+      "processingTitle": "Purchase processing",
+      "processingDetail": "Your purchase is processing…",
+      "confirmedLabel": "Confirmed",
+      "confirmedTitle": "Purchase confirmed!",
+      "confirmedDetail": "The item is now in your inventory.",
+      "rejectedLabel": "Rejected",
+      "rejectedTitle": "The purchase was rejected",
+      "genericFailure": "We could not complete the purchase. You were not charged.",
+      "expiredLabel": "Expired",
+      "expiredTitle": "The reservation expired",
+      "expiredDetail": "The coin reservation expired. You were not charged; try again.",
+      "cancelledLabel": "Cancelled",
+      "cancelledTitle": "The purchase was cancelled",
+      "notCharged": "The purchase was not completed and no coins were deducted.",
+      "refunded": "The item could not be delivered. Your coins were refunded.",
+      "cancelledDetail": "The purchase could not be completed. You can try again.",
+      "uncreditedLabel": "Charged without item",
+      "uncreditedTitle": "We could not deliver your item",
+      "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
+      "insufficient": "You do not have enough coins. You were not charged."
+    }
+  },
+  "chat": {
+    "channel": {
+      "backToRooms": "Back to rooms",
+      "historyNotice": "Sent messages are visible in this session. The server does not yet provide chat history.",
+      "loadingRoom": "Loading room",
+      "errorTitle": "Error",
+      "loadError": "Could not load the room.",
+      "retry": "Retry",
+      "missingChannelTitle": "No room specified",
+      "missingChannelDescription": "Go back to the list and select a room.",
+      "placeholder": "Type a message…",
+      "send": "Send",
+      "editingTitle": "Editing undelivered message",
+      "cancelEdit": "Cancel edit",
+      "saveAndResend": "Save and resend",
+      "unauthenticated": "Sign in to send messages.",
+      "genericSendError": "Could not send message.",
+      "blockedBannerTitle": "Delivery notice",
+      "blockedNotice": "Your message could not be delivered due to community policies.",
+      "statusSending": "Sending…",
+      "statusDelivered": "Delivered",
+      "statusBlocked": "Undelivered",
+      "statusFailed": "Delivery error",
+      "actionRetry": "Retry",
+      "actionEdit": "Edit",
+      "actionAppeal": "Request review",
+      "actionDiscard": "Discard",
+      "actionRetryAria": "Retry sending undelivered message",
+      "actionEditAria": "Edit undelivered message",
+      "actionAppealAria": "Request teacher review for the undelivered message",
+      "actionDiscardAria": "Discard undelivered message"
+    },
+    "appeal": {
+      "title": "Request review",
+      "subtitle": "A teacher will review why the message was blocked.",
+      "reviewNoticeTitle": "Before sending",
+      "reviewNotice": "Briefly explain why you think the message should be reviewed. Do not include sensitive data.",
+      "reasonLabel": "Review reason",
+      "reasonPlaceholder": "Example: The message was part of an academic explanation and was not meant to break the rules.",
+      "help": "Use between 10 and 500 characters. You can submit with Ctrl + Enter.",
+      "cancel": "Cancel",
+      "submit": "Send review",
+      "submitting": "Sending...",
+      "pendingLabel": "Under teacher review",
+      "pendingAria": "Review request sent, under teacher review",
+      "successToast": "Your appeal request was sent to the teacher in charge",
+      "errorTitle": "Could not request review",
+      "errorTooShort": "Write at least 10 characters.",
+      "errorTooLong": "The reason can be up to 500 characters.",
+      "errorConflict": "A pending review already exists for this message.",
+      "errorGeneric": "Could not send the request. Try again."
     }
   }
 }

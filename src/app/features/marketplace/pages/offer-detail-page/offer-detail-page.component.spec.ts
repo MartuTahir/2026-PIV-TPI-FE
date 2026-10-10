@@ -1,8 +1,10 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, RouterLink } from '@angular/router';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
 
@@ -73,6 +75,7 @@ describe('OfferDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: OfferDetailService, useValue: service },
         { provide: CourseMarketContextService, useValue: contextStub },
@@ -122,6 +125,10 @@ describe('OfferDetailPageComponent', () => {
     return (callout?.componentInstance as GenericCallout | undefined)?.tone();
   }
 
+  function emptyState(): HTMLElement | null {
+    return host.querySelector('generic-empty-state');
+  }
+
   it('shows no hub header without a course', () => {
     expect(host.querySelector('app-course-market-header')).toBeNull();
   });
@@ -140,7 +147,8 @@ describe('OfferDetailPageComponent', () => {
     service.offer.set(OFFER);
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
     expect(host.querySelector('app-offer-detail')).toBeNull();
   });
 
@@ -150,6 +158,13 @@ describe('OfferDetailPageComponent', () => {
     fixture.componentRef.setInput('offerId', '9');
 
     expect(service.offerIdFn?.()).toBe('9');
+  });
+
+  it('uses the trade item route parameter when offerId is absent', () => {
+    fixture.componentRef.setInput('offerId', undefined);
+    fixture.componentRef.setInput('tradeItemId', 'offer-123');
+
+    expect(service.offerIdFn?.()).toBe('offer-123');
   });
 
   it('shows the spinner while the offer is loading', () => {
@@ -188,11 +203,38 @@ describe('OfferDetailPageComponent', () => {
     expect(host.querySelector('app-offer-detail')).not.toBeNull();
   });
 
-  it('tells the student that the offer is not available on a 404', () => {
+  it('shows an empty state with a link back to vitrina on 404 item-not-found', () => {
+    fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+    service.error.set(apiError('item-not-found', 404));
+    render();
+
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
+    expect(emptyState()?.textContent).toContain(
+      'Esta oferta no existe o ya no se encuentra disponible.',
+    );
+    const backBtn = host.querySelector('generic-empty-state generic-button');
+    expect(backBtn?.textContent).toContain('Volver a la vitrina');
+
+    const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
+    const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
+    expect(routerLink?.urlTree?.toString()).toBe('/marketplace/course/COURSE_PROG4_2026');
+
+    expect(host.querySelector('app-offer-detail')).toBeNull();
+  });
+
+  it('shows an empty state on 404 offer-not-available and links to /marketplace when courseId is absent', () => {
+    fixture.componentRef.setInput('courseId', undefined);
     service.error.set(apiError('offer-not-available', 404));
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
+
+    const emptyStateDe = fixture.debugElement.query(By.css('generic-empty-state'));
+    const routerLink = emptyStateDe?.query(By.directive(RouterLink))?.injector.get(RouterLink);
+    expect(routerLink?.urlTree?.toString()).toBe('/marketplace');
+
     expect(host.querySelector('app-offer-detail')).toBeNull();
     expect(findButton('Reintentar')).toBeUndefined();
   });
@@ -206,11 +248,7 @@ describe('OfferDetailPageComponent', () => {
     expect(findButton('Reintentar')).toBeUndefined();
   });
 
-  it('uses the informative tone for an unavailable offer and the red one for real problems', () => {
-    service.error.set(apiError('offer-not-available', 404));
-    render();
-    expect(calloutTone()).toBe('info');
-
+  it('uses danger tone callout for forbidden and unexpected errors', () => {
     service.error.set(apiError('student-not-enrolled', 403));
     render();
     expect(calloutTone()).toBe('danger');
@@ -224,7 +262,8 @@ describe('OfferDetailPageComponent', () => {
     service.error.set(httpError(404));
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
   });
 
   it('reads the status from the cause when the error comes wrapped', () => {
@@ -233,7 +272,8 @@ describe('OfferDetailPageComponent', () => {
     );
     render();
 
-    expect(alertText()).toContain('Esta oferta ya no está disponible.');
+    expect(emptyState()).not.toBeNull();
+    expect(emptyState()?.textContent).toContain('Oferta no disponible');
   });
 
   it('shows a generic error with a retry button on any other failure', () => {

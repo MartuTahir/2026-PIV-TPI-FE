@@ -23,6 +23,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
@@ -53,12 +54,16 @@ import {
   StudentEnrollment,
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
+import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
+import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -91,12 +96,14 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSegmented,
     GenericSpinner,
@@ -105,8 +112,11 @@ function formatDateTime(value: string | null | undefined): string | null {
     LanguageSwitcherComponent,
     AccentPickerComponent,
     LinkedProvidersComponent,
+    GoogleAccountPanelComponent,
+    SecondaryEmailPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
@@ -289,13 +299,11 @@ export class ProfilePageComponent {
     void this.router.navigateByUrl(NAVIGATION_BY_ROLE[role].primary[0]?.path ?? '/dashboard');
   }
 
-  /** Teaching roles manage the course under `/courses`; students open its 3D world in the roadmap. */
+  /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
   protected openCourse(cohortId: string): void {
     const current = this.me()?.role;
     const teaching = !!current && current !== 'STUDENT';
-    void this.router.navigate(
-      teaching ? ['/courses', cohortId] : ['/roadmap/student/course', cohortId],
-    );
+    void this.router.navigate(teaching ? ['/courses', cohortId] : ['/roadmap/play', cohortId]);
   }
 
   /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */

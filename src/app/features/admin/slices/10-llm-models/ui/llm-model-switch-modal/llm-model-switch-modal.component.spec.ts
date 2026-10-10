@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+
+import { GenericModal } from '@2026-p4-fe/ui';
 
 import { LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelSwitchModalComponent } from './llm-model-switch-modal.component';
@@ -9,7 +12,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const targetModel: LlmModel = {
     id: 'model-new',
-    providerName: 'anthropic',
+    provider: 'anthropic',
     modelName: 'claude-sonnet',
     modelVersion: '2026-06',
     function: 'EVALUATOR',
@@ -20,7 +23,7 @@ describe('LlmModelSwitchModalComponent', () => {
 
   const currentModel: LlmModel = {
     id: 'model-active',
-    providerName: 'openai',
+    provider: 'openai',
     modelName: 'gpt-4o-mini',
     modelVersion: '2024-07-18',
     function: 'EVALUATOR',
@@ -84,6 +87,48 @@ describe('LlmModelSwitchModalComponent', () => {
 
     expect(cancelled).toBe(true);
   });
+
+  it('disables both actions and shows progress while the switch is submitting', () => {
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    const actions = buttons().filter(button =>
+      ['Cancelar', 'Activando...'].some(label => (button.textContent ?? '').includes(label)),
+    );
+    expect(actions.length).toBe(2);
+    expect(actions.every(button => button.disabled)).toBe(true);
+    expect(host().textContent).not.toContain('Activar y conmutar');
+  });
+
+  it('lets the modal be dismissed only while nothing is submitting', () => {
+    expect(modal().dismissable()).toBe(true);
+
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+
+    expect(modal().dismissable()).toBe(false);
+  });
+
+  it('emits cancelled when the modal itself is closed', () => {
+    let cancelled = false;
+    component.cancelled.subscribe(() => (cancelled = true));
+
+    modal().closed.emit();
+
+    expect(cancelled).toBe(true);
+  });
+
+  it('shows the provider and version of both models', () => {
+    const text = host().textContent ?? '';
+
+    expect(text).toContain('openai · gpt-4o-mini 2024-07-18');
+    expect(text).toContain('anthropic · claude-sonnet');
+    expect(text).toContain('2026-06');
+  });
+
+  function modal(): GenericModal {
+    return fixture.debugElement.query(By.directive(GenericModal)).componentInstance as GenericModal;
+  }
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
