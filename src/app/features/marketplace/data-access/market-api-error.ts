@@ -30,7 +30,13 @@ function fromBody(body: MarketProblemBody | null | undefined, status?: number): 
   return {
     status: status ?? body?.status,
     detail: body?.detail,
-    errors: Array.isArray(errors) ? errors : [],
+    errors: Array.isArray(errors)
+      ? errors.filter((entry: unknown): entry is MarketFieldError => {
+          if (typeof entry !== 'object' || entry === null) return false;
+          const field = entry as Record<string, unknown>;
+          return typeof field['field'] === 'string' && typeof field['message'] === 'string';
+        })
+      : [],
   };
 }
 

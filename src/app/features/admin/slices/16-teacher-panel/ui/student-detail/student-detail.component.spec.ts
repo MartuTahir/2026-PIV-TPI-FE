@@ -97,10 +97,10 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(text()).toContain('3f2b1c00-7d4e-4b8a-9c1d-0e5f6a7b8c00');
   });
 
-  it('should use the widest dialog of the kit so the data does not need scrolling', () => {
+  it('should use the widest drawer of the kit so the data does not need scrolling', () => {
     show(student());
 
-    expect(dialog()?.className).toContain('size-xl');
+    expect(dialog()?.className).toContain('size-lg');
   });
 
   it('should lay the blocks out in two columns, with the risk block across both', () => {
@@ -181,7 +181,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should tell the parent when the user closes it', () => {
     show(student());
 
-    dialog()?.querySelector<HTMLButtonElement>('.tpi-modal-head button')?.click();
+    dialog()?.querySelector<HTMLButtonElement>('.tpi-drawer-head button')?.click();
 
     expect(closedTimes).toBe(1);
   });
@@ -286,7 +286,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   it('should give the close button a name that says what it closes', () => {
     show(student());
 
-    expect(dialog()?.querySelector('.tpi-modal-head button')?.getAttribute('aria-label')).toBe(
+    expect(dialog()?.querySelector('.tpi-drawer-head button')?.getAttribute('aria-label')).toBe(
       'Cerrar el detalle del alumno',
     );
   });

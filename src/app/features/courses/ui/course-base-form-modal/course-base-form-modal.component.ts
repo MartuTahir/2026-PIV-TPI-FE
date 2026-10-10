@@ -4,22 +4,29 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 @Component({
   selector: 'app-course-base-form-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericInput, GenericModal, GenericTextarea],
+  imports: [
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericInput,
+    GenericDrawer,
+    GenericTextarea,
+  ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       title="Crear curso base"
       subtitle="Definí la información común para las futuras cohortes."
-      tone="primary"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -80,7 +87,7 @@ import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

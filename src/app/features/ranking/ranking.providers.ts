@@ -1,12 +1,12 @@
 import type { Provider } from '@angular/core';
 
-import { InMemoryRankingAdapter } from './data-access/in-memory-ranking.adapter';
 import { RankingDataPort } from './data-access/ranking-data.port';
+import { HttpRankingAdapter } from './data-access/ranking-http/http-ranking.adapter';
 
 /**
- * Providers of the ranking. The data port is bound to its in-memory adapter for now; switch the
- * `useClass` to the HTTP adapter when the back end exists.
+ * Providers of the ranking. The data port points at the real backend (`HttpRankingAdapter`,
+ * T-24.4). `InMemoryRankingAdapter` stays as the fixture for specs and offline demos.
  */
 export const RANKING_PROVIDERS: Provider[] = [
-  { provide: RankingDataPort, useClass: InMemoryRankingAdapter },
+  { provide: RankingDataPort, useClass: HttpRankingAdapter },
 ];

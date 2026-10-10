@@ -34,6 +34,30 @@ class MockChatService {
     reload: vi.fn(),
   } as unknown as HttpResourceRef<ChatRoom[]>;
 
+  history(): HttpResourceRef<undefined> {
+    return {
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal(null),
+    } as unknown as HttpResourceRef<undefined>;
+  }
+
+  access(): HttpResourceRef<undefined> {
+    return {
+      value: signal(undefined),
+      isLoading: signal(false),
+      error: signal(null),
+    } as unknown as HttpResourceRef<undefined>;
+  }
+
+  presence(): HttpResourceRef<string[] | undefined> {
+    return {
+      value: signal<string[] | undefined>([]),
+      isLoading: signal(false),
+      error: signal(null),
+    } as unknown as HttpResourceRef<string[] | undefined>;
+  }
+
   submitAppeal = vi.fn(() =>
     of({
       appealId: 'appeal-1',
@@ -56,8 +80,10 @@ class MockChatChannelStateService {
   readonly messages = signal<readonly LocalChatMessage[]>([]);
   readonly blockedMessages = signal<readonly LocalChatMessage[]>([]);
   readonly pendingCount = signal(0);
+  readonly connectionStatus = signal('DISCONNECTED');
 
   initializeChannel = vi.fn();
+  seedDelivered = vi.fn();
   sendMessage = vi.fn();
   retryMessage = vi.fn();
   editMessage = vi.fn();

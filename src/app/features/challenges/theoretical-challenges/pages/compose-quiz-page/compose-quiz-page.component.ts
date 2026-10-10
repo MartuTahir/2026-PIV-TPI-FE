@@ -5,7 +5,6 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { A11yModule } from '@angular/cdk/a11y';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -43,6 +42,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericInput,
+  GenericDrawer,
   GenericModal,
   GenericSearchField,
   GenericSelect,
@@ -91,6 +91,7 @@ import {
   isEditableTheoryItemType,
   joinPositions,
 } from '../../ui/theory-item-form/theory-item-form.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /** A real bank question selected for the new content. */
 interface BankSelection {
@@ -153,7 +154,7 @@ const pointsProblem = (raw: string): PointsProblem => {
 @Component({
   selector: 'app-compose-quiz-page',
   imports: [
-    A11yModule,
+    OverlayFocusDirective,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
@@ -165,6 +166,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     GenericEmptyState,
     GenericIcon,
     GenericInput,
+    GenericDrawer,
     GenericModal,
     GenericSearchField,
     GenericSelect,

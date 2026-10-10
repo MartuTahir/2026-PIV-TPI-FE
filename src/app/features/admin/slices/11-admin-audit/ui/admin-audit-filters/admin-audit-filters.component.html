@@ -3,16 +3,44 @@
     <generic-input label="Recurso" placeholder="PAR-13, un email…" [(value)]="resource" />
     <generic-input label="Actor" placeholder="Identificador del usuario" [(value)]="actorId" />
     <generic-select label="Tipo de evento" [options]="eventTypeOptions" [(value)]="eventType" />
-    <generic-input label="Desde" type="datetime-local" [(value)]="from" />
-    <generic-input label="Hasta" type="datetime-local" [(value)]="to" [error]="rangeError()" />
+    <div class="field">
+      <label class="field-label" for="audit-from">Desde</label>
+      <input
+        id="audit-from"
+        class="field-input"
+        type="datetime-local"
+        [value]="from()"
+        [attr.max]="to() || now()"
+        [attr.aria-invalid]="fromError() ? 'true' : null"
+        [attr.aria-describedby]="fromError() ? 'audit-from-error' : null"
+        (input)="from.set(readDate($event))"
+        (focus)="refreshNow()"
+      />
+      @if (fromError()) {
+        <small id="audit-from-error" class="field-error" role="alert">{{ fromError() }}</small>
+      }
+    </div>
+    <div class="field">
+      <label class="field-label" for="audit-to">Hasta</label>
+      <input
+        id="audit-to"
+        class="field-input"
+        type="datetime-local"
+        [value]="to()"
+        [attr.min]="from()"
+        [attr.max]="now()"
+        [attr.aria-invalid]="toError() ? 'true' : null"
+        [attr.aria-describedby]="toError() ? 'audit-to-error' : null"
+        (input)="to.set(readDate($event))"
+        (focus)="refreshNow()"
+      />
+      @if (toError()) {
+        <small id="audit-to-error" class="field-error" role="alert">{{ toError() }}</small>
+      }
+    </div>
     <div class="actions">
       <generic-button variant="quiet" size="sm" (click)="clear()">Limpiar</generic-button>
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="rangeError() !== ''"
-        (click)="apply()"
-      >
+      <generic-button variant="primary" size="sm" [disabled]="hasDateError()" (click)="apply()">
         Aplicar filtros
       </generic-button>
     </div>

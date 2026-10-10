@@ -14,7 +14,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   imports: [GenericBreadcrumb, GenericBackLink, GenericTitle, TPipe],
   template: `
     <div class="breadcrumbs">
-      <generic-back-link [href]="backHref()" [label]="'challengeHistory.back' | t" />
+      <generic-back-link
+        [href]="backHref()"
+        [label]="'challengeHistory.back' | t"
+        (click)="$event.preventDefault(); back.emit()"
+      />
       <generic-breadcrumb
         [items]="breadcrumbs()"
         [navLabel]="'challengeHistory.breadcrumb' | t"
@@ -47,7 +51,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     .breadcrumbs {
       display: flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 1rem;
       min-width: 0;
       flex-wrap: wrap;
     }

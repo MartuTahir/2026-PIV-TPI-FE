@@ -1,5 +1,15 @@
 <generic-card>
   <div class="stack">
+    @if (noticeOpen()) {
+      <generic-callout tone="success" [title]="'profile.secondaryEmail.sentNoticeTitle' | t">
+        <p class="sent-notice">
+          {{ 'profile.secondaryEmail.sentNoticeText' | t: { email: sentNotice()?.email ?? '' } }}
+        </p>
+        <generic-button action variant="ghost" size="sm" (click)="onNoticeOpen(false)">
+          {{ 'profile.secondaryEmail.sentNoticeClose' | t }}
+        </generic-button>
+      </generic-callout>
+    }
     <generic-title [level]="2">{{ 'profile.secondaryEmail.title' | t }}</generic-title>
 
     @if (!email()) {
@@ -36,7 +46,7 @@
   </div>
 </generic-card>
 
-<generic-modal
+<generic-drawer
   [(open)]="formOpen"
   [title]="'profile.secondaryEmail.modalTitle' | t"
   size="sm"
@@ -78,13 +88,12 @@
       </generic-button>
     }
   </div>
-</generic-modal>
+</generic-drawer>
 
 <generic-modal
   [(open)]="confirmOpen"
   [title]="'profile.secondaryEmail.removeTitle' | t"
   size="sm"
-  tone="red"
   [closeLabel]="'profile.secondaryEmail.cancel' | t"
 >
   <p>{{ 'profile.secondaryEmail.removeText' | t }}</p>
@@ -99,27 +108,9 @@
 </generic-modal>
 
 <generic-modal
-  [open]="noticeOpen()"
-  (openChange)="onNoticeOpen($event)"
-  [title]="'profile.secondaryEmail.sentNoticeTitle' | t"
-  size="sm"
-  [closeLabel]="'profile.secondaryEmail.sentNoticeClose' | t"
->
-  <p class="sent-notice">
-    {{ 'profile.secondaryEmail.sentNoticeText' | t: { email: sentNotice()?.email ?? '' } }}
-  </p>
-  <div footer class="actions">
-    <generic-button variant="primary" size="sm" (click)="onNoticeOpen(false)">
-      {{ 'profile.secondaryEmail.sentNoticeClose' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
   [(open)]="unlinkNoticeOpen"
   [title]="'profile.secondaryEmail.unlinkNoticeTitle' | t"
   size="sm"
-  tone="gold"
   [closeLabel]="'profile.secondaryEmail.cancel' | t"
 >
   <p>{{ 'profile.secondaryEmail.unlinkNoticeText' | t }}</p>

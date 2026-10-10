@@ -25,12 +25,11 @@
 
 .address {
   margin: 0;
-  color: var(--tpi-text-primary);
+  color: var(--tpi-text);
 }
 
 .sent-notice {
   margin: 0;
-  text-align: center;
 }
 
 :host {

@@ -1,17 +1,26 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  OnDestroy,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+  ThemeService,
+} from '@2026-p4-fe/ui';
 
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
@@ -24,14 +33,17 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
+import {
+  ChallengeType,
+  ProgrammingLanguage,
+  WorkspaceFileDto,
+} from '../../data-access/practical-challenges.models';
 import {
   describeWriteHttpError,
   describeWriteHttpResponseError,
 } from '../../data-access/write-http-error';
 import { DRAFT_STORAGE, diffFiles } from '../../data-access/workspace-draft.store';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
-import { TemplateFileEditorComponent } from '../../ui/template-file-editor/template-file-editor.component';
 
 /**
  * Kind of template file the professor can add. It decides the repository
@@ -50,19 +62,36 @@ const TEMPLATE_DIRECTORIES: Record<TemplateFileKind, string> = {
 };
 
 /**
- * Visibility a test case carries, matching the backend contract.
+ * Tells whether a value is one of the practical challenge types, used when the
+ * entry link carries the chosen `type`.
+ * @param value value carried by the route, or undefined
+ * @returns whether the value is a known challenge type
  */
-const CASE_VISIBILITY: Record<TemplateFileKind, 'PUBLIC' | 'PRIVATE'> = {
-  starter: 'PUBLIC',
-  'test-public': 'PUBLIC',
-  'test-private': 'PRIVATE',
-};
+const isChallengeType = (value: string | undefined): value is ChallengeType =>
+  Object.values(ChallengeType).includes(value as ChallengeType);
 
 /**
- * Extension of a test case file. The backend only counts a public case when it
- * is a `.json` file under `tests/public/`.
+ * Extension of a JUnit test source. The backend only counts a public test when
+ * it is a `.java` file under `tests/public/`.
  */
-const CASE_EXTENSION = '.json';
+const TEST_EXTENSION = '.java';
+
+/**
+ * Practical challenge types the professor can choose in the Motor hand-off,
+ * with the Spanish label shown in the selector. The language stays Java.
+ */
+const PRACTICAL_TYPE_OPTIONS: readonly { value: ChallengeType; label: string }[] = [
+  { value: ChallengeType.AlgorithmsWithAutomaticTests, label: 'Algoritmos con tests automáticos' },
+  { value: ChallengeType.Refactoring, label: 'Refactorización' },
+  { value: ChallengeType.TimedHackathon, label: 'Hackathon cronometrado' },
+  {
+    value: ChallengeType.ArchitectureAndMicroservicesModeling,
+    label: 'Arquitectura y microservicios',
+  },
+  { value: ChallengeType.CodeCompletion, label: 'Completar código' },
+  { value: ChallengeType.BugHunting, label: 'Búsqueda de bugs' },
+  { value: ChallengeType.VirtualPeerCodeReview, label: 'Revisión de código entre pares' },
+];
 
 /**
  * Tells whether a kind is a test case (as opposed to the starter code).
@@ -82,13 +111,13 @@ const buildFilePath = (kind: TemplateFileKind, name: string): string => {
   if (!isTestKind(kind)) {
     return `${TEMPLATE_DIRECTORIES.starter}/${cleaned}`;
   }
-  const withExtension = cleaned.endsWith(CASE_EXTENSION) ? cleaned : `${cleaned}${CASE_EXTENSION}`;
+  const withExtension = cleaned.endsWith(TEST_EXTENSION) ? cleaned : `${cleaned}${TEST_EXTENSION}`;
   return `${TEMPLATE_DIRECTORIES[kind]}/${withExtension}`;
 };
 
 /**
- * Builds the initial content of a new template file. A test starts from a JSON
- * case template so the professor only fills the fields; the starter starts
+ * Builds the initial content of a new template file. A test starts from a bare
+ * JUnit source so the professor only fills the assertions; the starter starts
  * empty.
  * @param kind kind of template file
  * @returns the initial file content
@@ -97,17 +126,19 @@ const buildFileContent = (kind: TemplateFileKind): string => {
   if (!isTestKind(kind)) {
     return '';
   }
-  return JSON.stringify(
-    {
-      name: '',
-      input: '',
-      expectedOutput: '',
-      visibility: CASE_VISIBILITY[kind],
-      code: null,
-    },
-    null,
-    2,
-  );
+  return [
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'class MiTest {',
+    '',
+    '    @Test',
+    '    void caso() {',
+    '        assertEquals(0, Main.metodo());',
+    '    }',
+    '}',
+  ].join('\n');
 };
 
 /**
@@ -115,8 +146,8 @@ const buildFileContent = (kind: TemplateFileKind): string => {
  */
 const EXAMPLE_FILE_NAME: Record<TemplateFileKind, string> = {
   starter: 'Main.java',
-  'test-public': 'suma-basica.json',
-  'test-private': 'suma-oculta.json',
+  'test-public': 'SumaParesTest.java',
+  'test-private': 'ReservadosTest.java',
 };
 
 /**
@@ -136,17 +167,126 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       '}',
     ].join('\n');
   }
-  return JSON.stringify(
-    {
-      name: 'Suma de pares',
-      input: '[2, 3, 4, 5, 6]',
-      expectedOutput: '12',
-      visibility: CASE_VISIBILITY[kind],
-      code: null,
-    },
-    null,
-    2,
-  );
+  return [
+    'import static org.junit.jupiter.api.Assertions.assertEquals;',
+    '',
+    'import org.junit.jupiter.api.DisplayName;',
+    'import org.junit.jupiter.api.Test;',
+    '',
+    'class SumaParesTest {',
+    '',
+    '    @Test',
+    '    @DisplayName("caso: suma de los pares")',
+    '    void sumaDePares() {',
+    '        assertEquals(12, Main.sumaPares(new int[] {2, 3, 4, 5, 6}));',
+    '    }',
+    '}',
+  ].join('\n');
+};
+
+/**
+ * Tests tree inside the editor root, used to split code from tests in the tabs.
+ */
+const TESTS_DIRECTORY = 'template/tests';
+
+/**
+ * Tells whether a template path lives under the tests tree.
+ * @param path the repository relative path of a template file
+ * @returns whether the file is a test source
+ */
+const isTestPath = (path: string): boolean => path.includes(`${TESTS_DIRECTORY}/`);
+
+/**
+ * Repository path of the statement file. It is authored in its own editor and
+ * derived by the backend, so it never appears as an authorable code file or is
+ * sent back on a content save.
+ */
+const STATEMENT_FILE_PATH = 'template/consigna.md';
+
+/**
+ * Tells whether a template path is the statement file.
+ * @param path the repository relative path of a template file
+ * @returns whether the file is the statement
+ */
+const isStatementFile = (path: string): boolean => path === STATEMENT_FILE_PATH;
+
+/**
+ * Base name of a template file, used as its tab label.
+ * @param path the repository relative path of a template file
+ * @returns the file name
+ */
+const fileNameOf = (path: string): string => path.split('/').pop() ?? path;
+
+/**
+ * Turns a missing backend piece into a friendly phrase.
+ * @param piece the missing piece reported by the backend
+ * @returns the friendly phrase
+ */
+const friendlyMissingPiece = (piece: string): string => {
+  if (piece.includes('consigna')) {
+    return 'la consigna';
+  }
+  if (piece === 'template/starter/') {
+    return 'el código base';
+  }
+  if (piece.includes('tests/public')) {
+    return 'un test público';
+  }
+  if (piece.includes('tests/private')) {
+    return 'los tests privados';
+  }
+  return `"${piece}"`;
+};
+
+/**
+ * Builds a friendly sentence listing the content pieces that are still missing.
+ * @param pieces the missing pieces reported by the backend
+ * @returns the sentence, empty when nothing is missing
+ */
+const friendlyMissing = (pieces: readonly string[]): string =>
+  pieces.length > 0 ? `Falta completar: ${pieces.map(friendlyMissingPiece).join(', ')}.` : '';
+
+/**
+ * Storage keys of the two resizable editor panes, so a chosen height survives a
+ * reload. One for the editor of the selected file and one for the add-file one.
+ */
+const FILE_EDITOR_HEIGHT_KEY = 'practical-challenge:editor-height:file';
+const ADD_EDITOR_HEIGHT_KEY = 'practical-challenge:editor-height:add';
+
+/**
+ * Smallest height a resized editor pane is persisted with, in pixels.
+ */
+const MIN_EDITOR_PANE_HEIGHT = 96;
+
+/**
+ * Reads the persisted height of an editor pane.
+ * @param key storage key of the pane
+ * @returns the stored height in pixels, or undefined when absent or unreadable
+ */
+const readEditorHeight = (key: string): number | undefined => {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    if (!raw) {
+      return undefined;
+    }
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= MIN_EDITOR_PANE_HEIGHT ? value : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Persists the height of an editor pane.
+ * @param key storage key of the pane
+ * @param height height in pixels
+ */
+const writeEditorHeight = (key: string, height: number): void => {
+  try {
+    globalThis.localStorage?.setItem(key, String(Math.round(height)));
+  } catch {
+    // Storage can be unavailable (private mode): resizing still works, it is just not remembered.
+  }
 };
 
 /**
@@ -168,7 +308,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
     GenericEmptyState,
     GenericSpinner,
     MonacoEditorComponent,
-    TemplateFileEditorComponent,
   ],
   template: `
     <section class="content">
@@ -176,14 +315,33 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
 
       @if (needsCourse()) {
         <section class="card">
-          <h2>¿En qué curso dictás este desafío?</h2>
+          <h2>¿En qué curso se dicta este desafío?</h2>
           <p class="add__hint">
-            El desafío se creó en Motor. Para preparar su contenido acá necesitamos el curso, que
-            resuelve la configuración Git del template.
+            Elegí el curso y, si ya lo sabés, la comisión en la que se va a resolver, así preparamos
+            la plantilla de trabajo del desafío.
           </p>
           <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
-            <label for="course">Curso (courseId)</label>
+            <label for="course">Curso</label>
             <input id="course" formControlName="course" placeholder="ID del curso" />
+            <label for="cohort">Comisión (opcional)</label>
+            <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
+            <div class="add__row">
+              <div class="add__field">
+                <label for="language">Lenguaje</label>
+                <select id="language" formControlName="language">
+                  <option value="JAVA">Java</option>
+                </select>
+              </div>
+              <div class="add__field">
+                <label for="type">Tipo de desafío</label>
+                <select id="type" formControlName="type">
+                  @for (option of typeOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
+              </div>
+            </div>
+            <p class="add__hint">Por ahora, Java es el único lenguaje soportado.</p>
             <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
               Preparar desafío
             </generic-button>
@@ -211,75 +369,165 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
           <span class="content__id">{{ detail.id }}</span>
         </header>
 
-        @if (status(); as content) {
-          @if (content.complete) {
-            <generic-callout tone="green" title="Contenido completo">
-              <p>El desafío tiene todo lo necesario para publicarse.</p>
-            </generic-callout>
-          } @else {
-            <generic-callout tone="gold" title="Contenido incompleto">
-              <p>Falta completar: {{ content.missing.join(', ') }}</p>
-            </generic-callout>
-          }
-        }
-
         <section class="card">
-          <h2>Consigna</h2>
+          <button
+            type="button"
+            class="consigna__toggle"
+            (click)="toggleStatement()"
+            [attr.aria-expanded]="statementOpen()"
+            aria-controls="consigna-panel"
+          >
+            <span class="consigna__title">Consigna</span>
+            <span class="consigna__chevron" aria-hidden="true">
+              {{ statementOpen() ? '▾' : '▸' }}
+            </span>
+          </button>
           @if (statementError(); as message) {
             <generic-callout tone="red" title="No se pudo guardar la consigna">
               <p>{{ message }}</p>
             </generic-callout>
           }
-          @if (statementSaved()) {
-            <generic-callout tone="green" title="Consigna guardada" />
+          @if (statementSaved() && !statementOpen()) {
+            <p class="add__hint">Consigna guardada.</p>
           }
-          <textarea
-            aria-label="Consigna"
-            rows="6"
-            placeholder="Escribí la consigna que va a ver el alumno."
-            [value]="statement()"
-            (input)="onStatementInput($event)"
-          ></textarea>
-          <div class="content__save">
+          @if (statementOpen()) {
+            <div id="consigna-panel">
+              <textarea
+                aria-label="Consigna"
+                rows="6"
+                placeholder="Escribí la consigna que va a ver el alumno."
+                [value]="statement()"
+                (input)="onStatementInput($event)"
+              ></textarea>
+              <div class="content__save">
+                <generic-button
+                  variant="gold"
+                  size="sm"
+                  [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
+                  (click)="saveStatement()"
+                >
+                  {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+                </generic-button>
+              </div>
+            </div>
+          }
+        </section>
+
+        <section class="card">
+          <h2>Código base y tests</h2>
+
+          @if (draft().length === 0) {
+            <generic-empty-state
+              title="Todavía no hay archivos"
+              description="Agregá el código base y al menos un test."
+            />
+          } @else {
+            <nav class="tabs" aria-label="Grupos de archivos del template">
+              <button
+                type="button"
+                class="tab"
+                [class.tab--active]="mainTab() === 'code'"
+                (click)="setMainTab('code')"
+              >
+                Código
+              </button>
+              <button
+                type="button"
+                class="tab"
+                [class.tab--active]="mainTab() === 'tests'"
+                (click)="setMainTab('tests')"
+              >
+                Tests
+              </button>
+            </nav>
+
+            <nav class="tabs tabs--files" aria-label="Archivos del grupo">
+              @for (file of filesOfMainTab(); track file.path) {
+                <button
+                  type="button"
+                  class="tab"
+                  [class.tab--active]="selectedFilePath() === file.path"
+                  [attr.aria-label]="
+                    modifiedPaths().includes(file.path)
+                      ? fileName(file.path) + '. Tiene cambios sin guardar.'
+                      : fileName(file.path)
+                  "
+                  (click)="selectFile(file.path)"
+                >
+                  {{ fileName(file.path) }}
+                  @if (modifiedPaths().includes(file.path)) {
+                    <span class="tab__dot" aria-hidden="true" title="Tiene cambios sin guardar">
+                      •
+                    </span>
+                  }
+                </button>
+              }
+            </nav>
+
+            @if (filesOfMainTab().length === 0) {
+              <generic-empty-state
+                [title]="mainTab() === 'tests' ? 'Todavía no hay tests' : 'Todavía no hay código'"
+                description="Agregá archivos con el formulario «Agregar archivo»."
+              />
+            } @else if (selectedFile(); as file) {
+              <div class="editor-pane" #filePane>
+                @defer {
+                  <app-monaco-editor
+                    class="files__editor"
+                    [value]="file.content"
+                    (valueChange)="onFileContent(file.path, $event)"
+                    [language]="addLanguage()"
+                    [theme]="monacoTheme()"
+                  />
+                } @placeholder {
+                  <div class="files__editor-loading">Preparando el editor…</div>
+                }
+              </div>
+              <div class="file__actions">
+                @if (modifiedPaths().includes(file.path)) {
+                  <span class="add__hint">Tiene cambios sin guardar</span>
+                }
+                <generic-button variant="ghost" size="sm" (click)="removeFile(file.path)">
+                  Eliminar archivo
+                </generic-button>
+              </div>
+            }
+          }
+
+          <div class="save-area">
+            @if (contentError(); as message) {
+              <generic-callout tone="red" title="No se pudo guardar el contenido">
+                <p>{{ message }}</p>
+              </generic-callout>
+            }
+            @if (contentSaved()) {
+              <p class="add__hint">Contenido guardado.</p>
+            }
+            @if (missingHint()) {
+              <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
+            }
             <generic-button
               variant="gold"
-              size="sm"
-              [disabled]="savingStatement() || !statementDirty() || !statement().trim()"
-              (click)="saveStatement()"
+              size="lg"
+              [disabled]="savingContent()"
+              (click)="saveContent()"
             >
-              {{ savingStatement() ? 'Guardando...' : 'Guardar consigna' }}
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
+            </generic-button>
+            <generic-button
+              variant="primary"
+              size="md"
+              [disabled]="savingContent()"
+              (click)="saveAndReturnToCatalog()"
+            >
+              {{ savingContent() ? 'Guardando...' : 'Guardar contenido y volver al catálogo' }}
             </generic-button>
           </div>
         </section>
 
         <section class="card">
-          <h2>Contenido del template</h2>
-          @if (contentError(); as message) {
-            <generic-callout tone="red" title="No se pudo guardar el contenido">
-              <p>{{ message }}</p>
-            </generic-callout>
-          }
-          @if (contentSaved()) {
-            <generic-callout tone="green" title="Contenido guardado" />
-          }
-
-          @if (draft().length === 0) {
-            <generic-empty-state
-              title="El template no tiene archivos"
-              description="Agregá el starter y al menos un caso de prueba."
-            />
-          } @else {
-            <app-template-file-editor
-              [files]="draft()"
-              [selectedPath]="selectedFilePath()"
-              [modifiedPaths]="modifiedPaths()"
-              (contentChange)="onFileContent($event.path, $event.content)"
-              (removeFile)="removeFile($event)"
-            />
-          }
-
+          <h2>Agregar archivo</h2>
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
-            <h3>Agregar archivo</h3>
             <div class="add__row">
               <select id="kind" formControlName="kind" (change)="onKindChange()">
                 <option value="starter">Starter (código base)</option>
@@ -288,7 +536,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               </select>
               <input
                 id="name"
-                [placeholder]="isTestSelected() ? 'suma.json' : 'Main.java'"
+                [placeholder]="isTestSelected() ? 'SumaParesTest.java' : 'Main.java'"
                 formControlName="name"
               />
             </div>
@@ -296,22 +544,25 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               Se va a crear en
               <code>{{ addPreview() }}</code>
               @if (isTestSelected()) {
-                — los tests van en formato JSON.
+                — los tests se escriben en Java.
               }
             </p>
             <generic-button variant="ghost" size="sm" type="button" (click)="insertExample()">
               Usar ejemplo
             </generic-button>
-            @defer {
-              <app-monaco-editor
-                class="files__editor"
-                [value]="addContent()"
-                (valueChange)="onAddContentChange($event)"
-                [language]="addLanguage()"
-              />
-            } @placeholder {
-              <div class="files__editor-loading">Preparando el editor…</div>
-            }
+            <div class="editor-pane" #addPane>
+              @defer {
+                <app-monaco-editor
+                  class="files__editor"
+                  [value]="addContent()"
+                  (valueChange)="onAddContentChange($event)"
+                  [language]="addLanguage()"
+                  [theme]="monacoTheme()"
+                />
+              } @placeholder {
+                <div class="files__editor-loading">Preparando el editor…</div>
+              }
+            </div>
             @if (addError(); as message) {
               <p class="add__error">{{ message }}</p>
             }
@@ -321,17 +572,6 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
               </generic-button>
             </div>
           </form>
-
-          <div class="content__save">
-            <generic-button
-              variant="gold"
-              size="lg"
-              [disabled]="savingContent()"
-              (click)="saveContent()"
-            >
-              {{ savingContent() ? 'Guardando...' : 'Guardar contenido' }}
-            </generic-button>
-          </div>
         </section>
       } @else {
         <generic-empty-state
@@ -375,7 +615,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         gap: 0.75rem;
         padding: 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
       }
 
@@ -403,18 +643,27 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         font: inherit;
       }
 
-      .files__editor {
-        display: block;
+      .editor-pane {
+        width: 100%;
         height: 12rem;
+        min-height: 8rem;
+        max-height: 70vh;
+        resize: vertical;
+        overflow: hidden;
         border: 1px solid var(--tpi-border, #e5e7eb);
         border-radius: 0.375rem;
-        overflow: hidden;
+      }
+
+      .files__editor {
+        display: block;
+        width: 100%;
+        height: 100%;
       }
 
       .files__editor-loading {
         display: grid;
         place-items: center;
-        height: 12rem;
+        height: 100%;
         border: 1px dashed var(--tpi-border, #e5e7eb);
         border-radius: 0.375rem;
         color: var(--tpi-text-secondary, #6b7280);
@@ -422,8 +671,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
       }
 
       .add {
-        border-top: 1px dashed var(--tpi-border, #e5e7eb);
-        padding-top: 0.75rem;
+        width: 100%;
       }
 
       .add__row {
@@ -431,6 +679,13 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         flex-wrap: wrap;
         gap: 0.5rem;
         width: 100%;
+      }
+
+      .add__field {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        flex: 1 1 12rem;
       }
 
       .add__row input {
@@ -465,11 +720,91 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         display: flex;
         justify-content: center;
       }
+
+      .consigna__toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        width: 100%;
+        padding: 0.25rem 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        text-align: left;
+      }
+
+      .consigna__toggle:focus-visible,
+      .tab:focus-visible {
+        outline: 2px solid var(--tpi-primary, #0056b3);
+        outline-offset: 2px;
+        border-radius: var(--tpi-radius-sm, 4px);
+      }
+
+      .consigna__title {
+        font-weight: 600;
+        font-size: 1.05rem;
+      }
+
+      .consigna__chevron {
+        color: var(--tpi-text-secondary, #6b7280);
+      }
+
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
+        padding-bottom: 0.25rem;
+      }
+
+      .tab {
+        padding: 0.4rem 0.75rem;
+        border: 1px solid transparent;
+        border-bottom: none;
+        border-radius: 0.375rem 0.375rem 0 0;
+        background: none;
+        font: inherit;
+        cursor: pointer;
+        color: var(--tpi-text-secondary, #6b7280);
+      }
+
+      .tab--active {
+        border-color: var(--tpi-border, #e5e7eb);
+        background: var(--tpi-surface, #ffffff);
+        color: var(--tpi-text, #111827);
+        font-weight: 600;
+      }
+
+      .tab__dot {
+        margin-left: 0.25rem;
+        color: var(--tpi-primary, #0056b3);
+      }
+
+      .file__actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      .save-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .add__hint--warn {
+        color: var(--tpi-warning, #b45309);
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChallengeContentPageComponent {
+export class ChallengeContentPageComponent implements OnDestroy {
   /**
    * Service that loads and edits the challenge content, exposed for the template.
    */
@@ -477,7 +812,11 @@ export class ChallengeContentPageComponent {
 
   private readonly fb = inject(NonNullableFormBuilder);
 
+  private readonly router = inject(Router);
+
   private readonly storage = inject(DRAFT_STORAGE);
+
+  private readonly themeService = inject(ThemeService);
 
   /**
    * Challenge identifier carried by the route parameter.
@@ -490,6 +829,20 @@ export class ChallengeContentPageComponent {
   readonly courseId = input<string>();
 
   /**
+   * Course cohort (comisión) carried by the route query parameters, when the
+   * entry knows it. It resolves the Git configuration ahead of the course.
+   */
+  readonly cohortId = input<string>();
+
+  /**
+   * Practical challenge type carried by the route query parameters, when the
+   * entry link already knows the professor's choice. When absent the default
+   * (algorithms with automatic tests) is used, and the professor can still
+   * change it in the course form when the entry did not carry a course.
+   */
+  readonly type = input<string>();
+
+  /**
    * Course the professor is authoring the challenge for. It travels with the
    * Motor hand-off and resolves the Git configuration of the template, so the
    * page asks for it when the route did not carry one.
@@ -497,16 +850,48 @@ export class ChallengeContentPageComponent {
   readonly courseChosen = signal<string | undefined>(undefined);
 
   /**
+   * Course cohort (comisión) the professor is authoring the challenge for,
+   * optional. When present it wins over the course to resolve the Git
+   * configuration; absent, the backend falls back to the course.
+   */
+  readonly cohortChosen = signal<string | undefined>(undefined);
+
+  /**
+   * Practical challenge type the professor chose for the hand-off. It defaults
+   * to algorithms with automatic tests, the service's default when none travels.
+   */
+  readonly typeChosen = signal<ChallengeType>(ChallengeType.AlgorithmsWithAutomaticTests);
+
+  /**
+   * Type options shown in the hand-off selector.
+   */
+  readonly typeOptions = PRACTICAL_TYPE_OPTIONS;
+
+  /**
+   * Whether the app is on the dark theme, so the embedded editors match it.
+   */
+  readonly isDarkMode = computed(() => this.themeService.theme() === 'dark');
+
+  /**
+   * Monaco theme of the embedded editors, following the app theme.
+   */
+  readonly monacoTheme = computed(() => (this.isDarkMode() ? 'vs-dark' : 'vs'));
+
+  /**
    * Whether the page still needs the course before it can prepare anything.
    */
   readonly needsCourse = computed(() => !this.courseChosen());
 
   /**
-   * Form the professor uses to choose the course when the entry did not carry
-   * one.
+   * Form the professor uses to choose the course, the optional course cohort
+   * and the challenge type when the entry did not carry a course. The language
+   * stays Java.
    */
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
+    cohort: [''],
+    language: [ProgrammingLanguage.Java, [Validators.required]],
+    type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
   /**
@@ -537,6 +922,21 @@ export class ChallengeContentPageComponent {
   readonly status = computed(() =>
     this.contentStatus.hasValue() ? this.contentStatus.value() : undefined,
   );
+
+  /**
+   * Friendly sentence of the pieces still missing, shown as a small hint next
+   * to the save button instead of a prominent banner on entry.
+   */
+  readonly missingHint = computed(() => friendlyMissing(this.status()?.missing ?? []));
+
+  /**
+   * Base name of a template file, the label of its tab.
+   * @param path the repository relative path of a template file
+   * @returns the file name
+   */
+  fileName(path: string): string {
+    return fileNameOf(path);
+  }
 
   /**
    * Working copy of the template files the professor edits. It is seeded from
@@ -581,10 +981,10 @@ export class ChallengeContentPageComponent {
   readonly addContent = computed(() => this.addValue().content ?? '');
 
   /**
-   * Monaco language of the content being added: JSON for a test case, Java for
-   * the starter.
+   * Monaco language of the content being added: Java for the starter and for
+   * the JUnit test sources.
    */
-  readonly addLanguage = computed(() => (this.isTestSelected() ? 'json' : 'java'));
+  readonly addLanguage = computed(() => 'java');
 
   /**
    * Preview of the repository path the add form would create.
@@ -601,10 +1001,44 @@ export class ChallengeContentPageComponent {
   readonly addError = signal<string | undefined>(undefined);
 
   /**
-   * Path of the file the explorer must reveal, set to the file that was just
-   * added so it opens in the editor without an extra click.
+   * Path of the file the editor must open, set to the file that was just added
+   * or selected, so it opens without an extra click.
    */
   readonly selectedFilePath = signal<string | undefined>(undefined);
+
+  /**
+   * Main tab of the template browser: the code (starter) group or the tests
+   * group. Below it, one tab per file of the group.
+   */
+  readonly mainTab = signal<'code' | 'tests'>('code');
+
+  /**
+   * Code (starter) files of the working copy, without the statement file: the
+   * consigna is authored in its own editor, not as a code file.
+   */
+  readonly codeFiles = computed(() =>
+    this.draft().filter(file => !isTestPath(file.path) && !isStatementFile(file.path)),
+  );
+
+  /**
+   * Test files of the working copy.
+   */
+  readonly testFiles = computed(() => this.draft().filter(file => isTestPath(file.path)));
+
+  /**
+   * Files of the active main tab, as file tabs.
+   */
+  readonly filesOfMainTab = computed(() =>
+    this.mainTab() === 'code' ? this.codeFiles() : this.testFiles(),
+  );
+
+  /**
+   * The template file open in the editor, or the first file of the active tab.
+   */
+  readonly selectedFile = computed(() => {
+    const files = this.filesOfMainTab();
+    return files.find(file => file.path === this.selectedFilePath()) ?? files[0];
+  });
 
   /**
    * Paths of the working copy whose content differs from the saved template
@@ -685,10 +1119,38 @@ export class ChallengeContentPageComponent {
   readonly statementSaved = signal(false);
 
   /**
+   * Whether the statement editor is expanded. It starts open and collapses
+   * after a successful save, so the editor stops taking vertical space but
+   * can be reopened to modify it.
+   */
+  readonly statementOpen = signal(true);
+
+  /**
    * Challenge id the per-challenge state was prepared for, so a route change
    * to another challenge resets it.
    */
   private preparedChallengeId: string | undefined;
+
+  /**
+   * Resizable panes that host the embedded Monaco editors.
+   */
+  private readonly filePane = viewChild<ElementRef<HTMLElement>>('filePane');
+  private readonly addPane = viewChild<ElementRef<HTMLElement>>('addPane');
+
+  /**
+   * Observers that persist each editor pane height while it is resized.
+   */
+  private readonly paneObservers: ResizeObserver[] = [];
+
+  /**
+   * Panes already wired, so an effect never observes the same element twice.
+   */
+  private readonly observedPanes = new Set<HTMLElement>();
+
+  /**
+   * Pending debounce timers of the pane height persistence, per storage key.
+   */
+  private readonly paneSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   /**
    * Generation of the in-flight Motor hand-off, so a late response for a
@@ -722,30 +1184,50 @@ export class ChallengeContentPageComponent {
       this.ensuring.set(false);
       this.ensureError.set(undefined);
       this.courseChosen.set(undefined);
+      this.cohortChosen.set(undefined);
+      this.typeChosen.set(ChallengeType.AlgorithmsWithAutomaticTests);
+      this.courseForm.reset({
+        course: '',
+        cohort: '',
+        language: ProgrammingLanguage.Java,
+        type: ChallengeType.AlgorithmsWithAutomaticTests,
+      });
+      this.addForm.reset({ kind: 'starter' as TemplateFileKind, name: '', content: '' });
+      this.addError.set(undefined);
       this.contentSaved.set(false);
       this.contentError.set(undefined);
       this.statement.set('');
       this.statementSaved.set(false);
       this.statementError.set(undefined);
+      this.statementOpen.set(true);
     });
 
-    // Uses the course carried by the route, when the hand-off knows it.
+    // Uses the course, the course cohort and the challenge type carried by the
+    // route, when the hand-off knows them.
     effect(() => {
       const courseId = this.courseId();
       if (courseId?.trim() && !this.courseChosen()) {
         this.courseChosen.set(courseId.trim());
       }
+      const cohortId = this.cohortId();
+      if (cohortId?.trim() && !this.cohortChosen()) {
+        this.cohortChosen.set(cohortId.trim());
+      }
+      const typeFromRoute = this.type();
+      if (isChallengeType(typeFromRoute)) {
+        this.typeChosen.set(typeFromRoute);
+      }
     });
 
     // Materializes the challenge Motor hands over, then selects it: the entry
     // point of this page is a challenge Motor already owns, so it is imported
-    // here first (an existing challenge is answered as it is). The course the
-    // professor is authoring for travels with the request.
+    // here first (an existing challenge is answered as it is). The course, the
+    // optional course cohort and the chosen type travel with the request.
     effect(() => {
       const id = this.challengeId();
       const course = this.courseChosen();
       if (isWellFormedIdentifier(id) && course) {
-        this.ensureFromMotor(id, course);
+        this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
       }
     });
 
@@ -786,14 +1268,80 @@ export class ChallengeContentPageComponent {
       this.seededWorkingCopyId = id;
       const serverFiles = this.filesResource.value() ?? [];
       const local = readAuthoringDraft(this.storage, id);
-      this.draft.set([...(local?.files ?? serverFiles)]);
+      const files = [...(local?.files ?? serverFiles)];
+      this.draft.set(files);
       this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
+      const first = files[0];
+      if (first) {
+        this.mainTab.set(isTestPath(first.path) ? 'tests' : 'code');
+        this.selectedFilePath.set(first.path);
+      }
     });
+
+    // Wires the resizable editor panes once they exist, restoring and
+    // persisting their chosen height.
+    effect(() => {
+      const pane = this.filePane()?.nativeElement;
+      if (pane) {
+        this.initPane(pane, FILE_EDITOR_HEIGHT_KEY);
+      }
+    });
+    effect(() => {
+      const pane = this.addPane()?.nativeElement;
+      if (pane) {
+        this.initPane(pane, ADD_EDITOR_HEIGHT_KEY);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.paneObservers.forEach(observer => observer.disconnect());
+    this.paneObservers.length = 0;
+    this.paneSaveTimers.forEach(timer => clearTimeout(timer));
+    this.paneSaveTimers.clear();
+  }
+
+  /**
+   * Restores the persisted height of an editor pane and starts persisting any
+   * resize. Safe in environments without {@link ResizeObserver} (jsdom): the
+   * stored height is still applied at least.
+   * @param element the resizable pane
+   * @param key storage key of the pane
+   */
+  private initPane(element: HTMLElement, key: string): void {
+    if (this.observedPanes.has(element)) {
+      return;
+    }
+    this.observedPanes.add(element);
+    const stored = readEditorHeight(key);
+    if (stored !== undefined) {
+      element.style.height = `${stored}px`;
+    }
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
+    const observer = new ResizeObserver(entries => {
+      const entry = entries[0];
+      if (!entry) {
+        return;
+      }
+      const height = Math.round(entry.contentRect.height);
+      const existing = this.paneSaveTimers.get(key);
+      if (existing) {
+        clearTimeout(existing);
+      }
+      this.paneSaveTimers.set(
+        key,
+        setTimeout(() => writeEditorHeight(key, height), 200),
+      );
+    });
+    observer.observe(element);
+    this.paneObservers.push(observer);
   }
 
   /**
    * Pre-fills the content with the template of the chosen kind when the kind
-   * changes, so a test starts from the JSON case template.
+   * changes, so a test starts from a bare JUnit source.
    */
   onKindChange(): void {
     this.addForm.controls.content.setValue(buildFileContent(this.addForm.controls.kind.value));
@@ -830,6 +1378,7 @@ export class ChallengeContentPageComponent {
     this.draft.update(files => [...files, { path, content }]);
     this.persistDraft();
     this.selectedFilePath.set(path);
+    this.mainTab.set(kind === 'starter' ? 'code' : 'tests');
     this.addForm.controls.name.reset('');
     this.addForm.controls.content.setValue(buildFileContent(kind));
   }
@@ -891,16 +1440,38 @@ export class ChallengeContentPageComponent {
   }
 
   /**
+   * Commits the template content of the working copy.
+   */
+  saveContent(): void {
+    this.savingContent.set(true);
+    this.commitContent();
+  }
+
+  /**
+   * Commits the template content and, when the save succeeds, returns to the
+   * challenge catalog.
+   */
+  saveAndReturnToCatalog(): void {
+    this.savingContent.set(true);
+    this.commitContent(() => void this.router.navigate(['/challenges']));
+  }
+
+  /**
    * Commits the template content of the working copy. A file that was present
    * when the template was loaded and is gone now is retired from the template.
    * The backend rejects a save that would leave the content incomplete with a
-   * 400, which is surfaced as a clear message.
+   * 400, which is surfaced as a clear message. Anything else the caller needs
+   * once the content is saved is run through {@code onSaved}.
+   * @param onSaved callback run after a successful commit
    */
-  saveContent(): void {
-    const files = this.draft();
+  private commitContent(onSaved?: () => void): void {
+    // The statement is derived by the backend from the challenge row, so the
+    // consigna.md of the working copy is neither sent nor treated as deleted.
+    const files = this.draft().filter(file => !isStatementFile(file.path));
     const currentPaths = new Set(files.map(file => file.path));
-    const deletedPaths = [...this.originalPaths()].filter(path => !currentPaths.has(path));
-    this.savingContent.set(true);
+    const deletedPaths = [...this.originalPaths()]
+      .filter(path => !isStatementFile(path))
+      .filter(path => !currentPaths.has(path));
     this.contentError.set(undefined);
     this.contentSaved.set(false);
     this.service.syncTemplate(files, deletedPaths).subscribe({
@@ -916,6 +1487,7 @@ export class ChallengeContentPageComponent {
         }
         this.filesResource.reload();
         this.contentStatus.reload();
+        onSaved?.();
       },
       error: (error: unknown) => {
         this.savingContent.set(false);
@@ -930,12 +1502,15 @@ export class ChallengeContentPageComponent {
    * challenge that does not exist in this service yet.
    * @param id challenge identifier carried by the route
    * @param course course the professor is authoring the challenge for
+   * @param type practical challenge type chosen by the professor
+   * @param cohort optional course cohort (comisión) that resolves the Git
+   *        configuration ahead of the course
    */
-  private ensureFromMotor(id: string, course: string): void {
+  private ensureFromMotor(id: string, course: string, type: ChallengeType, cohort?: string): void {
     const generation = ++this.ensureGeneration;
     this.ensuring.set(true);
     this.ensureError.set(undefined);
-    this.service.ensureFromMotor(id, course).subscribe({
+    this.service.ensureFromMotor(id, course, type, cohort).subscribe({
       next: () => {
         if (generation !== this.ensureGeneration) {
           return;
@@ -954,8 +1529,8 @@ export class ChallengeContentPageComponent {
   }
 
   /**
-   * Takes the course typed by the professor and starts the Motor hand-off with
-   * it.
+   * Takes the course, the optional course cohort and the challenge type chosen
+   * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
     const course = this.courseForm.controls.course.value.trim();
@@ -963,6 +1538,25 @@ export class ChallengeContentPageComponent {
       return;
     }
     this.courseChosen.set(course);
+    const cohort = this.courseForm.controls.cohort.value.trim();
+    this.cohortChosen.set(cohort || undefined);
+    this.typeChosen.set(this.courseForm.controls.type.value);
+    this.rememberCourseInUrl(course, this.cohortChosen());
+  }
+
+  /**
+   * Persists the chosen course (and the optional cohort) as query parameters of
+   * the current URL, so a reload of the authoring page keeps the context and
+   * does not ask for them again.
+   * @param course the chosen course id
+   * @param cohort the chosen cohort id, or undefined
+   */
+  private rememberCourseInUrl(course: string, cohort: string | undefined): void {
+    const queryParams: Record<string, string> = { courseId: course };
+    if (cohort) {
+      queryParams['cohortId'] = cohort;
+    }
+    void this.router.navigate([], { queryParams, replaceUrl: true }).catch(() => undefined);
   }
 
   /**
@@ -972,8 +1566,35 @@ export class ChallengeContentPageComponent {
     const id = this.challengeId();
     const course = this.courseChosen();
     if (isWellFormedIdentifier(id) && course) {
-      this.ensureFromMotor(id, course);
+      this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
     }
+  }
+
+  /**
+   * Expands or collapses the statement editor.
+   */
+  toggleStatement(): void {
+    this.statementOpen.set(!this.statementOpen());
+  }
+
+  /**
+   * Switches the main tab of the template browser (code or tests).
+   * @param tab the tab to show
+   */
+  setMainTab(tab: 'code' | 'tests'): void {
+    this.mainTab.set(tab);
+    const first = this.filesOfMainTab()[0];
+    if (first) {
+      this.selectedFilePath.set(first.path);
+    }
+  }
+
+  /**
+   * Selects a template file to open in the editor.
+   * @param path repository relative path of the file
+   */
+  selectFile(path: string): void {
+    this.selectedFilePath.set(path);
   }
 
   /**
@@ -1001,6 +1622,7 @@ export class ChallengeContentPageComponent {
       next: () => {
         this.savingStatement.set(false);
         this.statementSaved.set(true);
+        this.statementOpen.set(false);
         this.challenge.reload();
         this.contentStatus.reload();
       },
@@ -1044,6 +1666,9 @@ export class ChallengeContentPageComponent {
    */
   private describeWriteError(error: unknown, action: string): string {
     if (error instanceof ChallengeAuthoringWriteError) {
+      if (error.type?.includes('incomplete-challenge-content')) {
+        return this.describeIncompleteContent(error, action);
+      }
       const details = describeWriteHttpError(error, `No se pudo ${action}`);
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
@@ -1057,5 +1682,25 @@ export class ChallengeContentPageComponent {
       describeWriteHttpResponseError(error, action) ??
       `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
     );
+  }
+
+  /**
+   * Builds a friendly message for an incomplete-challenge-content rejection,
+   * turning the missing technical pieces into a human sentence.
+   * @param error the write error carrying the missing-pieces detail
+   * @param action the action that failed
+   * @returns the message shown to the professor
+   */
+  private describeIncompleteContent(error: ChallengeAuthoringWriteError, action: string): string {
+    const detail = typeof error.detail === 'string' ? error.detail : '';
+    const raw = detail.includes('it is missing:') ? (detail.split('it is missing:')[1] ?? '') : '';
+    const pieces = raw
+      .split(',')
+      .map(piece => piece.trim())
+      .filter(Boolean);
+    const joined = friendlyMissing(pieces);
+    return joined
+      ? `No se pudo ${action}: el desafío aún no está completo. ${joined}`
+      : `No se pudo ${action}: el desafío aún no está completo. Revisá lo que falta.`;
   }
 }

@@ -40,7 +40,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
       <h2 class="avatar-title title-font">Tu personaje</h2>
     </div>
 
-    <app-avatar-panel [inline]="true" (closed)="back()" />
+    <app-avatar-panel (closed)="back()" />
   `,
 })
 export class AvatarEditorPageComponent {

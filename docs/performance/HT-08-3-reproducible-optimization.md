@@ -112,6 +112,10 @@ After an approved execution, `run` writes:
 - `docs/performance/evidence/t-08-3/run-report.md`;
 - ignored GLB outputs and `run-manifest.json` under `generated`.
 
+Of these historical reports, the working tree keeps both Markdown files and
+`corpus-analysis.json` reduced to the path and hash of each model; `run-report.json` was removed.
+The complete files remain in Git history (see the evidence [`README.md`](./evidence/README.md)).
+
 Each per-model report row contains the model, profile, action, reason, original size, output size,
 reduction, and status. Reports contain summaries and hashes rather than complete glTF structures.
 
