@@ -202,10 +202,13 @@ const PIRATE_SCALE: Record<string, number> = {
   [`${PIRATE}/chest_closed.glb`]: 0.7,
   [`${PIRATE}/cannon.glb`]: 0.8,
   [`${PIRATE}/small_ship.glb`]: 0.9,
+  [`${PIRATE}/tentacle.glb`]: 0.3,
 };
 const isPirateProp = (m: string): boolean => m.startsWith(`${PIRATE}/`);
 const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
+const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
 const PIRATE_WATER_Y = -0.1; // water tiles sit at y = -0.15
+const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the waterline
 const PIRATE_SHIP_SPEED = 1.1; // world units per second
 const PIRATE_SHIP_YAW = 0; // bow correction if the model does not face +Z (tune in the browser pass)
 /** Flickering lights at most (each one is a real point light: kept low for performance). */
@@ -436,6 +439,19 @@ export class World3dService {
     t: number;
     speed: number;
   } | null = null;
+  /** Kraken arms emerging from the pirate water (rigid sway, the kit has no clips). */
+  private pirateTentacles: { mesh: THREE.Group; seed: number }[] = [];
+  /** Foam rings pool on the pirate water (expanding, fading). */
+  private pirateFoam: {
+    mesh: THREE.Mesh;
+    active: boolean;
+    t: number;
+    maxT: number;
+    maxScale: number;
+  }[] = [];
+  private pirateFoamGeo: THREE.BufferGeometry | null = null;
+  private pirateFoamMat: THREE.MeshBasicMaterial | null = null;
+  private nextFoam = 0;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
   private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
@@ -929,6 +945,11 @@ export class World3dService {
       else if (r.active) r.mesh.visible = true;
     }
     if (this.pirateShip) this.pirateShip.mesh.visible = on;
+    for (const arm of this.pirateTentacles) arm.mesh.visible = on;
+    for (const f of this.pirateFoam) {
+      if (!on) f.mesh.visible = false;
+      else if (f.active) f.mesh.visible = true;
+    }
   }
 
   /**
@@ -3413,7 +3434,7 @@ export class World3dService {
   private async initPirateSeas(layout: WorldLayout): Promise<void> {
     this.stopPirateSeas();
     const coast = this.computeWaterCoast(layout);
-    if (coast.length < 3) return; // landlocked sections sail nothing
+    if (!coast.length) return; // landlocked sections get no seas
     // Closed loop visiting the coast in angular order around its centroid.
     const cx = coast.reduce((n, s) => n + s.wx, 0) / coast.length;
     const cz = coast.reduce((n, s) => n + s.wz, 0) / coast.length;
@@ -3426,6 +3447,38 @@ export class World3dService {
     this.scene.add(mesh);
     mesh.position.set(route[0][0], PIRATE_WATER_Y, route[0][1]);
     this.pirateShip = { mesh, route, seg: 0, t: 0, speed: PIRATE_SHIP_SPEED };
+
+    // Kraken arms emerging from the open water, spread along the coast.
+    const arms = Math.min(3, coast.length);
+    for (let i = 0; i < arms; i++) {
+      const spot = coast[Math.floor((i * coast.length) / arms)];
+      const arm = await this.assets.load(PIRATE_TENTACLE);
+      arm.scale.multiplyScalar(PIRATE_SCALE[PIRATE_TENTACLE] ?? PIRATE_DEFAULT_SCALE);
+      arm.rotation.y = Math.random() * Math.PI * 2;
+      arm.position.set(spot.wx, PIRATE_TENTACLE_Y, spot.wz);
+      arm.visible = this.effectsOn;
+      this.scene.add(arm);
+      this.pirateTentacles.push({ mesh: arm, seed: Math.random() });
+    }
+
+    // Foam rings pool (expanding, fading white rings on the water).
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.pirateFoamTexture(),
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.pirateFoamGeo = geo;
+    this.pirateFoamMat = mat;
+    for (let i = 0; i < 8; i++) {
+      const ring = new THREE.Mesh(geo, mat.clone());
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      this.scene.add(ring);
+      this.pirateFoam.push({ mesh: ring, active: false, t: 0, maxT: 2.0, maxScale: 2.2 });
+    }
   }
 
   /** Advances the pirate ship along its coastal loop (frozen under reduced motion). */
@@ -3447,13 +3500,91 @@ export class World3dService {
     ship.mesh.lookAt(to[0], ship.mesh.position.y, to[1]);
     ship.mesh.rotateY(PIRATE_SHIP_YAW);
     ship.mesh.rotateZ(Math.sin(t * 0.9) * 0.04);
+
+    // Kraken arms: slow rigid sway around their base (frozen under reduced motion).
+    if (!this.reducedMotion) {
+      for (const arm of this.pirateTentacles) {
+        arm.mesh.rotation.x = Math.sin(t * 0.5 + arm.seed * 6.28) * 0.08;
+        arm.mesh.rotation.z = Math.cos(t * 0.4 + arm.seed * 6.28) * 0.08;
+        arm.mesh.position.y = PIRATE_TENTACLE_Y + Math.sin(t * 0.7 + arm.seed * 6.28) * 0.1;
+      }
+    }
+
+    // Foam rings on the open water every few seconds.
+    if (!this.reducedMotion) {
+      this.nextFoam -= dt;
+      if (this.nextFoam <= 0 && ship.route.length) {
+        const spot = ship.route[Math.floor(Math.random() * ship.route.length)];
+        this.spawnPirateFoam(spot[0], spot[1]);
+        this.nextFoam = 2 + Math.random() * 2;
+      }
+    }
+
+    for (const f of this.pirateFoam) {
+      if (!f.active) continue;
+      f.t += dt;
+      const progress = f.t / f.maxT;
+      if (progress >= 1 || !this.effectsOn) {
+        f.active = false;
+        f.mesh.visible = false;
+      } else {
+        const sc = 0.3 + progress * f.maxScale;
+        f.mesh.scale.set(sc, sc, 1);
+        (f.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - progress);
+      }
+    }
   }
 
-  /** Removes the pirate ship; the cached model stays owned by the asset cache. */
+  /** Removes the pirate seas (ship, arms, foam); cached models stay owned by the asset cache. */
   private stopPirateSeas(): void {
-    if (!this.pirateShip) return;
-    this.scene.remove(this.pirateShip.mesh);
-    this.pirateShip = null;
+    if (this.pirateShip) {
+      this.scene.remove(this.pirateShip.mesh);
+      this.pirateShip = null;
+    }
+    for (const arm of this.pirateTentacles) this.scene.remove(arm.mesh);
+    this.pirateTentacles = [];
+    for (const f of this.pirateFoam) {
+      this.scene.remove(f.mesh);
+      (f.mesh.material as THREE.Material).dispose();
+    }
+    this.pirateFoam = [];
+    this.pirateFoamGeo?.dispose();
+    this.pirateFoamGeo = null;
+    if (this.pirateFoamMat) {
+      this.pirateFoamMat.map?.dispose();
+      this.pirateFoamMat.dispose();
+      this.pirateFoamMat = null;
+    }
+    this.nextFoam = 0;
+  }
+
+  /** Translucent white texture for the foam rings on the pirate water. */
+  private pirateFoamTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(64, 64, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(64, 64, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Foam ring on the pirate water (pool of 8, expanding and fading). */
+  private spawnPirateFoam(x: number, z: number): void {
+    const ring = this.pirateFoam.find(f => !f.active);
+    if (!ring) return;
+    ring.active = true;
+    ring.t = 0;
+    ring.mesh.position.set(x, PIRATE_WATER_Y + 0.1, z);
+    ring.mesh.visible = this.effectsOn;
   }
 
   /** Initializes the fauna of the Meadow biome: coastal little fish in blue water and a V-formation flock. */
