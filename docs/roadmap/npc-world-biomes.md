@@ -4,13 +4,13 @@ The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section a
 challenge node is a **tower** and the content nodes before it are its **chests**. The moon biome
 (`space`) is the prototype of a different way to play the same section:
 
-|                                  | Every other biome (today) | Moon (`space`)                                                |
-| -------------------------------- | ------------------------- | ------------------------------------------------------------- |
-| Content nodes (PDF, video, link) | Chests along the road     | No chests: the challenge's **keeper** hands them in a talk    |
-| Theoretical challenge            | Tower                     | The keeper **is** the challenge (no tower drawn)              |
-| Practical challenge              | Tower                     | Tower + keeper next to it; a locked tower says who to talk to |
-| Annexes already read             | Re-open the chest         | **Librarian** at the **Biblioteca** (every biome)             |
-| Node buildings                   | Medieval pack             | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
+|                                  | Every other biome (today)                         | Moon (`space`)                                                |
+| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- |
+| Content nodes (PDF, video, link) | Chests along the road                             | No chests: the challenge's **keeper** hands them in a talk    |
+| Theoretical challenge            | Tower                                             | The keeper **is** the challenge (no tower drawn)              |
+| Practical challenge              | Tower                                             | Tower + keeper next to it; a locked tower says who to talk to |
+| Annexes already read             | Re-open the chest                                 | **Librarian** at the **Biblioteca** (every biome)             |
+| Node buildings                   | Medieval pack (cyberpunk: its own kit, see below) | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
 
 Nothing changes in the backend: towers and chests keep the node ids, so reading an annex still
 calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detail (HU-05) and a
@@ -107,6 +107,32 @@ only downloads the models a section uses. Measured on the same section (4 challe
 
 The librarian adds `Mage.glb` (~0.35 MB) + its book to every biome, unless the student's own avatar
 is a mage (then it is cached).
+
+### Cyberpunk (HU-55)
+
+Assets: `decoration/cyberpunk/` (Quaternius _Cyberpunk Game Kit_, CC0, plus the _Cyberpunk Bar_ by
+Nick Slough, **CC BY 3.0**: credited and its changes listed in the folder's `LICENSE.txt`) — 20
+models, **2.4 MB** in the repo. Which model plays which role, and the scale/lift that fits each one on a tile, live in
+`domain/world-gen/cyberpunk-kit.ts` (`CYBER`, `cyberFitOf`).
+
+- **Buildings** (`BIOME_BUILDINGS.cyberpunk`): the challenge tower is a floating platform (two
+  shapes, picked by the section colour through `tower.byColor`); annexes are kit machinery (AC
+  units, terminals, a tank, a turret). Castle, flag and Biblioteca use kit pieces too, and the market is the Cyberpunk Bar
+  (`bar.glb`: merged by material, no UVs/normals so three.js shades it flat, 1.9 MB → 0.18 MB).
+- **Terrain and decor:** neon-tinted hex floor and water, floating decks instead of the mountain
+  ring, turrets/streetlights/antennas as decor, and robots guarding each challenge tower (two on
+  the ground, one hovering, one on its deck). Same seeded layout as meadow: only models change.
+- **Ambience** (`engine/cyberpunk-neon.ts`, `engine/cyberpunk-skyline.ts`): neon outlines on the
+  walkable hexes with a pulsing halo (~0.4 Hz, under the 3 flashes/s limit), a skyline of lit
+  skyscrapers and a drifting cloud sea. **X** hides the halo and the clouds; the halo pulse and the
+  cloud drift also stop with reduced motion. Outlines and skyline are scenery and stay.
+- **No characters:** keepers and annexes by NPC stay moon-only (T-55.4 is optional); annexes are
+  chests as in the medieval biomes.
+
+Weight: a section loads the 20 kit models (**2.4 MB**) instead of the medieval buildings and trees.
+Measured from the file sizes of what a unit loads (tiles, roads and models, not yet in the Network
+tab): **2.88 MB against 2.70 MB for meadow, +6.7 %**, within the 10 % limit. The Cyberpunk Bar would
+weigh 1.9 MB unoptimised (+71 %), so keep it optimised if it is ever re-exported.
 
 ## Known limitations
 

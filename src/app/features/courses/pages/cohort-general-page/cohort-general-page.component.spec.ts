@@ -379,6 +379,12 @@ describe('CohortGeneralPageComponent', () => {
       );
     });
 
+    it('explains a missing gestor role rejected by the backend authorization', () => {
+      expect(failInvitationWith({ code: 'ACCESS_DENIED' })).toBe(
+        'No tenés permisos de gestor para realizar esta asignación.',
+      );
+    });
+
     it('explains a missing or inactive cohort', () => {
       expect(failInvitationWith({ code: 'NOT_FOUND' })).toBe(
         'La cohorte no existe o no está activa.',

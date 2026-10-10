@@ -22,6 +22,7 @@ import {
   GenericSelectOption,
   GenericStep,
   GenericStepper,
+  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -60,6 +61,7 @@ export interface ProfessorOption {
     GenericDrawer,
     GenericSelect,
     GenericStepper,
+    GenericSwitch,
     GenericTextarea,
   ],
   template: `
@@ -395,8 +397,8 @@ export interface ProfessorOption {
                 [(value)]="description"
               />
 
-              <!-- Color y Visibilidad -->
-              <div class="grid-2">
+              <!-- Color, uso de IA y Visibilidad -->
+              <div class="grid-3">
                 <div class="color-select-row">
                   <generic-select
                     label="Color"
@@ -408,6 +410,16 @@ export interface ProfessorOption {
                   @if (color()) {
                     <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
                   }
+                </div>
+
+                <div class="field-box">
+                  <span class="field-label" id="ai-enabled-label">Uso de IA</span>
+                  <generic-switch
+                    label="Usar IA en esta cohorte"
+                    aria-labelledby="ai-enabled-label"
+                    [disabled]="submitting()"
+                    [(checked)]="aiEnabled"
+                  />
                 </div>
 
                 <generic-select
@@ -831,6 +843,10 @@ export interface ProfessorOption {
                     </span>
                   </div>
                 }
+                <div class="flex-between summary-row">
+                  <span class="summary-key">Uso de IA:</span>
+                  <span class="summary-val">{{ aiEnabled() ? 'Sí' : 'No' }}</span>
+                </div>
                 @if (visibility()) {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Visibilidad:</span>
@@ -921,11 +937,13 @@ export interface ProfessorOption {
       min-height: 17rem;
     }
     .grid-2,
+    .grid-3,
     .modality-pills {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
     }
+    .grid-3,
     .modality-pills {
       grid-template-columns: repeat(3, 1fr);
     }
@@ -1163,6 +1181,7 @@ export interface ProfessorOption {
     }
     @media (max-width: 36rem) {
       .grid-2,
+      .grid-3,
       .modality-pills {
         grid-template-columns: 1fr;
       }
@@ -1261,6 +1280,7 @@ export class CourseCohortFormModalComponent {
   readonly enrollmentStartDate = signal('');
   readonly maxStudents = signal('');
   readonly enrollmentDeadline = signal('');
+  readonly aiEnabled = signal(true);
 
   readonly selectsReady = signal(false);
 
@@ -1841,6 +1861,7 @@ export class CourseCohortFormModalComponent {
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
       settings: settingsPayload,
+      aiEnabled: this.aiEnabled(),
     });
   }
 }

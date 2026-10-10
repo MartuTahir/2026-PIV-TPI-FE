@@ -193,7 +193,7 @@ const NAME_MAX = 80;
             />
             <generic-checkbox
               label="Lectura obligatoria"
-              description="Cuenta en el gate antes de avanzar (HU-11)."
+              description="El alumno tiene que leerlo antes de avanzar."
               [(checked)]="isMandatory"
             />
           } @else {

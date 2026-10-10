@@ -167,7 +167,22 @@ describe('CourseCohortFormModalComponent', () => {
         enrollmentDeadline: '2027-04-15',
         visibility: 'PRIVATE',
       },
+      aiEnabled: true,
     });
+  });
+
+  it('sends the AI choice made in the last step', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.aiEnabled.set(false);
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.aiEnabled).toBe(false);
   });
 
   it('validates maxStudents rejects 0, negative, and decimal values', () => {

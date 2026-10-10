@@ -3,6 +3,9 @@
  */
 export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
+/** Evaluation status of the AI calibration of a cohort. */
+export type CalibrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 
 /**
@@ -77,6 +80,7 @@ export interface CreateCourseCohortRequest {
   professorIds?: string[];
   organization?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
 }
 
 /** Payload accepted by the Course Cohort clone endpoint. */
@@ -116,4 +120,6 @@ export interface CourseCohortResponse {
   endDate: string;
   createdAt?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
+  calibrationStatus?: CalibrationStatus;
 }

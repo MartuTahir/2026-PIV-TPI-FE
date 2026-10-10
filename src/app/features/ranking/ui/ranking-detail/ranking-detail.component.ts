@@ -9,6 +9,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -26,6 +27,7 @@ import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpBarMaskTransform } from './xp-bar';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -44,6 +46,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
 @Component({
   selector: 'app-ranking-detail',
   imports: [
+    GenericTooltip,
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
@@ -103,7 +106,15 @@ function isIdentified(f: DetailRow): f is RankingRow {
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <span class="rk-stat__label">PERCENTIL</span>
+          <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
+            <span
+              class="rk-stat__label"
+              tabindex="0"
+              [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+            >
+              PERCENTIL
+            </span>
+          </generic-tooltip>
           <span class="rk-stat__value rk-neon-accent">P{{ row().percentile }}</span>
         </div>
       </div>
@@ -432,6 +443,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
   `,
 })
 export class RankingDetailComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   readonly row = input.required<DetailRow>();
 
   readonly total = input<number>(0);

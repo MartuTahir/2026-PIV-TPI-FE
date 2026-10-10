@@ -23,7 +23,10 @@ import {
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup, CohortParticipant } from '../../data-access/cohort-groups.models';
-import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import {
+  CohortGroupsService,
+  PARTICIPANTS_PAGE_SIZE,
+} from '../../data-access/cohort-groups.service';
 import { CohortGroupCreateModalComponent } from '../../ui/cohort-group-create-modal/cohort-group-create-modal.component';
 import {
   CohortGroupMembersManagerComponent,
@@ -158,6 +161,7 @@ interface MembershipChangeResult {
               [participants]="participants()"
               [search]="search()"
               [page]="page()"
+              [pageSize]="pageSize"
               [totalPages]="totalPages()"
               [totalElements]="totalElements()"
               [canWrite]="canWrite()"
@@ -167,8 +171,7 @@ interface MembershipChangeResult {
               (addParticipants)="addParticipants($event)"
               (removeParticipants)="removeParticipants($event)"
               (moveParticipants)="moveParticipants($event)"
-              (previousPage)="previousPage()"
-              (nextPage)="nextPage()"
+              (pageChange)="goToPage($event)"
             />
           }
         }
@@ -285,6 +288,7 @@ export class CohortGroupsPageComponent {
   readonly pendingCreatedGroupId = signal('');
   readonly search = signal('');
   readonly page = signal(0);
+  readonly pageSize = PARTICIPANTS_PAGE_SIZE;
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId());
@@ -381,12 +385,9 @@ export class CohortGroupsPageComponent {
     this.page.set(0);
   }
 
-  previousPage(): void {
-    this.page.update(page => Math.max(0, page - 1));
-  }
-
-  nextPage(): void {
-    if (this.page() < this.totalPages() - 1) this.page.update(page => page + 1);
+  /** Moves to a zero-based page, ignoring indexes outside the available pages. */
+  goToPage(index: number): void {
+    if (index >= 0 && index < this.totalPages()) this.page.set(index);
   }
 
   addParticipants(participantIds: readonly string[]): void {
