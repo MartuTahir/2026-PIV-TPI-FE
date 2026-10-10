@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
+  AUDIT_PAGE_SIZE,
   AuditEntry,
   AuditExport,
   AuditFilters,
@@ -182,79 +183,44 @@ describe('AdminAuditPageComponent', () => {
     expect(button('Reintentar')).toBeDefined();
   });
 
-  it('nextPage_nextOffsetGiven_movesToThatOffset', async () => {
+  it('pager_pickSecondPage_queriesOnePageSizeFurther', async () => {
     // GIVEN
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 20 } });
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
 
     // WHEN
-    button('Siguiente')?.click();
+    Array.from(element().querySelectorAll<HTMLButtonElement>('generic-pagination button'))
+      .find(candidate => candidate.textContent?.trim() === '2')
+      ?.click();
 
     // THEN
-    expect(fixture.componentInstance.offset()).toBe(20);
-    expect(capturedQuery?.().offset).toBe(20);
+    expect(fixture.componentInstance.offset()).toBe(AUDIT_PAGE_SIZE);
+    expect(capturedQuery?.().offset).toBe(AUDIT_PAGE_SIZE);
+    expect(fixture.componentInstance.pageIndex()).toBe(1);
   });
 
-  it('nextPage_lastPage_keepsOffsetAndDisablesNext', async () => {
-    // GIVEN
-    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
-
-    // WHEN
-    fixture.componentInstance.nextPage();
-
-    // THEN
-    expect(fixture.componentInstance.hasNext()).toBe(false);
-    expect(fixture.componentInstance.offset()).toBe(0);
-  });
-
-  it('previousPage_firstPage_neverGoesBelowZero', async () => {
+  it('goToPage_negativeIndex_neverGoesBelowZero', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
     // WHEN
-    fixture.componentInstance.previousPage();
+    fixture.componentInstance.goToPage(-1);
 
     // THEN
-    expect(fixture.componentInstance.hasPrevious()).toBe(false);
     expect(fixture.componentInstance.offset()).toBe(0);
   });
 
-  it('previousPage_afterNext_returnsToThePreviousOffset', async () => {
+  it('pagerTotal_noBackendTotal_countsOneMorePageWhileThereIsANextOffset', async () => {
+    // GIVEN / WHEN
+    await createFixture({ value: { items: [entry], total: null, nextOffset: AUDIT_PAGE_SIZE } });
+
+    // THEN
+    expect(fixture.componentInstance.pagerTotal()).toBe(1 + AUDIT_PAGE_SIZE);
+  });
+
+  it('applyFilters_onLaterPage_resetsOffsetAndForwardsFilters', async () => {
     // GIVEN
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 20 } });
-    fixture.componentInstance.nextPage();
-
-    // WHEN
-    fixture.componentInstance.previousPage();
-
-    // THEN
-    expect(fixture.componentInstance.offset()).toBe(0);
-    expect(fixture.componentInstance.hasPrevious()).toBe(false);
-  });
-
-  it('previousPage_backendStepNotPageSize_returnsToTheExactVisitedOffsets', async () => {
-    // GIVEN: the backend advances 15 records per page instead of AUDIT_PAGE_SIZE
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 15 } });
-    fixture.componentInstance.nextPage();
-    resource.setValue({ items: [entry], total: 45, nextOffset: 30 });
-    fixture.componentInstance.nextPage();
-    expect(fixture.componentInstance.offset()).toBe(30);
-
-    // WHEN
-    fixture.componentInstance.previousPage();
-    const afterFirstBack = fixture.componentInstance.offset();
-    fixture.componentInstance.previousPage();
-
-    // THEN
-    expect(afterFirstBack).toBe(15);
-    expect(fixture.componentInstance.offset()).toBe(0);
-    expect(fixture.componentInstance.hasPrevious()).toBe(false);
-  });
-
-  it('applyFilters_onLaterPage_resetsOffsetHistoryAndForwardsFilters', async () => {
-    // GIVEN
-    await createFixture({ value: { items: [entry], total: 45, nextOffset: 20 } });
-    fixture.componentInstance.nextPage();
-    expect(fixture.componentInstance.hasPrevious()).toBe(true);
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+    fixture.componentInstance.goToPage(2);
     const filters = { ...EMPTY_AUDIT_FILTERS, eventType: 'PARAMETER_CHANGED' };
 
     // WHEN
@@ -262,7 +228,7 @@ describe('AdminAuditPageComponent', () => {
 
     // THEN
     expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
-    expect(fixture.componentInstance.hasPrevious()).toBe(false);
+    expect(fixture.componentInstance.pageIndex()).toBe(0);
   });
 
   it('applyFilters_afterAnError_queriesTheNewFiltersFromTheFirstPage', async () => {
@@ -356,20 +322,28 @@ describe('AdminAuditPageComponent', () => {
     expect(exportService.exportToCsv).not.toHaveBeenCalled();
   });
 
-  it('exportButtons_click_downloadEachFormat', async () => {
+  function pickFormat(label: string): void {
+    element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    Array.from(element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('exportMenu_pick_downloadsEachFormat', async () => {
     // GIVEN
     await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
 
     // WHEN
-    button('Exportar CSV')?.querySelector('button')?.click();
-    fixture.detectChanges();
+    pickFormat('CSV');
 
     // THEN
     expect(exportService.exportToCsv).toHaveBeenCalledTimes(1);
     expect(exportService.exportToJson).not.toHaveBeenCalled();
 
     // WHEN
-    button('Exportar JSON')?.querySelector('button')?.click();
+    pickFormat('JSON');
 
     // THEN
     expect(exportService.exportToJson).toHaveBeenCalledWith([entry], auditExportFileName());

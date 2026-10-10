@@ -4,7 +4,15 @@
     <p>Historial de acciones administrativas.</p>
   </div>
 
-  <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
+  <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
+    <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
+    <app-admin-audit-export
+      filtersAction
+      [disabled]="exportDisabled()"
+      [exporting]="exporting()"
+      (exportRequested)="exportHistory($event)"
+    />
+  </app-admin-audit-filters>
 
   @if (auditResource.isLoading()) {
     <div class="table-card tpi-table-wrap" aria-busy="true">
@@ -43,15 +51,6 @@
         }
       </generic-callout>
     } @else {
-      <div class="table-header">
-        <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
-        <!-- Export of the filtered history (FX-02) -->
-        <app-admin-audit-export
-          [disabled]="exportDisabled()"
-          [exporting]="exporting()"
-          (exportRequested)="exportHistory($event)"
-        />
-      </div>
       @if (exportNotice(); as notice) {
         <generic-callout tone="warning" title="Exportación parcial">
           <p>{{ notice }}</p>
@@ -66,20 +65,24 @@
         </generic-callout>
       }
       <app-admin-audit-table [entries]="entries()" />
-      <nav class="pagination" aria-label="Paginación de la auditoría">
-        <span class="range">{{ rangeLabel() }}</span>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [disabled]="!hasPrevious()"
-          (click)="previousPage()"
-        >
-          Anterior
-        </generic-button>
-        <generic-button variant="ghost" size="sm" [disabled]="!hasNext()" (click)="nextPage()">
-          Siguiente
-        </generic-button>
-      </nav>
+      <!-- Summary left, page numbers centred: one row under the table, as on the users list.
+           The kit's own summary is blanked so it is not said twice. -->
+      <div class="pager-row">
+        <p class="pager-summary" aria-live="polite">{{ rangeLabel() }}</p>
+        @if (entries().length > 0) {
+          <generic-pagination
+            class="pager"
+            noun="registros"
+            summaryText=" "
+            navLabel="Paginación de la auditoría"
+            [page]="pageIndex()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="pagerTotal()"
+            (pageChange)="goToPage($event)"
+          />
+        }
+      </div>
     }
   }
 </section>
