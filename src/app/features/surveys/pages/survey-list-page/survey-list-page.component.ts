@@ -70,7 +70,7 @@ import { SurveysService } from '../../data-access/surveys.service';
         margin: 0;
         padding: 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
         overflow-x: auto;
       }

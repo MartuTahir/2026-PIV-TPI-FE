@@ -22,6 +22,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -87,6 +88,7 @@ interface InvitationRow {
     GenericModal,
     GenericSelect,
     GenericSpinner,
+    OverlayFocusDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-invitations-page.component.html',

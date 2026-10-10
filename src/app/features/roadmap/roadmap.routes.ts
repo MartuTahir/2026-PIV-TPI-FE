@@ -89,7 +89,7 @@ export const ROADMAP_ROUTES: Routes = [
           ),
       },
       {
-        path: 'badges',
+        path: 'badges/:id',
         loadComponent: () =>
           import('./pages/badges-catalog-page/badges-catalog-page.component').then(
             m => m.BadgesCatalogPageComponent,

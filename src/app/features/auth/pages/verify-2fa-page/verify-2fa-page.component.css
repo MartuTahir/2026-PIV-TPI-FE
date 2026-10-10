@@ -2,6 +2,9 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+
+  /* Duration of the resend-code progress fill; local to this component, not a shared design token. */
+  --done-ms: 1200ms;
 }
 
 .step {
@@ -113,17 +116,20 @@
   background: var(--bg-surface-alt);
 }
 
+/* The bar is always full width and grows by scaling, so filling it never triggers layout. */
 .progress i {
   display: block;
-  width: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  width: 100%;
   height: 100%;
   background: var(--accent-primary-fill);
-  animation: fill var(--done-ms, 1200ms) linear forwards;
+  animation: fill var(--done-ms) linear forwards;
 }
 
 @keyframes fill {
   to {
-    width: 100%;
+    transform: scaleX(1);
   }
 }
 
@@ -132,7 +138,9 @@
     animation: none;
   }
 
+  /* Shown complete at once instead of filling. */
   .progress i {
-    animation-duration: 0.01s;
+    animation: none;
+    transform: scaleX(1);
   }
 }

@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
 
+import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
 import { StudentIdentity } from './teacher-panel.models';
@@ -9,6 +11,7 @@ import {
   StudentRowView,
   RISK_NOT_COMPUTED_WORDS,
   UNKNOWN_STUDENT_NAME,
+  COHORT_STATUS_LABELS,
   activityText,
   countedText,
   describePanelFailure,
@@ -18,6 +21,7 @@ import {
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
+  toCourseOptions,
   toRiskFilter,
   toStudentRows,
   toTableRows,
@@ -321,6 +325,87 @@ describe('toStudentRows', () => {
     // GIVEN / WHEN / THEN
     expect(toStudentRows([], identities())).toEqual([]);
   });
+
+  it('toStudentRows_levelTheScreenDoesNotKnow_isNeutralInsteadOfBreaking', () => {
+    // GIVEN: a level a newer backend could add
+    const unknown = student({ riskLevel: 'ORANGE' as unknown as RiskLevel });
+
+    // WHEN
+    const [row] = toStudentRows([unknown], identities());
+
+    // THEN
+    expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
+    expect(row.riskTone).toBe('neutral');
+    expect(row.progressTone).toBe('primary');
+  });
+
+  // Known gap (HU12, follow-up task pending): `severityOf` gives -1 to a level the screen does not know, so that
+  // student sorts before the RED ones and can count as "Mejoró" or "Empeoró". Left pending
+  // instead of pinning today's order and evolution.
+  it.todo(
+    'sortStudentsByUrgency_levelTheScreenDoesNotKnow_isNotOrderedBeforeTheRedOnes (HU12, follow-up task pending)',
+  );
+  it.todo(
+    'toStudentRows_levelTheScreenDoesNotKnow_countsNeitherAsImprovedNorAsWorsened (HU12, follow-up task pending)',
+  );
+
+  it('toStudentRows_riskLostAfterAPreviousOne_hasNoReferenceAndSaysNotComputed', () => {
+    // GIVEN: there was a level before, but there is none now
+    const lost = student({ riskLevel: null, previousRiskLevel: 'RED' });
+
+    // WHEN
+    const [row] = toStudentRows([lost], identities());
+
+    // THEN: without a current level nothing can be compared
+    expect(row.evolution).toEqual({
+      trend: 'UNKNOWN',
+      words: 'Primera medición',
+      symbol: '•',
+      from: null,
+      to: RISK_NOT_COMPUTED_WORDS,
+    });
+  });
+
+  it('toStudentRows_eachTrend_hasItsOwnSymbol', () => {
+    // GIVEN
+    const students = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+      student({ riskLevel: 'YELLOW', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: 'YELLOW', previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const rows = toStudentRows(students, identities());
+
+    // THEN
+    expect(rows.map(row => `${row.evolution.symbol} ${row.evolution.trend}`)).toEqual([
+      '▼ WORSENED',
+      '▲ IMPROVED',
+      '= SAME',
+      '• UNKNOWN',
+    ]);
+  });
+
+  it('toStudentRows_neverActed_saysThereIsNoActivity', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ lastActivityAt: null })], identities());
+
+    // THEN
+    expect(row.lastActivity).toBe(NO_ACTIVITY_LABEL);
+  });
+
+  it('toStudentRows_accountWithBlankName_stillCountsAsAKnownAccount', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ name: '' })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN: the email is real, so the detail must not fall back to the internal id
+    expect(row.hasAccount).toBe(true);
+    expect(row.email).toBe('ana@alumnos.frc.utn.edu.ar');
+  });
 });
 
 describe('riskFilterItems', () => {
@@ -376,6 +461,31 @@ describe('riskFilterItems', () => {
 
     // THEN
     expect(items.map(item => item.label)[0]).toBe('Todos (0)');
+  });
+
+  it('riskFilterItems_studentWithoutRisk_countsUnderEveryoneAndUnderNoLevel', () => {
+    // GIVEN
+    const withoutRisk = [student({ riskLevel: 'RED' }), student({ riskLevel: null })];
+
+    // WHEN
+    const labels = riskFilterItems(withoutRisk).map(item => item.label);
+
+    // THEN
+    expect(labels).toEqual(['Todos (2)', 'Riesgo alto (1)', 'Riesgo medio (0)', 'Riesgo bajo (0)']);
+  });
+
+  it('riskAndTrendFilterItems_everyId_isReadBackAsTheSameFilter', () => {
+    // GIVEN: the page turns the id of the chosen item back into a filter
+    const riskIds = riskFilterItems([]).map(item => item.id);
+    const trendIds = trendFilterItems([]).map(item => item.id);
+
+    // WHEN
+    const riskFilters = riskIds.map(id => toRiskFilter(id));
+    const trendFilters = trendIds.map(id => toTrendFilter(id));
+
+    // THEN
+    expect(riskFilters).toEqual(['ALL', 'RED', 'YELLOW', 'GREEN']);
+    expect(trendFilters).toEqual(['ALL', 'WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN']);
   });
 });
 
@@ -459,6 +569,29 @@ describe('toTableRows', () => {
     // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
     expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
   });
+
+  it('toTableRows_unknownAccount_showsTheNoticeTheIdAndADashForTheLegajo', () => {
+    // GIVEN
+    const rows = toStudentRows([student({ studentId: 'stu-9' })], identities());
+
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN: the id is all the teacher has to find the student
+    expect(row['student']).toBe(`${UNKNOWN_STUDENT_NAME} · stu-9`);
+    expect(row['legajo']).toBe(NO_LEGAJO_LABEL);
+  });
+
+  it('toTableRows_studentWithoutAttempts_showsZeroOverZero', () => {
+    // GIVEN
+    const rows = toStudentRows([student({ attempts: 0, passed: 0, failed: 0 })], identities());
+
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN: the bar maximum of one is for the bar only, the text keeps the real attempts
+    expect(row['challenges']).toBe('0/0 · 0 aprobados · 0 fallidos');
+  });
 });
 
 describe('countedText', () => {
@@ -518,6 +651,26 @@ describe('trendFilterItems', () => {
       'Primera medición (0)',
     ]);
   });
+
+  it('trendFilterItems_studentWithoutRisk_countsAsFirstMeasurement', () => {
+    // GIVEN
+    const withoutRisk = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: null, previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const labels = trendFilterItems(withoutRisk).map(item => item.label);
+
+    // THEN
+    expect(labels).toEqual([
+      'Todos (2)',
+      'Empeoraron (1)',
+      'Mejoraron (0)',
+      'Sin cambios (0)',
+      'Primera medición (1)',
+    ]);
+  });
 });
 
 describe('toTrendFilter', () => {
@@ -553,6 +706,12 @@ describe('toRiskFilter', () => {
   it('toRiskFilter_unknownValue_returnsAll', () => {
     // GIVEN / WHEN / THEN
     expect(toRiskFilter('PURPLE')).toBe('ALL');
+  });
+
+  it('toRiskFilter_idOfTheOtherMenu_isNotMistakenForAFilter', () => {
+    // GIVEN / WHEN / THEN: the two menus share the page, their ids must not cross
+    expect(toRiskFilter('WORSENED')).toBe('ALL');
+    expect(toTrendFilter('RED')).toBe('ALL');
   });
 });
 
@@ -676,5 +835,168 @@ describe('describePanelFailure', () => {
 
     // THEN
     expect(result.message).not.toContain('teacher not assigned');
+  });
+
+  for (const status of [401, 503]) {
+    it(`describePanelFailure_status${status}_isAGenericFailureThatCanBeRetried`, () => {
+      // GIVEN / WHEN
+      const result = describePanelFailure(failure(status));
+
+      // THEN
+      expect(result.title).toBe('No se pudo cargar el panel');
+      expect(result.retryable).toBe(true);
+    });
+  }
+
+  it('describePanelFailure_everyStatus_neverShowsTheErrorApiTextOfTheBackend', () => {
+    // GIVEN: ErrorApi{timestamp,status,error,message} as the backend sends it
+    const errorApi = (status: number): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status,
+        error: {
+          timestamp: '2026-10-06T10:00:00Z',
+          status,
+          error: 'Backend error name',
+          message: 'internal detail of the backend',
+        },
+      });
+
+    // WHEN
+    const results = [400, 403, 404, 500].map(status => describePanelFailure(errorApi(status)));
+
+    // THEN
+    for (const result of results) {
+      expect(`${result.title} ${result.message}`).not.toContain('internal detail');
+      expect(`${result.title} ${result.message}`).not.toContain('Backend error name');
+    }
+  });
+
+  it('describePanelFailure_theFourKindsOfFailure_haveTheirOwnTitleAndMessage', () => {
+    // GIVEN / WHEN
+    const texts = [400, 403, 404, 500].map(status => {
+      const result = describePanelFailure(failure(status));
+      return [status, result.title, result.message];
+    });
+
+    // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
+    expect(texts).toEqual([
+      [
+        400,
+        'Identificador de curso inválido',
+        'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
+      ],
+      [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
+      [
+        404,
+        'Curso no encontrado',
+        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+      ],
+      [
+        500,
+        'No se pudo cargar el panel',
+        'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
+      ],
+    ]);
+  });
+});
+
+describe('toCourseOptions', () => {
+  // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
+  const LOCALE = 'en-US';
+
+  const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
+    id: 'C-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-08-03',
+    endDate: '2026-11-27',
+    ...overrides,
+  });
+
+  it('toCourseOptions_aCohort_isOfferedByItsIdWithNameStatusAndDates', () => {
+    // GIVEN / WHEN
+    const options = toCourseOptions([cohort()], LOCALE);
+
+    // THEN
+    expect(options).toEqual([
+      { value: 'C-1', label: 'Programación IV · En curso · 03/08/2026 – 27/11/2026' },
+    ]);
+  });
+
+  it('toCourseOptions_mixedStatuses_runningFirstThenNotStartedThenFinished', () => {
+    // GIVEN
+    const cohorts = [
+      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
+      cohort({ id: 'DRAFT', status: 'DRAFT' }),
+      cohort({ id: 'ACTIVE', status: 'ACTIVE' }),
+    ];
+
+    // WHEN
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
+
+    // THEN
+    expect(ids).toEqual(['ACTIVE', 'DRAFT', 'ARCHIVED']);
+  });
+
+  it('toCourseOptions_sameStatus_mostRecentStartFirst', () => {
+    // GIVEN: two cohorts of the same course, told apart by their dates
+    const cohorts = [
+      cohort({ id: 'FIRST-HALF', startDate: '2026-03-09', endDate: '2026-07-03' }),
+      cohort({ id: 'SECOND-HALF', startDate: '2026-08-03', endDate: '2026-11-27' }),
+    ];
+
+    // WHEN
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
+
+    // THEN
+    expect(ids).toEqual(['SECOND-HALF', 'FIRST-HALF']);
+  });
+
+  it('toCourseOptions_noCohorts_returnsNoOptions', () => {
+    // GIVEN / WHEN / THEN
+    expect(toCourseOptions([], LOCALE)).toEqual([]);
+  });
+
+  it('toCourseOptions_input_isNotReordered', () => {
+    // GIVEN
+    const cohorts = [cohort({ id: 'B', status: 'ARCHIVED' }), cohort({ id: 'A' })];
+
+    // WHEN
+    toCourseOptions(cohorts, LOCALE);
+
+    // THEN: the list of the resource keeps its order
+    expect(cohorts.map(item => item.id)).toEqual(['B', 'A']);
+  });
+
+  it('toCourseOptions_unreadableDate_isShownAsItArrived', () => {
+    // GIVEN / WHEN
+    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })], LOCALE);
+
+    // THEN: formatDate would throw and take the whole picker down
+    expect(option.label).toContain('pronto – 27/11/2026');
+  });
+
+  it('toCourseOptions_unknownStatus_goesLastAndIsShownAsItArrived', () => {
+    // GIVEN: a status T02 could add later
+    const cohorts = [
+      cohort({ id: 'NEW', status: 'SUSPENDED' as MyCohortSummary['status'] }),
+      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
+    ];
+
+    // WHEN
+    const options = toCourseOptions(cohorts, LOCALE);
+
+    // THEN
+    expect(options.map(option => option.value)).toEqual(['ARCHIVED', 'NEW']);
+    expect(options[1].label).toContain('SUSPENDED');
+  });
+
+  it('COHORT_STATUS_LABELS_everyStatus_hasWordsForTheUser', () => {
+    // GIVEN / WHEN / THEN
+    expect(COHORT_STATUS_LABELS).toEqual({
+      ACTIVE: 'En curso',
+      DRAFT: 'Sin empezar',
+      ARCHIVED: 'Finalizado',
+    });
   });
 });

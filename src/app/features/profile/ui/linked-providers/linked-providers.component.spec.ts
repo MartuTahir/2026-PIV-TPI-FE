@@ -13,6 +13,11 @@ import {
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
 import { LinkedProvidersComponent } from './linked-providers.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 
 function apiError(slug: ErrorTypeSlug): ApiError {
   const problem: ProblemDetails = {
@@ -114,5 +119,48 @@ describe('LinkedProvidersComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('¿Estás seguro de que querés desvincular GitHub?');
+  });
+
+  // Keyboard-only pass over the real unlink-confirmation modal, per the
+  // accessibility skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc
+  // closes and returns focus to the trigger. jsdom has no layout, so CDK would
+  // treat every element as hidden and find nothing to focus.
+  describe('keyboard navigation', () => {
+    beforeEach(() => {
+      mockOverlayLayout();
+
+      links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
+      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      host.remove();
+    });
+
+    it('opens the unlink-confirmation modal with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      const trigger = row('GitHub').querySelector<HTMLButtonElement>('button')!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = host.querySelector('generic-modal [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

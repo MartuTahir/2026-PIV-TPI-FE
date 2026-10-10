@@ -3,6 +3,7 @@ import {
   Activity,
   Student,
   Connection,
+  CourseMaterials,
   CourseSummary,
   NewActivity,
   NewSection,
@@ -14,6 +15,7 @@ import {
   Section,
   SectionMaterials,
   SectionReadingProgress,
+  StudentLevel,
 } from './roadmap.models';
 
 /**
@@ -140,6 +142,8 @@ export abstract class RoadmapDataPort {
   abstract removeCourse(courseCohortId: string): Observable<void>;
 
   abstract getProgress(studentId: string, courseCohortId: string): Observable<Progress>;
+  /** Level of the logged-in student in the course (HU-38). Resolved by the backend, never computed here. */
+  abstract getMyLevel(courseCohortId: string): Observable<StudentLevel>;
 
   abstract getSectionReadingProgress(
     studentId: string,
@@ -159,6 +163,12 @@ export abstract class RoadmapDataPort {
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
+  /**
+   * Real theory material of the course grouped by unit (T-46.2) — mirrors
+   * GET /courses/{courseId}/materials (STUDENT only). The student comes from the session. Fails with
+   * 403 `student.not-enrolled` if the student is not enrolled in the course.
+   */
+  abstract getUnitMaterials(courseCohortId: string): Observable<CourseMaterials>;
   abstract markContentRead(
     studentId: string,
     courseCohortId: string,

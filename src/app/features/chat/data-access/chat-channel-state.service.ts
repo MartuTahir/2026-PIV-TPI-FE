@@ -191,6 +191,7 @@ export class ChatChannelStateService {
           updated = true;
           return {
             ...msg,
+            id: dto.message_id,
             status: 'BLOCKED',
             displayMessage: dto.display_message,
             blockedAt: dto.timestamp,

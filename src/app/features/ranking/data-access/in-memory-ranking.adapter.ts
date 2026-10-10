@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { delay, map, Observable } from 'rxjs';
+import { catchError, combineLatest, delay, map, Observable, of } from 'rxjs';
 import { RoadmapRoleService } from '../../roadmap/data-access/session/roadmap-role.service';
 import { AvatarService } from '../../roadmap/data-access/avatar/avatar.service';
 import { RankingDataPort } from './ranking-data.port';
@@ -8,7 +8,6 @@ import { Progress } from '../../roadmap/data-access/roadmap/roadmap.models';
 import { RankingRow, RankingAnonRow, RankingView } from './ranking.models';
 import { cohortMock, CURRENT_STUDENT_ID } from './mocks/ranking.seed';
 import { COURSE_SEED_ID } from '../../roadmap/data-access/mocks/seed';
-import { nodeLevel } from '../domain/node-level';
 import { sortCohort, percentileOf, zoneOf } from '../domain/ranking.rules';
 
 /**
@@ -30,10 +29,14 @@ export class InMemoryRankingAdapter extends RankingDataPort {
   private readonly roadmapPort = inject(RoadmapDataPort);
 
   getRanking(_courseCohortId: string): Observable<RankingView> {
-    return this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID).pipe(
+    return combineLatest({
+      progress: this.roadmapPort.getProgress(CURRENT_STUDENT_ID, COURSE_SEED_ID),
+      // HU-38: the level comes from the backend; if it is not available the fixture's one stays.
+      level: this.roadmapPort.getMyLevel(COURSE_SEED_ID).pipe(catchError(() => of(null))),
+    }).pipe(
       delay(300), // simulates the BFF's network latency
-      map(studentProgress => {
-        const cohort = this.cohortWithMyXpReal(studentProgress);
+      map(({ progress, level }) => {
+        const cohort = this.cohortWithMyXpReal(progress, level?.level);
         return this.roles.role() === 'STUDENT' ? this.studentView(cohort) : this.staffView(cohort);
       }),
     );
@@ -44,14 +47,14 @@ export class InMemoryRankingAdapter extends RankingDataPort {
    * shows the "My character" one, not the deterministic mock) and re-sorts the cohort,
    * because my real XP may move me relative to the fixture.
    */
-  private cohortWithMyXpReal(studentProgress: Progress): RankingRow[] {
+  private cohortWithMyXpReal(studentProgress: Progress, myLevel?: number): RankingRow[] {
     const base = cohortMock().map(f =>
       f.studentId === CURRENT_STUDENT_ID
         ? {
             ...f,
             avatar: this.avatarService.avatar(),
             xpTotal: studentProgress.xpTotal,
-            nodeLevel: nodeLevel(studentProgress),
+            nodeLevel: myLevel ?? f.nodeLevel,
           }
         : f,
     );

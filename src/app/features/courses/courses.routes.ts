@@ -20,6 +20,13 @@ export const COURSES_ROUTES: Routes = [
   },
   { path: 'import', redirectTo: '' },
   {
+    path: ':courseId/trades/:tradeItemId',
+    loadComponent: () =>
+      import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
+        m => m.OfferDetailPageComponent,
+      ),
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
     canActivate: [cohortMembershipGuard, cohortProfessorGuard],

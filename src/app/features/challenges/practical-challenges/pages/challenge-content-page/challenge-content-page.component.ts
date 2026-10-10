@@ -375,7 +375,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
         gap: 0.75rem;
         padding: 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
       }
 

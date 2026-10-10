@@ -28,6 +28,7 @@ import {
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
@@ -38,6 +39,7 @@ import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-f
   selector: 'app-question-editor-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     RouterLink,
     GenericButton,
     GenericSelect,

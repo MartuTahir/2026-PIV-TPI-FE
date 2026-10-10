@@ -213,7 +213,11 @@
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
     "no": "No",
-    "difficulties": { "BASIC": "Básico", "MEDIUM": "Intermedio", "ADVANCED": "Avanzado" },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    },
     "title": "Historial de versiones",
     "catalog": "Catálogo de desafíos",
     "breadcrumb": "Migas de navegación",
@@ -233,7 +237,10 @@
     "updated": "Se modificaron: {{ fields }}.",
     "unknownAuthor": "Responsable no informado",
     "close": "Cerrar",
-    "types": { "PRACTICAL": "Práctico", "THEORETICAL": "Teórico" },
+    "types": {
+      "PRACTICAL": "Práctico",
+      "THEORETICAL": "Teórico"
+    },
     "columns": {
       "version": "Versión",
       "date": "Fecha",
@@ -249,6 +256,46 @@
       "RETRIES": "reintentos",
       "APPROVAL_THRESHOLD": "umbral de aprobación",
       "CONTENT_REFERENCE": "contenido"
+    }
+  },
+  "badges": {
+    "catalog": {
+      "loadErrorTitle": "No se pudo cargar el catálogo",
+      "loadErrorDescription": "Ocurrió un error al cargar las insignias del curso.",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay insignias creadas",
+      "emptyDescription": "Creá la primera insignia para este curso con el botón de arriba.",
+      "errors": {
+        "title": "No se pudo crear la insignia",
+        "duplicateName": "Ya existe una insignia con este nombre en el curso. Elegí otro nombre.",
+        "forbidden": "No tenés permisos de edición en este curso.",
+        "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
+        "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+      }
+    },
+    "mine": {
+      "earned": "Insignias obtenidas",
+      "pending": "Insignias pendientes",
+      "earnedOn": "Obtenida el {{ date }}",
+      "emptyTitle": "Todavía no hay insignias obtenidas en este curso",
+      "emptyDescription": "Se consiguen completando nodos y desafíos del roadmap.",
+      "errorTitle": "No se pudieron cargar las insignias",
+      "errorDescription": "Ocurrió un error al consultar las insignias del curso.",
+      "retry": "Reintentar",
+      "otherStudentsUnavailable": "Las insignias de otros alumnos todavía no están disponibles",
+      "openFromCourse": "Abrí el ranking desde uno de tus cursos para ver tus insignias"
+    },
+    "criteria": {
+      "MIN_XP": "XP mínimo acumulado",
+      "SECTION_NO_LIVES_LOST": "Sección completada sin perder vidas",
+      "NODE_NO_RETRIES": "Nodo completado sin reintentos",
+      "LIFE_RECOVERED": "Vida recuperada",
+      "LEVEL_REACHED": "Nivel alcanzado",
+      "ZONE_P90": "Entrada a zona P90",
+      "SPECIFIC_MANDATORY_NODE": "Nodo obligatorio específico completado",
+      "OPTIONAL_NODE_COMPLETED": "Nodo opcional completado",
+      "SECTION_IN_ONE_DAY": "Sección completa en un día",
+      "FIRST_ON_NODE": "Primero en completar un nodo"
     }
   },
   "navbar": {
@@ -586,8 +633,50 @@
       "lead": "Gestioná la contraseña de tu cuenta institucional.",
       "password": "Contraseña",
       "changePassword": "Cambiar contraseña",
+      "sessionsTitle": "Sesiones activas",
+      "sessionsLead": "Revisá los dispositivos con acceso a tu cuenta y cerrá los que no reconozcas.",
+      "sessions": "Dispositivos conectados",
+      "manageSessions": "Administrar sesiones",
       "mustChangeTitle": "Actualizá tu contraseña",
       "mustChange": "Te pedimos actualizar tu contraseña para asegurar tu cuenta antes del próximo ingreso."
+    },
+    "sessions": {
+      "back": "Volver al perfil",
+      "title": "Sesiones activas",
+      "lead": "Revisá dónde está abierta tu cuenta y cerrá cualquier sesión que no reconozcas.",
+      "loading": "Cargando sesiones activas",
+      "closeOthers": "Cerrar todas las demás",
+      "loadErrorTitle": "No pudimos cargar tus sesiones",
+      "loadErrorDescription": "Probá nuevamente para ver los dispositivos con acceso a tu cuenta.",
+      "retry": "Reintentar",
+      "emptyTitle": "No hay sesiones activas",
+      "emptyDescription": "Tu cuenta no tiene sesiones disponibles para mostrar.",
+      "listLabel": "Sesiones activas",
+      "current": "Sesión actual",
+      "close": "Cerrar",
+      "location": "Ubicación",
+      "locationUnavailable": "Ubicación no disponible",
+      "ip": "IP",
+      "unavailable": "No disponible",
+      "startedAt": "Inicio",
+      "lastUsedAt": "Último uso",
+      "noData": "Sin datos",
+      "currentHint": "Esta sesión se mantiene activa mientras administrás las demás.",
+      "confirmAllTitle": "¿Cerrar todas las demás sesiones?",
+      "confirmOneTitle": "¿Cerrar esta sesión?",
+      "confirmOnePrefix": "Se cerrará la sesión de",
+      "confirmOneSuffix": "y ese dispositivo tendrá que volver a iniciar sesión.",
+      "confirmAllDescription": "Se cerrarán todas las sesiones excepto la que estás usando ahora.",
+      "closeDialog": "Cerrar diálogo",
+      "cancel": "Cancelar",
+      "closing": "Cerrando…",
+      "confirm": "Confirmar",
+      "closedOneTitle": "Sesión cerrada",
+      "closedAllTitle": "Sesiones cerradas",
+      "closedOneDescription": "El dispositivo seleccionado ya no tiene acceso.",
+      "closedAllDescription": "Se cerraron todas las sesiones excepto la actual.",
+      "closeErrorTitle": "No pudimos cerrar la sesión",
+      "closeErrorDescription": "Probá de nuevo en unos segundos."
     },
     "terms": {
       "title": "Términos y condiciones",
@@ -650,12 +739,43 @@
       "last": "Último acceso",
       "first": "Primer acceso"
     },
+    "accessHistory": {
+      "title": "Historial de accesos",
+      "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
+      "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
+      "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
+      "loading": "Cargando historial…",
+      "retry": "Reintentar",
+      "errorTitle": "No pudimos traer el historial",
+      "errorDescription": "Probá de nuevo en unos segundos.",
+      "empty": "Todavía no hay accesos registrados.",
+      "unknownPlace": "Ubicación desconocida",
+      "unknownDate": "Fecha desconocida",
+      "noun": "accesos",
+      "showing": "Mostrando",
+      "of": "de",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página",
+      "columns": {
+        "when": "Fecha y hora",
+        "place": "Ubicación",
+        "ip": "Dirección IP"
+      }
+    },
     "details": {
       "errors": {
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     }
+  },
+  "levelHud": {
+    "level": "Nivel",
+    "max": "Nivel máximo",
+    "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
+    "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
   "myQuiz": {
     "back": "Catálogo de desafíos",
@@ -786,6 +906,56 @@
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
     }
   },
+  "marketplace": {
+    "purchases": {
+      "title": "Mis compras",
+      "subtitle": "Consultá tus compras y el estado de cada entrega.",
+      "unavailableTitle": "Historial no disponible",
+      "unavailableDescription": "Solo podés consultar tus propias compras como alumno del curso.",
+      "loading": "Cargando tus compras...",
+      "errorTitle": "No pudimos cargar tus compras",
+      "retry": "Reintentar",
+      "emptyTitle": "Todavía no hay compras en esta página",
+      "emptyDescription": "Las compras que hagas en este curso aparecen acá.",
+      "storefront": "Ir a la vitrina",
+      "listLabel": "Historial de compras",
+      "reward": "Recompensa del curso",
+      "coins": "monedas",
+      "purchase": "Compra",
+      "pages": "Páginas de compras",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "refresh": "Actualizar",
+      "pageSummary": "Página {{ page }} de {{ total }}",
+      "tryLater": "Volvé a intentarlo en unos segundos.",
+      "trackingInterrupted": "No pudimos confirmar el resultado. Tu compra sigue registrada: no la repitas.",
+      "checkStatus": "Consultar estado",
+      "validationErrors": "Errores de validación"
+    },
+    "orderStatus": {
+      "processingLabel": "En proceso",
+      "processingTitle": "Compra en proceso",
+      "processingDetail": "Tu compra está en proceso…",
+      "confirmedLabel": "Confirmada",
+      "confirmedTitle": "¡Compra confirmada!",
+      "confirmedDetail": "El ítem ya está en tu inventario.",
+      "rejectedLabel": "Rechazada",
+      "rejectedTitle": "La compra fue rechazada",
+      "genericFailure": "No pudimos completar la compra. No se te cobró nada.",
+      "expiredLabel": "Expirada",
+      "expiredTitle": "La reserva expiró",
+      "expiredDetail": "La reserva de monedas expiró. No se te cobró nada, intentá de nuevo.",
+      "cancelledLabel": "Cancelada",
+      "cancelledTitle": "La compra fue cancelada",
+      "notCharged": "La compra no se completó y no se descontaron monedas.",
+      "refunded": "No se pudo entregar el ítem. Te devolvimos las monedas.",
+      "cancelledDetail": "La compra no se pudo completar. Podés intentar de nuevo.",
+      "uncreditedLabel": "Cobrada sin ítem",
+      "uncreditedTitle": "No pudimos entregarte el ítem",
+      "uncreditedDetail": "Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.",
+      "insufficient": "No te alcanzan las monedas. No se te cobró nada."
+    }
+  },
   "chat": {
     "channel": {
       "backToRooms": "Volver a salas",
@@ -811,10 +981,32 @@
       "statusFailed": "Error de envío",
       "actionRetry": "Reintentar",
       "actionEdit": "Editar",
+      "actionAppeal": "Pedir revisión",
       "actionDiscard": "Descartar",
       "actionRetryAria": "Reintentar envío de mensaje no entregado",
       "actionEditAria": "Editar mensaje no entregado",
+      "actionAppealAria": "Pedir revisión docente del mensaje no entregado",
       "actionDiscardAria": "Descartar mensaje no entregado"
+    },
+    "appeal": {
+      "title": "Pedir revisión",
+      "subtitle": "Un docente revisará el bloqueo del mensaje.",
+      "reviewNoticeTitle": "Antes de enviar",
+      "reviewNotice": "Explicá brevemente por qué creés que el mensaje debería revisarse. No incluyas datos sensibles.",
+      "reasonLabel": "Motivo de la revisión",
+      "reasonPlaceholder": "Ej.: El mensaje era parte de una explicación académica y no buscaba incumplir las normas.",
+      "help": "Usá entre 10 y 500 caracteres. Podés enviar con Ctrl + Enter.",
+      "cancel": "Cancelar",
+      "submit": "Enviar revisión",
+      "submitting": "Enviando...",
+      "pendingLabel": "En revisión por el profesor",
+      "pendingAria": "Solicitud de revisión enviada, en revisión por el profesor",
+      "successToast": "Tu solicitud de apelación fue enviada al profesor a cargo",
+      "errorTitle": "No se pudo pedir la revisión",
+      "errorTooShort": "Escribí al menos 10 caracteres.",
+      "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
+      "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
+      "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     }
   }
 }

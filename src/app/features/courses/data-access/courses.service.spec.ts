@@ -508,4 +508,11 @@ describe('CoursesService', () => {
 
     expect(httpService.getEndpoint).toBe('');
   });
+
+  it('posts the mandatory reason when withdrawing an enrollment', () => {
+    service.withdrawEnrollment('enroll-3', 'Abandono de la cursada').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
+    expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+  });
 });
