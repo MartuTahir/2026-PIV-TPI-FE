@@ -15,7 +15,7 @@ import {
   SendChatMessageRequest,
 } from './chat.models';
 
-const CHAT_API = '/chat';
+const CHAT_API = '/notifications/chat';
 
 /**
  * Data-access for Tema 11 chat.
@@ -25,7 +25,7 @@ const CHAT_API = '/chat';
 export class ChatService {
   private readonly http = inject(HttpGenericService);
 
-  /** Reactive query for `GET /api/chat/channels`. */
+  /** Reactive query for `GET /api/notifications/chat/channels`. */
   readonly rooms = this.http.resource<ChatRoom[]>(() => ({
     url: `${CHAT_API}/channels`,
   }));

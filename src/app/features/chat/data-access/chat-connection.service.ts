@@ -10,7 +10,7 @@ import {
 } from './chat-connection.models';
 
 /** WebSocket path as seen through the Angular proxy and then the gateway. */
-const WS_PATH = '/api/chat/ws';
+const WS_PATH = '/api/notifications/chat/ws';
 
 /** STOMP heartbeat interval in ms — must match the server's 25 s setting. */
 const HEARTBEAT_MS = 25_000;
@@ -76,7 +76,7 @@ function parseFrame(raw: string): StompFrame | null {
  * HU3/14 T09 (PresenceIndicatorComponent) both read from the exposed signals.
  *
  * The channel page does not call `connect()`. `ChatStompService` already owns
- * `/api/chat/ws`, and a second socket was rejected in review. Presence on that
+ * `/api/notifications/chat/ws`, and a second socket was rejected in review. Presence on that
  * page comes from `GET /chat/channels/{id}/presence`.
  */
 @Injectable({ providedIn: 'root' })

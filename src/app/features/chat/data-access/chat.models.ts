@@ -5,7 +5,7 @@
  */
 
 /**
- * Channel returned by `GET /api/chat/channels`.
+ * Channel returned by `GET /api/notifications/chat/channels`.
  * The HTTP interceptor turns the snake_case wire into these camelCase fields.
  */
 export interface ChatRoom {
@@ -32,7 +32,7 @@ export interface ArchiveFlags {
   readonly pendingModerationKept: boolean;
 }
 
-/** One room returned by `GET /api/chat/conversations`. */
+/** One room returned by `GET /api/notifications/chat/conversations`. */
 export interface Conversation {
   readonly id: string;
   readonly kind: ConversationKind;
@@ -57,7 +57,7 @@ export interface DirectoryCourse {
   readonly teacherIds: readonly string[];
 }
 
-/** `POST /api/chat/directory`. Chat does not own users, so the caller supplies them. */
+/** `POST /api/notifications/chat/directory`. Chat does not own users, so the caller supplies them. */
 export interface DirectoryRequest {
   readonly actor: DirectoryPerson;
   readonly people: readonly DirectoryPerson[];
@@ -72,7 +72,7 @@ export interface ConversationOffer {
   readonly access: RoomAccess;
 }
 
-/** `POST /api/chat/conversations`. Opens the room for one offer. */
+/** `POST /api/notifications/chat/conversations`. Opens the room for one offer. */
 export interface OpenConversationRequest {
   readonly actor: DirectoryPerson;
   readonly offer: ConversationOffer;
@@ -94,7 +94,7 @@ export function conversationKindLabel(kind: ConversationKind): string {
   }
 }
 
-/** One stored line from `GET /api/chat/channels/{channelId}/messages`. */
+/** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
   readonly authorId: string;
@@ -119,7 +119,7 @@ export interface ChatLiveMessage {
 }
 
 /**
- * Legacy HTTP payload returned by `POST /api/chat/messages`.
+ * Legacy HTTP payload returned by `POST /api/notifications/chat/messages`.
  * Kept for backward compatibility with existing REST endpoints.
  */
 export interface ChatMessageDto {
@@ -136,7 +136,7 @@ export interface ChatMessageDto {
 /** Lifecycle status for a blocked-message appeal. */
 export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-/** Request payload for `POST /api/chat/messages/{messageId}/appeals`. */
+/** Request payload for `POST /api/notifications/chat/messages/{messageId}/appeals`. */
 export interface ChatAppealSubmissionRequest {
   readonly appealReason: string;
 }

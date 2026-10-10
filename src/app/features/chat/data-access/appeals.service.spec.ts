@@ -79,7 +79,9 @@ describe('AppealsService', () => {
     service.getAppealsResource(courseId, status);
 
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/chat/professor/courses/course-101/appeals?status=PENDING');
+    expect(request.url).toBe(
+      '/notifications/chat/professor/courses/course-101/appeals?status=PENDING',
+    );
   });
 
   it('returns undefined from resource requestFn when courseId is null', () => {
@@ -98,7 +100,7 @@ describe('AppealsService', () => {
       result = items;
     });
 
-    expect(httpStub.getEndpoint).toBe('/chat/professor/courses/course-101/appeals');
+    expect(httpStub.getEndpoint).toBe('/notifications/chat/professor/courses/course-101/appeals');
     expect(httpStub.getOptions?.params).toEqual({ status: 'PENDING' });
     expect(result).toHaveLength(1);
     expect(result?.[0].appealId).toBe('app-1');
@@ -115,7 +117,7 @@ describe('AppealsService', () => {
       result = res;
     });
 
-    expect(httpStub.patchEndpoint).toBe('/chat/professor/appeals/app-1/resolve');
+    expect(httpStub.patchEndpoint).toBe('/notifications/chat/professor/appeals/app-1/resolve');
     expect(httpStub.patchBody).toEqual(payload);
     expect(result?.status).toBe('ACCEPTED');
   });
