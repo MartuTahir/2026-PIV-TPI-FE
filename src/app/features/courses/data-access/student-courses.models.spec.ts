@@ -59,7 +59,7 @@ describe('filterStudentCourses', () => {
     course({ id: 'o', name: 'Curso Viejo', active: false }),
   ];
 
-  const ids = (list: StudentCourse[]) => list.map(item => item.id);
+  const ids = (list: readonly StudentCourse[]): string[] => list.map(item => item.id);
 
   it('keeps active courses on the En curso tab', () => {
     expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);

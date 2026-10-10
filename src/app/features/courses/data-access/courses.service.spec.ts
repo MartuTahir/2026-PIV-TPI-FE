@@ -546,4 +546,10 @@ describe('CoursesService', () => {
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
   });
+
+  it('queries the safe Git configuration of a cohort', () => {
+    service.getCohortGitConfig('cohort-git-1').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
+  });
 });

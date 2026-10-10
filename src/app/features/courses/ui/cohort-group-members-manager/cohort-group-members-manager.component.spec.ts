@@ -59,6 +59,51 @@ describe('CohortGroupMembersManagerComponent', () => {
     fixture.detectChanges();
   });
 
+  describe('pagination', () => {
+    const compiled = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const press = (label: string): void => {
+      compiled().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('totalPages', 3);
+      fixture.componentRef.setInput('totalElements', 250);
+      fixture.componentRef.setInput('pageSize', 100);
+      fixture.detectChanges();
+    });
+
+    it('shows the shared pagination only when there is more than one page', () => {
+      expect(compiled().querySelector('generic-pagination')).not.toBeNull();
+
+      fixture.componentRef.setInput('totalPages', 1);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('generic-pagination')).toBeNull();
+    });
+
+    it('emits the zero-based page the user picks', () => {
+      const picked: number[] = [];
+      component.pageChange.subscribe(index => picked.push(index));
+
+      press('Página siguiente');
+
+      expect(picked).toEqual([1]);
+    });
+
+    it('disables the pager while a membership change is in flight', () => {
+      const next = (): HTMLButtonElement =>
+        compiled().querySelector<HTMLButtonElement>('button[aria-label="Página siguiente"]')!;
+      // A button inside a disabled fieldset is disabled through :disabled, not its own property.
+      expect(next().matches(':disabled')).toBe(false);
+
+      fixture.componentRef.setInput('busy', true);
+      fixture.detectChanges();
+
+      expect(next().matches(':disabled')).toBe(true);
+    });
+  });
+
   it('separates current members from available students', () => {
     expect(component.memberOptions().map(option => option.value)).toEqual(['member-1']);
     expect(component.candidateOptions().map(option => option.value)).toEqual([
