@@ -1,0 +1,77 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import {
+  CORRECTION_EXPIRED_MESSAGE,
+  earliestDueAt,
+  formatTimeLeft,
+  isCorrectionExpired,
+} from './correction-deadline';
+
+const NOW = new Date('2026-10-11T12:00:00Z');
+
+describe('correction deadline (HU82)', () => {
+  describe('formatTimeLeft', () => {
+    it('says how many hours are left when it is less than two days', () => {
+      expect(formatTimeLeft('2026-10-11T17:00:00Z', NOW)).toBe('en 5 h');
+      expect(formatTimeLeft('2026-10-13T11:00:00Z', NOW)).toBe('en 47 h');
+    });
+
+    it('says how many days are left from two days on', () => {
+      expect(formatTimeLeft('2026-10-13T12:00:00Z', NOW)).toBe('en 2 días');
+      expect(formatTimeLeft('2026-10-15T11:00:00Z', NOW)).toBe('en 3 días');
+    });
+
+    it('says less than an hour instead of rounding down to zero', () => {
+      expect(formatTimeLeft('2026-10-11T12:59:00Z', NOW)).toBe('en menos de 1 h');
+    });
+
+    it('says it already expired when the deadline passed', () => {
+      expect(formatTimeLeft('2026-10-11T12:00:00Z', NOW)).toBe('ya venció');
+      expect(formatTimeLeft('2026-10-10T12:00:00Z', NOW)).toBe('ya venció');
+    });
+  });
+
+  describe('earliestDueAt', () => {
+    it('picks the closest deadline among the contents and skips the ones without one', () => {
+      expect(
+        earliestDueAt([
+          { contentId: 'a', pending: 2, nextDueAt: '2026-10-12T17:00:00Z' },
+          { contentId: 'b', pending: 1, nextDueAt: null },
+          { contentId: 'c', pending: 4, nextDueAt: '2026-10-11T17:00:00Z' },
+        ]),
+      ).toBe('2026-10-11T17:00:00Z');
+    });
+
+    it('is null when no content has a deadline', () => {
+      expect(earliestDueAt([{ contentId: 'a', pending: 2, nextDueAt: null }])).toBeNull();
+      expect(earliestDueAt([])).toBeNull();
+    });
+  });
+
+  describe('isCorrectionExpired', () => {
+    it('recognizes the 409 the back answers when the correction deadline passed', () => {
+      expect(
+        isCorrectionExpired(
+          new HttpErrorResponse({ status: 409, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
+        ),
+      ).toBe(true);
+    });
+
+    it('does not mistake another 409 or another status for it', () => {
+      expect(
+        isCorrectionExpired(
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: 'la correccion ya esta finalizada' },
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        isCorrectionExpired(
+          new HttpErrorResponse({ status: 400, error: { message: CORRECTION_EXPIRED_MESSAGE } }),
+        ),
+      ).toBe(false);
+    });
+  });
+});

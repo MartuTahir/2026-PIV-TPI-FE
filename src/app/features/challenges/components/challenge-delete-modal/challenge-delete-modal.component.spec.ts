@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+
 import { Observable, of, throwError } from 'rxjs';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge, ChallengeStatus } from '../../types/challenge-response';
@@ -50,7 +53,7 @@ describe('ChallengeDeleteModalComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [ChallengeDeleteModalComponent],
-      providers: [{ provide: ChallengesService, useValue: serviceStub }],
+      providers: [{ provide: ChallengesService, useValue: serviceStub }, provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChallengeDeleteModalComponent);

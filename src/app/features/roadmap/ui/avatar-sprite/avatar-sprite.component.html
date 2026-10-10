@@ -6,8 +6,9 @@
     [class.walking]="walking()"
     [style.width.px]="height() * (16 / 22)"
     [style.transform]="facing() === 'left' ? 'scaleX(-1)' : null"
-    role="img"
-    [attr.aria-label]="label()"
+    [attr.role]="label() ? 'img' : null"
+    [attr.aria-label]="label() || null"
+    [attr.aria-hidden]="label() ? null : 'true'"
   >
     <!-- shadow on the floor: anchors the sprite on the island / the square -->
     @if (shadow()) {

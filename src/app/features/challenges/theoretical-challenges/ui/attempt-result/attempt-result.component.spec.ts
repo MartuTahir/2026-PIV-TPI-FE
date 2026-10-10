@@ -89,6 +89,14 @@ describe('AttemptResultComponent', () => {
       expect(shown).toContain('Entregado sin respuestas');
       expect(shown).not.toContain('Tu nota');
     });
+
+    it('HU82 CA8: explains that the professor did not grade in time and the attempt closed without a grade', () => {
+      const shown = text(render(result('CORRECTION_EXPIRED', { correction: 'DEFERRED' })));
+
+      expect(shown).toContain('Venció el plazo de corrección');
+      expect(shown).toContain('sin nota');
+      expect(shown).not.toContain('Tu nota');
+    });
   });
 
   describe('graded attempt (CA2, Escenario 1)', () => {

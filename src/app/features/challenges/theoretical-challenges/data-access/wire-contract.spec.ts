@@ -8,6 +8,7 @@ import { caseConverterInterceptor } from '../../../../core/interceptors/case-con
 
 import { ComposedContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
+import { ManualCorrectionService } from './manual-correction.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
 import { StudentAttemptService } from './student-attempt.service';
 import { parseBackendError, TheoryItem } from './theory-bank.models';
@@ -90,6 +91,34 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       totalElements: 1,
       totalPages: 1,
     });
+  });
+
+  it('HU82: reads due_soon of the queue and next_due_at of the counts as camelCase', async () => {
+    const corrections = TestBed.inject(ManualCorrectionService);
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/corrections/pending').flush([
+      {
+        correction_id: 'corr-1',
+        content_id: 'c-1',
+        statement: 'Explique la herencia',
+        instructions: null,
+        rubric: null,
+        points: 25,
+        answer: 'texto',
+        grade_scale: 100,
+        due_soon: true,
+      },
+    ]);
+    controller
+      .expectOne('/api/theoretical-challenge/corrections/pending/count')
+      .flush([{ content_id: 'c-1', pending: 1, next_due_at: '2026-10-12T17:00:00Z' }]);
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(corrections.pending.value()?.[0].dueSoon).toBe(true);
+    expect(corrections.pendingByContent.value()).toEqual([
+      { contentId: 'c-1', pending: 1, nextDueAt: '2026-10-12T17:00:00Z' },
+    ]);
   });
 
   it('composes a content in snake_case and reads ComposedContentResponse as camelCase', () => {

@@ -23,6 +23,7 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSpinner,
+  GenericTitle,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -49,6 +50,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericPagination,
     GenericSearchField,
     GenericSpinner,
+    GenericTitle,
     GenericTable,
     GenericTableCell,
   ],
@@ -60,7 +62,9 @@ export class ChallengeLibraryPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
   readonly pageSize = 8;
   readonly page = signal(0);
   readonly query = signal('');

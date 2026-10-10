@@ -74,6 +74,11 @@ const STATUS_NOTICES: Readonly<Partial<Record<AttemptResultStatus, StatusNotice>
     message:
       'El intento se cerró sin ninguna respuesta guardada, así que no hay nada para corregir.',
   },
+  CORRECTION_EXPIRED: {
+    tone: 'gold',
+    title: 'Venció el plazo de corrección',
+    message: 'El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.',
+  },
 };
 
 /**

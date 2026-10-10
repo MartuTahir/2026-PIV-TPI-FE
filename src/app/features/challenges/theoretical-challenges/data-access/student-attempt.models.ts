@@ -56,9 +56,11 @@ export interface DraftSaved {
  * - `UNDER_REVIEW`: submitted, with questions a professor grades by hand.
  * - `GRADED`: graded, with the grade and the detail per question.
  * - `NO_ANSWERS`: submitted without any answer, so there is nothing to grade.
+ * - `CORRECTION_EXPIRED` (HU82): the professor did not grade it in time and the
+ *   engine closed the attempt without a grade.
  */
 export type AttemptResultStatus =
-  'OPEN' | 'DEADLINE_PASSED' | 'UNDER_REVIEW' | 'GRADED' | 'NO_ANSWERS';
+  'OPEN' | 'DEADLINE_PASSED' | 'UNDER_REVIEW' | 'GRADED' | 'NO_ANSWERS' | 'CORRECTION_EXPIRED';
 
 /**
  * What the student got in one graded question (`AttemptResultItem`). It
