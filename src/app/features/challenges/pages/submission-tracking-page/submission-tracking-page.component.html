@@ -12,15 +12,19 @@
     />
   </div>
   <header>
-    <h1 id="tracking-title" #heading tabindex="-1">{{ 'submissionTracking.title' | t }}</h1>
+    <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">
+      {{ 'submissionTracking.title' | t }}
+    </generic-title>
     @if (snapshot(); as data) {
-      <p class="context">
-        @if (data.challenge.title) {
-          {{ data.challenge.title }} ·
-        }
-        v{{ data.challenge.currentVersion ?? '—' }} ·
-        {{ 'submissionTracking.types.' + data.challenge.type | t }}
-      </p>
+      <div class="context">
+        <span>{{ data.challenge.title }}</span>
+        <generic-badge tone="neutral" appearance="outline">
+          {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
+        </generic-badge>
+        <generic-badge [tone]="data.challenge.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+          {{ 'submissionTracking.types.' + data.challenge.type | t }}
+        </generic-badge>
+      </div>
       <p class="cohort" [attr.title]="data.context.cohortId">
         {{ 'submissionTracking.cohort' | t }}: {{ data.cohort.courseBaseName }}
       </p>
@@ -127,7 +131,7 @@
               <div class="attempt-state">
                 @let row = rowFor(value);
                 <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
-                  <span class="status-label">{{ stateLabel(row) }}</span>
+                  {{ stateLabel(row) }}
                 </generic-badge>
               </div>
             </ng-template>
@@ -150,6 +154,7 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [destructive]="true"
                   [ariaLabel]="annulLabel(row)"
                   [disabled]="submitting()"
                   (click)="openAnnulment(row)"

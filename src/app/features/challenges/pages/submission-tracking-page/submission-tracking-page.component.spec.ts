@@ -159,6 +159,20 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(page.selected()).toBeNull();
     expect(page.submitting()).toBe(false);
   });
+  it('focuses the required reason when annulment is invalid', async () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.openAnnulment(page.rows()[0]);
+    await fixture.whenStable();
+    page.submitAnnulment(new Event('submit'));
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('.annul-form textarea'),
+    );
+    expect(annul).not.toHaveBeenCalled();
+  });
+
   it('preserves the reason and reports a concurrent closure without claiming success', () => {
     const page = render().componentInstance;
     const pending = new Subject<unknown>();

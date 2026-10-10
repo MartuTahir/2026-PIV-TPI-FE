@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -33,6 +34,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -65,6 +67,7 @@ import { SubmissionTrackingService } from '../../data-access/submission-tracking
     GenericTable,
     GenericTableCell,
     GenericTextarea,
+    GenericTitle,
   ],
   templateUrl: './submission-tracking-page.component.html',
   styleUrl: './submission-tracking-page.component.css',
@@ -76,6 +79,8 @@ export class SubmissionTrackingPageComponent {
   private readonly service = inject(SubmissionTrackingService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -83,7 +88,9 @@ export class SubmissionTrackingPageComponent {
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
   readonly context = computed<TrackingContext | undefined>(() => {
     const challengeId = this.params().get('challengeId')?.trim();
     const cohortId = this.query().get('cohortId')?.trim();
@@ -261,7 +268,17 @@ export class SubmissionTrackingPageComponent {
     this.submitted.set(true);
     const row = this.selected();
     const context = this.context();
-    if (!context || !row?.attempt || !this.canAnnul(row) || this.reasonError()) return;
+    if (!context || !row?.attempt || !this.canAnnul(row)) return;
+    if (this.reasonError()) {
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLElement>('.annul-form [aria-invalid="true"]')
+            ?.focus(),
+        { injector: this.injector },
+      );
+      return;
+    }
     this.submitting.set(true);
     this.mutationError.set('');
     this.service
