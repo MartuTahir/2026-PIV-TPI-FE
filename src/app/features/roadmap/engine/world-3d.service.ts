@@ -209,6 +209,7 @@ const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
 const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
 const PIRATE_WATER_Y = -0.1; // water tiles sit at y = -0.15
 const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the waterline
+const PIRATE_PRINT_Y = 0.03; // decals float just above the sand tiles
 const PIRATE_SHIP_SPEED = 1.1; // world units per second
 const PIRATE_SHIP_YAW = 0; // bow correction if the model does not face +Z (tune in the browser pass)
 /** Flickering lights at most (each one is a real point light: kept low for performance). */
@@ -452,6 +453,12 @@ export class World3dService {
   private pirateFoamGeo: THREE.BufferGeometry | null = null;
   private pirateFoamMat: THREE.MeshBasicMaterial | null = null;
   private nextFoam = 0;
+  /** Footprints pool on the pirate sand (dark soft ellipses, fading). */
+  private piratePrints: { mesh: THREE.Mesh; active: boolean; t: number; maxT: number }[] = [];
+  private piratePrintGeo: THREE.BufferGeometry | null = null;
+  private piratePrintMat: THREE.MeshBasicMaterial | null = null;
+  private lastPrint: { x: number; z: number } | null = null;
+  private printSide = 1;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
   private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
@@ -949,6 +956,10 @@ export class World3dService {
     for (const f of this.pirateFoam) {
       if (!on) f.mesh.visible = false;
       else if (f.active) f.mesh.visible = true;
+    }
+    for (const p of this.piratePrints) {
+      if (!on) p.mesh.visible = false;
+      else if (p.active) p.mesh.visible = true;
     }
   }
 
@@ -2058,7 +2069,7 @@ export class World3dService {
           this.updateMeadowWildlife(t, dt);
         }
         if (this.biome === 'pirate') {
-          this.updatePirateSeas(t, dt);
+          this.updatePirateSeas(t, dt, char.position);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
         // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
@@ -3479,10 +3490,28 @@ export class World3dService {
       this.scene.add(ring);
       this.pirateFoam.push({ mesh: ring, active: false, t: 0, maxT: 2.0, maxScale: 2.2 });
     }
+
+    // Footprint decals pool (one shared ellipse texture).
+    const pgeo = new THREE.PlaneGeometry(0.32, 0.22);
+    const pmat = new THREE.MeshBasicMaterial({
+      map: this.pirateFootprintTexture(),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    this.piratePrintGeo = pgeo;
+    this.piratePrintMat = pmat;
+    for (let i = 0; i < 24; i++) {
+      const print = new THREE.Mesh(pgeo, pmat.clone());
+      print.rotation.x = -Math.PI / 2;
+      print.visible = false;
+      this.scene.add(print);
+      this.piratePrints.push({ mesh: print, active: false, t: 0, maxT: 5 });
+    }
   }
 
   /** Advances the pirate ship along its coastal loop (frozen under reduced motion). */
-  private updatePirateSeas(t: number, dt: number): void {
+  private updatePirateSeas(t: number, dt: number, pos: THREE.Vector3): void {
     const ship = this.pirateShip;
     if (!ship || this.reducedMotion) return;
     const from = ship.route[ship.seg];
@@ -3533,6 +3562,39 @@ export class World3dService {
         (f.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - progress);
       }
     }
+
+    // Footprints where the avatar walks (frozen, like everything else, under reduced motion).
+    // The avatar never leaves walkable ground, so every step lands on sand: no tile query needed.
+    if (!this.reducedMotion) {
+      const last = this.lastPrint;
+      const dx = pos.x - (last?.x ?? pos.x);
+      const dz = pos.z - (last?.z ?? pos.z);
+      const step = Math.hypot(dx, dz);
+      if (step > 0.35 && step < 2 && this.effectsOn) {
+        this.printSide = -this.printSide;
+        this.spawnPiratePrint(
+          pos.x + (-dz / step) * 0.09 * this.printSide,
+          pos.z + (dx / step) * 0.09 * this.printSide,
+          Math.atan2(dx, dz),
+        );
+        this.lastPrint = { x: pos.x, z: pos.z };
+      } else if (step >= 2) {
+        // Teleport (tower travel): move the reference without streaking prints.
+        this.lastPrint = { x: pos.x, z: pos.z };
+      }
+    }
+
+    for (const p of this.piratePrints) {
+      if (!p.active) continue;
+      p.t += dt;
+      const progress = p.t / p.maxT;
+      if (progress >= 1 || !this.effectsOn) {
+        p.active = false;
+        p.mesh.visible = false;
+      } else {
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - progress);
+      }
+    }
   }
 
   /** Removes the pirate seas (ship, arms, foam); cached models stay owned by the asset cache. */
@@ -3556,6 +3618,19 @@ export class World3dService {
       this.pirateFoamMat = null;
     }
     this.nextFoam = 0;
+    for (const p of this.piratePrints) {
+      this.scene.remove(p.mesh);
+      (p.mesh.material as THREE.Material).dispose();
+    }
+    this.piratePrints = [];
+    this.piratePrintGeo?.dispose();
+    this.piratePrintGeo = null;
+    if (this.piratePrintMat) {
+      this.piratePrintMat.map?.dispose();
+      this.piratePrintMat.dispose();
+      this.piratePrintMat = null;
+    }
+    this.lastPrint = null;
   }
 
   /** Translucent white texture for the foam rings on the pirate water. */
@@ -3585,6 +3660,34 @@ export class World3dService {
     ring.t = 0;
     ring.mesh.position.set(x, PIRATE_WATER_Y + 0.1, z);
     ring.mesh.visible = this.effectsOn;
+  }
+
+  /** Dark soft ellipse for footprints on the pirate sand. */
+  private pirateFootprintTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(101, 67, 33, 0.9)');
+    g.addColorStop(0.7, 'rgba(101, 67, 33, 0.55)');
+    g.addColorStop(1, 'rgba(101, 67, 33, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(32, 32, 28, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Footprint decal on the pirate sand (pool of 24, fading). */
+  private spawnPiratePrint(x: number, z: number, heading: number): void {
+    const print = this.piratePrints.find(p => !p.active);
+    if (!print) return;
+    print.active = true;
+    print.t = 0;
+    print.mesh.position.set(x, PIRATE_PRINT_Y, z);
+    print.mesh.rotation.z = heading;
+    print.mesh.visible = this.effectsOn;
   }
 
   /** Initializes the fauna of the Meadow biome: coastal little fish in blue water and a V-formation flock. */
