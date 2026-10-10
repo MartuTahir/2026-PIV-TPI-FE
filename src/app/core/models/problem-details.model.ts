@@ -38,10 +38,8 @@ export type ErrorTypeSlug =
   | 'challenge-not-found'
   | 'challenge-unavailable'
   | 'challenge-version-unavailable'
-  | 'challenge-write-contention'
   | 'course-not-assigned'
   | 'student-not-eligible'
-  | 'roadmap-unavailable'
   | 'practical-content-not-ready'
   | 'theoretical-content-not-ready'
   | 'resource-not-found'
@@ -105,15 +103,14 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
   'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
   'challenge-not-found': 'No encontramos el desafío.',
   'challenge-unavailable': 'El desafío no está disponible para rendir.',
   'challenge-version-unavailable': 'El desafío no tiene una versión disponible.',
-  'challenge-write-contention': 'El desafío se está modificando en este momento. Probá de nuevo.',
   'course-not-assigned': 'El desafío no está asignado a este curso.',
   'student-not-eligible': 'Todavía no cumplís los requisitos para rendir este desafío.',
-  'roadmap-unavailable': 'El roadmap no está disponible. Probá de nuevo en unos minutos.',
   'practical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
   'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
   'resource-not-found': 'No encontramos lo que buscabas.',
