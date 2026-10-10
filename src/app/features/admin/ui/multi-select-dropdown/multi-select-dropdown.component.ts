@@ -8,15 +8,25 @@ import {
   input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import type { MultiSelectGroup, MultiSelectOption } from './multi-select-dropdown.models';
+
+/** Static counter gives every instance its own `id`, so the two Usuarios filters never collide. */
+let nextInstanceId = 0;
 
 /**
  * Presentational multi-select filter of the Backoffice. Renders a labelled button
  * that opens a checkbox popover (flat options or grouped categories), with the
  * kit's `comboboxFadeIn` motion so every filter dropdown animates identically.
  * The parent owns the selected values; this component only reports changes.
+ *
+ * The popover is a disclosure, not a `listbox`: its options are plain checkboxes
+ * with a "Seleccionar todos" and a "Limpiar" action, so `role="listbox"` would
+ * be a lie. It closes on Escape (returning focus to the trigger), on any click
+ * outside (the trigger's own click is inside the host, so `contains` suffices),
+ * and on `focusout` when the focus leaves the whole component.
  */
 @Component({
   selector: 'app-multi-select-dropdown',
@@ -26,6 +36,7 @@ import type { MultiSelectGroup, MultiSelectOption } from './multi-select-dropdow
 })
 export class MultiSelectDropdownComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly trigger = viewChild<ElementRef<HTMLButtonElement>>('trigger');
 
   /** Visible label of the control. */
   readonly label = input.required<string>();
@@ -46,6 +57,8 @@ export class MultiSelectDropdownComponent {
   readonly selectionChange = output<string[]>();
 
   readonly isOpen = signal(false);
+  /** `id` of the trigger and the label/panel: unique per instance. */
+  readonly instanceId = `multi-select-${nextInstanceId++}`;
 
   /** All selectable values, whether the source is flat or grouped. */
   readonly allValues = computed<string[]>(() => {
@@ -59,8 +72,6 @@ export class MultiSelectDropdownComponent {
   readonly isAllSelected = computed(
     () => this.allValues().length > 0 && this.allValues().every(v => this.selected().includes(v)),
   );
-
-  readonly isEmpty = computed(() => this.selected().length === 0);
 
   readonly triggerLabel = computed(() => {
     const count = this.selected().length;
@@ -90,11 +101,21 @@ export class MultiSelectDropdownComponent {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
-    this.isOpen.set(false);
+    if (this.isOpen()) {
+      this.isOpen.set(false);
+      this.trigger()?.nativeElement.focus();
+    }
   }
 
-  toggleMenu(event?: Event): void {
-    event?.stopPropagation();
+  @HostListener('focusout', ['$event'])
+  onFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && !this.elementRef.nativeElement.contains(next)) {
+      this.isOpen.set(false);
+    }
+  }
+
+  toggleMenu(): void {
     this.isOpen.update(open => !open);
   }
 
@@ -113,8 +134,7 @@ export class MultiSelectDropdownComponent {
     }
   }
 
-  clear(event?: Event): void {
-    event?.stopPropagation();
+  clear(): void {
     if (this.selected().length > 0) {
       this.selectionChange.emit([]);
     }

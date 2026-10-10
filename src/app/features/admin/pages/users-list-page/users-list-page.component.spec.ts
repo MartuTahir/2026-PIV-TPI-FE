@@ -98,6 +98,22 @@ describe('UsersListPageComponent', () => {
     expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
   });
 
+  it('ignores unknown role values from the URL', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('role', 'FOO,ADMIN');
+    await fixture.whenStable();
+    expect(rows().length).toBe(5);
+    const summary = host().querySelector('.pager-summary')?.textContent ?? '';
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–5 de 5 usuarios');
+  });
+
+  it('ignores unknown status values from the URL', async () => {
+    await load(buildUsers(25));
+    fixture.componentRef.setInput('status', 'BOGUS,PENDING_EMAIL');
+    await fixture.whenStable();
+    expect(rows().length).toBe(1);
+  });
+
   it('shows the translated status label', async () => {
     await load(buildUsers(25));
     fixture.componentRef.setInput('status', 'PENDING_EMAIL');

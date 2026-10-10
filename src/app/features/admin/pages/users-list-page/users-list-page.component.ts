@@ -98,9 +98,19 @@ type ParamsPatch = Partial<
   Record<'q' | 'role' | 'status' | 'page' | 'sort' | 'dir', string | null>
 >;
 
-/** Splits a comma-joined query param into its values, ignoring empty entries. */
-function toValueList(raw: string | undefined): string[] {
-  return (raw ?? '').split(',').filter(value => value !== '');
+/** Splits a comma-joined query param into its allowed values, dropping unknown entries. */
+function toValueList(raw: string | undefined, allowed: readonly string[]): string[] {
+  return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
+}
+
+/** Splits and validates the role filter against the platform roles. */
+function roleValues(raw: string | undefined): string[] {
+  return toValueList(raw, ROLES);
+}
+
+/** Splits and validates the status filter against the known account statuses. */
+function statusValues(raw: string | undefined): string[] {
+  return toValueList(raw, STATUS_ORDER);
 }
 
 /**
@@ -159,6 +169,7 @@ export class UsersListPageComponent {
   protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
 
   protected readonly skeletonRows = SKELETON_ROWS;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
   protected readonly statusOptions = STATUS_ORDER.map(status => ({
     value: status,
     label: STATUS_META[status].label,
@@ -175,8 +186,8 @@ export class UsersListPageComponent {
    * which drops the caret. This local mirror updates immediately and follows the URL externally.
    */
   protected readonly searchText = linkedSignal(() => this.q() ?? '');
-  protected readonly roleFilter = computed(() => toValueList(this.role()));
-  protected readonly statusFilter = computed(() => toValueList(this.status()));
+  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly statusFilter = computed(() => statusValues(this.status()));
   protected readonly hasFilters = computed(
     () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
   );

@@ -1,12 +1,14 @@
 <div class="field-container">
-  <span class="field-label" id="multi-select-label">{{ label() }}</span>
+  <span class="field-label" [id]="instanceId + '-label'">{{ label() }}</span>
   <button
+    #trigger
     type="button"
     class="dropdown-trigger"
-    [attr.aria-labelledby]="'multi-select-label'"
+    [attr.aria-labelledby]="instanceId + '-label'"
+    [attr.aria-controls]="instanceId + '-panel'"
     [attr.aria-expanded]="isOpen()"
-    aria-haspopup="listbox"
-    (click)="toggleMenu($event)"
+    aria-haspopup="menu"
+    (click)="toggleMenu()"
   >
     <span class="trigger-text">{{ triggerLabel() }}</span>
     <svg
@@ -25,7 +27,12 @@
   </button>
 
   @if (isOpen()) {
-    <div class="dropdown-popover" role="listbox" aria-multiselectable="true">
+    <div
+      class="dropdown-popover"
+      [id]="instanceId + '-panel'"
+      role="group"
+      [attr.aria-labelledby]="instanceId + '-label'"
+    >
       <div class="popover-header">
         <label class="checkbox-option select-all-label">
           <input
@@ -36,7 +43,7 @@
           />
           <span class="option-title">Seleccionar todos</span>
         </label>
-        <button type="button" class="clear-link-btn" (click)="clear($event)">Limpiar</button>
+        <button type="button" class="clear-link-btn" (click)="clear()">Limpiar</button>
       </div>
 
       <div class="popover-body">

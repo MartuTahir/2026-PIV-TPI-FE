@@ -205,6 +205,8 @@ export const ADMIN_ROUTES: Routes = [
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
       { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      // Accounts live on the single users list now; /admin/admins is a legacy deep link
+      { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now
       { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
