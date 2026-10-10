@@ -17,7 +17,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericStep,
@@ -39,6 +39,7 @@ import {
   CourseCohortItem,
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export interface ProfessorOption {
   id: string;
@@ -51,22 +52,22 @@ export interface ProfessorOption {
   selector: 'app-course-cohort-form-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       [title]="modalTitle()"
       subtitle="Configuración académica integral de la cohorte y período de cursada."
-      tone="primary"
-      size="xl"
+      size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
@@ -871,7 +872,7 @@ export interface ProfessorOption {
           }
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

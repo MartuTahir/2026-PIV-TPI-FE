@@ -19,6 +19,14 @@ import { AttemptLaunchPageComponent } from './pages/attempt-launch-page/attempt-
 export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   { path: 'attempts/:attemptId', component: AttemptLaunchPageComponent },
   {
+    path: 'attempts/:intentoId/evidence',
+    canMatch: [permissionGuard('viewAttemptEvidence')],
+    loadComponent: () =>
+      import('./evidence/pages/evidence-panel-page/evidence-panel-page.component').then(
+        m => m.EvidencePanelPageComponent,
+      ),
+  },
+  {
     path: 'authoring/:challengeId',
     canMatch: [permissionGuard('authorChallenges')],
     loadComponent: () =>

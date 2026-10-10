@@ -1,0 +1,326 @@
+import { signal, WritableSignal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
+
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { RankingRow } from '../../data-access/ranking.models';
+import { avatarConfigMock, CURRENT_STUDENT_ID } from '../../data-access/mocks/ranking.seed';
+import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { StudentBadge, StudentBadges } from '../../../roadmap/data-access/badges/badges.models';
+import { RankingDetailComponent } from './ranking-detail.component';
+
+interface RankingDetailInternals {
+  earnedBadges: () => StudentBadge[];
+}
+
+interface BadgesDataPortMock {
+  getCatalog: ReturnType<typeof vi.fn>;
+  getStudentBadges: ReturnType<typeof vi.fn>;
+  create: ReturnType<typeof vi.fn>;
+}
+
+interface MockUser {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+}
+
+describe('RankingDetailComponent', () => {
+  let fixture: ComponentFixture<RankingDetailComponent>;
+  let component: RankingDetailComponent;
+  let badgesDataMock: BadgesDataPortMock;
+  let currentUserSignal: WritableSignal<MockUser | null>;
+  let paramMap$: BehaviorSubject<ParamMap>;
+
+  const COHORT_ID = 'test-cohort-uuid';
+  const MOCK_ROW: RankingRow = {
+    studentId: 'student-1',
+    name: 'Ana',
+    lastName: 'García',
+    fileNumber: '12345',
+    position: 1,
+    xpTotal: 1450,
+    avatar: avatarConfigMock('student-1'),
+    badges: 1,
+    lives: 3,
+    coins: 120,
+    completedExercises: 10,
+    lostLives: 0,
+    percentile: 95,
+    nodeLevel: 10,
+    zone: 'none',
+    mandatoryPassedPct: 100,
+  };
+
+  const MOCK_STUDENT_BADGES: StudentBadges = {
+    earned: [
+      {
+        badgeId: 'b-1',
+        code: 'GENERIC_STAR',
+        name: 'Super Star',
+        description: 'First star',
+        type: 'CROSS_CUTTING',
+        grantedIn: '2026-10-01',
+      },
+    ],
+    pending: [],
+  };
+
+  beforeEach(async () => {
+    currentUserSignal = signal<MockUser | null>({
+      id: 'student-1',
+      email: 'ana@example.com',
+      firstName: 'Ana',
+      lastName: 'García',
+      role: 'STUDENT',
+    });
+
+    paramMap$ = new BehaviorSubject<ParamMap>(convertToParamMap({ courseId: COHORT_ID }));
+
+    badgesDataMock = {
+      getCatalog: vi.fn(() => of([])),
+      getStudentBadges: vi.fn(() => of(MOCK_STUDENT_BADGES)),
+      create: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [RankingDetailComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: BadgesDataPort, useValue: badgesDataMock },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: currentUserSignal,
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: paramMap$.asObservable(),
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: {
+              paramMap: convertToParamMap({ courseId: COHORT_ID }),
+              queryParamMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(RankingDetailComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('row', MOCK_ROW);
+    fixture.componentRef.setInput('total', 30);
+    fixture.detectChanges();
+  });
+
+  it('renders student detail HUD and fetches badges for the logged-in student using courseCohortId and real studentId', () => {
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-1');
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Ana García');
+    expect(compiled.textContent).toContain('Legajo 12345');
+    const comp = component as unknown as RankingDetailInternals;
+    expect(comp.earnedBadges().length).toBe(1);
+    expect(comp.earnedBadges()[0].badgeId).toBe('b-1');
+  });
+
+  it('fetches badges when row matches CURRENT_STUDENT_ID even if auth has no current user (mock/seed fallback)', () => {
+    currentUserSignal.set(null);
+    badgesDataMock.getStudentBadges.mockClear();
+
+    const mockSeedRow: RankingRow = {
+      ...MOCK_ROW,
+      studentId: CURRENT_STUDENT_ID,
+    };
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', mockSeedRow);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, CURRENT_STUDENT_ID);
+  });
+
+  it('does NOT fetch badges when a teacher opens the mock CURRENT_STUDENT_ID row (would 403)', () => {
+    currentUserSignal.set({ ...currentUserSignal()!, id: 'prof-1', role: 'teacher' });
+    badgesDataMock.getStudentBadges.mockClear();
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', { ...MOCK_ROW, studentId: CURRENT_STUDENT_ID });
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+  });
+
+  it('does NOT fetch badges or send mock student IDs for other students (e.g. stu-07)', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+
+    const otherRow: RankingRow = {
+      ...MOCK_ROW,
+      studentId: 'stu-07',
+      name: 'Carlos',
+      lastName: 'Pérez',
+    };
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', otherRow);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Carlos Pérez');
+    expect(compiled.textContent).toContain(
+      'Las insignias de otros alumnos todavía no están disponibles',
+    );
+    // Audit grid should display '—' instead of asserting 0 badges
+    expect(compiled.textContent).toContain('—');
+  });
+
+  it('displays GenericEmptyState with retry button when getStudentBadges fails (e.g. 403 or 500)', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() =>
+      throwError(() => new Error('500 Internal Server Error')),
+    );
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Ana García');
+    // Error state title rendered in GenericEmptyState
+    expect(compiled.textContent).toContain('No se pudieron cargar las insignias');
+    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
+
+    const newComp = newFixture.componentInstance as unknown as RankingDetailInternals;
+    expect(newComp.earnedBadges()).toEqual([]);
+
+    // Clicking retry attempts to fetch again
+    badgesDataMock.getStudentBadges = vi.fn(() => of(MOCK_STUDENT_BADGES));
+    const retryBtn = compiled.querySelector<HTMLButtonElement>('generic-button button, button');
+    expect(retryBtn).toBeTruthy();
+    retryBtn?.click();
+    newFixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith(COHORT_ID, 'student-1');
+  });
+
+  it('displays GenericEmptyState when student has no earned badges', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() => of({ earned: [], pending: [] }));
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Todavía no hay insignias obtenidas en este curso');
+    expect(compiled.querySelector('generic-empty-state')).toBeTruthy();
+  });
+
+  it('displays pending badges as locked in the UI kit showcase, with their criterion', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() =>
+      of({
+        earned: [],
+        pending: [
+          {
+            badgeId: 'p-1',
+            code: 'GENERIC_STAR',
+            name: 'Hito de XP',
+            description: 'Primer hito',
+            type: 'CROSS_CUTTING',
+            criterion: 'MIN_XP',
+            valueCriterion: 500,
+          },
+        ],
+      }),
+    );
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Hito de XP');
+    expect(compiled.textContent).toContain('XP mínimo acumulado: 500');
+    expect(compiled.textContent).toContain('Insignias pendientes');
+    // The showcase greys out locked badges and adds a text chip, so it is not conveyed by colour alone.
+    expect(compiled.querySelector('generic-badge-showcase .locked')).toBeTruthy();
+    expect(compiled.textContent).toContain('Bloqueada');
+  });
+
+  it('displays earned badges with their name and translated award date', () => {
+    badgesDataMock.getStudentBadges = vi.fn(() =>
+      of({
+        earned: [
+          {
+            badgeId: 'e-1',
+            code: 'GENERIC_STAR',
+            name: 'Super Estrella',
+            description: 'Desc',
+            type: 'CROSS_CUTTING',
+            grantedIn: '2026-10-01T12:00:00Z',
+          },
+        ],
+        pending: [],
+      }),
+    );
+
+    const newFixture = TestBed.createComponent(RankingDetailComponent);
+    newFixture.componentRef.setInput('row', MOCK_ROW);
+    newFixture.componentRef.setInput('total', 30);
+    newFixture.detectChanges();
+
+    const compiled = newFixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Super Estrella');
+    expect(compiled.textContent).toContain('Obtenida el 01/10/2026');
+    expect(compiled.querySelector('generic-badge-showcase .locked')).toBeNull();
+  });
+
+  it('reactively updates courseCohortId when route param changes', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+
+    paramMap$.next(convertToParamMap({ courseId: 'cohort-next-456' }));
+    fixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).toHaveBeenCalledWith('cohort-next-456', 'student-1');
+  });
+
+  it('does not request badges nor claim "no badges" when the route has no course', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+
+    paramMap$.next(convertToParamMap({}));
+    fixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Abrí el ranking desde uno de tus cursos');
+    expect(text).not.toContain('No se pudieron cargar las insignias');
+    expect(text).not.toContain('Todavía no hay insignias obtenidas en este curso');
+  });
+
+  it('treats an empty courseId like a missing course', () => {
+    badgesDataMock.getStudentBadges.mockClear();
+
+    paramMap$.next(convertToParamMap({ courseId: '' }));
+    fixture.detectChanges();
+
+    expect(badgesDataMock.getStudentBadges).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Abrí el ranking desde uno de tus cursos',
+    );
+  });
+});

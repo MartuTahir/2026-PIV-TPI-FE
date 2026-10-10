@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { GenericInput, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
+import { GenericInput, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
 import {
   CorrectionHistoryEntry,
@@ -88,7 +88,7 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.detectChanges();
   };
 
-  /** The back does not answer the history yet; these specs exercise the modal behind the flag. */
+  /** The back does not answer the history yet; these specs exercise the drawer behind the flag. */
   const enableHistory = (): void => {
     TestBed.overrideProvider(CORRECTION_HISTORY_AVAILABLE, { useValue: true });
   };
@@ -359,10 +359,10 @@ describe('ManualCorrectionPageComponent', () => {
 
     expect(text(fixture)).not.toContain('Historial');
     expect(service.history).not.toHaveBeenCalled();
-    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(GenericDrawer))).toBeNull();
   });
 
-  it('HU34 (Task #4802): opens modal and fetches history when clicking Historial', () => {
+  it('HU34 (Task #4802): opens drawer and fetches history when clicking Historial', () => {
     pendingValue.set([answer()]);
     const historyEntries: CorrectionHistoryEntry[] = [
       {
@@ -389,7 +389,7 @@ describe('ManualCorrectionPageComponent', () => {
     clickHistory(fixture);
 
     expect(service.history).toHaveBeenCalledWith('corr-1');
-    const modal = fixture.debugElement.query(By.directive(GenericModal));
+    const modal = fixture.debugElement.query(By.directive(GenericDrawer));
     expect(modal).not.toBeNull();
     expect(text(fixture)).toContain('Historial auditado de corrección');
     expect(text(fixture)).toContain('Primera corrección');
@@ -420,7 +420,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('No se pudo cargar el historial de esta corrección.');
   });
 
-  it('HU34 (Task #4802): closes modal when close button is clicked', () => {
+  it('HU34 (Task #4802): closes drawer when close button is clicked', () => {
     pendingValue.set([answer()]);
     service.history.mockReturnValue(of([]));
 
@@ -428,7 +428,7 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render();
     clickHistory(fixture);
 
-    expect(fixture.debugElement.query(By.directive(GenericModal))).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(GenericDrawer))).not.toBeNull();
 
     const closeBtn = [
       ...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
@@ -436,7 +436,7 @@ describe('ManualCorrectionPageComponent', () => {
     closeBtn?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
 
-    expect(fixture.debugElement.query(By.directive(GenericModal))).toBeNull();
+    expect(fixture.debugElement.query(By.directive(GenericDrawer))).toBeNull();
   });
 });
 

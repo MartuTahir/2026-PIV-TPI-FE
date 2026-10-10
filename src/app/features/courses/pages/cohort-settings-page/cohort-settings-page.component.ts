@@ -25,7 +25,9 @@ import {
 } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'Only a DRAFT Course Cohort can be activated':
@@ -88,6 +90,8 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   standalone: true,
   imports: [
     CohortArchiveCardComponent,
+    ExternalGroupsPanelComponent,
+    OverlayFocusDirective,
     CohortSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -145,7 +149,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       <article class="activation-card">
         <div class="card-copy">
           <div class="card-title">
-            <generic-icon name="check" [size]="20" label="Activación" />
+            <generic-icon name="check" [size]="20" />
             <h3>Activación</h3>
           </div>
           <p>
@@ -211,13 +215,16 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           [submitting]="isSaving()"
           (saved)="save($event)"
         />
+        <app-external-groups-panel
+          [courseId]="current.courseBaseId"
+          [canConfigure]="readOnlyReason() === ''"
+        />
       }
 
       <generic-modal
         [(open)]="isConfirmationOpen"
         title="Activar cohorte"
         subtitle="Esta acción habilitará la cohorte y generará su código de invitación."
-        tone="green"
         size="md"
         [dismissable]="!isActivating()"
         closeLabel="Cerrar confirmación"

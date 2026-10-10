@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
+import { provideFakeI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
 import { OrderStatusEvent } from '../../data-access/order-status.models';
 import { OrderStatusComponent, describeOrderStatus } from './order-status.component';
 
@@ -32,6 +34,7 @@ describe('OrderStatusComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OrderStatusComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OrderStatusComponent);
@@ -382,5 +385,41 @@ describe('describeOrderStatus', () => {
   it('does not fall back to inherited object keys for unknown reasons', () => {
     expect(describeOrderStatus(failed('toString')).detail).toBe(GENERIC_FAILURE_DETAIL);
     expect(describeOrderStatus(failed('__proto__')).detail).toBe(GENERIC_FAILURE_DETAIL);
+  });
+});
+
+describe('additional backend terminal outcomes', () => {
+  it('distinguishes charged but uncredited settlement from successful inventory delivery', () => {
+    const view = describeOrderStatus({ ...BASE_EVENT, status: 'SETTLED_UNCREDITED' });
+    expect(view.busy).toBe(false);
+    expect(view.title).not.toBe('Compra confirmada');
+    expect(view.detail).not.toContain('El ítem ya está en tu inventario');
+  });
+  it('treats the generic backend REJECTED status as terminal', () => {
+    expect(describeOrderStatus({ ...BASE_EVENT, status: 'REJECTED' }).busy).toBe(false);
+  });
+});
+
+describe('OrderStatusComponent translated rendering', () => {
+  it('uses the core i18n port for visible and live status text', async () => {
+    await TestBed.configureTestingModule({
+      imports: [OrderStatusComponent],
+      providers: [
+        provideFakeI18n({
+          'marketplace.orderStatus.confirmedLabel': 'Confirmed',
+          'marketplace.orderStatus.confirmedTitle': 'Purchase confirmed!',
+          'marketplace.orderStatus.confirmedDetail': 'The item is now in your inventory.',
+        }),
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(OrderStatusComponent);
+    fixture.componentRef.setInput('event', CONFIRMED);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Purchase confirmed!');
+    expect(host.querySelector('.visually-hidden')?.textContent).toContain(
+      'The item is now in your inventory.',
+    );
+    expect(host.textContent).not.toContain('¡Compra confirmada!');
   });
 });

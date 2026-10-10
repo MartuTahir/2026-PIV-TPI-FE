@@ -253,6 +253,26 @@ describe('LlmProvidersService', () => {
     expect(service.discoveredModels().length).toBe(2);
   });
 
+  it('reads the discovered models from the contract ApiPage shape (items)', () => {
+    service.credentials.set([
+      {
+        id: 'cred-openai',
+        providerKey: 'openai',
+        displayName: 'OpenAI Test',
+        active: true,
+        maskedSecret: DEFAULT_MASKED_SECRET,
+      },
+    ]);
+
+    service.discoverModels('cred-openai').subscribe();
+
+    httpTesting
+      .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT + '/cred-openai/discover-models')
+      .flush({ items: [{ model_id: 'gpt-4o', name: 'GPT-4o' }] });
+
+    expect(service.discoveredModels().map(model => model.modelId)).toEqual(['gpt-4o']);
+  });
+
   it('keeps the discovered models of each credential for the table', () => {
     service.credentials.set([
       {

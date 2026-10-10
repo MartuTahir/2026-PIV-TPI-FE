@@ -66,7 +66,7 @@
           <fieldset class="choices">
             <legend class="visually-hidden">Métricas (columnas del reporte)</legend>
             <div class="choice-grid">
-              @for (choice of metricChoices(); track choice.value) {
+              @for (choice of availableMetricChoices(); track choice.value) {
                 <generic-checkbox
                   [label]="choice.label"
                   [description]="choice.description ?? ''"
@@ -76,6 +76,29 @@
                 />
               }
             </div>
+
+            @if (unavailableMetricChoices().length > 0) {
+              <div
+                class="unavailable-metrics-section"
+                role="group"
+                aria-labelledby="unavailable-metrics-heading"
+              >
+                <h3 id="unavailable-metrics-heading" class="metric-group-title">
+                  No disponibles todavía
+                </h3>
+                <div class="choice-grid">
+                  @for (choice of unavailableMetricChoices(); track choice.value) {
+                    <generic-checkbox
+                      [label]="choice.label"
+                      [description]="choice.description ?? ''"
+                      [disabled]="!selectedMetrics().includes(choice.value)"
+                      [checked]="selectedMetrics().includes(choice.value)"
+                      (checkedChange)="toggleMetric(choice.value, $event)"
+                    />
+                  }
+                </div>
+              </div>
+            }
           </fieldset>
         }
         @case ('groupBy') {
@@ -152,7 +175,7 @@
 </form>
 
 @if (saveDialogOpen()) {
-  <generic-modal
+  <generic-drawer
     [open]="true"
     title="Guardar como plantilla"
     subtitle="Guarda la definición actual para volver a generarla en un clic"
@@ -183,5 +206,5 @@
         Guardar plantilla
       </generic-button>
     </div>
-  </generic-modal>
+  </generic-drawer>
 }

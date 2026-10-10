@@ -31,10 +31,10 @@
         </generic-button>
       </div>
     } @else {
-      <generic-empty-state
-        [title]="'profile.googleAccount.emptyTitle' | t"
-        [description]="'profile.googleAccount.emptyDescription' | t"
-      />
+      <generic-text size="sm">
+        <strong>{{ 'profile.googleAccount.emptyTitle' | t }}.</strong>
+        {{ 'profile.googleAccount.emptyDescription' | t }}
+      </generic-text>
       <app-google-button
         [label]="'profile.googleAccount.link' | t"
         gisText="signin_with"
@@ -50,7 +50,6 @@
   [(open)]="replacementShown"
   [title]="'profile.googleAccount.replaceTitle' | t"
   size="sm"
-  tone="gold"
   [closeLabel]="'profile.googleAccount.cancel' | t"
 >
   <p>{{ 'profile.googleAccount.replaceText' | t }}</p>
@@ -68,7 +67,6 @@
   [(open)]="unlinkOpen"
   [title]="'profile.googleAccount.unlinkTitle' | t"
   size="sm"
-  tone="red"
   [closeLabel]="'profile.googleAccount.cancel' | t"
 >
   <p>{{ 'profile.googleAccount.unlinkText' | t }}</p>

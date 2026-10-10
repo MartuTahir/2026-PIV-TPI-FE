@@ -222,58 +222,41 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('.pagination-bar')).toBeNull();
   });
 
-  it('renders an accessible "Cargar padrón" button when canWrite is true', () => {
+  it('renders the import and export actions when canWrite is true', () => {
     const toolbar = compiled.querySelector('.roster-toolbar');
-    expect(toolbar?.textContent).toContain('Cargar padrón');
     expect(toolbar?.textContent).toContain('alumnos en el padrón');
 
-    const cargarButton = fixture.debugElement
-      .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
-    expect(cargarButton).toBeDefined();
+    const importButton = fixture.debugElement
+      .queryAll(By.css('.header-actions generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón CSV'));
+    expect(importButton).toBeDefined();
     expect(compiled.querySelector('app-roster-table')).not.toBeNull();
   });
 
-  it('opens the roster action modal when "Cargar padrón" is clicked', () => {
-    expect(component.isRosterModalOpen()).toBe(false);
-
-    const cargarButton = fixture.debugElement
-      .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
-    cargarButton?.triggerEventHandler('click', undefined);
-    fixture.detectChanges();
-
-    expect(component.isRosterModalOpen()).toBe(true);
-    const modal = fixture.debugElement.query(By.css('generic-modal'));
-    expect(modal).not.toBeNull();
-    const modalEl = modal.nativeElement as HTMLElement;
-    expect(modalEl.textContent).toContain('Importar padrón CSV');
-    expect(modalEl.textContent).toContain('Exportar padrón a CSV');
+  it('offers import and export actions directly, without a chooser modal', () => {
+    const labels = fixture.debugElement
+      .queryAll(By.css('.header-actions generic-button'))
+      .map(btn => (btn.nativeElement as HTMLElement).textContent?.trim());
+    expect(labels).toContain('Importar padrón CSV');
+    expect(labels).toContain('Exportar padrón CSV');
+    expect(fixture.debugElement.query(By.css('generic-modal'))).toBeNull();
   });
 
-  it('navigates to import page when "Importar alumnos" is selected in the modal', () => {
+  it('navigates to the import page when "Importar padrón CSV" is clicked', () => {
     let navigatedUrl: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
       navigatedUrl = [...commands];
       return Promise.resolve(true);
     };
 
-    component.openRosterActionModal();
-    fixture.detectChanges();
-
-    component.selectImportOption();
-    expect(component.isRosterModalOpen()).toBe(false);
+    component.goToImport();
     expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
   });
 
-  it('exports the full roster as a CSV file when "Descargar CSV" is selected in the modal', () => {
-    component.openRosterActionModal();
+  it('exports the full roster as a CSV file when "Exportar padrón CSV" is clicked', () => {
+    component.exportRoster();
     fixture.detectChanges();
 
-    component.selectExportOption();
-    fixture.detectChanges();
-
-    expect(component.isRosterModalOpen()).toBe(false);
     expect(saveSpy.mock.calls.length).toBe(1);
     const [blob, filename] = saveSpy.mock.calls[0] as [Blob, string];
     expect(filename).toBe('padron-cohort-101.csv');
@@ -306,13 +289,13 @@ describe('CohortRosterPageComponent', () => {
     expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
   });
 
-  it('hides "Cargar padrón" button when canWrite is false', () => {
+  it('hides the import and export buttons when canWrite is false', () => {
     cohortFacade.canWrite.set(false);
     fixture.detectChanges();
 
     const cargarButton = fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Cargar padrón'));
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('padrón CSV'));
     expect(cargarButton).toBeUndefined();
   });
 
