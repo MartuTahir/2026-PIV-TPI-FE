@@ -11,15 +11,15 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Single source of truth for how each challenge type is rendered with
- * `generic-badge`, wherever it appears. Practical uses `danger` rather than
- * `secondary` because the secondary fill token is teal in the light theme and
- * would be indistinguishable from `primary`.
+ * `generic-badge`, wherever it appears. Practical uses `secondary`, never
+ * `danger`: a content category must not look like an error or risk state, and
+ * `gold` is already taken by the general items shown next to it.
  */
 export const CHALLENGE_TYPE_META: Record<
   AccountingChallengeType,
   { label: string; tone: ArcadeTone; appearance: BadgeAppearance }
 > = {
-  practical: { label: 'Prácticos', tone: 'danger', appearance: 'solid' },
+  practical: { label: 'Prácticos', tone: 'secondary', appearance: 'solid' },
   theoretical: { label: 'Teóricos', tone: 'primary', appearance: 'solid' },
   llm: { label: 'LLM', tone: 'success', appearance: 'solid' },
 };
