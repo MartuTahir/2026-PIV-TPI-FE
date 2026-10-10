@@ -10,6 +10,7 @@ import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService } from '../../engine/archipelago-3d.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
+import { ThemeService as UiThemeService } from '@2026-p4-fe/ui';
 
 /** Members the component keeps `protected`, seen from the test. */
 interface WorldsInternals {
@@ -72,6 +73,17 @@ describe('WorldsComponent (island map)', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('marks the app theme from the ui-kit service on its own container', async () => {
+    const fixture = await create('2.5d');
+    const root = fixture.debugElement.query(By.css('.worlds')).nativeElement as HTMLElement;
+    const theme = TestBed.inject(UiThemeService);
+
+    theme.set(theme.theme() === 'dark' ? 'light' : 'dark');
+    fixture.detectChanges();
+
+    expect(root.dataset['theme']).toBe(theme.theme());
+  });
 
   it('draws one island per section of the seed course on the 2.5D Nautical Chart', async () => {
     const fixture = await create('2.5d');
