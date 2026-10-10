@@ -18,13 +18,8 @@
 
   @if (enrollments.isLoading()) {
     <generic-spinner label="Cargando tus cursos..." />
-  } @else if (enrollments.error()) {
-    <generic-callout tone="danger" title="Error">
-      <p>No pudimos cargar tus cursos.</p>
-      <generic-button variant="ghost" size="sm" (click)="enrollments.reload()">
-        Reintentar
-      </generic-button>
-    </generic-callout>
+  } @else if (coursesError(); as failure) {
+    <app-accounting-load-error [error]="failure" (retry)="enrollments.reload()" />
   } @else if (selected(); as current) {
     <app-economy-nav
       [current]="isInventory() ? 'inventory' : 'wallet'"
@@ -39,13 +34,8 @@
       />
     </div>
 
-    @if (accounting.error()) {
-      <generic-callout tone="danger" title="Error">
-        <p>No pudimos cargar tu economía en este curso.</p>
-        <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
-          Reintentar
-        </generic-button>
-      </generic-callout>
+    @if (courseError(); as failure) {
+      <app-accounting-load-error [error]="failure" (retry)="accounting.reload()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
         <app-economy-inventory

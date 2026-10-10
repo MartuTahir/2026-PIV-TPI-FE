@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -28,13 +28,22 @@ import { AccountingPageComponent } from './accounting-page.component';
 interface State {
   loading?: boolean;
   error?: boolean;
+  /** What the failed request threw; a generic error when not set. */
+  failure?: unknown;
 }
+
+const failureOf = (state: State | undefined): unknown =>
+  state?.error ? (state.failure ?? new Error('boom')) : undefined;
+
+/** An Accounting `ErrorApi` answer, already in camelCase as the interceptor leaves it. */
+const apiError = (status: number, error: string, requestId?: string): HttpErrorResponse =>
+  new HttpErrorResponse({ status, error: { status, error, requestId } });
 
 const stubResource = <T>(value: T | undefined, state: State = {}): HttpResourceRef<T | undefined> =>
   ({
     value: () => value,
     isLoading: () => state.loading ?? false,
-    error: () => (state.error ? new Error('boom') : undefined),
+    error: () => failureOf(state),
     reload: vi.fn<() => void>(),
   }) as unknown as HttpResourceRef<T | undefined>;
 
@@ -100,7 +109,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     accounting = {
       value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
       isLoading: signal(options.accounting?.loading ?? false),
-      error: signal(options.accounting?.error ? new Error('boom') : undefined),
+      error: signal(failureOf(options.accounting)),
       reload: vi.fn<() => void>(),
       equipItem: vi.fn(),
       unequipItem: vi.fn(),
@@ -321,9 +330,11 @@ describe('AccountingPageComponent', () => {
     });
 
     it('offers a retry when the courses fail to load, without sample courses', async () => {
-      const { host, enrollments } = await open('/accounting', { enrollments: { error: true } });
+      const { host, enrollments } = await open('/accounting', {
+        enrollments: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE') },
+      });
 
-      expect(host.textContent).toContain('No pudimos cargar tus cursos');
+      expect(host.textContent).toContain('El servicio no está disponible');
       expect(host.querySelector('generic-tabs')).toBeNull();
       button(host, 'Reintentar')?.click();
 
@@ -341,12 +352,51 @@ describe('AccountingPageComponent', () => {
     it('offers a retry when the picked course fails, without sample data', async () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
-      expect(host.textContent).toContain('No pudimos cargar tu economía en este curso');
+      expect(host.textContent).toContain('No pudimos cargar tu economía');
       expect(host.querySelector('generic-tabs')).not.toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND', async () => {
+      const { host, accounting } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND') },
+      });
+
+      expect(host.textContent).toContain('Todavía no tenés cuenta en este curso');
+      button(host, 'Reintentar')?.click();
+      expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a bare 404 as an unavailable service, not as a missing account', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: new HttpErrorResponse({ status: 404 }) },
+      });
+
+      expect(host.textContent).toContain('El servicio no está disponible');
+      expect(host.textContent).not.toContain('Todavía no tenés cuenta');
+    });
+
+    it('explains a 403 without offering a retry', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(403, 'ACCESS_FORBIDDEN') },
+      });
+
+      expect(host.textContent).toContain('solo para los alumnos del curso');
+      expect(button(host, 'Reintentar')).toBeUndefined();
+    });
+
+    it('shows the request id of a 503 so the case can be found in the logs', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE', 'req-7') },
+      });
+
+      expect(host.textContent).toContain('El servicio no está disponible');
+      expect(host.querySelector('app-accounting-load-error .reference')?.textContent).toContain(
+        'req-7',
+      );
     });
 
     it('equips through the picked course', async () => {

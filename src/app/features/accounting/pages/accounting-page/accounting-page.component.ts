@@ -10,8 +10,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
-  GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericSpinner,
   GenericSubtitle,
@@ -33,8 +31,10 @@ import type {
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import { toAccountingLoadError } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -58,9 +58,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
-    GenericButton,
-    GenericCallout,
     GenericEmptyState,
+    AccountingLoadErrorComponent,
     GenericSpinner,
     GenericSubtitle,
     GenericTabs,
@@ -118,6 +117,17 @@ export class AccountingPageComponent {
   /** Accounting of the picked course, read from Accounting and Roadmap. */
   protected readonly accounting = this.data.courseAccounting(() => this.courseId());
   protected readonly course = this.accounting.value;
+
+  /** Why the list of courses could not be read, explained without the backend message. */
+  protected readonly coursesError = computed(() => {
+    const error = this.enrollments.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
+  /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
+  protected readonly courseError = computed(() => {
+    const error = this.accounting.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
 
   /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
   protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
