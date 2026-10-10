@@ -31,6 +31,26 @@ export type ErrorTypeSlug =
   | 'invalid-transition'
   | 'too-many-attempts'
   | 'service-unavailable'
+  | 'validation-failed'
+  | 'edit-conflict'
+  | 'invalid-state-transition'
+  | 'incomplete-challenge'
+  | 'challenge-not-found'
+  | 'challenge-unavailable'
+  | 'challenge-version-unavailable'
+  | 'course-not-assigned'
+  | 'student-not-eligible'
+  | 'practical-content-not-ready'
+  | 'theoretical-content-not-ready'
+  | 'resource-not-found'
+  | 'attempt-not-found'
+  | 'attempt-already-closed'
+  | 'attempt-result-conflict'
+  | 'attempt-ownership-forbidden'
+  | 'attempts-exhausted'
+  | 'attempt-cooldown-active'
+  | 'attempt-type-not-allowed'
+  | 'active-attempt-exists'
   | 'provider-not-supported'
   | 'invalid-link-state'
   | 'link-user-mismatch'
@@ -82,6 +102,26 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  'validation-failed': 'Revisá los datos ingresados.',
+  'invalid-state-transition': 'Ese cambio de estado no está permitido.',
+  'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
+  'challenge-not-found': 'No encontramos el desafío.',
+  'challenge-unavailable': 'El desafío no está disponible para rendir.',
+  'challenge-version-unavailable': 'El desafío no tiene una versión disponible.',
+  'course-not-assigned': 'El desafío no está asignado a este curso.',
+  'student-not-eligible': 'Todavía no cumplís los requisitos para rendir este desafío.',
+  'practical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
+  'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
+  'resource-not-found': 'No encontramos lo que buscabas.',
+  'attempt-not-found': 'No encontramos el intento.',
+  'attempt-already-closed': 'El intento ya está cerrado.',
+  'attempt-result-conflict': 'El intento ya tiene un resultado registrado.',
+  'attempt-ownership-forbidden': 'Ese intento no te pertenece.',
+  'attempts-exhausted': 'No te quedan intentos disponibles para este desafío.',
+  'attempt-cooldown-active': 'Todavía no podés abrir otro intento. Esperá unos minutos.',
+  'attempt-type-not-allowed': 'Este desafío no admite ese tipo de intento.',
+  'active-attempt-exists': 'Ya tenés un intento pendiente de corrección en este desafío.',
   'service-unavailable':
     'El servicio no está disponible en este momento. Probá de nuevo en unos minutos.',
   'provider-not-supported': 'Ese proveedor no está soportado.',
