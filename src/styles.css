@@ -136,3 +136,27 @@ a:hover {
   font-size: 0.85rem;
   line-height: 1.35;
 }
+
+/* Every library pager keeps its page controls centred: the kit lays out summary and controls at
+   opposite ends, which pushes the page numbers to the right edge. On narrow screens the summary
+   and the controls stack, both centred. */
+.tpi-pager {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.tpi-pager > .tpi-pager-controls {
+  grid-column: 2;
+}
+
+@media (width <= 600px) {
+  .tpi-pager {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .tpi-pager > .tpi-pager-controls {
+    grid-column: 1;
+  }
+}
