@@ -74,9 +74,9 @@ describe('UsersListPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders one page of 10 rows out of 25 users', async () => {
+  it('renders one page of 8 rows out of 25 users', async () => {
     await load(buildUsers(25));
-    expect(rows().length).toBe(10);
+    expect(rows().length).toBe(8);
     expect(host().textContent).toContain('25 usuarios');
   });
 
@@ -119,7 +119,7 @@ describe('UsersListPageComponent', () => {
   it('says which rows are on screen, left of the page numbers', async () => {
     await load(buildUsers(25));
     const summary = host().querySelector('.pager-summary')?.textContent ?? '';
-    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–10 de 25 usuarios');
+    expect(summary.replace(/\s+/g, ' ').trim()).toBe('Mostrando 1–8 de 25 usuarios');
   });
 
   it('lets the user pick how many rows to show from the page size select', async () => {

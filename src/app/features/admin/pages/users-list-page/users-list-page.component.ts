@@ -34,8 +34,9 @@ import {
 import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
-const PAGE_SIZES: readonly number[] = [10, 20, 50];
-const DEFAULT_PAGE_SIZE = 10;
+/** 8 rows fit the screen next to the toolbar without scrolling the page. */
+const PAGE_SIZES: readonly number[] = [8, 20, 50];
+const DEFAULT_PAGE_SIZE = 8;
 const PAGE_SIZE_OPTIONS: GenericSelectOption[] = PAGE_SIZES.map(size => ({
   value: String(size),
   label: String(size),

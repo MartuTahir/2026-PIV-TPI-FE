@@ -24,21 +24,24 @@ import {
 } from '../../data-access/admin-users.model';
 import { WhitelistAdminPageComponent } from './whitelist-admin-page.component';
 
+/** Rows per backend page, as the page requests them. */
+const PAGE_SIZE = 8;
+
 function pageResponse(page: number, totalElements = 21): WhitelistPageResponse {
   return {
     content: Array.from(
-      { length: Math.min(10, Math.max(0, totalElements - page * 10)) },
+      { length: Math.min(PAGE_SIZE, Math.max(0, totalElements - page * PAGE_SIZE)) },
       (_, index): WhitelistEntry => ({
-        id: `entry-${page * 10 + index}`,
-        email: `professor-${page * 10 + index}@example.com`,
+        id: `entry-${page * PAGE_SIZE + index}`,
+        email: `professor-${page * PAGE_SIZE + index}@example.com`,
         role: 'PROFESSOR',
         createdAt: '2026-09-30T12:00:00Z',
       }),
     ),
     page,
-    size: 10,
+    size: PAGE_SIZE,
     totalElements,
-    totalPages: Math.ceil(totalElements / 10),
+    totalPages: Math.ceil(totalElements / PAGE_SIZE),
   };
 }
 
@@ -111,7 +114,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
   });
 
   function expectPage(page: number): TestRequest {
-    const request = http.expectOne(`${API.whitelist}?page=${page}&size=10`);
+    const request = http.expectOne(`${API.whitelist}?page=${page}&size=${PAGE_SIZE}`);
     expect(request.request.method).toBe('GET');
     return request;
   }
@@ -197,13 +200,13 @@ describe('WhitelistAdminPageComponent pagination', () => {
   const status = (): string => normalize(compiled.querySelector('.page-status')?.textContent);
   const summary = (): string => normalize(compiled.querySelector('.pager-summary')?.textContent);
 
-  it('requests page zero with size ten and renders only its content and totals', () => {
+  it('requests page zero with the page size and renders only its content and totals', () => {
     loadPage(0);
     show('Habilitados');
-    expect(compiled.querySelectorAll('tbody tr').length).toBe(10);
+    expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
     expect(compiled.textContent).toContain('professor-0@example.com');
-    expect(compiled.textContent).not.toContain('professor-10@example.com');
-    expect(summary()).toBe('Mostrando 1–10 de 21 emails');
+    expect(compiled.textContent).not.toContain('professor-8@example.com');
+    expect(summary()).toBe('Mostrando 1–8 de 21 emails');
     expect(status()).toBe('Página 1 de 3 · 21 emails');
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
     expect(pagerButton('Página siguiente')!.disabled).toBe(false);
@@ -223,7 +226,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     goNext();
     loadPage(1);
     expect(status()).toBe('Página 2 de 3 · 21 emails');
-    expect(compiled.textContent).toContain('professor-10@example.com');
+    expect(compiled.textContent).toContain('professor-8@example.com');
     goPrevious();
     loadPage(0);
     expect(pagerButton('Página anterior')!.disabled).toBe(true);
@@ -371,7 +374,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
       loadPool();
       typeQuery('');
       http.expectNone(request => request.url === API.whitelist);
-      expect(compiled.querySelectorAll('tbody tr').length).toBe(10);
+      expect(compiled.querySelectorAll('tbody tr').length).toBe(PAGE_SIZE);
       expect(compiled.querySelector('generic-pagination')).not.toBeNull();
     });
 
@@ -423,16 +426,16 @@ describe('WhitelistAdminPageComponent pagination', () => {
   });
 
   it('moves to the previous page after deleting the only row of a non-first page', () => {
-    loadPage(0, 11);
+    loadPage(0, PAGE_SIZE + 1);
     show('Habilitados');
     goNext();
-    loadPage(1, 11);
+    loadPage(1, PAGE_SIZE + 1);
     click('Quitar');
     confirmRemove();
-    http.expectOne(`${API.whitelist}/entry-10`).flush(null);
-    loadPage(0, 10);
+    http.expectOne(`${API.whitelist}/entry-8`).flush(null);
+    loadPage(0, PAGE_SIZE);
     expect(compiled.querySelector('generic-pagination')).toBeNull();
-    expect(status()).toBe('Página 1 de 1 · 10 emails');
+    expect(status()).toBe('Página 1 de 1 · 8 emails');
   });
 
   it('stays on the current page after deleting one of several rows', () => {
@@ -442,9 +445,9 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(1);
     click('Quitar');
     confirmRemove();
-    http.expectOne(`${API.whitelist}/entry-10`).flush(null);
+    http.expectOne(`${API.whitelist}/entry-8`).flush(null);
     loadPage(1, 20);
-    expect(status()).toBe('Página 2 de 2 · 20 emails');
+    expect(status()).toBe('Página 2 de 3 · 20 emails');
   });
 
   it('keeps page zero valid after deleting the final entry', () => {
@@ -518,8 +521,8 @@ describe('WhitelistAdminPageComponent pagination', () => {
     loadPage(1);
     goNext();
     expectPage(2).flush(outOfRangeProblem, { status: 400, statusText: 'Bad Request' });
-    loadPage(0, 19);
-    expect(status()).toBe('Página 1 de 2 · 19 emails');
+    loadPage(0, 16);
+    expect(status()).toBe('Página 1 de 2 · 16 emails');
     expect(information).toEqual(['La lista cambió. Volvimos a la primera página.']);
     expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(compiled.textContent).not.toContain(outOfRangeProblem.detail);
@@ -537,8 +540,8 @@ describe('WhitelistAdminPageComponent pagination', () => {
       { type: outOfRangeProblem.type, title: outOfRangeProblem.title, status: 400 },
       { status: 400, statusText: 'Bad Request' },
     );
-    loadPage(0, 19);
-    expect(status()).toBe('Página 1 de 2 · 19 emails');
+    loadPage(0, 16);
+    expect(status()).toBe('Página 1 de 2 · 16 emails');
     expect(compiled.textContent).not.toContain('No pudimos cargar la lista blanca.');
     expect(information.length).toBe(1);
     http.expectNone(request => request.url === API.whitelist);
@@ -686,7 +689,7 @@ describe('WhitelistAdminPageComponent pagination', () => {
     click('Quitar');
     confirmRemove();
     http
-      .expectOne(`${API.whitelist}/entry-10`)
+      .expectOne(`${API.whitelist}/entry-8`)
       .flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     http.expectNone(request => request.url === API.whitelist);
@@ -762,7 +765,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(WhitelistAdminPageComponent);
-    http.expectOne(`${API.whitelist}?page=0&size=10`).flush(pageResponse(0, 0));
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => {
       callback(0);
@@ -887,7 +890,7 @@ describe('WhitelistAdminPageComponent · requests', () => {
     const patch = http.expectOne('/api/users/whitelist/requests/request-1');
     expect(patch.request.body).toEqual({ approve: true });
     patch.flush(null);
-    http.expectOne(`${API.whitelist}?page=0&size=10`).flush(pageResponse(0, 0));
+    http.expectOne(`${API.whitelist}?page=0&size=${PAGE_SIZE}`).flush(pageResponse(0, 0));
     fixture.detectChanges();
     expect(pressedView()).toBe('Habilitados');
     show('Finalizadas');

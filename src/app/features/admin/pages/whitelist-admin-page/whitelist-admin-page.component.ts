@@ -117,7 +117,7 @@ export class WhitelistAdminPageComponent {
   private dialogTrigger: HTMLElement | null = null;
 
   protected readonly skeletonRows = SKELETON_ROWS;
-  protected readonly pageSize = 10;
+  protected readonly pageSize = 8;
   protected readonly poolSize = SEARCH_POOL_SIZE;
 
   protected readonly view = signal<WhitelistView>('enabled');
