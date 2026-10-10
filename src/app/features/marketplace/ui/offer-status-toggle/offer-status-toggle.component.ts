@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Status and activate/deactivate action for one offer in the professor catalog
@@ -42,7 +43,7 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
 @Component({
   selector: 'app-offer-status-toggle',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericModal, GenericSpinner],
+  imports: [OverlayFocusDirective, GenericBadge, GenericButton, GenericModal, GenericSpinner],
   template: `
     <div class="offer-status">
       <generic-badge [tone]="statusTone()" appearance="outline" size="sm">
@@ -77,7 +78,7 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
       }
     </span>
 
-    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" tone="red" size="sm">
+    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" size="sm">
       <p>
         «{{ offerName() }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder
         comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma

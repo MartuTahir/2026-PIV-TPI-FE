@@ -124,7 +124,8 @@
     <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
-         one takes the character to its chest, where the node detail and the reading are. -->
+         one takes the character to it: a content to its chest (node detail and reading), a
+         challenge to its tower and, on the moon, either one to the character that has it. -->
     @if (contentsOpen()) {
       <aside class="hud-panel hud-panel-contents" aria-label="Nodos de la unidad">
         <h2 class="hud-title title-font">Nodos de la unidad</h2>
@@ -145,7 +146,7 @@
           } @else if (readingSummary().available > 0) {
             <p class="hud-text">
               Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno para
-              ir a su cofre.
+              ir hasta él en el mapa.
             </p>
           }
           @if (unitEntries().length === 0) {
@@ -157,6 +158,7 @@
               [sectionId]="activeUnitId()"
               [selectedNodeId]="near()?.attachmentId"
               [unitName]="title()"
+              (picked)="pickNode($event)"
             />
           }
         }

@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericTabs,
@@ -40,6 +40,7 @@ import {
   ReportConfigError,
   validateReportConfig,
 } from '../../data-access/report-config.validation';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
@@ -121,11 +122,12 @@ interface FilterTabItem {
 @Component({
   selector: 'app-report-config-form',
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericTabs,
   ],

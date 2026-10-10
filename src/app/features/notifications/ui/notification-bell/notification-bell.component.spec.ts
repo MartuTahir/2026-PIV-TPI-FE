@@ -72,6 +72,19 @@ function notification(id: string): UserNotification {
   };
 }
 
+function marketNotification(id: string): UserNotification {
+  return {
+    ...notification(id),
+    title: 'Canje de prueba',
+    body: 'Nuevo item en la tienda de canjes. Costo: 120 puntos.',
+    targetUrl: null,
+    notificationType: 'NEW_TRADE_AVAILABLE',
+    courseId: 'course-101',
+    tradeItemId: 'offer-123',
+    coinCost: 120,
+  };
+}
+
 describe('NotificationBellComponent', () => {
   let fixture: ComponentFixture<NotificationBellComponent>;
   let http: HttpStub;
@@ -164,6 +177,17 @@ describe('NotificationBellComponent', () => {
     );
   });
 
+  it('renders a market notification with item title, type and coin cost', async () => {
+    http.items = [marketNotification('market-1')];
+    await create();
+    clickTrigger();
+
+    expect(host().textContent).toContain('Canje de prueba');
+    expect(host().textContent).toContain('Canje disponible');
+    expect(host().textContent).toContain('120 monedas');
+    expect(host().querySelector('.bell__market-head generic-icon')).not.toBeNull();
+  });
+
   it('closes the panel on Escape and returns focus to the bell', async () => {
     await create();
     clickTrigger();
@@ -194,6 +218,24 @@ describe('NotificationBellComponent', () => {
     fixture.detectChanges();
 
     expect(navigated).toEqual(['/challenges/1']);
+    const service = TestBed.inject(NotificationsService);
+    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(service.isPanelOpen()).toBe(false);
+  });
+
+  it('builds the trade route for market notifications without target url', async () => {
+    http.items = [marketNotification('market-1')];
+    await create();
+    clickTrigger();
+
+    const item = host().querySelector('.bell__item');
+    if (!(item instanceof HTMLButtonElement)) {
+      throw new Error('Notification item was not rendered');
+    }
+    item.click();
+    fixture.detectChanges();
+
+    expect(navigated).toEqual(['/courses/course-101/trades/offer-123']);
     const service = TestBed.inject(NotificationsService);
     expect(service.notifications()[0]?.isRead).toBe(true);
     expect(service.isPanelOpen()).toBe(false);

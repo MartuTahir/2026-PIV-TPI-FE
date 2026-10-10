@@ -10,6 +10,7 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -839,12 +840,12 @@ describe('PlayComponent', () => {
   describe('unit content list panel (HU-05, T-05.4)', () => {
     const seedUnitSize = roadmapSeed().sections[0].activities.length;
 
-    const goToAttachment = vi.fn().mockReturnValue(true);
+    const goToNode = vi.fn().mockReturnValue('walking');
 
     async function openSection(
       sectionId: string,
     ): Promise<ComponentFixture<HexWorldPageComponent>> {
-      goToAttachment.mockClear();
+      goToNode.mockClear();
       await TestBed.configureTestingModule({
         imports: [HexWorldPageComponent],
         providers: [
@@ -875,7 +876,7 @@ describe('PlayComponent', () => {
                   applyTheme: vi.fn(),
                   setEffectsEnabled: vi.fn(),
                   refreshVisibility: vi.fn(),
-                  goToAttachment,
+                  goToNode,
                   destroy: vi.fn(),
                   dispose: vi.fn(),
                 },
@@ -944,14 +945,96 @@ describe('PlayComponent', () => {
       }
     });
 
-    it('takes the character to the chest of the node in the link', async () => {
+    it('takes the character to the node in the link (a content goes to its chest)', async () => {
       const fixture = await openSection('u1');
 
       fixture.componentRef.setInput('node', 'u1-a1');
       fixture.detectChanges();
       await settle();
 
-      expect(goToAttachment).toHaveBeenCalledWith('u1-a1');
+      expect(goToNode).toHaveBeenCalledWith('u1-a1');
+    });
+
+    it('takes the character to a challenge too, not only to chests', async () => {
+      const fixture = await openSection('u1');
+
+      // u1-a3 is the unit's guided practice (a practical challenge tower)
+      fixture.componentRef.setInput('node', 'u1-a3');
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledWith('u1-a3');
+    });
+
+    it('says the node is under the fog when the character cannot walk there yet', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('fogged');
+
+      fixture.componentRef.setInput('node', 'u1-a4');
+      fixture.detectChanges();
+      await settle();
+
+      expect(info).toHaveBeenCalledWith(expect.stringContaining('bajo la niebla'));
+    });
+
+    it('says the node has no place in the map instead of doing nothing', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('nowhere');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(info).toHaveBeenCalledWith(
+        '📍 «Introducción de la unidad» no tiene un lugar en este mapa.',
+      );
+    });
+
+    it('walks again when the same node is tapped once more (its link leaves the URL as it is)', async () => {
+      const fixture = await openSection('u1');
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+      expect(goToNode).toHaveBeenCalledTimes(1);
+
+      // e.g. the student cut the walk short with the keyboard and taps the node again
+      panelOf(fixture)?.querySelector<HTMLAnchorElement>('a[href$="node=u1-a1"]')?.click();
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledTimes(2);
+      expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+    });
+
+    it('leaves a tap on a different node to the URL change, so it does not walk twice', async () => {
+      const fixture = await openSection('u1');
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      fixture.componentRef.setInput('node', 'u1-a3');
+      fixture.detectChanges();
+      await settle();
+      goToNode.mockClear();
+
+      panelOf(fixture)?.querySelector<HTMLAnchorElement>('a[href$="node=u1-a1"]')?.click();
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).not.toHaveBeenCalled();
+    });
+
+    it('says nothing while the world or the character are still loading', async () => {
+      const fixture = await openSection('u1');
+      const info = vi.spyOn(TestBed.inject(ToastService), 'info');
+      goToNode.mockReturnValueOnce('notReady');
+
+      fixture.componentRef.setInput('node', 'u1-a1');
+      fixture.detectChanges();
+      await settle();
+
+      expect(goToNode).toHaveBeenCalledWith('u1-a1');
+      expect(info).not.toHaveBeenCalled();
     });
 
     it('hides and shows the panel from the HUD button', async () => {

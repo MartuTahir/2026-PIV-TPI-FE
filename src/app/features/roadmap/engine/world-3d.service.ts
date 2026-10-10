@@ -22,6 +22,9 @@ import {
 import { AvatarModularService } from './avatar-modular.service';
 import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import type { TileRef } from '../domain/world-gen/hex-math';
+import { hexPath } from '../domain/world-gen/hex-path';
+import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -210,6 +213,15 @@ const MOON_DUST_MAX = 24;
 const MOON_DUST_LIFE = 0.9;
 /** How long the arrow over a character asked for stays up (seconds). */
 const NPC_HIGHLIGHT_SECONDS = 8;
+/** How far from a character the node list leaves the student (characters have no collider). */
+const NPC_STAND_RING = 1.3;
+
+/**
+ * What happened when the node list asked to go to a node: the character is walking there, the
+ * node's stretch is still under the fog, the node has no place in this world (a milestone), or the
+ * world or the character are not loaded yet (nothing to say: the trip is just not possible yet).
+ */
+export type NodeTrip = 'walking' | 'fogged' | 'nowhere' | 'notReady';
 // Moon characters, all brought to ~1.45u (a bit taller than the student): the alien is ~3.8u
 // tall in the kit, the astronauts ~3.2u and the mechs ~3.5u
 const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
@@ -299,6 +311,8 @@ export class World3dService {
   private sz = 1.73;
   private colliders: Collider[] = [];
   private walk = new Set<string>();
+  /** Road tiles (`q,r`): the route to a node prefers them. */
+  private roadKeys = new Set<string>();
   private castleXZ = { x: 0, z: 0 };
   private groups = new Map<string, THREE.Object3D[]>();
   private fogWall: THREE.Sprite[] = [];
@@ -1238,8 +1252,11 @@ export class World3dService {
         new THREE.Vector3(ax, 0, az),
         new THREE.Vector3(bx, 0, bz),
       ]);
-      // Head height for the guide arrow. `precise` measures the skinned vertices with their bones:
-      // the space kit rigs carry a huge internal scale, so the rough box lands ±100 units off
+      // Head height for the guide arrow. updateMatrixWorld(true) is REQUIRED, do not remove it: a
+      // freshly cloned space kit rig has stale bone matrices and measures ~10 units tall instead
+      // of ~1.4 (its armature carries a huge internal scale). `precise` measures the skinned
+      // vertices with their bones, so the height also holds for a rig already posed (the rough
+      // box gave -121 there).
       model.updateMatrixWorld(true);
       const top = new THREE.Box3().setFromObject(model, true).max.y;
       this.npcs.push({ ctl, spot, top });
@@ -1337,6 +1354,7 @@ export class World3dService {
 
     this.refreshVisibility();
     this.walk = new Set([...layout.tiles, ...layout.roads].map(t => `${t.q},${t.r}`));
+    this.roadKeys = new Set(layout.roads.map(t => `${t.q},${t.r}`));
 
     await this.charController.loadAnimations();
     await this.charController.setAvatar(avatar, this.scene);
@@ -1459,29 +1477,128 @@ export class World3dService {
   }
 
   /**
-   * Places the character next to a chest (HU-05, T-05.4: the unit's content list links to each
-   * node). The proximity check of the next frame then reports it, so the chest panel opens as if
-   * the student had walked there. Returns false when the chest is not in this world or its stretch
-   * is still under the fog.
+   * Walks the character to any node of the unit's list (HU-05, T-05.4), along the road: a content
+   * node to its chest (or, on the moon, to the character holding it); a challenge to its tower (or,
+   * on the moon, to the character that is the theoretical challenge). A character it goes to waves
+   * under the arrow. On arrival the proximity check opens the same panel as walking there by hand.
+   * Says why when it cannot go: the node's stretch is under the fog, or it has no place in this
+   * world (e.g. a milestone).
    */
-  goToAttachment(attachmentId: string): boolean {
-    const chest = this.layout?.attachments.find(x => x.attachmentId === attachmentId);
-    const char = this.charController?.char;
-    if (!chest || !char || !this.callbacks?.isOpenGroup(chest.moduleId)) return false;
-    this.charController?.clearTarget();
-    // Space: no chests; the student goes to the character holding the annex, which waves
-    if (this.layout?.annexesByNpc) {
-      const holder = this.holderOf(chest.moduleId);
-      if (!holder) return false;
-      const n = holder.ctl.root.position;
-      char.position.set(n.x + 0.9, 0, n.z + 0.9);
-      this.highlightNpc(holder.spot.moduleId);
-      return true;
+  goToNode(nodeId: string): NodeTrip {
+    if (!this.layout || !this.charController?.char) return 'notReady';
+    const spot = this.nodeSpot(nodeId);
+    if (!spot) return 'nowhere';
+    if (!this.callbacks?.isOpenGroup(spot.group)) return 'fogged';
+    this.walkTo(spot.x, spot.z);
+    if (spot.npcModuleId) this.highlightNpc(spot.npcModuleId);
+    return 'walking';
+  }
+
+  /** Where the character stands to reach a node, the fog stretch it belongs to and who to wave. */
+  private nodeSpot(
+    nodeId: string,
+  ): { group: string; x: number; z: number; npcModuleId?: string } | null {
+    const chest = this.layout?.attachments.find(x => x.attachmentId === nodeId);
+    if (chest) {
+      // Space: no chests; the student goes to the character holding the annex
+      if (this.layout?.annexesByNpc) {
+        const holder = this.holderOf(chest.moduleId);
+        if (!holder) return null;
+        const n = holder.ctl.root.position;
+        const npcModuleId = holder.spot.moduleId;
+        return { group: chest.moduleId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId };
+      }
+      const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
+      return { group: chest.moduleId, ...this.standBy(px, pz, this.outsideCollider()) };
     }
-    const [px, pz] = this.ax(chest.q, chest.r, chest.ox, chest.oz);
-    // A small offset: the chest collider pushes the character out to its edge.
-    char.position.set(px + 0.05, 0, pz);
-    return true;
+    const m = this.layout?.modules.find(x => x.moduleId === nodeId);
+    if (!m || nodeId.startsWith('__')) return null;
+    if (this.isNpcChallenge(m)) {
+      const keeper = this.npcs.find(n => n.spot.role === 'keeper' && n.spot.moduleId === nodeId);
+      if (!keeper) return null;
+      const n = keeper.ctl.root.position;
+      return { group: nodeId, ...this.standBy(n.x, n.z, NPC_STAND_RING), npcModuleId: nodeId };
+    }
+    const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
+    return { group: nodeId, ...this.standBy(x, z, this.outsideCollider()) };
+  }
+
+  /** The character's own radius in the collision check (CharacterController pushes out to r + this). */
+  private charPad(): number {
+    return this.sx * 0.25;
+  }
+
+  /**
+   * Distance from a tower or chest center that the collision lets the character reach (collider
+   * `sx * 0.42` + its own radius + a margin): still inside the radius that opens their panel
+   * (2.2 for towers, `sx * 1.02` for chests).
+   */
+  private outsideCollider(): number {
+    return this.sx * 0.42 + this.charPad() + 0.15;
+  }
+
+  /**
+   * A point at `ring` from a target where the character can actually stand: on a walkable hex,
+   * outside every collider and on this side of the fog. Without one (should not happen) it falls
+   * back to the target itself, which `walkTo` never teleports onto when it is not walkable.
+   */
+  private standBy(x: number, z: number, ring: number): GroundPoint {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return { x, z };
+    const frontier = this.frontier;
+    const from = { x: char.position.x, z: char.position.z };
+    return (
+      standSpot({ x, z }, ring, from, p => {
+        if (!this.walk.has(ctl.hexAt(p.x, p.z))) return false;
+        if (insideAny(p, this.colliders, this.charPad())) return false;
+        return (
+          !frontier || (p.x - frontier.x) * frontier.dx + (p.z - frontier.z) * frontier.dz <= 0
+        );
+      }) ?? { x, z }
+    );
+  }
+
+  /**
+   * Walks to a point following the hexes of the road (it prefers road tiles and never crosses the
+   * fog barrier), instead of a straight line that would get stuck on the void or a building. With
+   * no walkable way there it places the character on the spot, but only if that spot is walkable:
+   * otherwise every step would be reverted and the character would stay stuck there.
+   */
+  private walkTo(x: number, z: number): void {
+    const ctl = this.charController;
+    const char = ctl?.char;
+    if (!ctl || !char) return;
+    const tileAt = (px: number, pz: number): TileRef => {
+      const [q, r] = ctl.hexAt(px, pz).split(',').map(Number);
+      return { q, r };
+    };
+    const frontier = this.frontier;
+    const path = hexPath(tileAt(char.position.x, char.position.z), tileAt(x, z), {
+      walkable: this.walk,
+      road: this.roadKeys,
+      blocked: frontier
+        ? (t): boolean => {
+            const [cx, cz] = this.ax(t.q, t.r);
+            return (cx - frontier.x) * frontier.dx + (cz - frontier.z) * frontier.dz > 0;
+          }
+        : undefined,
+    });
+    if (!path) {
+      ctl.clearTarget();
+      if (this.walk.has(ctl.hexAt(x, z))) char.position.set(x, 0, z);
+      return;
+    }
+    // Through the center of every hex on the way, and the exact spot at the end. A center inside a
+    // collider (a tower set off its hex center) is skipped: the character could never reach it.
+    const waypoints = path
+      .slice(0, -1)
+      .map((t): GroundPoint => {
+        const [px, pz] = this.ax(t.q, t.r);
+        return { x: px, z: pz };
+      })
+      .filter(p => !insideAny(p, this.colliders, this.charPad()));
+    ctl.setRoute([...waypoints, { x, z }]);
   }
 
   /** Space: theoretical challenges are characters, not towers. */
@@ -3391,5 +3508,6 @@ export class World3dService {
     this.groups.clear();
     this.colliders = [];
     this.walk.clear();
+    this.roadKeys.clear();
   }
 }

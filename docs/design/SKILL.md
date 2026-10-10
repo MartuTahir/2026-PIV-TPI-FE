@@ -1,17 +1,17 @@
 ---
 name: design
-description: Mandatory rules for any UI work in the TPI 2026 frontend — new screens, restyles, components, forms, modals, dashboards. Requires the Impeccable skill, enforces accessibility (WCAG 2.2 AA — color blindness, screen readers, keyboard navigation, ARIA) and mandates consuming every generic component from `@2026-p4-fe/ui`, opening a GitHub issue on the UI kit when one is missing.
+description: Entry point for any UI work in the TPI 2026 frontend — requires Impeccable, mandates consuming every generic component from `@2026-p4-fe/ui` (opening a UI-kit issue when one is missing) and routes to the companion skills in `docs/skills` (accessibility/WCAG 2.2 AA/keyboard focus/screen readers, Nielsen heuristics, overlays & disclosure, list views).
 ---
 
-# Design & Accessibility Skill — TPI 2026 Frontend
+# Design Skill — TPI 2026 Frontend
 
-Use this skill **before touching any template (`.html`), component stylesheet (`.css`) or presentational component (`ui/`)**. It complements `AGENTS.md`; when both apply, the stricter rule wins.
+Use this skill **before touching any template (`.html`), component stylesheet (`.css`) or presentational component (`ui/`)**. It complements `AGENTS.md`. Priority order when rules conflict, here and across the companion skills: see §3.
 
-The three pillars, in order:
+The pillars, in order:
 
 1. **Impeccable** drives the design process.
 2. **`@2026-p4-fe/ui`** provides every generic component — never rebuild one.
-3. **Accessibility (WCAG 2.2 AA)** is a release criterion, not a nice-to-have.
+3. **Accessibility (WCAG 2.2 AA)** and **Nielsen’s heuristics** are release criteria, not nice-to-haves — see the companion skills in §3.
 
 ---
 
@@ -85,76 +85,25 @@ The issue body must include:
 2. **Use case** — which feature and screen needs it (link the mock or screenshot).
 3. **Proposed API** — `input()`s, `output()`s, content projection slots, variants and sizes aligned with the existing ones (`'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'ghost' | 'quiet' | 'link'`, `'sm' | 'md' | 'lg'`).
 4. **States** — default, hover, focus, active, disabled, loading, error, empty.
-5. **Accessibility requirements** — role, accessible name, keyboard interaction, focus management, ARIA attributes (see §3).
+5. **Accessibility requirements** — role, accessible name, keyboard interaction, focus management, ARIA attributes (see the `accessibility` skill).
 6. **Why existing components don't cover it.**
 
 While the issue is open, compose the closest existing `Generic*` components in the feature's `ui/` folder and leave a reference to the issue (`// TODO(ui-kit#123): replace with GenericXxx`). Do not build a polished one-off copy that will drift from the library.
 
 ---
 
-## 3. Accessibility rules (WCAG 2.2 AA)
+## 3. Companion skills (required reading by task)
 
-The platform is used by students with diverse abilities. Every screen must be fully usable **with only a keyboard, with a screen reader, without perceiving color, and at 200% zoom**. `angular.configs.templateAccessibility` is already enabled in `eslint.config.mjs`; lint passing is the floor, not the goal.
+Detailed rules live in `docs/skills/`. Load the ones that apply **before** touching a template or stylesheet:
 
-### 3.1 Semantics and structure
+| Skill                                                                   | Use it when                                                                                                                   |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [`accessibility`](../skills/accessibility/SKILL.md)                     | **Always** for UI work — WCAG 2.2 AA: semantics, keyboard, ARIA, color blindness, zoom, motion, forms, i18n.                  |
+| [`nielsen-heuristics`](../skills/nielsen-heuristics/SKILL.md)           | **Always** for UI work — the 10 heuristics with project rules and a PR checklist.                                             |
+| [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md) | Before adding a modal/drawer/confirmation, or a dense screen: avoid modals (page → drawer → inline), use `GenericDisclosure`. |
+| [`list-views`](../skills/list-views/SKILL.md)                           | Any collection screen: `GenericViewToggle` (cards ↔ list), centered `GenericPagination`, loading/empty/error states.          |
 
-- Native elements first: `<button>` for actions, `<a href>`/`routerLink` for navigation, `<label>`/`<input>` for forms, `<table>` for tabular data. Never `<div (click)>`.
-- Landmarks on every page: `<header>`, `<nav>`, `<main>` (exactly one), `<footer>`; `<aside>`/`<section aria-labelledby>` where appropriate.
-- Exactly one `<h1>` per page and a logical heading order (no skipped levels). Headings describe content, not styling — use `GenericTitle`/`GenericSubtitle` with the correct level.
-- Lists of things are `<ul>`/`<ol>`; groups of related controls use `<fieldset>` + `<legend>`.
-- `<html lang>` must reflect the active language (`es-AR` / `en`) when the language switcher changes it.
-- Each route sets a descriptive `title` (`Route.title` / `TitleStrategy`), translated through `core/i18n`.
-
-### 3.2 Keyboard navigation (tabbing)
-
-- **Everything interactive is reachable and operable with the keyboard**: `Tab` / `Shift+Tab` to move, `Enter` / `Space` to activate, `Esc` to close.
-- Tab order follows visual reading order. **Never use `tabindex` > 0.** Use `tabindex="0"` only on custom widgets with a proper role, and `tabindex="-1"` only for programmatic focus targets.
-- **Visible focus always**: style `:focus-visible` with a high-contrast outline (≥ 3:1 against the background, ≥ 2px). Never `outline: none` without a replacement.
-- Provide a **"Skip to main content"** link as the first focusable element of the shell.
-- **Modals and drawers**: move focus inside on open, trap focus while open (`cdkTrapFocus` from `@angular/cdk/a11y`), close with `Esc`, and **return focus to the trigger** on close.
-- Composite widgets (tabs, menus, radio groups, listboxes, steppers) follow the [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/patterns/) keyboard pattern — one tab stop, arrow keys inside (`ListKeyManager` / `FocusKeyManager` from the CDK).
-- On route change, move focus to the page `<h1>` or `<main>` so keyboard and screen reader users start at the new content.
-- No keyboard traps, and no functionality only available on hover or drag (provide a keyboard alternative, e.g. for drag-and-drop in the roadmap or code editor).
-
-### 3.3 Screen readers and ARIA
-
-- **First rule of ARIA**: don't use ARIA if a native element does the job. Bad ARIA is worse than none.
-- **Every interactive element has an accessible name.** Icon-only buttons (close, edit, delete, menu) need `aria-label` — always translated: `[attr.aria-label]="'common.actions.close' | t"`.
-- Decorative icons and images: `aria-hidden="true"` / `alt=""`. Informative images: meaningful `alt`. Charts (`GenericChart`) and the 3D roadmap need a text alternative (summary or data table).
-- Expose state, not just visuals: `aria-expanded` + `aria-controls` (dropdowns, accordions, drawers), `aria-selected` (tabs), `aria-current="page"` (active nav item), `aria-pressed` (toggles), `aria-disabled` when a control must stay focusable.
-- **Dynamic content is announced**: toasts, form submission results, loading completion and errors use a live region (`aria-live="polite"`, `role="alert"` only for urgent errors) or `LiveAnnouncer` from the CDK. Loading containers set `aria-busy="true"`; `GenericSpinner` must have a text label.
-- `GenericCountdownTimer`: don't announce every second — announce meaningful thresholds (e.g. 5 min, 1 min left) and warn before time runs out.
-- Tables have `<th scope>` headers and a caption or `aria-label`.
-
-### 3.4 Color blindness and visual perception
-
-- **Never convey information by color alone.** Status, grades, correct/incorrect answers, risk badges (P90/P10), difficulty, activity status and chart series must also carry **text, an icon, a shape or a pattern**.
-- Avoid relying on red/green (or blue/purple) pairs to distinguish meaning; if the palette requires them, add a secondary cue.
-- **Contrast** (in both light and dark themes): body text ≥ **4.5:1**, large text (≥ 24px or ≥ 18.66px bold) ≥ **3:1**, UI components, borders of inputs and focus indicators ≥ **3:1**. Placeholder and disabled-but-meaningful text also count.
-- Links inside text are distinguishable without color (underline).
-- Test with Chrome DevTools → _Rendering_ → **Emulate vision deficiencies** (protanopia, deuteranopia, tritanopia, achromatopsia) on every new screen.
-
-### 3.5 Zoom, reflow and sizing
-
-- Usable at **200% zoom** and reflows to a **320px-wide** viewport without horizontal scrolling (except code blocks, tables and the editor).
-- Use `rem`/`em` for font sizes and spacing; never fixed heights that clip text. Respect user text-spacing overrides.
-- **Target size ≥ 24×24 CSS px** (WCAG 2.2); aim for 44×44 on touch-first controls.
-
-### 3.6 Motion and animation
-
-- Respect `prefers-reduced-motion: reduce`: disable or reduce non-essential animations (XP bar fills, streak flame, confetti, 3D camera moves in the roadmap, parallax, auto-scrolling).
-- Nothing flashes more than 3 times per second. Auto-playing motion longer than 5s needs a pause control.
-
-### 3.7 Forms
-
-- Every field has a visible `<label>` (placeholder is never the label). Required fields are indicated in text, not only with `*` or color.
-- Errors: shown in text next to the field, linked with `aria-describedby`, field marked `aria-invalid="true"`, and focus moves to the first invalid field on submit. Error messages say how to fix the problem.
-- Use the correct `type` and `autocomplete` (`email`, `current-password`, `new-password`, `given-name`...).
-- Don't clear the user's input on error; don't submit or navigate on focus/change alone.
-
-### 3.8 Internationalization
-
-- All visible text **and** all accessible names (`aria-label`, `alt`, `title`, live announcements) go through `core/i18n` (`t` pipe / `I18nPort`), with keys in both `es.json` and `en.json`.
+Priority when rules conflict: `AGENTS.md` > accessibility > these skills > Impeccable suggestions.
 
 ---
 
@@ -163,11 +112,8 @@ The platform is used by students with diverse abilities. Every screen must be fu
 Before opening (or marking ready) a PR that changes UI, verify and mention in the PR description:
 
 - [ ] Only `@2026-p4-fe/ui` components and tokens used; any gap has a UI-kit issue linked in the PR.
-- [ ] `/impeccable audit` run on the changed screens; findings fixed or justified.
-- [ ] **Keyboard-only pass**: every action reachable with `Tab`, visible focus, logical order, modals trap and restore focus, `Esc` closes overlays.
-- [ ] **Screen reader pass** (NVDA on Windows, VoiceOver on macOS): names, roles, states and announcements make sense.
-- [ ] **Vision deficiency emulation** checked; no information by color alone; contrast meets AA in light and dark themes.
-- [ ] **200% zoom / 320px** reflow checked.
-- [ ] `prefers-reduced-motion` respected.
-- [ ] Lighthouse or axe DevTools accessibility check with no serious/critical issues.
-- [ ] `npm run lint:all` passes (includes template accessibility rules).
+- [ ] `/impeccable audit` run on the changed screens; findings fixed or justified; Nielsen scores recorded.
+- [ ] Accessibility Definition of Done from [`accessibility`](../skills/accessibility/SKILL.md) §3 completed.
+- [ ] No new modal unless it fits the exceptions in [`overlays-and-disclosure`](../skills/overlays-and-disclosure/SKILL.md); dense content collapsed with `GenericDisclosure`.
+- [ ] List screens have the cards/list toggle and a centered `GenericPagination` ([`list-views`](../skills/list-views/SKILL.md)).
+- [ ] `npm run lint:all` passes.

@@ -28,6 +28,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageCourseCatalog',
     'editCourseCatalog',
     'listOwnCohorts',
+    'viewAttemptEvidence',
   ],
   GESTOR: ['manageUsers', 'manageWhitelist', 'editCourseCatalog', 'listOwnCohorts'],
   ADMIN: [

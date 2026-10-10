@@ -51,6 +51,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -522,11 +523,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
-    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
-    // the world is loaded; the proximity check then opens the chest detail.
+    // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
+    // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
+    // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
+      if (node && !this.loading()) untracked(() => this.goToNode(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -784,6 +786,39 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
   }
 
+  /**
+   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
+   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
+   * walk short with the keyboard) and repeats the fog message.
+   */
+  protected pickNode(nodeId: string): void {
+    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+  }
+
+  /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
+  private goToNode(nodeId: string): void {
+    const trip = this.world3d.goToNode(nodeId);
+    if (trip === 'fogged') {
+      // The stretch opens when the last open challenge is complete (passed and its annexes read)
+      const ids = this.towerIds();
+      const blocking = ids[Math.max(0, this.unlockedCount() - 1)];
+      const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
+      this.showToast(
+        title
+          ? `🌫️ Todavía está bajo la niebla: primero completá «${title}».`
+          : '🌫️ Todavía está bajo la niebla: completá el desafío anterior.',
+      );
+    } else if (trip === 'nowhere') {
+      const activity = this.activityOf(nodeId);
+      const name = activity?.name ?? 'Ese nodo';
+      this.showToast(
+        activity?.type === 'milestone'
+          ? `📍 «${name}» es el hito de la unidad: no tiene un lugar en el mapa.`
+          : `📍 «${name}» no tiene un lugar en este mapa.`,
+      );
+    }
+  }
+
   private showToast(msg: string): void {
     this.toastService.info(msg);
   }
@@ -894,9 +929,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             });
           }
         },
-        error: () => {
+        error: (err: unknown) => {
           this.openingAttempt.set(false);
-          this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          // Business refusals (cooldown, exhausted retries, unassigned course) already
+          // reach the student through the global error toast with their own message.
+          if (!(err instanceof ApiError)) {
+            this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          }
         },
       });
   }
