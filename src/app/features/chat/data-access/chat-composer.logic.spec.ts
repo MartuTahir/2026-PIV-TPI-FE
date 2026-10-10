@@ -2,6 +2,7 @@ import {
   ATTACHMENT_BLOCKED_MESSAGE,
   CLOSED_CHANNEL_MESSAGE,
   clipboardHasBlockedPayload,
+  describeChatSendFailure,
   isConversationClosed,
 } from './chat-composer.logic';
 
@@ -36,5 +37,29 @@ describe('chat composer rules', () => {
     expect(clipboardHasBlockedPayload(withFile)).toBe(true);
     expect(clipboardHasBlockedPayload(textOnly)).toBe(false);
     expect(clipboardHasBlockedPayload(null)).toBe(false);
+  });
+
+  it('translates broker reasons without treating ROOM_CLOSED as an invalid message', () => {
+    expect(describeChatSendFailure({ status: 422, code: 'ROOM_CLOSED' })).toEqual({
+      text: null,
+      closesRoom: true,
+      retryAfterSeconds: null,
+    });
+    expect(describeChatSendFailure({ status: 422, code: 'UNSUPPORTED_CONTENT' }).text).toBe(
+      'Formato de contenido no admitido.',
+    );
+    expect(describeChatSendFailure({ status: 400, code: 'BLANK' }).text).toBe(
+      'El mensaje está vacío.',
+    );
+    expect(describeChatSendFailure({ status: 400, code: 'TOO_LONG' }).text).toBe(
+      'El mensaje supera los 2000 caracteres.',
+    );
+    expect(
+      describeChatSendFailure({ status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 5 }),
+    ).toEqual({
+      text: 'Esperá 5 segundos antes de enviar de nuevo.',
+      closesRoom: false,
+      retryAfterSeconds: 5,
+    });
   });
 });

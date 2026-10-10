@@ -24,10 +24,10 @@ describe('STOMP frames', () => {
 
   it('builds a same-host websocket url', () => {
     expect(chatWebSocketUrl({ protocol: 'http:', host: 'localhost:4200' })).toBe(
-      'ws://localhost:4200/ws',
+      'ws://localhost:4200/api/chat/ws',
     );
     expect(chatWebSocketUrl({ protocol: 'https:', host: 'tpi.example' })).toBe(
-      'wss://tpi.example/ws',
+      'wss://tpi.example/api/chat/ws',
     );
   });
 });

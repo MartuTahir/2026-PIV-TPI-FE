@@ -45,26 +45,35 @@ export function toChatRoom(channel: ChatChannelDto): ChatRoom {
   };
 }
 
-/** Body of `POST /api/chat/conversations`. `courseId` is the shared active course. */
+/** Student pair sent to `POST /api/chat/conversations`. Support chats are a different body. */
 export interface OpenConversationRequest {
-  recipientId: string;
-  courseId: string;
+  actor: { id: string; role: 'STUDENT' };
+  peer: { id: string; role: 'STUDENT' };
+  course: {
+    id: string;
+    phase: 'ACTIVE';
+    student_ids: string[];
+    teacher_ids: [];
+  };
 }
 
-/** Room created by `POST /api/chat/conversations`. Either id field is the channel to open. */
+/** Room id returned by `POST /api/chat/conversations`. */
 export interface OpenConversationResponse {
   id?: string | null;
-  channelId?: string | null;
+  channel_id?: string | null;
 }
 
 /** Channel id returned when a direct conversation is created. */
 export function openedChannelId(response: OpenConversationResponse): string | null {
-  const id = response.channelId ?? response.id;
+  const id = response.channel_id ?? response.id;
   if (typeof id !== 'string' || id.length === 0) {
     return null;
   }
   return id;
 }
+
+/** How a reply is marked. Absent on a new message: the backend treats that as DIRECT. */
+export type ChatReplyType = 'THREAD_REPLY' | 'QUOTE';
 
 /**
  * Legacy HTTP payload returned by `POST /api/chat/messages`.
@@ -248,13 +257,34 @@ export interface StompSubscriptionHandle {
   readonly unsubscribe: () => void;
 }
 
-/** Body of STOMP SEND `/app/channels/{channelId}/send`. */
+/**
+ * Body of STOMP SEND `/app/channels/{channelId}/send`
+ * and of `POST /api/chat/channels/{channelId}/messages`.
+ * `parent_message_id` and `reply_type` are sent only when this message replies to another.
+ */
 export interface ChatStompSendPayload {
-  clientMessageId: string;
   content: string;
-  replyType: 'DIRECT';
-  parentMessageId: null;
+  client_message_id: string;
+  parent_message_id?: string;
+  reply_type?: ChatReplyType;
 }
+
+/** Message stored by `POST /api/chat/channels/{channelId}/messages`. */
+export interface ChatChannelMessage {
+  id: string;
+  channel_id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+  parent_message_id: string | null;
+  reply_type: ChatReplyType | 'DIRECT' | null;
+}
+
+/** What that POST means. 202 does not include a delivered message. */
+export type ChannelMessagePostResult =
+  | { outcome: 'created'; message: ChatChannelMessage }
+  | { outcome: 'existing'; message: ChatChannelMessage }
+  | { outcome: 'pending' };
 
 /**
  * Answer of `GET /api/chat/eligibility/{recipientId}`.
@@ -283,20 +313,21 @@ export interface ChatChannelStatusEvent {
   access?: ChatChannelAccess;
 }
 
-/** Rejection pushed on `/user/queue/errors`. `code` is the token after the status, e.g. `ROOM_CLOSED`. */
+/**
+ * Rejection from `/user/queue/errors` or a STOMP ERROR frame.
+ * `retryAfterSeconds` is the third token of `429 RATE_LIMITED {seconds}`.
+ */
 export interface ChatQueueError {
   status?: number;
   code?: string;
   detail?: string;
+  retryAfterSeconds?: number;
 }
 
-/** Chat frame from `/user/queue/messages`. Presence frames are not stored. */
+/** Live message from `/topic/channels/{channelId}` or `/user/queue/messages`. */
 export interface IncomingChatMessage {
-  type?: 'MESSAGE';
-  id?: string;
-  clientMessageId?: string;
+  messageId: string;
   channelId?: string;
-  content?: string;
-  body?: string;
   authorId?: string;
+  body: string;
 }

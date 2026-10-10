@@ -10,6 +10,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+
 import {
   openedChannelId,
   sharedActiveCourseId,
@@ -17,7 +19,7 @@ import {
   type ChatRoom,
   type EligibilityResponse,
 } from '../../data-access/chat.models';
-import { ChatService } from '../../data-access/chat.service';
+import { ChatService, isNotEligibleError } from '../../data-access/chat.service';
 
 /** Lists `GET /api/chat/channels` and opens a direct chat after eligibility. */
 @Component({
@@ -194,6 +196,7 @@ import { ChatService } from '../../data-access/chat.service';
 })
 export class ChannelListPageComponent {
   private readonly chat = inject(ChatService);
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly channelsResource = this.chat.channels;
@@ -239,12 +242,13 @@ export class ChannelListPageComponent {
 
   openDirect(courseId: string): void {
     const recipientId = this.recipientId().trim();
-    if (!recipientId || !courseId || this.opening()) {
+    const actorId = this.auth.currentUser()?.id;
+    if (!this.eligibility()?.eligible || !recipientId || !courseId || !actorId || this.opening()) {
       return;
     }
     this.opening.set(true);
     this.eligibilityError.set(null);
-    this.chat.openConversation(recipientId, courseId).subscribe({
+    this.chat.openConversation(actorId, recipientId, courseId).subscribe({
       next: response => {
         this.opening.set(false);
         const channelId = openedChannelId(response);
@@ -254,9 +258,13 @@ export class ChannelListPageComponent {
         }
         void this.router.navigate(['/chat', channelId]);
       },
-      error: () => {
+      error: (error: unknown) => {
         this.opening.set(false);
-        this.eligibilityError.set('No se pudo abrir el chat.');
+        this.eligibilityError.set(
+          isNotEligibleError(error)
+            ? 'No pueden chatear: no comparten un curso activo.'
+            : 'No se pudo abrir el chat.',
+        );
       },
     });
   }

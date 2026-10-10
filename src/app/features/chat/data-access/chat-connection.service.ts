@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type {
   ChatChannelStatusEvent,
   ChatQueueError,
+  ChatReplyType,
   ChatStompSendPayload,
   IncomingChatMessage,
 } from './chat.models';
@@ -17,6 +18,19 @@ import {
 /** Opens the chat WebSocket. Tests replace it. */
 export type ChatWebSocketFactory = (url: string) => StompSocket;
 
+/** Milliseconds to wait before attempt `n` (0-based), including jitter. */
+export type ChatReconnectDelay = (attempt: number) => number;
+
+export const CHAT_RECONNECT_DELAY = new InjectionToken<ChatReconnectDelay>('CHAT_RECONNECT_DELAY', {
+  providedIn: 'root',
+  factory: (): ChatReconnectDelay => {
+    return (attempt: number): number => {
+      const exponential = Math.min(15_000, 500 * 2 ** Math.min(attempt, 8));
+      return exponential + Math.floor(Math.random() * 250);
+    };
+  },
+});
+
 export const CHAT_WEB_SOCKET_FACTORY = new InjectionToken<ChatWebSocketFactory>(
   'CHAT_WEB_SOCKET_FACTORY',
   {
@@ -30,7 +44,7 @@ export const CHAT_WEB_SOCKET_FACTORY = new InjectionToken<ChatWebSocketFactory>(
 const CHANNEL_STATUS_QUEUE = '/user/queue/channel-status';
 const ERRORS_QUEUE = '/user/queue/errors';
 const MESSAGES_QUEUE = '/user/queue/messages';
-const PLAIN_QUEUE_ERROR = /^(\d{3})\s+(\S+)$/;
+const PLAIN_QUEUE_ERROR = /^(\d{3})(?:\s+(\S+))?(?:\s+(\S+))?\s*$/;
 
 /**
  * STOMP session for one open channel.
@@ -40,8 +54,11 @@ const PLAIN_QUEUE_ERROR = /^(\d{3})\s+(\S+)$/;
 @Injectable({ providedIn: 'root' })
 export class ChatConnectionService {
   private readonly createSocket = inject(CHAT_WEB_SOCKET_FACTORY);
+  private readonly reconnectDelay = inject(CHAT_RECONNECT_DELAY);
 
   readonly connected = signal(false);
+  /** `connected` after CONNECTED, `reconnecting` while a retry is pending, otherwise `offline`. */
+  readonly linkState = signal<'connected' | 'reconnecting' | 'offline'>('offline');
   readonly channelStatus = signal<ChatChannelStatusEvent | null>(null);
   readonly rejection = signal<ChatQueueError | null>(null);
   readonly transportError = signal<string | null>(null);
@@ -50,56 +67,68 @@ export class ChatConnectionService {
 
   private socket: StompSocket | null = null;
   private activeChannelId: string | null = null;
+  private topicSubscriptionId: string | null = null;
+  private userQueuesSubscribed = false;
+  private pendingAttempt: { channelId: string; content: string; clientMessageId: string } | null =
+    null;
+  private reconnectAttempt = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private closedByUser = false;
 
-  /** Opens the socket and, once the broker answers CONNECTED, subscribes to the user queues. */
+  /**
+   * Opens the socket for `channelId`.
+   * A later room keeps the socket and replaces only `/topic/channels/{channelId}`.
+   */
   open(channelId: string): void {
-    this.close();
+    const switching = this.activeChannelId !== null && this.activeChannelId !== channelId;
+    this.closedByUser = false;
     this.activeChannelId = channelId;
     this.transportError.set(null);
     this.rejection.set(null);
-    this.channelStatus.set(null);
     this.incomingMessage.set(null);
-
-    let socket: StompSocket;
-    try {
-      socket = this.createSocket(chatWebSocketUrl(globalThis.location));
-    } catch {
-      this.transportError.set('No se pudo abrir la conexión del chat.');
+    if (switching) {
+      this.channelStatus.set(null);
+      this.pendingAttempt = null;
+    }
+    if (!this.socket) {
+      this.connect();
       return;
     }
-    this.socket = socket;
-    socket.onopen = (): void => {
-      socket.send(encodeStompFrame('CONNECT', { 'accept-version': '1.2', 'heart-beat': '0,0' }));
-    };
-    socket.onmessage = (event): void => {
-      this.consume(String(event.data));
-    };
-    socket.onerror = (): void => {
-      this.transportError.set('No se pudo abrir la conexión del chat.');
-      this.connected.set(false);
-    };
-    socket.onclose = (): void => {
-      this.connected.set(false);
-    };
+    if (this.connected()) {
+      this.subscribeTopic(channelId);
+    }
   }
 
   /**
-   * Publishes plain text. Returns the `clientMessageId` echoed by the broker,
-   * or `null` when the socket is not connected.
+   * Publishes plain text. Returns the `client_message_id` written on the frame.
+   * The same id is reused when the same text is sent again after a rejection.
+   * A reply adds `parent_message_id` and `reply_type`. A new message sends neither.
    */
-  send(channelId: string, content: string): string | null {
+  send(
+    channelId: string,
+    content: string,
+    reply?: { parentMessageId: string; replyType: ChatReplyType },
+  ): string | null {
     if (!this.socket || !this.connected()) {
       this.transportError.set('El chat en vivo no está conectado.');
       return null;
     }
     this.rejection.set(null);
-    const clientMessageId = crypto.randomUUID();
+    this.transportError.set(null);
+    const retry =
+      this.pendingAttempt?.channelId === channelId && this.pendingAttempt.content === content
+        ? this.pendingAttempt.clientMessageId
+        : null;
+    const clientMessageId = retry ?? crypto.randomUUID();
     const payload: ChatStompSendPayload = {
-      clientMessageId,
       content,
-      replyType: 'DIRECT',
-      parentMessageId: null,
+      client_message_id: clientMessageId,
     };
+    if (reply) {
+      payload.parent_message_id = reply.parentMessageId;
+      payload.reply_type = reply.replyType;
+    }
     this.socket.send(
       encodeStompFrame(
         'SEND',
@@ -110,14 +139,30 @@ export class ChatConnectionService {
         JSON.stringify(payload),
       ),
     );
+    this.pendingAttempt = { channelId, content, clientMessageId };
     return clientMessageId;
+  }
+
+  /** Drops the pending id once the live echo of that text arrives. */
+  clearPendingIfEcho(body: string): boolean {
+    if (this.pendingAttempt?.content !== body) {
+      return false;
+    }
+    this.pendingAttempt = null;
+    return true;
   }
 
   close(): void {
     const socket = this.socket;
+    this.closedByUser = true;
+    this.clearRetry();
+    this.stopHeartbeat();
+    this.unsubscribeTopic();
     this.socket = null;
     this.activeChannelId = null;
+    this.userQueuesSubscribed = false;
     this.connected.set(false);
+    this.linkState.set('offline');
     if (!socket) {
       return;
     }
@@ -126,6 +171,79 @@ export class ChatConnectionService {
       socket.close();
     } catch {
       socket.close();
+    }
+  }
+
+  private connect(): void {
+    let socket: StompSocket;
+    try {
+      socket = this.createSocket(chatWebSocketUrl(globalThis.location));
+    } catch {
+      this.transportError.set('No se pudo abrir la conexión del chat.');
+      return;
+    }
+    this.socket = socket;
+    this.linkState.set(globalThis.navigator.onLine === false ? 'offline' : 'reconnecting');
+    socket.onopen = (): void => {
+      socket.send(
+        encodeStompFrame('CONNECT', { 'accept-version': '1.2', 'heart-beat': '10000,10000' }),
+      );
+    };
+    socket.onmessage = (event): void => {
+      this.consume(String(event.data));
+    };
+    socket.onerror = (): void => {
+      this.transportError.set('No se pudo abrir la conexión del chat.');
+      this.connected.set(false);
+    };
+    socket.onclose = (): void => {
+      if (this.socket !== socket) {
+        return;
+      }
+      this.stopHeartbeat();
+      this.socket = null;
+      this.connected.set(false);
+      this.userQueuesSubscribed = false;
+      if (!this.closedByUser) {
+        this.scheduleReconnect();
+      }
+    };
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closedByUser || this.retryTimer) {
+      return;
+    }
+    this.linkState.set(globalThis.navigator.onLine === false ? 'offline' : 'reconnecting');
+    const wait = this.reconnectDelay(this.reconnectAttempt);
+    this.reconnectAttempt += 1;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.closedByUser) {
+        this.connect();
+      }
+    }, wait);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  /** A newline is a STOMP heartbeat. */
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      this.socket?.send('\n');
+    }, 20_000);
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
     }
   }
 
@@ -138,9 +256,22 @@ export class ChatConnectionService {
   private applyFrame(frame: StompFrame): void {
     if (frame.command === 'CONNECTED') {
       this.connected.set(true);
-      this.subscribe(CHANNEL_STATUS_QUEUE, 'channel-status');
-      this.subscribe(ERRORS_QUEUE, 'errors');
-      this.subscribe(MESSAGES_QUEUE, 'messages');
+      this.linkState.set('connected');
+      this.reconnectAttempt = 0;
+      this.startHeartbeat();
+      if (!this.userQueuesSubscribed) {
+        this.subscribe(CHANNEL_STATUS_QUEUE, 'channel-status');
+        this.subscribe(ERRORS_QUEUE, 'errors');
+        this.subscribe(MESSAGES_QUEUE, 'messages');
+        this.userQueuesSubscribed = true;
+      }
+      if (this.activeChannelId) {
+        this.subscribeTopic(this.activeChannelId);
+      }
+      return;
+    }
+    if (frame.command === 'ERROR') {
+      this.rejection.set(parseQueueErrorBody(frame.body || frame.headers['message'] || ''));
       return;
     }
     if (frame.command !== 'MESSAGE') {
@@ -165,10 +296,7 @@ export class ChatConnectionService {
     this.onStompMessage(frame.body);
   }
 
-  /**
-   * Chat frames arrive as JSON. `PRESENCE` is ignored.
-   * `type === 'MESSAGE'`, or a payload that already carries text, becomes `incomingMessage`.
-   */
+  /** Live frames carry `message_id` and `body`. Presence frames are ignored. */
   private onStompMessage(body: string): void {
     const payload = parseJson(body);
     if (typeof payload !== 'object' || payload === null) {
@@ -183,6 +311,22 @@ export class ChatConnectionService {
   private subscribe(destination: string, id: string): void {
     this.socket?.send(encodeStompFrame('SUBSCRIBE', { id, destination }));
   }
+
+  private subscribeTopic(channelId: string): void {
+    this.unsubscribeTopic();
+    const id = `topic-${channelId}`;
+    this.topicSubscriptionId = id;
+    this.subscribe(`/topic/channels/${channelId}`, id);
+  }
+
+  private unsubscribeTopic(): void {
+    if (!this.topicSubscriptionId || !this.socket) {
+      this.topicSubscriptionId = null;
+      return;
+    }
+    this.socket.send(encodeStompFrame('UNSUBSCRIBE', { id: this.topicSubscriptionId }));
+    this.topicSubscriptionId = null;
+  }
 }
 
 /** Reads a queue error. Plain text such as `403 ROOM_CLOSED` is never passed to `JSON.parse`. */
@@ -190,7 +334,23 @@ export function parseQueueErrorBody(body: string): ChatQueueError {
   const trimmed = body.trim();
   const plain = PLAIN_QUEUE_ERROR.exec(trimmed);
   if (plain) {
-    return { status: Number(plain[1]), code: plain[2] };
+    const code = plain[2];
+    const extra = plain[3];
+    const retryAfterSeconds =
+      code === 'RATE_LIMITED' && extra !== undefined && /^\d+$/.test(extra)
+        ? Number(extra)
+        : undefined;
+    const parsed: ChatQueueError = { status: Number(plain[1]) };
+    if (code) {
+      parsed.code = code;
+    }
+    if (code === 'BLOCKED' && extra) {
+      parsed.detail = extra;
+    }
+    if (retryAfterSeconds !== undefined) {
+      parsed.retryAfterSeconds = retryAfterSeconds;
+    }
+    return parsed;
   }
   if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
     return trimmed.length > 0 ? { detail: trimmed } : {};
@@ -214,7 +374,21 @@ function asChannelStatus(value: unknown): ChatChannelStatusEvent | null {
   if (typeof value !== 'object' || value === null) {
     return null;
   }
-  const candidate = value as { channelId?: unknown; status?: unknown; access?: unknown };
+  const candidate = value as {
+    channel_id?: unknown;
+    channelId?: unknown;
+    status?: unknown;
+    access?: unknown;
+  };
+  const channelId =
+    typeof candidate.channel_id === 'string'
+      ? candidate.channel_id
+      : typeof candidate.channelId === 'string'
+        ? candidate.channelId
+        : undefined;
+  if (!channelId) {
+    return null;
+  }
   const status =
     candidate.status === 'ACTIVE' || candidate.status === 'OPEN'
       ? 'OPEN'
@@ -222,7 +396,7 @@ function asChannelStatus(value: unknown): ChatChannelStatusEvent | null {
         ? 'READ_ONLY'
         : undefined;
   return {
-    channelId: typeof candidate.channelId === 'string' ? candidate.channelId : undefined,
+    channelId,
     status,
     access:
       candidate.access === 'OPEN' || candidate.access === 'CLOSED' ? candidate.access : undefined,
@@ -247,38 +421,24 @@ function asQueueErrorObject(value: unknown): ChatQueueError {
 function asIncomingMessage(value: object): IncomingChatMessage | null {
   const candidate = value as {
     type?: unknown;
-    id?: unknown;
-    clientMessageId?: unknown;
-    channelId?: unknown;
-    content?: unknown;
+    message_id?: unknown;
+    channel_id?: unknown;
+    author_id?: unknown;
     body?: unknown;
-    authorId?: unknown;
-    senderId?: unknown;
   };
   if (candidate.type === 'PRESENCE') {
     return null;
   }
-  if (candidate.type !== undefined && candidate.type !== 'MESSAGE') {
+  if (typeof candidate.message_id !== 'string' || typeof candidate.body !== 'string') {
     return null;
   }
-  const content = typeof candidate.content === 'string' ? candidate.content : undefined;
-  const body = typeof candidate.body === 'string' ? candidate.body : undefined;
-  if (!content && !body) {
+  if (candidate.body.length === 0) {
     return null;
   }
   return {
-    type: candidate.type === 'MESSAGE' ? 'MESSAGE' : undefined,
-    id: typeof candidate.id === 'string' ? candidate.id : undefined,
-    clientMessageId:
-      typeof candidate.clientMessageId === 'string' ? candidate.clientMessageId : undefined,
-    channelId: typeof candidate.channelId === 'string' ? candidate.channelId : undefined,
-    content,
-    body,
-    authorId:
-      typeof candidate.authorId === 'string'
-        ? candidate.authorId
-        : typeof candidate.senderId === 'string'
-          ? candidate.senderId
-          : undefined,
+    messageId: candidate.message_id,
+    channelId: typeof candidate.channel_id === 'string' ? candidate.channel_id : undefined,
+    authorId: typeof candidate.author_id === 'string' ? candidate.author_id : undefined,
+    body: candidate.body,
   };
 }

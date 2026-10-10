@@ -57,11 +57,11 @@ describe('ChatRealtimeService', () => {
     const frame = parseStompFrames(sent ?? '')[0];
     const payload = JSON.parse(frame?.body ?? '{}') as ChatStompSendPayload;
     expect(payload.content).toBe('hola');
-    expect(payload.replyType).toBe('DIRECT');
-    expect(payload.parentMessageId).toBeNull();
-    expect(payload.clientMessageId).toMatch(
+    expect(payload.client_message_id).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
+    expect(payload.parent_message_id).toBeUndefined();
+    expect(payload.reply_type).toBeUndefined();
   });
 
   it('applies a READ_ONLY status for the open channel', () => {

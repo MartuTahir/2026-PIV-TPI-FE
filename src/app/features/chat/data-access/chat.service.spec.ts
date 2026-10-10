@@ -1,6 +1,14 @@
 import '@angular/compiler';
-import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
-import { Injector } from '@angular/core';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  HttpHeaders,
+  HttpResourceRef,
+  HttpResourceRequest,
+  HttpResponse,
+} from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -8,7 +16,7 @@ import { HttpGenericService, RequestOptions } from '../../../core/http/http-gene
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ChatChannelDto,
-  ChatMessageDto,
+  ChatChannelMessage,
   ChatRoom,
   EligibilityResponse,
   OpenConversationResponse,
@@ -16,7 +24,7 @@ import {
   sharedActiveCourseId,
   toChatRoom,
 } from './chat.models';
-import { ChatService } from './chat.service';
+import { ChatService, chatQueueErrorFromHttp, isNotEligibleError } from './chat.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -32,14 +40,8 @@ class HttpGenericServiceStub {
 
   channels: ChatChannelDto[] = [];
 
-  conversation: OpenConversationResponse = { channelId: 'channel-9' };
-
-  postResult: ChatMessageDto = {
-    roomId: 'room-1',
-    authorId: 'user-1',
-    body: 'hola',
-    blocked: false,
-  };
+  conversation: OpenConversationResponse = { channel_id: 'channel-9' };
+  postResult: unknown;
 
   resource<T>(
     urlOrRequestFn: () => string | HttpResourceRequest | undefined,
@@ -60,20 +62,47 @@ class HttpGenericServiceStub {
     this.postBody = body;
     this.postOptions = options;
     const payload = endpoint.includes('/conversations') ? this.conversation : this.postResult;
-    return of(payload as unknown as T);
+    return of(payload as T);
+  }
+}
+
+class HttpClientStub {
+  url = '';
+  body: unknown;
+  status = 201;
+  responseBody: ChatChannelMessage = {
+    id: 'msg-1',
+    channel_id: 'room-1',
+    sender_id: 'user-1',
+    content: 'hola',
+    created_at: '2026-10-08T00:00:00Z',
+    parent_message_id: null,
+    reply_type: null,
+  };
+
+  post(url: string, body: unknown): Observable<HttpResponse<ChatChannelMessage>> {
+    this.url = url;
+    this.body = body;
+    return of(new HttpResponse({ status: this.status, body: this.responseBody }));
   }
 }
 
 describe('ChatService', () => {
   let service: ChatService;
   let httpStub: HttpGenericServiceStub;
+  let httpClient: HttpClientStub;
 
   beforeEach(() => {
     httpStub = new HttpGenericServiceStub();
-    const injector = Injector.create({
-      providers: [ChatService, { provide: HttpGenericService, useValue: httpStub }],
+    httpClient = new HttpClientStub();
+    TestBed.configureTestingModule({
+      providers: [
+        ChatService,
+        { provide: HttpGenericService, useValue: httpStub },
+        { provide: HttpClient, useValue: httpClient },
+      ],
     });
-    service = injector.get(ChatService);
+    service = TestBed.inject(ChatService);
   });
 
   it('queries GET /chat/channels without converting camelCase', () => {
@@ -102,34 +131,52 @@ describe('ChatService', () => {
   it('opens a direct conversation with the shared course id', () => {
     let result: OpenConversationResponse | undefined;
 
-    service.openConversation('student 2', 'course-9').subscribe(response => {
+    service.openConversation('actor-1', 'student 2', 'course-9').subscribe(response => {
       result = response;
     });
 
     expect(httpStub.postEndpoint).toBe('/chat/conversations');
-    expect(httpStub.postBody).toEqual({ recipientId: 'student 2', courseId: 'course-9' });
+    expect(httpStub.postBody).toEqual({
+      actor: { id: 'actor-1', role: 'STUDENT' },
+      peer: { id: 'student 2', role: 'STUDENT' },
+      course: {
+        id: 'course-9',
+        phase: 'ACTIVE',
+        student_ids: ['actor-1', 'student 2'],
+        teacher_ids: [],
+      },
+    });
     expect(httpStub.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(openedChannelId(result ?? {})).toBe('channel-9');
   });
 
-  it('sends POST /chat/messages as camelCase and returns the backend payload', () => {
-    let result: ChatMessageDto | undefined;
+  it('posts a channel message and treats 201, 200 and 202 differently', () => {
+    const outcomes: string[] = [];
 
-    service
-      .sendMessage({ roomId: 'room-1', authorId: 'user-1', body: 'hola' })
-      .subscribe(response => {
-        result = response;
-      });
-
-    expect(httpStub.postEndpoint).toBe('/chat/messages');
-    expect(httpStub.postBody).toEqual({
-      roomId: 'room-1',
-      authorId: 'user-1',
-      body: 'hola',
-      blocked: false,
+    service.postChannelMessage('room 1', 'hola', 'client-1').subscribe(result => {
+      outcomes.push(result.outcome);
     });
-    expect(httpStub.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
-    expect(result).toEqual(httpStub.postResult);
+    httpClient.status = 200;
+    service.postChannelMessage('room 1', 'hola', 'client-1').subscribe(result => {
+      outcomes.push(result.outcome);
+    });
+    httpClient.status = 202;
+    service.postChannelMessage('room 1', 'hola', 'client-1').subscribe(result => {
+      outcomes.push(result.outcome);
+    });
+
+    expect(httpClient.url).toBe('/api/chat/channels/room%201/messages');
+    expect(httpClient.body).toEqual({ content: 'hola', client_message_id: 'client-1' });
+    expect(outcomes).toEqual(['created', 'existing', 'pending']);
+  });
+
+  it('recognises a 403 NOT_ELIGIBLE body', () => {
+    expect(
+      isNotEligibleError(new HttpErrorResponse({ status: 403, error: { reason: 'NOT_ELIGIBLE' } })),
+    ).toBe(true);
+    expect(
+      isNotEligibleError(new HttpErrorResponse({ status: 403, error: { reason: 'OTHER' } })),
+    ).toBe(false);
   });
 
   it('checks GET /chat/eligibility/{recipientId} without converting camelCase', () => {
@@ -153,5 +200,17 @@ describe('ChatService', () => {
       'course-b',
     );
     expect(sharedActiveCourseId({ eligible: false })).toBeNull();
+  });
+
+  it('reads REST 429 seconds from Retry-After', () => {
+    expect(
+      chatQueueErrorFromHttp(
+        new HttpErrorResponse({
+          status: 429,
+          error: { reason: 'RATE_LIMITED' },
+          headers: new HttpHeaders({ 'Retry-After': '5' }),
+        }),
+      ),
+    ).toEqual({ status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 5 });
   });
 });

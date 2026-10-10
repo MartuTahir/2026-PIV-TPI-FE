@@ -2,11 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
+  viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -25,6 +27,7 @@ import {
   ATTACHMENT_BLOCKED_MESSAGE,
   CLOSED_CHANNEL_MESSAGE,
   clipboardHasBlockedPayload,
+  describeChatSendFailure,
   isConversationClosed,
 } from '../../data-access/chat-composer.logic';
 import { ChatConnectionService } from '../../data-access/chat-connection.service';
@@ -51,6 +54,7 @@ import { ChatService } from '../../data-access/chat.service';
           Volver a salas
         </generic-button>
         <h2 class="thread__title">{{ roomName() }}</h2>
+        <p class="thread__connection" role="status" aria-live="polite">{{ connectionLabel() }}</p>
         <p class="thread__lead">Conversación de texto. Los archivos no están permitidos.</p>
       </header>
 
@@ -82,10 +86,14 @@ import { ChatService } from '../../data-access/chat.service';
         />
 
         @if (conversationClosed()) {
-          <p class="thread__closed" role="status" aria-live="polite">{{ closedMessage }}</p>
+          <p id="chat-closed-banner" class="thread__closed" role="status" aria-live="polite">
+            {{ closedMessage }}
+          </p>
         }
 
-        @if (sendError(); as message) {
+        @if (rateLimitText(); as message) {
+          <p class="thread__alert" role="alert">{{ message }}</p>
+        } @else if (sendError(); as message) {
           <p class="thread__alert" role="alert">{{ message }}</p>
         }
 
@@ -107,11 +115,13 @@ import { ChatService } from '../../data-access/chat.service';
           (paste)="onPaste($event)"
         >
           <generic-textarea
+            #composer
             label="Mensaje"
             placeholder="Escribí un mensaje"
             [rows]="3"
             [disabled]="conversationClosed()"
             [attr.aria-disabled]="conversationClosed() ? 'true' : 'false'"
+            [attr.aria-describedby]="conversationClosed() ? 'chat-closed-banner' : null"
             [value]="draft()"
             (valueChange)="draft.set($event)"
           />
@@ -152,7 +162,8 @@ import { ChatService } from '../../data-access/chat.service';
     }
 
     .thread__lead,
-    .thread__closed {
+    .thread__closed,
+    .thread__connection {
       color: var(--tpi-text-secondary, #4b5563);
     }
 
@@ -187,9 +198,13 @@ export class ChannelPageComponent {
   readonly draft = signal('');
   readonly messages = signal<GenericChatMessage[]>([]);
   readonly sendError = signal<string | null>(null);
+  readonly retryAfterSeconds = signal(0);
+  readonly closedByServer = signal(false);
   readonly attachmentAlert = signal(false);
   readonly closedMessage = CLOSED_CHANNEL_MESSAGE;
   readonly attachmentMessage = ATTACHMENT_BLOCKED_MESSAGE;
+
+  private readonly composer = viewChild('composer', { read: ElementRef });
 
   readonly authorId = computed(() => this.auth.currentUser()?.id ?? null);
 
@@ -202,11 +217,30 @@ export class ChannelPageComponent {
   readonly roomName = computed(() => this.room()?.name ?? 'Sala');
 
   readonly conversationClosed = computed(() => {
+    if (this.closedByServer()) {
+      return true;
+    }
     const live = this.connection.channelStatus();
-    const sameChannel = !live?.channelId || live.channelId === this.channelId();
-    const status = sameChannel && live?.status ? live.status : this.room()?.status;
-    const access = sameChannel && live?.access ? live.access : this.room()?.access;
+    const liveMatches = live?.channelId === this.channelId();
+    const status = liveMatches && live?.status ? live.status : this.room()?.status;
+    const access = liveMatches && live?.access ? live.access : this.room()?.access;
     return isConversationClosed(status, access);
+  });
+
+  readonly rateLimitText = computed(() => {
+    const seconds = this.retryAfterSeconds();
+    return seconds > 0 ? `Esperá ${seconds} segundos antes de enviar de nuevo.` : null;
+  });
+
+  readonly connectionLabel = computed(() => {
+    switch (this.connection.linkState()) {
+      case 'connected':
+        return 'Conectado';
+      case 'reconnecting':
+        return 'Reconectando…';
+      default:
+        return 'Sin conexión';
+    }
   });
 
   readonly canSend = computed(
@@ -214,22 +248,37 @@ export class ChannelPageComponent {
       Boolean(this.draft().trim()) &&
       Boolean(this.authorId()) &&
       Boolean(this.channelId()) &&
-      !this.conversationClosed(),
+      !this.conversationClosed() &&
+      this.retryAfterSeconds() === 0,
   );
 
   constructor() {
     effect(() => {
       const id = this.channelId();
-      if (id) {
-        this.connection.open(id);
+      this.closedByServer.set(false);
+      this.messages.set([]);
+      if (!id) {
+        return;
       }
+      this.connection.open(id);
     });
     effect(() => {
       const rejection = this.connection.rejection();
       if (!rejection) {
         return;
       }
-      this.sendError.set(rejectionMessage(rejection));
+      const failure = describeChatSendFailure(rejection);
+      if (failure.closesRoom) {
+        this.closedByServer.set(true);
+        this.sendError.set(null);
+        return;
+      }
+      if (failure.retryAfterSeconds !== null) {
+        this.beginCooldown(failure.retryAfterSeconds);
+        this.sendError.set(null);
+        return;
+      }
+      this.sendError.set(failure.text);
     });
     effect(() => {
       const message = this.connection.incomingMessage();
@@ -238,7 +287,22 @@ export class ChannelPageComponent {
       }
       this.appendIncoming(message);
     });
+    effect(() => {
+      const closed = this.conversationClosed();
+      const host = this.composer()?.nativeElement as HTMLElement | undefined;
+      const field = host?.querySelector('textarea');
+      if (!field) {
+        return;
+      }
+      field.setAttribute('aria-disabled', closed ? 'true' : 'false');
+      if (closed) {
+        field.setAttribute('aria-describedby', 'chat-closed-banner');
+        return;
+      }
+      field.removeAttribute('aria-describedby');
+    });
     this.destroyRef.onDestroy(() => {
+      this.stopCooldown();
       this.connection.close();
     });
   }
@@ -276,45 +340,47 @@ export class ChannelPageComponent {
     this.attachmentAlert.set(false);
     this.sendError.set(null);
     const clientMessageId = this.connection.send(roomId, body);
-    if (!clientMessageId || this.connection.transportError()) {
+    if (!clientMessageId) {
       this.sendError.set(this.connection.transportError() ?? 'No se pudo enviar el mensaje.');
-      return;
     }
-    this.messages.update(list => [...list, { id: clientMessageId, text: body, from: 'me' }]);
-    this.draft.set('');
   }
 
   private appendIncoming(message: IncomingChatMessage): void {
     if (message.channelId && message.channelId !== this.channelId()) {
       return;
     }
-    const text = message.content ?? message.body ?? '';
-    if (!text) {
-      return;
+    if (message.authorId === this.authorId() && this.connection.clearPendingIfEcho(message.body)) {
+      this.draft.set('');
     }
-    const id = message.clientMessageId ?? message.id ?? crypto.randomUUID();
     const from = message.authorId && message.authorId === this.authorId() ? 'me' : 'them';
     this.messages.update(list => {
-      if (list.some(item => item.id === id)) {
+      if (list.some(item => item.id === message.messageId)) {
         return list;
       }
-      return [...list, { id, text, from }];
+      return [...list, { id: message.messageId, text: message.body, from }];
     });
   }
-}
 
-function rejectionMessage(error: { status?: number; code?: string; detail?: string }): string {
-  if (error.code === 'UNSUPPORTED_CONTENT' || error.status === 422) {
-    return 'El mensaje no es válido.';
+  private cooldownTimer: ReturnType<typeof setInterval> | null = null;
+
+  private beginCooldown(seconds: number): void {
+    this.stopCooldown();
+    this.retryAfterSeconds.set(seconds);
+    this.cooldownTimer = setInterval(() => {
+      const next = this.retryAfterSeconds() - 1;
+      if (next <= 0) {
+        this.stopCooldown();
+        return;
+      }
+      this.retryAfterSeconds.set(next);
+    }, 1000);
   }
-  if (error.code === 'RATE_LIMITED' || error.status === 429) {
-    return 'Demasiados mensajes. Esperá un momento.';
+
+  private stopCooldown(): void {
+    if (this.cooldownTimer) {
+      clearInterval(this.cooldownTimer);
+      this.cooldownTimer = null;
+    }
+    this.retryAfterSeconds.set(0);
   }
-  if (error.code === 'ROOM_CLOSED' || error.status === 403) {
-    return 'No tenés permiso para enviar en este canal.';
-  }
-  if (error.detail) {
-    return error.detail;
-  }
-  return 'No se pudo enviar el mensaje.';
 }
