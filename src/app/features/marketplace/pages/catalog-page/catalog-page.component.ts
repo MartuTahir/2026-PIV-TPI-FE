@@ -28,7 +28,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -472,17 +471,18 @@ export class CatalogPageComponent {
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
   private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
-  /**
-   * Offer open in the modal with its purchase view, or `null`. Derived here so the
-   * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
-   * content projection into the `[footer]` slot requires (NG8011).
-   */
+  /** Server problem details of the failed purchase of the offer open in the modal. */
   readonly purchaseProblem = computed(() => {
     const state = this.purchaseState();
     return state.status === 'failed' && state.offerId === this.selectedOffer()?.id
       ? state.problem
       : undefined;
   });
+  /**
+   * Offer open in the modal with its purchase view, or `null`. Derived here so the
+   * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
+   * content projection into the `[footer]` slot requires (NG8011).
+   */
   readonly selectedPurchase = computed(() => {
     const offer = this.selectedOffer();
     return offer ? { offer, view: this.purchaseViewFor(offer) } : null;

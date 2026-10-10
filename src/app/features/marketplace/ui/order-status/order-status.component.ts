@@ -277,9 +277,9 @@ export class OrderStatusComponent {
     const view = describeOrderStatus(event);
     return {
       ...view,
-      label: this.translatedTexts[view.label](),
-      title: this.translatedTexts[view.title](),
-      detail: this.translatedTexts[view.detail](),
+      label: this.translatedTexts[view.label]?.() ?? view.label,
+      title: this.translatedTexts[view.title]?.() ?? view.title,
+      detail: this.translatedTexts[view.detail]?.() ?? view.detail,
     };
   });
 }
