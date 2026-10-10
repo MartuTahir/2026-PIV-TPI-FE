@@ -68,11 +68,11 @@ export class AdminDashboardHomeComponent {
   readonly navCards = signal<NavigationCard[]>([
     {
       title: 'Parámetros Globales',
-      description: 'Catálogo y ajuste de parámetros de economía y gobernanza (PAR-01..24).',
+      description: 'Catálogo y ajuste de parámetros de economía y gobernanza.',
       route: '/admin/parameters',
       icon: 'scroll',
       tone: 'primary',
-      badgeText: 'HU01',
+      badgeText: 'Configuración',
       capability: 'editGlobalConfig',
     },
     {
@@ -81,7 +81,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/admins',
       icon: 'chat',
       tone: 'secondary',
-      badgeText: 'HU03',
+      badgeText: 'Roles',
       capability: 'editGlobalConfig',
     },
     {
@@ -100,7 +100,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/ingestion',
       icon: 'check',
       tone: 'primary',
-      badgeText: 'HU08',
+      badgeText: 'Datos',
       capability: 'editGlobalConfig',
     },
     {
@@ -109,7 +109,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/reports/teacher',
       icon: 'user',
       tone: 'success',
-      badgeText: 'HU12',
+      badgeText: 'Docentes',
       capability: 'viewTeacherPanel',
     },
     {
@@ -118,7 +118,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/reports/kpis',
       icon: 'star',
       tone: 'gold',
-      badgeText: 'HU13',
+      badgeText: 'Encuestas',
       capability: 'editGlobalConfig',
     },
     {
@@ -127,7 +127,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/reports/builder',
       icon: 'folder',
       tone: 'primary',
-      badgeText: 'HU15',
+      badgeText: 'Reportes',
       capability: 'editGlobalConfig',
     },
     {
@@ -136,7 +136,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/alerts',
       icon: 'check',
       tone: 'gold',
-      badgeText: 'HU14',
+      badgeText: 'Alertas',
       capability: 'editGlobalConfig',
     },
     {
@@ -145,7 +145,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/llm/providers',
       icon: 'link',
       tone: 'secondary',
-      badgeText: 'HU04',
+      badgeText: 'Proveedores',
       capability: 'editGlobalConfig',
     },
     {
@@ -154,7 +154,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/llm/models',
       icon: 'chat',
       tone: 'secondary',
-      badgeText: 'HU05',
+      badgeText: 'Modelos',
       capability: 'editGlobalConfig',
     },
     {
@@ -163,7 +163,7 @@ export class AdminDashboardHomeComponent {
       route: '/admin/llm/golden-set/profile',
       icon: 'check',
       tone: 'secondary',
-      badgeText: 'HU06',
+      badgeText: 'Calibración',
       capability: 'editGlobalConfig',
     },
     {
