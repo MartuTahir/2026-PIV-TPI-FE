@@ -18,6 +18,7 @@ import {
   AccountingItem,
   UserAccounting,
 } from './accounting.models';
+import { levelFromXp } from './level-curve';
 import { RoadmapProgressApiService } from './roadmap-http/roadmap-progress-api.service';
 
 /** Signed-in student the accounting is loaded for; both `undefined` when nobody is. */
@@ -45,14 +46,14 @@ function toDisplayName(firstName: string, lastName: string): string | undefined 
  * `userAccounting` takes the courses from the student's enrollments in Course
  * (`/enrollments/me`, cohort id and name) and, for every course, overlays the real data
  * it can get: balance, lives and max lives from Accounting `/me`, the inventory from
- * Accounting `/me/items` and the course XP from Roadmap `progress`. The user id and name
- * come from the signed-in user. The level, the identity when nobody is signed in and,
- * when Course is not reachable, the whole course list come from the local mock; a course whose endpoints fail keeps its starting values, so the page keeps
+ * Accounting `/me/items` and the course XP from Roadmap `progress`, from which the course
+ * level is derived with the PAR-09 curve (`levelFromXp`); the user level is the highest
+ * course level. The user id and name come from the signed-in user. The identity when
+ * nobody is signed in and, when Course is not reachable, the whole course list come from
+ * the local mock; a course whose endpoints fail keeps its starting values, so the page keeps
  * working while those services are not reachable.
  * Consumers only read `value()`, `isLoading()`, `error()` and `reload()`; the data is
  * fetched again when the signed-in user changes.
- *
- * TODO: take the level from Roadmap once it exposes it.
  */
 @Injectable({ providedIn: 'root' })
 export class AccountingService {
@@ -121,7 +122,8 @@ export class AccountingService {
     const courses = await Promise.all(
       (enrolled ?? base.courses).map(course => this.loadCourse(course, userId)),
     );
-    return { ...base, userId, name: name ?? base.name, courses };
+    const level = courses.length > 0 ? Math.max(...courses.map(c => c.level)) : base.level;
+    return { ...base, userId, name: name ?? base.name, level, courses };
   }
 
   /**
@@ -157,7 +159,7 @@ export class AccountingService {
       forkJoin([account$, items$, xp$]).pipe(
         map(([account, items, totalXp]) => {
           const withAccounting = applyAccountingData(course, account, items);
-          return totalXp === null ? withAccounting : { ...withAccounting, totalXp };
+          return totalXp === null ? withAccounting : { ...withAccounting, ...levelFromXp(totalXp) };
         }),
       ),
     );

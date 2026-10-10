@@ -1,0 +1,75 @@
+import { provideHttpClient } from '@angular/common/http';
+import { ApplicationInitStatus } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
+import { Observable, of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { I18nPort } from './i18n.port';
+import { provideI18n } from './provide-i18n';
+
+const DICTIONARIES: Record<string, Translation> = { es: { hi: 'Hola' }, en: { hi: 'Hello' } };
+
+async function setup(failing: readonly string[] = []): Promise<I18nPort> {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideI18n(),
+      {
+        provide: TRANSLOCO_LOADER,
+        useValue: {
+          getTranslation: (lang: string): Observable<Translation> =>
+            failing.includes(lang)
+              ? throwError(() => new Error(`404 ${lang}`))
+              : of(DICTIONARIES[lang]),
+        },
+      },
+    ],
+  });
+  await TestBed.inject(ApplicationInitStatus).donePromise;
+  return TestBed.inject(I18nPort);
+}
+
+describe('provideI18n initializer', () => {
+  afterEach(() => {
+    localStorage.clear();
+    document.documentElement.lang = '';
+    TestBed.resetTestingModule();
+  });
+
+  it('defaults to Spanish and sets <html lang>', async () => {
+    const i18n = await setup();
+    TestBed.tick();
+
+    expect(i18n.lang()).toBe('es');
+    expect(document.documentElement.lang).toBe('es-AR');
+    expect(localStorage.getItem('tpi.lang')).toBeNull();
+  });
+
+  it('restores the saved language', async () => {
+    localStorage.setItem('tpi.lang', 'en');
+    const i18n = await setup();
+    TestBed.tick();
+
+    expect(i18n.lang()).toBe('en');
+    expect(i18n.t('hi')).toBe('Hello');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('persists the language the user picks afterwards', async () => {
+    const i18n = await setup();
+    TestBed.tick();
+
+    await i18n.setLang('en');
+    TestBed.tick();
+
+    expect(localStorage.getItem('tpi.lang')).toBe('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('finishes booting when the saved dictionary fails to load, so the app never stays blank', async () => {
+    localStorage.setItem('tpi.lang', 'en');
+
+    await expect(setup(['en'])).resolves.toBeDefined();
+  });
+});

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -61,6 +62,10 @@ class ProfileServiceStub {
     return of(ME);
   }
 
+  myEnrollments(): Observable<never[]> {
+    return of([]);
+  }
+
   profileDetailsResource(): DetailsResourceStub {
     return this.resource;
   }
@@ -82,6 +87,7 @@ describe('ProfilePageComponent (extended profile)', () => {
       imports: [ProfilePageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: ProfileService, useValue: service },
         {
           provide: GitLinkService,
@@ -111,8 +117,8 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(text).toContain('Datos del perfil');
     expect(text).toContain('Córdoba');
     expect(text).toContain('Argentina');
-    // The description is part of the answer but not shown yet (task #4489).
-    expect(text).not.toContain('Estudiante de la TUP');
+    // The description is the bio of the identity card.
+    expect(text).toContain('Estudiante de la TUP');
     expect(text).toContain('Actividad de la cuenta');
     expect(text).toContain('Último acceso');
     expect(text).toContain('Primer acceso');
@@ -144,7 +150,7 @@ describe('ProfilePageComponent (extended profile)', () => {
     expect(root.textContent).not.toContain('Datos del perfil');
     expect(root.textContent).not.toContain('Actividad de la cuenta');
     expect(root.textContent).toContain('Ana Perez');
-    expect(root.textContent).toContain('Información de la Cuenta');
+    expect(root.textContent).toContain('Mi cuenta y cursada');
     expect(root.textContent).toContain('Proveedores vinculados');
   });
 
@@ -153,6 +159,48 @@ describe('ProfilePageComponent (extended profile)', () => {
 
     expect(root.textContent).not.toContain('Segundo factor');
     expect(root.textContent).not.toContain('2FA');
+  });
+
+  describe('tabs', () => {
+    function openTab(root: HTMLElement, label: string): void {
+      const tab = Array.from(root.querySelectorAll<HTMLElement>('[role="tab"], button')).find(
+        item => item.textContent?.includes(label),
+      );
+      if (!tab) throw new Error(`No tab "${label}"`);
+      tab.click();
+      fixture.detectChanges();
+    }
+
+    it('starts on the account tab', () => {
+      const root = setUp();
+
+      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
+        'Mi cuenta y cursada',
+      );
+      expect(root.textContent).toContain('Datos del perfil');
+    });
+
+    it('shows the appearance settings and hides the account data in the appearance tab', () => {
+      const root = setUp();
+
+      openTab(root, 'Apariencia y color');
+
+      expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-label')).toBe(
+        'Apariencia y color',
+      );
+      expect(root.querySelector('app-language-switcher')).not.toBeNull();
+      expect(root.textContent).not.toContain('Datos del perfil');
+    });
+
+    it('shows the password and sign-out cards in the security tab', () => {
+      const root = setUp();
+
+      openTab(root, 'Seguridad y sesión');
+
+      expect(root.textContent).toContain('Cambiar contraseña');
+      expect(root.textContent).toContain('Cerrar sesión');
+      expect(root.textContent).not.toContain('Datos del perfil');
+    });
   });
 
   describe('editing', () => {
@@ -257,10 +305,11 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      const selects = Array.from(root.querySelectorAll('generic-select'));
-      expect(selects.length).toBe(2);
-      for (const select of selects) {
-        expect(select.querySelector('select, button')?.hasAttribute('disabled')).toBe(true);
+      // Country and time zone selects, city input and the generic-switch's native input.
+      const fields = Array.from(root.querySelectorAll('form select, form input'));
+      expect(fields.length).toBe(4);
+      for (const field of fields) {
+        expect(field.matches(':disabled')).toBe(true);
       }
       expect(root.querySelector('form')).toBeTruthy();
 

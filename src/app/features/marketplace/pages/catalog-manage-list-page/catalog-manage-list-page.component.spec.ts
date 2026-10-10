@@ -5,9 +5,15 @@ import { vi } from 'vitest';
 
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { MarketplaceService } from '../../data-access/marketplace.service';
 import { CohortCatalogSummary } from '../../data-access/catalog-summary.models';
 import { CatalogSummaryService } from '../../data-access/catalog-summary.service';
-import { CatalogManageListPageComponent } from './catalog-manage-list-page.component';
+import {
+  CatalogManageListPageComponent,
+  STUDENT_HEADING,
+  STUDENT_SUBTITLE,
+} from './catalog-manage-list-page.component';
 
 function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
   return {
@@ -50,6 +56,8 @@ describe('CatalogManageListPageComponent', () => {
     hasValue: (): boolean => summaryValue() !== undefined,
   };
 
+  let catalog: ReturnType<typeof vi.fn>;
+
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
@@ -64,6 +72,7 @@ describe('CatalogManageListPageComponent', () => {
     summaryLoading.set(false);
     summaryError.set(undefined);
     summaryResource = vi.fn(() => fakeSummaryResource);
+    catalog = vi.fn(() => ({ value: signal(undefined), error: signal(undefined) }));
 
     await TestBed.configureTestingModule({
       imports: [CatalogManageListPageComponent],
@@ -71,6 +80,11 @@ describe('CatalogManageListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
+        { provide: MarketplaceService, useValue: { catalog } },
+        {
+          provide: AccountingService,
+          useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
+        },
       ],
     }).compileComponents();
 
@@ -98,44 +112,74 @@ describe('CatalogManageListPageComponent', () => {
     expect(fixture.componentInstance.cohortStatus()).toBe('ACTIVE');
   });
 
-  describe('scope link between the active and the full list', () => {
-    function scopeLink(): HTMLElement | null {
-      return element().querySelector<HTMLElement>('.scope-link generic-button');
+  describe('scope switch between the active and all cohorts', () => {
+    function scopeButton(label: string): HTMLButtonElement | undefined {
+      return Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+      ).find(btn => btn.textContent?.includes(label));
     }
 
-    function routerLinkOf(el: Element | null | undefined): string | null | undefined {
-      return el?.getAttribute('routerLink');
+    function statusNow(): string {
+      return (getMyCohortsResource.mock.calls[0]?.[0] as () => string)();
     }
 
-    it('offers the full list from the ACTIVE-only picker, so drafts stay reachable', () => {
+    it('starts on "Activas" at the ACTIVE route and on "Todas" at the manage route', () => {
+      expect(scopeButton('Todas')?.getAttribute('aria-pressed')).toBe('true');
+
       fixture.componentRef.setInput('status', 'ACTIVE');
       fixture.detectChanges();
 
-      expect(scopeLink()?.textContent?.trim()).toBe('Ver todas las cohortes');
-      expect(routerLinkOf(scopeLink())).toBe('/marketplace/manage');
+      expect(scopeButton('Activas')?.getAttribute('aria-pressed')).toBe('true');
+      expect(element().querySelector('generic-segmented')?.getAttribute('label')).toBe(
+        'Qué cohortes mostrar',
+      );
     });
 
-    it('offers the way back to the active list from the full one', () => {
-      expect(scopeLink()?.textContent?.trim()).toBe('Ver solo las activas');
-      expect(routerLinkOf(scopeLink())).toBe('/marketplace');
+    it('switches in place, asking for the other status and going back to page 0', () => {
+      fixture.componentRef.setInput('status', 'ACTIVE');
+      fixture.detectChanges();
+      fixture.componentInstance.page.set(2);
+
+      scopeButton('Todas')?.click();
+      fixture.detectChanges();
+
+      expect(statusNow()).toBe('ALL');
+      expect(fixture.componentInstance.page()).toBe(0);
     });
 
-    it('does not show it in enter mode', () => {
+    it('does not show it in enter mode, which keeps only the view toggle', () => {
       fixture.componentRef.setInput('mode', 'enter');
       fixture.detectChanges();
 
-      expect(scopeLink()).toBeNull();
+      expect(element().querySelector('generic-segmented')).toBeNull();
+      expect(element().querySelector('generic-view-toggle')).not.toBeNull();
     });
 
-    it('points to the full list when a professor has no active cohorts', () => {
+    it('lets the professor switch to all cohorts when none is active', () => {
       fixture.componentRef.setInput('status', 'ACTIVE');
       mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
       fixture.detectChanges();
 
       const empty = element().querySelector('generic-empty-state');
       expect(empty?.textContent).toContain('No tenés cohortes activas');
-      expect(routerLinkOf(empty?.querySelector('generic-button'))).toBe('/marketplace/manage');
+      empty?.querySelector('button')?.click();
+      fixture.detectChanges();
+
+      expect(statusNow()).toBe('ALL');
     });
+  });
+
+  it('switches between the card grid and the list layout', () => {
+    mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
+    fixture.detectChanges();
+    expect(element().querySelector('app-vitrina-card .vit-card')?.classList).not.toContain(
+      'is-list',
+    );
+
+    element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
+    fixture.detectChanges();
+
+    expect(element().querySelector('app-vitrina-card .vit-card')?.classList).toContain('is-list');
   });
 
   it('falls back to manage mode when the route binds an undefined mode', () => {
@@ -161,14 +205,92 @@ describe('CatalogManageListPageComponent', () => {
       expect(idsArg()).toEqual([]);
     });
 
-    it('renders the cards in enter mode, leading to the course market', () => {
-      mockValue.set({ content: [cohort({ id: 'c-1' })], totalElements: 1, totalPages: 1 });
+    it('renders one course card per cohort, leading to the course market', () => {
+      mockValue.set({
+        content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2' })],
+        totalElements: 2,
+        totalPages: 1,
+      });
       fixture.detectChanges();
 
-      const button = element().querySelector<HTMLButtonElement>('app-cohort-manage-card button');
-      expect(button?.textContent?.trim()).toBe('Entrar al mercado');
-      expect(element().querySelector('.cohorts-grid')?.textContent).not.toContain(
-        'Gestionar vitrina',
+      expect(element().querySelectorAll('app-shop-course-item app-shop-course-card').length).toBe(
+        2,
+      );
+      expect(element().querySelector('.vit-cta a')?.getAttribute('href')).toBe(
+        '/marketplace/course/c-1',
+      );
+      expect(element().textContent).not.toContain('Gestionar vitrina');
+    });
+
+    it('asks the market catalog once per course, and only in this mode', () => {
+      mockValue.set({
+        content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2' })],
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      expect(catalog).toHaveBeenCalledTimes(2);
+    });
+
+    it('titles the page as Economía, without the old market badge', () => {
+      fixture.componentRef.setInput('heading', STUDENT_HEADING);
+      fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
+      fixture.detectChanges();
+
+      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
+      expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
+        'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
+      );
+      expect(element().textContent).not.toContain('MERCADO DEL ALUMNO');
+      expect(element().querySelector('generic-badge')).toBeNull();
+    });
+
+    describe('section nav', () => {
+      function nav(): HTMLElement | null {
+        return element().querySelector('nav[aria-label="Secciones de Economía"]');
+      }
+
+      it('links the wallet, the market and the inventory, marking the market as current', () => {
+        const links = Array.from(nav()?.querySelectorAll('a') ?? []);
+
+        expect(links.map(a => a.textContent?.trim())).toEqual([
+          'Billetera',
+          'Mercado',
+          'Inventario',
+        ]);
+        expect(links.map(a => a.getAttribute('href'))).toEqual([
+          '/accounting',
+          '/marketplace',
+          '/accounting/inventory',
+        ]);
+        expect(links.map(a => a.getAttribute('aria-current'))).toEqual([null, 'page', null]);
+      });
+
+      it('uses the kit tab classes and icons hidden from assistive tech', () => {
+        expect(nav()?.classList).toContain('tpi-tabs');
+        expect(nav()?.querySelectorAll('a.tpi-tab').length).toBe(3);
+        nav()
+          ?.querySelectorAll('svg')
+          .forEach(icon => expect(icon.getAttribute('aria-hidden')).toBe('true'));
+      });
+    });
+
+    it('switches between the cards and the list view', () => {
+      mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
+      fixture.detectChanges();
+      const grid = element().querySelector('.vit-list');
+      expect(grid?.getAttribute('data-view')).toBe('cards');
+      expect(element().querySelector('app-shop-course-card article')?.classList).not.toContain(
+        'is-list',
+      );
+
+      element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
+      fixture.detectChanges();
+
+      expect(grid?.getAttribute('data-view')).toBe('list');
+      expect(element().querySelector('app-shop-course-card article')?.classList).toContain(
+        'is-list',
       );
     });
 
@@ -197,11 +319,49 @@ describe('CatalogManageListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      const cards = element().querySelectorAll('app-cohort-manage-card');
+      const cards = element().querySelectorAll('app-shop-course-item');
       expect(cards.length).toBe(1);
       expect(cards[0]?.textContent).toContain('Curso Activo');
       expect(element().textContent).not.toContain('Curso Borrador');
       expect(element().textContent).not.toContain('Curso Archivado');
+    });
+
+    it('announces each loading outcome through one status region that stays mounted', () => {
+      const status = (): Element | null =>
+        element().querySelector('.visually-hidden[role="status"]');
+
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+      const region = status();
+      expect(region?.textContent?.trim()).toBe('Cargando tus cursos');
+
+      mockIsLoading.set(false);
+      mockValue.set({
+        content: [cohort({ id: 'c-1' }), cohort({ id: 'c-2' })],
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+      expect(status()).toBe(region);
+      expect(region?.textContent?.trim()).toBe('2 cursos');
+
+      mockValue.set({ content: [], totalElements: 0, totalPages: 0 });
+      fixture.detectChanges();
+      expect(region?.textContent?.trim()).toBe('No tenés cursos activos');
+
+      mockError.set(new Error('network'));
+      fixture.detectChanges();
+      expect(region?.textContent?.trim()).toBe('No pudimos cargar tus cursos');
+    });
+
+    it('lays the loading placeholders out like the view the results will use', () => {
+      element().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[1]?.click();
+      mockIsLoading.set(true);
+      fixture.detectChanges();
+
+      const loading = element().querySelector('[aria-busy="true"]');
+      expect(loading?.classList).toContain('vit-list');
+      expect(loading?.getAttribute('data-view')).toBe('list');
     });
 
     it('explains how to get a course when the user has none', () => {
@@ -222,7 +382,7 @@ describe('CatalogManageListPageComponent', () => {
     const loadingGrid = element().querySelector('[aria-busy="true"]');
     expect(loadingGrid).not.toBeNull();
     expect(loadingGrid?.querySelectorAll('app-cohort-manage-card-skeleton').length).toBe(3);
-    expect(element().querySelector('app-cohort-manage-card')).toBeNull();
+    expect(element().querySelector('app-shop-course-item')).toBeNull();
   });
 
   it('shows an error state with a Reintentar action that reloads the list', () => {
@@ -255,7 +415,18 @@ describe('CatalogManageListPageComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+    expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
+  });
+
+  it('leaves the professor picker as it was: no economy nav, no market requests', () => {
+    mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
+    fixture.detectChanges();
+
+    expect(element().querySelector('nav[aria-label="Secciones de Economía"]')).toBeNull();
+    expect(element().querySelector('app-shop-course-item')).toBeNull();
+    expect(element().querySelector('generic-segmented')).not.toBeNull();
+    expect(element().querySelector('.cohorts-section')?.getAttribute('aria-live')).toBe('polite');
+    expect(catalog).not.toHaveBeenCalled();
   });
 
   it('lists active cohorts first, then drafts, then archived', () => {
@@ -270,14 +441,14 @@ describe('CatalogManageListPageComponent', () => {
     });
     fixture.detectChanges();
 
-    const names = Array.from(element().querySelectorAll('app-cohort-manage-card .course-name')).map(
-      node => node.textContent?.trim(),
+    const names = Array.from(element().querySelectorAll('app-vitrina-card .vit-name')).map(node =>
+      node.textContent?.trim(),
     );
     expect(names).toEqual(['Activa', 'Borrador', 'Archivada']);
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('h1')?.textContent).toContain('Gestionar vitrinas');
+    expect(element().querySelector('h1')?.textContent).toContain('Vitrinas');
 
     fixture.componentRef.setInput('heading', 'Mercado');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
@@ -300,8 +471,8 @@ describe('CatalogManageListPageComponent', () => {
     });
 
     function summaryText(index: number): string {
-      const cards = element().querySelectorAll('app-cohort-manage-card');
-      return cards[index]?.querySelector('.summary-chip')?.textContent ?? '';
+      const cards = element().querySelectorAll('app-vitrina-card');
+      return cards[index]?.querySelector('.vit-stock')?.textContent ?? '';
     }
 
     it('asks for the summary of every cohort of the page in one resource', () => {
@@ -314,7 +485,7 @@ describe('CatalogManageListPageComponent', () => {
       summaryLoading.set(true);
       fixture.detectChanges();
 
-      expect(element().querySelector('.summary-chip')).toBeNull();
+      expect(element().querySelector('.vit-stock')).toBeNull();
     });
 
     it('shows each card its own figures, and a dash for a cohort left out', () => {
@@ -324,7 +495,7 @@ describe('CatalogManageListPageComponent', () => {
       fixture.detectChanges();
 
       expect(summaryText(0)).toContain('3 ofertas activas');
-      expect(summaryText(0)).toContain('1 pausada o vencida');
+      expect(summaryText(0)).toContain('1 pausada');
       expect(summaryText(1)).toContain('—');
     });
 
@@ -332,11 +503,9 @@ describe('CatalogManageListPageComponent', () => {
       summaryError.set(new Error('market down'));
       fixture.detectChanges();
 
-      expect(element().querySelectorAll('app-cohort-manage-card').length).toBe(2);
+      expect(element().querySelectorAll('app-vitrina-card').length).toBe(2);
       expect(summaryText(0)).toContain('—');
-      expect(
-        element().querySelectorAll('app-cohort-manage-card generic-button button').length,
-      ).toBe(2);
+      expect(element().querySelectorAll('app-vitrina-card generic-button button').length).toBe(2);
     });
   });
 

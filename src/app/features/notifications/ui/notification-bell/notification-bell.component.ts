@@ -14,12 +14,15 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericSpinner,
+  type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 
 const PANEL_PAGE_SIZE = 20;
+const MARKET_NOTIFICATION_TYPES = new Set(['NEW_TRADE_AVAILABLE', 'AUCTION_START']);
+const COST_PATTERN = /Costo:\s*(\d+)/i;
 
 /**
  * Bell trigger and floating history panel.
@@ -37,7 +40,7 @@ const PANEL_PAGE_SIZE = 20;
       <button
         #bellButton
         type="button"
-        class="bell__trigger"
+        class="bell__trigger tpi-icon-btn"
         aria-haspopup="true"
         [attr.aria-expanded]="isPanelOpen()"
         [attr.aria-label]="triggerLabel()"
@@ -58,7 +61,12 @@ const PANEL_PAGE_SIZE = 20;
           aria-label="Cerrar notificaciones"
           (click)="service.closePanel()"
         ></button>
-        <section class="bell__panel" role="dialog" aria-label="Notificaciones recientes">
+        <section
+          class="bell__panel"
+          role="dialog"
+          aria-label="Notificaciones recientes"
+          aria-live="polite"
+        >
           <header class="bell__header">
             <h2 class="bell__title">Notificaciones</h2>
             <generic-button
@@ -89,11 +97,26 @@ const PANEL_PAGE_SIZE = 20;
                   <button
                     type="button"
                     class="bell__item"
+                    [class.bell__item--market]="isMarketNotification(item)"
                     [class.bell__item--unread]="!item.isRead"
                     (click)="openItem(item)"
                   >
-                    <strong>{{ item.title }}</strong>
-                    <span>{{ item.body }}</span>
+                    @if (isMarketNotification(item)) {
+                      <span class="bell__market-head">
+                        <generic-icon [name]="marketIcon(item)" [size]="18" />
+                        <strong>{{ item.title }}</strong>
+                      </span>
+                      <span class="bell__market-body">{{ marketKindLabel(item) }}</span>
+                      @if (coinCost(item); as cost) {
+                        <span class="bell__market-cost">
+                          <generic-icon name="coin" [size]="16" />
+                          {{ cost }} monedas
+                        </span>
+                      }
+                    } @else {
+                      <strong>{{ item.title }}</strong>
+                      <span>{{ item.body }}</span>
+                    }
                     <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
                     <span>{{ item.isRead ? 'Leída' : 'No leída' }}</span>
                   </button>
@@ -122,16 +145,9 @@ const PANEL_PAGE_SIZE = 20;
       position: relative;
     }
 
+    /* The kit's .tpi-icon-btn draws the square button of the shell topbar; this anchors the badge. */
     .bell__trigger {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.25rem;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
     }
 
     .bell__badge {
@@ -205,6 +221,26 @@ const PANEL_PAGE_SIZE = 20;
       border-color: var(--tpi-danger, #b42318);
     }
 
+    .bell__item--market {
+      gap: 0.375rem;
+    }
+
+    .bell__market-head,
+    .bell__market-cost {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+
+    .bell__market-body {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .bell__market-cost {
+      color: var(--accent-gold, var(--tpi-warning));
+      font-weight: 700;
+    }
+
     .bell__error {
       margin: 0;
       color: var(--tpi-danger, #b91c1c);
@@ -262,9 +298,40 @@ export class NotificationBellComponent {
   openItem(item: UserNotification): void {
     this.service.markAsRead(item.id);
     this.service.closePanel();
-    if (item.targetUrl) {
-      void this.router.navigateByUrl(item.targetUrl);
+    const targetUrl = this.targetUrl(item);
+    if (targetUrl) {
+      void this.router.navigateByUrl(targetUrl);
     }
+  }
+
+  isMarketNotification(item: UserNotification): boolean {
+    return MARKET_NOTIFICATION_TYPES.has(item.notificationType ?? '');
+  }
+
+  marketIcon(item: UserNotification): GenericIconName {
+    return item.notificationType === 'AUCTION_START' ? 'clock' : 'coin';
+  }
+
+  marketKindLabel(item: UserNotification): string {
+    return item.notificationType === 'AUCTION_START' ? 'Subasta disponible' : 'Canje disponible';
+  }
+
+  coinCost(item: UserNotification): number | null {
+    if (typeof item.coinCost === 'number') {
+      return item.coinCost;
+    }
+    const match = COST_PATTERN.exec(item.body);
+    return match ? Number(match[1]) : null;
+  }
+
+  targetUrl(item: UserNotification): string | null {
+    if (item.targetUrl) {
+      return item.targetUrl;
+    }
+    if (this.isMarketNotification(item) && item.courseId && item.tradeItemId) {
+      return `/courses/${item.courseId}/trades/${item.tradeItemId}`;
+    }
+    return null;
   }
 
   formatDate(value: string): string {

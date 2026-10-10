@@ -1,80 +1,100 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { NEVER, Observable, TimeoutError, of } from 'rxjs';
+import { TimeoutError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
+import {
+  SKIP_CASE_CONVERSION,
+  caseConverterInterceptor,
+} from '../../../core/interceptors/case-converter.interceptor';
 import { CreateOrderResponse } from './orders.models';
 import { OrdersService, PURCHASE_REQUEST_TIMEOUT_MS } from './orders.service';
 
-const ACCEPTED_ORDER: CreateOrderResponse = {
-  orderId: 'order-1',
-  status: 'PROCESSING',
-  courseId: 'COURSE 1',
-  offerId: 7,
-  sseStreamUrl: '/api/market/orders/order-1/stream',
-  createdAt: '2026-09-27T10:00:00Z',
-};
+const ORDERS_URL = '/api/market/courses/COURSE%201/orders';
 
-class HttpGenericServiceStub {
-  post = vi.fn<(endpoint: string, body: unknown, options?: RequestOptions) => Observable<unknown>>(
-    () => of(ACCEPTED_ORDER),
-  );
-}
+/** `PurchaseOrderResponseDto` as tpi-market serializes it. */
+const ACCEPTED_ORDER_WIRE = {
+  order_id: 'order-1',
+  status: 'PROCESSING',
+  course_id: 'COURSE 1',
+  offer_id: 7,
+  sse_stream_url: '/api/market/orders/order-1/stream',
+  created_at: '2026-09-27T10:00:00Z',
+};
 
 describe('OrdersService', () => {
   let service: OrdersService;
-  let http: HttpGenericServiceStub;
+  let http: HttpTestingController;
 
   afterEach(() => {
     vi.useRealTimers();
+    http.verify();
   });
 
   beforeEach(() => {
-    http = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: http }],
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
     });
     service = TestBed.inject(OrdersService);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('posts the purchase to the course orders endpoint and returns the accepted order', () => {
+  it('posts the purchase to the course orders endpoint and reads the snake_case response as camelCase', () => {
     let response: CreateOrderResponse | undefined;
 
     service
       .createOrder({ offerId: 7, courseId: 'COURSE 1', idempotencyKey: 'key-1' })
       .subscribe(order => (response = order));
 
-    expect(http.post).toHaveBeenCalledTimes(1);
-    expect(http.post.mock.calls[0]?.[0]).toBe('/api/market/courses/COURSE%201/orders');
-    expect(response).toEqual(ACCEPTED_ORDER);
+    const req = http.expectOne(ORDERS_URL);
+    expect(req.request.method).toBe('POST');
+    req.flush(ACCEPTED_ORDER_WIRE);
+
+    expect(response).toEqual({
+      orderId: 'order-1',
+      status: 'PROCESSING',
+      courseId: 'COURSE 1',
+      offerId: 7,
+      sseStreamUrl: '/api/market/orders/order-1/stream',
+      createdAt: '2026-09-27T10:00:00Z',
+    });
   });
 
-  it('sends only the offer id and idempotency key in the body (courseId goes in the path)', () => {
-    service.createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' }).subscribe();
+  it('sends only offer_id and idempotency_key on the wire (courseId goes in the path)', () => {
+    service.createOrder({ offerId: 7, courseId: 'COURSE 1', idempotencyKey: 'key-1' }).subscribe();
 
-    expect(http.post.mock.calls[0]?.[1]).toEqual({ offerId: 7, idempotencyKey: 'key-1' });
+    const req = http.expectOne(ORDERS_URL);
+
+    expect(req.request.body).toEqual({ offer_id: 7, idempotency_key: 'key-1' });
+    req.flush(ACCEPTED_ORDER_WIRE);
   });
 
   it('leaves the case conversion to the global interceptor (does not skip it)', () => {
-    service.createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' }).subscribe();
+    service.createOrder({ offerId: 7, courseId: 'COURSE 1', idempotencyKey: 'key-1' }).subscribe();
 
-    const options = http.post.mock.calls[0]?.[2];
-    expect(options?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(false);
+    const req = http.expectOne(ORDERS_URL);
+
+    expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(false);
+    req.flush(ACCEPTED_ORDER_WIRE);
   });
 
   it('waits 30 seconds for tpi-market to accept the purchase', () => {
     expect(PURCHASE_REQUEST_TIMEOUT_MS).toBe(30_000);
+    http.verify();
   });
 
   it('fails with a TimeoutError when tpi-market does not answer in time', () => {
     vi.useFakeTimers();
-    http.post.mockReturnValue(NEVER);
     let failure: unknown;
 
     service
-      .createOrder({ offerId: 7, courseId: 'c-1', idempotencyKey: 'key-1' })
+      .createOrder({ offerId: 7, courseId: 'COURSE 1', idempotencyKey: 'key-1' })
       .subscribe({ error: (error: unknown) => (failure = error) });
+    http.expectOne(ORDERS_URL);
 
     vi.advanceTimersByTime(PURCHASE_REQUEST_TIMEOUT_MS - 1);
     expect(failure).toBeUndefined();

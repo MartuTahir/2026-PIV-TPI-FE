@@ -9,21 +9,27 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
+  GenericEmptyState,
   GenericIcon,
   GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import {
+  RestrictionCondition,
+  SectionRestrictionConfiguration,
+} from '../../data-access/course-section.models';
 import {
   InviteProfessorRequest,
   ProfessorCandidate,
@@ -36,6 +42,7 @@ import {
   SectionResponse,
   UpdateSectionRequest,
 } from '../../data-access/section.models';
+import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortStaffListComponent } from '../../ui/cohort-staff-list/cohort-staff-list.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
@@ -85,6 +92,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     GenericButton,
     GenericCallout,
     GenericDropdown,
+    GenericEmptyState,
     GenericIcon,
     GenericSpinner,
     CohortStaffListComponent,
@@ -106,7 +114,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           </generic-badge>
           @if (isGestor() && cohortId()) {
             <generic-button
-              variant="cyan"
+              variant="primary"
               size="sm"
               [disabled]="isSubmitting()"
               (click)="openAssignModal()"
@@ -181,7 +189,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                 >
                   Ordenar
                 </generic-button>
-                <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
                   Nueva sección
                 </generic-button>
               }
@@ -230,15 +238,16 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
             }
           </div>
         } @else if (sections().length === 0) {
-          <div class="empty-sections">
-            <h4>Todavía no hay secciones</h4>
-            <p>Creá la primera sección para organizar el contenido de esta cohorte.</p>
+          <generic-empty-state
+            title="Todavía no hay secciones"
+            description="Creá la primera sección para organizar el contenido de esta cohorte."
+          >
             @if (canWrite()) {
-              <generic-button variant="cyan" size="sm" (click)="openCreateSection()">
+              <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
                 Nueva sección
               </generic-button>
             }
-          </div>
+          </generic-empty-state>
         } @else {
           <div class="section-list">
             @for (section of sections(); track section.id; let position = $index) {
@@ -253,7 +262,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                     <span class="section-index" aria-hidden="true">
                       {{ (position + 1).toString().padStart(2, '0') }}
                     </span>
-                    <span class="section-summary-copy">
+                    <div class="section-summary-copy">
                       <span class="section-heading">
                         <span class="section-title">{{ section.title }}</span>
                         <generic-badge [tone]="section.isVisible ? 'green' : 'neutral'" size="sm">
@@ -268,7 +277,26 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                       <span class="section-description">
                         {{ section.description || 'Sin resumen.' }}
                       </span>
-                    </span>
+                      @if (canViewRestrictions() && restrictionSummaries(section).length > 0) {
+                        <section
+                          class="section-restrictions"
+                          [attr.aria-label]="'Restricciones de ' + section.title"
+                        >
+                          <span class="restriction-heading">
+                            <generic-icon name="lock" [size]="16" label="Restricciones" />
+                            Restricciones de acceso
+                          </span>
+                          <ul>
+                            @for (summary of restrictionSummaries(section); track summary) {
+                              <li>
+                                <generic-icon name="lock" [size]="14" label="Bloqueada" />
+                                <span>{{ summary }}</span>
+                              </li>
+                            }
+                          </ul>
+                        </section>
+                      }
+                    </div>
                     <span class="section-chevron" aria-hidden="true">⌄</span>
                   </summary>
 
@@ -367,13 +395,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .course-banner,
     .sections-workspace {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
       border-radius: 12px;
     }
     .course-banner {
       padding: 1.5rem;
-      border-left: 5px solid var(--accent-secondary-fill);
+      border-left: 5px solid var(--tpi-secondary);
     }
     .banner-title-row,
     .workspace-header,
@@ -386,14 +414,14 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .banner-title-row h2 {
       margin: 0.2rem 0 0;
-      color: var(--text-primary);
+      color: var(--tpi-text);
       font-size: clamp(1.35rem, 3vw, 1.8rem);
     }
     .banner-title-row > generic-badge {
       margin-left: auto;
     }
     .eyebrow {
-      color: var(--accent-secondary);
+      color: var(--tpi-secondary);
       font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.12em;
@@ -401,13 +429,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .banner-subtitle {
       margin: 0.75rem 0 0;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
     }
     .workspace-header {
       justify-content: space-between;
       padding: 1.15rem 1.25rem;
-      border-bottom: 1px solid var(--border-subtle);
-      background: var(--bg-surface-alt);
+      border-bottom: 1px solid var(--tpi-border);
+      background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
     }
     .workspace-actions {
       display: flex;
@@ -415,31 +443,24 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       gap: 0.5rem;
     }
     .workspace-message,
-    .reorder-panel,
-    .empty-sections {
+    .reorder-panel {
+      padding: 1rem 1.25rem;
+    }
+    .sections-workspace > generic-empty-state {
+      display: block;
       padding: 1rem 1.25rem;
     }
     .workspace-message p,
-    .reorder-panel p,
-    .empty-sections p {
+    .reorder-panel p {
       margin: 0;
     }
     .reorder-panel {
       display: grid;
       gap: 1rem;
     }
-    .reorder-panel > p,
-    .empty-sections p {
-      color: var(--text-muted);
+    .reorder-panel > p {
+      color: var(--tpi-text-secondary);
       font-size: 0.85rem;
-    }
-    .empty-sections {
-      display: grid;
-      justify-items: start;
-      gap: 0.65rem;
-    }
-    .empty-sections h4 {
-      margin: 0;
     }
     .sr-only {
       position: absolute;
@@ -454,12 +475,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .workspace-title h3 {
       margin: 0;
-      color: var(--text-primary);
+      color: var(--tpi-text);
       font-size: 1.05rem;
     }
     .workspace-title p {
       margin: 0.2rem 0 0;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.82rem;
     }
     .title-icon {
@@ -468,8 +489,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       width: 2.35rem;
       height: 2.35rem;
       border-radius: 8px;
-      color: var(--accent-secondary);
-      background: color-mix(in srgb, var(--accent-secondary) 14%, transparent);
+      color: var(--tpi-secondary);
+      background: color-mix(in srgb, var(--tpi-secondary) 14%, transparent);
     }
     .loading-state {
       display: grid;
@@ -483,12 +504,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       gap: 0.65rem;
     }
     .section-card {
-      --section-accent: #00e5ff;
+      --section-accent: var(--tpi-secondary);
       position: relative;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid var(--tpi-border);
       border-left: 5px solid var(--section-accent);
       border-radius: 9px;
-      background: var(--bg-app);
+      background: var(--tpi-bg);
       overflow: visible;
     }
     .section-card:focus-within {
@@ -497,8 +518,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     .section-card.banner {
       background: linear-gradient(
         100deg,
-        color-mix(in srgb, var(--section-accent) 10%, var(--bg-app)),
-        var(--bg-app)
+        color-mix(in srgb, var(--section-accent) 10%, var(--tpi-bg)),
+        var(--tpi-bg)
       );
     }
     .section-card.compact .section-summary,
@@ -528,7 +549,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       min-width: 0;
     }
     .section-chevron {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 1.25rem;
       line-height: 1;
     }
@@ -537,7 +558,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-expanded {
       padding: 1rem 1.1rem 1.1rem;
-      border-top: 1px solid var(--border-subtle);
+      border-top: 1px solid var(--tpi-border);
     }
     .section-index {
       color: var(--section-accent);
@@ -550,13 +571,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       flex-wrap: wrap;
     }
     .section-title {
-      color: var(--text-primary);
+      color: var(--tpi-text);
       font-size: 1rem;
       font-weight: 700;
     }
     .section-description,
     .section-content {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       line-height: 1.45;
     }
     .section-description {
@@ -565,14 +586,14 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-content {
       margin: 0;
-      color: var(--text-primary);
+      color: var(--tpi-text);
     }
     .section-content.plain-text {
       white-space: pre-wrap;
     }
     .section-meta {
       margin-top: 0.75rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.73rem;
     }
     .section-menu-slot {
@@ -604,6 +625,8 @@ export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
   private readonly coursesService = inject(CoursesService);
+  private readonly cohortGroupsService = inject(CohortGroupsService);
+  private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
@@ -624,6 +647,12 @@ export class CohortGeneralPageComponent {
 
   /** Identifier of the active cohort, derived from the shared cohort context. */
   readonly cohortId = computed(() => this.cohort()?.id);
+
+  /** Restriction summaries are visible only to the teaching staff, never students. */
+  readonly canViewRestrictions = computed(() => {
+    const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
+    return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
+  });
 
   /**
    * Reactive roster of professors already assigned to the cohort, fetched
@@ -660,6 +689,13 @@ export class CohortGeneralPageComponent {
   readonly sections = computed<SectionResponse[]>(
     () => this.sectionsResource.value()?.content ?? [],
   );
+  readonly groupsResource = this.cohortGroupsService.listGroups(() =>
+    this.canViewRestrictions() ? this.cohortId() : undefined,
+  );
+  readonly restrictionConfigurations = signal<Record<string, SectionRestrictionConfiguration>>({});
+  private readonly groupNames = computed(
+    () => new Map((this.groupsResource.value() ?? []).map(group => [group.id, group.name])),
+  );
   readonly sectionSuccess = signal('');
   readonly sectionActionError = signal('');
   readonly sectionStatus = signal('');
@@ -682,6 +718,72 @@ export class CohortGeneralPageComponent {
       this.isReorderMode.set(false);
       this.orderedSections.set([]);
     });
+
+    effect(onCleanup => {
+      const sections = this.sections();
+      const canViewRestrictions = this.canViewRestrictions();
+      this.restrictionConfigurations.set({});
+
+      if (!canViewRestrictions || sections.length === 0) return;
+
+      const subscription = forkJoin(
+        sections.map(section =>
+          this.restrictionsService.getRestrictions(section.id).pipe(
+            map(configuration => ({ sectionId: section.id, configuration })),
+            // A missing configuration for one section must not hide the course content.
+            catchError(() => of({ sectionId: section.id, configuration: null })),
+          ),
+        ),
+      ).subscribe(results => {
+        this.restrictionConfigurations.set(
+          Object.fromEntries(
+            results.flatMap(result =>
+              result.configuration ? [[result.sectionId, result.configuration] as const] : [],
+            ),
+          ),
+        );
+      });
+
+      onCleanup(() => subscription.unsubscribe());
+    });
+  }
+
+  /** Human-readable summaries shown in the section card without entering configuration. */
+  restrictionSummaries(section: SectionResponse): string[] {
+    const configuration = this.restrictionConfigurations()[section.id];
+    if (!configuration) return [];
+
+    return configuration.conditions.flatMap(condition => this.restrictionSummary(condition));
+  }
+
+  private restrictionSummary(condition: RestrictionCondition): string[] {
+    if (condition.type === 'GROUP' && condition.cohortGroupId) {
+      const groupName = this.groupNames().get(condition.cohortGroupId) ?? 'grupo eliminado';
+      return [`Bloqueada para quienes no pertenezcan al grupo ${groupName}.`];
+    }
+
+    if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
+      const sectionName =
+        this.sections().find(section => section.id === condition.requiredSectionId)?.title ??
+        'la sección indicada';
+      return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
+    }
+
+    if (condition.type === 'DATE') {
+      const from = condition.from ? this.formatRestrictionDate(condition.from) : '';
+      const until = condition.until ? this.formatRestrictionDate(condition.until) : '';
+      if (from && until)
+        return [`Bloqueada hasta el ${from} y no disponible después del ${until}.`];
+      if (from) return [`Bloqueada hasta el ${from}.`];
+      if (until) return [`No disponible después del ${until}.`];
+    }
+
+    return [];
+  }
+
+  private formatRestrictionDate(value: string): string {
+    const [year, month, day] = value.slice(0, 10).split('-');
+    return year && month && day ? `${day}/${month}/${year}` : value;
   }
 
   displayStyleLabel(style: SectionDisplayStyle): string {

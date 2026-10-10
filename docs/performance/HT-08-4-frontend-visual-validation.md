@@ -117,12 +117,21 @@ fixed per-model galleries are the authoritative visual comparison for the 37 can
 
 ## Evidence
 
+The JSON files listed below were later removed from the working tree; they remain in the evidence
+archive and in Git history, as described in the evidence [`README.md`](./evidence/README.md). The
+captures and the isolated harness are still in the evidence directory.
+
 - `original-results.json` and `optimized-results.json`: six-biome observations and 115-model loader
   sweeps.
 - `visual-review.json`: exact visual status for all 37 candidates.
 - `comparison-results.json`: compact pixel diagnostics for six biomes and four candidate galleries.
-- `isolated-r160-results.json` and `isolated-r186-results.json`: bounds and complete node transform
-  records for the controlled sample.
+- `isolated-r160-results.json` and `isolated-r186-results.json`: bounds, node and mesh counts, and
+  the local/world matrix comparisons for the controlled sample. Their per-node transform records had
+  already been removed earlier; each file kept a `nodeRecordDetail` block with the recomputed
+  maximum deltas and the hashes, commit and blob needed to check those records against Git history.
+  The node list was stored once, in `isolated-r160-results.json`.
+- [`README.md`](./evidence/README.md) in the evidence directory lists the JSON files that remain
+  and explains how to recover the removed ones from Git.
 - `captures/isolated`: directly comparable r160 and 0.186.0 captures.
 - `captures/original` and `captures/optimized`: source screenshots.
 - `captures/comparisons`: original/optimized side-by-side images.

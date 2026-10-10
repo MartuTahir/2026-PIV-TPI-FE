@@ -16,6 +16,9 @@ export type BackendNodeType =
 export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
 /** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
+/** Visual biome of a section (RF-CUR-04): closed catalog of the backend's `Biome` enum. */
+export type BackendBiome = 'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE';
+
 export type BackendIconKey =
   | 'GENERIC_STAR'
   | 'GENERIC_GEM'
@@ -47,6 +50,8 @@ export interface BackendNodeResponse {
   available?: boolean;
   /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
   iconKey?: BackendIconKey;
+  /** Courses material linked to a content node (HU-04); null or absent means none. */
+  contentId?: string | null;
   description?: string;
   difficulty?: BackendDifficulty;
   resourceUrl?: string;
@@ -62,6 +67,8 @@ export interface BackendSectionResponse {
   id: string;
   name: string;
   sortOrder: number;
+  /** Biome chosen by the teacher; null or absent means meadow. */
+  biome?: BackendBiome | null;
   nodes: BackendNodeResponse[];
 }
 
@@ -81,6 +88,11 @@ export interface BackendRoadmapResponse {
 export interface BackendSectionRequest {
   name: string;
   sortOrder: number;
+  /**
+   * Biome to keep. The PUT is a full replacement: a body without it turns the section back to
+   * meadow, so every section write (rename, reorder) sends it.
+   */
+  biome: BackendBiome | null;
 }
 
 /** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
@@ -119,9 +131,24 @@ export interface BackendNodePatch {
   biome?: Biome;
 }
 
+/** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
+export interface BackendStudentLevel {
+  level: number;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp?: number | null;
+  xpToNextLevel?: number | null;
+  maxLevel: boolean;
+}
+
 /** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
 export interface BackendAvailabilityRequest {
   available: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
+export interface BackendContentLinkRequest {
+  contentId: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
@@ -177,6 +204,49 @@ export interface BackendNodeDetail {
   type?: BackendNodeType;
   mandatory?: boolean;
   readByMe?: boolean;
+  /** Courses material of an unlocked content node (T-42.2); null/absent when none is linked. */
+  material?: BackendNodeMaterial | null;
+}
+
+/**
+ * `material` block of the node detail. Same rules as {@link BackendUnitMaterial}: `status` is a
+ * plain `string` so an unknown value degrades to "not available".
+ */
+export interface BackendNodeMaterial {
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/**
+ * One material of `GET /courses/{courseId}/materials` (`UnitMaterialDtos`, T-46.1). `status` is a
+ * plain `string` on purpose: an unknown value must degrade to "not available", not break the page.
+ * `LOCKED` and `NOT_AVAILABLE` only carry the ids; `DRAFT` adds title and type; `PUBLISHED` adds the URL.
+ */
+export interface BackendUnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/** One unit of the materials response. */
+export interface BackendUnitMaterials {
+  sectionId: string;
+  name: string;
+  materials?: BackendUnitMaterial[];
+}
+
+/** Response of `GET /courses/{courseId}/materials` (already camelCase: the interceptor converts it). */
+export interface BackendCourseMaterials {
+  courseId: string;
+  units?: BackendUnitMaterials[];
 }
 
 /**

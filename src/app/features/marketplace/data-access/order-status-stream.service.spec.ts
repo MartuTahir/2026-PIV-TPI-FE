@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
+import { take } from 'rxjs';
+
 import { EVENT_SOURCE_FACTORY, OrderStatusStreamService } from './order-status-stream.service';
 import { OrderStatusEvent } from './order-status.models';
 
@@ -83,6 +85,22 @@ describe('OrderStatusStreamService', () => {
     });
   }
 
+  it('closes the source after the tracker consumes its first nonterminal snapshot', () => {
+    service
+      .watch('42')
+      .pipe(take(1))
+      .subscribe(event => received.push(event));
+    source.emit(frame('PROCESSING'));
+    expect(received.length).toBe(1);
+    expect(source.isClosed).toBe(true);
+  });
+
+  it('normalizes a numeric backend order id', () => {
+    watch('42');
+    source.emit(frame('CONFIRMED', { order_id: 42 }));
+    expect(received[0]?.orderId).toBe('42');
+  });
+
   it('opens the SSE stream of the given order through the API base URL', () => {
     watch('ord-88391a');
 
@@ -130,7 +148,13 @@ describe('OrderStatusStreamService', () => {
     expect('order_id' in (received[0] ?? {})).toBe(false);
   });
 
-  for (const status of ['REJECTED_INSUFFICIENT_FUNDS', 'CANCELLED', 'EXPIRED']) {
+  for (const status of [
+    'REJECTED_INSUFFICIENT_FUNDS',
+    'REJECTED',
+    'CANCELLED',
+    'EXPIRED',
+    'SETTLED_UNCREDITED',
+  ]) {
     it(`completes when the order ends as ${status}`, () => {
       watch('ord-1');
 
@@ -139,6 +163,41 @@ describe('OrderStatusStreamService', () => {
       expect(received[0]?.status).toBe(status);
       expect(hasCompleted).toBe(true);
       expect(source.isClosed).toBe(true);
+    });
+  }
+
+  it('keeps the reason and message of a REJECTED order', () => {
+    watch('ord-1');
+
+    source.emit(frame('REJECTED', { reason: 'PURCHASE_REJECTED_BY_BANK', message: 'Rechazada' }));
+
+    expect(received[0]).toEqual({
+      orderId: '42',
+      status: 'REJECTED',
+      courseId: 'COURSE_PROG4_2026',
+      offerId: 1,
+      createdAt: '2026-10-01T10:00:00',
+      reason: 'PURCHASE_REJECTED_BY_BANK',
+      message: 'Rechazada',
+    });
+    expect(hasCompleted).toBe(true);
+  });
+
+  for (const status of [
+    'PROCESSING',
+    'HOLD_REQUESTED',
+    'HOLD_GRANTED',
+    'ITEM_PROVISION_REQUESTED',
+    'ITEM_PROVISIONED',
+  ]) {
+    it(`keeps the stream open while the order is ${status}`, () => {
+      watch('ord-1');
+
+      source.emit(frame(status));
+
+      expect(received[0]?.status).toBe(status);
+      expect(hasCompleted).toBe(false);
+      expect(source.isClosed).toBe(false);
     });
   }
 

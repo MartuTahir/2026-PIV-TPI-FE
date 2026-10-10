@@ -139,7 +139,6 @@ describe('QuestionEditorPageComponent', () => {
       expect(createItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(createItem)).toEqual({
         statement: 'Which one is a JVM language?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['Python', 'Go', 'Kotlin'] },
         criterion: { correctIndex: 2 },
@@ -168,7 +167,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'TCP is connection-oriented',
-        itemType: 'TRUE_FALSE',
         type: 'TRUE_FALSE',
         payload: {},
         criterion: { correctValue: false },
@@ -193,7 +191,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Match each protocol with its port',
-        itemType: 'MATCHING',
         type: 'MATCHING',
         payload: { left: ['HTTP', 'SSH'], right: ['22', '80'] },
         criterion: {
@@ -233,7 +230,6 @@ describe('QuestionEditorPageComponent', () => {
       const order = ['SYN', 'SYN-ACK', 'ACK', 'Data'];
       expect(sentRequest(createItem)).toEqual({
         statement: 'Order the TCP handshake steps',
-        itemType: 'ORDERING',
         type: 'ORDERING',
         payload: { items: order },
         criterion: { order },
@@ -303,7 +299,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(updateItem).toHaveBeenCalledWith(7, {
         statement: 'What does HTTPS stand for?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['HyperText Transfer Protocol', 'High Transfer Protocol'] },
         criterion: { correctIndex: 0 },
@@ -351,13 +346,13 @@ describe('QuestionEditorPageComponent', () => {
   describe('backend errors next to the failing field (CA4, CA5)', () => {
     it('shows a blank statement error under the statement with its i18n text', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('statement: Statement must not be blank')),
+        throwError(() => badRequest('statement: item.statement.required')),
       );
       const page = render();
 
       submitForm();
 
-      const statementError = query('generic-textarea .error');
+      const statementError = query('generic-textarea .tpi-err');
       expect(statementError.textContent?.trim()).toBe('El enunciado no puede estar vacío');
       expect(query('generic-textarea textarea').getAttribute('aria-invalid')).toBe('true');
       expect(page.isSaving()).toBe(false);
@@ -368,8 +363,8 @@ describe('QuestionEditorPageComponent', () => {
       createItem.mockReturnValue(
         throwError(() =>
           badRequest(
-            'statement: Statement must not be blank; ' +
-              'payload.options: item.payload.multipleChoice.optionsMinSize',
+            'statement: item.statement.required; ' +
+              'payload.options: item.payload.multiple_choice.options_min_size',
           ),
         ),
       );
@@ -377,7 +372,7 @@ describe('QuestionEditorPageComponent', () => {
 
       submitForm();
 
-      expect(query('generic-textarea .error').textContent?.trim()).toBe(
+      expect(query('generic-textarea .tpi-err').textContent?.trim()).toBe(
         'El enunciado no puede estar vacío',
       );
       expect(query('.field-error-banner').textContent?.trim()).toBe(
@@ -388,7 +383,7 @@ describe('QuestionEditorPageComponent', () => {
     it('shows an unpaired left element error in the pairs section and stays on the page', () => {
       createItem.mockReturnValue(
         throwError(() =>
-          badRequest('criterion.pairs: item.criterion.matching.unpairedLeftElement'),
+          badRequest('criterion.pairs: item.criterion.matching.unpaired_left_element'),
         ),
       );
       render();
@@ -409,7 +404,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a repeated left element error in the left column', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.left: item.payload.matching.duplicateLeftElements')),
+        throwError(() => badRequest('payload.left: item.payload.matching.duplicate_left_elements')),
       );
       render();
       chooseType('MATCHING');
@@ -425,7 +420,9 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a repeated right element error in the right column', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.right: item.payload.matching.duplicateRightElements')),
+        throwError(() =>
+          badRequest('payload.right: item.payload.matching.duplicate_right_elements'),
+        ),
       );
       render();
       chooseType('MATCHING');
@@ -441,7 +438,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a non-text matching element error in the matching section', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload: item.payload.matching.elementsMustBeText')),
+        throwError(() => badRequest('payload: item.payload.matching.elements_must_be_text')),
       );
       render();
       chooseType('MATCHING');
@@ -455,7 +452,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows a true/false payload error in the true/false section', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload: item.payload.trueFalse.mustBeObject')),
+        throwError(() => badRequest('payload: item.payload.true_false.must_be_object')),
       );
       render();
       chooseType('TRUE_FALSE');
@@ -469,7 +466,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('shows an ordering error above the ordering list', () => {
       createItem.mockReturnValue(
-        throwError(() => badRequest('payload.items: item.payload.ordering.itemsMinSize')),
+        throwError(() => badRequest('payload.items: item.payload.ordering.items_min_size')),
       );
       render();
       chooseType('ORDERING');
@@ -485,7 +482,7 @@ describe('QuestionEditorPageComponent', () => {
       updateItem.mockReturnValue(
         throwError(() =>
           badRequest(
-            'criterion.correctIndex: item.criterion.multipleChoice.correctIndexOutOfRange',
+            'criterion.correct_index: item.criterion.multiple_choice.correct_index_out_of_range',
           ),
         ),
       );
@@ -501,16 +498,16 @@ describe('QuestionEditorPageComponent', () => {
 
     it('clears the previous errors when saving again', () => {
       createItem.mockReturnValueOnce(
-        throwError(() => badRequest('statement: Statement must not be blank')),
+        throwError(() => badRequest('statement: item.statement.required')),
       );
       render();
       submitForm();
-      expect(host().querySelector('generic-textarea .error')).not.toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).not.toBeNull();
 
       typeInto(query('generic-textarea textarea'), 'Now it has a statement');
       submitForm();
 
-      expect(host().querySelector('generic-textarea .error')).toBeNull();
+      expect(host().querySelector('generic-textarea .tpi-err')).toBeNull();
     });
 
     it('shows an error without a field as a general message', () => {
@@ -522,6 +519,38 @@ describe('QuestionEditorPageComponent', () => {
       submitForm();
 
       expect(query('generic-callout').textContent).toContain('Internal failure');
+    });
+
+    // HU48: the 409s name a field the form has no place for, so they must reach the banner.
+    const conflict = (message: string): HttpErrorResponse =>
+      new HttpErrorResponse({ status: 409, error: { status: 409, message } });
+
+    it('shows a reused option id 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('payload.option_ids: item.edit.option_id_reused')),
+      );
+      const page = render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'Una opción cambió a la vez su texto y si es correcta',
+      );
+      expect(page.fieldErrors()).toEqual({});
+      expect(pageText()).toContain('Versión activa: v1');
+    });
+
+    it('shows the immediate content 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('type: item.edit.teacher_review_in_immediate_content')),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'La pregunta está en un contenido de corrección inmediata',
+      );
     });
   });
 
@@ -623,7 +652,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Which ones are JVM languages?',
-        itemType: 'MULTIPLE_CHOICE',
         type: 'MULTIPLE_CHOICE',
         payload: { options: ['Kotlin', 'Scala', 'Go', 'Rust', 'Python'], multipleAnswers: true },
         criterion: {
@@ -889,7 +917,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Explain dependency inversion',
-        itemType: 'OPEN_ANSWER',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
         criterion: { rubric: 'Mentions abstractions' },
@@ -937,7 +964,6 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(updateItem).toHaveBeenCalledWith(7, {
         statement: 'Explain dependency inversion',
-        itemType: 'OPEN_ANSWER',
         type: 'OPEN_ANSWER',
         payload: { instructions: 'Use an example of your own' },
       });
@@ -947,7 +973,7 @@ describe('QuestionEditorPageComponent', () => {
     it('shows a missing instructions error from the backend under the instructions', () => {
       createItem.mockReturnValue(
         throwError(() =>
-          badRequest('payload.instructions: item.payload.openAnswer.instructionsRequired'),
+          badRequest('payload.instructions: item.payload.open_answer.instructions_required'),
         ),
       );
       render();

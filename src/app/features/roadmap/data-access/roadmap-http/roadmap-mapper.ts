@@ -11,6 +11,8 @@ import {
   Difficulty,
   IconKey,
   LivesPolicy,
+  MaterialStatus,
+  NodeMaterial,
   NewActivity,
   NodeBlockReason,
   NodeDetail,
@@ -22,10 +24,18 @@ import {
   ResourceTheoryType,
   Roadmap,
   Section,
+  StudentLevel,
+  UnitMaterial,
+  UnlockedNodeDetail,
+  CourseMaterials,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
 import type { Biome } from '../roadmap/biomes';
 import {
+  BackendBiome,
+  BackendCourseMaterials,
+  BackendNodeMaterial,
+  BackendUnitMaterial,
   BackendIconKey,
   BackendNodeDetail,
   BackendNodePatch,
@@ -37,6 +47,7 @@ import {
   BackendRulesResponse,
   BackendSectionRequest,
   BackendSectionResponse,
+  BackendStudentLevel,
   BackendStudentProgress,
 } from './backend-roadmap.dto';
 
@@ -121,17 +132,50 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     livesPolicy: node.livesPolicy,
     available: node.available ?? true,
     iconKey: backendIconKeyToFront(node.iconKey),
+    contentId: node.contentId ?? undefined,
     biome: node.biome,
   };
 }
 
-/** Backend section -> front section (xpThreshold/biome are front-only, D4). */
+/**
+ * Front biome (3D asset folder names, what the editor and the worlds read) <-> backend biome.
+ * The editor only produces Forest (meadow), Desert, Snow, Nether (lava) and Space, so those
+ * round-trip; Sandstone (mock data only) has no map of its own and is saved as meadow.
+ */
+const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
+  Forest: 'MEADOW',
+  Sandstone: 'MEADOW',
+  Desert: 'DESERT',
+  Snow: 'SNOW',
+  Nether: 'LAVA',
+  Space: 'SPACE',
+};
+const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
+  MEADOW: 'Forest',
+  DESERT: 'Desert',
+  SNOW: 'Snow',
+  LAVA: 'Nether',
+  SPACE: 'Space',
+};
+
+/** Front biome -> backend biome; none chosen goes as null (meadow). */
+export function toBackendBiome(biome: Biome | undefined): BackendBiome | null {
+  return biome ? TO_BACKEND_BIOME[biome] : null;
+}
+
+/** Backend biome -> front biome; null, absent or unknown means none chosen (meadow). */
+export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome | undefined {
+  return biome ? FROM_BACKEND_BIOME[biome] : undefined;
+}
+
+/** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
   return {
     id: section.id,
     name: section.name,
     xpThreshold: 0,
     order: section.sortOrder,
+    biome: fromBackendBiome(section.biome),
     activities: section.nodes.map(backendNodeToActivity),
   };
 }
@@ -168,9 +212,16 @@ export function backendRoadmapToRoadmap(
   };
 }
 
-/** Front section draft -> backend create/update body. */
-export function toBackendSectionBody(name: string, sortOrder: number): BackendSectionRequest {
-  return { name, sortOrder };
+/**
+ * Front section draft -> backend create/update body. Always carries the biome: the PUT is a
+ * full replacement, so leaving it out would turn the section back to meadow.
+ */
+export function toBackendSectionBody(
+  name: string,
+  sortOrder: number,
+  biome: Biome | undefined,
+): BackendSectionRequest {
+  return { name, sortOrder, biome: toBackendBiome(biome) };
 }
 
 /** Front activity draft -> backend create body (T-41.2 sends the editor fields). */
@@ -275,6 +326,18 @@ export function backendProgressToProgress(dto: BackendStudentProgress): Progress
   };
 }
 
+/** Backend level -> front level; an omitted next-level field means "no next level" (`null`). */
+export function backendLevelToStudentLevel(dto: BackendStudentLevel): StudentLevel {
+  return {
+    level: dto.level,
+    totalXp: dto.totalXp,
+    currentLevelXp: dto.currentLevelXp,
+    nextLevelXp: dto.nextLevelXp ?? null,
+    xpToNextLevel: dto.xpToNextLevel ?? null,
+    maxLevel: dto.maxLevel,
+  };
+}
+
 const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'not_enrolled',
   'course_archived',
@@ -299,12 +362,69 @@ export function backendNodeDetailToNodeDetail(dto: BackendNodeDetail): NodeDetai
   if (dto.status === 'LOCKED') {
     return { id: dto.id, status: 'locked' };
   }
-  return {
+  const detail: UnlockedNodeDetail = {
     id: dto.id,
     status: 'unlocked',
     title: dto.title ?? '',
     type: backendNodeTypeToFront(dto.type ?? 'CONTENT'),
     isMandatory: dto.mandatory ?? false,
     readByMe: dto.readByMe ?? false,
+  };
+  if (dto.material) detail.material = backendMaterialToNodeMaterial(dto.material);
+  return detail;
+}
+
+const BACKEND_TO_FRONT_MATERIAL_STATUS: Record<string, MaterialStatus> = {
+  PUBLISHED: 'published',
+  DRAFT: 'draft',
+  NOT_AVAILABLE: 'not-available',
+  LOCKED: 'locked',
+};
+
+/** Backend material status -> front one: an unrecognized value reads as `not-available`. */
+export function toMaterialStatus(raw: string | null | undefined): MaterialStatus {
+  return (raw ? BACKEND_TO_FRONT_MATERIAL_STATUS[raw] : undefined) ?? 'not-available';
+}
+
+/**
+ * Backend material -> front material (T-46.2). Only what the status allows reaches the view:
+ * title and type for `published`/`draft`, the access URL for `published` alone, so a `locked` or
+ * `not-available` material never shows data even if the payload carried some.
+ */
+export function backendMaterialToUnitMaterial(dto: BackendUnitMaterial): UnitMaterial {
+  return { nodeId: dto.nodeId, ...backendMaterialToNodeMaterial(dto) };
+}
+
+/**
+ * Backend `material` block of a node detail -> front material (T-42.3), with the same rule as
+ * {@link backendMaterialToUnitMaterial}: an unknown status reads as `not-available`, and only
+ * what the status allows is kept.
+ */
+export function backendMaterialToNodeMaterial(dto: BackendNodeMaterial): NodeMaterial {
+  const status = toMaterialStatus(dto.status);
+  const material: NodeMaterial = { contentId: dto.contentId, status };
+  if (status === 'published' || status === 'draft') {
+    if (dto.title) material.title = dto.title;
+    if (dto.type) material.type = dto.type;
+  }
+  if (status === 'published' && dto.accessUrl) {
+    material.accessUrl = dto.accessUrl;
+    if (dto.accessUrlExpiresAt) material.accessUrlExpiresAt = dto.accessUrlExpiresAt;
+  }
+  return material;
+}
+
+/** Backend course materials -> front model; units and materials keep the backend order. */
+export function backendCourseMaterialsToCourseMaterials(
+  courseCohortId: string,
+  dto: BackendCourseMaterials,
+): CourseMaterials {
+  return {
+    courseCohortId,
+    units: (dto.units ?? []).map(unit => ({
+      sectionId: unit.sectionId,
+      name: unit.name,
+      materials: (unit.materials ?? []).map(backendMaterialToUnitMaterial),
+    })),
   };
 }

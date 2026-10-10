@@ -44,7 +44,7 @@ const MAX_JAVA_INT = 2_147_483_647;
  * Validates the new value for a parameter key.
  *
  * @param key parameter identifier, e.g. "PAR-13"
- * @param value already-parsed value (see `parseParameterValueInput`)
+ * @param value the typed value the admin is about to save (number, text or object)
  * @returns an error message, or an empty string when the value is valid
  */
 export function validateParameterValue(key: string, value: unknown): string {
@@ -72,46 +72,6 @@ export function validateParameterValue(key: string, value: unknown): string {
     return validateIntegerRange(key, value, range.min, range.max);
   }
   return '';
-}
-
-/**
- * Formats the current value of a parameter as the JSON text the value field
- * edits, so the modal opens with it preloaded. Every value goes through
- * `JSON.stringify`, strings included: a bare `mensual` would not parse back,
- * `"mensual"` does.
- *
- * @param value current value of the parameter
- * @returns the JSON text, or an empty string when there is no value
- */
-export function formatParameterValueInput(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '';
-  }
-  return JSON.stringify(value, null, 2);
-}
-
-/**
- * Parses the raw JSON text the admin typed into the value field.
- *
- * @param rawInput the textarea content
- * @returns the parsed value, or an error message under `error` when the text
- *   is not valid JSON
- */
-export function parseParameterValueInput(
-  rawInput: string,
-): { value: unknown; error: '' } | { value: undefined; error: string } {
-  const trimmed = rawInput.trim();
-  if (!trimmed) {
-    return { value: undefined, error: 'El valor es obligatorio.' };
-  }
-  try {
-    return { value: JSON.parse(trimmed) as unknown, error: '' };
-  } catch {
-    return {
-      value: undefined,
-      error: 'El valor debe ser JSON válido (ej: 5, "texto" o {"clave": 1}).',
-    };
-  }
 }
 
 function validatePercentage(key: string, value: unknown): string {

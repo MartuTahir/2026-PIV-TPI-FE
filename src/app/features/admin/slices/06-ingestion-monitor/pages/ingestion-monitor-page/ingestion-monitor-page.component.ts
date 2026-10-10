@@ -11,9 +11,10 @@ import {
 import {
   GenericButton,
   GenericCallout,
-  GenericSelect,
-  GenericSelectOption,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSpinner,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -25,7 +26,7 @@ import { FreshnessHeaderBadgeComponent } from '../../ui/freshness-header-badge/f
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
 import { IngestionSummaryPanelComponent } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 
-const ALL_SOURCES_OPTION: GenericSelectOption = { value: '', label: 'Todos los temas' };
+const ALL_SOURCES_OPTION: GenericSegmentedOption = { value: '', label: 'Todos' };
 
 /** How often the freshness is reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 60_000;
@@ -43,7 +44,8 @@ export const FRESHNESS_REFRESH_MS = 60_000;
     GenericSpinner,
     GenericCallout,
     GenericButton,
-    GenericSelect,
+    GenericSegmented,
+    GenericTitle,
     FreshnessHeaderBadgeComponent,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
@@ -52,7 +54,7 @@ export const FRESHNESS_REFRESH_MS = 60_000;
     <section class="ingestion-monitor-page">
       <header>
         <div class="title-row">
-          <h2>Monitor de Ingesta</h2>
+          <generic-title [level]="2">Monitor de datos</generic-title>
           @if (hasFreshness()) {
             <app-freshness-header-badge [stats]="sourceStats()" [refreshFailed]="refreshFailed()" />
           }
@@ -61,15 +63,15 @@ export const FRESHNESS_REFRESH_MS = 60_000;
           </generic-button>
         </div>
         <p class="context">
-          Eventos consumidos por el Backoffice con deduplicación por eventId, derivación a Dead
-          Letter Topic y frescura por tema según PAR-23.
+          Eventos que consume el backoffice: se descartan los repetidos por eventId, los que fallan
+          van al Dead Letter Topic y cada tema tiene una frescura esperada (PAR-23).
         </p>
       </header>
 
-      <h3>Resumen por tema</h3>
+      <h3 class="visually-hidden">Resumen por tema</h3>
       @if (hasFreshness()) {
         @if (refreshFailed()) {
-          <generic-callout tone="gold" title="Sin actualizar">
+          <generic-callout tone="warning" title="Sin actualizar">
             <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
               Reintentar
@@ -80,7 +82,7 @@ export const FRESHNESS_REFRESH_MS = 60_000;
       } @else if (freshnessResource.isLoading()) {
         <generic-spinner label="Cargando frescura por tema..." />
       } @else if (freshnessResource.error()) {
-        <generic-callout tone="red" title="Error">
+        <generic-callout tone="danger" title="Error">
           <p>No se pudo cargar la frescura por tema.</p>
           <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
             Reintentar
@@ -92,8 +94,8 @@ export const FRESHNESS_REFRESH_MS = 60_000;
 
       <div class="events-header">
         <h3>Últimos {{ eventsLimit }} eventos</h3>
-        <generic-select
-          label="Tema"
+        <generic-segmented
+          label="Filtrar por tema"
           [options]="sourceOptions()"
           [value]="selectedSourceTeam()"
           (valueChange)="selectedSourceTeam.set($event)"
@@ -102,7 +104,7 @@ export const FRESHNESS_REFRESH_MS = 60_000;
       @if (eventsResource.isLoading()) {
         <generic-spinner label="Cargando eventos de ingesta..." />
       } @else if (eventsResource.error()) {
-        <generic-callout tone="red" title="Error">
+        <generic-callout tone="danger" title="Error">
           <p>No se pudieron cargar los eventos de ingesta.</p>
           <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
             Reintentar
@@ -145,7 +147,16 @@ export const FRESHNESS_REFRESH_MS = 60_000;
 
       .context {
         margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
+        color: var(--tpi-text-secondary);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
       }
 
       .events-header {
@@ -194,7 +205,7 @@ export class IngestionMonitorPageComponent {
   readonly events = computed(() =>
     this.eventsResource.hasValue() ? this.eventsResource.value() : [],
   );
-  readonly sourceOptions = computed<GenericSelectOption[]>(() => [
+  readonly sourceOptions = computed<GenericSegmentedOption[]>(() => [
     ALL_SOURCES_OPTION,
     ...this.sourceStats().map(stats => ({ value: stats.sourceTeam, label: stats.sourceTeam })),
   ]);

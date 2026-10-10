@@ -24,8 +24,12 @@ const RULES = {
   createUsers: ['ADMIN'],
   manageWhitelist: ['ADMIN', 'GESTOR'],
   editGlobalConfig: ['ADMIN'],
+  /** The teacher panel of a course. ADMIN only until T02 membership lets a PROFESSOR in (C3). */
+  viewTeacherPanel: ['ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` answers STUDENT only). */
   viewOwnInventory: ['STUDENT'],
+  /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
+  listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
 } satisfies Record<string, Role[]>;
 
 export type Capability = keyof typeof RULES;
