@@ -110,8 +110,8 @@ is a mage (then it is cached).
 
 ## Zombie biome (post-apocalypse)
 
-Biome `zombie` (front `Zombie`, editor option "🧟 Zombie"). The backend has no `ZOMBIE` value yet, so
-`toBackendBiome` saves it as `MEADOW`. It keeps the standard section layout (no NPCs: chests,
+Biome `zombie` (front `Zombie`, editor option "🧟 Zombie"). The backend stores it as `ZOMBIE`
+(`Biome` enum, `section.biome`). It keeps the standard section layout (no NPCs: chests,
 challenge towers and annexes as in the other non-moon biomes); only models and ambience change.
 
 **Assets** — `decoration/zombie/` (with its `LICENSE.txt`), **3.2 MB** in the repo; the browser only
