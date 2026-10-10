@@ -32,7 +32,12 @@
       }
     </div>
     @if (perms.can('createUsers')) {
-      <generic-button class="toolbar-new" variant="primary" routerLink="/admin/users/new">
+      <generic-button
+        class="toolbar-new"
+        variant="primary"
+        [attr.aria-expanded]="creating()"
+        (click)="openCreate()"
+      >
         + Nuevo usuario
       </generic-button>
     }
@@ -52,8 +57,8 @@
       </generic-button>
     </generic-callout>
   } @else if (!users.hasValue()) {
-    <div class="table-card" aria-busy="true">
-      <table>
+    <div class="table-card tpi-table-wrap" aria-busy="true">
+      <table class="tpi-data">
         <thead>
           <tr>
             <th scope="col">Usuario</th>
@@ -79,20 +84,27 @@
       </table>
     </div>
   } @else if (users.value().length === 0) {
-    <generic-empty-state title="Todavía no hay usuarios." />
+    <div class="users-layout">
+      <generic-empty-state class="layout-main" title="Todavía no hay usuarios." />
+      <ng-container [ngTemplateOutlet]="sidePanel" />
+    </div>
   } @else if (filtered().length === 0) {
-    <generic-empty-state
-      title="Ningún usuario coincide con los filtros."
-      description="Probá con otra búsqueda o quitá algún filtro."
-    >
-      <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-        Limpiar filtros
-      </generic-button>
-    </generic-empty-state>
+    <div class="users-layout">
+      <generic-empty-state
+        class="layout-main"
+        title="Ningún usuario coincide con los filtros."
+        description="Probá con otra búsqueda o quitá algún filtro."
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+          Limpiar filtros
+        </generic-button>
+      </generic-empty-state>
+      <ng-container [ngTemplateOutlet]="sidePanel" />
+    </div>
   } @else {
-    <div class="table-card">
-      <div class="table-scroll">
-        <table>
+    <div class="users-layout">
+      <div class="table-card tpi-table-wrap">
+        <table class="tpi-data">
           <thead>
             <tr>
               <th scope="col" [attr.aria-sort]="ariaSort('name')">
@@ -126,7 +138,7 @@
           <tbody>
             @for (user of pageRows(); track user.id) {
               @let meta = statusMeta(user.accountStatus);
-              <tr>
+              <tr [class.is-editing]="user.id === roleUser()?.id">
                 <td>
                   <a class="user-link" [routerLink]="['/profile/public', user.id]">
                     <generic-avatar
@@ -151,23 +163,19 @@
                   {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
                 </td>
                 <td class="col-fit actions">
-                  <generic-dropdown
-                    label=""
-                    align="right"
+                  <app-row-actions-menu
+                    [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
                     [items]="menuFor(user)"
                     (itemSelect)="onAction(user, $event)"
-                  >
-                    <span class="visually-hidden">
-                      Acciones para {{ user.firstNames }} {{ user.lastNames }}
-                    </span>
-                    <span class="more" aria-hidden="true">⋯</span>
-                  </generic-dropdown>
+                  />
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+
+      <ng-container [ngTemplateOutlet]="sidePanel" />
     </div>
 
     @if (filtered().length > pageSizes[0]) {
@@ -201,3 +209,27 @@
     }
   }
 </div>
+
+<!-- One panel slot beside the table (or the empty state): new admin or role change. -->
+<ng-template #sidePanel>
+  @if (creating()) {
+    <aside class="side-panel-area" aria-label="Alta de administrador">
+      <app-user-create-page
+        [embedded]="true"
+        (created)="onUserCreated()"
+        (cancelled)="creating.set(false)"
+      />
+    </aside>
+  } @else if (roleUser(); as user) {
+    <aside class="side-panel-area" aria-label="Cambiar rol de usuario">
+      <app-user-role-page
+        [embedded]="true"
+        [id]="user.id"
+        [currentRole]="user.role"
+        [userName]="user.firstNames + ' ' + user.lastNames"
+        (saved)="onRoleSaved()"
+        (cancelled)="roleUser.set(null)"
+      />
+    </aside>
+  }
+</ng-template>

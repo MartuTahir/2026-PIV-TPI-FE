@@ -1,39 +1,64 @@
-<div class="page">
-  <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
+@if (embedded()) {
+  <app-side-panel
+    heading="Cambiar rol"
+    closeLabel="Cerrar panel de rol"
+    [subtitle]="userName()"
+    [closeDisabled]="loading()"
+    (closed)="cancelled.emit()"
+  >
+    <ng-container [ngTemplateOutlet]="picker" />
+    <ng-container ngProjectAs="[panelActions]">
+      <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
+        Cancelar
+      </generic-button>
+      <ng-container [ngTemplateOutlet]="saveButton" />
+    </ng-container>
+  </app-side-panel>
+} @else {
+  <div class="page">
+    <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
 
-  <generic-card tone="magenta" padding="md" class="card">
-    <generic-title [level]="2">Cambiar rol</generic-title>
-    <p class="lead" id="role-label">Elegí el nuevo rol para este usuario.</p>
+    <generic-card tone="magenta" padding="md" class="card">
+      <generic-title [level]="2">Cambiar rol</generic-title>
+      <ng-container [ngTemplateOutlet]="picker" />
+      <ng-container [ngTemplateOutlet]="saveButton" />
+    </generic-card>
+  </div>
+}
 
-    <div class="roles" role="radiogroup" aria-labelledby="role-label">
-      @for (role of allRoles(); track role) {
-        <button
-          type="button"
-          class="role-chip"
-          role="radio"
-          [attr.aria-checked]="selectedRole() === role"
-          [attr.tabindex]="selectedRole() === role || (selectedRole() === null && $first) ? 0 : -1"
-          [class.selected]="selectedRole() === role"
-          (click)="selectRole(role)"
-          (keydown)="onRoleKeydown($event, role)"
-        >
-          {{ role | roleLabel }}
-        </button>
-      }
-    </div>
+<ng-template #picker>
+  <p class="lead" [id]="'role-label-' + id()">Elegí el nuevo rol para este usuario.</p>
 
-    @if (errorMessage()) {
-      <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+  <div class="roles" role="radiogroup" [attr.aria-labelledby]="'role-label-' + id()">
+    @for (role of allRoles(); track role) {
+      <button
+        type="button"
+        class="role-chip"
+        role="radio"
+        [attr.aria-checked]="selectedRole() === role"
+        [attr.tabindex]="selectedRole() === role || (selectedRole() === null && $first) ? 0 : -1"
+        [class.selected]="selectedRole() === role"
+        (click)="selectRole(role)"
+        (keydown)="onRoleKeydown($event, role)"
+      >
+        {{ role | roleLabel }}
+      </button>
     }
+  </div>
 
-    <generic-button
-      variant="magenta"
-      size="lg"
-      [disabled]="selectedRole() === null || loading()"
-      class="submit"
-      (click)="submit()"
-    >
-      {{ loading() ? 'Guardando…' : 'Guardar rol' }}
-    </generic-button>
-  </generic-card>
-</div>
+  @if (errorMessage()) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+  }
+</ng-template>
+
+<ng-template #saveButton>
+  <generic-button
+    variant="primary"
+    [size]="embedded() ? 'md' : 'lg'"
+    [disabled]="unchanged() || loading()"
+    [class.submit]="!embedded()"
+    (click)="submit()"
+  >
+    {{ loading() ? 'Guardando…' : 'Guardar rol' }}
+  </generic-button>
+</ng-template>

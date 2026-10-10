@@ -1,72 +1,118 @@
-<div class="page">
-  <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
-
-  <generic-card tone="cyan" padding="md" class="card">
-    <generic-title [level]="2">Nuevo administrador</generic-title>
-    <p class="lead">
-      Este alta es solo para cuentas ADMIN. Profesores, gestores y alumnos se dan de alta solos: a
-      profesores y gestores agregalos a la
-      <a routerLink="/admin/whitelist">lista blanca</a>
-      y el resto lo completan ellos mismos en su primer inicio de sesión.
-    </p>
-
-    <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
-      <div class="form-row">
-        <generic-input
-          label="Nombres"
-          [value]="form.controls.firstNames.value"
-          (valueChange)="form.controls.firstNames.setValue($event)"
-          (focusout)="form.controls.firstNames.markAsTouched()"
-          [error]="
-            form.controls.firstNames.invalid && form.controls.firstNames.touched
-              ? 'Ingresá el nombre.'
-              : ''
-          "
-        />
-        <generic-input
-          label="Apellidos"
-          [value]="form.controls.lastNames.value"
-          (valueChange)="form.controls.lastNames.setValue($event)"
-          (focusout)="form.controls.lastNames.markAsTouched()"
-          [error]="
-            form.controls.lastNames.invalid && form.controls.lastNames.touched
-              ? 'Ingresá el apellido.'
-              : ''
-          "
-        />
+@if (embedded()) {
+  <form class="panel-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <app-side-panel
+      heading="Nuevo administrador"
+      subtitle="Solo cuentas ADMIN"
+      closeLabel="Cerrar alta de usuario"
+      [closeDisabled]="loading()"
+      (closed)="cancelled.emit()"
+    >
+      <ng-container [ngTemplateOutlet]="intro" />
+      <div class="form">
+        <ng-container [ngTemplateOutlet]="fields" />
       </div>
-      <generic-input
-        label="Email"
-        type="email"
-        [value]="form.controls.email.value"
-        (valueChange)="form.controls.email.setValue($event)"
-        (focusout)="form.controls.email.markAsTouched()"
-        [error]="
-          form.controls.email.invalid && form.controls.email.touched
-            ? 'Ingresá un email válido.'
-            : ''
-        "
-      />
-      <generic-input
-        label="Contraseña inicial"
-        type="password"
-        [value]="form.controls.password.value"
-        (valueChange)="form.controls.password.setValue($event)"
-        (focusout)="form.controls.password.markAsTouched()"
-        [error]="
-          form.controls.password.invalid && form.controls.password.touched
-            ? 'Ingresá una contraseña.'
-            : ''
-        "
-      />
+      <ng-container ngProjectAs="[panelActions]">
+        <generic-button variant="ghost" [disabled]="loading()" (click)="cancelled.emit()">
+          Cancelar
+        </generic-button>
+        <generic-button type="submit" variant="primary" [disabled]="loading()">
+          {{ loading() ? 'Creando…' : 'Crear administrador' }}
+        </generic-button>
+      </ng-container>
+    </app-side-panel>
+  </form>
+} @else {
+  <div class="page">
+    <a routerLink="/admin/users" class="back-link">&larr; Volver a usuarios</a>
 
-      @if (errorMessage()) {
-        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
-      }
+    <generic-card tone="cyan" padding="md" class="card">
+      <generic-title [level]="2">Nuevo administrador</generic-title>
+      <ng-container [ngTemplateOutlet]="intro" />
 
-      <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
-        {{ loading() ? 'Creando...' : 'Crear administrador' }}
-      </generic-button>
-    </form>
-  </generic-card>
-</div>
+      <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
+        <ng-container [ngTemplateOutlet]="fields" />
+        <generic-button
+          type="submit"
+          variant="cyan"
+          size="lg"
+          [disabled]="loading()"
+          class="submit"
+        >
+          {{ loading() ? 'Creando...' : 'Crear administrador' }}
+        </generic-button>
+      </form>
+    </generic-card>
+  </div>
+}
+
+<ng-template #intro>
+  <p class="lead">
+    Profesores y gestores entran por la
+    <a routerLink="/admin/whitelist">lista de accesos</a>
+    y los alumnos se registran solos.
+  </p>
+</ng-template>
+
+<ng-template #fields>
+  <div class="form-row">
+    <generic-input
+      label="Nombres"
+      autocomplete="off"
+      [required]="true"
+      [value]="form.controls.firstNames.value"
+      (valueChange)="form.controls.firstNames.setValue($event)"
+      (focusout)="form.controls.firstNames.markAsTouched()"
+      [error]="
+        form.controls.firstNames.invalid && form.controls.firstNames.touched
+          ? 'Ingresá el nombre.'
+          : ''
+      "
+    />
+    <generic-input
+      label="Apellidos"
+      autocomplete="off"
+      [required]="true"
+      [value]="form.controls.lastNames.value"
+      (valueChange)="form.controls.lastNames.setValue($event)"
+      (focusout)="form.controls.lastNames.markAsTouched()"
+      [error]="
+        form.controls.lastNames.invalid && form.controls.lastNames.touched
+          ? 'Ingresá el apellido.'
+          : ''
+      "
+    />
+  </div>
+  <generic-input
+    label="Email"
+    type="email"
+    placeholder="nombre@frc.utn.edu.ar"
+    autocomplete="off"
+    [required]="true"
+    [value]="form.controls.email.value"
+    (valueChange)="form.controls.email.setValue($event)"
+    (focusout)="form.controls.email.markAsTouched()"
+    [error]="
+      form.controls.email.invalid && form.controls.email.touched ? 'Ingresá un email válido.' : ''
+    "
+  />
+  <generic-input
+    label="Contraseña inicial"
+    type="password"
+    placeholder="Contraseña temporal para su primer ingreso"
+    autocomplete="new-password"
+    [required]="true"
+    [revealable]="true"
+    [value]="form.controls.password.value"
+    (valueChange)="form.controls.password.setValue($event)"
+    (focusout)="form.controls.password.markAsTouched()"
+    [error]="
+      form.controls.password.invalid && form.controls.password.touched
+        ? 'Ingresá una contraseña.'
+        : ''
+    "
+  />
+
+  @if (errorMessage()) {
+    <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
+  }
+</ng-template>

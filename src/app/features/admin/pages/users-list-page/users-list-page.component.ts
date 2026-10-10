@@ -1,6 +1,6 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -8,7 +8,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDropdown,
   GenericEmptyState,
   GenericMenuItem,
   GenericPagination,
@@ -25,7 +24,10 @@ import { I18nPort } from '../../../../core/i18n';
 import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
+import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { AdminUser } from '../../data-access/admin-users.model';
+import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
+import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 const PAGE_SIZES: readonly number[] = [10, 20, 50];
@@ -82,13 +84,16 @@ type ParamsPatch = Partial<
   standalone: true,
   imports: [
     DatePipe,
+    NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
     GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDropdown,
+    RowActionsMenuComponent,
+    UserRolePageComponent,
+    UserCreatePageComponent,
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
@@ -116,6 +121,10 @@ export class UsersListPageComponent {
   readonly dir = input<string>();
 
   protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  /** User whose role is being changed in the side panel; `null` hides the panel. */
+  protected readonly roleUser = signal<AdminUser | null>(null);
+  /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
+  protected readonly creating = signal(false);
 
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
@@ -264,12 +273,28 @@ export class UsersListPageComponent {
     if (item.id === 'profile') {
       void this.router.navigate(['/profile/public', user.id]);
     } else if (item.id === 'role') {
-      void this.router.navigate(['/admin/users', user.id, 'role']);
+      this.creating.set(false);
+      this.roleUser.set(user);
     } else if (item.id === 'delete') {
       void this.router.navigate(['/admin/users', user.id, 'delete'], {
         state: { email: user.email, name: `${user.firstNames} ${user.lastNames}` },
       });
     }
+  }
+
+  protected openCreate(): void {
+    this.roleUser.set(null);
+    this.creating.set(true);
+  }
+
+  protected onUserCreated(): void {
+    this.creating.set(false);
+    this.users.reload();
+  }
+
+  protected onRoleSaved(): void {
+    this.roleUser.set(null);
+    this.users.reload();
   }
 
   private updateParams(patch: ParamsPatch): void {

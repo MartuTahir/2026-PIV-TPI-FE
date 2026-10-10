@@ -83,17 +83,10 @@
 /* Stable height matching 10 rows so pagination does not jump on pages with fewer records. */
 .list {
   min-height: 19.625rem;
-  overflow: hidden;
-  background: var(--tpi-surface, #fff);
-  border: 1px solid var(--tpi-border, #ddd);
-  border-radius: 0.75rem;
 }
 
 /* Fixed proportions per view: no single column swallows the spare width. */
 table {
-  width: 100%;
-  font-size: 0.875rem;
-  border-collapse: collapse;
   table-layout: fixed;
 }
 
@@ -149,24 +142,11 @@ table {
   width: 16%;
 }
 
-th {
-  padding: 0.5rem 1rem;
-  overflow: hidden;
-  font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--tpi-text-secondary, #666);
-  background: var(--tpi-bg, #efe6d4);
-}
-
+th,
 td {
-  padding: 0.4375rem 1rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  vertical-align: middle;
-  border-top: 1px solid var(--tpi-border, #ddd);
 }
 
 td.wrap {
@@ -188,10 +168,6 @@ td.actions-cell {
 .date {
   color: var(--tpi-text-secondary, #666);
   font-variant-numeric: tabular-nums;
-}
-
-tbody tr:hover {
-  background: color-mix(in srgb, var(--tpi-text, #1a1a2e) 4%, transparent);
 }
 
 /* Reject and approve weigh the same: one variant, one width; the label tells them apart. */

@@ -1,4 +1,11 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .page {
+  width: 100%;
   max-width: 32rem;
   margin: 0 auto;
 }
@@ -60,4 +67,9 @@
 
 .submit {
   width: 100%;
+}
+
+/* Embedded: the side panel body already pads the top. */
+app-side-panel .lead {
+  margin-top: 0;
 }

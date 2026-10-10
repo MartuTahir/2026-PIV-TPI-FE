@@ -105,12 +105,12 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       } @else {
         <div
-          class="table-container"
+          class="table-container tpi-table-wrap"
           tabindex="0"
           role="region"
           aria-label="Tabla de disparadores de notificación registrados"
         >
-          <table class="catalog-table" role="table" aria-label="Disparadores de notificación">
+          <table class="tpi-data" role="table" aria-label="Disparadores de notificación">
             <thead>
               <tr role="row">
                 <th scope="col">Disparador (Trigger)</th>
@@ -306,45 +306,9 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         margin-top: 1rem;
       }
 
-      .table-container {
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.5rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-
       .table-container:focus-visible {
         outline: 2px solid var(--tpi-primary, #2563eb);
         outline-offset: 2px;
-      }
-
-      .catalog-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-        font-size: 0.875rem;
-      }
-
-      .catalog-table th {
-        padding: 0.75rem 1rem;
-        font-weight: 600;
-        color: var(--tpi-text-secondary, #4b5563);
-        background: var(--tpi-bg-subtle, #f9fafb);
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .catalog-table td {
-        padding: 0.875rem 1rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        vertical-align: middle;
-      }
-
-      .catalog-table tr:last-child td {
-        border-bottom: none;
-      }
-
-      .table-row:hover {
-        background-color: var(--tpi-bg-hover, #f3f4f6);
       }
 
       .trigger-info-cell {

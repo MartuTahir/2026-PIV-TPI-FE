@@ -61,7 +61,11 @@ describe('UsersListPageComponent', () => {
         provideSpanishI18n(),
         {
           provide: PermissionsService,
-          useValue: { can: (): boolean => true, canEditUser: (): boolean => canEdit },
+          useValue: {
+            can: (): boolean => true,
+            canEditUser: (): boolean => canEdit,
+            assignableRoles: (): string[] => ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'],
+          },
         },
       ],
     });
@@ -130,8 +134,8 @@ describe('UsersListPageComponent', () => {
 
   it('names the actions button of each row after its user', async () => {
     await load(buildUsers(25));
-    const button = rows()[0].querySelector('generic-dropdown button');
-    expect(button?.textContent?.replace(/\s+/g, ' ')).toContain('Acciones para Nombre24 Apellido');
+    const button = rows()[0].querySelector('app-row-actions-menu button');
+    expect(button?.getAttribute('aria-label')).toContain('Acciones para Nombre24 Apellido');
   });
 
   it('keeps the only h1 out of sight, since the tab already names the page', async () => {
@@ -144,22 +148,62 @@ describe('UsersListPageComponent', () => {
   it('offers only the profile in the menu of a user the session cannot edit', async () => {
     canEdit = false;
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
     fixture.detectChanges();
-    const items = Array.from(rows()[0].querySelectorAll('generic-dropdown [role="menuitem"]')).map(
-      item => item.textContent?.trim(),
-    );
+    const items = Array.from(
+      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
+    ).map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil']);
   });
 
   it('offers profile, role and delete in the menu of a user the session can edit', async () => {
     await load(buildUsers(5));
-    rows()[0].querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
     fixture.detectChanges();
-    const items = Array.from(rows()[0].querySelectorAll('generic-dropdown [role="menuitem"]')).map(
-      item => item.textContent?.trim(),
-    );
+    const items = Array.from(
+      rows()[0].querySelectorAll('app-row-actions-menu [role="menuitem"]'),
+    ).map(item => item.textContent?.trim());
     expect(items).toEqual(['Ver perfil', 'Cambiar rol', 'Eliminar']);
+  });
+
+  it('opens the new-admin form in the side panel and swaps it for a role panel', async () => {
+    await load(buildUsers(5));
+    Array.from(host().querySelectorAll<HTMLButtonElement>('.toolbar-new button'))[0]?.click();
+    fixture.detectChanges();
+
+    const panel = (): Element | null => host().querySelector('aside.side-panel-area');
+    expect(panel()?.querySelector('app-user-create-page')).not.toBeNull();
+    expect(panel()?.querySelector('button[type="submit"]')?.textContent).toContain(
+      'Crear administrador',
+    );
+
+    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    fixture.detectChanges();
+    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Cambiar rol')
+      ?.click();
+    fixture.detectChanges();
+    expect(panel()?.querySelector('app-user-create-page')).toBeNull();
+    expect(panel()?.querySelector('app-user-role-page')).not.toBeNull();
+  });
+
+  it('opens the role panel beside the table with the current role preselected', async () => {
+    await load(buildUsers(5));
+    rows()[0].querySelector<HTMLButtonElement>('app-row-actions-menu button')?.click();
+    fixture.detectChanges();
+    Array.from(rows()[0].querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === 'Cambiar rol')
+      ?.click();
+    fixture.detectChanges();
+
+    const panel = host().querySelector('aside.side-panel-area');
+    expect(panel?.textContent).toContain('Nombre4 Apellido');
+    expect(panel?.querySelector('[role="radio"][aria-checked="true"]')).not.toBeNull();
+    expect(rows()[0].classList.contains('is-editing')).toBe(true);
+
+    panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]')?.click();
+    fixture.detectChanges();
+    expect(host().querySelector('aside.side-panel-area')).toBeNull();
   });
 
   describe('sorting', () => {
