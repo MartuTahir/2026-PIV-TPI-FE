@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  model,
   signal,
   viewChild,
 } from '@angular/core';
@@ -184,8 +185,11 @@ export class AccessHistoryPanelComponent {
       return { id: String(size), label: size === this.pageSize() ? `✓ ${label}` : label };
     });
   });
-  /** Collapsed by default: the list is secondary to the account actions around it. */
-  protected readonly open = signal(false);
+  /**
+   * Collapsed by default: the list is secondary to the account actions around it. A model so
+   * the page can expand it, e.g. when "View history" is pressed on the details card.
+   */
+  readonly open = model(false);
   protected readonly page = signal(0);
 
   private readonly resource = inject(AccessHistoryService).historyResource(

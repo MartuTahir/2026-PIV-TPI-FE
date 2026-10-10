@@ -112,7 +112,7 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
-              (historyRequested)="activeTab.set('security')"
+              (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
           }
@@ -207,7 +207,7 @@
             </generic-card>
           </div>
 
-          <app-access-history-panel />
+          <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
 
           <div class="security-row">
             <generic-card>
