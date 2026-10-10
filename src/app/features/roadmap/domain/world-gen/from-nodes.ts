@@ -31,6 +31,7 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
   if (biome === 'Snow') return 'snow';
   if (biome === 'Nether') return 'lava';
   if (biome === 'Space') return 'space';
+  if (biome === 'Cyberpunk') return 'cyberpunk';
   return 'meadow';
 }
 
@@ -95,12 +96,11 @@ function chest(node: Activity): Attachment {
     title: node.name,
     type: chestType(node),
     description: node.description,
-    url: node.resourceUrl,
   };
 }
 
 function chestType(node: Activity): AttachmentType {
   if (node.resourceType === 'video') return 'video';
   if (node.resourceType === 'pdf' || node.resourceType === 'ppt') return 'document';
-  return node.resourceUrl ? 'link' : 'document';
+  return 'document';
 }

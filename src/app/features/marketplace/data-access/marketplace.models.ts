@@ -48,7 +48,18 @@ export const MARKETPLACE_ITEM_TYPES: readonly MarketplaceItemType[] = [
   'LIFE',
 ];
 
-export function isMarketplaceOfferAvailable(offer: MarketplaceOffer): boolean {
-  const hasStock = !offer.limitedStock || (offer.availableStock ?? 0) > 0;
-  return offer.active !== false && offer.status !== 'INACTIVE' && hasStock;
+/** Sold-out publications remain visible so stock is explicit, but cannot be bought. */
+export function isMarketplaceOfferPublished(offer: MarketplaceOffer, now = Date.now()): boolean {
+  const expiry = offer.publicationExpiresAt;
+  const valid = !expiry || (Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) > now);
+  return (
+    offer.active !== false && offer.status !== 'INACTIVE' && offer.status !== 'EXPIRED' && valid
+  );
+}
+
+export function isMarketplaceOfferAvailable(offer: MarketplaceOffer, now = Date.now()): boolean {
+  return (
+    isMarketplaceOfferPublished(offer, now) &&
+    (!offer.limitedStock || (offer.availableStock ?? 0) > 0)
+  );
 }

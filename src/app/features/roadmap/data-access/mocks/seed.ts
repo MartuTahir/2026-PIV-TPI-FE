@@ -15,15 +15,18 @@ import { Biome } from '../roadmap/biomes';
 // Example course (03-plan-de-implementacion.md, Phase 0): 4 sections, 6 activities
 // each, 12 students. It is what decouples the 4 squads — nobody waits for anybody.
 
-export const COURSE_SEED_ID = '11111111-1111-1111-1111-111111111111';
+// Matches DemoData.COURSE_COHORT_ID in tpi-roadmap (backend `demo` profile seeder) — the only
+// thing that populates student_course locally (Cursos/Tema 02 enrollment gap). Keep both in sync.
+export const COURSE_SEED_ID = '10000000-0000-4000-8000-000000000001';
 
 // "Current session" student for RoadmapStore.progress/addProgress/markContentRead, used only
 // against HttpRoadmapAdapter (the mock path below keeps its own separate 'stu-01' convention —
 // see seedProgress() — since InMemoryRoadmapAdapter has no notion of a backend UUID). Against
 // the real backend this id must have an enrollment row (student_course) or getProgress 403s with
-// student.not-enrolled — there is no enrollment endpoint yet (Cursos/Tema 02 gap), so it has to
-// be inserted by hand for local testing.
-export const DEMO_STUDENT_ID = '30000000-0000-4000-8000-000000000099';
+// student.not-enrolled. It is the first of the 12 students the backend `demo` seeder creates
+// (DemoData.STUDENT_ID_FORMAT, number 1) — there is no enrollment endpoint yet (Cursos/Tema 02
+// gap), so a hand-inserted id would 403 as soon as the DB is reset.
+export const DEMO_STUDENT_ID = '30000000-0000-4000-8000-000000000001';
 
 const SECTION_NAMES = [
   'Fundamentos',
@@ -35,7 +38,7 @@ const SECTION_NAMES = [
 const THRESHOLDS = [0, 500, 1200, 2000, 3200];
 // Same visual result the name/order heuristic in section-map.ts already gave.
 // The 5th section uses the Space biome (planet nodes + spaceship as avatar in the 3D world).
-const SECTION_BIOMES: Biome[] = ['Desert', 'Forest', 'Sandstone', 'Snow', 'Space'];
+const SECTION_BIOMES: Biome[] = ['Desert', 'Forest', 'Cyberpunk', 'Snow', 'Space'];
 
 interface Row {
   name: string;

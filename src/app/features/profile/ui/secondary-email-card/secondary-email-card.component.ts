@@ -12,8 +12,9 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericCallout,
   GenericCard,
-  GenericEmptyState,
+  GenericDrawer,
   GenericInput,
   GenericModal,
   GenericText,
@@ -22,16 +23,19 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 import { SecondaryEmailResult } from '../../data-access/secondary-email.api';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Presentational backup-email card. It does not call the backend. */
 @Component({
   selector: 'app-secondary-email-card',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericButton,
+    GenericCallout,
     GenericCard,
-    GenericEmptyState,
+    GenericDrawer,
     GenericInput,
     GenericModal,
     GenericText,

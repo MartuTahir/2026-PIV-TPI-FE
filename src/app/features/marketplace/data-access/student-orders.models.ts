@@ -1,0 +1,40 @@
+import { OrderStatus, OrderStatusEvent } from './order-status.models';
+
+/** Spring PagedModel is a raw body, not the platform API envelope. */
+export interface StudentOrdersPage {
+  readonly content: readonly StudentOrder[];
+  readonly page: {
+    readonly number: number;
+    readonly size: number;
+    readonly totalElements: number;
+    readonly totalPages: number;
+  };
+}
+
+export interface StudentOrder {
+  readonly orderId: number | string;
+  readonly offerId: number;
+  readonly customName?: string | null;
+  readonly coinPrice: number;
+  readonly status: OrderStatus;
+  readonly createdAt: string;
+  readonly failureReason?: string | null;
+  readonly settlementMark?: 'SETTLED_UNCREDITED' | null;
+}
+
+export interface StudentOrderDetail extends StudentOrder {
+  readonly courseId: string;
+  readonly updatedAt: string;
+}
+
+export function toOrderStatusEvent(order: StudentOrder, courseId: string): OrderStatusEvent {
+  return {
+    orderId: String(order.orderId),
+    courseId,
+    offerId: order.offerId,
+    status: order.settlementMark ?? (order.status === 'CREATED' ? 'PROCESSING' : order.status),
+    createdAt: order.createdAt,
+    reason: order.status === 'REJECTED_INSUFFICIENT_FUNDS' ? 'INSUFFICIENT_FUNDS' : undefined,
+    message: order.failureReason ?? undefined,
+  };
+}

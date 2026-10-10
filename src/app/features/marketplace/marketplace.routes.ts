@@ -4,6 +4,7 @@ import { CanMatchFn, Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
+import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
@@ -53,6 +54,7 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
   { path: 'course/:courseId/offers/:offerId', component: OfferDetailPageComponent },
+  { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
   {
     path: 'course/:courseId/auctions',

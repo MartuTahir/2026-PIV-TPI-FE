@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -12,11 +13,12 @@ import { DesafioPublishService } from '../../data-access/desafio-publish.service
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
-  ChallengeResponse,
+  ChallengeCatalog,
   ChallengeStatus,
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
 
@@ -60,22 +62,23 @@ class ChallengesServiceStub {
   shouldFailUpdate = false;
   updateError: unknown = { status: 400, error: { detail: 'Error al actualizar desafío.' } };
 
-  readonly itemsValue = signal<ChallengeResponse | undefined>({
-    content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'DRAFT' }],
-    page: 0,
-    size: 20,
-    totalElements: 1,
-    totalPages: 1,
+  readonly catalogValue = signal<ChallengeCatalog | undefined>({
+    id: 'test-challenge-id',
+    status: 'DRAFT',
+    currentVersion: 1,
+    type: 'PRACTICAL',
   });
 
-  readonly items = {
-    value: this.itemsValue,
-    isLoading: signal(false),
-    error: signal<unknown>(null),
-    reload: () => {
-      this.reloadCalls += 1;
-    },
-  } as unknown as HttpResourceRef<ChallengeResponse | undefined>;
+  getChallengeResource(): HttpResourceRef<ChallengeCatalog | undefined> {
+    return {
+      value: this.catalogValue,
+      isLoading: signal(false),
+      error: signal<unknown>(null),
+      reload: () => {
+        this.reloadCalls += 1;
+      },
+    } as unknown as HttpResourceRef<ChallengeCatalog | undefined>;
+  }
 
   getChallengeVersionsResource(): HttpResourceRef<ChallengeVersion[] | undefined> {
     return {
@@ -240,6 +243,7 @@ describe('ChallengeDetailPageComponent', () => {
         { provide: CoursesService, useValue: coursesServiceStub },
         { provide: DesafioPublishService, useValue: desafioPublishServiceStub },
         { provide: AuthService, useValue: authServiceStub },
+        provideSpanishI18n(),
       ],
     }).compileComponents();
 
@@ -253,8 +257,7 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.challengeTitle()).toBe('Desafío de Algoritmos');
 
     const root = fixture.nativeElement as HTMLElement;
-    const headerParagraph = root.querySelector('header p');
-    expect(headerParagraph?.textContent).toContain('Desafío: Desafío de Algoritmos');
+    expect(root.querySelector('header')?.textContent).toContain('Desafío de Algoritmos');
   });
 
   it('initializes form fields with data from resolved challenge', () => {
@@ -268,37 +271,91 @@ describe('ChallengeDetailPageComponent', () => {
     expect(component.isFormInitialized()).toBe(true);
   });
 
+  it('seeds the engine due date of the loaded version', () => {
+    serviceStub.mockVersions.set([
+      { ...serviceStub.mockVersions()![0], dueDate: '2026-10-20T18:30:00' },
+    ]);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
+
+    expect(component.deadline()).toBe('2026-10-20T18:30');
+  });
+
+  it('sends the due date back when editing', () => {
+    component.deadline.set('2026-11-01T09:00');
+    component.onSubmit();
+
+    expect(serviceStub.lastUpdatePayload?.dueDate).toBe('2026-11-01T09:00');
+  });
+
   it('navigates back to /challenges when clicking goBack()', () => {
     component.goBack();
     expect(routerStub.lastNavigatedCommands).toEqual(['/challenges']);
   });
 
-  it('validates empty title before submitting changes', () => {
+  it('focuses the first invalid field without updating the challenge', async () => {
     component.title.set('');
     component.onSubmit();
+    await fixture.whenStable();
 
     expect(component.titleError()).toBe('El título es requerido y no puede estar vacío.');
-    expect(serviceStub.updateCalls).toBe(0);
-  });
-
-  it('validates retries outside valid range [0, 3]', () => {
-    component.retries.set('9');
-    component.onSubmit();
-
-    expect(component.retriesError()).toBe(
-      'Los reintentos deben ser un número entero entre 0 y 3 inclusive.',
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('.edit-challenge-form input'),
     );
     expect(serviceStub.updateCalls).toBe(0);
   });
 
-  it('validates approval threshold outside valid range [0, 100]', () => {
+  it('rejects negative retries', () => {
+    component.retries.set('-1');
+    component.onSubmit();
+
+    expect(component.retriesError()).toBe(
+      'Los reintentos deben ser un número entero mayor o igual a 0.',
+    );
+    expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  it('validates the approval threshold against the loaded score scale', () => {
     component.approvalThreshold.set('120');
     component.onSubmit();
 
     expect(component.approvalThresholdError()).toBe(
-      'El puntaje debe ser un número entero entre 0 y 100 inclusive.',
+      'El puntaje de aprobación debe ser un número entero entre 0 y 100.',
     );
     expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  it('blocks the save when the engine would reject a setting', async () => {
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    await fixture.whenStable();
+
+    component.onSubmit();
+
+    expect(serviceStub.updateCalls).toBe(0);
+  });
+
+  it('uses the score scale of the loaded version for the threshold', () => {
+    serviceStub.mockVersions.set([
+      {
+        ...serviceStub.mockVersions()![0],
+        settings: { ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 200 },
+      },
+    ]);
+    fixture.destroy();
+    fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+    fixture.detectChanges();
+
+    expect(component.maximumThreshold()).toBe(200);
+    component.approvalThreshold.set('150');
+    component.onSubmit();
+
+    expect(component.approvalThresholdError()).toBe('');
+    expect(serviceStub.updateCalls).toBe(1);
   });
 
   it('submits valid PUT payload with baseVersion and shows success message', () => {
@@ -320,6 +377,8 @@ describe('ChallengeDetailPageComponent', () => {
       mandatory: true,
       retries: 3,
       approvalThreshold: 80,
+      dueDate: null,
+      settings: { ...CHALLENGE_SETTINGS_DEFAULTS },
       baseVersion: 1,
     });
 
@@ -331,18 +390,23 @@ describe('ChallengeDetailPageComponent', () => {
 
   it('handles 409 conflict error properly', () => {
     serviceStub.shouldFailUpdate = true;
-    serviceStub.updateError = {
-      status: 409,
-      error: { detail: 'The request conflicts with the current resource state.' },
-    };
+    serviceStub.updateError = new ApiError(
+      {
+        type: 'https://tpi.utn.frc/errors/edit-conflict',
+        title: 'Conflict',
+        status: 409,
+        detail: 'The request conflicts with the current resource state.',
+        instance: '/challenges/test-challenge-id',
+        requestId: 'request-1',
+      },
+      'edit-conflict',
+    );
 
     component.onSubmit();
 
     expect(serviceStub.updateCalls).toBe(1);
     expect(component.isSubmitting()).toBe(false);
-    expect(component.errorMessage()).toContain(
-      'Conflicto de edición: la versión base no coincide con la versión vigente',
-    );
+    expect(component.errorMessage()).toContain('Recargá la página y volvé a intentar');
   });
 
   it('does not change header challenge title while editing title input, only after saving', () => {
@@ -382,18 +446,17 @@ describe('ChallengeDetailPageComponent', () => {
 
     it('renders the publish section only when the challenge status is DRAFT', () => {
       const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('.publish-section')).not.toBeNull();
+      expect(root.querySelector('section[data-form-view="publish"]')).not.toBeNull();
 
-      serviceStub.itemsValue.set({
-        content: [{ ...mockUpdatedChallenge, id: 'test-challenge-id', status: 'PUBLISHED' }],
-        page: 0,
-        size: 20,
-        totalElements: 1,
-        totalPages: 1,
+      serviceStub.catalogValue.set({
+        id: 'test-challenge-id',
+        status: 'PUBLISHED',
+        currentVersion: 1,
+        type: 'PRACTICAL',
       });
       fixture.detectChanges();
 
-      expect(root.querySelector('.publish-section')).toBeNull();
+      expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
     });
 
     it('gates canPublish() on cohort selection and due date', () => {

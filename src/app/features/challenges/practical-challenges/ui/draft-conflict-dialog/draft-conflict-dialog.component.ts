@@ -5,6 +5,7 @@ import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { diffFiles } from '../../data-access/workspace-draft.store';
 import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace-diff-viewer.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Presentational dialog shown when a local draft differs from the saved
@@ -15,14 +16,13 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
 @Component({
   selector: 'app-draft-conflict-dialog',
   standalone: true,
-  imports: [GenericButton, GenericModal, WorkspaceDiffViewerComponent],
+  imports: [OverlayFocusDirective, GenericButton, GenericModal, WorkspaceDiffViewerComponent],
   template: `
     <generic-modal
       [open]="open()"
       (openChange)="open.set($event)"
       title="Tenés cambios sin guardar"
       subtitle="Encontramos un borrador local que difiere de la última versión guardada."
-      tone="gold"
       size="xl"
       [dismissable]="false"
     >
@@ -91,15 +91,15 @@ import { WorkspaceDiffViewerComponent } from '../workspace-diff-viewer/workspace
       }
 
       .draft-conflict__item--modified .draft-conflict__kind {
-        color: var(--tpi-tone-gold, #b45309);
+        color: var(--tpi-warning);
       }
 
       .draft-conflict__item--added .draft-conflict__kind {
-        color: var(--tpi-tone-green, #15803d);
+        color: var(--tpi-success);
       }
 
       .draft-conflict__item--removed .draft-conflict__kind {
-        color: var(--tpi-tone-red, #b91c1c);
+        color: var(--tpi-danger);
       }
 
       .draft-conflict__actions {

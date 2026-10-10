@@ -14,6 +14,7 @@ import {
   templateFilesEndpoint,
   templateSyncEndpoint,
 } from './challenge-authoring.service';
+import { ChallengeType } from './practical-challenges.models';
 import { WriteHttpResponseError } from './write-http-error';
 
 describe('ChallengeAuthoringService', () => {
@@ -108,13 +109,35 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });
 
-      const imported = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1'));
+      const imported = await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.Refactoring),
+      );
 
       expect(imported.id).toBe('challenge-1');
       expect(lastPost?.path).toBe('/practical-challenge/challenges');
-      expect(lastPost?.body).toEqual({ challengeId: 'challenge-1', courseId: 'course-1' });
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'REFACTORING',
+      });
       // No opt-out: the shared case-converter interceptor converts this body to the snake wire.
       expect(lastPost?.options).toBeUndefined();
+    });
+
+    it('includes the course cohort in the Motor hand-off when the caller knows it', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+
+      await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.BugHunting, 'cohort-1'),
+      );
+
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'BUG_HUNTING',
+        courseCohortId: 'cohort-1',
+      });
     });
 
     it('patches the statement of the selected challenge', async () => {
@@ -213,9 +236,9 @@ describe('ChallengeAuthoringService', () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of(null);
 
-      const error = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1')).catch(
-        (caught: unknown) => caught,
-      );
+      const error = await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.Refactoring),
+      ).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(WriteHttpResponseError);
       expect((error as Error).message).toContain('empty response body');
@@ -228,9 +251,9 @@ describe('ChallengeAuthoringService', () => {
         () => new HttpErrorResponse({ status: 200, statusText: 'OK', url: '/challenges' }),
       );
 
-      const error = await firstValueFrom(service.ensureFromMotor('challenge-1', 'course-1')).catch(
-        (caught: unknown) => caught,
-      );
+      const error = await firstValueFrom(
+        service.ensureFromMotor('challenge-1', 'course-1', ChallengeType.Refactoring),
+      ).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(WriteHttpResponseError);
       expect((error as Error).message).toContain('invalid JSON response');

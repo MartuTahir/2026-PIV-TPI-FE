@@ -14,6 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseSectionItem,
@@ -126,7 +127,7 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
             <p>Definí las condiciones que debe cumplir el estudiante para acceder a la sección.</p>
           </div>
           <generic-button variant="cyan" size="sm" (click)="openRestrictions()">
-            <generic-icon name="lock" [size]="14" label="Restricciones" />
+            <generic-icon name="lock" [size]="14" />
             Añadir restricción
           </generic-button>
         </footer>
@@ -148,6 +149,9 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
           <app-section-restriction-editor
             [sectionTitle]="current.title"
             [configuration]="currentRestrictions()"
+            [availableGroups]="availableCohortGroups()"
+            [groupsLoading]="groupListResource.isLoading()"
+            [groupsError]="groupListError()"
             [availableSections]="availablePrerequisiteSections()"
             [sectionsLoading]="sectionListResource.isLoading()"
             [sectionsError]="sectionListError()"
@@ -254,6 +258,7 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
 export class SectionSettingsPageComponent {
   private readonly sectionsService = inject(SectionsService);
   private readonly restrictionService = inject(SectionRestrictionsService);
+  private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
 
@@ -289,6 +294,16 @@ export class SectionSettingsPageComponent {
   readonly sectionListResource = this.restrictionService.listSections(() =>
     this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
   );
+  readonly groupListResource = this.cohortGroupsService.listGroups(() =>
+    this.isRestrictionsOpen() ? this.section()?.courseCohortId : undefined,
+  );
+  readonly availableCohortGroups = computed(() => this.groupListResource.value() ?? []);
+  readonly groupListError = computed(() => {
+    const error = this.groupListResource.error();
+    return error
+      ? 'No se pudieron cargar las comisiones disponibles. Reintentá abriendo nuevamente el editor.'
+      : '';
+  });
   readonly availablePrerequisiteSections = computed<readonly CourseSectionItem[]>(() => {
     const currentSectionId = this.sectionId();
     return (this.sectionListResource.value()?.content ?? []).filter(

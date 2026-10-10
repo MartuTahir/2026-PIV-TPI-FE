@@ -47,6 +47,75 @@ describe('character-controller click-to-move', () => {
     expect(c.char.position.x).toBe(0);
   });
 
+  it('setRoute walks through every point in order and stops at the last one', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setRoute([
+      { x: 3, z: 0 },
+      { x: 3, z: 3 },
+    ]);
+    // Going straight to (3,3) would never get near (3,0): track how close the walk passes by it
+    let closestToCorner = Infinity;
+    for (let i = 0; i < 120; i++) {
+      step(c, 1);
+      closestToCorner = Math.min(
+        closestToCorner,
+        Math.hypot(c.char.position.x - 3, c.char.position.z),
+      );
+    }
+    expect(closestToCorner).toBeLessThan(0.5);
+    expect(c.hasTarget()).toBe(false);
+    expect(Math.hypot(c.char.position.x - 3, c.char.position.z - 3)).toBeLessThan(0.35);
+  });
+
+  it('clearTarget also drops the rest of a route', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setRoute([
+      { x: 3, z: 0 },
+      { x: 3, z: 3 },
+    ]);
+    c.clearTarget();
+    step(c, 10);
+    expect(c.hasTarget()).toBe(false);
+    expect(c.char.position.x).toBe(0);
+  });
+
+  it('setTarget replaces a route that was being walked', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setRoute([
+      { x: 3, z: 0 },
+      { x: 3, z: 3 },
+    ]);
+    c.setTarget(-3, 0);
+    step(c, 80);
+    expect(c.hasTarget()).toBe(false);
+    expect(Math.hypot(c.char.position.x + 3, c.char.position.z)).toBeLessThan(0.35);
+  });
+
+  it('an empty route leaves the character without a destination', () => {
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setRoute([]);
+    expect(c.hasTarget()).toBe(false);
+  });
+
+  it('a spot outside a collider plus the character radius is reached, not given up as stuck', () => {
+    // Tower at (6,0) with the world's collider (sx 0.42 = 0.84); the push-out adds sx 0.25 = 0.5
+    const tower = [{ x: 6, z: 0, r: 0.84 }];
+    // The spot sits beside the tower (1.49 from its center, outside 0.84 + 0.5), not in front
+    const spot = { x: 6, z: 1.49 };
+    const c = ctrl();
+    c.char = new THREE.Group();
+    c.setTarget(spot.x, spot.z);
+    for (let i = 0; i < 120; i++) {
+      c.update(0.05, i * 0.05, -Math.PI / 2, false, tower, wideWalk(), 1000, null);
+    }
+    expect(c.hasTarget()).toBe(false);
+    expect(Math.hypot(c.char.position.x - spot.x, c.char.position.z - spot.z)).toBeLessThan(0.35);
+  });
+
   it('unreachable destination is cancelled after getting stuck', () => {
     const c = ctrl();
     c.char = new THREE.Group();

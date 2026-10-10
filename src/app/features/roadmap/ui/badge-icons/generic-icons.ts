@@ -123,19 +123,20 @@ export const GENERIC_ICONS: Record<string, GenericIcon> = {
     colors: { 1: NEUTRAL, 2: WARNING, 3: CONTENT },
     needsRework: true,
   },
-  generic_potion: {
+  // Keys must match the backend IconKey enum (same list as roadmap.models.ts IconKey).
+  generic_skull: {
     grid: [
-      [0, 0, 0, 1, 1, 0, 0, 0, 0],
-      [0, 0, 0, 1, 2, 1, 0, 0, 0],
       [0, 0, 1, 1, 1, 1, 1, 0, 0],
       [0, 1, 2, 2, 2, 2, 2, 1, 0],
-      [1, 2, 2, 3, 2, 3, 2, 2, 1],
       [1, 2, 2, 2, 2, 2, 2, 2, 1],
-      [1, 2, 2, 2, 2, 2, 2, 2, 1],
-      [0, 1, 2, 2, 2, 2, 2, 1, 0],
-      [0, 0, 1, 1, 1, 1, 1, 0, 0],
+      [1, 2, 3, 3, 2, 3, 3, 2, 1],
+      [1, 2, 3, 3, 2, 3, 3, 2, 1],
+      [0, 1, 2, 2, 3, 2, 2, 1, 0],
+      [0, 0, 1, 2, 2, 2, 1, 0, 0],
+      [0, 0, 1, 3, 2, 3, 1, 0, 0],
+      [0, 0, 0, 1, 1, 1, 0, 0, 0],
     ],
-    colors: { 1: NEUTRAL, 2: SECONDARY, 3: PRIMARY },
+    colors: { 1: NEUTRAL, 2: CONTENT, 3: NEUTRAL },
     needsRework: false,
   },
 };

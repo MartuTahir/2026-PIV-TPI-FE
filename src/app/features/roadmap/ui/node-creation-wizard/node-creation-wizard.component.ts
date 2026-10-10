@@ -14,7 +14,7 @@ import {
   GenericCard,
   GenericCheckbox,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -28,6 +28,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
 
@@ -89,22 +90,22 @@ const NAME_MAX = 80;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericCheckbox,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
-      tone="cyan"
       title="🧩 Asistente de nodo"
       subtitle="Unidad, tipo, detalle y revisión antes de guardar"
       (closed)="cancelled.emit()"
@@ -192,7 +193,7 @@ const NAME_MAX = 80;
             />
             <generic-checkbox
               label="Lectura obligatoria"
-              description="Cuenta en el gate antes de avanzar (HU-11)."
+              description="El alumno tiene que leerlo antes de avanzar."
               [(checked)]="isMandatory"
             />
           } @else {
@@ -286,7 +287,7 @@ const NAME_MAX = 80;
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {

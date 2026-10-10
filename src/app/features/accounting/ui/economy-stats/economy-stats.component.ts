@@ -77,8 +77,13 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           <span [style.width.%]="xpPercent()"></span>
         </div>
         <p class="note">
-          Nivel {{ course().level }} · faltan {{ missingXp() }} XP para el
-          {{ course().level + 1 }}
+          <!-- The last level of the curve has no next one: its bar is drawn full. -->
+          @if (course().currentXp < course().levelXp) {
+            Nivel {{ course().level }} · faltan {{ missingXp() }} XP para el
+            {{ course().level + 1 }}
+          } @else {
+            Nivel {{ course().level }} · nivel máximo
+          }
         </p>
       </article>
     </section>

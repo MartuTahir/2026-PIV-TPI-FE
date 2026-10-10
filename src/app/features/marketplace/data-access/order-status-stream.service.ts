@@ -91,6 +91,15 @@ export class OrderStatusStreamService {
   private parse(data: string): OrderStatusEvent | null {
     try {
       const value = transformKeys(JSON.parse(data), snakeToCamel);
+      if (
+        typeof value === 'object' &&
+        value !== null &&
+        'orderId' in value &&
+        typeof value.orderId === 'number' &&
+        Number.isSafeInteger(value.orderId)
+      ) {
+        value.orderId = String(value.orderId);
+      }
       return isOrderStatusEvent(value) ? value : null;
     } catch {
       return null;

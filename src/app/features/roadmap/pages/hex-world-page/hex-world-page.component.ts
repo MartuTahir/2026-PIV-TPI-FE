@@ -8,10 +8,12 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, of, Subscription, firstValueFrom } from 'rxjs';
@@ -30,6 +32,7 @@ import {
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ThemeService } from '../../data-access/theme/theme.service';
+import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import { worldSectionOf } from '../../domain/world-gen/from-nodes';
 import {
   ATTACHMENT_EMOJI,
@@ -48,6 +51,7 @@ import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -58,6 +62,9 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
+import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
@@ -78,8 +85,10 @@ import {
 
 /** Step of a talk: a line of it, back from reading an annex, or leaving for the challenge. */
 type TalkStep = number | { read: string } | 'going';
+import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
+import { LevelHudComponent } from '../../ui/level-hud/level-hud.component';
 import { UnitNodeListComponent } from '../../ui/unit-node-list/unit-node-list.component';
 import {
   isUnitLocked,
@@ -102,8 +111,11 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     GenericCallout,
     GenericEmptyState,
     NodeDetailComponent,
+    MaterialAccessComponent,
     UnitNodeListComponent,
+    LevelHudComponent,
     Icon3dComponent,
+    InventoryHudComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -111,7 +123,10 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 })
 export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private store = inject(RoadmapStore);
+  /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
+  protected readonly level = this.store.level;
   private port = inject(RoadmapDataPort);
+  private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -123,6 +138,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private challengesService = inject(ChallengesService);
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
+  private readonly document = inject(DOCUMENT);
   protected readonly openingAttempt = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
@@ -262,12 +278,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * instead of the roadmap payload, so the backend's unlock rule decides what is shown. Chests
    * keep the node id; idle for chests that are not content nodes (e.g. milestones).
    */
+  /** Id of the content node whose detail is shown (chest or reading), if any. */
+  private readonly detailNodeId = computed((): string | undefined => {
+    const m = this.reading() ?? this.shownAnnex();
+    return m && this.isContentNode(m.attachmentId) ? m.attachmentId : undefined;
+  });
+
   protected readonly nodeDetail = rxResource({
     params: () => {
-      const m = this.reading() ?? this.shownAnnex();
-      return m && this.isContentNode(m.attachmentId)
-        ? { courseCohortId: this.aid(), nodeId: m.attachmentId }
-        : undefined;
+      const nodeId = this.detailNodeId();
+      return nodeId ? { courseCohortId: this.aid(), nodeId } : undefined;
     },
     stream: ({ params }) => this.port.getNodeDetail(params.courseCohortId, params.nodeId),
   });
@@ -280,6 +300,57 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const detail = this.currentNodeDetail();
     return detail?.status === 'unlocked' ? detail : undefined;
   });
+
+  /** Whether the last attempt to open the material of the shown node failed; resets per node. */
+  protected readonly materialOpenFailed = linkedSignal<string | undefined, boolean>({
+    source: () => this.currentNodeDetail()?.id,
+    computation: () => false,
+  });
+
+  /**
+   * Set while a fresh URL is awaited: the node the student asked to open and the detail they had
+   * when its URL was found expired. The renewal only ever opens that node's material.
+   */
+  private readonly renewalBase = signal<{
+    nodeId: string;
+    detail: NodeDetail | undefined;
+  } | null>(null);
+
+  /**
+   * The signed URL of the material is expired or about to be (T-42.3): fetch the node detail again
+   * (the resource's `reload()`) and open the URL it brings. Ignored while a renewal is in flight.
+   */
+  protected renewMaterial(): void {
+    if (this.renewalBase()) return;
+    const nodeId = this.detailNodeId();
+    if (!nodeId) return;
+    this.materialOpenFailed.set(false);
+    const base = { nodeId, detail: this.currentNodeDetail() };
+    if (!this.nodeDetail.reload()) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    this.renewalBase.set(base);
+  }
+
+  /** Opens the renewed URL in a new tab, or flags the failure when it is still expired or missing. */
+  private finishMaterialRenewal(): void {
+    this.renewalBase.set(null);
+    const material = this.unlockedNodeDetail()?.material;
+    const url = openableUrlOf(material);
+    if (!url || isMaterialUrlExpired(material?.accessUrlExpiresAt, Date.now())) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    // Not `noopener` in the features string: it makes `open` return null, which hides a blocked
+    // pop-up. The opener is cut by hand instead.
+    const tab = this.document.defaultView?.open(url, '_blank');
+    if (!tab) {
+      this.materialOpenFailed.set(true);
+      return;
+    }
+    tab.opener = null;
+  }
 
   protected readonly nodeDetailErrorMessage = computed((): string => {
     const error: unknown = this.nodeDetail.error();
@@ -307,6 +378,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         : undefined,
     stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
   });
+
+  /**
+   * T-40.3: the student's lives and items inside the hexagonal world, read once when the
+   * page knows its course and re-read only when the student asks for it.
+   *
+   * `auth.roles()` is the role of the session itself, not `RoadmapRoleService.role()`,
+   * which follows the teacher preview: a teacher previewing the student view still must not
+   * call an endpoint that answers 403 for them and would then read as "not enrolled".
+   */
+  protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
+
+  protected readonly inventory = rxResource({
+    params: () => (this.isStudentSession() && this.aid() ? { courseId: this.aid() } : undefined),
+    stream: ({ params }) => this.inventoryPort.getInventory(params.courseId),
+  });
+
+  /** Copy for the failure the HUD shows; the world keeps running either way. */
+  protected readonly inventoryError = computed(() => {
+    const error: unknown = this.inventory.error();
+    return error === undefined ? undefined : inventoryErrorCopyOf(error);
+  });
+
+  /**
+   * Reading of the resource, or `undefined` while it failed. `value()` throws when the
+   * resource is in error state, so every template read goes through here instead.
+   */
+  protected readonly inventoryView = computed(() =>
+    this.inventory.error() ? undefined : this.inventory.value(),
+  );
+
+  /** The panel is closed on entry so the world is not covered. */
+  protected readonly inventoryOpen = signal(false);
+
+  /** Refs used to move the focus back to the toggle without ever pulling it into the world. */
+  protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
+  // `read` is required: a template ref on a component host resolves to the instance, not the node.
+  protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
 
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
@@ -379,7 +487,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? '🌋'
           : this.biome() === 'space'
             ? '🚀'
-            : '🌿',
+            : this.biome() === 'cyberpunk'
+              ? '🌃'
+              : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
@@ -393,6 +503,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private syncSub?: Subscription;
 
   constructor() {
+    // A renewal ends when the reload brings a new detail of the SAME node (or fails); `reload()`
+    // only schedules the request, so a still-resolved status with the old detail is not the end.
+    // If the student moves to another node first, the renewal is dropped without opening anything.
+    effect(() => {
+      const base = this.renewalBase();
+      if (!base) return;
+      if (this.detailNodeId() !== base.nodeId) {
+        untracked(() => this.renewalBase.set(null));
+        return;
+      }
+      const status = this.nodeDetail.status();
+      const done =
+        status === 'error' || (status === 'resolved' && this.nodeDetail.value() !== base.detail);
+      if (done) untracked(() => this.finishMaterialRenewal());
+    });
     effect(() => {
       const currentEnv = this.theme.environment();
       this.world3d.applyTheme(currentEnv);
@@ -400,11 +525,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     effect(() => {
       this.world3d.setEffectsEnabled(this.theme.effects());
     });
-    // T-05.4: a link of the content list (`?node=<id>`) takes the character to that chest once
-    // the world is loaded; the proximity check then opens the chest detail.
+    // T-05.4: a link of the node list (`?node=<id>`) walks the character to that node once the
+    // world is loaded (chest, tower or, on the moon, the character); on arrival the proximity check
+    // opens its panel. When it cannot go there, a message says why.
     effect(() => {
       const node = this.node();
-      if (node && !this.loading()) untracked(() => this.world3d.goToAttachment(node));
+      if (node && !this.loading()) untracked(() => this.goToNode(node));
     });
     // The backend progress arrives after the world is drawn (and changes after each read): open
     // the fog segments and towers it unlocks without reloading the island.
@@ -534,9 +660,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
-    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
+    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
     if (this.talk()) {
       if (e.key === 'Escape') this.closeTalk();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (this.inventoryOpen()) {
+        this.closeInventory();
+        e.preventDefault();
+      }
       return;
     }
     if (
@@ -560,6 +693,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.preventDefault();
       this.goToMarket();
     }
+  }
+
+  /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
+  protected closeInventory(): void {
+    const hadFocus = this.inventoryPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.inventoryOpen.set(false);
+    if (hadFocus) this.focusInventoryToggle();
+  }
+
+  /**
+   * The toggle is a `generic-button`, so the element that can actually take the focus is the
+   * native button it wraps. The world keeps the focus in every other case.
+   */
+  private focusInventoryToggle(): void {
+    const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
   }
 
   towerIds(): string[] {
@@ -635,6 +786,39 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (key === '__end') return ids.every(id => this.moduleComplete(id));
     const i = ids.indexOf(key);
     return i === 0 || (i > 0 && this.moduleComplete(ids[i - 1]));
+  }
+
+  /**
+   * A tap on a node of the list. A different node changes `?node=` and the effect walks there; the
+   * same node again leaves the URL as it is, so here it walks again (e.g. after the student cut the
+   * walk short with the keyboard) and repeats the fog message.
+   */
+  protected pickNode(nodeId: string): void {
+    if (nodeId === this.node() && !this.loading()) this.goToNode(nodeId);
+  }
+
+  /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
+  private goToNode(nodeId: string): void {
+    const trip = this.world3d.goToNode(nodeId);
+    if (trip === 'fogged') {
+      // The stretch opens when the last open challenge is complete (passed and its annexes read)
+      const ids = this.towerIds();
+      const blocking = ids[Math.max(0, this.unlockedCount() - 1)];
+      const title = this.layout?.modules.find(m => m.moduleId === blocking)?.title;
+      this.showToast(
+        title
+          ? `🌫️ Todavía está bajo la niebla: primero completá «${title}».`
+          : '🌫️ Todavía está bajo la niebla: completá el desafío anterior.',
+      );
+    } else if (trip === 'nowhere') {
+      const activity = this.activityOf(nodeId);
+      const name = activity?.name ?? 'Ese nodo';
+      this.showToast(
+        activity?.type === 'milestone'
+          ? `📍 «${name}» es el hito de la unidad: no tiene un lugar en el mapa.`
+          : `📍 «${name}» no tiene un lugar en este mapa.`,
+      );
+    }
   }
 
   private showToast(msg: string): void {
@@ -747,9 +931,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             });
           }
         },
-        error: () => {
+        error: (err: unknown) => {
           this.openingAttempt.set(false);
-          this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          // Business refusals (cooldown, exhausted retries, unassigned course) already
+          // reach the student through the global error toast with their own message.
+          if (!(err instanceof ApiError)) {
+            this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
+          }
         },
       });
   }

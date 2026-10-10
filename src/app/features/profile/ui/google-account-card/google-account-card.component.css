@@ -7,15 +7,36 @@
 
 .stack {
   flex-direction: column;
+  height: 100%;
+}
+
+.stack > :last-child {
+  margin-top: auto;
+}
+
+/* Actions sit on the right edge of the card, like the password card's. */
+.stack > .actions {
+  justify-content: flex-end;
+}
+
+.stack > generic-button {
+  align-self: flex-end;
 }
 
 .address {
   margin: 0;
-  color: var(--tpi-text-primary);
+  color: var(--tpi-text);
 }
 
 :host {
-  display: block;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The card grows with the row so cards side by side end at the same height. */
+generic-card {
+  display: grid;
+  flex: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

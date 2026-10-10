@@ -14,6 +14,7 @@ import {
   Roadmap,
   Section,
   SectionMaterials,
+  SectionSyncState,
 } from './roadmap.models';
 import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
@@ -36,7 +37,56 @@ const noop = (): void => undefined;
  * `about:blank`), so the status is the only signal that the course has no roadmap yet.
  */
 function isNotFound(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && 'status' in err && err.status === 404;
+  return statusOf(err) === 404;
+}
+
+function statusOf(err: unknown): number | undefined {
+  return typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof err.status === 'number'
+    ? err.status
+    : undefined;
+}
+
+/**
+ * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
+ * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
+ */
+function syncFailure(err: unknown): SectionSyncState {
+  switch (statusOf(err)) {
+    case 409:
+      return {
+        status: 'error',
+        message: 'La materia está archivada: sus unidades ya no se sincronizan con Materias.',
+        retryable: false,
+      };
+    case 404:
+      return {
+        status: 'error',
+        message:
+          'No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.',
+        retryable: false,
+      };
+    case 403:
+      return {
+        status: 'error',
+        message: 'Solo el profesor a cargo de la materia puede sincronizar sus unidades.',
+        retryable: false,
+      };
+    case 503:
+      return {
+        status: 'error',
+        message: 'Materias no responde, así que las unidades quedaron como estaban.',
+        retryable: true,
+      };
+    default:
+      return {
+        status: 'error',
+        message: 'No se pudieron sincronizar las unidades con Materias.',
+        retryable: true,
+      };
+  }
 }
 
 /**
@@ -80,26 +130,44 @@ export class RoadmapStore {
   // the teacher's editor loads them, with `loadMaterials()`.
   private readonly _materials = signal<Record<string, SectionMaterials>>({});
   private readonly _materialsStatus = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
+  private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
+  readonly sectionSync = this._sectionSync.asReadonly();
   // Bumped after addProgress()/markContentRead() so `progress` refetches without waiting for
   // open() to change the course. `courseCohortId` re-fetches it on its own when the course changes.
   private readonly _progressTick = signal(0);
+  private readonly progressQuery = computed(() => ({
+    courseCohortId: this._courseCohortId(),
+    // Tracked so switching accounts refetches instead of keeping the previous student's XP/level.
+    studentId: this.studentId,
+    tick: this._progressTick(),
+    opened: this._hasOpened(),
+  }));
   readonly progress = toSignal(
-    toObservable(
-      computed(() => ({
-        courseCohortId: this._courseCohortId(),
-        tick: this._progressTick(),
-        opened: this._hasOpened(),
-      })),
-    ).pipe(
-      switchMap(({ courseCohortId, opened }) =>
+    toObservable(this.progressQuery).pipe(
+      switchMap(({ courseCohortId, studentId, opened }) =>
         !opened
           ? of(undefined)
-          : this.port.getProgress(this.studentId, courseCohortId).pipe(
+          : this.port.getProgress(studentId, courseCohortId).pipe(
               // A course with no progress yet (or, against the real backend, a
               // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
               // screen that reads `progress()`.
               catchError(() => of(undefined)),
             ),
+      ),
+    ),
+  );
+  /**
+   * Student's level in the open course (HU-38), resolved by the backend. `undefined` until loaded
+   * or when it is not available (teachers/admins get 403, so does a student not enrolled yet):
+   * the level HUD simply stays hidden instead of crashing the screen.
+   */
+  readonly level = toSignal(
+    toObservable(this.progressQuery).pipe(
+      switchMap(({ courseCohortId, opened }) =>
+        !opened
+          ? of(undefined)
+          : this.port.getMyLevel(courseCohortId).pipe(catchError(() => of(undefined))),
       ),
     ),
   );
@@ -174,7 +242,32 @@ export class RoadmapStore {
     this._roadmapMissing.set(false);
     this._materials.set({});
     this._materialsStatus.set('idle');
+    this._sectionSync.set({ status: 'idle' });
     this.reload();
+  }
+
+  /**
+   * Brings the units of the open course in line with the sections of Courses (HU-37, T-37.2).
+   * The answer is the roadmap already reconciled, so it replaces the open one without a second
+   * read. A failure is not a toast: the editor shows it next to the button, with a retry.
+   */
+  syncSections(): void {
+    if (this._sectionSync().status === 'syncing') return;
+    const courseCohortId = this.courseCohortId();
+    this._sectionSync.set({ status: 'syncing' });
+    this.port.syncSections(courseCohortId).subscribe({
+      next: roadmap => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._roadmap.set(roadmap);
+        this._roadmapMissing.set(false);
+        this._sectionSync.set({ status: 'idle' });
+        this.feedback.ok('Unidades sincronizadas con Materias ✓');
+      },
+      error: (err: unknown) => {
+        if (this.courseCohortId() !== courseCohortId) return;
+        this._sectionSync.set(syncFailure(err));
+      },
+    });
   }
 
   /**

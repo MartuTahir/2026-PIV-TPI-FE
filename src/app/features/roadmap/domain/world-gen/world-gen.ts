@@ -3,7 +3,15 @@ import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { LIBRARIAN, castFor, type NpcCharacter } from '../npc/npc-dialogue';
 export type { Biome } from './world-types';
 
-export const WORLD_BIOMES: readonly Biome[] = ['meadow', 'desert', 'snow', 'lava', 'space'];
+export const WORLD_BIOMES: readonly Biome[] = [
+  'meadow',
+  'desert',
+  'snow',
+  'lava',
+  'space',
+  'cemetery',
+  'cyberpunk',
+];
 
 /** Narrows free text (e.g. a query param) to a world biome. */
 export function isWorldBiome(value: string | null | undefined): value is Biome {
@@ -37,6 +45,7 @@ export const ATTACHMENT_EMOJI: Record<AttachmentType, string> = {
 
 import { type TileRef, NB, faceDoor, key, dist, hash, rng } from './hex-math';
 import { G, getRoadModelAndRot } from './auto-tiler';
+import { CYBER, cyberDeckY } from './cyberpunk-kit';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -57,6 +66,36 @@ const SPACE_CRATE = `${SPACE_DIR}/pickup_crate_1.glb`;
 /** Procedural craters (`proc:crater`) on the moon's free tiles. */
 const SPACE_CRATERS = 3;
 
+// Cemetery biome: Kenney's Graveyard Kit (CC0), lowercased into gltf/decoration/cemetery/.
+// The kit is close to the hexagon pack's size: world-3d.service.ts fine-tunes it (CEMETERY_SCALE).
+const CEMETERY_DIR = `${G}/decoration/cemetery`;
+const cemeteryModels = (...names: string[]): string[] => names.map(n => `${CEMETERY_DIR}/${n}.glb`);
+const CEMETERY_GRAVES = cemeteryModels(
+  'gravestone_bevel',
+  'gravestone_round',
+  'gravestone_roof',
+  'gravestone_decorative',
+  'gravestone_wide',
+  'gravestone_broken',
+  'gravestone_cross',
+  'cross',
+  'cross_wood',
+);
+const CEMETERY_TREES = cemeteryModels('pine_fall_crooked', 'pine_fall');
+const CEMETERY_ROCKS = cemeteryModels('rocks', 'rocks_tall');
+const CEMETERY_PROPS = cemeteryModels(
+  'iron_fence_damaged',
+  'pumpkin_carved',
+  'trunk',
+  'shovel_dirt',
+  'debris',
+);
+/** Crypt and monuments: at least one always shows up, so the biome reads as a graveyard. */
+export const CEMETERY_LANDMARKS = cemeteryModels('crypt', 'cross_column', 'pillar_obelisk');
+/** Lit props: the engine hangs a flickering light on a few of them (at least one always exists). */
+export const CEMETERY_LIGHTS = cemeteryModels('lightpost_single', 'lantern_candle');
+const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin_carved');
+
 /**
  * Buildings of the nodes per biome: the tower of each challenge and the building at each annex
  * spot. A biome without an entry, or without one of the two, keeps the medieval pack in the
@@ -64,7 +103,7 @@ const SPACE_CRATERS = 3;
  */
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
-  tower?: { model: string; parts?: string[] };
+  tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
   /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
   annexes?: string[];
 }
@@ -81,6 +120,11 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       `${SPACE_DIR}/round_rover_1.glb`,
       `${SPACE_DIR}/solar_panel_structure_1.glb`,
     ],
+  },
+  // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
+  cyberpunk: {
+    tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
+    annexes: [...CYBER.homes],
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -102,6 +146,7 @@ export interface Placed extends TileRef {
   s?: number; // scale (mountain ring)
   /** Extra kit pieces drawn with the same transform (e.g. stilts and roof of a moon tower). */
   parts?: string[];
+  y?: number; // extra height (cyberpunk robots on a deck)
 }
 export interface SectionHq extends Placed {
   sectionId: string;
@@ -124,7 +169,6 @@ export interface AttachmentMarker extends Placed {
   title: string;
   description: string;
   type: AttachmentType;
-  url?: string;
 }
 /** Where a talking character stands: it patrols between its tile and `patrolTo`. */
 export interface NpcSpot extends TileRef {
@@ -187,6 +231,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const snow = biome === 'snow';
   const lava = biome === 'lava';
   const space = biome === 'space';
+  const cemetery = biome === 'cemetery';
+  const cyber = biome === 'cyberpunk';
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -221,7 +267,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   modules.push({
     q: spawn.q,
     r: spawn.r,
-    model: `${G}/decoration/props/flag_${color}.gltf`,
+    model: cyber ? CYBER.flag : `${G}/decoration/props/flag_${color}.gltf`,
     ox: 0.3,
     oz: 0,
     rotY: 0,
@@ -239,7 +285,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   modules.push({
     q: mkSpot.q,
     r: mkSpot.r,
-    model: `${G}/buildings/${color}/building_market_${color}.gltf`,
+    model: cyber ? CYBER.market : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -316,7 +362,10 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     modules.push({
       q: towerSpot.q,
       r: towerSpot.r,
-      model: buildings?.tower?.model ?? `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
+      model:
+        buildings?.tower?.byColor?.[color] ??
+        buildings?.tower?.model ??
+        `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
       ...(buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
       ox: 0,
       oz: 0,
@@ -326,6 +375,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       title: m.title,
       iconKey: m.iconKey,
       ...(m.challenge ? { challenge: m.challenge } : {}),
+      ...(cyber ? { s: 1.7 } : {}),
     });
 
     // Attachments: organic tentacles toward clearings in the landscape
@@ -366,7 +416,6 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         title: x.title,
         description: x.description ?? '',
         type: x.type,
-        url: x.url,
       });
     });
 
@@ -514,7 +563,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const isletDecor: Placed[] = [];
   const mounts = space
     ? SPACE_MOUNTS
-    : (desert || snow || lava
+    : (desert || snow || lava || cemetery || cyber
         ? ['mountain_A', 'mountain_B', 'mountain_C']
         : [
             'mountain_A',
@@ -533,15 +582,22 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const SZ = [3, 5, 7];
   const clearOf = (q: number, r: number): boolean =>
     !NB.some(([dq, dr]) => tiles.has(key(q + dq, r + dr)));
-  const isletTreeModels = space
-    ? [...SPACE_ROCKS, ...SPACE_PLANTS]
-    : desert || snow || lava
-      ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-      : [
-          `${G}/decoration/nature/tree_single_A.gltf`,
-          `${G}/decoration/nature/tree_single_B.gltf`,
-          `${G}/decoration/nature/trees_A_medium.gltf`,
-        ];
+  const isletTreeModels = cyber
+    ? [...CYBER.isletProps]
+    : space
+      ? [...SPACE_ROCKS, ...SPACE_PLANTS]
+      : cemetery
+        ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
+        : desert || snow || lava
+          ? [
+              `${G}/decoration/nature/rock_single_A.gltf`,
+              `${G}/decoration/nature/rock_single_B.gltf`,
+            ]
+          : [
+              `${G}/decoration/nature/tree_single_A.gltf`,
+              `${G}/decoration/nature/tree_single_B.gltf`,
+              `${G}/decoration/nature/trees_A_medium.gltf`,
+            ];
 
   for (let i = 0; i < nR; i++) {
     let center: TileRef | null = null;
@@ -612,7 +668,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     });
     ridge.push({
       ...center,
-      model: mounts[Math.floor(rand() * mounts.length)],
+      model: cyber
+        ? CYBER.platforms[Math.floor(rand() * CYBER.platforms.length)]
+        : mounts[Math.floor(rand() * mounts.length)],
       ox: 0,
       oz: 0,
       rotY: rand() * Math.PI * 2,
@@ -664,32 +722,36 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     `${G}/decoration/nature/pine_snow.glb`,
     `${G}/decoration/nature/tree_snow.glb`,
   ];
-  const decorModels = space
-    ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
-    : desert
-      ? [
-          `${G}/decoration/nature/rock_single_A.gltf`,
-          `${G}/decoration/nature/rock_single_B.gltf`,
-          ...CACTUS,
-        ]
-      : snow
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...SNOW,
-          ]
-        : lava
+  const decorModels = cyber
+    ? [...CYBER.decor]
+    : space
+      ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
+      : cemetery
+        ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
+              ...CACTUS,
             ]
-          : [
-              `${G}/decoration/nature/trees_A_medium.gltf`,
-              `${G}/decoration/nature/tree_single_A.gltf`,
-              `${G}/decoration/nature/tree_single_B.gltf`,
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-            ];
+          : snow
+            ? [
+                `${G}/decoration/nature/rock_single_A.gltf`,
+                `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
+              ]
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -707,37 +769,47 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }));
 
   const TUMBLEWEED = `${G}/decoration/nature/tumbleweed_lowpoly.glb`;
-  const blobDecor = space
-    ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
-    : desert
-      ? [
-          `${G}/decoration/nature/rock_single_A.gltf`,
-          `${G}/decoration/nature/rock_single_B.gltf`,
-          ...CACTUS,
-          TUMBLEWEED,
-          'proc:huesos',
-        ]
-      : snow
+  const blobDecor = cyber
+    ? [...CYBER.decor]
+    : space
+      ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
+      : cemetery
         ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...SNOW,
+            ...CEMETERY_LANDMARKS,
+            ...CEMETERY_LIGHTS,
+            ...CEMETERY_PROPS,
+            ...CEMETERY_GRAVES.slice(0, 3),
+            ...CEMETERY_TREES,
           ]
-        : lava
+        : desert
           ? [
               `${G}/decoration/nature/rock_single_A.gltf`,
               `${G}/decoration/nature/rock_single_B.gltf`,
+              ...CACTUS,
+              TUMBLEWEED,
+              'proc:huesos',
             ]
-          : [
-              `${G}/decoration/nature/tree_single_A.gltf`,
-              `${G}/decoration/nature/tree_single_B.gltf`,
-              `${G}/decoration/nature/trees_A_medium.gltf`,
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-              `${G}/decoration/props/tent.gltf`,
-              `${G}/decoration/props/barrel.gltf`,
-              `${G}/decoration/props/crate_A_small.gltf`,
-            ];
+          : snow
+            ? [
+                `${G}/decoration/nature/rock_single_A.gltf`,
+                `${G}/decoration/nature/rock_single_B.gltf`,
+                ...SNOW,
+              ]
+            : lava
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                ]
+              : [
+                  `${G}/decoration/nature/tree_single_A.gltf`,
+                  `${G}/decoration/nature/tree_single_B.gltf`,
+                  `${G}/decoration/nature/trees_A_medium.gltf`,
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                  `${G}/decoration/props/tent.gltf`,
+                  `${G}/decoration/props/barrel.gltf`,
+                  `${G}/decoration/props/crate_A_small.gltf`,
+                ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
@@ -783,6 +855,18 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       decor.push({ ...spot, model: pick, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
     }
   }
+  // Cemetery: a monument and a lit prop are guaranteed (the pool's randomness might omit them)
+  if (cemetery) {
+    for (const pool of [CEMETERY_LANDMARKS, CEMETERY_LIGHTS]) {
+      if (pool.some(m => decor.some(d => d.model === m))) continue;
+      const spot =
+        blobTiles.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ??
+        free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
+      if (!spot) break;
+      const pick = pool[Math.floor(rand() * pool.length)];
+      decor.push({ ...spot, model: pick, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
+    }
+  }
   decor.push(...isletDecor);
 
   // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
@@ -816,15 +900,20 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       });
     }
   }
-  // Props only next to the market: barrels and crates (desert, snow and lava), supply crates (space)
-  if (desert || snow || lava || space) {
-    const marketProps = space
-      ? [SPACE_CRATE, SPACE_SOLAR_PANEL, SPACE_CRATE]
-      : [
-          `${G}/decoration/props/barrel.gltf`,
-          `${G}/decoration/props/crate_A_small.gltf`,
-          `${G}/decoration/props/crate_open.gltf`,
-        ];
+  // Props only next to the market: barrels and crates (desert, snow and lava), supply crates
+  // (space), a coffin and urns (cemetery), loot and cables (cyberpunk)
+  if (desert || snow || lava || space || cemetery || cyber) {
+    const marketProps = cyber
+      ? [...CYBER.marketProps]
+      : space
+        ? [SPACE_CRATE, SPACE_SOLAR_PANEL, SPACE_CRATE]
+        : cemetery
+          ? CEMETERY_MARKET_PROPS
+          : [
+              `${G}/decoration/props/barrel.gltf`,
+              `${G}/decoration/props/crate_A_small.gltf`,
+              `${G}/decoration/props/crate_open.gltf`,
+            ];
     const nearMarket = free
       .filter(
         t =>
@@ -867,7 +956,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       modules.push({
         q: librarySpot.q,
         r: librarySpot.r,
-        model: `${G}/buildings/${color}/building_church_${color}.gltf`,
+        model: cyber ? CYBER.library : `${G}/buildings/${color}/building_church_${color}.gltf`,
         ox: 0,
         oz: 0,
         rotY: faceDoor(librarySpot.q, librarySpot.r, door.q, door.r),
@@ -1007,6 +1096,37 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (reserved.has(key(decor[i].q, decor[i].r))) decor.splice(i, 1);
   }
 
+  // Cyberpunk: each challenge tower is a platform guarded by robots (around it, one hovering and
+  // one standing on its deck).
+  if (cyber) {
+    const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)];
+    const used = new Set(decor.map(d => key(d.q, d.r)));
+    for (const m of modules.filter(x => !x.moduleId.startsWith('__'))) {
+      const near = free
+        .filter(t => dist(t.q - m.q, t.r - m.r) <= 2 && !used.has(key(t.q, t.r)))
+        .sort((a, b) => dist(a.q - m.q, a.r - m.r) - dist(b.q - m.q, b.r - m.r));
+      const guards = [
+        pick(CYBER.robots.ground),
+        pick(CYBER.robots.ground),
+        pick(CYBER.robots.flying),
+      ];
+      near.slice(0, guards.length).forEach((t, i) => {
+        used.add(key(t.q, t.r));
+        decor.push({ ...t, model: guards[i], ox: 0, oz: 0, rotY: faceDoor(t.q, t.r, m.q, m.r) });
+      });
+      decor.push({
+        q: m.q,
+        r: m.r,
+        model: pick(CYBER.robots.ground),
+        ox: 0.12,
+        oz: 0,
+        rotY: rand() * Math.PI * 2,
+        s: 0.4,
+        y: cyberDeckY(m.model),
+      });
+    }
+  }
+
   // Final water cleanup to ensure no water cell coincides with land, roads, islets or buildings
   const finalLand = new Set<string>([...tiles.keys(), ...roadKeySet, ...isletSeen, ...taken]);
   const finalWaters = waters.filter(w => !finalLand.has(key(w.q, w.r)));
@@ -1018,7 +1138,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     castle: {
       q: endQ,
       r: endR,
-      model: `${G}/buildings/${color}/building_castle_${color}.gltf`,
+      model: cyber ? CYBER.castle : `${G}/buildings/${color}/building_castle_${color}.gltf`,
       ox: 0,
       oz: 0,
       rotY: faceDoor(endQ, endR, castleDoor.q, castleDoor.r),

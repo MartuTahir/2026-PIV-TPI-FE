@@ -1,4 +1,4 @@
-<generic-modal [open]="true" size="md" tone="cyan" [title]="heading()" (closed)="cancelled.emit()">
+<generic-drawer [open]="true" size="md" [title]="heading()" (closed)="cancelled.emit()">
   <label class="field">
     Título
     <input
@@ -43,6 +43,7 @@
           <option value="snow">❄️ Nieve</option>
           <option value="lava">🌋 Lava</option>
           <option value="space">🚀 Luna</option>
+          <option value="cyberpunk">🌃 Cyberpunk</option>
         </select>
       </label>
     </div>
@@ -183,4 +184,4 @@
     <generic-button variant="ghost" size="sm" (click)="cancelled.emit()">Cancelar</generic-button>
     <generic-button size="sm" [disabled]="!title().trim()" (click)="save()">Guardar</generic-button>
   </div>
-</generic-modal>
+</generic-drawer>

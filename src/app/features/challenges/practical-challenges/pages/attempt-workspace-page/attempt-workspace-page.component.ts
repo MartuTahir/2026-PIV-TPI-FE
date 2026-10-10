@@ -15,6 +15,7 @@ import {
   GenericCallout,
   GenericChatMessage,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -59,6 +60,8 @@ import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
+import { EvidenceEntryLinkComponent } from '../../evidence/ui/evidence-entry-link/evidence-entry-link.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Delay before a local draft is persisted, so a burst of keystrokes collapses
@@ -103,10 +106,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
 @Component({
   selector: 'app-attempt-workspace-page',
   imports: [
+    OverlayFocusDirective,
     DatePipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSpinner,
     AttemptContextPanelComponent,
@@ -115,6 +120,7 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     DesktopOnlyNoticeComponent,
     DraftConflictDialogComponent,
     EvaluationResultPanelComponent,
+    EvidenceEntryLinkComponent,
     ResolutionSpaceComponent,
     WorkspaceDiffViewerComponent,
   ],
@@ -189,7 +195,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
               <section class="workspace">
                 <header class="workspace__header">
                   <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
-                  <app-attempt-status-badge [status]="attemptData.status" />
+                  <div class="workspace__header-actions">
+                    @if (intentoId(); as attemptId) {
+                      <app-evidence-entry-link [intentoId]="attemptId" />
+                    }
+                    <app-attempt-status-badge [status]="attemptData.status" />
+                  </div>
                 </header>
 
                 <app-attempt-context-panel
@@ -295,27 +306,25 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
       }
     }
 
-    <generic-modal
+    <generic-drawer
       [open]="showChanges()"
       (openChange)="showChanges.set($event)"
       title="Cambios sin guardar"
       subtitle="Comparación entre tu borrador local y la última versión guardada."
-      tone="gold"
-      size="xl"
+      size="lg"
     >
       <app-workspace-diff-viewer
         [original]="serverFiles()"
         [modified]="workingFiles()"
         [language]="workspaceLanguage()"
       />
-    </generic-modal>
+    </generic-drawer>
 
     <generic-modal
       [open]="pendingAction() !== null"
       (openChange)="onPendingOpenChange($event)"
       [title]="pendingTitle()"
       [subtitle]="pendingSubtitle()"
-      tone="gold"
     >
       <p>{{ pendingMessage() }}</p>
       <div footer class="workspace__modal-actions">
@@ -354,6 +363,12 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
 
       .workspace__title {
         margin: 0;
+      }
+
+      .workspace__header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
       }
 
       .workspace__dirty {
@@ -596,6 +611,10 @@ export class AttemptWorkspacePageComponent {
 
   /**
    * Whether the challenge modality is one the workspace can currently host.
+   *
+   * `ready` requires this to be true (see {@link resolveWorkspaceState}), so the
+   * evidence entry link — rendered only inside the ready workspace — always opens
+   * a supported coding attempt with captured data; no extra gate is needed there.
    */
   readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
 
