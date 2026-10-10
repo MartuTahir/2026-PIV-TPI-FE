@@ -4,5 +4,3 @@ node_modules/
 .angular/
 .husky/
 package-lock.json
-.claude/
-front-local/
