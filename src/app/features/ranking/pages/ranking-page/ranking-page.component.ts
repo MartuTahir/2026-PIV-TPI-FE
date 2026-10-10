@@ -27,6 +27,7 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSpinner,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { COURSE_SEED_ID } from '../../../roadmap/data-access/mocks/seed';
@@ -68,9 +69,12 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
  * this page only lays it out: own-position card (students), zone-separated table and pager.
  * The arcade cabinet (`RankingPanelComponent`) stays for the modal the roadmap opens.
  */
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
+
 @Component({
   selector: 'app-ranking-page',
   imports: [
+    GenericTooltip,
     AvatarSpriteComponent,
     GenericBadge,
     GenericButton,
@@ -125,7 +129,16 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
               <tr>
                 <th class="center">#</th>
                 <th>{{ staff() ? 'Alumno' : 'Estudiante' }}</th>
-                <th class="num">Percentil</th>
+                <th class="num">
+                  <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+                    <span
+                      tabindex="0"
+                      [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+                    >
+                      Percentil
+                    </span>
+                  </generic-tooltip>
+                </th>
                 <th class="num">Nivel</th>
                 <th class="num">XP</th>
                 <th class="center">Estado</th>
@@ -275,6 +288,8 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RankingPageComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   private readonly data = inject(RankingDataPort);
   private readonly route = inject(ActivatedRoute);
 

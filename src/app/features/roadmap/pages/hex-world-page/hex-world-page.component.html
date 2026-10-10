@@ -29,10 +29,7 @@
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
       @if (readingProgressLabel(); as label) {
-        <span
-          class="hex-pill hex-pill-violet"
-          title="Avance de lectura obligatoria de la unidad (HU-19)"
-        >
+        <span class="hex-pill hex-pill-violet" title="Avance de lectura obligatoria de la unidad">
           📖 {{ label }}
         </span>
       }

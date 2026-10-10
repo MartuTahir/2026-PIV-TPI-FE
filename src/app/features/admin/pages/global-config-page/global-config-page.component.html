@@ -101,7 +101,7 @@
     <p class="hint">PAR-11 y PAR-14 · tutor y evaluador automáticos.</p>
     <div class="grid grid-2">
       <generic-input
-        label="Similitud anti-fuga del tutor (RF-IA-20)"
+        label="Similitud anti-fuga del tutor"
         type="number"
         [value]="antiLeakThreshold().toString()"
         (valueChange)="antiLeakThreshold.set(+$event)"
@@ -153,7 +153,7 @@
   <section class="card card-table">
     <div class="card-header">
       <generic-title [level]="2">Asignación modelo de IA por función</generic-title>
-      <p class="hint">RF-IA-23/24 · global, no configurable por curso ni por PROFESOR.</p>
+      <p class="hint">Global, no configurable por curso ni por PROFESOR.</p>
     </div>
     <div class="table-scroll">
       <table>

@@ -38,7 +38,7 @@ function isIdentified(f: ListRow): f is RankingRow {
     @if (!view().cutoffs) {
       <div class="rk-divider">
         <span class="rk-divider__bar"></span>
-        <span class="rk-divider__label">PERCENTILES INACTIVOS (RF-RNK-09)</span>
+        <span class="rk-divider__label">PERCENTILES INACTIVOS</span>
         <span class="rk-divider__bar"></span>
       </div>
     }

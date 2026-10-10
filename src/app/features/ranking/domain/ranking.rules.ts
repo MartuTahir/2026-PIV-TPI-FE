@@ -4,6 +4,10 @@
 
 import { RankingRow, Zone } from '../data-access/ranking.models';
 
+/** Help text for the percentile (P / Pctl) wherever the ranking shows it. */
+export const PERCENTILE_HELP =
+  'Percentil: P92 significa que el XP supera al 92% de la cohorte del curso. P90 es la zona de promoción y P10 la de riesgo.';
+
 /** RF-RNK-09: the P90/P10 percentiles are only activated with 10 or more enrolled. */
 const MIN_ENROLLED_PERCENTILES = 10;
 

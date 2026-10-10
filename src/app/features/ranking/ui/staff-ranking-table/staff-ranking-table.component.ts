@@ -11,9 +11,12 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
  * lives in the "INFO" detail on clicking the row, so as not to overflow the cabinet's
  * CRT screen.
  */
+import { GenericTooltip } from '@2026-p4-fe/ui';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
+
 @Component({
   selector: 'app-staff-ranking-table',
-  imports: [AvatarSpriteComponent],
+  imports: [AvatarSpriteComponent, GenericTooltip],
   template: `
     <div class="staff-scroll">
       <table class="staff">
@@ -22,7 +25,16 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
             <th>#</th>
             <th style="text-align:left">Alumno</th>
             <th style="text-align:left">Legajo</th>
-            <th title="Percentil dentro de la cohorte">Pctl</th>
+            <th>
+              <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+                <span
+                  tabindex="0"
+                  [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+                >
+                  Pctl
+                </span>
+              </generic-tooltip>
+            </th>
             <th style="text-align:right">XP</th>
             <th title="Vidas perdidas históricas">
               <span class="rk-ico rk-ico--heartbreak" aria-hidden="true"></span>
@@ -278,6 +290,8 @@ import { AvatarSpriteComponent } from '../../../roadmap/ui/avatar-sprite/avatar-
   `,
 })
 export class StaffRankingTableComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   readonly view = input.required<StaffRankingView>();
   readonly picked = output<RankingRow>();
 

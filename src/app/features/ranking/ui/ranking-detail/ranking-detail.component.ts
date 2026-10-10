@@ -9,6 +9,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -41,9 +42,12 @@ function isIdentified(f: DetailRow): f is RankingRow {
  *  - anonymous row → only stats (XP, node, percentile, badges, lives, coins).
  * This component does not decide anything about privacy again: it renders what it received.
  */
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
+
 @Component({
   selector: 'app-ranking-detail',
   imports: [
+    GenericTooltip,
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
@@ -101,7 +105,15 @@ function isIdentified(f: DetailRow): f is RankingRow {
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <span class="rk-stat__label">PERCENTIL</span>
+          <generic-tooltip #pctlTip [text]="percentileHelp" position="top">
+            <span
+              class="rk-stat__label"
+              tabindex="0"
+              [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+            >
+              PERCENTIL
+            </span>
+          </generic-tooltip>
           <span class="rk-stat__value rk-neon-accent">P{{ row().percentile }}</span>
         </div>
       </div>
@@ -423,6 +435,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
   `,
 })
 export class RankingDetailComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   readonly row = input.required<DetailRow>();
 
   readonly total = input<number>(0);
