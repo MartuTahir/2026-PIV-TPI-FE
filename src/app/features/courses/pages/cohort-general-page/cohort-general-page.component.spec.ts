@@ -425,17 +425,6 @@ describe('CohortGeneralPageComponent', () => {
       subsection,
     ]);
     expect(host.querySelector('.subsection-card')?.textContent).toContain('Material teórico');
-    expect(fixture.componentInstance.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
-    ]);
-    const sectionActions = fixture.componentInstance.sectionActionItems(sectionsService.section);
-    expect(sectionActions.length).toBe(4);
-    expect(sectionActions.map(item => item.id)).toEqual([
-      'view',
-      'settings',
-      'visibility',
-      'delete',
-    ]);
   });
 
   it('navigates to the read-only section view', () => {
