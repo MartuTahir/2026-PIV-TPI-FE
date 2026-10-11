@@ -141,15 +141,16 @@ type ChannelState = 'idle' | 'success' | 'error';
                 class="dropzone"
                 [class.dragging]="isDragging()"
                 [class.has-file]="selectedFile() !== null"
+                (dragover)="onDragOver($event)"
+                (dragleave)="isDragging.set(false)"
+                (drop)="onDropped($event)"
               >
                 <input
+                  class="sr-only"
                   type="file"
                   [accept]="csvAccept"
                   [disabled]="isCsvLoading()"
                   (change)="onFilePicked($event)"
-                  (dragover)="onDragOver($event)"
-                  (dragleave)="isDragging.set(false)"
-                  (drop)="onDropped($event)"
                 />
                 @if (selectedFile(); as file) {
                   <strong>{{ file.name }}</strong>
@@ -209,28 +210,41 @@ type ChannelState = 'idle' | 'success' | 'error';
       gap: 1rem;
     }
     .dropzone {
+      position: relative;
       display: grid;
       justify-items: center;
       gap: 0.35rem;
       padding: 1.5rem 1rem;
-      border: 2px dashed var(--border-subtle);
+      border: 2px dashed var(--tpi-border);
       border-radius: 8px;
-      background: var(--bg-surface-alt);
+      background: var(--tpi-surface-alt);
       text-align: center;
       cursor: pointer;
     }
     .dropzone.dragging {
-      border-color: var(--accent-secondary);
+      border-color: var(--tpi-secondary);
     }
     .dropzone.has-file {
       border-style: solid;
-      border-color: var(--accent-primary, #62ddbd);
+      border-color: var(--tpi-primary);
     }
-    .dropzone input {
-      display: none;
+    .dropzone:focus-within {
+      outline: 3px solid var(--focus-glow);
+      outline-offset: 2px;
+    }
+    .dropzone input.sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
     }
     .dropzone span {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.82rem;
     }
     .actions {

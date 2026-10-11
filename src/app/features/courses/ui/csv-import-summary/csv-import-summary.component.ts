@@ -71,7 +71,7 @@ interface SummaryMetric {
       </div>
 
       <div footer class="summary-actions">
-        <generic-button type="button" variant="secondary" (click)="open.set(false)">
+        <generic-button type="button" variant="secondary" (click)="dismiss()">
           Cerrar
         </generic-button>
       </div>
@@ -132,6 +132,18 @@ export class CsvImportSummaryComponent {
 
   /** Emitted when the user dismisses the modal through its close affordance. */
   readonly closed = output<void>();
+
+  /**
+   * Dismisses the summary from the footer button.
+   *
+   * Mutating `open` alone would leave the host out of sync, because `GenericModal`
+   * only emits `closed` for its own affordances (close button, backdrop, Escape).
+   * Setting the model and emitting keep the host's summary state cleared.
+   */
+  dismiss(): void {
+    this.open.set(false);
+    this.closed.emit();
+  }
 
   readonly metrics = computed<SummaryMetric[]>(() => {
     const { processedCount, addedCount, duplicateCount, rejectedCount } = this.result();

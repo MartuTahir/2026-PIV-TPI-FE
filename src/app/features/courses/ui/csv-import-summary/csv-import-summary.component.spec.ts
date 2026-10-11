@@ -129,8 +129,10 @@ describe('CsvImportSummaryComponent', () => {
     expect(text).not.toContain('duplicada(s)');
   });
 
-  it('closes the modal through the Cerrar button', () => {
-    component.open.set(true);
+  it('closes the modal through the Cerrar button and notifies the host', () => {
+    const closedSpy = vi.fn();
+    component.closed.subscribe(closedSpy);
+
     renderWith(mixedResult);
     expect(component.open()).toBe(true);
 
@@ -138,7 +140,9 @@ describe('CsvImportSummaryComponent', () => {
     expect(button).not.toBeNull();
     (button.nativeElement as HTMLElement).click();
     fixture.detectChanges();
+
     expect(component.open()).toBe(false);
+    expect(closedSpy).toHaveBeenCalledTimes(1);
   });
 
   it('forwards modal events to the open model and the closed output', () => {

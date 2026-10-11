@@ -233,6 +233,31 @@ describe('RosterUploadService', () => {
       expect(received?.errors).toEqual([]);
     });
 
+    it('recognises a duplicate reported as an RFC 7807 detail', () => {
+      http.postResponse = new Observable(subscriber =>
+        subscriber.error(
+          new HttpErrorResponse({
+            status: 400,
+            statusText: 'Bad Request',
+            error: {
+              type: 'about:blank',
+              title: 'Bad Request',
+              status: 400,
+              detail: MANUAL_DUPLICATE_MESSAGE,
+            },
+          }),
+        ),
+      );
+
+      let received: ManualEnrollmentResult | undefined;
+      service
+        .enrollManually('c', { institutionalEmail: 'a@alumnos.frc.utn.edu.ar' })
+        .subscribe(value => (received = value));
+
+      expect(received?.addedCount).toBe(0);
+      expect(received?.duplicateCount).toBe(1);
+    });
+
     it('keeps a non-duplicate 400 as a failure', async () => {
       http.postResponse = new Observable(subscriber =>
         subscriber.error(

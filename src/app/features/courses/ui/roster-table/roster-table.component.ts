@@ -104,7 +104,7 @@ const PENDING_STUDENT_NUMBER = 'Sin legajo';
     }
 
     .pending-value {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-style: italic;
     }
   `,

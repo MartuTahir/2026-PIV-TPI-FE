@@ -62,6 +62,18 @@ function csvFile(name = 'padron.csv', size = 1024): File {
   return new File(['x'.repeat(size)], name, { type: 'text/csv' });
 }
 
+/** Cancelable `dragover` as the browser fires it while a file hovers the dropzone. */
+function dragOverEvent(): Event {
+  return new Event('dragover', { bubbles: true, cancelable: true });
+}
+
+/** Cancelable `drop` carrying a file, mirroring the browser's dataTransfer. */
+function dropEvent(file: File): Event {
+  const event = new Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } });
+  return event;
+}
+
 describe('RosterUploadModalComponent', () => {
   let fixture: ComponentFixture<RosterUploadModalComponent>;
   let component: RosterUploadModalComponent;
@@ -175,6 +187,36 @@ describe('RosterUploadModalComponent', () => {
     expect(component.selectedFile()?.name).toBe('padron.csv');
     expect(component.fileSizeLabel(component.selectedFile()!)).toBe('2.0 KB');
     expect(component.fileError()).toBe('');
+  });
+
+  it('marks the dropzone as dragging and cancels the browser default on dragover', () => {
+    const dropzone = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dropzone');
+
+    // dispatchEvent returns false when a cancelable event had preventDefault()
+    // called: without it the browser would navigate to the dropped file.
+    const notPrevented = dropzone!.dispatchEvent(dragOverEvent());
+
+    expect(notPrevented).toBe(false);
+    expect(component.isDragging()).toBe(true);
+  });
+
+  it('accepts a CSV file dropped on the visible dropzone', () => {
+    const dropzone = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.dropzone');
+
+    const notPrevented = dropzone!.dispatchEvent(dropEvent(csvFile('padron.csv', 2048)));
+
+    expect(notPrevented).toBe(false);
+    expect(component.isDragging()).toBe(false);
+    expect(component.selectedFile()?.name).toBe('padron.csv');
+    expect(component.fileError()).toBe('');
+  });
+
+  it('keeps the file input reachable instead of hiding it from the tab order', () => {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.dropzone input[type="file"]',
+    );
+
+    expect(input!.disabled).toBe(false);
   });
 
   it('rejects a non-CSV file and clears the selection', () => {

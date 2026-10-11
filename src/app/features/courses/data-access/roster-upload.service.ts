@@ -57,13 +57,15 @@ function toRosterUploadErrorMessage(error: unknown, fallback: string): string {
 function backendMessageOf(error: unknown): string | undefined {
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
-    if (
-      typeof body === 'object' &&
-      body !== null &&
-      'message' in body &&
-      typeof body.message === 'string'
-    ) {
-      return body.message;
+    if (typeof body === 'object' && body !== null) {
+      // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
+      // use `message`. Both are checked so the duplicate is told apart either way.
+      if ('detail' in body && typeof body.detail === 'string' && body.detail) {
+        return body.detail;
+      }
+      if ('message' in body && typeof body.message === 'string') {
+        return body.message;
+      }
     }
   }
   return undefined;
