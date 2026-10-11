@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericBadge, GenericDropdown, GenericIcon, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { SectionDisplayStyle, SectionResponse } from '../../data-access/section.models';
+import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 /** A menu action picked on a section or on one of its subsections. */
@@ -13,7 +14,9 @@ export interface SectionCardAction {
 
 /**
  * One root section of the cohort overview, with its subsections.
- * Presentational: the page owns the data and handles every action.
+ * The page owns the data and handles every action; the card only renders it and reports the
+ * picked menu entry. It embeds the smart resources container, so it lives next to it in the page
+ * folder instead of in `ui/`, which must not import from `pages/`.
  */
 @Component({
   selector: 'app-general-section-card',
@@ -442,12 +445,7 @@ export class GeneralSectionCardComponent {
     return style === 'BANNER' ? 'banner' : style === 'COMPACT' ? 'compacto' : 'tarjeta';
   }
 
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
-    return [
-      { id: 'add-resource', label: 'Actividad o recurso' },
-      ...(canAddSubsection ? [{ id: 'add-subsection', label: 'Subsección' }] : []),
-    ];
-  }
+  readonly contentActionItems = contentActionItems;
 
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     const disabled = this.mutatingId() === section.id;
