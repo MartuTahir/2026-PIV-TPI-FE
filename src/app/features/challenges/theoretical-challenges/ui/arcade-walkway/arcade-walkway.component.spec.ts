@@ -1876,3 +1876,50 @@ describe('ArcadeWalkwayComponent', () => {
     });
   });
 });
+
+describe('ArcadeWalkwayComponent: answered questions (H2)', () => {
+  const cloze: StudentQuestion = {
+    itemVersionId: 31,
+    statement: 'Completar',
+    type: 'CLOZE',
+    points: 0,
+    payload: {
+      text: 'a ___ b ___',
+      blanks: [
+        { type: 'MULTIPLE_CHOICE', payload: { options: ['x', 'y'] } },
+        { type: 'SHORT_ANSWER', payload: {} },
+      ],
+    },
+  };
+
+  const renderCloze = (answers: Record<number, unknown>): ArcadeWalkwayComponent => {
+    const fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+    fixture.componentRef.setInput('sceneOverride', FLAT_SCENE);
+    fixture.componentRef.setInput('questions', [cloze]);
+    fixture.componentRef.setInput('answers', answers);
+    fixture.detectChanges();
+    return fixture.componentInstance;
+  };
+
+  it('does not count a cloze with only its first blank answered', () => {
+    const walkway = renderCloze({ 31: { blanks: [{ index: 0, response: { selectedIndex: 1 } }] } });
+
+    expect(walkway.isAnswered(31)).toBe(false);
+    expect(walkway.answeredCount()).toBe(0);
+    expect(walkway.pendingCount()).toBe(1);
+  });
+
+  it('counts a cloze once every blank has its answer', () => {
+    const walkway = renderCloze({
+      31: {
+        blanks: [
+          { index: 0, response: { selectedIndex: 1 } },
+          { index: 1, response: { answer: 'Gosling' } },
+        ],
+      },
+    });
+
+    expect(walkway.isAnswered(31)).toBe(true);
+    expect(walkway.answeredCount()).toBe(1);
+  });
+});

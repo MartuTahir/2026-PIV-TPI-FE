@@ -1037,13 +1037,21 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Whether a question already has an answer.
+   * Whether a question already has its answer. A `CLOZE` only counts once every blank has one:
+   * with some left it keeps its question mark and stays out of the counter (H2).
    * @param itemVersionId the question
-   * @returns true when the answer is not empty
+   * @returns true when the answer is complete
    */
   isAnswered(itemVersionId: number): boolean {
     const response = this.answers()[itemVersionId];
-    return response !== undefined && response !== null;
+    if (response === undefined || response === null) {
+      return false;
+    }
+    const index = this.questions().findIndex(question => question.itemVersionId === itemVersionId);
+    const station = this.stations()[index];
+    return station?.mechanic === 'CLOZE'
+      ? clozeComplete(response, blankCountOf(station.spots))
+      : true;
   }
 
   /**
@@ -1074,12 +1082,7 @@ export class ArcadeWalkwayComponent {
    * @returns true when nothing is left to answer
    */
   private answeredInFull(index: number): boolean {
-    const question = this.questions()[index];
-    const response = this.answers()[question.itemVersionId];
-    const station = this.stations()[index];
-    return station?.mechanic === 'CLOZE'
-      ? clozeComplete(response, blankCountOf(station.spots))
-      : this.isAnswered(question.itemVersionId);
+    return this.isAnswered(this.questions()[index].itemVersionId);
   }
 
   /**
