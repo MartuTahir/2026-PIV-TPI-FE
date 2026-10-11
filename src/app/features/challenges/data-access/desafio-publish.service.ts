@@ -1,16 +1,9 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { EnrollmentPageResponse } from '../../courses/data-access/enrollment.models';
 import { PublishDesafioRequest, PublishDesafioResponse } from '../types/desafio-publish.model';
-
-/** tpi-notifications (Tema 11) is camelCase-native, confirmed via its swagger.json. */
-const DESAFIO_PUBLISH_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
 
 /** Page size used while walking a cohort's enrollments to build the publish student list. */
 const ENROLLMENTS_PAGE_SIZE = 100;
@@ -45,7 +38,6 @@ export class DesafioPublishService {
     return this.httpService.post<PublishDesafioResponse>(
       `${this.endpoint}/${desafioId}/publish`,
       request,
-      DESAFIO_PUBLISH_REQUEST_OPTIONS,
     );
   }
 
