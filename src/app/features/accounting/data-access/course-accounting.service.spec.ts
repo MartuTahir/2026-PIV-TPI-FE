@@ -205,4 +205,42 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.coins).toBe(70);
     });
   });
+
+  describe('equipSummary', () => {
+    const SUMMARY_URL = '/api/accounting/courses/c-1/accounts/s-1/equip-summary';
+
+    it('asks equip-summary with the own id and keeps the equipped and reserved items', async () => {
+      currentUser.set(STUDENT);
+      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => 'c-1'));
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush([]);
+
+      http.expectOne(SUMMARY_URL).flush({
+        currentLives: 3,
+        reservedLives: 1,
+        availableBalance: 70,
+        items: [
+          { ...INVENTORY.items[0], status: 'EQUIPPED' },
+          { ...INVENTORY.items[0], itemInstanceId: 'i-2', status: 'RESERVED' },
+          { ...INVENTORY.items[0], itemInstanceId: 'i-3', status: 'AVAILABLE' },
+        ],
+      });
+      await settle();
+
+      expect(summary.value()?.currentLives).toBe(3);
+      expect(summary.value()?.reservedLives).toBe(1);
+      expect(summary.value()?.equipped.flatMap(i => i.instanceIds)).toEqual(['i-1']);
+      expect(summary.value()?.reserved.flatMap(i => i.instanceIds)).toEqual(['i-2']);
+    });
+
+    it('asks nothing while no course is picked', async () => {
+      currentUser.set(STUDENT);
+      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => undefined));
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush([]);
+
+      http.expectNone(r => r.url.includes('equip-summary'));
+      expect(summary.value()).toBeUndefined();
+    });
+  });
 });

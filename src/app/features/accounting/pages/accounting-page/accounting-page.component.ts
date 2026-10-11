@@ -38,6 +38,7 @@ import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/acc
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
+import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
@@ -68,6 +69,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
+    EquipSummaryComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -117,6 +119,15 @@ export class AccountingPageComponent {
   /** Accounting of the picked course, read from Accounting and Roadmap. */
   protected readonly accounting = this.data.courseAccounting(() => this.courseId());
   protected readonly course = this.accounting.value;
+
+  /** Equipment summary of the picked course; only asked for in the inventory view. */
+  protected readonly equipSummary = this.data.equipSummary(() =>
+    this.isInventory() ? this.courseId() : undefined,
+  );
+  protected readonly equipSummaryError = computed(() => {
+    const error = this.equipSummary.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
 
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {

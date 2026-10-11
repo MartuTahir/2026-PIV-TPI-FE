@@ -38,6 +38,12 @@
       <app-accounting-load-error [error]="failure" (retry)="accounting.reload()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
+        <app-equip-summary
+          [summary]="equipSummary.value()"
+          [loading]="equipSummary.isLoading()"
+          [error]="equipSummaryError()"
+          (retry)="equipSummary.reload()"
+        />
         <app-economy-inventory [course]="loaded" />
       } @else {
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />

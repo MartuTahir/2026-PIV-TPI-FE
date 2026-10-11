@@ -151,6 +151,15 @@ export interface CourseAccounting extends CourseRef {
   reservedItems: AccountingItem[];
 }
 
+/** What the student has at stake in one course, from Accounting `equip-summary`. */
+export interface EquipSummary {
+  currentLives: number;
+  /** Lives a challenge in progress holds; they come back or are lost when it closes. */
+  reservedLives: number;
+  equipped: AccountingItem[];
+  reserved: AccountingItem[];
+}
+
 /** Balance and lives of the student in one course, from Accounting `/me`. */
 export interface CourseBalance {
   courseId: string;
