@@ -34,6 +34,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(textContent).toContain('Chat');
     expect(textContent).not.toContain('Secciones');
     expect(textContent).toContain('Padrón de Alumnos');
+    expect(textContent).toContain('Invitaciones');
     expect(textContent).toContain('Solicitudes Pendientes');
     expect(textContent).toContain('Asistencias');
     expect(textContent).toContain('Calificaciones');

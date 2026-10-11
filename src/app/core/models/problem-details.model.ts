@@ -14,6 +14,7 @@ export interface ProblemDetails {
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
   | 'validation'
+  | 'duplicate-roster-entry'
   | 'whitelist-request-expired'
   | 'invalid-code'
   | 'invalid-link'
@@ -34,6 +35,10 @@ export type ErrorTypeSlug =
   | 'last-admin'
   | 'invalid-transition'
   | 'too-many-attempts'
+  | 'duplicate-legajo'
+  | 'invalid-invitation'
+  | 'invitation-locked'
+  | 'course-unavailable'
   | 'service-unavailable'
   | 'validation-failed'
   | 'edit-conflict'
@@ -58,6 +63,7 @@ export type ErrorTypeSlug =
   | 'provider-not-supported'
   | 'invalid-link-state'
   | 'link-user-mismatch'
+  | 'github-email-mismatch'
   | 'provider-already-linked'
   | 'provider-account-taken'
   | 'provider-not-linked'
@@ -109,6 +115,13 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  'duplicate-roster-entry': 'Ese mail ya está en el padrón de la cohorte.',
+  'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
+  'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
+  'invitation-locked':
+    'Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.',
+  'course-unavailable':
+    'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
   'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
   'validation-failed': 'Revisá los datos ingresados.',
   'invalid-state-transition': 'Ese cambio de estado no está permitido.',
@@ -134,8 +147,10 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'provider-not-supported': 'Ese proveedor no está soportado.',
   'invalid-link-state': 'La vinculación expiró. Empezá de nuevo.',
   'link-user-mismatch': 'La cuenta vinculada no coincide con tu usuario.',
-  'provider-already-linked': 'Ya tenés una cuenta vinculada con ese proveedor.',
-  'provider-account-taken': 'Esa cuenta ya está vinculada a otro usuario.',
+  'github-email-mismatch':
+    'El mail de tu GitHub no coincide con el de tu cuenta. Cambiá tu mail de GitHub y reintentá.',
+  'provider-already-linked': 'Ya tenés una cuenta de ese proveedor vinculada a esta cuenta.',
+  'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
 };
