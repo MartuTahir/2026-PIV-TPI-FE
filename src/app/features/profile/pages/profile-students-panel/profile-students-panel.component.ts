@@ -17,7 +17,10 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CoursesService } from '../../../courses/data-access/courses.service';
-import { toCohortRosterPaginatedResponse } from '../../../courses/data-access/roster.models';
+import {
+  RosterStudent,
+  toCohortRosterPaginatedResponse,
+} from '../../../courses/data-access/roster.models';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -106,7 +109,7 @@ const PAGE_SIZES = [10, 25, 50];
           } @else {
             @if (mode() === 'cards') {
               <ul class="cards" role="list">
-                @for (student of students(); track student.studentNumber) {
+                @for (student of students(); track student.institutionalEmail) {
                   <li class="student-card">
                     <span class="tpi-initials" aria-hidden="true">{{ initialsOf(student) }}</span>
                     <div class="student-info">
@@ -286,7 +289,7 @@ export class ProfileStudentsPanelComponent {
     this.students().map(student => ({
       fullName: this.fullName(student),
       institutionalEmail: student.institutionalEmail,
-      studentNumber: student.studentNumber,
+      studentNumber: student.studentNumber ?? null,
     })),
   );
 
@@ -300,11 +303,28 @@ export class ProfileStudentsPanelComponent {
     this.page.set(0);
   }
 
-  protected fullName(student: { firstName: string; lastName: string }): string {
-    return `${student.firstName} ${student.lastName}`.trim();
+  /**
+   * Display name for a roster row. The unified padron may not carry names, so
+   * it falls back to the institutional email to avoid rendering an empty cell.
+   */
+  protected fullName(student: RosterStudent): string {
+    return (
+      [student.firstName, student.lastName].filter(Boolean).join(' ').trim() ||
+      student.institutionalEmail
+    );
   }
 
-  protected initialsOf(student: { firstName: string; lastName: string }): string {
-    return `${student.firstName.charAt(0)}${student.lastName.charAt(0)}`.toUpperCase() || '·';
+  /** Two-letter avatar initials, derived from the name or the email local part. */
+  protected initialsOf(student: RosterStudent): string {
+    const source =
+      [student.firstName, student.lastName].filter(Boolean).join(' ').trim() ||
+      student.institutionalEmail;
+    const initials = source
+      .split(/[\s@._-]+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(part => part[0])
+      .join('');
+    return initials.toUpperCase();
   }
 }
