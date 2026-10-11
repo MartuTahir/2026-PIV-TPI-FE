@@ -312,6 +312,38 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 
                   <div class="section-expanded">
                     <div class="section-body">
+                      <div class="section-heading section-statuses">
+                        <span class="section-index" aria-hidden="true">
+                          {{ (position + 1).toString().padStart(2, '0') }}
+                        </span>
+                        <generic-badge [tone]="section.isVisible ? 'green' : 'neutral'" size="sm">
+                          {{ section.isVisible ? 'Visible' : 'Oculta' }}
+                        </generic-badge>
+                        @if (!section.settings.navigation.displayInCourseIndex) {
+                          <generic-badge tone="gold" appearance="outline" size="sm">
+                            Fuera del Ã­ndice
+                          </generic-badge>
+                        }
+                      </div>
+                      @if (canViewRestrictions() && restrictionSummaries(section).length > 0) {
+                        <section
+                          class="section-restrictions"
+                          [attr.aria-label]="'Restricciones de ' + section.title"
+                        >
+                          <span class="restriction-heading">
+                            <generic-icon name="lock" [size]="16" />
+                            Restricciones de acceso
+                          </span>
+                          <ul>
+                            @for (summary of restrictionSummaries(section); track summary) {
+                              <li>
+                                <generic-icon name="lock" [size]="14" />
+                                <span>{{ summary }}</span>
+                              </li>
+                            }
+                          </ul>
+                        </section>
+                      }
                       @if (section.settings.content.html) {
                         @if (section.settings.content.format === 'HTML') {
                           <div
@@ -367,8 +399,41 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           <h4>Subsecciones</h4>
                           <div class="subsection-list">
                             @for (subsection of subsectionsFor(section.id); track subsection.id) {
-                              <article class="subsection-card">
-                                <header class="subsection-header">
+                              <details class="subsection-card">
+                                <div class="subsection-statuses">
+                                  <generic-badge
+                                    [tone]="subsection.isVisible ? 'green' : 'neutral'"
+                                    size="sm"
+                                  >
+                                    {{ subsection.isVisible ? 'Visible' : 'Oculta' }}
+                                  </generic-badge>
+                                </div>
+                                @if (
+                                  canViewRestrictions() &&
+                                  restrictionSummaries(subsection).length > 0
+                                ) {
+                                  <section
+                                    class="section-restrictions"
+                                    [attr.aria-label]="'Restricciones de ' + subsection.title"
+                                  >
+                                    <span class="restriction-heading">
+                                      <generic-icon name="lock" [size]="16" />
+                                      Restricciones de acceso
+                                    </span>
+                                    <ul>
+                                      @for (
+                                        summary of restrictionSummaries(subsection);
+                                        track summary
+                                      ) {
+                                        <li>
+                                          <generic-icon name="lock" [size]="14" />
+                                          <span>{{ summary }}</span>
+                                        </li>
+                                      }
+                                    </ul>
+                                  </section>
+                                }
+                                <summary class="subsection-header">
                                   <span class="subsection-icon" aria-hidden="true">
                                     <generic-icon name="book" [size]="18" />
                                   </span>
@@ -431,7 +496,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                       </span>
                                     </generic-dropdown>
                                   }
-                                </header>
+                                </summary>
                                 <app-section-resources-container
                                   [courseCohortId]="subsection.courseCohortId"
                                   [courseSectionId]="subsection.id"
@@ -445,7 +510,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                     />
                                   </div>
                                 }
-                              </article>
+                              </details>
                             }
                           </div>
                         </section>
@@ -643,6 +708,16 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-disclosure {
       min-width: 0;
+    }
+    .section-body > .section-statuses,
+    .section-body > .section-restrictions,
+    .subsection-card > .subsection-statuses,
+    .subsection-card > .section-restrictions {
+      display: none;
+    }
+    .section-disclosure[open] > .section-summary .section-restrictions,
+    .subsection-card[open] > .subsection-header .section-restrictions {
+      display: none;
     }
     .section-summary {
       display: grid;
@@ -928,7 +1003,6 @@ export class CohortGeneralPageComponent {
   readonly orderedSections = signal<SectionResponse[]>([]);
   readonly isReordering = signal(false);
   readonly reorderError = signal('');
-
   constructor() {
     effect(() => {
       this.cohortId();

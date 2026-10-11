@@ -7,6 +7,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
@@ -39,6 +40,7 @@ import {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
     GenericSpinner,
@@ -100,11 +102,12 @@ import {
                 <h2 id="subsections-title">Subsecciones</h2>
                 <div class="subsection-list">
                   @for (subsection of subsections(); track subsection.id) {
-                    <article class="subsection-card">
-                      <header class="subsection-header">
-                        <span class="subsection-chevron" aria-hidden="true">⌄</span>
-                        <h3>{{ subsection.title }}</h3>
-                      </header>
+                    <generic-disclosure
+                      class="subsection-card"
+                      [title]="subsection.title"
+                      [open]="isSubsectionOpen(subsection.id)"
+                      (openChange)="setSubsectionOpen(subsection.id, $event)"
+                    >
                       @if (subsection.description) {
                         <div
                           class="subsection-description"
@@ -122,7 +125,7 @@ import {
                           (itemSelect)="handleContentAction(subsection, $event)"
                         />
                       }
-                    </article>
+                    </generic-disclosure>
                   }
                 </div>
               </section>
@@ -243,41 +246,10 @@ import {
       gap: 1rem;
     }
 
-    .subsection-card {
-      display: grid;
-      gap: 1rem;
-      padding: 1rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      background: var(--bg-surface);
-    }
-
-    .subsection-header {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .subsection-header h3 {
-      flex: 1;
-      margin: 0;
-      font-size: 1.1rem;
-    }
-
     .content-actions {
       display: flex;
       justify-content: center;
       padding-top: 0.25rem;
-    }
-
-    .subsection-chevron {
-      display: grid;
-      place-items: center;
-      width: 1.75rem;
-      height: 1.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
-      color: var(--text-primary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -312,6 +284,21 @@ export class CohortSectionDetailPageComponent {
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
+  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
+
+  isSubsectionOpen(subsectionId: string): boolean {
+    return !this.collapsedSubsections().has(subsectionId);
+  }
+
+  setSubsectionOpen(subsectionId: string, open: boolean): void {
+    const collapsed = new Set(this.collapsedSubsections());
+    if (open) {
+      collapsed.delete(subsectionId);
+    } else {
+      collapsed.add(subsectionId);
+    }
+    this.collapsedSubsections.set(collapsed);
+  }
 
   contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
     return [
