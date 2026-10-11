@@ -2333,11 +2333,11 @@
       },
       "NO_EXAMS": {
         "label": "Sin exámenes",
-        "description": "En cualquier desafío que no sea un examen"
+        "description": "Todavía no se usan en ningún desafío"
       },
-      "UNSPECIFIED": {
-        "label": "Sin alcance",
-        "description": "Accounting no informa en qué desafíos aplica"
+      "OTHER": {
+        "label": "Otro alcance",
+        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
       }
     },
     "itemStatus": {
