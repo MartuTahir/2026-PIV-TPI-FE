@@ -134,7 +134,14 @@ export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
       students.set(enrollment.studentId, enrollment);
     }
   }
-  const roster = new Map(snapshot.roster.map(student => [student.studentNumber, student]));
+  // Legajo is nullable (email-only imports have no student number yet), so
+  // null entries are skipped instead of collapsing into one `null` key.
+  const roster = new Map<string, RosterStudent>();
+  for (const student of snapshot.roster) {
+    if (student.studentNumber) {
+      roster.set(student.studentNumber, student);
+    }
+  }
   const rows: TrackingRow[] = [];
   const attempted = new Set<string>();
   const failed = new Set(snapshot.failedStudentIds);

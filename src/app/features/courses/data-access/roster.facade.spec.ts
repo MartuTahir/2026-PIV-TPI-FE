@@ -11,15 +11,15 @@ class MockCoursesService {
     content: [
       {
         studentNumber: '11999',
-        firstName: 'Patricia',
-        lastName: 'Gonzalez',
-        institutionalEmail: 'pgonzalez@academia.utn.edu.ar',
+        institutionalEmail: 'pgonzalez@alumnos.frc.utn.edu.ar',
+        originChannel: 'CSV_PROFESOR',
+        status: 'APPROVED',
       },
       {
         studentNumber: '11998',
-        firstName: 'Mariana',
-        lastName: 'Rodriguez',
-        institutionalEmail: 'mrodriguez@academia.utn.edu.ar',
+        institutionalEmail: 'mrodriguez@alumnos.frc.utn.edu.ar',
+        originChannel: 'CSV_PROFESOR',
+        status: 'APPROVED',
       },
     ],
     page: 0,
@@ -65,22 +65,22 @@ describe('RosterFacade', () => {
 
   const roster: RosterStudent[] = [
     {
+      institutionalEmail: 'pgonzalez@alumnos.frc.utn.edu.ar',
       studentNumber: '11999',
-      firstName: 'Patricia',
-      lastName: 'Gonzalez',
-      institutionalEmail: 'pgonzalez@academia.utn.edu.ar',
+      originChannel: 'CSV_PROFESOR',
+      status: 'APPROVED',
     },
     {
+      institutionalEmail: 'mrodriguez@alumnos.frc.utn.edu.ar',
       studentNumber: '11998',
-      firstName: 'Mariana',
-      lastName: 'Rodriguez',
-      institutionalEmail: 'mrodriguez@academia.utn.edu.ar',
+      originChannel: 'CSV_PROFESOR',
+      status: 'APPROVED',
     },
     {
+      institutionalEmail: 'clopez@alumnos.frc.utn.edu.ar',
       studentNumber: '11997',
-      firstName: 'Carlos',
-      lastName: 'Lopez',
-      institutionalEmail: 'clopez@academia.utn.edu.ar',
+      originChannel: 'MANUAL_PROFESOR',
+      status: 'APPROVED',
     },
   ];
 
