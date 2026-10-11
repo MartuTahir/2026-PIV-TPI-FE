@@ -1,193 +1,204 @@
-<section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
-  <header class="page-head">
-    <div>
-      <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
-    </div>
-    <generic-button variant="primary" (click)="openCreatePage()">
-      {{ 'teacherCatalog.create' | t }}
-    </generic-button>
-  </header>
-
-  <div class="catalog-topbar">
-    <generic-tabs
-      [tabs]="tabs()"
-      [activeId]="activeFilters().status"
-      (activeIdChange)="setStatus($event)"
-    />
-  </div>
-
-  <div class="filter-bar">
-    <generic-search-field
-      [label]="'teacherCatalog.search' | t"
-      [placeholder]="'teacherCatalog.search' | t"
-      [clearLabel]="'teacherCatalog.clear' | t"
-      [value]="activeFilters().search"
-      (valueChange)="updateFilters({ search: $event })"
-    />
-    <button
-      genericButton
-      variant="ghost"
-      type="button"
-      class="filter-toggle"
-      aria-controls="catalog-filters"
-      [attr.aria-expanded]="filtersOpen()"
-      (click)="toggleFilters()"
-    >
-      <generic-icon name="sliders" [size]="16" />
-      {{ 'teacherCatalog.filters' | t }}
-      @if (activeFilterCount() > 0) {
-        <generic-badge tone="primary" size="sm">{{ activeFilterCount() }}</generic-badge>
-      }
-    </button>
-  </div>
-
-  <div class="filter-panel" id="catalog-filters" [hidden]="!filtersOpen()">
-    <generic-select
-      [label]="'teacherCatalog.type' | t"
-      [options]="typeOptions()"
-      [value]="activeFilters().type"
-      (valueChange)="setType($event)"
-    />
-    <generic-select
-      [label]="'teacherCatalog.material' | t"
-      [options]="materialOptions()"
-      [(value)]="material"
-    />
-    <generic-select
-      [label]="'teacherCatalog.difficulty' | t"
-      [options]="difficultyOptions()"
-      [value]="activeFilters().difficulty"
-      (valueChange)="setDifficulty($event)"
-    />
-    <generic-switch
-      [label]="'teacherCatalog.mandatoryOnly' | t"
-      [checked]="activeFilters().mandatoryOnly"
-      (checkedChange)="updateFilters({ mandatoryOnly: $event })"
-    />
-    <generic-button
-      class="reset-filters"
-      variant="quiet"
-      [disabled]="!hasActiveFilters()"
-      (click)="resetFilters()"
-    >
-      {{ 'teacherCatalog.reset' | t }}
-    </generic-button>
-  </div>
-
-  <div class="results-toolbar">
-    <p class="result-count" aria-live="polite">
-      @if (!itemsResource.isLoading() && !itemsResource.error()) {
-        {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
-      }
-    </p>
-  </div>
-
-  <div [attr.aria-busy]="itemsResource.isLoading()">
-    @if (itemsResource.isLoading()) {
-      <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
-      <div class="loading" aria-hidden="true">
-        @for (placeholder of [0, 1, 2, 3]; track placeholder) {
-          <generic-skeleton variant="text" [lines]="3" />
-        }
+@if (isStudentView()) {
+  <app-student-challenges
+    [cohorts]="studentCohorts()"
+    [challenges]="studentChallenges()"
+    [isLoading]="isStudentLoading()"
+    [error]="studentError()"
+    (openChallenge)="onOpenStudentChallenge($event)"
+    (retry)="loadStudentData()"
+  />
+} @else {
+  <section class="catalog" [attr.aria-label]="'teacherCatalog.title' | t">
+    <header class="page-head">
+      <div>
+        <generic-title [level]="1">{{ 'teacherCatalog.title' | t }}</generic-title>
       </div>
-    } @else if (itemsResource.error()) {
-      <generic-empty-state
-        [title]="'teacherCatalog.errorTitle' | t"
-        [description]="'teacherCatalog.errorDescription' | t"
+      <generic-button variant="primary" (click)="openCreatePage()">
+        {{ 'teacherCatalog.create' | t }}
+      </generic-button>
+    </header>
+
+    <div class="catalog-topbar">
+      <generic-tabs
+        [tabs]="tabs()"
+        [activeId]="activeFilters().status"
+        (activeIdChange)="setStatus($event)"
+      />
+    </div>
+
+    <div class="filter-bar">
+      <generic-search-field
+        [label]="'teacherCatalog.search' | t"
+        [placeholder]="'teacherCatalog.search' | t"
+        [clearLabel]="'teacherCatalog.clear' | t"
+        [value]="activeFilters().search"
+        (valueChange)="updateFilters({ search: $event })"
+      />
+      <button
+        genericButton
+        variant="ghost"
+        type="button"
+        class="filter-toggle"
+        aria-controls="catalog-filters"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="toggleFilters()"
       >
-        <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
-    } @else {
-      @if (filteredChallenges().length === 0) {
-        <generic-empty-state
-          [title]="
-            (hasActiveFilters() ? 'teacherCatalog.noResults' : 'teacherCatalog.emptyTitle') | t
-          "
-          [description]="
-            (hasActiveFilters()
-              ? 'teacherCatalog.noResultsDescription'
-              : 'teacherCatalog.emptyDescription'
-            ) | t
-          "
-        >
-          @if (hasActiveFilters()) {
-            <generic-button action variant="ghost" size="sm" (click)="resetFilters()">
-              {{ 'teacherCatalog.reset' | t }}
-            </generic-button>
-          } @else {
-            <generic-button action variant="primary" (click)="openCreatePage()">
-              {{ 'teacherCatalog.create' | t }}
-            </generic-button>
+        <generic-icon name="sliders" [size]="16" />
+        {{ 'teacherCatalog.filters' | t }}
+        @if (activeFilterCount() > 0) {
+          <generic-badge tone="primary" size="sm">{{ activeFilterCount() }}</generic-badge>
+        }
+      </button>
+    </div>
+
+    <div class="filter-panel" id="catalog-filters" [hidden]="!filtersOpen()">
+      <generic-select
+        [label]="'teacherCatalog.type' | t"
+        [options]="typeOptions()"
+        [value]="activeFilters().type"
+        (valueChange)="setType($event)"
+      />
+      <generic-select
+        [label]="'teacherCatalog.material' | t"
+        [options]="materialOptions()"
+        [(value)]="material"
+      />
+      <generic-select
+        [label]="'teacherCatalog.difficulty' | t"
+        [options]="difficultyOptions()"
+        [value]="activeFilters().difficulty"
+        (valueChange)="setDifficulty($event)"
+      />
+      <generic-switch
+        [label]="'teacherCatalog.mandatoryOnly' | t"
+        [checked]="activeFilters().mandatoryOnly"
+        (checkedChange)="updateFilters({ mandatoryOnly: $event })"
+      />
+      <generic-button
+        class="reset-filters"
+        variant="quiet"
+        [disabled]="!hasActiveFilters()"
+        (click)="resetFilters()"
+      >
+        {{ 'teacherCatalog.reset' | t }}
+      </generic-button>
+    </div>
+
+    <div class="results-toolbar">
+      <p class="result-count" aria-live="polite">
+        @if (!itemsResource.isLoading() && !itemsResource.error()) {
+          {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
+        }
+      </p>
+    </div>
+
+    <div [attr.aria-busy]="itemsResource.isLoading()">
+      @if (itemsResource.isLoading()) {
+        <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
+        <div class="loading" aria-hidden="true">
+          @for (placeholder of [0, 1, 2, 3]; track placeholder) {
+            <generic-skeleton variant="text" [lines]="3" />
           }
+        </div>
+      } @else if (itemsResource.error()) {
+        <generic-empty-state
+          [title]="'teacherCatalog.errorTitle' | t"
+          [description]="'teacherCatalog.errorDescription' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="itemsResource.reload()">
+            {{ 'teacherCatalog.retry' | t }}
+          </generic-button>
         </generic-empty-state>
       } @else {
-        <div class="catalog-layout" [class.has-side-panel]="selectedChallenge() !== null">
-          <div class="table-area" #tableArea>
-            <app-teacher-catalog-table
-              [challenges]="filteredChallenges()"
-              [selectedChallengeId]="selectedChallengeId()"
-              [currentUserId]="currentUserId()"
-              [isAdmin]="isAdmin()"
-              (selectChallenge)="openDrawerDetails($event)"
-              (openHistory)="openDrawerHistory($event)"
-              (edit)="openDetail($event)"
-              (publish)="openPublish($event)"
-              (remove)="openDelete($event)"
-              (content)="openContent($event)"
-            />
-          </div>
-
-          @if (selectedChallenge(); as item) {
-            <aside class="side-panel-area" aria-label="Detalles del desafío">
-              <app-challenge-side-panel
-                [challenge]="item"
-                [(activeTab)]="activeDrawerTab"
+        @if (filteredChallenges().length === 0) {
+          <generic-empty-state
+            [title]="
+              (hasActiveFilters() ? 'teacherCatalog.noResults' : 'teacherCatalog.emptyTitle') | t
+            "
+            [description]="
+              (hasActiveFilters()
+                ? 'teacherCatalog.noResultsDescription'
+                : 'teacherCatalog.emptyDescription'
+              ) | t
+            "
+          >
+            @if (hasActiveFilters()) {
+              <generic-button action variant="ghost" size="sm" (click)="resetFilters()">
+                {{ 'teacherCatalog.reset' | t }}
+              </generic-button>
+            } @else {
+              <generic-button action variant="primary" (click)="openCreatePage()">
+                {{ 'teacherCatalog.create' | t }}
+              </generic-button>
+            }
+          </generic-empty-state>
+        } @else {
+          <div class="catalog-layout" [class.has-side-panel]="selectedChallenge() !== null">
+            <div class="table-area" #tableArea>
+              <app-teacher-catalog-table
+                [challenges]="filteredChallenges()"
+                [selectedChallengeId]="selectedChallengeId()"
                 [currentUserId]="currentUserId()"
                 [isAdmin]="isAdmin()"
-                [versions]="versionsResource.value()"
-                [versionsLoading]="versionsResource.isLoading()"
-                [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
-                (closed)="closeDrawer()"
-                (retryVersions)="versionsResource.reload()"
+                (selectChallenge)="openDrawerDetails($event)"
+                (openHistory)="openDrawerHistory($event)"
                 (edit)="openDetail($event)"
                 (publish)="openPublish($event)"
-                (content)="openContent($event)"
                 (remove)="openDelete($event)"
+                (content)="openContent($event)"
               />
-            </aside>
-          }
-        </div>
-      }
+            </div>
 
-      @if (paginationInfo().totalPages > 1) {
-        <div class="pagination">
-          <generic-pagination
-            [page]="paginationInfo().page"
-            (pageChange)="setPage($event)"
-            [pageSize]="itemsResource.value()?.size ?? activeFilters().size"
-            [pageSizeOptions]="[]"
-            [total]="paginationInfo().totalElements"
-            [noun]="'teacherCatalog.noun' | t"
-            [showingLabel]="'teacherCatalog.showing' | t"
-            [ofLabel]="'teacherCatalog.of' | t"
-            [navLabel]="'teacherCatalog.pagination' | t"
-            [previousLabel]="'teacherCatalog.previous' | t"
-            [nextLabel]="'teacherCatalog.next' | t"
-            [pageLabel]="'teacherCatalog.page' | t"
-          />
-        </div>
+            @if (selectedChallenge(); as item) {
+              <aside class="side-panel-area" aria-label="Detalles del desafío">
+                <app-challenge-side-panel
+                  [challenge]="item"
+                  [(activeTab)]="activeDrawerTab"
+                  [currentUserId]="currentUserId()"
+                  [isAdmin]="isAdmin()"
+                  [versions]="versionsResource.value()"
+                  [versionsLoading]="versionsResource.isLoading()"
+                  [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
+                  (closed)="closeDrawer()"
+                  (retryVersions)="versionsResource.reload()"
+                  (edit)="openDetail($event)"
+                  (publish)="openPublish($event)"
+                  (content)="openContent($event)"
+                  (remove)="openDelete($event)"
+                />
+              </aside>
+            }
+          </div>
+        }
+
+        @if (paginationInfo().totalPages > 1) {
+          <div class="pagination">
+            <generic-pagination
+              [page]="paginationInfo().page"
+              (pageChange)="setPage($event)"
+              [pageSize]="itemsResource.value()?.size ?? activeFilters().size"
+              [pageSizeOptions]="[]"
+              [total]="paginationInfo().totalElements"
+              [noun]="'teacherCatalog.noun' | t"
+              [showingLabel]="'teacherCatalog.showing' | t"
+              [ofLabel]="'teacherCatalog.of' | t"
+              [navLabel]="'teacherCatalog.pagination' | t"
+              [previousLabel]="'teacherCatalog.previous' | t"
+              [nextLabel]="'teacherCatalog.next' | t"
+              [pageLabel]="'teacherCatalog.page' | t"
+            />
+          </div>
+        }
       }
+    </div>
+
+    @if (selectedDeleteChallenge(); as item) {
+      <app-challenge-delete-modal
+        [(open)]="isDeleteModalOpen"
+        [challengeId]="item.id"
+        [challengeTitle]="item.title"
+        (deleted)="onChallengeDeleted()"
+      />
     }
-  </div>
-
-  @if (selectedDeleteChallenge(); as item) {
-    <app-challenge-delete-modal
-      [(open)]="isDeleteModalOpen"
-      [challengeId]="item.id"
-      [challengeTitle]="item.title"
-      (deleted)="onChallengeDeleted()"
-    />
-  }
-</section>
+  </section>
+}
