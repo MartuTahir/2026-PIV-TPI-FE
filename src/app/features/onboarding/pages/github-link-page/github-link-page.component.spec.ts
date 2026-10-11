@@ -137,9 +137,10 @@ describe('GithubLinkPageComponent', () => {
     fixture.detectChanges();
 
     expect(host.textContent).toContain('Los proveedores no están disponibles ahora');
+    onboardingPending = false; // the fresh /me says the gate is closed
     click('Terminar e ingresar');
 
-    expect(patchOnboardingClaims).toHaveBeenCalled();
+    expect(patchOnboardingClaims).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 });

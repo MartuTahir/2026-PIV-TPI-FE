@@ -63,22 +63,6 @@ export interface InvitationSummary {
   unfinishedAfterAlertDays: number;
 }
 
-/** One entry of the "did not reach the student" report. */
-export interface InvitationReportRow {
-  rosterEntryId: string;
-  institutionalEmail: string;
-  invitationStatus?: InvitationStatus | null;
-  reason?: string | null;
-  failedAt?: string | null;
-  sendAttempts?: number | null;
-}
-
-/** Report payload (`GET .../invitations/report`). */
-export interface InvitationReport {
-  total: number;
-  content: InvitationReportRow[];
-}
-
 /** Entry of `POST .../invitations/resend` that could not be invited again. */
 export interface RejectedInvitation {
   rosterEntryId: string;

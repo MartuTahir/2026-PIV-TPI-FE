@@ -113,8 +113,7 @@ export class GithubLinkPageComponent {
   protected finishWithoutProviders(): void {
     if (this.entering) return;
     this.entering = true;
-    this.authService.patchOnboardingClaims();
-    void this.router.navigateByUrl('/dashboard');
+    this.refreshThenLeave();
   }
 
   /**

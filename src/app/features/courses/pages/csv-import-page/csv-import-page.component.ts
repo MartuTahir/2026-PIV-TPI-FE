@@ -18,7 +18,6 @@ import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-pa
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
 /** Title of the success callout after a CSV import. */
-const IMPORT_SUCCESS_TITLE = 'Padrón importado';
 
 /**
  * Container page for the CSV roster import workflow: downloads the template
@@ -186,7 +185,7 @@ export class CsvImportPageComponent {
   readonly successMessage = signal('');
 
   /** Title of the success callout: the import one, or the single-email one. */
-  readonly successTitle = signal(IMPORT_SUCCESS_TITLE);
+  readonly successTitle = signal(this.i18n.t('csvImport.importedTitle'));
 
   /** Last import result, used to feed the summary panel. */
   readonly importResult = signal<CsvImportResult | null>(null);
@@ -230,7 +229,7 @@ export class CsvImportPageComponent {
         next: result => {
           this.importResult.set(result);
           this.isSummaryOpen.set(true);
-          this.successTitle.set(IMPORT_SUCCESS_TITLE);
+          this.successTitle.set(this.i18n.t('csvImport.importedTitle'));
           this.successMessage.set(
             `Se procesaron ${result.processedCount} filas (${result.addedCount} agregadas).`,
           );
@@ -283,16 +282,16 @@ export class CsvImportPageComponent {
           }
         },
         error: (error: unknown) => {
-          if (error instanceof ApiError && error.problem.status === 409) {
-            this.errorMessage.set('Ese mail ya está en el padrón de la cohorte.');
+          if (error instanceof ApiError && error.slug === 'duplicate-roster-entry') {
+            this.errorMessage.set(this.i18n.t('csvImport.duplicateEntry'));
             return;
           }
           if (error instanceof ApiError) {
             this.errorMessage.set(error.problem.detail || error.problem.title);
           } else if (error instanceof Error) {
-            this.errorMessage.set(error.message || 'No se pudo agregar el mail al padrón.');
+            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
           } else {
-            this.errorMessage.set('No se pudo agregar el mail al padrón.');
+            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
           }
         },
       });

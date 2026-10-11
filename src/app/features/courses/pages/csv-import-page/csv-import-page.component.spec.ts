@@ -89,6 +89,8 @@ describe('CsvImportPageComponent', () => {
         { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
         provideFakeI18n({
+          'csvImport.importedTitle': 'Padrón importado',
+          'csvImport.duplicateEntry': 'Ese mail ya está en el padrón de la cohorte.',
           'csvImport.invitedTitle': 'Alumno invitado',
           'csvImport.addedTitle': 'Alumno agregado',
           'csvImport.invitedMessage':
@@ -256,7 +258,7 @@ describe('CsvImportPageComponent', () => {
               instance: '/course/course-cohorts/cohort-123/student-roster/entries',
               requestId: 'req-409',
             },
-            null,
+            'duplicate-roster-entry',
           ),
       );
 

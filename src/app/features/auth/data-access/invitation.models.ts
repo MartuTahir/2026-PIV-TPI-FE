@@ -87,10 +87,3 @@ export const INVITATION_ROUTE_BY_NEXT_STEP: Readonly<Record<InvitationNextStep, 
 export function invitationRouteForNextStep(nextStep: InvitationNextStep): string {
   return INVITATION_ROUTE_BY_NEXT_STEP[nextStep] ?? '/invitation';
 }
-
-/** Short label of the account situation, reused by the acceptance copy. */
-export const INVITATION_KIND_LABELS: Readonly<Record<InvitationKind, string>> = {
-  NEW: 'Cuenta nueva',
-  EXISTING: 'Cuenta existente',
-  RESUME: 'Registro pendiente',
-};

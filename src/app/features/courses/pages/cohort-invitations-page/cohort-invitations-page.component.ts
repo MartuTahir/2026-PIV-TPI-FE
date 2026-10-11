@@ -23,7 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, ERROR_MESSAGES } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -331,10 +331,8 @@ export class CohortInvitationsPageComponent {
   }
 }
 
-/** Message of a failed action, preferring the ProblemDetails text. */
+/** Message of a failed action: the shared copy for its error type, else the fallback. */
 function backendErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    return error.problem.detail || error.problem.title || fallback;
-  }
-  return fallback;
+  const slug = error instanceof ApiError ? error.slug : null;
+  return (slug ? ERROR_MESSAGES[slug] : undefined) ?? fallback;
 }

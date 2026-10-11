@@ -1749,6 +1749,8 @@
     "addedMessage": "Agregamos a {{ email }} al padrón. La invitación se envía cuando actives la cohorte.",
     "invitedTitle": "Alumno invitado",
     "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
-    "importedTitle": "Padrón importado"
+    "importedTitle": "Padrón importado",
+    "duplicateEntry": "Ese mail ya está en el padrón de la cohorte.",
+    "addFailed": "No se pudo agregar el mail al padrón."
   }
 }

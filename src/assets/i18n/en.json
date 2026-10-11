@@ -1749,6 +1749,8 @@
     "addedMessage": "We added {{ email }} to the roster. The invitation is sent when you activate the cohort.",
     "invitedTitle": "Student invited",
     "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
-    "importedTitle": "Roster imported"
+    "importedTitle": "Roster imported",
+    "duplicateEntry": "That email is already in the cohort roster.",
+    "addFailed": "The email could not be added to the roster."
   }
 }

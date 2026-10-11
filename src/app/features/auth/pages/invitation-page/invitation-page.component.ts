@@ -90,8 +90,6 @@ export class InvitationPageComponent {
     return kind ? KIND_LABELS[kind] : '';
   });
 
-  protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
-
   constructor() {
     const fromFragment = consumeInvitationToken();
     if (fromFragment) {

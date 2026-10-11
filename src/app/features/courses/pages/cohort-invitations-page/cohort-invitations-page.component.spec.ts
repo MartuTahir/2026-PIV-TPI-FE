@@ -316,7 +316,7 @@ describe('CohortInvitationsPageComponent', () => {
     service.rosterError.set(new ApiError(problem, 'route-not-found'));
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('La cohorte no existe');
+    expect(host.textContent).toContain('No encontramos lo que buscabas.');
     buttonByText(host, 'Reintentar')?.click();
     expect(service.reloadCalls).toBeGreaterThan(0);
   });
