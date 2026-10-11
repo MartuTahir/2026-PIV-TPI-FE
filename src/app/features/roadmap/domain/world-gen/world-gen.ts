@@ -139,6 +139,14 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
     tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
     annexes: [...CYBER.homes],
   },
+  // Walled crypt with its roof (the engine lifts it onto the walls) and tombs for the annexes
+  cemetery: {
+    tower: {
+      model: `${CEMETERY_DIR}/crypt_small.glb`,
+      parts: [`${CEMETERY_DIR}/crypt_small_roof.glb`],
+    },
+    annexes: cemeteryModels('crypt_a', 'crypt_b', 'altar_stone'),
+  },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
 export const spaceNpcModel = (c: NpcCharacter): string =>
