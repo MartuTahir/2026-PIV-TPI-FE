@@ -24,7 +24,7 @@
         [required]="true"
         [options]="credentialOptions()"
         [hint]="credentialHint()"
-        [error]="fieldError(form.credentialId, 'Elegí una credencial.')"
+        [error]="credentialError()"
         [value]="form.credentialId().value()"
         (valueChange)="onCredentialChange($event)"
       />
@@ -42,14 +42,14 @@
         placeholder="Elegilo de la lista"
         hint="Se completa con el id del modelo elegido."
         [formField]="form.modelName"
-        [error]="fieldError(form.modelName, 'Ingresá el nombre del modelo.')"
+        [error]="modelNameError()"
       />
       <generic-input
         label="Versión"
         placeholder="2026-06"
         hint="El descubrimiento no la trae: escribí la versión del proveedor."
         [formField]="form.modelVersion"
-        [error]="fieldError(form.modelVersion, 'Ingresá la versión del modelo.')"
+        [error]="modelVersionError()"
       />
       <generic-select label="Función" [options]="functionOptions" [formField]="form.function" />
       <generic-input
@@ -58,7 +58,7 @@
         label="Temperatura"
         hint="Entre 0 y 2."
         [formField]="form.temperature"
-        [error]="fieldError(form.temperature, 'La temperatura va de 0 a 2.')"
+        [error]="temperatureError()"
       />
       <generic-input
         type="number"

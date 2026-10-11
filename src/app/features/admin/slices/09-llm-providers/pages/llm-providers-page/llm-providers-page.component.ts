@@ -109,16 +109,21 @@ export class LlmProvidersPageComponent implements OnInit {
   );
 
   /**
+   * Whether credentials can be registered: requires at least one installed provider.
+   */
+  readonly canRegisterCredential = computed(() => this.providers().length > 0);
+
+  /**
    * Indicates whether no LLM providers are available after loading without error.
    */
   readonly hasNoProviders = computed(
-    () => !this.isLoading() && this.providers().length === 0 && !this.hasLoadError(),
+    () => !this.isLoading() && !this.canRegisterCredential() && !this.hasLoadError(),
   );
 
   /**
    * Disables credential saving if currently submitting or if no providers are available.
    */
-  readonly isSaveDisabled = computed(() => this.isSubmitting() || this.providers().length === 0);
+  readonly isSaveDisabled = computed(() => this.isSubmitting() || !this.canRegisterCredential());
 
   /**
    * Configured credentials list.
@@ -199,9 +204,10 @@ export class LlmProvidersPageComponent implements OnInit {
    * Registration form with protected password input.
    */
   readonly form = form(this.credential, path => {
+    // With no provider to pick, the whole form is disabled (row 17): no key is typed into a
+    // form that cannot be sent. Every field inherits it, and formField carries it to the kit.
+    disabled(path, () => this.hasNoProviders());
     required(path.providerKey);
-    // With no provider to pick, the select is disabled (row 17).
-    disabled(path.providerKey, () => this.hasNoProviders());
     requiredText(path.displayName);
     minLength(path.displayName, 3);
     requiredText(path.apiKey);
@@ -209,9 +215,9 @@ export class LlmProvidersPageComponent implements OnInit {
   });
 
   /**
-   * Error text of each field, shown next to it once it was touched (a failed submit touches every field).
+   * Error text of each field, shown next to it once it was touched (a failed submit touches
+   * every field). A disabled field is never invalid, so no error shows while there is no provider.
    */
-  // A disabled field is never invalid, so the provider shows no error while there is none to pick.
   readonly providerError = computed(() =>
     this.fieldError(this.form.providerKey, 'Elegí un proveedor.'),
   );
@@ -265,7 +271,7 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
-    if (this.isSubmitting() || this.providers().length === 0) {
+    if (this.isSubmitting() || !this.canRegisterCredential()) {
       return;
     }
     this.clearAlerts();
@@ -277,7 +283,13 @@ export class LlmProvidersPageComponent implements OnInit {
       return;
     }
 
-    const request: CreateProviderCredentialRequest = { ...this.credential() };
+    // Surrounding spaces of a pasted name or key never reach the backend.
+    const values = this.credential();
+    const request: CreateProviderCredentialRequest = {
+      providerKey: values.providerKey,
+      displayName: values.displayName.trim(),
+      apiKey: values.apiKey.trim(),
+    };
 
     this.isSubmitting.set(true);
     this.service

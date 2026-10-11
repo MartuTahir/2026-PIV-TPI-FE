@@ -77,9 +77,16 @@ export const EMPTY_MODEL_REGISTRATION: ModelRegistrationForm = {
   maxTokens: String(DEFAULT_MAX_TOKENS),
 };
 
+/** A plain decimal as typed in the form: digits with an optional fraction (".5" too), nothing else. */
+const DECIMAL_TEXT = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+/** A plain whole number as typed in the form. */
+const INTEGER_TEXT = /^\d+$/;
+
 /**
- * Whether a typed text is a number inside a closed range. Only spaces is not a number:
- * `Number('   ')` is 0, so it must be rejected here and never reach `submit`.
+ * Whether a typed text is a plain number inside a closed range. `Number()` alone is too
+ * permissive: it reads "   " as 0 and accepts "1e2" or "0x10", so the text must look like a
+ * decimal (or a whole number) before its value is checked.
  *
  * @param text text typed in the field.
  * @param min lowest value accepted.
@@ -88,13 +95,12 @@ export const EMPTY_MODEL_REGISTRATION: ModelRegistrationForm = {
  * @returns true when the text is a number inside the range.
  */
 function isNumberWithin(text: string, min: number, max: number, integer = false): boolean {
-  if (text.trim() === '') {
+  const trimmed = text.trim();
+  if (!(integer ? INTEGER_TEXT : DECIMAL_TEXT).test(trimmed)) {
     return false;
   }
-  const value = Number(text);
-  return (
-    !Number.isNaN(value) && (!integer || Number.isInteger(value)) && value >= min && value <= max
-  );
+  const value = Number(trimmed);
+  return value >= min && value <= max;
 }
 
 /**
@@ -234,8 +240,21 @@ export class LlmModelsPageComponent {
   readonly modelNameLocked = computed(() => this.selectedModel() !== null);
 
   /**
-   * Error text of the max-tokens field, with the ceiling the picked model imposes.
+   * Error text of each field, shown next to it once it was touched (a failed submit touches
+   * every field). The max-tokens one names the ceiling the picked model imposes.
    */
+  readonly credentialError = computed(() =>
+    this.fieldError(this.form.credentialId, 'Elegí una credencial.'),
+  );
+  readonly modelNameError = computed(() =>
+    this.fieldError(this.form.modelName, 'Ingresá el nombre del modelo.'),
+  );
+  readonly modelVersionError = computed(() =>
+    this.fieldError(this.form.modelVersion, 'Ingresá la versión del modelo.'),
+  );
+  readonly temperatureError = computed(() =>
+    this.fieldError(this.form.temperature, 'La temperatura va de 0 a 2.'),
+  );
   readonly maxTokensError = computed(() =>
     this.fieldError(
       this.form.maxTokens,
@@ -409,7 +428,7 @@ export class LlmModelsPageComponent {
    * @param message text to show when it is invalid.
    * @returns the message, or an empty text.
    */
-  fieldError(field: FieldTree<string>, message: string): string {
+  private fieldError(field: FieldTree<string>, message: string): string {
     const state = field();
     return state.touched() && state.invalid() ? message : '';
   }
@@ -540,14 +559,15 @@ export class LlmModelsPageComponent {
       );
       return;
     }
+    // Surrounding spaces of the typed texts never reach the backend.
     const values = this.registration();
     const request: CreateLlmModelRequest = {
       credentialId: values.credentialId,
-      modelName: values.modelName,
-      modelVersion: values.modelVersion,
+      modelName: values.modelName.trim(),
+      modelVersion: values.modelVersion.trim(),
       function: values.function,
-      temperature: Number(values.temperature),
-      maxTokens: Number(values.maxTokens),
+      temperature: Number(values.temperature.trim()),
+      maxTokens: Number(values.maxTokens.trim()),
     };
     this.isSubmitting.set(true);
     this.service

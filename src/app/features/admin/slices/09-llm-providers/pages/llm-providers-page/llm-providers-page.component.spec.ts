@@ -91,40 +91,6 @@ describe('LlmProvidersPageComponent', () => {
   });
 
   it('displays warning callout and disables credential registration when providers list is empty', () => {
-    flushInitialRequests([], mockCredentials);
-
-    const element = fixture.nativeElement as HTMLElement;
-    expect(component.hasNoProviders()).toBe(true);
-    expect(component.isSaveDisabled()).toBe(true);
-    expect(element.textContent).toContain('Sin proveedores disponibles');
-    expect(element.textContent).toContain('No es posible registrar nuevas credenciales');
-
-    const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]');
-    expect(submitBtn?.disabled).toBe(true);
-    // The schema disables the provider field, and formField carries it to the select
-    expect(component.form.providerKey().disabled()).toBe(true);
-    expect(element.querySelector<HTMLSelectElement>('generic-select select')?.disabled).toBe(true);
-  });
-
-  it('prevents credential submission and does not call backend when providers list is empty', () => {
-    // GIVEN no providers: the disabled provider leaves an otherwise valid form
-    flushInitialRequests([], mockCredentials);
-    component.form().value.set({
-      providerKey: '',
-      displayName: 'Test Credential',
-      apiKey: 'sk-12345678',
-    });
-
-    // WHEN
-    component.submit();
-    fixture.detectChanges();
-
-    // THEN the guard stops it before the validation banner and the POST
-    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
-    expect(component.errorMessage()).toBeNull();
-  });
-
-  it('displays warning callout and disables credential registration when providers list is empty', () => {
     // GIVEN no providers returned
     flushInitialRequests([], mockCredentials);
 
@@ -682,9 +648,9 @@ describe('LlmProvidersPageComponent', () => {
     });
 
     it.each([
-      ['a name of only spaces', { displayName: '     ' }],
-      ['an API key of only spaces', { apiKey: '          ' }],
-    ])('rejects %s without calling the backend', (_case, override) => {
+      ['nameOfOnlySpaces', { displayName: '     ' }],
+      ['apiKeyOfOnlySpaces', { apiKey: '          ' }],
+    ])('submit_%s_isRejectedWithoutCallingTheBackend', (_case, override) => {
       // GIVEN
       flushInitialRequests();
       component.form().value.set({
@@ -702,28 +668,69 @@ describe('LlmProvidersPageComponent', () => {
       httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
     });
 
-    it('shows the field errors only after a failed submit and hides them after a registration', () => {
-      // GIVEN an invalid form nobody tried to submit yet
+    it('submit_textsWithSurroundingSpaces_sendsThemTrimmed', () => {
+      // GIVEN a name and a key pasted with spaces around them
       flushInitialRequests();
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: '  OpenAI Prod  ',
+        apiKey: ' sk-12345678 ',
+      });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+      expect(req.request.body).toEqual(
+        expect.objectContaining({
+          display_name: 'OpenAI Prod',
+          secrets: { apiKey: 'sk-12345678' },
+        }),
+      );
+      req.flush({ credential_id: 'cred-012', display_name: 'OpenAI Prod', status: 'ACTIVE' });
+    });
+
+    it('render_invalidFormNotSubmitted_showsNoFieldErrors', () => {
+      // GIVEN
+      flushInitialRequests();
+
+      // WHEN an invalid credential is typed but not submitted
       component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
       fixture.detectChanges();
-      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
 
-      // WHEN it is submitted
+      // THEN
+      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
+      expect(element().textContent).not.toContain('Ingresá la clave de API (mínimo 8 caracteres).');
+    });
+
+    it('submit_invalidForm_showsTheErrorOfEachInvalidField', () => {
+      // GIVEN
+      flushInitialRequests();
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+
+      // WHEN
       component.submit();
       fixture.detectChanges();
 
-      // THEN every invalid field says why
+      // THEN
       expect(element().textContent).toContain('Ingresá un nombre de al menos 3 caracteres.');
       expect(element().textContent).toContain('Ingresá la clave de API (mínimo 8 caracteres).');
       expect(element().textContent).not.toContain('Elegí un proveedor.');
+    });
 
-      // WHEN a valid credential is then registered
+    it('submit_registrationAfterAFailedSubmit_hidesTheFieldErrors', () => {
+      // GIVEN a failed submit that touched every field, then a valid credential
+      flushInitialRequests();
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+      component.submit();
       component.form().value.set({
         providerKey: 'openai',
         displayName: 'OpenAI Prod',
         apiKey: 'sk-12345678',
       });
+
+      // WHEN it is registered
       component.submit();
       httpTesting
         .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
@@ -1079,7 +1086,7 @@ describe('LlmProvidersPageComponent', () => {
       });
     });
 
-    it('registers through the real inputs and Guardar credencial, then clears the API key field', () => {
+    it('submit_realInputsAndSaveButton_postsAndClearsTheApiKeyField', () => {
       flushInitialRequests();
 
       fillCredentialForm();
