@@ -187,7 +187,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
           />
         }
         @if (dev() && arcade()) {
-          <!-- Development only: go through every pet, and the scene's character, to compare them. -->
+          <!-- Development only: go through every pet and every scene, to compare them. -->
           <generic-button variant="ghost" (click)="nextPet()">
             Jugador: {{ petLabel() }} (cambiar)
           </generic-button>
@@ -793,16 +793,17 @@ export class AttemptPageComponent {
     storeMode(this.attemptId(), override);
   }
 
-  /** Who plays a test attempt: the pet's name, or the scene's character. */
-  protected readonly petLabel = computed(
-    () => petArt(this.pets.pet())?.label ?? 'personaje del escenario',
-  );
+  /** Who plays a test attempt: the pet's name. */
+  protected readonly petLabel = computed(() => petArt(this.pets.pet())?.label ?? '');
 
-  /** Test attempts only: plays with the next pet, and after the last one with the scene's character. */
+  /**
+   * Test attempts only: plays with the next pet, and after the last one with the first again.
+   * The scene's own character is not offered: the student always plays as a pet.
+   */
   nextPet(): void {
     const current = this.pets.pet();
-    const next = current ? PET_KINDS.indexOf(current.kind) + 1 : 0;
-    this.pets.use(next < PET_KINDS.length ? { kind: PET_KINDS[next] } : null);
+    const next = current ? (PET_KINDS.indexOf(current.kind) + 1) % PET_KINDS.length : 0;
+    this.pets.use({ kind: PET_KINDS[next] });
   }
 
   /** The name of the scene a test attempt is drawn in. */

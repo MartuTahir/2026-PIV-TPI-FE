@@ -1,8 +1,11 @@
 import { ART, SceneArt } from '../scene-types';
 
-/** The scene of the PLATFORM world (see its CREDITS.md in `cliffs/`). */
-export const PLATFORM_SCENE: SceneArt = {
-  label: 'Mundo plataforma',
+/**
+ * The meadow: the scene of the MEADOW world, and of the PLATFORM world, which has no scene of its
+ * own (see its CREDITS.md in `cliffs/`). It replaced the forest meadow, which was retired.
+ */
+export const MEADOW_SCENE: SceneArt = {
+  label: 'Pradera',
   description: 'Acantilados sobre el mar, a pleno sol; los animales hacen las preguntas.',
   backdrop: '#9ff0e8',
   layers: [

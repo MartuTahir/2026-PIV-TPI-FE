@@ -420,10 +420,25 @@ describe('ArcadeWalkwayComponent', () => {
     };
 
     it('draws the meadow when the world is unknown', () => {
-      const host = renderIn(null);
+      renderIn(null);
 
       expect(walkway.art()).toBe(sceneArt('MEADOW'));
-      expect(host.querySelector('.npc.flip')).not.toBeNull();
+      expect(walkway.art().label).toBe('Pradera');
+    });
+
+    it('draws the PLATFORM world as the meadow, its cliffs having become the meadow', () => {
+      renderIn('PLATFORM');
+
+      expect(walkway.art()).toBe(sceneArt('MEADOW'));
+    });
+
+    it('flips the characters of a scene whose sheets look right, to face the player', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', many);
+      fixture.componentRef.setInput('sceneOverride', { ...FLAT_SCENE, charactersFaceRight: true });
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.npc.flip')).not.toBeNull();
     });
 
     it('draws a wooden door without a door picture, and the picture when the scene has one', () => {

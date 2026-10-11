@@ -1,8 +1,7 @@
 import { DEFAULT_WORLD, RoadmapWorld } from '../../data-access/roadmap-world';
-import { MEADOW_SCENE } from './scenes/forest';
+import { MEADOW_SCENE } from './scenes/cliffs';
 import { MEDIEVAL_SCENE } from './scenes/castle';
 import { CYBERPUNK_SCENE } from './scenes/cyberpunk';
-import { PLATFORM_SCENE } from './scenes/cliffs';
 import { CEMETERY_SCENE } from './scenes/cemetery';
 import { SNOW_SCENE } from './scenes/snow';
 import { LAVA_SCENE } from './scenes/lava';
@@ -19,13 +18,14 @@ export * from './scene-types';
 /**
  * The scene of each roadmap world in the arcade modes (HU74): the challenge's
  * world decides it. Adding a world's scene is adding its art here; a world
- * without art yet is drawn as the meadow.
+ * without art yet is drawn as the meadow. PLATFORM has none on purpose: its
+ * cliffs became the meadow, so it is drawn as the meadow and the scene picker
+ * does not show the meadow twice.
  */
 export const ARCADE_SCENES: Readonly<Partial<Record<RoadmapWorld, SceneArt>>> = {
   MEADOW: MEADOW_SCENE,
   MEDIEVAL: MEDIEVAL_SCENE,
   CYBERPUNK: CYBERPUNK_SCENE,
-  PLATFORM: PLATFORM_SCENE,
   CEMETERY: CEMETERY_SCENE,
   SNOW: SNOW_SCENE,
   LAVA: LAVA_SCENE,

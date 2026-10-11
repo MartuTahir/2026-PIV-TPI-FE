@@ -369,7 +369,7 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('c-1');
   });
 
-  it("lets a test attempt go through every pet and the scene's character", async () => {
+  it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
@@ -383,16 +383,16 @@ describe('AttemptPageComponent', () => {
       host.querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage ?? '';
 
     const seen: string[] = [];
-    for (let i = 0; i <= PET_KINDS.length; i++) {
+    for (const _kind of PET_KINDS) {
       seen.push(sprite());
       page.nextPet();
       fixture.detectChanges();
     }
 
-    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual([
-      ...PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
-      'castle/characters/player',
-    ]);
+    // After the last pet comes the first again: the scene's own player is never one of them.
+    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual(
+      PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
+    );
     expect(sprite()).toContain('pets/chicken');
   });
 

@@ -23,7 +23,7 @@ export const DEV_CASTLE_ATTEMPT_ID = 'dev-arcade-castle';
 /** The cyberpunk quiz, in the arcade mode (HU74). */
 export const DEV_CYBERPUNK_ATTEMPT_ID = 'dev-arcade-cyberpunk';
 
-/** The cliffs quiz, in the arcade mode (HU74). */
+/** The cliffs quiz, in the arcade mode (HU74): its PLATFORM world is drawn as the meadow. */
 export const DEV_CLIFFS_ATTEMPT_ID = 'dev-arcade-cliffs';
 
 /** The castle quiz again, in the cemetery world (HU74, spike). */
@@ -84,7 +84,7 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_ARCADE_ATTEMPT_ID, label: 'Probar arcade: pradera (dev)' },
   { id: DEV_CASTLE_ATTEMPT_ID, label: 'Probar arcade: medieval (dev)' },
   { id: DEV_CYBERPUNK_ATTEMPT_ID, label: 'Probar arcade: cyberpunk (dev)' },
-  { id: DEV_CLIFFS_ATTEMPT_ID, label: 'Probar arcade: mundo plataforma (dev)' },
+  { id: DEV_CLIFFS_ATTEMPT_ID, label: 'Probar arcade: pradera, otro cuestionario (dev)' },
   { id: DEV_CEMETERY_ATTEMPT_ID, label: 'Probar arcade: cementerio (dev)' },
   { id: DEV_SNOW_ATTEMPT_ID, label: 'Probar arcade: nieve (dev)' },
   { id: DEV_LAVA_ATTEMPT_ID, label: 'Probar arcade: infierno (dev)' },
