@@ -70,7 +70,7 @@ describe('DesafioPublishService', () => {
     let result: PublishDesafioResponse | undefined;
     service.publish('desafio-1', payload).subscribe(res => (result = res));
 
-    expect(http.postEndpoint).toBe('/docente/desafios/desafio-1/publish');
+    expect(http.postEndpoint).toBe('/notifications/docente/desafios/desafio-1/publish');
     expect(http.postBody).toEqual(payload);
     expect(http.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(result).toEqual({ eventId: 'event-123', notifiedCount: 2 });

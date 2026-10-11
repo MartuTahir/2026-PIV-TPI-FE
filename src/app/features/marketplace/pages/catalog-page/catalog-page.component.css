@@ -116,10 +116,6 @@
   color: var(--text-muted);
 }
 
-.summary:empty {
-  display: none;
-}
-
 .summary b {
   color: var(--text-primary);
 }

@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { AppearanceService, GenericSegmented, ThemeService } from '@2026-p4-fe/ui';
+import { AppearanceService, GenericInput, GenericSegmented, ThemeService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,9 +11,16 @@ import { AuthStageController } from './auth-stage.controller';
 
 @Component({
   standalone: true,
+  imports: [GenericInput],
   template: `
     <input id="email" type="email" />
-    <input id="password" type="password" />
+    <generic-input
+      type="password"
+      label="Password"
+      [revealable]="true"
+      revealLabel="Show password"
+      hideLabel="Hide password"
+    />
   `,
 })
 class StepStub {}
@@ -25,7 +32,25 @@ describe('AuthStage', () => {
 
   const mood = (): string | null =>
     host.querySelector('app-auth-mascot [data-mood]')?.getAttribute('data-mood') ?? null;
-  const field = (id: string): HTMLInputElement => host.querySelector<HTMLInputElement>(`#${id}`)!;
+  const field = (id: string): HTMLInputElement =>
+    id === 'password'
+      ? host.querySelector<HTMLInputElement>('generic-input input')!
+      : host.querySelector<HTMLInputElement>(`#${id}`)!;
+  const eye = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('button.reveal')!;
+  const focusIn = (el: Element): void => {
+    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    fixture.detectChanges();
+  };
+  const focusOut = (el: Element, relatedTarget: Element | null = null): void => {
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget }));
+    fixture.detectChanges();
+  };
+  async function toggleEye(): Promise<void> {
+    eye().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
 
   async function create(): Promise<void> {
     TestBed.configureTestingModule({
@@ -52,19 +77,90 @@ describe('AuthStage', () => {
     await create();
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
+    expect(host.querySelector('app-auth-mascot')).not.toBeNull();
   });
 
-  it('keeps the mascot idle until a password field takes the focus', async () => {
-    await create();
-    expect(mood()).toBe('idle');
-
-    field('password').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  it('hides the mascot on the staff invitation', async () => {
+    TestBed.configureTestingModule({
+      imports: [AuthStage],
+      providers: [
+        provideRouter([{ path: 'staff-invitation', component: StepStub }]),
+        provideSpanishI18n(),
+      ],
+    });
+    fixture = TestBed.createComponent(AuthStage);
+    host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/staff-invitation');
+    fixture.detectChanges();
+
+    expect(host.querySelector('section.card #email')).not.toBeNull();
+    expect(host.querySelector('app-auth-mascot')).toBeNull();
+    expect(host.querySelector('.rig.plain')).not.toBeNull();
+  });
+
+  it('keeps the eyes open while the typed password is hidden', async () => {
+    await create();
+
+    focusIn(field('password'));
+
+    expect(mood()).toBe('idle');
+  });
+
+  it('covers the eyes only while the password is revealed and has the focus', async () => {
+    await create();
+    field('password').focus();
+    focusIn(field('password'));
+
+    await toggleEye();
+    expect(field('password').type).toBe('text');
     expect(mood()).toBe('shy');
 
-    field('password').dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    fixture.detectChanges();
+    await toggleEye();
+    expect(field('password').type).toBe('password');
     expect(mood()).toBe('idle');
+  });
+
+  it('keeps the eyes covered when the focus moves from the revealed field to its eye button', async () => {
+    await create();
+    field('password').focus();
+    await toggleEye();
+
+    focusOut(field('password'), eye());
+    focusIn(eye());
+
+    expect(mood()).toBe('shy');
+  });
+
+  it('reopens the eyes when the focus leaves a revealed password', async () => {
+    await create();
+    field('password').focus();
+    await toggleEye();
+    expect(mood()).toBe('shy');
+
+    focusOut(field('password'), field('email'));
+    focusIn(field('email'));
+
+    expect(mood()).toBe('idle');
+  });
+
+  it('reopens the eyes when the focus leaves the page from the eye button', async () => {
+    await create();
+    field('password').focus();
+    await toggleEye();
+
+    focusOut(eye());
+
+    expect(mood()).toBe('idle');
+  });
+
+  it('keeps the focus in the field when the eye button is pressed with the mouse', async () => {
+    await create();
+
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    eye().dispatchEvent(down);
+
+    expect(down.defaultPrevented).toBe(true);
   });
 
   it('does not cover its eyes for other fields', async () => {
@@ -78,7 +174,8 @@ describe('AuthStage', () => {
 
   it('lets a reaction of the step win over the focus', async () => {
     await create();
-    field('password').dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    field('password').focus();
+    await toggleEye();
 
     controller.react('oops');
     fixture.detectChanges();

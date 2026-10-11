@@ -168,7 +168,15 @@ describe('material of a reading node (T-04.3)', () => {
 
 describe('biome round trip (editor <-> roadmap)', () => {
   it('keeps every editor biome when it is saved and reopened', () => {
-    for (const biome of ['meadow', 'desert', 'snow', 'lava', 'space', 'cyberpunk'] as const) {
+    for (const biome of [
+      'meadow',
+      'desert',
+      'snow',
+      'lava',
+      'space',
+      'cyberpunk',
+      'zombie',
+    ] as const) {
       expect(toEditorBiome(toRoadmapBiome(biome))).toBe(biome);
     }
   });
@@ -176,5 +184,10 @@ describe('biome round trip (editor <-> roadmap)', () => {
   it('maps the space biome to the roadmap Space folder', () => {
     expect(toRoadmapBiome('space')).toBe('Space');
     expect(toEditorBiome('Space')).toBe('space');
+  });
+
+  it('maps the zombie biome to the roadmap Zombie folder', () => {
+    expect(toRoadmapBiome('zombie')).toBe('Zombie');
+    expect(toEditorBiome('Zombie')).toBe('zombie');
   });
 });

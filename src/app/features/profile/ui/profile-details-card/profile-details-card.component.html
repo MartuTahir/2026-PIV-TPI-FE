@@ -111,12 +111,18 @@
 
   <!-- Its own section, outside the form/read-view split: visible while editing too, as before. -->
   @if (activity(); as act) {
-    <hr class="divider" />
     <section class="activity" aria-labelledby="profile-activity-title">
-      <h4 id="profile-activity-title" class="activity-title">
-        {{ 'profile.activity.title' | t }}
-      </h4>
-      <dl class="activity-list">
+      <header class="card-header">
+        <div class="card-heading">
+          <generic-title [level]="3" id="profile-activity-title">
+            {{ 'profile.activity.title' | t }}
+          </generic-title>
+        </div>
+        <generic-button variant="ghost" size="md" (click)="historyRequested.emit()">
+          {{ 'profile.activity.viewHistory' | t }}
+        </generic-button>
+      </header>
+      <dl class="details-grid">
         @if (act.last; as last) {
           <div class="detail-item">
             <dt>{{ 'profile.activity.last' | t }}</dt>
@@ -130,9 +136,6 @@
           </div>
         }
       </dl>
-      <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
-        {{ 'profile.activity.viewHistory' | t }}
-      </generic-button>
     </section>
   }
 </generic-card>

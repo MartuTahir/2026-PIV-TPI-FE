@@ -150,6 +150,16 @@ export type SectionSyncState =
   { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
 
 /**
+ * Unit a sync with Courses took out of the roadmap while it still had nodes (HU-37, T-37.3): its
+ * section was retired in Courses (HU-17). A unit without nodes leaves without a notice.
+ */
+export interface RetiredUnit {
+  id: string;
+  name: string;
+  nodeCount: number;
+}
+
+/**
  * `code` of the error a port raises when a content node was saved but its material could not be
  * linked or unlinked (HU-04): the two travel on separate endpoints, so the node is already
  * stored when this fails.
