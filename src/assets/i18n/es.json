@@ -1521,6 +1521,31 @@
       "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
+    },
+    "courseChannel": {
+      "title": "Canal del curso",
+      "statusActive": "Activo",
+      "statusDraft": "Borrador",
+      "statusReadOnly": "Solo lectura",
+      "loading": "Cargando canal",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar el canal.",
+      "retry": "Reintentar",
+      "emptyTitle": "Sin mensajes",
+      "emptyDescription": "Todavía no hay mensajes en este canal.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyNotice": "El curso está archivado: podés consultar el historial pero no enviar mensajes.",
+      "sendError": "No se pudo enviar el mensaje.",
+      "inputLabel": "Mensaje",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "roleProfessor": "Docente",
+      "roleProfessorAria": "Mensaje enviado por el docente",
+      "roleStudent": "Alumno",
+      "roleStudentAria": "Mensaje enviado por un alumno",
+      "draftUnavailableTitle": "Canal no disponible",
+      "draftUnavailableDescription": "El canal todavía no está publicado."
     }
   }
 }
