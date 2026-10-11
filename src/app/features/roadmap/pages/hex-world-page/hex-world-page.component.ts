@@ -104,6 +104,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   selector: 'app-hex-world-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     MarketAccessComponent,
