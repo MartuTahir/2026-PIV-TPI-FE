@@ -21,7 +21,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -96,6 +96,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
+            (chatOpened)="openCourseChat($event)"
           />
         }
       </section>
@@ -372,7 +373,7 @@ export class CourseListPageComponent {
    */
   readonly studentCourses = computed(() => {
     // Read lazily: the accounting only loads for students, who are the only ones that get here.
-    const stats = this.injector.get(AccountingService).statsByCourse();
+    const stats = this.injector.get(CourseStatsService).statsByCourse();
     return this.facade.cohorts().map(c => toStudentCourse(c, stats.get(c.id) ?? null));
   });
 
@@ -453,6 +454,11 @@ export class CourseListPageComponent {
   /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
+  }
+
+  /** Opens the people of this course the student can talk to. */
+  openCourseChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates to the cohort detail overview page. */

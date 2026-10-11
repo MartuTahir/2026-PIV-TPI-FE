@@ -111,15 +111,20 @@
                 <h3 id="unavailable-metrics-heading" class="metric-group-title">
                   No disponibles todavía
                 </h3>
-                <!-- One plain reason per group instead of a note under every metric; the
-                     backend's technical note stays in each checkbox tooltip. -->
-                @for (group of unavailableMetricGroups(); track group.reason) {
-                  <p class="unavailable-reason">{{ group.reason }}</p>
-                  <div class="choice-grid">
+                <!-- One plain reason per group instead of a note under every metric; the reason
+                     also names its group for screen readers. -->
+                @for (group of unavailableMetricGroups(); track group.reason; let index = $index) {
+                  <p class="unavailable-reason" [id]="'unavailable-reason-' + index">
+                    {{ group.reason }}
+                  </p>
+                  <div
+                    class="choice-grid"
+                    role="group"
+                    [attr.aria-labelledby]="'unavailable-reason-' + index"
+                  >
                     @for (choice of group.choices; track choice.value) {
                       <generic-checkbox
                         [label]="choice.label"
-                        [attr.title]="choice.description ?? null"
                         [disabled]="!selectedMetrics().includes(choice.value)"
                         [checked]="selectedMetrics().includes(choice.value)"
                         (checkedChange)="toggleMetric(choice.value, $event)"

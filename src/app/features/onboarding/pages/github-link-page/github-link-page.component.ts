@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
@@ -26,7 +27,7 @@ const TOUR_STEPS: TourStep[] = [
   },
 ];
 
-type Phase = 'tour' | 'link';
+type Phase = 'checking' | 'entering' | 'tour' | 'link';
 
 /**
  * Onboarding = tour + at least one provider link (DEC-BB-12).
@@ -35,7 +36,7 @@ type Phase = 'tour' | 'link';
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [GenericButton, GenericTitle, LinkedProvidersComponent],
+  imports: [GenericButton, GenericSpinner, GenericTitle, LinkedProvidersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',
@@ -45,12 +46,13 @@ export class GithubLinkPageComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly steps = TOUR_STEPS;
   /** Tour texts plus the provider step. */
   protected readonly progressDots = [0, 1, 2];
   protected readonly stepIndex = signal(0);
-  protected readonly phase = signal<Phase>('tour');
+  protected readonly phase = signal<Phase>('checking');
   /** Both providers answered provider-not-supported: the tour alone lets in. */
   private readonly unavailableProviders = signal<GitLinkProvider[]>([]);
   protected readonly providersUnavailable = signal(false);
@@ -65,10 +67,21 @@ export class GithubLinkPageComponent {
     if (this.showingNotice) this.phase.set('link');
     this.gitLinks.list().subscribe({
       next: links => {
-        if (links.length > 0 && !this.showingNotice) this.enter();
+        if (this.showingNotice) return;
+        if (links.length > 0) this.enter();
+        else this.phase.set('tour');
       },
-      error: () => void 0,
+      error: () => {
+        if (!this.showingNotice) this.phase.set('tour');
+      },
     });
+  }
+
+  protected loadingLabel(): string {
+    this.i18n.lang();
+    return this.phase() === 'entering'
+      ? this.i18n.t('onboarding.entering')
+      : this.i18n.t('onboarding.loading');
   }
 
   /** Zero-based step shown in the dots. Linking is the last one. */
@@ -127,10 +140,16 @@ export class GithubLinkPageComponent {
   enter(): void {
     if (this.entering) return;
     this.entering = true;
-    this.authService.patchOnboardingClaims();
+    this.phase.set('entering');
     this.authService.refresh().subscribe({
-      next: () => void this.router.navigateByUrl('/dashboard'),
-      error: () => void this.router.navigateByUrl('/dashboard'),
+      next: () => this.finishOnboarding(),
+      error: () => this.finishOnboarding(),
     });
+  }
+
+  /** Refresh writes claims from /me and would put the gate back if it ran last. */
+  private finishOnboarding(): void {
+    this.authService.patchOnboardingClaims();
+    void this.router.navigateByUrl('/dashboard');
   }
 }

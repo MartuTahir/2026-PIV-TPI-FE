@@ -9,12 +9,7 @@ import {
   cohortParticipantName,
 } from '../../courses/data-access/cohort-groups.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
-import {
-  Conversation,
-  ConversationOffer,
-  DirectoryPerson,
-  OpenConversationRequest,
-} from './chat.models';
+import { Conversation, DirectoryPerson, OpenConversationRequest } from './chat.models';
 import { ChatService } from './chat.service';
 
 /** One student the teacher may open a direct chat with. */
@@ -80,14 +75,17 @@ export class TeacherDirectFacade {
       return throwError(() => new Error('No authenticated user'));
     }
 
-    const actor: DirectoryPerson = { id: actorId, role: 'TEACHER' };
-    const offer: ConversationOffer = {
-      kind: 'STUDENT_TEACHER',
-      courseId: cohortId,
-      peerId: studentId,
-      access: 'OPEN',
+    const actor: DirectoryPerson = { id: actorId, role: 'PROFESSOR' };
+    const request: OpenConversationRequest = {
+      actor,
+      peer: { id: studentId, role: 'STUDENT' },
+      course: {
+        id: cohortId,
+        phase: 'ACTIVE',
+        studentIds: [studentId],
+        teacherIds: [actorId],
+      },
     };
-    const request: OpenConversationRequest = { actor, offer };
     return this.chat.openConversation(request);
   }
 }

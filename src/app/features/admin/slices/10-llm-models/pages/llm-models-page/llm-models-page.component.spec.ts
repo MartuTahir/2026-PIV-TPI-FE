@@ -11,9 +11,14 @@ import {
   ProviderCredentialSummary,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
-import { LlmModel } from '../../data-access/llm-model.models';
+import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
-import { LlmModelsPageComponent, MAX_TOKENS_PER_CALL } from './llm-models-page.component';
+import {
+  EMPTY_MODEL_REGISTRATION,
+  LlmModelsPageComponent,
+  MAX_TOKENS_PER_CALL,
+  ModelRegistrationForm,
+} from './llm-models-page.component';
 
 interface FakeResource<T> {
   value: () => T | undefined;
@@ -101,6 +106,7 @@ const CREDENTIALS: ProviderCredentialSummary[] = [
   },
 ];
 
+/** A valid registration, as the request the backend receives. */
 const VALID_FORM = {
   credentialId: CREDENTIALS[0].id,
   modelName: 'model-x',
@@ -109,6 +115,15 @@ const VALID_FORM = {
   temperature: 0.5,
   maxTokens: 500,
 };
+
+/** The form values of a registration: the numbers as the text typed in the fields. */
+function formValues(values: CreateLlmModelRequest): ModelRegistrationForm {
+  return {
+    ...values,
+    temperature: String(values.temperature),
+    maxTokens: String(values.maxTokens),
+  };
+}
 
 describe('LlmModelsPageComponent', () => {
   let fixture: ComponentFixture<LlmModelsPageComponent>;
@@ -174,6 +189,10 @@ describe('LlmModelsPageComponent', () => {
 
   function host(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
+  }
+
+  function setForm(values: CreateLlmModelRequest): void {
+    component.form().value.set(formValues(values));
   }
 
   function button(label: string, scope: ParentNode = host()): HTMLButtonElement | undefined {
@@ -252,10 +271,12 @@ describe('LlmModelsPageComponent', () => {
       expect(resource.reloadCalls).toBe(1);
     });
 
-    it('shows the empty state when no model matches', async () => {
+    it('shows the empty state when no model is registered', async () => {
       await setup({ value: [] });
 
       expect(host().textContent).toContain('No hay modelos');
+      expect(host().textContent).toContain('No hay modelos LLM registrados en el catálogo');
+      expect(host().querySelector('.filter')).toBeNull();
     });
   });
 
@@ -295,7 +316,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('registers a model, shows the success and reloads the catalog', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
 
       component.submit();
       expect(createMock).toHaveBeenCalledWith(VALID_FORM);
@@ -309,11 +330,11 @@ describe('LlmModelsPageComponent', () => {
 
       expect(resource.reloadCalls).toBe(1);
       expect(component.successMessage()).toContain('model-x');
-      expect(component.form.value.credentialId).toBe('');
+      expect(component.form.credentialId().value()).toBe('');
     });
 
     it('ignores a second submit while the first one is in flight and disables the button', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
 
       component.submit();
       component.submit();
@@ -324,7 +345,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('rejects max tokens above the backend limit without calling it', () => {
-      component.form.setValue({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL + 1 });
+      setForm({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL + 1 });
 
       component.submit();
 
@@ -333,7 +354,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('shows the error banner when the create fails', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
 
       component.submit();
       createSubject.error(
@@ -346,7 +367,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('prefers the ProblemDetails detail and falls back to the status', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
       component.submit();
       createSubject.error(
         new HttpErrorResponse({ status: 400, error: { detail: 'maxTokens fuera de rango' } }),
@@ -637,16 +658,29 @@ describe('LlmModelsPageComponent', () => {
       expect(host().textContent).not.toContain('No se pudo completar la operación');
     });
 
-    it('disables Registrar modelo while the form is invalid', () => {
-      component.form.setValue({ ...VALID_FORM, credentialId: '' });
+    it('render_invalidForm_keepsTheSubmitButtonEnabled', () => {
+      // GIVEN
+      setForm({ ...VALID_FORM, credentialId: '' });
+
+      // WHEN
       fixture.detectChanges();
 
-      expect(button('Registrar modelo')?.disabled).toBe(true);
-
-      component.form.setValue(VALID_FORM);
-      fixture.detectChanges();
-
+      // THEN the kit inputs report no blur, so the button is how the errors show up
       expect(button('Registrar modelo')?.disabled).toBe(false);
+    });
+
+    it('submit_clickOnAnInvalidForm_showsTheMissingFieldWithoutCallingTheBackend', () => {
+      // GIVEN a form without a credential
+      setForm({ ...VALID_FORM, credentialId: '' });
+      fixture.detectChanges();
+
+      // WHEN the admin clicks the submit button
+      button('Registrar modelo')?.click();
+      fixture.detectChanges();
+
+      // THEN nothing is sent and the field says why
+      expect(createMock).not.toHaveBeenCalled();
+      expect(host().textContent).toContain('Elegí una credencial.');
     });
 
     it.each([
@@ -657,7 +691,7 @@ describe('LlmModelsPageComponent', () => {
       ['without a model name', { modelName: '' }],
       ['without a model version', { modelVersion: '' }],
     ])('rejects the form %s without calling the backend', (_case, override) => {
-      component.form.setValue({ ...VALID_FORM, ...override });
+      setForm({ ...VALID_FORM, ...override });
 
       component.submit();
 
@@ -671,7 +705,7 @@ describe('LlmModelsPageComponent', () => {
       ['the minimum max tokens', { maxTokens: 1 }],
     ])('accepts exactly %s', (_case, override) => {
       const values = { ...VALID_FORM, ...override };
-      component.form.setValue(values);
+      setForm(values);
 
       component.submit();
 
@@ -679,27 +713,107 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('accepts exactly the backend limit of max tokens', () => {
-      component.form.setValue({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL });
+      setForm({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL });
 
       component.submit();
 
       expect(createMock).toHaveBeenCalledWith({ ...VALID_FORM, maxTokens: MAX_TOKENS_PER_CALL });
     });
 
-    it('resets the form to its defaults after a registration', () => {
-      component.form.setValue(VALID_FORM);
+    it('submit_successfulRegistration_resetsTheFormToItsDefaults', () => {
+      // GIVEN a registration in flight
+      setForm(VALID_FORM);
       component.submit();
 
+      // WHEN the backend answers
       createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'model-x' });
 
-      expect(component.form.getRawValue()).toEqual({
-        credentialId: '',
-        modelName: '',
-        modelVersion: '',
-        function: 'EVALUATOR',
-        temperature: 0.2,
-        maxTokens: 800,
+      // THEN
+      expect(component.form().value()).toEqual(EMPTY_MODEL_REGISTRATION);
+      expect(component.form().touched()).toBe(false);
+    });
+
+    it.each([
+      ['temperatureNotANumber', { temperature: 'abc' }],
+      ['maxTokensWithDecimals', { maxTokens: '1.5' }],
+      ['emptyTemperature', { temperature: '' }],
+      ['temperatureOfOnlySpaces', { temperature: '   ' }],
+      ['maxTokensOfOnlySpaces', { maxTokens: '   ' }],
+      ['maxTokensInExponentNotation', { maxTokens: '1e2' }],
+      ['maxTokensInHexadecimal', { maxTokens: '0x10' }],
+      ['temperatureInExponentNotation', { temperature: '1e0' }],
+      ['modelVersionOfOnlySpaces', { modelVersion: '   ' }],
+      ['noFunction', { function: '' as LlmFunction }],
+    ])('submit_%s_isRejectedWithoutCallingTheBackend', (_case, override) => {
+      // GIVEN
+      component.form().value.set({ ...formValues(VALID_FORM), ...override });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      expect(createMock).not.toHaveBeenCalled();
+      expect(component.form().invalid()).toBe(true);
+    });
+
+    it('submit_textsWithSurroundingSpaces_sendsThemTrimmed', () => {
+      // GIVEN texts typed with spaces around them
+      component.form().value.set({
+        ...formValues(VALID_FORM),
+        modelName: '  model-x  ',
+        modelVersion: ' v1 ',
+        temperature: ' 0.5 ',
+        maxTokens: ' 500 ',
       });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      expect(createMock).toHaveBeenCalledWith(VALID_FORM);
+    });
+
+    it('render_invalidFormNotSubmitted_showsNoFieldErrors', () => {
+      // GIVEN
+      setForm({ ...VALID_FORM, modelVersion: '', temperature: 3 });
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(host().textContent).not.toContain('Ingresá la versión del modelo.');
+      expect(host().textContent).not.toContain('La temperatura va de 0 a 2.');
+    });
+
+    it('submit_invalidForm_showsTheErrorOfEachInvalidField', () => {
+      // GIVEN
+      setForm({ ...VALID_FORM, modelVersion: '', temperature: 3 });
+
+      // WHEN
+      component.submit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(host().textContent).toContain('Ingresá la versión del modelo.');
+      expect(host().textContent).toContain('La temperatura va de 0 a 2.');
+      expect(host().textContent).not.toContain('Elegí una credencial.');
+    });
+
+    it('submit_formRootOnTheForm_preventsTheNativeSubmitAndRegistersOnce', () => {
+      // GIVEN a valid form
+      setForm(VALID_FORM);
+      fixture.detectChanges();
+      const formElement = host().querySelector<HTMLFormElement>('form.create-form');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+
+      // WHEN the browser submits it
+      formElement?.dispatchEvent(event);
+
+      // THEN FormRoot keeps the page and the browser validation out, and the handler runs once
+      expect(event.defaultPrevented).toBe(true);
+      expect(formElement?.hasAttribute('novalidate')).toBe(true);
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock).toHaveBeenCalledWith(VALID_FORM);
     });
 
     it('registers through the real controls and the submit button, then shows the success banner', () => {
@@ -724,7 +838,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('shows the credential placeholder again after a registration', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
       fixture.detectChanges();
       component.submit();
 
@@ -736,7 +850,7 @@ describe('LlmModelsPageComponent', () => {
     });
 
     it('shows the message of a plain error and a generic one for anything else', () => {
-      component.form.setValue(VALID_FORM);
+      setForm(VALID_FORM);
       component.submit();
       createSubject.error(new Error('Servicio de LLM caído'));
 
@@ -786,19 +900,109 @@ describe('LlmModelsPageComponent', () => {
       component.onModelChange('gpt-4o');
 
       // T07 deploys by id: the name is the model id, not the visible label
-      expect(component.form.controls.modelName.value).toBe('gpt-4o');
+      expect(component.form.modelName().value()).toBe('gpt-4o');
       // the discovery carries no version, so it stays empty for the admin to fill
-      expect(component.form.controls.modelVersion.value).toBe('');
+      expect(component.form.modelVersion().value()).toBe('');
       expect(component.modelNameLocked()).toBe(true);
       expect(component.maxTokensLimit()).toBe(4096);
+    });
+
+    /** The model name input of the registration form. */
+    function nameInput(): HTMLInputElement | null {
+      return host().querySelector<HTMLInputElement>('input[placeholder="Elegilo de la lista"]');
+    }
+
+    it('onCredentialChange_noModelPickedYet_keepsTheNameFieldEnabled', async () => {
+      // GIVEN
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+
+      // WHEN a credential is picked and its models are discovered
+      component.onCredentialChange(CREDENTIALS[0].id);
+      fixture.detectChanges();
+
+      // THEN
+      expect(nameInput()?.disabled).toBe(false);
+    });
+
+    it('onModelChange_modelPicked_disablesTheNameField', async () => {
+      // GIVEN a credential with its models discovered
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      fixture.detectChanges();
+
+      // WHEN
+      component.onModelChange('gpt-4o');
+      fixture.detectChanges();
+
+      // THEN
+      expect(nameInput()?.disabled).toBe(true);
+    });
+
+    it('onModelChange_pickCleared_unlocksAndClearsTheName', async () => {
+      // GIVEN a picked model
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.onModelChange('gpt-4o');
+
+      // WHEN
+      component.onModelChange('');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.selectedModel()).toBeNull();
+      expect(component.modelNameLocked()).toBe(false);
+      expect(component.form.modelName().value()).toBe('');
+      expect(component.maxTokensLimit()).toBe(MAX_TOKENS_PER_CALL);
+      expect(nameInput()?.disabled).toBe(false);
+    });
+
+    it('maxTokens_aboveTheCeilingOfThePickedModel_isInvalid', async () => {
+      // GIVEN a picked model that accepts up to 4096 tokens
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.onModelChange('gpt-4o');
+
+      // WHEN
+      component.form.maxTokens().value.set('5000');
+
+      // THEN
+      expect(component.form.maxTokens().invalid()).toBe(true);
+    });
+
+    it('onCredentialChange_afterAPickedModel_liftsTheTokenCeiling', async () => {
+      // GIVEN a picked model (4096 tokens) and a value above its ceiling
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.onModelChange('gpt-4o');
+      component.form.maxTokens().value.set('5000');
+
+      // WHEN the credential is picked again, which clears the model
+      component.onCredentialChange(CREDENTIALS[0].id);
+
+      // THEN the backend ceiling applies again
+      expect(component.maxTokensLimit()).toBe(MAX_TOKENS_PER_CALL);
+      expect(component.form.maxTokens().invalid()).toBe(false);
+    });
+
+    it('onModelChange_maxTokensAboveTheCeiling_capsTheValue', async () => {
+      // GIVEN
+      await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
+      component.onCredentialChange(CREDENTIALS[0].id);
+      component.form.maxTokens().value.set('50000');
+
+      // WHEN
+      component.onModelChange('gpt-4o');
+
+      // THEN
+      expect(component.form.maxTokens().value()).toBe('800');
     });
 
     it('resets the picker after a successful registration', async () => {
       await setup({ value: CATALOG }, () => of(CREDENTIALS), {}, DISCOVERED);
       component.onCredentialChange(CREDENTIALS[0].id);
       component.onModelChange('gpt-4o');
-      component.form.controls.modelVersion.setValue('2024-08');
-      component.form.controls.function.setValue('TUTOR');
+      component.form.modelVersion().value.set('2024-08');
+      component.form.function().value.set('TUTOR');
 
       component.submit();
       createSubject.next({ ...model('m-2'), id: 'm-9', modelName: 'gpt-4o' });
@@ -817,8 +1021,8 @@ describe('LlmModelsPageComponent', () => {
         DISCOVERED,
       );
 
-      expect(component.form.controls.credentialId.value).toBe(CREDENTIALS[0].id);
-      expect(component.form.controls.modelName.value).toBe('gpt-4o');
+      expect(component.form.credentialId().value()).toBe(CREDENTIALS[0].id);
+      expect(component.form.modelName().value()).toBe('gpt-4o');
       expect(component.selectedModel()?.modelId).toBe('gpt-4o');
     });
   });

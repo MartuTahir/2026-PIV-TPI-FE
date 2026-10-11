@@ -30,6 +30,7 @@ import { ConnectionStatus } from '../../data-access/chat-connection.models';
 import { conversationKindLabel, LocalChatMessage } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 import { ConnectionStatusBannerComponent } from '../../ui/connection-status-banner/connection-status-banner.component';
+import { OfficialSupportBannerComponent } from '../../ui/official-support-banner/official-support-banner.component';
 import { PresenceIndicatorComponent } from '../../ui/presence-indicator/presence-indicator.component';
 import {
   ChatMessageAppealModalComponent,
@@ -61,6 +62,7 @@ import {
     GenericInput,
     ChatMessageAppealModalComponent,
     ConnectionStatusBannerComponent,
+    OfficialSupportBannerComponent,
     PresenceIndicatorComponent,
   ],
   template: `
@@ -81,6 +83,9 @@ import {
           {{ 'chat.channel.historyNotice' | t }}
         </p>
         <app-connection-status-banner [status]="bannerStatus()" />
+        @if (isAdminSupport()) {
+          <app-official-support-banner />
+        }
       </header>
 
       @if (roomsResource.isLoading() && !roomName()) {
@@ -404,6 +409,7 @@ export class ChannelPageComponent {
     return rooms.find(room => room.id === id)?.name ?? 'Sala';
   });
   readonly canWrite = computed(() => this.accessResource.value()?.canWrite !== false);
+  readonly isAdminSupport = computed(() => this.accessResource.value()?.kind === 'ADMIN_DIRECT');
 
   readonly editingMessage = computed<LocalChatMessage | null>(() => {
     const id = this.editingClientMessageId();

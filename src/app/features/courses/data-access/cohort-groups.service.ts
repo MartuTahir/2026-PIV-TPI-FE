@@ -29,6 +29,28 @@ export class CohortGroupsService {
     });
   }
 
+  /** Lists one role of the cohort. Professors and students both come from this endpoint. */
+  listByRole(
+    cohortId: () => string | undefined,
+    role: () => 'STUDENT' | 'PROFESSOR' | 'TEACHER',
+    search: () => string,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    return this.httpService.resource<CohortParticipantPageResponse>(() => {
+      const id = cohortId();
+      if (!id) return undefined;
+
+      const params = new URLSearchParams({
+        role: role(),
+        page: '0',
+        size: PARTICIPANTS_PAGE_SIZE.toString(),
+      });
+      const query = search().trim();
+      if (query) params.set('search', query);
+
+      return `/course/course-cohorts/${encodeURIComponent(id)}/participants?${params.toString()}`;
+    });
+  }
+
   /** Lists students and their complete group memberships for the current page. */
   listStudents(
     cohortId: () => string | undefined,

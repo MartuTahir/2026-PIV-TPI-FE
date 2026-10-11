@@ -11,7 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TimelineActivity, toRecentCourseCard } from '../../data-access/dashboard-home.models';
 import { DashboardService } from '../../data-access/dashboard.service';
@@ -136,7 +136,7 @@ export class DashboardPageComponent {
   readonly recentCourses = computed(() => {
     const cohorts = this.cohortsResource.value()?.content ?? [];
     // Read lazily so only students trigger the accounting load.
-    const stats = this.isStudent() ? this.injector.get(AccountingService).statsByCourse() : null;
+    const stats = this.isStudent() ? this.injector.get(CourseStatsService).statsByCourse() : null;
     return cohorts.map(c => toRecentCourseCard(c, stats?.get(c.id) ?? null));
   });
 

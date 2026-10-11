@@ -34,36 +34,6 @@
     background-color 0.15s ease;
 }
 
-.remove {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  z-index: 1;
-}
-
-.remove-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 2px;
-  cursor: pointer;
-  transition:
-    border-color 0.12s ease,
-    background-color 0.12s ease;
-}
-
-.remove-btn:hover,
-.remove-btn:focus-visible {
-  background: color-mix(in srgb, var(--accent-danger) 20%, var(--bg-surface));
-  border-color: var(--accent-danger);
-  outline: none;
-}
-
 /*
  * `generic-badge` has no size below `sm`, which is almost as big as the tile.
  * Scale the whole badge element (not its internals) down from its corner.
@@ -76,4 +46,14 @@
   pointer-events: none;
   transform: scale(0.62);
   transform-origin: bottom right;
+}
+
+.charges {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  z-index: 1;
+  pointer-events: none;
+  transform: scale(0.62);
+  transform-origin: top left;
 }

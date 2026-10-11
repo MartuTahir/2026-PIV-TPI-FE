@@ -49,8 +49,8 @@ export interface CreateWhitelistRequest {
   reason?: string;
 }
 
-/** The whitelist only ever grants PROFESSOR or GESTOR — never ADMIN. */
-export type WhitelistableRole = 'PROFESSOR' | 'GESTOR';
+/** Role a whitelist entry can grant. An ADMIN may invite ADMIN, GESTOR, or PROFESSOR. */
+export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
 
 /** Matches the backend `AddEmailRequest` record (ADMIN/GESTOR direct add). */
 export interface AddEmailRequest {
@@ -64,6 +64,19 @@ export interface WhitelistEntry {
   email: string;
   role: WhitelistableRole;
   createdAt?: string;
+  invitation?: {
+    id: string;
+    state:
+      | 'ISSUED'
+      | 'REGISTERING'
+      | 'OTP_PENDING'
+      | 'VERIFIED'
+      | 'SUPERSEDED'
+      | 'REVOKED'
+      | 'EXPIRED'
+      | 'LOCKED';
+    expiresAt: string;
+  } | null;
 }
 
 /** One server-side page of active whitelist entries. */

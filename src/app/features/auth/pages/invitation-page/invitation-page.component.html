@@ -1,0 +1,74 @@
+<app-auth-shell [title]="'invitation.page.title' | t" [maxWidth]="520">
+  @switch (status()) {
+    @case ('ready') {
+      <div class="notice">
+        <div class="notice-icon">🎓</div>
+        @if (peek(); as invitation) {
+          <p>
+            <strong>{{ invitation.courseName }}</strong>
+          </p>
+          <p>{{ kindCopy() }}</p>
+          <p class="hint">{{ 'invitation.page.invitationFor' | t: { email: invitation.email } }}</p>
+        }
+      </div>
+      @if (hasOtherSession()) {
+        <div class="session-warning" role="status">
+          <p>
+            {{ 'invitation.page.otherSession.prefix' | t }}
+            <strong>{{ sessionEmail() }}</strong>
+            {{ 'invitation.page.otherSession.middle' | t }}
+            <strong>{{ peek()?.email }}</strong>
+            {{ 'invitation.page.otherSession.suffix' | t }}
+          </p>
+          <generic-button
+            variant="ghost"
+            size="md"
+            class="submit"
+            [disabled]="loggingOut()"
+            (click)="logoutAndContinue()"
+          >
+            {{
+              (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue')
+                | t
+            }}
+          </generic-button>
+        </div>
+      }
+      <generic-button
+        variant="primary"
+        size="lg"
+        class="submit"
+        [disabled]="hasOtherSession()"
+        (click)="continueToNextStep()"
+      >
+        {{ continueLabel() }}
+      </generic-button>
+    }
+    @case ('error') {
+      <div class="notice">
+        <div class="notice-icon">⚠️</div>
+        <p class="notice-error">{{ errorMessage() }}</p>
+      </div>
+      <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
+        {{ 'invitation.page.goToLogin' | t }}
+      </generic-button>
+    }
+    @default {
+      <div class="notice">
+        <div class="notice-icon">📨</div>
+        <p>
+          {{ 'invitation.page.intro' | t }}
+        </p>
+      </div>
+      <generic-button
+        variant="primary"
+        size="lg"
+        class="submit"
+        [disabled]="status() === 'loading'"
+        (click)="accept()"
+      >
+        {{ (status() === 'loading' ? 'invitation.page.loading' : 'invitation.page.continue') | t }}
+      </generic-button>
+    }
+  }
+</app-auth-shell>

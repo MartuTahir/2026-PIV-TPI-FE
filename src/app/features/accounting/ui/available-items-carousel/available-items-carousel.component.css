@@ -27,24 +27,8 @@
   min-height: 2.5rem;
 }
 
-.draggable {
+.item {
   display: inline-flex;
-  cursor: grab;
-}
-
-/*
- * Small copy of the item that follows the pointer. CDK positions it with its
- * own transform; never add a transform here or it fights that calculation.
- */
-.drag-preview {
-  cursor: grabbing;
-  outline: 2px solid var(--accent-secondary);
-  outline-offset: 2px;
-}
-
-/* Short settle into the slot on drop (CDK animates the preview's transform). */
-.drag-preview.cdk-drag-animating {
-  transition: transform 120ms ease-out;
 }
 
 .empty,

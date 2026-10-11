@@ -22,8 +22,11 @@ export type ConversationKind =
 /** Who may read or write a room. */
 export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
 
-/** Role a person has inside one room. */
-export type ParticipantRole = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'AGENT';
+/**
+ * Role the chat service accepts on directory and open.
+ * The wire values match `X-User-Roles`: PROFESSOR, STUDENT, ADMIN, GESTOR.
+ */
+export type ParticipantRole = 'STUDENT' | 'PROFESSOR' | 'ADMIN' | 'GESTOR';
 
 /** What an archive keeps. The interceptor reads the snake_case wire. */
 export interface ArchiveFlags {
@@ -72,10 +75,15 @@ export interface ConversationOffer {
   readonly access: RoomAccess;
 }
 
-/** `POST /api/notifications/chat/conversations`. Opens the room for one offer. */
+/**
+ * `POST /api/notifications/chat/conversations`.
+ * Opens the room for one peer. `course` is null for an admin talking to anyone.
+ */
 export interface OpenConversationRequest {
   readonly actor: DirectoryPerson;
-  readonly offer: ConversationOffer;
+  readonly peer: DirectoryPerson;
+  readonly course: DirectoryCourse | null;
+  readonly reason?: string | null;
 }
 
 /** Spanish label for a room kind. */

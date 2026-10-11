@@ -48,7 +48,7 @@ describe('RecentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    const buttons = element().querySelectorAll<HTMLElement>('.recent-card button');
+    const buttons = element().querySelectorAll<HTMLElement>('.recent-card .enter button');
     buttons[1].click();
 
     expect(opened).toEqual(['cohort-gds']);

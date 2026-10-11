@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -44,6 +45,7 @@ describe('CatalogManagePageComponent', () => {
       imports: [CatalogManagePageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
@@ -618,6 +620,15 @@ describe('CatalogManagePageComponent', () => {
       buttonNamed('Publicar oferta')?.click();
       expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'publish']);
     });
+
+    it('opens the sales summary from the head', async () => {
+      await renderOffers();
+      const navigation = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      buttonNamed('Resumen de ventas')?.click();
+
+      expect(navigation).toHaveBeenCalledWith(['/marketplace/manage', 'C1', 'sales']);
+    });
   });
 
   describe('read-only', () => {
@@ -629,6 +640,7 @@ describe('CatalogManagePageComponent', () => {
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
       expect(buttonNamed('Publicar oferta')).toBeUndefined();
+      expect(buttonNamed('Resumen de ventas')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');

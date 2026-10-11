@@ -5,7 +5,8 @@ import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 /** What the student has in one course, from the accounting. */
 export interface CourseStats {
-  readonly xp: number;
+  /** `null` while Roadmap has not answered. */
+  readonly xp: number | null;
   readonly coins: number;
   readonly lives: number;
   readonly maxLives: number;
@@ -67,8 +68,10 @@ export interface CourseCardData {
             <div class="stat xp">
               <dt class="sr-only">XP</dt>
               <dd>
-                @if (course().stats; as stats) {
-                  <b class="num">{{ stats.xp | number: '1.0-0' }}</b>
+                @if (course().stats?.xp; as xp) {
+                  <b class="num">{{ xp | number: '1.0-0' }}</b>
+                } @else if (course().stats?.xp === 0) {
+                  <b class="num">0</b>
                 } @else {
                   <b class="num">—</b>
                 }
@@ -77,18 +80,31 @@ export interface CourseCardData {
             </div>
           </dl>
 
-          <generic-button
-            class="enter"
-            variant="primary"
-            size="md"
-            type="button"
-            [block]="true"
-            [ariaLabel]="enterLabel() + ': ' + course().name"
-            (click)="opened.emit(course().id)"
-          >
-            {{ enterLabel() }}
-            <span class="enter-arrow" aria-hidden="true">›</span>
-          </generic-button>
+          <div class="actions">
+            <generic-button
+              class="enter"
+              variant="primary"
+              size="md"
+              type="button"
+              [block]="true"
+              [ariaLabel]="enterLabel() + ': ' + course().name"
+              (click)="opened.emit(course().id)"
+            >
+              {{ enterLabel() }}
+              <span class="enter-arrow" aria-hidden="true">›</span>
+            </generic-button>
+            @if (chat()) {
+              <generic-button
+                variant="secondary"
+                size="md"
+                type="button"
+                [ariaLabel]="'Chat del curso: ' + course().name"
+                (click)="chatOpened.emit(course().id)"
+              >
+                Chat
+              </generic-button>
+            }
+          </div>
         </div>
       </article>
     </generic-card>
@@ -201,8 +217,14 @@ export interface CourseCardData {
       font-weight: 400;
     }
 
-    .enter {
+    .actions {
+      display: flex;
+      gap: 0.5rem;
       margin-top: auto;
+    }
+
+    .enter {
+      flex: 1;
     }
 
     .sr-only {
@@ -243,5 +265,8 @@ export interface CourseCardData {
 export class CourseCardComponent {
   readonly course = input.required<CourseCardData>();
   readonly enterLabel = input.required<string>();
+  /** Shows the chat button; only for hosts that handle `chatOpened`. */
+  readonly chat = input(false);
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
 }
