@@ -27,7 +27,8 @@ export const cohortProfessorGuard: CanActivateFn = (
   const membershipService = inject(CohortMembershipService);
   const cohortFacade = inject(CohortContextFacade);
 
-  const cohortId = route.paramMap.get(COHORT_ID_PARAM);
+  const cohortId =
+    route.paramMap.get(COHORT_ID_PARAM) ?? route.parent?.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
     return router.parseUrl(ACCESS_DENIED_PATH);
   }
@@ -35,7 +36,7 @@ export const cohortProfessorGuard: CanActivateFn = (
   return membershipService.getMembership(cohortId).pipe(
     map(membership => {
       if (!ALLOWED_PROFESSOR_ROLES.has(membership.role) || !membership.canRead) {
-        return router.parseUrl('/courses');
+        return router.parseUrl(`/courses/${cohortId}/general`);
       }
       cohortFacade.setMembership(membership);
       cohortFacade.loadCohort(cohortId);
