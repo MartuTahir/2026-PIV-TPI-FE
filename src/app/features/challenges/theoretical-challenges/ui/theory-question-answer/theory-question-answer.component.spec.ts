@@ -221,4 +221,199 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(textarea(fixture).disabled).toBe(true);
     });
   });
+
+  describe('cloze questions (HU40)', () => {
+    const CLOZE = {
+      type: 'CLOZE',
+      statement: 'Datos de Java',
+      payload: {
+        text: 'Java corre sobre la ___ y lo creó ___. ¿Es compilado? ___. Año: ___',
+        blanks: [
+          { type: 'MULTIPLE_CHOICE', payload: { options: ['JVM', 'CLR', 'V8'] } },
+          { type: 'SHORT_ANSWER', payload: {} },
+          { type: 'TRUE_FALSE', payload: {} },
+          { type: 'NUMERIC', payload: {} },
+        ],
+      },
+    };
+
+    const blank = (
+      fixture: ComponentFixture<TheoryQuestionAnswerComponent>,
+      number: number,
+    ): HTMLElement => {
+      const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `[aria-label="Hueco ${number}"]`,
+      );
+      if (!element) {
+        throw new Error(`Hueco ${number} not found`);
+      }
+      return element;
+    };
+
+    it('shows one control per blank, with the text between them', () => {
+      const { fixture } = render(CLOZE);
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.cloze-text')?.textContent).toContain('Java corre sobre la');
+      expect(el.querySelector('.cloze-text')?.textContent).toContain('lo creó');
+      expect(blank(fixture, 1).querySelector('select')).not.toBeNull();
+      expect(blank(fixture, 2).querySelector('input')).not.toBeNull();
+      expect(blank(fixture, 3).querySelector('select')).not.toBeNull();
+      expect(blank(fixture, 4).querySelector('input[type="number"]')).not.toBeNull();
+    });
+
+    it('answers each subtype with the JSON the backend corrector reads', () => {
+      const { fixture, component } = render(CLOZE);
+
+      const choice = blank(fixture, 1).querySelector('select')!;
+      choice.value = '0';
+      choice.dispatchEvent(new Event('change'));
+
+      const text = blank(fixture, 2).querySelector('input')!;
+      text.value = 'James Gosling';
+      text.dispatchEvent(new Event('input'));
+
+      const truth = blank(fixture, 3).querySelector('select')!;
+      truth.value = 'true';
+      truth.dispatchEvent(new Event('change'));
+
+      const year = blank(fixture, 4).querySelector('input')!;
+      year.value = '1995';
+      year.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(component.response()).toEqual({
+        blanks: [
+          { index: 0, response: { selectedIndex: 0 } },
+          { index: 1, response: { answer: 'James Gosling' } },
+          { index: 2, response: { value: true } },
+          { index: 3, response: { value: 1995 } },
+        ],
+      });
+    });
+
+    it('leaves a blank out of the answer when it is cleared', () => {
+      const { fixture, component } = render({
+        ...CLOZE,
+        response: { blanks: [{ index: 1, response: { answer: 'Gosling' } }] },
+      });
+
+      const text = blank(fixture, 2).querySelector('input')!;
+      text.value = '   ';
+      text.dispatchEvent(new Event('input'));
+
+      expect(component.response()).toBeUndefined();
+    });
+
+    it('restores the saved answer of each blank into its control', () => {
+      // The saved answer arrives after the first render, once the options of the selects exist.
+      const { fixture } = render(CLOZE);
+      fixture.componentRef.setInput('response', {
+        blanks: [
+          { index: 0, response: { selectedIndex: 2 } },
+          { index: 2, response: { value: false } },
+        ],
+      });
+      fixture.detectChanges();
+
+      expect(blank(fixture, 1).querySelector<HTMLSelectElement>('select')!.value).toBe('2');
+      expect(blank(fixture, 3).querySelector<HTMLSelectElement>('select')!.value).toBe('false');
+    });
+
+    it('shows a blank of a subtype this front does not know as unavailable, and keeps the others', () => {
+      const { fixture, component } = render({
+        type: 'CLOZE',
+        statement: 'Mixto',
+        payload: {
+          text: 'Ordená ___ y completá ___',
+          blanks: [
+            { type: 'ORDERING', payload: {} },
+            { type: 'SHORT_ANSWER', payload: {} },
+          ],
+        },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.textContent).toContain('Hueco no disponible en este front');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Hueco 1"]'),
+      ).toBeNull();
+
+      const text = blank(fixture, 2).querySelector('input')!;
+      text.value = 'listo';
+      text.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(component.response()).toEqual({
+        blanks: [{ index: 1, response: { answer: 'listo' } }],
+      });
+    });
+
+    it('does not show the "not answerable" notice for CLOZE', () => {
+      const { fixture } = render(CLOZE);
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'sin respuesta en este front',
+      );
+    });
+  });
+
+  describe('calculated questions (HU38)', () => {
+    const values = { values: { b: 7, h: 3 } };
+
+    it('shows the values drawn for this attempt above the answer', () => {
+      const { fixture } = render({ type: 'CALCULATED', payload: values, statement: 'Área' });
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.textContent).toContain('b = 7');
+      expect(el.textContent).toContain('h = 3');
+      expect(el.querySelector('input[type="number"]')).not.toBeNull();
+    });
+
+    it.each(['CALCULATED', 'CALCULATED_SIMPLE'])('answers %s with its number, as {value}', type => {
+      const { fixture, component } = render({ type, payload: values });
+      let emitted: unknown;
+      component.response.subscribe(value => {
+        emitted = value;
+      });
+
+      const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="number"]',
+      )!;
+      input.value = '21';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(emitted).toEqual({ value: 21 });
+    });
+
+    it('shows the options with two decimals, and answers the chosen one as {selectedIndex}', () => {
+      const { fixture, component } = render({
+        type: 'CALCULATED_MULTIPLE_CHOICE',
+        payload: { values: { b: 7 }, options: [9, 12.5, 14, 16] },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('generic-multiple-choice')).not.toBeNull();
+      expect(el.textContent).toContain('12,50');
+      expect(el.textContent).toContain('14,00');
+
+      let emitted: unknown;
+      component.response.subscribe(value => {
+        emitted = value;
+      });
+      // chooseOption is protected: the template calls it, the spec reaches it through a cast.
+      (component as unknown as { chooseOption(id: string): void }).chooseOption('2');
+      fixture.detectChanges();
+
+      expect(emitted).toEqual({ selectedIndex: 2 });
+    });
+
+    it('does not show the "not answerable" notice for calculated types', () => {
+      const { fixture } = render({ type: 'CALCULATED_SIMPLE', payload: values });
+
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'sin respuesta en este front',
+      );
+    });
+  });
 });

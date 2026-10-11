@@ -31,4 +31,97 @@ describe('TheoryQuestionViewComponent', () => {
       expect(el.querySelector('textarea')).not.toBeNull();
     });
   });
+
+  describe('cloze questions (HU40)', () => {
+    const render = (payload: unknown): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryQuestionViewComponent);
+      fixture.componentRef.setInput('statement', 'Datos de Java');
+      fixture.componentRef.setInput('type', 'CLOZE');
+      fixture.componentRef.setInput('payload', payload);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const CONTRACT_PAYLOAD = {
+      text: 'Java corre sobre la ___ y lo creó ___. ¿Es compilado? ___. Año: ___',
+      blanks: [
+        { type: 'MULTIPLE_CHOICE', payload: { options: ['JVM', 'CLR', 'V8'] } },
+        { type: 'SHORT_ANSWER', payload: {} },
+        { type: 'TRUE_FALSE', payload: {} },
+        { type: 'NUMERIC', payload: {} },
+      ],
+    };
+
+    const control = (el: HTMLElement, number: number): HTMLElement | null =>
+      el.querySelector<HTMLElement>(`[aria-label="Hueco ${number}"]`);
+
+    it('renders one disabled control per blank, with the text between them', () => {
+      const el = render(CONTRACT_PAYLOAD);
+
+      expect(el.querySelector('.cloze-text')?.textContent).toContain('Java corre sobre la');
+      expect(el.querySelector('.cloze-text')?.textContent).toContain('¿Es compilado?');
+      expect(control(el, 1)?.querySelectorAll('option').length).toBe(3);
+      expect(control(el, 1)?.querySelector('select')?.disabled).toBe(true);
+      expect(control(el, 2)?.querySelector('input')?.disabled).toBe(true);
+      expect(control(el, 3)?.querySelector('select')?.disabled).toBe(true);
+      expect(
+        control(el, 4)?.querySelector<HTMLInputElement>('input[type="number"]')?.disabled,
+      ).toBe(true);
+      expect(control(el, 5)).toBeNull();
+    });
+
+    it('shows a blank of an unknown subtype as unavailable, without breaking the rest', () => {
+      const el = render({
+        text: 'Uno ___ dos ___',
+        blanks: [
+          { type: 'ORDERING', payload: {} },
+          { type: 'SHORT_ANSWER', payload: {} },
+        ],
+      });
+
+      expect(el.textContent).toContain('Hueco no disponible en este front');
+      expect(control(el, 1)).toBeNull();
+      expect(control(el, 2)?.querySelector('input')).not.toBeNull();
+    });
+
+    it('shows the blank as unavailable when the payload has no type at all (old items)', () => {
+      const el = render({ text: 'Uno ___', blanks: [{ payload: {} }] });
+
+      expect(el.textContent).toContain('Hueco no disponible en este front');
+    });
+  });
+
+  describe('calculated questions (HU38)', () => {
+    const render = (type: string, payload: unknown): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryQuestionViewComponent);
+      fixture.componentRef.setInput('statement', 'Un rectángulo de base {b}');
+      fixture.componentRef.setInput('type', type);
+      fixture.componentRef.setInput('payload', payload);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('shows the values drawn for the attempt as name = value chips', () => {
+      const el = render('CALCULATED', { values: { b: 7, h: 2.5 } });
+
+      expect(el.textContent).toContain('b = 7');
+      expect(el.textContent).toContain('h = 2,5');
+      expect(el.querySelector('input[type="number"]')).not.toBeNull();
+    });
+
+    it('lists the range of each variable in the bank, where no value is drawn yet', () => {
+      const el = render('CALCULATED_SIMPLE', {
+        variables: [{ name: 'x', min: 1, max: 10, type: 'DECIMAL' }],
+      });
+
+      expect(el.textContent).toContain('x entre 1 y 10');
+    });
+
+    it('shows the options of a calculated multiple choice with two decimals, disabled', () => {
+      const el = render('CALCULATED_MULTIPLE_CHOICE', { values: { b: 7 }, options: [9, 12.5] });
+
+      expect(el.textContent).toContain('12,50');
+      expect(el.querySelector('generic-multiple-choice')).not.toBeNull();
+    });
+  });
 });

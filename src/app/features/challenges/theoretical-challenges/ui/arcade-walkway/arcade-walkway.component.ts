@@ -1,0 +1,2071 @@
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+
+import { TPipe } from '../../../../../core/i18n';
+import { RoadmapWorld } from '../../data-access/roadmap-world';
+import { StudentQuestion } from '../../data-access/student-attempt.models';
+import { QuestionOutcome } from './question-outcome';
+import {
+  clozeBlankResponse,
+  responseField,
+  withClozeBlank,
+} from '../theory-question-answer/theory-question-answer.models';
+import { TheoryQuestionAnswerComponent } from '../theory-question-answer/theory-question-answer.component';
+import {
+  ClozePayloadView,
+  ClozeSegment,
+  MissingWordPayload,
+  MissingWordSegment,
+  splitClozeSegments,
+  splitMissingWordText,
+} from '../theory-question-view/theory-question-view.models';
+import { StudentPet } from '../../data-access/student-pet';
+import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
+import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanics/machine-skin';
+import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
+import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
+import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
+import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
+import {
+  blankAnswerText,
+  blankCountOf,
+  blankOf,
+  Blocked,
+  clozeComplete,
+  DoorSpot,
+  isChosen,
+  occupantOf,
+  PlankSpot,
+  placedPlank,
+  savedOrder,
+  Spot,
+  Station,
+  stationOf,
+  stopAtBlocked,
+  withCollected,
+  withDelivery,
+  withPlank,
+} from './walkway-stations';
+
+/** The machine a spot opens, or null for a spot that is no machine. */
+const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null =>
+  spot?.kind === 'typewriter'
+    ? 'TYPEWRITER'
+    : spot?.kind === 'calculator'
+      ? 'CALCULATOR'
+      : spot?.kind === 'lectern'
+        ? 'LECTERN'
+        : null;
+import { LevelLayout, WALKWAY_LAYOUT } from './walkway-layout';
+import {
+  buildTerrain,
+  Ladder,
+  ladderPrompt,
+  levelAt,
+  onGround,
+  PlayerMode,
+  PlayerState,
+  stepPlayer,
+  Terrain,
+} from './walkway-terrain';
+import { petArt } from './pet-art';
+import {
+  gapOfSpot,
+  maxWalkX,
+  nearbyCharacter,
+  nearbySpotAt,
+  nextWalkTarget,
+  npcXAt,
+  pendingQuestions,
+  spotXAt,
+  START_X,
+  TALK_RANGE,
+  walkwaySlots,
+  WalkLayout,
+  worldWidthFor,
+} from './walkway-path';
+
+export { START_X, TALK_RANGE };
+
+/**
+ * Whether the student can go back to a character already answered. It will
+ * come from the engine; until that is agreed, the attempt uses `FREE`.
+ */
+export type WalkwayNavigation = 'FREE' | 'FORWARD_ONLY';
+
+/** One answer given in a dialog. */
+export interface WalkwayAnswer {
+  itemVersionId: number;
+  response: unknown;
+}
+
+/** An empty hole of a bridge: the stretch it blocks, and the question whose bridge it is. */
+type BlockedHole = Blocked & { question: number };
+
+/** What the player carries over their head, with the word shown on it. */
+export type Carried =
+  | { kind: 'plank'; question: number; gap: number; option: number; label: string }
+  | { kind: 'item'; question: number; left: string; label: string };
+
+/** The least distance between two characters, for a narrow screen. */
+export const NPC_SPACING = 420;
+
+/**
+ * On a wide screen the distance grows with it: each character is this share of
+ * the screen away from the next one, so there is always something to walk.
+ */
+export const NPC_SPACING_SHARE = 0.6;
+
+/** Where the player stops at an empty hole, as a share of its half-width from the middle: near the edge, in reach. */
+const HOLE_REACH_SHARE = 0.6;
+
+/**
+ * Speed of the player, in pixels per second: a jog, not a walk. The attempt
+ * has a deadline, so getting from one character to the next must never be
+ * what takes the time.
+ */
+export const SPEED = 420;
+
+/**
+ * The speeds the student can pick for the player, as multiples of `SPEED`: ×1 is the
+ * jog, and the legs keep up with the speed through the jog frame.
+ */
+export const SPEED_STEPS = [1, 1.25, 1.5, 1.75, 2] as const;
+
+/** The localStorage key of the speed the student picked. */
+const SPEED_KEY = 'arcade-walkway-speed';
+
+/**
+ * How big an art pixel of a desk is, in cqh, in a scene without props: about the size of
+ * a pedestal, so the desks stand among the other mechanics as the scene's pixels do.
+ */
+const DESK_FALLBACK_PIXEL = 0.3;
+
+/** The least distance between two spots of a question: doors, planks, holes (spike). */
+export const SPOT_GAP = 130;
+
+/** On a wide screen the spots spread with it, as the characters do. */
+export const SPOT_GAP_SHARE = 0.15;
+
+/**
+ * How far past each edge of the screen the camera looks when it picks its height, as a share of the
+ * screen: it starts dropping or rising a little before the next floor comes into view.
+ */
+const CAMERA_LOOK_AHEAD_SHARE = 0.25;
+
+/**
+ * How much of the lowest floor in view stays on screen, in cqh, when the camera drops
+ * to follow the player up: its grass and whoever stands on it, without the fill under it.
+ */
+const CAMERA_GROUND_MARGIN = 6;
+
+/** Seconds each frame of a sprite stays on screen. */
+const FRAME_SECONDS = 0.15;
+
+/** The jog plays the moving sheet faster, so the legs keep up with the speed. */
+const JOG_FRAME_SECONDS = 0.07;
+
+/** Keys that walk, by direction. */
+const LEFT_KEYS = new Set(['ArrowLeft', 'a', 'A']);
+const RIGHT_KEYS = new Set(['ArrowRight', 'd', 'D']);
+
+/** Keys that talk to a character or open the door. */
+const TALK_KEYS = new Set(['e', 'E', 'Enter', ' ']);
+
+/** How far a ladder rises over the level it reaches, in levels. */
+const LADDER_OVERHANG = 0.4;
+const UP_KEYS = new Set(['ArrowUp', 'w', 'W']);
+const DOWN_KEYS = new Set(['ArrowDown', 's', 'S']);
+
+/** Speed of the camera on the tour back, in pixels per second: a look at the walkway, not a race. */
+const TOUR_SPEED = 520;
+
+/** The longest the tour back travels, in seconds: a long walkway moves faster instead of running on. */
+const TOUR_MAX_SECONDS = 5;
+
+/** How long the camera stops at each character it reveals on the tour back, in ms. */
+const TOUR_PAUSE_MS = 700;
+
+/** The most the stops of the tour back add up to, in ms, however many characters there are. */
+const TOUR_PAUSES_MS = 6000;
+
+/** The mark on a character's bubble once its answer is graded. */
+const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
+  correct: '✓',
+  partial: '½',
+  incorrect: '✗',
+};
+
+/** How each outcome is named for screen readers. */
+const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
+  correct: 'correcta',
+  partial: 'parcial',
+  incorrect: 'incorrecta',
+};
+
+/**
+ * The arcade attempt (HU74): a 2D walkway. The student walks left and right,
+ * talks to one character per question, answers it in a dialog box and walks
+ * on; the door at the end submits.
+ *
+ * The dialog uses the same answer component as the classic mode, so every
+ * question type works and the answer saved is exactly the same. Talking never
+ * says whether the answer was right: the grade arrives when submitting.
+ *
+ * The art comes from the scene of the challenge's roadmap world (see `ARCADE_SCENES`):
+ * the walkway only knows layers, characters, a player and a door. With
+ * `interactive` off the scene is a still picture, for the professor's preview.
+ *
+ * In the arcade mode walking is the answer for the questions that
+ * fit (see `stationOf`): a true or false or a single answer multiple choice
+ * puts one door per option after its character, and going through one answers
+ * it; a missing word lays its planks on the floor before a drop, and its holes
+ * side by side over it as a bridge: an empty hole stops the player at its edge,
+ * and a plank the player carries there fills it; an ordering lays its elements as scrolls, and the order in
+ * which the player picks them up is the answer (the ones left go after, as
+ * they lie), with an altar to start over; a matching puts its left elements
+ * on the floor as crates, to carry each one to the pedestal of its right
+ * element. A short answer, a numeric one and an open answer put a typewriter, a
+ * calculator and a lectern on the walkway: using one opens it in front of the scene,
+ * with the question on top. A text with blanks (`CLOZE`, up to four) lays the spots of each
+ * blank in a row, one after the other, and each spot answers its own blank: the question
+ * closes when every blank has its answer.
+ * The question shows on a sign while the player is near.
+ * Nothing says whether it was right; talking to the character still opens
+ * the dialog, for whoever cannot or does not want to walk.
+ */
+@Component({
+  selector: 'app-arcade-walkway',
+  imports: [
+    TheoryQuestionAnswerComponent,
+    CalculatorPadComponent,
+    TypewriterPadComponent,
+    ParchmentPadComponent,
+    TPipe,
+  ],
+  templateUrl: './arcade-walkway.component.html',
+  styleUrl: './arcade-walkway.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ArcadeWalkwayComponent {
+  private readonly injector = inject(Injector);
+
+  private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
+  private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
+  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+
+  /** The questions, one character each, in the student's order. */
+  readonly questions = input.required<StudentQuestion[]>();
+
+  /** The current answers, by question version. */
+  readonly answers = input<Record<number, unknown>>({});
+
+  /** Whether the answers are frozen (submitted or past the deadline). */
+  readonly disabled = input(false);
+
+  /** Whether the attempt was already submitted, to show the door open. */
+  readonly submitted = input(false);
+
+  /**
+   * How each question went, by question version, once the attempt is graded.
+   * Null until then: nothing is revealed before the grade.
+   */
+  readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
+
+  /** Whether characters already talked to can be answered again. */
+  readonly navigation = input<WalkwayNavigation>('FREE');
+
+  /**
+   * In `FORWARD_ONLY`, the indexes of the questions already fixed before this walkway was
+   * created (the page keeps them when the student leaves the arcade and comes back). They
+   * stay locked, and their confirmation is not emitted again. Ignored in `FREE`.
+   */
+  readonly lockedQuestions = input<ReadonlySet<number>>(new Set());
+
+  /** Off for the professor's preview: a still picture, without controls. */
+  readonly interactive = input(true);
+
+  /** How the line is drawn on screen: flat by default. Only the drawing goes through it. */
+  readonly levelLayout = input<LevelLayout>(WALKWAY_LAYOUT);
+
+  /** The challenge's roadmap world, which gives the scene; none is the meadow. */
+  readonly world = input<RoadmapWorld | null | undefined>(null);
+
+  /** The art of the world's scene. */
+  /**
+   * A scene to draw instead of the world's one: a scene being made, or a fixed one for the
+   * tests, which must not change when a world gets new art. Null draws the world's scene.
+   */
+  readonly sceneOverride = input<SceneArt | null>(null);
+
+  readonly art = computed(() => this.sceneOverride() ?? sceneArt(this.world()));
+
+  /** The student's pet, which plays them instead of the scene's character (roadmap). */
+  readonly pet = input<StudentPet | null>(null);
+
+  /** The player's sprites: the pet when it is drawn, else the scene's character. */
+  readonly player = computed(() => petArt(this.pet()) ?? this.art().player);
+
+  /** The pet and the scene's character are each sized to the scene's pixels. */
+  readonly playerSize = computed(() =>
+    petArt(this.pet()) ? this.art().petSize : this.art().spriteSize,
+  );
+
+  /** Empty rows under the feet of the pet's 48 px frame; the scene's characters stand on their last row. */
+  readonly playerGround = computed(() => petArt(this.pet())?.ground ?? 0);
+
+  /** How each question is answered by walking, or null for the ones answered in the dialog. */
+  readonly stations = computed(() => this.questions().map(question => stationOf(question)));
+
+  /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
+  readonly carried = signal<Carried | null>(null);
+
+  /** The student answered a question in a dialog, through a door or on a bridge. */
+  readonly answer = output<WalkwayAnswer>();
+
+  /**
+   * In `FORWARD_ONLY`, the index of a question whose answer is now fixed: the walkway locked it
+   * (a door, a bridge, the order, a dialog or a machine). Emitted once per question.
+   */
+  readonly committed = output<number>();
+
+  /** The grade already formatted for the sign, such as `60,00 / 100`; null while it is not known. */
+  readonly gradeLabel = input<string | null>(null);
+
+  /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
+  readonly detail = output<void>();
+
+  /** The student confirmed at the door: the page submits. */
+  readonly exit = output<void>();
+
+  /** The scrolls picked up here for each order question, in order (see `collectedOf`). */
+  private readonly collected = signal<Record<number, readonly string[]>>({});
+
+  /** Where the player stands, in world pixels. */
+  readonly playerX = signal(START_X);
+
+  /** -1 walking left, 1 walking right, 0 standing. */
+  readonly direction = signal(0);
+
+  /** Whether the player looks to the left. */
+  readonly facingLeft = signal(false);
+
+  /** The height of the player, in levels of the walkway: 0 is the ground. */
+  readonly playerLevel = signal(0);
+
+  /** Walking, climbing a ladder or falling down an edge. */
+  readonly playerMode = signal<PlayerMode>('walk');
+
+  /** The index of the ladder the player is climbing, or null. */
+  readonly playerLadder = signal<number | null>(null);
+
+  /** -1 going down, 1 going up, 0 not climbing: the arrow keys held. */
+  readonly climb = signal<-1 | 0 | 1>(0);
+
+  /** The character whose dialog is open, or null. */
+  readonly openIndex = signal<number | null>(null);
+
+  /** The question whose typewriter or calculator is open in front of the scene, or null. */
+  readonly machineIndex = signal<number | null>(null);
+
+  /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
+  readonly machineSpot = signal<number | null>(null);
+
+  private readonly sound = inject(MechanicSound);
+
+  /** Whether the machines make sound: the choice the student keeps in the overlay's button. */
+  readonly soundOn = this.sound.enabled;
+
+  /** The case of the machines in this world: the classic one unless the scene sets its own. */
+  readonly machineSkin = computed<MachineSkin>(() => this.art().machineSkin ?? 'classic');
+
+  /**
+   * The machine open in front of the scene: its question, what it types, and whether
+   * the answer is frozen (the question is answered and the walk does not change it).
+   */
+  readonly openMachine = computed(() => {
+    const index = this.machineIndex();
+    const question = index === null ? undefined : this.questions().at(index);
+    const spotIndex = this.machineSpot();
+    const spot = index === null ? undefined : this.stations()[index]?.spots[spotIndex ?? -1];
+    const mechanic = machineMechanic(spot);
+    if (index === null || !question || mechanic === null) {
+      return null;
+    }
+    // A blank of a CLOZE shows its own answer; the machine of a whole question shows the answer.
+    const gap = blankOf(spot) ?? null;
+    const response = this.answers()[question.itemVersionId];
+    const own = gap === null ? response : clozeBlankResponse(response, gap);
+    const value =
+      mechanic === 'CALCULATOR' ? responseField(own, 'value') : responseField(own, 'answer');
+    return {
+      index,
+      question,
+      mechanic,
+      gap,
+      locked: this.machineLocked(index),
+      value: typeof value === 'number' || typeof value === 'string' ? String(value) : null,
+    };
+  });
+
+  /**
+   * The picture of a desk with its machine, in the scene's case; the `-done` one once answered.
+   * @param kind the machine
+   * @param answered whether the question has an answer
+   * @returns its CSS `url(...)`
+   */
+  deskArt(kind: 'typewriter' | 'calculator', answered: boolean): string {
+    const folder =
+      kind === 'typewriter' ? this.machineSkin() : calculatorCasing(this.machineSkin());
+    const file = kind === 'typewriter' ? 'desk-typewriter' : 'desk-calculator';
+    return `url(${MECHANICS_ART}/desk/${folder}/${file}${answered ? '-done' : ''}.png)`;
+  }
+
+  /**
+   * The picture of a lectern in the scene's case; the `-answered` one, sealed, once answered.
+   * @param answered whether the question has an answer
+   * @returns its CSS `url(...)`
+   */
+  lecternArt(answered: boolean): string {
+    return `url(${MECHANICS_ART}/lectern/${this.machineSkin()}/lectern${answered ? '-answered' : ''}.png)`;
+  }
+
+  /**
+   * How big a pixel of the desks is, in cqh: the scene's pixel when it has props, so the
+   * desks match the other mechanics, and a fixed size for a scene without them.
+   */
+  readonly deskPixel = computed(() => this.art().props?.pixel ?? DESK_FALLBACK_PIXEL);
+
+  /** Whether the door is asking to confirm the submission. */
+  readonly confirmingExit = signal(false);
+
+  /** The camera position during the tour back, in px; null when there is no tour. */
+  readonly tourX = signal<number | null>(null);
+
+  /** Whether the tour back is over: from then on every outcome is revealed. */
+  readonly tourDone = signal(false);
+
+  /** How many questions were answered right: the partial ones do not count. */
+  readonly correctCount = computed(() => {
+    const outcomes = this.outcomes();
+    if (!outcomes) {
+      return 0;
+    }
+    return this.questions().filter(question => outcomes[question.itemVersionId] === 'correct')
+      .length;
+  });
+
+  /**
+   * A picture of the scene's sign art, as a CSS url.
+   * @param part the board or the title ribbon
+   * @returns the url, or null when the scene's sign is drawn in colors only
+   */
+  signArt(part: 'board' | 'ribbon'): string | null {
+    const art = this.art().sign.art;
+    return art ? `url(${art[part]})` : null;
+  }
+
+  /** Whether the camera stays at the start after the tour, until the player walks again. */
+  private readonly tourHold = signal(false);
+
+  /** Whether a box is open or the tour runs, so the player stands still. */
+  readonly busy = computed(
+    () =>
+      this.openIndex() !== null ||
+      this.machineIndex() !== null ||
+      this.confirmingExit() ||
+      this.tourX() !== null,
+  );
+
+  /** Index in `SPEED_STEPS` of the speed the student picked for the player: ×1 unless saved. */
+  readonly speedStep = signal(this.readSavedSpeedStep());
+
+  /** How many times the normal speed the player walks at. */
+  readonly speedFactor = computed(() => SPEED_STEPS[this.speedStep()]);
+
+  /** The speed on the button, with a decimal comma, such as `×1,25`. */
+  readonly speedLabel = computed(() => `×${String(this.speedFactor()).replace('.', ',')}`);
+
+  /** Frame time of the jog, for the template: the legs keep up with the speed. */
+  readonly jogFrameSeconds = computed(() => JOG_FRAME_SECONDS / this.speedFactor());
+
+  /** Characters whose dialog was already closed. */
+  readonly visited = signal<ReadonlySet<number>>(new Set());
+
+  /**
+   * The questions that cannot be answered again: in `FORWARD_ONLY`, the ones closed here and the
+   * ones locked before; in `FREE`, only the ones closed here (the walk ignores the locks).
+   */
+  readonly fixedQuestions = computed<ReadonlySet<number>>(() =>
+    this.navigation() === 'FORWARD_ONLY'
+      ? new Set([...this.visited(), ...this.lockedQuestions()])
+      : this.visited(),
+  );
+
+  /** The visible width of the scene, to move the camera. */
+  private readonly viewportWidth = signal(640);
+
+  /** The visible height of the scene, to size the ship. */
+  readonly viewportHeight = signal(360);
+
+  /** Distance between two characters: a share of the screen, never less than the minimum. */
+  readonly spacing = computed(() =>
+    Math.max(NPC_SPACING, Math.round(this.viewportWidth() * NPC_SPACING_SHARE)),
+  );
+
+  /** Distance between two spots of a question (doors, planks, holes), and from its character to the first one. */
+  readonly spotGap = computed(() =>
+    Math.max(SPOT_GAP, Math.round(this.viewportWidth() * SPOT_GAP_SHARE)),
+  );
+
+  /** Half the width of a hole, in px: stopped at its edge, the player is still in reach of it. */
+  readonly holeHalf = computed(() => Math.min(TALK_RANGE, this.spotGap() / 2) * HOLE_REACH_SHARE);
+
+  /** The empty holes of the bridges, as stretches the player cannot enter, each with its question. */
+  readonly blocked = computed<BlockedHole[]>(() =>
+    this.stations().flatMap((station, question) =>
+      (station?.spots ?? []).flatMap((spot, k): BlockedHole[] => {
+        // A locked bridge takes no more planks: blocking it would leave the student stuck.
+        if (
+          spot.kind !== 'hole' ||
+          this.plankIn(question, spot.gap) !== null ||
+          this.isLocked(question)
+        ) {
+          return [];
+        }
+        const x = this.spotX(question, k);
+        return [{ question, from: x - this.holeHalf(), to: x + this.holeHalf() }];
+      }),
+    ),
+  );
+
+  /** The fixed positions of the walkway: the characters, the door and the spots. */
+  private readonly layout = computed<WalkLayout>(() => {
+    const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
+    return {
+      slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts),
+      spotGap: this.spotGap(),
+      spotCounts,
+    };
+  });
+
+  /** Where the door is: one spacing after the last character (and its spots). */
+  readonly doorX = computed(() => this.npcX(this.questions().length));
+
+  /** The finale's size on screen, in px: its share of the scene height. */
+  readonly finalePx = computed(() => {
+    const finale = this.art().finale;
+    return finale ? (finale.size * this.viewportHeight()) / 100 : 0;
+  });
+
+  /** Where the ship's deck starts, in px: the helm stands at the door. Null without a ship. */
+  readonly deckFrom = computed<number | null>(() => {
+    const finale = this.art().finale;
+    if (!finale) {
+      return null;
+    }
+    return this.doorX() - finale.helmAt * this.finalePx() + finale.deckFrom * this.finalePx();
+  });
+
+  /** The heights of the walkway: its platforms, its ladders and the ship's deck, if any. */
+  readonly terrain = computed<Terrain>(() => {
+    const stations = this.stations();
+    return buildTerrain({
+      startX: START_X,
+      questions: this.questions().map((_, index) => {
+        const spots = stations[index]?.spots.length ?? 0;
+        return {
+          npcX: this.npcX(index),
+          lastX: spots > 0 ? this.spotX(index, spots - 1) : this.npcX(index),
+        };
+      }),
+      doorX: this.doorX(),
+      pattern: this.art().terrain?.pattern ?? [],
+      deckFrom: this.deckFrom(),
+      deckLevel: this.art().finale?.deckLevel ?? 0,
+      ladderInset: this.ladderPx() / 2,
+    });
+  });
+
+  /** The width of a ladder on screen, in px: it stands against its wall, never inside it. */
+  readonly ladderPx = computed(() => {
+    const ladder = this.art().terrain?.ladderWidth ?? 0;
+    return (this.pixels(ladder) * this.viewportHeight()) / 100;
+  });
+
+  /** Where the player is, as the walkway's rules see it. */
+  readonly playerState = computed<PlayerState>(() => ({
+    x: this.playerX(),
+    level: this.playerLevel(),
+    mode: this.playerMode(),
+    ladder: this.playerLadder(),
+  }));
+
+  /** Whether the player stands on the walkway, so they can talk, use a spot or submit. */
+  readonly grounded = computed(() => onGround(this.terrain(), this.playerState()));
+
+  /** The height of one level of the walkway, in cqh; 0 in a scene without a terrain. */
+  readonly levelStep = computed(() => this.art().terrain?.levelStep ?? 0);
+
+  /**
+   * The stretches above the ground, clipped to the world, to draw as platforms.
+   * The ship's deck is not one: the ship is drawn there.
+   */
+  readonly platforms = computed(() => {
+    const world = this.worldWidth();
+    const deck = this.deckFrom();
+    return this.terrain()
+      .segments.filter(segment => segment.level > 0 && segment.from !== deck)
+      .map(segment => {
+        const left = Math.max(segment.from, 0);
+        return {
+          left,
+          width: Math.min(segment.to, world) - left,
+          height: segment.level * this.levelStep(),
+        };
+      })
+      .filter(platform => platform.width > 0);
+  });
+
+  /** The finale, with where its picture starts and where its dock and deck start, in px. Null without one. */
+  readonly finaleView = computed(() => {
+    const finale = this.art().finale;
+    const deckFrom = this.deckFrom();
+    if (!finale || deckFrom === null) {
+      return null;
+    }
+    // The dock is the ground that ends where the deck starts.
+    const dock = this.terrain().segments.find(segment => segment.to === deckFrom)?.from ?? deckFrom;
+    return { finale, left: this.doorX() - finale.helmAt * this.finalePx(), dock, deckFrom };
+  });
+
+  /** The picture of the exit: the finale's helm or picture, else the door, else null (a wooden door is drawn). */
+  readonly exitPortrait = computed(
+    () => this.art().finale?.helm ?? this.art().finale?.image ?? this.art().door,
+  );
+
+  /** What fills the drops of the scene, or null for the dark gradient. */
+  readonly pitArt = computed(() => this.art().terrain?.pit ?? null);
+
+  /** Where the seals row starts, in px: over the ship's middle, else over the door. */
+  readonly sealsLeft = computed(() => {
+    const view = this.finaleView();
+    return view ? view.left + this.finalePx() / 2 : this.doorX();
+  });
+
+  /** Where the seals row stands, as a CSS bottom: on the ship's top, else above the door. */
+  readonly sealsBottom = computed(() => {
+    const view = this.finaleView();
+    return view
+      ? `calc(var(--floor) - ${view.finale.sink}cqh + ${view.finale.size}cqh)`
+      : 'calc(var(--floor) + 34cqh)';
+  });
+
+  /**
+   * Every place the player can stand at on purpose: the start, each character,
+   * each spot and the exit. A hole also has its edges, where the player stops
+   * at it, so a resize keeps a player at the edge of an empty hole at that edge.
+   */
+  private readonly anchors = computed(() => [
+    START_X,
+    ...this.stations().flatMap((station, i) => [
+      this.npcX(i),
+      ...(station?.spots ?? []).flatMap((spot, k) => {
+        const x = this.spotX(i, k);
+        return spot.kind === 'hole' ? [x - this.holeHalf(), x, x + this.holeHalf()] : [x];
+      }),
+    ]),
+    this.doorX(),
+  ]);
+
+  /** The spot the player stands at, if any: the nearest one in reach. */
+  readonly nearbySpot = computed<{ question: number; spot: number } | null>(() =>
+    nearbySpotAt(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
+  );
+
+  /** The gap of the plank or hole the player stands at, to light it on the sign. */
+  readonly nearbyGap = computed(() => {
+    const near = this.nearbySpot();
+    return gapOfSpot(near && this.stations()[near.question]?.spots[near.spot]);
+  });
+
+  /** The question whose spots the player is among, for the sign over the scene. */
+  readonly sign = computed<(Station & { index: number; question: StudentQuestion }) | null>(() => {
+    const x = this.playerX();
+    const index = this.stations().findIndex(
+      (station, i) =>
+        station !== null &&
+        x >= this.npcX(i) - TALK_RANGE &&
+        x <= this.spotX(i, station.spots.length - 1) + this.spotGap() / 2,
+    );
+    const station = this.stations()[index];
+    return index === -1 || !station
+      ? null
+      : { ...station, index, question: this.questions()[index] };
+  });
+
+  readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
+
+  /** The camera follows the player, a third into the screen, inside the world; the tour moves it on its own. */
+  readonly cameraX = computed(() => {
+    const maxCamera = Math.max(this.worldWidth() - this.viewportWidth(), 0);
+    const tour = this.tourX();
+    if (tour !== null) {
+      return Math.min(Math.max(tour, 0), maxCamera);
+    }
+    if (this.tourHold()) {
+      return 0;
+    }
+    return Math.min(Math.max(this.playerX() - this.viewportWidth() / 3, 0), maxCamera);
+  });
+
+  /**
+   * How far the world drops, in cqh: it follows the height of the player, so a high floor
+   * does not leave the screen full of the fill under it, but never so far that the lowest
+   * floor in view goes under the bottom edge. The camera looks a little past each edge of
+   * the screen, so it moves before a lower floor comes in. On the tour back it follows
+   * the floor in the middle of the screen. It is 0 in a scene without a terrain.
+   */
+  readonly cameraY = computed(() => {
+    const step = this.levelStep();
+    if (step === 0) {
+      return 0;
+    }
+    const look = this.viewportWidth() * CAMERA_LOOK_AHEAD_SHARE;
+    const from = this.cameraX() - look;
+    const to = this.cameraX() + this.viewportWidth() + look;
+    const levels = this.terrain()
+      .segments.filter(segment => segment.from < to && segment.to > from)
+      .map(segment => segment.level);
+    const lowest = levels.length > 0 ? Math.min(...levels) : 0;
+    const touring = this.tourX() !== null || this.tourHold();
+    const level = touring
+      ? levelAt(this.terrain(), this.cameraX() + this.viewportWidth() / 2)
+      : this.playerLevel();
+    const keepLowest = this.art().floor + lowest * step - CAMERA_GROUND_MARGIN;
+    // Whole floors only: the ship's deck, half a level up, keeps the sea in sight, and a
+    // climb pans once the player is up instead of dragging the camera rung by rung.
+    return Math.max(0, Math.min(Math.floor(level + 0.001) * step, keepLowest));
+  });
+
+  /** What the status line says about the tour, for screen readers; empty before it. */
+  readonly tourStatus = computed(() => {
+    if (this.tourDone()) {
+      return `¡Cuestionario completado! ${this.correctCount()} de ${this.questions().length} correctas.`;
+    }
+    return this.tourX() !== null ? 'Mirá cómo te fue con cada personaje' : '';
+  });
+
+  /**
+   * In `FORWARD_ONLY` the player cannot walk past the first character not
+   * talked to yet; in `FREE` only the end of the world stops them.
+   */
+  readonly maxX = computed(() =>
+    maxWalkX(
+      this.layout(),
+      this.navigation(),
+      pendingQuestions(this.questions().length, this.fixedQuestions()),
+      this.worldWidth(),
+    ),
+  );
+
+  /** What the player is next to: a character's index, the door, or nothing. */
+  readonly nearby = computed<number | 'door' | null>(() =>
+    nearbyCharacter(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
+  );
+
+  /** The floating hint over the player: the ladder in reach when nothing else is near. */
+  readonly promptLabel = computed(() => {
+    const near = this.nearby();
+    if (near === 'door') {
+      return this.submitted() || this.disabled() ? null : 'Entregar (E)';
+    }
+    const at = this.nearbySpot();
+    if (at !== null) {
+      return this.spotPrompt(at.question, at.spot);
+    }
+    if (near === null) {
+      return ladderPrompt(this.terrain(), this.playerState());
+    }
+    return this.isLocked(near) ? 'Ya respondiste' : 'Hablar (E)';
+  });
+
+  /** The question of the open dialog. */
+  readonly openQuestion = computed(() => {
+    const index = this.openIndex();
+    if (index === null) {
+      return null;
+    }
+    const question = this.questions().at(index);
+    return question ? { index, question } : null;
+  });
+
+  readonly answeredCount = computed(
+    () => this.questions().filter(question => this.isAnswered(question.itemVersionId)).length,
+  );
+
+  /** Questions still without an answer, for the warning at the door. */
+  readonly pendingCount = computed(() => this.questions().length - this.answeredCount());
+
+  /** The jump button: to the next character still to talk to, or to the door. */
+  readonly nextLabel = computed(() =>
+    this.nextTarget() === 'door' ? 'Ir a la salida' : 'Ir al siguiente personaje',
+  );
+
+  private frame: number | null = null;
+  private lastTime = 0;
+  private tourFrame: number | null = null;
+  private tourLastTime = 0;
+
+  /** Pixels per second of the tour back: set when it starts, so a long walkway still ends in time. */
+  private tourSpeed = TOUR_SPEED;
+
+  /** Whether the tour back already ran: it runs once per attempt. */
+  private tourStarted = false;
+
+  /** Frame time until which the camera stands still on the tour back, in ms. */
+  private tourPauseUntil = 0;
+
+  /** The characters the tour back already revealed, so each one stops the camera only once. */
+  private readonly tourRevealed = new Set<number>();
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(() => {
+      this.stopWalking();
+      this.stopTour();
+    });
+    // The tour starts once, when the attempt is submitted and its grade has arrived.
+    effect(() => {
+      if (this.submitted() && this.outcomes() !== null && !this.tourStarted) {
+        untracked(() => this.startTour());
+      }
+    });
+    afterNextRender(() => {
+      const element = this.scene()?.nativeElement;
+      if (!element || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      this.measure(element.clientWidth, element.clientHeight);
+      const observer = new ResizeObserver(([entry]) =>
+        this.measure(entry.contentRect.width, entry.contentRect.height),
+      );
+      observer.observe(element);
+      destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  /**
+   * Where a character stands on the walkway.
+   * @param index the question, from 0
+   * @returns the x position in world pixels
+   */
+  npcX(index: number): number {
+    return npcXAt(this.layout(), index);
+  }
+
+  /**
+   * Where a spot of a question stands: one spot gap after the character, and
+   * one more for each spot before it.
+   * @param index the question, from 0
+   * @param spot the spot, from 0
+   * @returns the x position in world pixels
+   */
+  spotX(index: number, spot: number): number {
+    return spotXAt(this.layout(), index, spot);
+  }
+
+  /**
+   * Whether the player stands at a spot, to light it.
+   * @param index the question, from 0
+   * @param spot the spot, from 0
+   * @returns true when it is the nearest spot in reach
+   */
+  isNear(index: number, spot: number): boolean {
+    const near = this.nearbySpot();
+    return near?.question === index && near.spot === spot;
+  }
+
+  /**
+   * Whether a door is the one the saved answer went through, for the template.
+   * @param door the door
+   * @param response the saved answer of its question
+   * @returns true when the answer is this door's
+   */
+  isChosen(door: DoorSpot, response: unknown): boolean {
+    return isChosen(door, response);
+  }
+
+  /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
+  readonly blankOf = blankOf;
+
+  /**
+   * The "Hueco N" tag over a spot of a `CLOZE`, for the template.
+   * @param spot the spot
+   * @returns the tag, or null for a spot of a whole question
+   */
+  gapLabel(spot: Spot): string | null {
+    const gap = blankOf(spot);
+    return gap === undefined ? null : `Hueco ${gap + 1}`;
+  }
+
+  /**
+   * The text of a `CLOZE` question split around its blanks, for the sign.
+   * @param question the question
+   * @returns the text chunks, each with the blank that follows, if any
+   */
+  clozeSegments(question: StudentQuestion): ClozeSegment[] {
+    const payload = question.payload as Partial<ClozePayloadView> | null;
+    return splitClozeSegments(payload?.text ?? '', payload?.blanks ?? []);
+  }
+
+  /**
+   * What a blank of a `CLOZE` shows on the sign: its answer, or null while it has none.
+   * @param index the question, from 0
+   * @param gap the blank, from 0
+   * @param blank the blank, as the student gets it
+   * @returns the answer's text, or null
+   */
+  blankText(index: number, gap: number, blank: ClozeSegment['blank']): string | null {
+    const response = this.answers()[this.questions()[index].itemVersionId];
+    return blankAnswerText(blank, clozeBlankResponse(response, gap));
+  }
+
+  /**
+   * Whether the player stands at the spot of a blank, to light it on the sign.
+   * @param index the question, from 0
+   * @param gap the blank, from 0
+   * @returns true when the nearest spot in reach belongs to that blank
+   */
+  nearBlank(index: number, gap: number): boolean {
+    const near = this.nearbySpot();
+    return near?.question === index && blankOf(this.stations()[index]?.spots[near.spot]) === gap;
+  }
+
+  /**
+   * The word of the plank placed in a hole of a bridge.
+   * @param index the question, from 0
+   * @param gap the hole
+   * @returns the word, or null when the hole is empty
+   */
+  plankIn(index: number, gap: number): string | null {
+    const option = placedPlank(this.answers()[this.questions()[index].itemVersionId], gap);
+    const plank = this.stations()[index]?.spots.find(
+      spot => spot.kind === 'plank' && spot.gap === gap && spot.option === option,
+    );
+    return plank?.kind === 'plank' ? plank.label : null;
+  }
+
+  /**
+   * Whether a plank still lies on the floor: not in its hole, nor in the player's hands.
+   * @param index the question, from 0
+   * @param plank the plank
+   * @returns true when it is drawn on the floor
+   */
+  plankOnFloor(index: number, plank: PlankSpot): boolean {
+    const inHands = this.carriesPlank(index, plank.gap, plank.option);
+    const placed = placedPlank(this.answers()[this.questions()[index].itemVersionId], plank.gap);
+    return !inHands && placed !== plank.option;
+  }
+
+  /**
+   * The text of a `MISSING_WORD` question split around its gaps, for the sign.
+   * @param question the question
+   * @returns the text chunks, each with the gap that follows it, if any
+   */
+  bridgeText(question: StudentQuestion): MissingWordSegment[] {
+    const payload = question.payload as Partial<MissingWordPayload> | null;
+    return splitMissingWordText(payload?.text ?? '', payload?.gaps ?? []);
+  }
+
+  /**
+   * The character that asks a question; the scene's characters take turns.
+   * @param index the question, from 0
+   * @returns its sprite and portrait
+   */
+  character(index: number): SceneCharacter {
+    const characters = this.art().characters;
+    return characters[index % characters.length];
+  }
+
+  /**
+   * The style that plays a sheet: its image, its frames and how long they last.
+   * @param sheet the sheet to play
+   * @param frameSeconds how long each frame stays on screen
+   * @returns the style for the sprite element
+   */
+  spriteStyle(sheet: SpriteSheet, frameSeconds = FRAME_SECONDS): Record<string, string> {
+    return {
+      'background-image': `url(${sheet.image})`,
+      '--frames': String(sheet.frames),
+      '--duration': `${sheet.frames * frameSeconds}s`,
+    };
+  }
+
+  /**
+   * Moves a layer against the camera; slower layers look farther away.
+   * @param depth 1 moves with the world, less than 1 moves slower
+   * @returns the CSS transform
+   */
+  parallax(depth: number): string {
+    return `translate3d(${-Math.round(this.cameraX() * depth)}px, 0, 0)`;
+  }
+
+  /**
+   * How wide a layer is, so it still covers the screen with the camera at the end of the world.
+   * The layer moves whole: moving its background instead repaints it on every frame.
+   * @param depth how fast it moves, as in `parallax`
+   * @returns its width in px
+   */
+  layerWidth(depth: number): number {
+    const travel = Math.max(this.worldWidth() - this.viewportWidth(), 0) * depth;
+    return Math.ceil(travel + this.viewportWidth()) + 2;
+  }
+
+  /**
+   * Whether a question already has an answer.
+   * @param itemVersionId the question
+   * @returns true when the answer is not empty
+   */
+  isAnswered(itemVersionId: number): boolean {
+    const response = this.answers()[itemVersionId];
+    return response !== undefined && response !== null;
+  }
+
+  /**
+   * In `FORWARD_ONLY`, a character already talked to cannot be answered again.
+   * @param index the question, from 0
+   * @returns true when its dialog can no longer open
+   */
+  isLocked(index: number): boolean {
+    return this.navigation() === 'FORWARD_ONLY' && this.fixedQuestions().has(index);
+  }
+
+  /**
+   * Whether a machine of a question is frozen: the walkway is over, the question was
+   * answered in `FORWARD_ONLY`, or the character is locked. A frozen machine shows the
+   * answer and takes no input.
+   * @param index the question, from 0
+   * @returns true when the machine only shows the answer
+   */
+  machineLocked(index: number): boolean {
+    const forwardAnswered = this.navigation() === 'FORWARD_ONLY' && this.answeredInFull(index);
+    return this.disabled() || this.isLocked(index) || forwardAnswered;
+  }
+
+  /**
+   * Whether a question has its whole answer: every blank of a `CLOZE`, or any answer otherwise.
+   * A `CLOZE` with some blanks left stays open, so its other blanks can still be answered.
+   * @param index the question, from 0
+   * @returns true when nothing is left to answer
+   */
+  private answeredInFull(index: number): boolean {
+    const question = this.questions()[index];
+    const response = this.answers()[question.itemVersionId];
+    const station = this.stations()[index];
+    return station?.mechanic === 'CLOZE'
+      ? clozeComplete(response, blankCountOf(station.spots))
+      : this.isAnswered(question.itemVersionId);
+  }
+
+  /**
+   * Walks, talks and closes the dialog from the keyboard. While a dialog is
+   * open, every key belongs to the question except Escape.
+   * @param event the key pressed on the scene
+   */
+  onKeyDown(event: KeyboardEvent): void {
+    if (!this.interactive()) {
+      return;
+    }
+    if (this.busy()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (this.confirmingExit()) {
+          this.cancelExit();
+        } else if (this.machineIndex() !== null) {
+          this.closeMachine();
+        } else {
+          this.closeDialog();
+        }
+      }
+      return;
+    }
+    if (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key)) {
+      event.preventDefault();
+      this.direction.set(LEFT_KEYS.has(event.key) ? -1 : 1);
+      this.startWalking();
+    } else if (UP_KEYS.has(event.key) || DOWN_KEYS.has(event.key)) {
+      event.preventDefault();
+      this.climb.set(UP_KEYS.has(event.key) ? 1 : -1);
+      this.startWalking();
+    } else if (TALK_KEYS.has(event.key)) {
+      event.preventDefault();
+      this.interact();
+    }
+  }
+
+  /**
+   * Keeps Enter and Space, pressed on the speed button, from reaching the scene: they
+   * press the button, not talk to a character. The arrows still walk.
+   * @param event the key pressed on the button
+   */
+  keepEnterAndSpaceOffScene(event: KeyboardEvent): void {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.stopPropagation();
+    }
+  }
+
+  /** Moves the player to the next speed step, and after ×2 back to ×1; the choice is remembered. */
+  cycleSpeed(): void {
+    const next = (this.speedStep() + 1) % SPEED_STEPS.length;
+    this.speedStep.set(next);
+    this.saveSpeedStep(next);
+  }
+
+  /**
+   * The speed the student picked last time. Without it, or when the stored value is not
+   * a step, or when the storage fails, the player jogs at ×1.
+   * @returns the index in `SPEED_STEPS`
+   */
+  private readSavedSpeedStep(): number {
+    try {
+      const saved = Number(localStorage.getItem(SPEED_KEY));
+      return Math.max(
+        SPEED_STEPS.findIndex(step => step === saved),
+        0,
+      );
+    } catch {
+      return 0;
+    }
+  }
+
+  /**
+   * Remembers the speed the student picked. Without storage, the choice lasts until the page is left.
+   * @param index the index in `SPEED_STEPS`
+   */
+  private saveSpeedStep(index: number): void {
+    try {
+      localStorage.setItem(SPEED_KEY, String(SPEED_STEPS[index]));
+    } catch {
+      // Nothing to do: the choice still applies to this page.
+    }
+  }
+
+  /**
+   * Stops walking when the key of the current direction is released, and stops
+   * climbing when the key of the current climb is released.
+   * @param event the key released
+   */
+  onKeyUp(event: KeyboardEvent): void {
+    const releasedLeft = LEFT_KEYS.has(event.key) && this.direction() === -1;
+    const releasedRight = RIGHT_KEYS.has(event.key) && this.direction() === 1;
+    if (releasedLeft || releasedRight) {
+      this.direction.set(0);
+    }
+    const releasedUp = UP_KEYS.has(event.key) && this.climb() === 1;
+    const releasedDown = DOWN_KEYS.has(event.key) && this.climb() === -1;
+    if (releasedUp || releasedDown) {
+      this.climb.set(0);
+    }
+  }
+
+  /** Talks to the character next to the player, uses a spot, or uses the exit. */
+  interact(): void {
+    const near = this.nearby();
+    if (near === 'door') {
+      if (!this.submitted() && !this.disabled()) {
+        this.askToExit();
+      }
+      return;
+    }
+    const at = this.nearbySpot();
+    if (at !== null) {
+      this.useSpot(at.question, at.spot);
+      return;
+    }
+    if (near !== null && !this.isLocked(near)) {
+      this.openDialog(near);
+    }
+  }
+
+  /**
+   * Uses a spot of a question: goes through a door, picks up or drops a
+   * plank, puts a plank in a hole or takes it out, picks up a scroll, or
+   * puts the scrolls back at the altar. Everything can be
+   * changed afterwards, except in `FORWARD_ONLY` once the question is answered.
+   * @param index the question, from 0
+   * @param spotIndex the spot, from 0
+   */
+  useSpot(index: number, spotIndex: number): void {
+    const spot = this.stations()[index]?.spots[spotIndex];
+    if (spot?.kind === 'typewriter' || spot?.kind === 'calculator' || spot?.kind === 'lectern') {
+      // A machine always opens: frozen when it is locked, so the answer can still be read.
+      this.machineIndex.set(index);
+      this.machineSpot.set(spotIndex);
+      return;
+    }
+    if (!spot || this.disabled() || this.isLocked(index)) {
+      return;
+    }
+    if (spot.kind === 'door') {
+      this.answerSpot(index, blankOf(spot), spot.response);
+    } else if (spot.kind === 'plank') {
+      this.carried.set(
+        this.carriesPlank(index, spot.gap, spot.option)
+          ? null
+          : {
+              kind: 'plank',
+              question: index,
+              gap: spot.gap,
+              option: spot.option,
+              label: spot.label,
+            },
+      );
+    } else if (spot.kind === 'scroll') {
+      this.collect(index, spot.item);
+    } else if (spot.kind === 'altar') {
+      this.setCollected(index, []);
+    } else if (spot.kind === 'item') {
+      if (this.itemOnFloor(index, spot.left) || this.carriesItem(index, spot.left)) {
+        this.carried.set(
+          this.carriesItem(index, spot.left)
+            ? null
+            : { kind: 'item', question: index, left: spot.left, label: spot.left },
+        );
+      }
+    } else if (spot.kind === 'pedestal') {
+      this.usePedestal(index, spot.right);
+    } else {
+      this.useHole(index, spot.gap);
+    }
+  }
+
+  /**
+   * Whether the player carries a plank of a hole, or one plank in particular.
+   * @param index the question, from 0
+   * @param gap the hole
+   * @param option the plank, or any plank of that hole when left out
+   * @returns true when it is in the player's hands
+   */
+  private carriesPlank(index: number, gap: number, option?: number): boolean {
+    const carried = this.carried();
+    return (
+      carried?.kind === 'plank' &&
+      carried.question === index &&
+      carried.gap === gap &&
+      (option === undefined || carried.option === option)
+    );
+  }
+
+  /**
+   * Whether the player carries an object of a matching question.
+   * @param index the question, from 0
+   * @param left the object
+   * @returns true when it is in the player's hands
+   */
+  private carriesItem(index: number, left: string): boolean {
+    const carried = this.carried();
+    return carried?.kind === 'item' && carried.question === index && carried.left === left;
+  }
+
+  /**
+   * Whether an object still lies on the floor: on no pedestal, nor in the player's hands.
+   * @param index the question, from 0
+   * @param left the object
+   * @returns true when it is drawn on the floor
+   */
+  itemOnFloor(index: number, left: string): boolean {
+    const response = this.answers()[this.questions()[index].itemVersionId];
+    const onPedestal = this.pedestals(index).some(right => occupantOf(response, right) === left);
+    return !onPedestal && !this.carriesItem(index, left);
+  }
+
+  /**
+   * The object on a pedestal, for the template and the sign.
+   * @param index the question, from 0
+   * @param right the pedestal
+   * @returns the left element on it, or null when it is empty
+   */
+  occupant(index: number, right: string): string | null {
+    return occupantOf(this.answers()[this.questions()[index].itemVersionId], right);
+  }
+
+  /**
+   * Puts the carried object on a pedestal, sending the one it held back to the
+   * floor, or takes the object off it when the hands are empty. In
+   * `FORWARD_ONLY` the question locks once every object is on a pedestal.
+   * @param index the question, from 0
+   * @param right the pedestal
+   */
+  private usePedestal(index: number, right: string): void {
+    const response = this.answers()[this.questions()[index].itemVersionId];
+    const carried = this.carried();
+    if (carried) {
+      if (carried.kind !== 'item' || carried.question !== index) {
+        return;
+      }
+      const next = withDelivery(response, carried.left, right);
+      this.carried.set(null);
+      this.emitAnswer(index, next);
+      const lefts = this.stations()[index]?.spots.filter(spot => spot.kind === 'item') ?? [];
+      const placed = lefts.filter(
+        spot =>
+          spot.kind === 'item' &&
+          this.pedestals(index).some(r => occupantOf(next, r) === spot.left),
+      );
+      if (placed.length === lefts.length) {
+        this.markVisited(index);
+      }
+      return;
+    }
+    const holder = occupantOf(response, right);
+    if (holder !== null) {
+      this.carried.set({ kind: 'item', question: index, left: holder, label: holder });
+      this.emitAnswer(index, withDelivery(response, holder, ''));
+    }
+  }
+
+  /**
+   * The letter of the pedestal an object is on.
+   * @param index the question, from 0
+   * @param left the object
+   * @returns the pedestal's letter, or null when it is on none
+   */
+  pedestalOf(index: number, left: string): string | null {
+    const spot = this.stations()[index]?.spots.find(
+      candidate => candidate.kind === 'pedestal' && this.occupant(index, candidate.right) === left,
+    );
+    return spot?.kind === 'pedestal' ? spot.letter : null;
+  }
+
+  /** The right elements of a matching question, one per pedestal. */
+  private pedestals(index: number): string[] {
+    return (this.stations()[index]?.spots ?? []).flatMap(spot =>
+      spot.kind === 'pedestal' ? [spot.right] : [],
+    );
+  }
+
+  /**
+   * The scrolls of an order picked up so far, in order. Without one picked up
+   * here, a saved full order (from a draft or from the dialog) counts as all of
+   * them collected.
+   * @param index the question, from 0
+   * @returns the elements collected, in order
+   */
+  collectedOf(index: number): readonly string[] {
+    const items = this.orderItems(index);
+    const saved = savedOrder(this.answers()[this.questions()[index].itemVersionId], items);
+    const local = this.collected()[index];
+    // The dialog may have changed the order since: the local one only holds while it matches.
+    return local?.every((item, i) => saved[i] === item) ? local : saved;
+  }
+
+  /**
+   * The order the sign shows: the scrolls collected, then the ones left, in
+   * the order they lie on the floor, which is where they go if not collected.
+   * @param index the question, from 0
+   * @returns each element in its place, and whether it was collected
+   */
+  scrollOrder(index: number): { item: string; collected: boolean }[] {
+    const collected = this.collectedOf(index);
+    return [
+      ...collected.map(item => ({ item, collected: true })),
+      ...this.orderItems(index)
+        .filter(item => !collected.includes(item))
+        .map(item => ({ item, collected: false })),
+    ];
+  }
+
+  /**
+   * Picks up a scroll: it goes next in the order. In `FORWARD_ONLY` the
+   * question locks once every scroll was picked up.
+   * @param index the question, from 0
+   * @param item the element on the scroll
+   */
+  private collect(index: number, item: string): void {
+    const collected = this.collectedOf(index);
+    if (collected.includes(item)) {
+      return;
+    }
+    const next = [...collected, item];
+    this.setCollected(index, next);
+    if (next.length === this.orderItems(index).length) {
+      this.markVisited(index);
+    }
+  }
+
+  private setCollected(index: number, collected: readonly string[]): void {
+    this.collected.update(current => ({ ...current, [index]: collected }));
+    this.emitAnswer(index, withCollected(this.orderItems(index), collected));
+  }
+
+  /** The elements of an order, in the order they lie on the floor. */
+  private orderItems(index: number): string[] {
+    return (this.stations()[index]?.spots ?? []).flatMap(spot =>
+      spot.kind === 'scroll' ? [spot.item] : [],
+    );
+  }
+
+  /**
+   * Puts the carried plank in a hole of its own gap, or takes out the plank in
+   * it when the hands are empty. A plank of another hole does not fit.
+   * @param index the question, from 0
+   * @param gap the hole
+   */
+  private useHole(index: number, gap: number): void {
+    const station = this.stations()[index];
+    const response = this.answers()[this.questions()[index].itemVersionId];
+    const holes = station?.spots.filter(spot => spot.kind === 'hole').length ?? 0;
+    const carried = this.carried();
+    if (carried) {
+      if (carried.kind !== 'plank' || carried.question !== index || carried.gap !== gap) {
+        return;
+      }
+      const next = withPlank(response, holes, gap, carried.option);
+      this.carried.set(null);
+      this.emitAnswer(index, next);
+      const filled = Array.from({ length: holes }, (_, hole) => placedPlank(next, hole));
+      if (filled.every(option => option !== -1)) {
+        this.markVisited(index);
+      }
+      return;
+    }
+    const placed = placedPlank(response, gap);
+    const plank = station?.spots.find(
+      spot => spot.kind === 'plank' && spot.gap === gap && spot.option === placed,
+    );
+    if (plank?.kind === 'plank') {
+      this.carried.set({ kind: 'plank', question: index, gap, option: placed, label: plank.label });
+      this.emitAnswer(index, withPlank(response, holes, gap, -1));
+    }
+  }
+
+  /**
+   * The hint over the player at a spot.
+   * @param index the question, from 0
+   * @param spotIndex the spot, from 0
+   * @returns what pressing E would do there
+   */
+  private spotPrompt(index: number, spotIndex: number): string | null {
+    const spot = this.stations()[index]?.spots[spotIndex];
+    if (!spot) {
+      return null;
+    }
+    if (spot.kind === 'typewriter' || spot.kind === 'calculator' || spot.kind === 'lectern') {
+      if (this.machineLocked(index)) {
+        return 'Ya respondiste';
+      }
+      if (spot.kind === 'lectern') {
+        return 'E: escribir en el atril';
+      }
+      return spot.kind === 'typewriter'
+        ? 'E: usar la máquina de escribir'
+        : 'E: usar la calculadora';
+    }
+    if (this.isLocked(index) || this.disabled()) {
+      return 'Ya respondiste';
+    }
+    const response = this.answers()[this.questions()[index].itemVersionId];
+    const carried = this.carried();
+    if (spot.kind === 'door') {
+      return isChosen(spot, response) ? `Elegiste ${spot.letter}` : `Entrar por ${spot.letter} (E)`;
+    }
+    if (spot.kind === 'plank') {
+      return this.carriesPlank(index, spot.gap, spot.option)
+        ? `Dejar «${spot.label}» (E)`
+        : `Agarrar «${spot.label}» (E)`;
+    }
+    if (spot.kind === 'item') {
+      if (this.carriesItem(index, spot.left)) {
+        return `Dejar «${spot.left}» (E)`;
+      }
+      const on = this.pedestalOf(index, spot.left);
+      return on ? `Ya está en ${on}` : `Agarrar «${spot.left}» (E)`;
+    }
+    if (spot.kind === 'pedestal') {
+      const holder = this.occupant(index, spot.right);
+      if (carried) {
+        if (carried.kind !== 'item' || carried.question !== index) {
+          return 'Eso no va acá';
+        }
+        return holder
+          ? `Cambiar «${holder}» por «${carried.label}» en ${spot.letter} (E)`
+          : `Poner «${carried.label}» en ${spot.letter} (E)`;
+      }
+      return holder ? `Sacar «${holder}» de ${spot.letter} (E)` : 'Traé un objeto';
+    }
+    if (spot.kind === 'scroll') {
+      const collected = this.collectedOf(index);
+      const place = collected.indexOf(spot.item);
+      return place === -1
+        ? `Juntar «${spot.item}» como n.º ${collected.length + 1} (E)`
+        : `Ya lo juntaste: n.º ${place + 1}`;
+    }
+    if (spot.kind === 'altar') {
+      return this.collectedOf(index).length > 0
+        ? 'Devolver los pergaminos (E)'
+        : 'Juntá los pergaminos en orden';
+    }
+    if (carried) {
+      if (carried.kind !== 'plank') {
+        return 'Eso no va acá';
+      }
+      return carried.question === index && carried.gap === spot.gap
+        ? `Poner «${carried.label}» (E)`
+        : 'Esa tabla va en otro hueco';
+    }
+    const word = this.plankIn(index, spot.gap);
+    return word ? `Sacar «${word}» (E)` : 'Traé una tabla';
+  }
+
+  private emitAnswer(index: number, response: unknown): void {
+    this.answer.emit({ itemVersionId: this.questions()[index].itemVersionId, response });
+  }
+
+  /**
+   * Closes a question for good: its character counts as talked to. In `FORWARD_ONLY` it also
+   * tells the page the answer is fixed.
+   * @param index the question, from 0
+   */
+  private markVisited(index: number): void {
+    if (this.fixedQuestions().has(index)) {
+      return;
+    }
+    this.visited.update(current => new Set(current).add(index));
+    if (this.navigation() === 'FORWARD_ONLY') {
+      this.committed.emit(index);
+    }
+  }
+
+  /** The door asks whether to submit; the player stops. */
+  askToExit(): void {
+    this.direction.set(0);
+    this.climb.set(0);
+    this.stopWalking();
+    this.confirmingExit.set(true);
+    afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  /** "Sí": the page submits. */
+  confirmExit(): void {
+    this.confirmingExit.set(false);
+    this.exit.emit();
+    this.scene()?.nativeElement.focus();
+  }
+
+  /** "No": back to the walkway, in front of the door. */
+  cancelExit(): void {
+    this.confirmingExit.set(false);
+    this.scene()?.nativeElement.focus();
+  }
+
+  /**
+   * The student typed a number on the calculator: it is the answer, and the machine closes.
+   * @param value the number on the display
+   */
+  confirmCalculator(value: number): void {
+    this.answerMachine({ value });
+  }
+
+  /**
+   * The student typed a text on the typewriter: it is the answer, and the machine closes.
+   * An empty sheet is no answer, as in the dialog.
+   * @param text the text on the sheet
+   */
+  confirmTypewriter(text: string): void {
+    this.answerMachine(text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /**
+   * Saves the answer typed on a machine through the same path as the dialog, marks the
+   * question as answered, and closes the machine.
+   * @param response the answer, in the shape the corrector reads, or undefined to clear it
+   */
+  private answerMachine(response: unknown): void {
+    const index = this.machineIndex();
+    if (index === null || this.machineLocked(index)) {
+      return;
+    }
+    const spotIndex = this.machineSpot();
+    this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
+    this.closeMachine();
+  }
+
+  /**
+   * Saves the answer a spot gives: the whole answer of its question, or only the blank it
+   * belongs to in a `CLOZE` (the other blanks keep theirs). A question closes once its whole
+   * answer is there: at once for a whole question, at its last blank for a `CLOZE`.
+   * @param index the question, from 0
+   * @param gap the blank of a `CLOZE`, or undefined for a whole question
+   * @param response the answer of the spot, in the shape the corrector reads
+   */
+  private answerSpot(index: number, gap: number | undefined, response: unknown): void {
+    if (gap === undefined) {
+      this.emitAnswer(index, response);
+      this.markVisited(index);
+      return;
+    }
+    const next = withClozeBlank(
+      this.answers()[this.questions()[index].itemVersionId],
+      gap,
+      response,
+    );
+    this.emitAnswer(index, next);
+    if (clozeComplete(next, blankCountOf(this.stations()[index]?.spots ?? []))) {
+      this.markVisited(index);
+    }
+  }
+
+  /**
+   * The student sealed a text on the lectern: it is the answer, and the parchment closes.
+   * A blank parchment is no answer, as in the dialog.
+   * @param text the text on the parchment
+   */
+  confirmParchment(text: string): void {
+    this.answerMachine(text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /** Closes the machine without answering: the question stays as it was. */
+  closeMachine(): void {
+    this.machineIndex.set(null);
+    this.machineSpot.set(null);
+    this.scene()?.nativeElement.focus();
+  }
+
+  /** Switches the machines' sound on or off, and remembers the choice. */
+  toggleSound(): void {
+    this.sound.setEnabled(!this.soundOn());
+  }
+
+  /** Closes the dialog: the character counts as talked to. */
+  closeDialog(): void {
+    const index = this.openIndex();
+    if (index === null) {
+      return;
+    }
+    this.markVisited(index);
+    this.openIndex.set(null);
+    this.scene()?.nativeElement.focus();
+  }
+
+  /**
+   * Jumps in front of the next character still to talk to and opens its
+   * dialog, or goes to the door. It is the way through for whoever does not
+   * want to, or cannot, walk. A question with doors opens its dialog too:
+   * the dialog answers it just like a door. An empty hole of a bridge on the
+   * way is not jumped over: the dialog of its character opens instead.
+   */
+  goToNext(): void {
+    const target = this.nextTarget();
+    const destination = target === 'door' ? this.doorX() : this.npcX(target);
+    // An empty hole ahead stops the jump: the character whose bridge it is comes first.
+    const hole = this.blocked().find(
+      stretch => stretch.from >= this.playerX() && stretch.from < destination,
+    );
+    if (hole) {
+      this.talkTo(hole.question);
+    } else if (target === 'door') {
+      this.placeOnGround(this.doorX());
+      this.scene()?.nativeElement.focus();
+    } else {
+      this.talkTo(target);
+    }
+  }
+
+  /**
+   * Jumps in front of a character and opens its dialog.
+   * @param index the question, from 0
+   */
+  private talkTo(index: number): void {
+    this.placeOnGround(this.npcX(index) - TALK_RANGE / 2);
+    this.facingLeft.set(false);
+    this.openDialog(index);
+  }
+
+  /**
+   * Keeps the visible width for the camera and the spacing. A zero comes from
+   * a scene that is not laid out (a hidden tab): keeping the last width avoids a
+   * stuck camera. When the layout changes, the player stays at the same
+   * distance from the nearest character or door, so a resize never takes them
+   * out of reach.
+   * @param width the scene width in pixels
+   * @param height the scene height in pixels, to size the ship; the last one when omitted
+   */
+  measure(width: number, height = this.viewportHeight()): void {
+    if (width <= 0) {
+      return;
+    }
+    const before = this.anchors();
+    const x = this.playerX();
+    this.viewportWidth.set(width);
+    if (height > 0) {
+      this.viewportHeight.set(height);
+    }
+    const after = this.anchors();
+    let nearest = 0;
+    before.forEach((anchor, i) => {
+      if (Math.abs(x - anchor) < Math.abs(x - before[nearest])) {
+        nearest = i;
+      }
+    });
+    this.placeOnGround(after[nearest] + (x - before[nearest]));
+  }
+
+  /**
+   * The level of the walkway at `x`, for the points that stand on it.
+   * @param x the position on the line, in px
+   * @returns the level, where 1 is one step of the walkway
+   */
+  protected levelOf(x: number): number {
+    return levelAt(this.terrain(), x);
+  }
+
+  /**
+   * Where a point of the line is drawn, from the left of the world.
+   * @param x the position on the line, in px
+   * @param level the level of the point on the line
+   * @returns the CSS `left` in px
+   */
+  protected screenLeft(x: number, level = 0): number {
+    return this.levelLayout().project(x, level).left;
+  }
+
+  /**
+   * The CSS height of a point of the line: the floor, raised by where the layout draws it.
+   * @param x the position on the line, in px
+   * @param level the level of the point on the line
+   * @returns a CSS `calc()` in `cqh`
+   */
+  protected screenLift(x: number, level: number): string {
+    return this.liftLevel(this.levelLayout().project(x, level).bottomLevel);
+  }
+
+  /**
+   * The CSS height of something standing at a screen level: the floor, raised by the levels.
+   * @param level the level, where 1 is one step of the walkway
+   * @returns a CSS `calc()` in `cqh`
+   */
+  liftLevel(level: number): string {
+    return `calc(var(--floor) + ${level * this.levelStep()}cqh)`;
+  }
+
+  /**
+   * The CSS bottom of the hint over the player: above their head, raised by where they are drawn.
+   * @returns a CSS `calc()` in `cqh`
+   */
+  promptBottom(): string {
+    const drawn = this.levelLayout().project(this.playerX(), this.playerLevel()).bottomLevel;
+    return `calc(43cqh + ${drawn * this.levelStep()}cqh)`;
+  }
+
+  /**
+   * A length of the scene's pixels, for the art that is drawn at its own scale.
+   * @param count how many background pixels
+   * @returns the length in `cqh`, without its unit
+   */
+  pixels(count: number): number {
+    return count * (this.art().props?.pixel ?? 0);
+  }
+
+  /**
+   * Whether a hole ends its bridge on one side: no hole stands next to it there.
+   * @param index the question, from 0
+   * @param spot the hole
+   * @param side -1 for the start of the bridge, 1 for its end
+   * @returns true when the stretch of this hole meets the cliff on that side
+   */
+  isBridgeEnd(index: number, spot: number, side: -1 | 1): boolean {
+    return this.stations()[index]?.spots[spot + side]?.kind !== 'hole';
+  }
+
+  /**
+   * A picture of the scene's pit art, as a CSS url.
+   * @param part the animated surface or its glints
+   * @returns the url, or null in a scene without that art
+   */
+  pitImage(part: 'surface' | 'sparkle'): string | null {
+    const image = this.pitArt()?.[part];
+    return image ? `url(${image})` : null;
+  }
+
+  /** Whether the mechanics wear the scene's own art instead of the CSS drawing. */
+  readonly skinned = computed(() => this.art().props !== undefined);
+
+  /**
+   * The background of one mechanic, when the scene brings its art.
+   * @param name which image of the scene's props
+   * @returns its CSS `url(...)`, or null to keep the CSS drawing
+   */
+  prop(name: Exclude<keyof SceneProps, 'pixel'>): string | null {
+    const props = this.art().props;
+    return props ? `url(${props[name]})` : null;
+  }
+
+  /**
+   * The CSS `background-size` of several square tiles of one level each.
+   * @param count how many background images share it
+   * @returns one `auto <level>cqh` per image
+   */
+  tileSizes(count: number): string {
+    return Array.from({ length: count }, () => `auto ${this.levelStep()}cqh`).join(', ');
+  }
+
+  /**
+   * How tall a ladder is drawn: from its low level to a bit over its high one, to show where to climb.
+   * @param ladder the ladder
+   * @returns its height in cqh
+   */
+  ladderHeight(ladder: Ladder): number {
+    return (ladder.high - ladder.low + LADDER_OVERHANG) * this.levelStep();
+  }
+
+  /**
+   * The mark of a character's bubble: its outcome once revealed, else ✓ when answered and ? when not.
+   * @param index the question, from 0
+   * @returns the mark to show
+   */
+  bubbleMark(index: number): string {
+    const outcome = this.outcomeOf(index);
+    if (outcome) {
+      return OUTCOME_MARKS[outcome];
+    }
+    return this.isAnswered(this.questions()[index].itemVersionId) ? '✓' : '?';
+  }
+
+  /**
+   * The outcome of a character's question, once the tour has revealed it. Nothing
+   * shows before the grade.
+   * @param index the question, from 0
+   * @returns the outcome, or null while it is hidden
+   */
+  outcomeOf(index: number): QuestionOutcome | null {
+    const outcomes = this.outcomes();
+    const question = this.questions()[index];
+    if (!outcomes || !question || !this.revealed(index)) {
+      return null;
+    }
+    return outcomes[question.itemVersionId] ?? null;
+  }
+
+  /**
+   * The accessible name of a revealed bubble.
+   * @param index the question, from 0
+   * @returns the name, or null while the outcome is hidden
+   */
+  outcomeLabel(index: number): string | null {
+    const outcome = this.outcomeOf(index);
+    return outcome ? `Pregunta ${index + 1}: ${OUTCOME_NAMES[outcome]}` : null;
+  }
+
+  /**
+   * Whether the tour has reached a character: its answer shows once the character is
+   * in the middle of the screen or past it, so the student does not see the mark of
+   * the answer they are looking at before the camera gets there. The characters too
+   * close to the start to reach the middle show when the camera arrives there.
+   * @param index the question, from 0
+   * @returns true when its outcome is revealed
+   */
+  revealed(index: number): boolean {
+    if (this.tourDone()) {
+      return true;
+    }
+    const camera = this.tourX();
+    return camera !== null && camera <= Math.max(this.npcX(index) - this.viewportWidth() / 2, 0);
+  }
+
+  /**
+   * Starts the tour back from the camera's place, once. Under reduced motion, or
+   * without animation frames, the camera stays where it is and every outcome shows.
+   */
+  private startTour(): void {
+    this.tourStarted = true;
+    if (this.prefersReducedMotion() || typeof requestAnimationFrame === 'undefined') {
+      this.finishTour();
+      return;
+    }
+    const start = this.cameraX();
+    this.tourX.set(start);
+    this.tourSpeed = Math.max(TOUR_SPEED, start / TOUR_MAX_SECONDS);
+    this.tourLastTime = performance.now();
+    this.tourFrame = requestAnimationFrame(time => this.stepTour(time));
+  }
+
+  /**
+   * Moves the camera toward the start of the walkway, one frame at a time, until it arrives.
+   * It stands still for a while at each character it reveals.
+   * @param time the frame time, in ms
+   */
+  private stepTour(time: number): void {
+    const camera = this.tourX();
+    if (camera === null) {
+      return;
+    }
+    // A long pause (a hidden tab) must not jump the camera across the walkway.
+    const seconds = Math.min(Math.max((time - this.tourLastTime) / 1000, 0), 0.05);
+    this.tourLastTime = time;
+    if (time < this.tourPauseUntil) {
+      this.tourFrame = requestAnimationFrame(later => this.stepTour(later));
+      return;
+    }
+    const next = Math.max(camera - this.tourSpeed * seconds, 0);
+    this.tourX.set(next);
+    this.pauseAtNewReveals(time);
+    // At the start the camera still waits for the last characters it revealed, then the sign falls.
+    if (next === 0 && time >= this.tourPauseUntil) {
+      this.finishTour();
+      return;
+    }
+    this.tourFrame = requestAnimationFrame(later => this.stepTour(later));
+  }
+
+  /**
+   * Stops the camera for a while at the characters the last move revealed. With many
+   * questions each stop is shorter, so all the stops together stay within a few seconds.
+   * @param time the frame time, in ms
+   */
+  private pauseAtNewReveals(time: number): void {
+    const pauseMs = Math.min(TOUR_PAUSE_MS, TOUR_PAUSES_MS / this.questions().length);
+    this.questions().forEach((_, index) => {
+      if (!this.tourRevealed.has(index) && this.revealed(index)) {
+        this.tourRevealed.add(index);
+        this.tourPauseUntil = time + pauseMs;
+      }
+    });
+  }
+
+  /** Ends the tour: the camera follows the player again and every outcome shows. */
+  private finishTour(): void {
+    this.tourFrame = null;
+    this.tourX.set(null);
+    this.tourDone.set(true);
+    // Jumping back to the ship would hide the outcomes the tour just showed.
+    this.tourHold.set(true);
+  }
+
+  private stopTour(): void {
+    if (this.tourFrame !== null) {
+      cancelAnimationFrame(this.tourFrame);
+      this.tourFrame = null;
+    }
+  }
+
+  /** Whether the student asked the system for less motion. */
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  /** Starts the walking loop, if it is not running yet. */
+  startWalking(): void {
+    this.tourHold.set(false);
+    if (this.frame !== null || typeof requestAnimationFrame === 'undefined') {
+      return;
+    }
+    this.lastTime = performance.now();
+    this.frame = requestAnimationFrame(time => this.step(time));
+  }
+
+  private step(time: number): void {
+    const moving = this.direction() !== 0 || this.climb() !== 0 || this.playerMode() !== 'walk';
+    if (!moving || this.busy()) {
+      this.frame = null;
+      return;
+    }
+    // A long pause (a hidden tab) must not teleport the player.
+    this.advance(Math.min((time - this.lastTime) / 1000, 0.05));
+    this.lastTime = time;
+    this.frame = requestAnimationFrame(next => this.step(next));
+  }
+
+  /**
+   * Moves the player in the current direction, inside the walkway, never into
+   * an empty hole and, in `FORWARD_ONLY`, never past the next character to talk to.
+   * @param seconds how much time passed since the last move
+   */
+  advance(seconds: number): void {
+    const direction = this.direction();
+    const x = this.playerX();
+    const reach =
+      direction === 0
+        ? x
+        : Math.min(
+            Math.max(x + direction * SPEED * this.speedFactor() * seconds, START_X),
+            this.maxX(),
+          );
+    const targetX = stopAtBlocked(x, reach, this.blocked());
+    const next = stepPlayer(
+      this.terrain(),
+      this.playerState(),
+      { targetX, climb: this.climb() },
+      seconds,
+    );
+    this.playerX.set(next.x);
+    this.playerLevel.set(next.level);
+    this.playerMode.set(next.mode);
+    this.playerLadder.set(next.ladder);
+    if (direction !== 0 && next.mode === 'walk') {
+      this.facingLeft.set(direction < 0);
+    }
+  }
+
+  /**
+   * Puts the player on the walkway at `x`, walking, on the level under it.
+   * @param x where the player stands, in px
+   */
+  private placeOnGround(x: number): void {
+    this.playerX.set(x);
+    this.playerLevel.set(levelAt(this.terrain(), x));
+    this.playerMode.set('walk');
+    this.playerLadder.set(null);
+  }
+
+  /**
+   * Whether the player is at the height of a point of the walkway, so the point is in reach.
+   * @param x the point, in px
+   * @returns true when the walkway at `x` is the level the player stands on
+   */
+  private atPlayerLevel(x: number): boolean {
+    return levelAt(this.terrain(), x) === this.playerLevel();
+  }
+
+  private stopWalking(): void {
+    if (this.frame !== null) {
+      cancelAnimationFrame(this.frame);
+      this.frame = null;
+    }
+  }
+
+  /** The first character not talked to after the player, else the first one left, else the door. */
+  private nextTarget(): number | 'door' {
+    return nextWalkTarget(
+      pendingQuestions(this.questions().length, this.fixedQuestions()),
+      this.layout(),
+      this.playerX(),
+      this.navigation(),
+    );
+  }
+
+  private openDialog(index: number): void {
+    this.direction.set(0);
+    this.climb.set(0);
+    this.stopWalking();
+    this.openIndex.set(index);
+    afterNextRender(() => this.dialogBox()?.nativeElement.focus(), { injector: this.injector });
+  }
+}

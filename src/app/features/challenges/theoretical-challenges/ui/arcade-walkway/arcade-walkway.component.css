@@ -1,0 +1,1281 @@
+:host {
+  display: block;
+
+  --walk-ink: #f4ecff;
+  --walk-night: #12161a;
+  --walk-gold: #ffd166;
+  --walk-neon: #3ee6c1;
+}
+
+/*
+ * The scene keeps the 16:9 of the art and takes the whole width, up to
+ * what fits on screen. Sizes inside are in cqh, so the art scales with
+ * the scene: 100cqh is the 324 px height of the background.
+ */
+.scene {
+  position: relative;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: calc(100vh - 11rem);
+  min-height: 18rem;
+  overflow: hidden;
+  background: #0b1214;
+  border: 4px solid var(--walk-ink);
+  outline: none;
+  image-rendering: pixelated;
+}
+
+.scene:focus-visible {
+  box-shadow: 0 0 0 3px var(--walk-neon);
+}
+
+/*
+ * The layers and the world move with transform, on their own GPU layer:
+ * the art is painted once and the camera only slides it.
+ */
+.layer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  pointer-events: none;
+  will-change: transform, translate;
+  transition: translate 0.45s ease-out;
+}
+
+.world {
+  position: absolute;
+  inset: 0 auto 0 0;
+  will-change: transform, translate;
+  transition: translate 0.45s ease-out;
+}
+
+/* Square frames; each scene sets their size and the floor height. */
+.actor {
+  position: absolute;
+  bottom: var(--floor);
+  width: var(--sprite);
+  height: var(--sprite);
+  transform: translateX(-50%);
+}
+
+.sprite {
+  width: 100%;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+
+  /* Every sheet plays its own number of frames, set by spriteStyle(). */
+  animation: frames var(--duration) steps(var(--frames)) infinite;
+}
+
+@keyframes frames {
+  to {
+    background-position-x: calc(-1 * var(--frames) * var(--sprite));
+  }
+}
+
+/* A pet's 48 px frame leaves empty rows under the feet: the sprite goes down them to stand on the floor. */
+.player .sprite {
+  translate: 0 calc(var(--sprite) * var(--ground, 0) / 48);
+}
+
+/* The characters look left, toward the player coming down the path. */
+.sprite.facing-left,
+.npc.flip .sprite {
+  transform: scaleX(-1);
+}
+
+.npc.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+.bubble {
+  position: absolute;
+  top: 2cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 5cqh;
+  padding: 0.4cqh 1.2cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 4cqh;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--walk-night);
+  background: var(--walk-ink);
+  border: 0.6cqh solid var(--walk-night);
+}
+
+.bubble.answered {
+  background: var(--walk-gold);
+}
+
+/* Once graded, the bubble shows how the answer went, in the color of its outcome. */
+.bubble.correct,
+.bubble.partial,
+.bubble.incorrect {
+  background: var(--walk-night);
+  border-color: currentcolor;
+}
+
+.bubble.correct {
+  color: var(--walk-neon);
+}
+
+.bubble.partial {
+  color: var(--walk-gold);
+}
+
+.bubble.incorrect {
+  color: #ff8a8a;
+}
+
+/* A bubble pops as the tour back reveals its character, keeping its horizontal centering. */
+.bubble.pop {
+  animation: pop 0.35s ease-out;
+}
+
+@keyframes pop {
+  50% {
+    transform: translateX(-50%) scale(1.35);
+  }
+}
+
+/* The character of a right answer hops three times on the tour back. */
+.npc.cheer {
+  animation: cheer 0.6s ease-in-out 3;
+}
+
+@keyframes cheer {
+  50% {
+    translate: 0 -2.5cqh;
+  }
+}
+
+/* A scene with its own door draws it; the others get a wooden one. */
+.door {
+  position: absolute;
+  bottom: var(--floor);
+  width: 24cqh;
+  height: 32cqh;
+  transform: translateX(-50%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.door.drawn {
+  width: 16cqh;
+  height: 30cqh;
+  background: repeating-linear-gradient(90deg, #7a4e2a 0 3.5cqh, #5e3a1e 3.5cqh 4cqh);
+  border: 1.2cqh solid #3b2412;
+  border-bottom: 0;
+  border-radius: 8cqh 8cqh 0 0;
+}
+
+.door.open {
+  background: #050708;
+}
+
+/* The doors of a question: smaller than the exit, with a letter instead of a sign. */
+.door.choice-door {
+  width: 14cqh;
+  height: 20cqh;
+}
+
+.door.choice-door.drawn {
+  width: 10cqh;
+  height: 18cqh;
+  border-width: 0.9cqh;
+}
+
+.choice-door.chosen {
+  filter: drop-shadow(0 0 1.5cqh var(--walk-gold));
+}
+
+.choice-door.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+/* A plank of the bridge, lying on the floor with its word painted on. */
+.plank {
+  position: absolute;
+  bottom: var(--floor);
+  display: grid;
+  place-items: center;
+  min-width: 12cqh;
+  height: 5cqh;
+  padding: 0 1cqh;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(90deg, #8a5a30 0 3cqh, #74481f 3cqh 3.4cqh);
+  border: 0.6cqh solid #3b2412;
+}
+
+.plank.near {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+/* Over the player's head: the sprites leave empty room at the top of their frame. */
+.plank.carried {
+  bottom: 70%;
+  left: 50%;
+}
+
+.plank-word {
+  font-family: var(--font-retro, monospace);
+  font-size: 3cqh;
+  color: var(--walk-ink);
+  white-space: nowrap;
+  text-shadow: 0.3cqh 0.3cqh 0 #2a1608;
+}
+
+/*
+ * The bridge over the drop: each hole is one stretch, as wide as a spot, and the
+ * holes of a question stand side by side, so their stretches make one bridge. A
+ * stretch is a deck with a hole in the middle; the pit under it cuts the ground
+ * down to the bottom of the scene, and the first and the last stretch end on the
+ * cliffs, with a post. An empty hole shows the drop: the player stops at its edge.
+ */
+
+/* The posts and the rope take the colors of the scene's sign, so the bridge is of its world. */
+.bridge {
+  --deck: 3cqh;
+  --wood: #7a4e2a;
+
+  position: absolute;
+  display: flex;
+  height: var(--deck);
+  transform: translateX(-50%);
+}
+
+.bridge.skinned {
+  --deck: calc(var(--px) * 8);
+}
+
+.deck {
+  flex: 1;
+  background: repeating-linear-gradient(90deg, var(--wood) 0 3cqh, #5e3a1e 3cqh 3.4cqh);
+  border-block: 0.5cqh solid var(--wood-dark);
+}
+
+.bridge.skinned .deck {
+  background: var(--deck-image) left top / auto 100% repeat-x;
+  border: 0;
+}
+
+/* The ground is cut from the deck down: dark in the depths, the sea on the island. */
+.pit {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--pit);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--backdrop, #0b1214) 55%, #000),
+    #000 85%
+  );
+}
+
+.bridge.has-pit .pit {
+  background: var(--pit-above);
+}
+
+/* The cliffs: a dark edge on the land side of the first and the last stretch. */
+.bridge.first .pit {
+  border-left: 0.8cqh solid var(--wood-dark);
+}
+
+.bridge.last .pit {
+  border-right: 0.8cqh solid var(--wood-dark);
+}
+
+/* A handrail of rope along the bridge, tied to the deck now and then. */
+.rope {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 9cqh;
+  border-top: 0.5cqh solid var(--rope);
+  background: repeating-linear-gradient(90deg, transparent 0 4.6cqh, var(--rope) 4.6cqh 5cqh) left
+    bottom / 100% calc(100% - 0.5cqh) no-repeat;
+  opacity: 0.85;
+}
+
+/* The posts that hold the rope, on the cliffs at both ends of the bridge. */
+.bridge.first::before,
+.bridge.last::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 1.6cqh;
+  height: calc(var(--deck) + 11cqh);
+  background: var(--post, #5e3a1e);
+  border: 0.4cqh solid var(--wood-dark);
+}
+
+.bridge.first::before {
+  left: -0.8cqh;
+}
+
+.bridge.last::after {
+  right: -0.8cqh;
+}
+
+.hole {
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: 100%;
+  border-inline: 0.5cqh dashed var(--walk-gold);
+}
+
+.hole.filled {
+  background: repeating-linear-gradient(90deg, #8a5a30 0 3cqh, #74481f 3cqh 3.4cqh);
+  border-color: var(--walk-gold);
+  border-style: solid;
+}
+
+.bridge.near .hole {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+.bridge.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+.hole-sign {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 1cqh);
+  min-width: 4cqh;
+  padding: 0.3cqh 1cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.4cqh;
+  text-align: center;
+  color: var(--walk-gold);
+  background: var(--walk-night);
+}
+
+/* An element of an order, rolled up on the floor. */
+.scroll {
+  position: absolute;
+  bottom: var(--floor);
+  display: grid;
+  place-items: center;
+  min-width: 12cqh;
+  max-width: 26cqh;
+  min-height: 6cqh;
+  padding: 0.5cqh 1.5cqh;
+  transform: translateX(-50%);
+  background: #f1e2b8;
+  border: 0.6cqh solid #7a5a2a;
+  border-radius: 1.5cqh;
+  box-shadow: inset 0 0 0 0.5cqh #e0c88c;
+}
+
+.scroll.near {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+.scroll-word {
+  font-family: var(--font-retro, monospace);
+  font-size: 2.8cqh;
+  line-height: 1.2;
+  text-align: center;
+  color: #3b2412;
+}
+
+/* An object of a matching question: a crate with its word stenciled on. */
+.crate {
+  position: absolute;
+  bottom: var(--floor);
+  display: grid;
+  place-items: center;
+  min-width: 10cqh;
+  max-width: 24cqh;
+  min-height: 8cqh;
+  padding: 0.5cqh 1.2cqh;
+  transform: translateX(-50%);
+  background: linear-gradient(45deg, transparent 46%, #5e3a1e 46% 54%, transparent 54%), #9a6a3a;
+  border: 0.6cqh solid #3b2412;
+}
+
+.crate.near {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+/* Over the player's head, as the planks. */
+.crate.carried {
+  bottom: 70%;
+  left: 50%;
+}
+
+/* On top of its pedestal, centered on it. */
+.crate.on-pedestal {
+  bottom: 100%;
+  left: 50%;
+}
+
+.crate-word {
+  font-family: var(--font-retro, monospace);
+  font-size: 2.8cqh;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--walk-ink);
+  text-shadow: 0.3cqh 0.3cqh 0 #2a1608;
+}
+
+/* A stone column that holds one object; its letter is on the sign. */
+.pedestal {
+  position: absolute;
+  bottom: var(--floor);
+  display: grid;
+  place-items: center;
+  width: 9cqh;
+  height: 10cqh;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #6b7177, #9aa0a6 40%, #6b7177);
+  border: 0.6cqh solid #2f3438;
+  border-top-width: 1.2cqh;
+}
+
+.pedestal .hole-sign {
+  position: static;
+}
+
+.pedestal.near {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+.pedestal.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+/* The stone where the scrolls go back to the floor. */
+.altar {
+  position: absolute;
+  bottom: var(--floor);
+  width: 10cqh;
+  height: 9cqh;
+  display: grid;
+  place-items: center;
+  transform: translateX(-50%);
+  background: linear-gradient(#9aa0a6 0 2cqh, #6b7177 2cqh);
+  border: 0.6cqh solid #2f3438;
+}
+
+.altar.near {
+  outline: 0.6cqh solid var(--walk-neon);
+}
+
+.altar.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+/*
+ * The scene's own art for the mechanics: each one is its PNG at the scene's pixel size
+ * (--px), and the words go on a dark sign so they read over any drawing.
+ */
+.skinned {
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+.door.choice-door.skinned {
+  width: calc(var(--px) * 32);
+  height: calc(var(--px) * 32);
+}
+
+/* The plank is a strip of 8 px: it repeats to the length of its word. */
+.plank.skinned,
+.hole.filled.skinned {
+  background-repeat: repeat-x;
+  background-position: left center;
+  background-size: auto calc(var(--px) * 8);
+}
+
+.plank.skinned {
+  height: calc(var(--px) * 8);
+  min-width: calc(var(--px) * 32);
+  padding: 0 1.5cqh;
+}
+
+.scroll.skinned {
+  width: calc(var(--px) * 13);
+  min-width: 0;
+  height: calc(var(--px) * 17);
+  min-height: 0;
+  padding: 0;
+}
+
+.altar.skinned {
+  width: calc(var(--px) * 19);
+  height: calc(var(--px) * 18);
+}
+
+.crate.skinned {
+  width: calc(var(--px) * 28);
+  min-width: 0;
+  height: calc(var(--px) * 22);
+  min-height: 0;
+  padding: 0;
+}
+
+.pedestal.skinned {
+  width: calc(var(--px) * 26);
+  height: calc(var(--px) * 30);
+}
+
+.skinned .plank-word,
+.skinned .crate-word,
+.scroll.skinned .scroll-word {
+  padding: 0.2cqh 0.8cqh;
+  white-space: nowrap;
+  color: var(--walk-ink);
+  background: rgb(5 7 8 / 75%);
+  text-shadow: none;
+}
+
+/* The bottle is too small for its word: it hangs over it, as a label. */
+.scroll.skinned .scroll-word,
+.crate.skinned .crate-word {
+  position: absolute;
+  bottom: calc(100% + 0.6cqh);
+  left: 50%;
+  transform: translateX(-50%);
+
+  /* Long words break in two lines instead of running over the next label. */
+  width: max-content;
+  max-width: 20cqh;
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.crate.skinned.on-pedestal .crate-word,
+.crate.skinned.carried .crate-word {
+  bottom: auto;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+/*
+ * Box, barrel and open chest have 2 px of empty rows under the drawing (and the barrel 3
+ * over it): the margins put the drawing itself on the floor and the box on the barrel.
+ */
+.crate.skinned,
+.pedestal.skinned,
+.choice-door.skinned.chosen {
+  margin-bottom: calc(var(--px) * -2);
+}
+
+.crate.skinned.on-pedestal {
+  bottom: calc(100% - var(--px) * 3);
+}
+
+.crate.skinned.carried {
+  margin-bottom: 0;
+}
+
+.skinned.near {
+  outline: 0;
+  filter: drop-shadow(0 0 1cqh var(--walk-neon));
+}
+
+/* On the bridge only the hole lights up: a glow would outline the whole pit. */
+.bridge.skinned.near {
+  filter: none;
+}
+
+.sign-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8cqh 3cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 3.4cqh;
+}
+
+.sign-order li {
+  color: var(--walk-gold);
+}
+
+.sign-order li.pending {
+  color: var(--walk-ink);
+  opacity: 0.6;
+}
+
+.sign-text {
+  margin: 0;
+  font-size: 3.6cqh;
+  line-height: 1.8;
+}
+
+.sign-gap {
+  padding: 0.2cqh 1cqh;
+  color: var(--walk-night);
+  background: var(--walk-gold);
+  white-space: nowrap;
+}
+
+.sign-gap.near {
+  background: var(--walk-neon);
+}
+
+/* The blank a door or a machine of a CLOZE question answers, over it: "Hueco N". */
+.gap-tag {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 1cqh);
+  padding: 0.3cqh 1cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.4cqh;
+  color: var(--walk-gold);
+  background: var(--walk-night);
+  white-space: nowrap;
+}
+
+.choice-door .gap-tag {
+  bottom: auto;
+  top: -12cqh;
+}
+
+/* The question of the doors, on a board over the trees. */
+.question-sign {
+  position: absolute;
+  top: 3cqh;
+  left: 3cqh;
+  right: 3cqh;
+  max-height: 40cqh;
+  overflow: auto;
+  padding: 1.5cqh 2.5cqh;
+  font-family: var(--font-retro, monospace);
+  color: var(--walk-ink);
+  background: rgb(18 22 26 / 85%);
+  border: 0.6cqh solid var(--walk-ink);
+}
+
+.sign-statement {
+  margin: 0 0 1cqh;
+  font-size: 4cqh;
+  line-height: 1.3;
+}
+
+.sign-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(40cqh, 1fr));
+  gap: 0.8cqh 3cqh;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 3.4cqh;
+}
+
+.sign-choices li.near {
+  color: var(--walk-neon);
+}
+
+.sign-choices li.chosen {
+  color: var(--walk-gold);
+}
+
+.sign-letter {
+  display: inline-block;
+  min-width: 4cqh;
+  margin-right: 1cqh;
+  text-align: center;
+  color: var(--walk-night);
+  background: var(--walk-ink);
+}
+
+.sign-order li:not(.pending) .sign-letter {
+  background: var(--walk-gold);
+}
+
+.sign-choices li.chosen .sign-letter {
+  background: var(--walk-gold);
+}
+
+.sign-mark {
+  font-size: 2.8cqh;
+}
+
+.door-sign {
+  position: absolute;
+  top: -6cqh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3cqh 1cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.4cqh;
+  color: var(--walk-gold);
+  background: var(--walk-night);
+  white-space: nowrap;
+}
+
+.choice-door .door-sign {
+  top: -6.5cqh;
+  min-width: 5cqh;
+  text-align: center;
+  font-size: 4cqh;
+  border: 0.5cqh solid var(--walk-ink);
+}
+
+.choice-door.chosen .door-sign {
+  color: var(--walk-night);
+  background: var(--walk-gold);
+}
+
+.choice-door.near .door-sign {
+  color: var(--walk-night);
+  background: var(--walk-ink);
+}
+
+/*
+ * The heights of the walkway and the ship. Their sizes come from the scene's
+ * pixels, so the art keeps its whole-pixel scale.
+ */
+
+/* The water tile is see-through: a deep blue under it hides the ground strip. */
+
+/*
+ * The sea: the pack's water surface, 4 frames of 96 x 32 stacked, played in
+ * place over a deep blue, with glints on it that come and go.
+ */
+.sea {
+  position: absolute;
+  bottom: 0;
+  height: var(--floor);
+  background-image: var(--sea-top), linear-gradient(var(--pit-top), var(--pit-bottom));
+  background-repeat: repeat-x, no-repeat;
+  background-size:
+    calc(var(--px) * 96) calc(var(--px) * 128),
+    100% 100%;
+  image-rendering: pixelated;
+  animation: sea-waves 1s steps(4) infinite;
+}
+
+.pit .sea {
+  left: 0;
+  right: 0;
+}
+
+.sea::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--px) * 9);
+  height: calc(var(--px) * 16);
+  background: var(--sea-sparkle) left top / calc(var(--px) * 300) calc(var(--px) * 64) repeat-x;
+  animation: sea-glints 1.4s steps(4) infinite;
+}
+
+@keyframes sea-waves {
+  to {
+    background-position:
+      0 calc(var(--px) * -128),
+      0 0;
+  }
+}
+
+@keyframes sea-glints {
+  to {
+    background-position-y: calc(var(--px) * -64);
+  }
+}
+
+.pier {
+  position: absolute;
+  bottom: calc(var(--floor) - 3cqh);
+  height: 3cqh;
+  background-repeat: repeat-x;
+  background-position: left top;
+  image-rendering: pixelated;
+}
+
+/* Rock walls on the sides, the dark fill between them. */
+.platform {
+  position: absolute;
+  bottom: 0;
+  background-repeat: repeat-y, repeat-y, repeat;
+  background-position:
+    left top,
+    right top,
+    left top;
+  image-rendering: pixelated;
+}
+
+/* The grass row on top, with its rounded corners. */
+.platform-top {
+  position: absolute;
+  inset: 0 0 auto;
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  background-position:
+    left top,
+    right top,
+    left top;
+  image-rendering: pixelated;
+}
+
+.ladder {
+  position: absolute;
+  transform: translateX(-50%);
+  background-repeat: repeat-y;
+  background-position: left top;
+  image-rendering: pixelated;
+}
+
+.finale,
+.helm {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.helm {
+  transform: translateX(-50%);
+}
+
+/* The seals of the answers: dots over the door, or the ship's seals over its sail. */
+.seals {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  gap: 1cqh;
+  transform: translateX(-50%);
+}
+
+.seal {
+  width: 1.6cqh;
+  height: 1.6cqh;
+  border: 0.3cqh solid var(--walk-night);
+  border-radius: 50%;
+  background: var(--walk-ink);
+}
+
+.seal.lit {
+  background: var(--walk-gold);
+}
+
+.seal.picture {
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.seal.picture img {
+  height: auto;
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.seal.picture:not(.lit) img {
+  filter: grayscale(1) brightness(0.6);
+  opacity: 0.5;
+}
+
+.prompt {
+  position: absolute;
+  bottom: 43cqh;
+  transform: translateX(-50%);
+  padding: 0.5cqh 1.5cqh;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.6cqh;
+  color: var(--walk-night);
+  background: var(--walk-ink);
+  white-space: nowrap;
+}
+
+/*
+ * RPG dialog box over the trees, so the characters on the path stay in
+ * sight: the portrait on the left, the question and its options on the right.
+ */
+.dialog {
+  position: absolute;
+  top: 3cqh;
+  left: 3cqh;
+  right: 3cqh;
+  max-height: 54cqh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface, #f7f1e4);
+  color: var(--color-ink, #16130f);
+  border: 4px solid var(--walk-ink);
+  box-shadow: 0 0 0 4px var(--walk-night);
+  outline: none;
+}
+
+.dialog-portrait {
+  width: clamp(4rem, 22cqh, 8rem);
+  aspect-ratio: 1;
+  border: 4px solid var(--walk-night);
+  background: #2a2f3a;
+}
+
+.door-portrait {
+  background-color: #2a2f3a;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 60% auto;
+  image-rendering: pixelated;
+}
+
+.door-portrait.drawn {
+  background-image: repeating-linear-gradient(90deg, #7a4e2a 0 1.2rem, #5e3a1e 1.2rem 1.4rem);
+  background-size: 50% 75%;
+}
+
+.exit-question {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 1.05rem;
+}
+
+.exit-warning {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-danger, #9b2c1c);
+}
+
+.exit-note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.exit-actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.pixel-button.secondary {
+  background: var(--walk-ink);
+}
+
+.dialog-body {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.dialog-body app-theory-question-answer {
+  justify-self: stretch;
+}
+
+.pixel-button {
+  font-family: var(--font-retro, monospace);
+  font-size: 0.8rem;
+  padding: 0.45rem 0.8rem;
+  color: var(--walk-night);
+  background: var(--walk-gold);
+  border: 3px solid var(--walk-night);
+  cursor: pointer;
+}
+
+.exit-actions .pixel-button {
+  min-width: 5rem;
+}
+
+.pixel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pixel-button:focus-visible {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 2px;
+}
+
+/* The HUD sits on the dirt of the path, in the corners. */
+.hud {
+  position: absolute;
+  left: 2cqh;
+  right: 2cqh;
+  bottom: 2cqh;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hud-start {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* A square button, as wide as it is tall unless its label needs more room. */
+.speed-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 0.3rem;
+  white-space: nowrap;
+}
+
+.hud-count {
+  padding: 0.3rem 0.6rem;
+  font-family: var(--font-retro, monospace);
+  font-size: 0.8rem;
+  color: var(--walk-ink);
+  background: rgb(18 22 26 / 80%);
+}
+
+.tour-status {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  font-family: var(--font-retro, monospace);
+  font-size: 0.8rem;
+  color: var(--walk-ink);
+  background: rgb(18 22 26 / 80%);
+}
+
+/*
+ * The sign hangs from the top of the scene once the tour back ends: a pixel
+ * board in the scene's colors (SceneSign), which keep their contrast on a
+ * flat fill. It falls in with a swing.
+ */
+.finish-sign {
+  position: absolute;
+  z-index: 5;
+  top: 8cqh;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 1.2cqh;
+  width: max-content;
+  max-width: 70cqw;
+  padding: 3cqh 5cqh;
+  text-align: center;
+  color: var(--sign-ink);
+  background: var(--sign-board);
+  border: 0.8cqh solid var(--sign-edge);
+  box-shadow:
+    inset 0 0.8cqh 0 rgb(255 255 255 / 18%),
+    inset 0 -0.8cqh 0 rgb(0 0 0 / 25%),
+    0 1.2cqh 0 rgb(0 0 0 / 35%);
+  transform: translateX(-50%);
+  transform-origin: top center;
+  animation: sign-drop 0.7s ease-out both;
+}
+
+/* The two ropes it hangs from, up to the top of the scene. */
+.finish-sign::before,
+.finish-sign::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 0.8cqh;
+  height: 10cqh;
+  background: var(--sign-edge);
+}
+
+.finish-sign::before {
+  left: 20%;
+}
+
+.finish-sign::after {
+  right: 20%;
+}
+
+@keyframes sign-drop {
+  0% {
+    transform: translateX(-50%) translateY(-70cqh) rotate(0deg);
+  }
+
+  60% {
+    transform: translateX(-50%) translateY(0) rotate(-4deg);
+  }
+
+  80% {
+    transform: translateX(-50%) translateY(0) rotate(3deg);
+  }
+
+  100% {
+    transform: translateX(-50%) translateY(0) rotate(0deg);
+  }
+}
+
+.finish-title {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 3.6cqh;
+  color: var(--sign-accent);
+}
+
+.finish-score {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 3cqh;
+}
+
+.finish-grade {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 2.4cqh;
+}
+
+.finish-sign .finish-detail {
+  margin-top: 0.5cqh;
+  font-size: 2.4cqh;
+  padding: 1cqh 2cqh;
+  color: var(--sign-accent-ink);
+  background: var(--sign-accent);
+  border: 0.6cqh solid var(--sign-edge);
+  text-shadow: none;
+}
+
+.finish-sign .finish-detail:focus-visible {
+  outline: 0.6cqh solid var(--sign-ink);
+  outline-offset: 0.4cqh;
+}
+
+/*
+ * A scene with its own sign art draws the board with its frame stretched
+ * from the edges, and the title on a paper ribbon over the top frame. The
+ * planks are not flat, so the texts get an outline that contrasts with the ink.
+ */
+.finish-sign.art {
+  --sign-line: 0.5cqh;
+
+  text-shadow:
+    var(--sign-line) 0 0 var(--sign-outline),
+    calc(var(--sign-line) * -1) 0 0 var(--sign-outline),
+    0 var(--sign-line) 0 var(--sign-outline),
+    0 calc(var(--sign-line) * -1) 0 var(--sign-outline);
+  padding: 0 3cqh 1cqh;
+  background: none;
+  border: calc(var(--px) * 12) solid transparent;
+  border-image: var(--sign-art-board) 12 fill / calc(var(--px) * 12) round;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+
+.finish-sign.art::before,
+.finish-sign.art::after {
+  bottom: calc(100% + var(--px) * 12);
+}
+
+/* The ribbon goes over the ropes, which hang from the board behind it. */
+.finish-sign.art .finish-title {
+  position: relative;
+  z-index: 1;
+  margin-top: calc(var(--px) * -20);
+  padding: 0 1cqh;
+  height: calc(var(--px) * 12);
+  line-height: calc(var(--px) * 12);
+  color: var(--sign-edge);
+  text-shadow: none;
+  border: solid transparent;
+  border-width: 0 calc(var(--px) * 20);
+  border-image: var(--sign-art-ribbon) 0 20 fill / 0 calc(var(--px) * 20) stretch;
+}
+
+.touch-controls {
+  position: absolute;
+  left: 50%;
+  bottom: 2cqh;
+  transform: translateX(-50%);
+  display: none;
+  gap: 0.5rem;
+}
+
+.touch-controls button {
+  min-width: 3.5rem;
+  padding: 0.6rem;
+  font-family: var(--font-retro, monospace);
+  background: var(--walk-gold);
+  border: 3px solid var(--walk-night);
+  touch-action: none;
+}
+
+@media (pointer: coarse) {
+  .touch-controls {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world,
+  .layer {
+    transition: none;
+  }
+
+  .sprite,
+  .npc.cheer,
+  .bubble.pop,
+  .sea,
+  .sea::after,
+  .finish-sign {
+    animation: none;
+  }
+}
+
+/*
+ * The desks of the typewriter and the calculator, and the lectern of the open answer:
+ * their own pixel art (see the desk and lectern folders of the mechanics), drawn at the
+ * scene's pixel size, standing on the floor.
+ */
+.desk,
+.lectern {
+  position: absolute;
+  transform: translateX(-50%);
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.desk.near,
+.lectern.near {
+  filter: drop-shadow(0 0 0.4cqh var(--walk-neon));
+}
+
+.desk.locked,
+.lectern.locked {
+  filter: grayscale(0.8) brightness(0.7);
+}
+
+/* The machine's overlay: the question on top, the pad below, in the dialog box. It gets most of the
+   scene's height so the pad (the lectern's parchment scales to it) fits without cutting its seal. */
+.machine-dialog {
+  max-height: 88cqh;
+}
+
+.machine-dialog .dialog-body {
+  justify-items: stretch;
+}
+
+.machine-statement {
+  margin: 0;
+  font-family: var(--font-retro, monospace);
+  font-size: 1rem;
+}
+
+.machine-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+}

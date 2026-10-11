@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -255,6 +255,9 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
     expect(reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
@@ -291,6 +294,9 @@ describe('ComposeQuizPageComponent', () => {
       challengeId,
       [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -316,6 +322,9 @@ describe('ComposeQuizPageComponent', () => {
       challengeId,
       [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -372,6 +381,21 @@ describe('ComposeQuizPageComponent', () => {
     expect(page.submitError()).toContain('faltan');
   });
 
+  it('translates the 422 of a wizard quiz composed in the arcade mode (HU74)', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(
+      throwError(() => ({
+        error: { message: 'presentation_mode: content.wizard.arcade_not_allowed' },
+      })),
+    );
+
+    page.save();
+
+    expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
+  });
+
   it('shows a preview error without removing the selected question', () => {
     start();
     getItem.mockReturnValue(throwError(() => new Error('offline')));
@@ -400,6 +424,9 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       10,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -562,6 +589,9 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -652,6 +682,134 @@ describe('ComposeQuizPageComponent', () => {
       challengeId,
       [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
+  });
+
+  describe('arcade mode and navigation (HU74)', () => {
+    const openAnswer: TheoryItemSummary = {
+      ...firstQuestion,
+      itemId: 3,
+      itemVersionId: 30,
+      statement: 'Explicá por qué TCP es confiable',
+      type: 'OPEN_ANSWER',
+    };
+
+    it('composes in the arcade mode the professor picked (HU74 CA1)', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+      page.presentationMode.set('ARCADE');
+
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'ARCADE',
+        'FREE',
+        'WALKWAY',
+      );
+    });
+
+    it('composes forward only when the professor picks it, in the classic mode too', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+
+      page.onNavigationChange('FORWARD_ONLY');
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'CLASSIC',
+        'FORWARD_ONLY',
+        'WALKWAY',
+      );
+    });
+
+    it('offers the level and the world notice only in the arcade mode', () => {
+      start();
+      expect(element.textContent).not.toContain('Forma del nivel');
+      expect(element.textContent).not.toContain('El escenario lo pone el mundo del roadmap');
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain('Forma del nivel');
+      expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
+    });
+
+    it('lists the tower disabled, as coming soon, and keeps the walkway as the level', () => {
+      start();
+
+      const tower = page.levelKindOptions().find(option => option.value === 'TOWER');
+      expect(tower?.disabled).toBe(true);
+      expect(tower?.label).toContain('Próximamente');
+      expect(page.levelKind()).toBe('WALKWAY');
+    });
+
+    it('warns in the arcade mode that an open answer is corrected by hand (HU13, HU74)', () => {
+      start();
+      page.addItem(openAnswer);
+      fixture.detectChanges();
+      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain('Tiene respuestas abiertas');
+      expect(element.textContent).toContain('va a ver su nota recién cuando las corrijas');
+    });
+
+    it('does not warn about open answers in the arcade mode when there are none', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
+    });
+
+    it('shows the mechanic of each chosen question only in the arcade mode', () => {
+      start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+      expect(element.querySelector('.mechanic-badge')).toBeNull();
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      const badge = element.querySelector<HTMLElement>('.mechanic-badge');
+      expect(badge?.textContent.trim()).toBe('Puertas');
+      expect(badge?.getAttribute('title')).toContain('Puertas');
+      expect(getItem).toHaveBeenCalledWith(1);
+    });
+
+    it('names a multiple choice with several correct answers as dialog', () => {
+      start();
+      getItem.mockReturnValue(
+        of({ ...firstDetail, payload: { options: ['a', 'b'], multipleAnswers: true } }),
+      );
+      page.presentationMode.set('ARCADE');
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      expect(page.arcadeMechanic(page.selected()[0])).toBe('DIALOG');
+    });
+
+    it('leaves the mechanic out while the payload of a bank question has not arrived', () => {
+      start();
+      getItem.mockReturnValue(EMPTY);
+      page.presentationMode.set('ARCADE');
+      page.addItem(firstQuestion);
+
+      expect(page.arcadeMechanic(page.selected()[0])).toBeNull();
+    });
   });
 });

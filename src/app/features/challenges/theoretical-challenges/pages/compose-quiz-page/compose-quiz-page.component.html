@@ -119,6 +119,17 @@
                     } @else {
                       <span>{{ modalityLabel(selection.item) }}</span>
                     }
+                    @if (arcadeMechanic(selection); as mechanic) {
+                      <generic-badge
+                        class="mechanic-badge"
+                        tone="magenta"
+                        appearance="solid"
+                        size="sm"
+                        [attr.title]="mechanicHints[mechanic]"
+                      >
+                        {{ mechanicLabels[mechanic] }}
+                      </generic-badge>
+                    }
                   </div>
                 </div>
                 <div class="points-field">
@@ -241,6 +252,43 @@
       />
     </aside>
   </div>
+
+  <generic-card padding="md">
+    <section class="mode-section" [attr.aria-labelledby]="'quiz-mode-title'">
+      <div>
+        <h2 id="quiz-mode-title">{{ 'myQuiz.mode.title' | t }}</h2>
+        <p>{{ 'myQuiz.mode.description' | t }}</p>
+      </div>
+      <app-presentation-mode-picker [(value)]="presentationMode" [world]="worlds.world()" />
+      <div class="narrow-field">
+        <generic-select
+          [label]="'myQuiz.mode.navigation' | t"
+          [options]="navigationOptions()"
+          [value]="navigation()"
+          (valueChange)="onNavigationChange($event)"
+        />
+        <p class="hint">{{ navigationHint() }}</p>
+      </div>
+      @if (isArcade()) {
+        <div class="narrow-field">
+          <generic-select
+            [label]="'myQuiz.mode.level' | t"
+            [options]="levelKindOptions()"
+            [value]="levelKind()"
+            (valueChange)="onLevelKindChange($event)"
+          />
+        </div>
+        <generic-callout tone="cyan" [title]="'myQuiz.mode.sceneTitle' | t">
+          <p>{{ 'myQuiz.mode.sceneDescription' | t }}</p>
+        </generic-callout>
+        @if (hasOpenAnswers()) {
+          <generic-callout tone="gold" [title]="'myQuiz.mode.openAnswersTitle' | t">
+            <p>{{ 'myQuiz.mode.openAnswersDescription' | t }}</p>
+          </generic-callout>
+        }
+      }
+    </section>
+  </generic-card>
 
   <app-quiz-score-summary
     [gradeScaleOptions]="gradeScaleOptions"

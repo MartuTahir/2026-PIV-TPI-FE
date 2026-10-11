@@ -17,29 +17,47 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
-import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
+  ClozeBlankPayload,
+  THEORY_ITEM_TYPE_LABELS,
+  TheoryItemType,
+} from '../../data-access/theory-bank.models';
+import {
+  CalculatedStudentPayload,
+  formatCalculatedOption,
+  formatCalculatedValue,
   MatchingPayload,
   MissingWordPayload,
   MissingWordSegment,
+  ClozePayloadView,
+  ClozeSegment,
   MultipleChoicePayload,
   OpenAnswerPayload,
   OrderingPayload,
+  splitClozeSegments,
   splitMissingWordText,
 } from '../theory-question-view/theory-question-view.models';
 import {
+  clozeBlankResponse,
   currentOrder,
   isAnswerable,
   matchedRight,
   move,
   responseField,
   selectedIndexes,
+  withClozeBlank,
   withGap,
   withPair,
 } from './theory-question-answer.models';
 
 /** The two options a `TRUE_FALSE` question offers. */
 const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
+  { value: 'true', label: 'Verdadero' },
+  { value: 'false', label: 'Falso' },
+];
+
+/** The two options a `TRUE_FALSE` blank of a `CLOZE` question offers, as a select. */
+const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
   { value: 'true', label: 'Verdadero' },
   { value: 'false', label: 'Falso' },
 ];
@@ -82,6 +100,15 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
           <p>Todavia no se puede responder una pregunta de tipo {{ type() }} desde aca.</p>
         </generic-callout>
       } @else {
+        @if (isCalculated() && calculatedValues().length > 0) {
+          <div class="calculated-values">
+            @for (value of calculatedValues(); track value.name) {
+              <generic-badge tone="cyan" appearance="outline" size="sm">
+                {{ value.name }} = {{ value.text }}
+              </generic-badge>
+            }
+          </div>
+        }
         @switch (type()) {
           @case ('MULTIPLE_CHOICE') {
             <!-- El enunciado ya esta en el encabezado de la tarjeta. -->
@@ -145,6 +172,34 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
               (valueChange)="setNumber($event)"
             />
           }
+          @case ('CALCULATED') {
+            <generic-input
+              type="number"
+              placeholder="Tu respuesta numérica"
+              [disabled]="disabled()"
+              [value]="textValue('value')"
+              (valueChange)="setNumber($event)"
+            />
+          }
+          @case ('CALCULATED_SIMPLE') {
+            <generic-input
+              type="number"
+              placeholder="Tu respuesta numérica"
+              [disabled]="disabled()"
+              [value]="textValue('value')"
+              (valueChange)="setNumber($event)"
+            />
+          }
+          @case ('CALCULATED_MULTIPLE_CHOICE') {
+            <!-- Las opciones llegan ya sorteadas, como numeros: se muestran con dos decimales. -->
+            <generic-multiple-choice
+              question=""
+              [options]="calculatedChoices()"
+              [disabled]="disabled()"
+              [value]="selectedChoice()"
+              (valueChange)="chooseOption($event)"
+            />
+          }
           @case ('ORDERING') {
             <ol class="ordering-list">
               @for (item of order(); track item; let position = $index) {
@@ -186,6 +241,63 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
                     [value]="gapValue(gapIndex)"
                     (valueChange)="chooseGap(gapIndex, $event)"
                   />
+                }
+              }
+            </p>
+          }
+          @case ('CLOZE') {
+            <p class="cloze-text">
+              @for (segment of clozeSegments(); track $index) {
+                <span>{{ segment.textBefore }}</span>
+                @if (segment.blankIndex !== undefined) {
+                  @switch (segment.blank?.type) {
+                    @case ('MULTIPLE_CHOICE') {
+                      <generic-select
+                        class="cloze-blank"
+                        placeholder="Elegi"
+                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [options]="indexedOptions(blankOptions(segment.blank))"
+                        [disabled]="disabled()"
+                        [value]="clozeField(segment.blankIndex, 'selectedIndex')"
+                        (valueChange)="chooseClozeOption(segment.blankIndex, $event)"
+                      />
+                    }
+                    @case ('TRUE_FALSE') {
+                      <generic-select
+                        class="cloze-blank"
+                        placeholder="Elegi"
+                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [options]="clozeTrueFalseOptions"
+                        [disabled]="disabled()"
+                        [value]="clozeField(segment.blankIndex, 'value')"
+                        (valueChange)="chooseClozeBoolean(segment.blankIndex, $event)"
+                      />
+                    }
+                    @case ('SHORT_ANSWER') {
+                      <generic-input
+                        class="cloze-blank"
+                        placeholder="Tu respuesta"
+                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [disabled]="disabled()"
+                        [value]="clozeField(segment.blankIndex, 'answer')"
+                        (valueChange)="setClozeText(segment.blankIndex, $event)"
+                      />
+                    }
+                    @case ('NUMERIC') {
+                      <generic-input
+                        class="cloze-blank cloze-number"
+                        type="number"
+                        placeholder="Número"
+                        [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                        [disabled]="disabled()"
+                        [value]="clozeField(segment.blankIndex, 'value')"
+                        (valueChange)="setClozeNumber(segment.blankIndex, $event)"
+                      />
+                    }
+                    @default {
+                      <span class="cloze-unavailable">Hueco no disponible en este front</span>
+                    }
+                  }
                 }
               }
             </p>
@@ -269,6 +381,28 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
         gap: 0.5rem;
       }
 
+      /* The blank reads as one sentence: text and controls share the line, and each control is narrow. */
+      .cloze-text {
+        line-height: 2.2;
+      }
+
+      /* The kit's select and input are full-width blocks; here they sit in the text, at their own width. */
+      .cloze-text .cloze-blank {
+        display: inline-block;
+        width: 14ch;
+        max-width: 100%;
+        vertical-align: middle;
+      }
+
+      .cloze-text .cloze-blank.cloze-number {
+        width: 11ch;
+      }
+
+      .cloze-unavailable {
+        color: var(--tpi-muted, #6b7280);
+        font-style: italic;
+      }
+
       .open-answer-instructions {
         margin: 0 0 0.75rem;
         white-space: pre-line;
@@ -282,6 +416,13 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
 
       .checkbox-option-row {
         padding: 0.25rem 0;
+      }
+
+      .calculated-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
       }
     `,
   ],
@@ -328,6 +469,24 @@ export class TheoryQuestionAnswerComponent {
     ((this.payload() as MultipleChoicePayload).options ?? []).map((label, index) => ({
       id: String(index),
       label,
+    })),
+  );
+
+  /** Whether the question is one of the calculated types (HU38). */
+  protected readonly isCalculated = computed(() => this.type().startsWith('CALCULATED'));
+
+  /** The values drawn for this attempt, shown above the question as `name = value`. */
+  protected readonly calculatedValues = computed(() =>
+    Object.entries((this.payload() as CalculatedStudentPayload | null)?.values ?? {}).map(
+      ([name, value]) => ({ name, text: formatCalculatedValue(value) }),
+    ),
+  );
+
+  /** Options of a `CALCULATED_MULTIPLE_CHOICE` question, identified by their position. */
+  protected readonly calculatedChoices = computed<GenericChoiceOption[]>(() =>
+    ((this.payload() as CalculatedStudentPayload | null)?.options ?? []).map((value, index) => ({
+      id: String(index),
+      label: formatCalculatedOption(value),
     })),
   );
 
@@ -420,10 +579,83 @@ export class TheoryQuestionAnswerComponent {
     return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   }
 
+  /** The `CLOZE` text split around its blanks, each chunk with the blank after it (HU40). */
+  protected readonly clozeSegments = computed<ClozeSegment[]>(() => {
+    const payload = this.payload() as ClozePayloadView | null;
+    return splitClozeSegments(payload?.text ?? '', payload?.blanks ?? []);
+  });
+
+  /** The options of a `TRUE_FALSE` blank of a `CLOZE` question. */
+  protected readonly clozeTrueFalseOptions = CLOZE_TRUE_FALSE_OPTIONS;
+
   /** The instructions of an `OPEN_ANSWER` question (HU13); its rubric never gets here. */
   protected readonly openInstructions = computed(
     () => (this.payload() as Partial<OpenAnswerPayload> | null)?.instructions ?? '',
   );
+
+  /**
+   * A field of one blank's answer, as the input of its subtype needs it.
+   * @param index the blank, from 0
+   * @param key   the field of the subtype's response
+   * @returns its value as text, or '' when not answered
+   */
+  protected clozeField(index: number, key: string): string {
+    const value = responseField(clozeBlankResponse(this.response(), index), key);
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+      ? String(value)
+      : '';
+  }
+
+  /**
+   * Stores the answer of one blank of a `CLOZE` question, keeping the others.
+   * @param index         the blank, from 0
+   * @param blankResponse its response, or undefined to clear it
+   */
+  protected setClozeBlank(index: number, blankResponse: unknown): void {
+    if (!this.disabled()) {
+      this.response.set(withClozeBlank(this.response(), index, blankResponse));
+    }
+  }
+
+  /**
+   * Chooses the option of a `MULTIPLE_CHOICE` blank, answered as {selectedIndex}.
+   * @param index the blank, from 0
+   * @param value the option index as text, or '' to clear it
+   */
+  protected chooseClozeOption(index: number, value: string): void {
+    this.setClozeBlank(index, value === '' ? undefined : { selectedIndex: Number(value) });
+  }
+
+  /**
+   * Chooses true or false for a `TRUE_FALSE` blank, answered as {value}.
+   * @param index the blank, from 0
+   * @param value 'true', 'false', or '' to clear it
+   */
+  protected chooseClozeBoolean(index: number, value: string): void {
+    this.setClozeBlank(index, value === '' ? undefined : { value: value === 'true' });
+  }
+
+  /**
+   * Sets the text of a `SHORT_ANSWER` blank, answered as {answer}; a blank text is not answered.
+   * @param index the blank, from 0
+   * @param text  what the student typed
+   */
+  protected setClozeText(index: number, text: string): void {
+    this.setClozeBlank(index, text.trim() === '' ? undefined : { answer: text });
+  }
+
+  /**
+   * Sets the number of a `NUMERIC` blank, answered as {value}; an empty or invalid field clears it.
+   * @param index the blank, from 0
+   * @param raw   the typed text
+   */
+  protected setClozeNumber(index: number, raw: string): void {
+    const parsed = Number(raw.replace(',', '.'));
+    this.setClozeBlank(
+      index,
+      raw.trim() === '' || !Number.isFinite(parsed) ? undefined : { value: parsed },
+    );
+  }
 
   /**
    * Sets an `OPEN_ANSWER` text. Only blanks count as not answered: the text is
@@ -488,6 +720,17 @@ export class TheoryQuestionAnswerComponent {
    */
   protected pair(left: string, right: string): void {
     this.response.set(withPair(this.response(), left, right));
+  }
+
+  /**
+   * The options of a `MULTIPLE_CHOICE` blank of a `CLOZE` question. The backend may send a
+   * blank without payload, so it is read defensively.
+   * @param blank the blank of the segment, if it has one
+   * @returns its options, or none
+   */
+  protected blankOptions(blank: ClozeSegment['blank']): readonly string[] {
+    const payload: ClozeBlankPayload | undefined = blank?.payload;
+    return payload?.options ?? [];
   }
 
   /**
