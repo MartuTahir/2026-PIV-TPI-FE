@@ -570,6 +570,27 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.question-sign')).toBeNull();
     });
 
+    it('names the dialog with the question and traps the focus inside it (a11y 1 and 9)', () => {
+      const host = renderDoors();
+      standAt(2);
+      walkway.interact();
+      fixture.detectChanges();
+
+      const dialog = host.querySelector('.dialog')!;
+      expect(dialog.getAttribute('aria-label')).toContain('questionNamed');
+      const anchors = dialog.parentElement!.querySelectorAll('.cdk-focus-trap-anchor');
+      expect(anchors.length).toBe(2);
+    });
+
+    it('hides the touch arrows, inert, when the screen is not touch (a11y 8)', () => {
+      const host = renderDoors();
+
+      const touch = host.querySelector<HTMLElement>('.touch-controls')!;
+      expect(touch.hidden).toBe(true);
+      expect(touch.hasAttribute('inert')).toBe(true);
+      expect(touch.getAttribute('aria-hidden')).toBeNull();
+    });
+
     it('keeps the dialog for the character of a question with no station (4.5)', () => {
       const host = renderDoors();
 

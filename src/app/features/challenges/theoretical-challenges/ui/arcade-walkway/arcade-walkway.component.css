@@ -1210,7 +1210,7 @@
 }
 
 @media (pointer: coarse) {
-  .touch-controls {
+  .touch-controls:not([hidden]) {
     display: flex;
   }
 }

@@ -495,9 +495,13 @@
     <div
       #dialogBox
       class="dialog"
+      cdkTrapFocus
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'theoretical.arcade.walkway.character' | t: { number: dialog.index + 1 }"
+      [attr.aria-label]="
+        'theoretical.arcade.walkway.questionNamed'
+          | t: { number: dialog.index + 1, statement: dialog.question.statement }
+      "
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
@@ -524,9 +528,13 @@
     <!-- The machine comes to the front: the question on top, its pad below, as in the dialog. -->
     <div
       class="dialog machine-dialog"
+      cdkTrapFocus
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'theoretical.arcade.walkway.question' | t: { number: machine.index + 1 }"
+      [attr.aria-label]="
+        'theoretical.arcade.walkway.questionNamed'
+          | t: { number: machine.index + 1, statement: machine.question.statement }
+      "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
     >
@@ -597,6 +605,7 @@
     <div
       #exitBox
       class="dialog exit-dialog"
+      cdkTrapFocus
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="exit-question"
@@ -651,7 +660,12 @@
       </button>
     </div>
 
-    <div class="touch-controls" aria-hidden="true">
+    <!-- Only on a touch screen: elsewhere they are hidden and inert, so nothing focusable hides from a screen reader. -->
+    <div
+      class="touch-controls"
+      [hidden]="!touchControls()"
+      [attr.inert]="touchControls() ? null : ''"
+    >
       <button
         type="button"
         tabindex="-1"

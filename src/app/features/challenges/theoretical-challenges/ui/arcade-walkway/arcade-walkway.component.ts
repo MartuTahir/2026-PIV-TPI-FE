@@ -15,6 +15,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+
 import { TPipe } from '../../../../../core/i18n';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
@@ -258,6 +260,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
 @Component({
   selector: 'app-arcade-walkway',
   imports: [
+    CdkTrapFocus,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
@@ -395,6 +398,13 @@ export class ArcadeWalkwayComponent {
 
   /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
   readonly machineSpot = signal<number | null>(null);
+
+  /** Whether the screen is touch: only then the on-screen arrows exist, and the rest of the time they are inert. */
+  readonly touchControls = signal(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
+  );
 
   /** Whether the "sent" mark of a machine is showing: it lasts a moment after "Entregar" or Enter. */
   readonly sentMark = signal(false);

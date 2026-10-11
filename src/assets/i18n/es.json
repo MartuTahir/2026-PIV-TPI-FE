@@ -1574,7 +1574,8 @@
         "question": "Pregunta {{number}}",
         "speed": "Velocidad del personaje: {{speed}}. Cambiar",
         "deliver": "Entregar",
-        "sent": "Respuesta enviada"
+        "sent": "Respuesta enviada",
+        "questionNamed": "Pregunta {{number}}: {{statement}}"
       },
       "calculator": {
         "label": "Calculadora",

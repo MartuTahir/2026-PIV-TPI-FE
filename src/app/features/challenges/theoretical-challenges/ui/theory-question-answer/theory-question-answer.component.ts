@@ -126,8 +126,10 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                 }
               </div>
             } @else {
+              <!-- The statement names the radio group; the card header already shows it. -->
               <generic-multiple-choice
-                question=""
+                class="named-choice"
+                [question]="statement()"
                 [options]="choiceOptions()"
                 [disabled]="disabled()"
                 [value]="selectedChoice()"
@@ -137,6 +139,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           }
           @case ('TRUE_FALSE') {
             <generic-radio-group
+              class="named-choice"
+              [label]="statement()"
               [name]="'tf-' + index()"
               [options]="trueFalseOptions()"
               [value]="trueFalseValue()"
@@ -327,6 +331,17 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     `
       :host {
         display: block;
+      }
+
+      /* The statement only names the group for assistive technology: the header shows it. */
+      .named-choice ::ng-deep .question,
+      .named-choice ::ng-deep legend {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .question-header {
