@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericCard, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCard,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { MarketplaceChallenge } from '../../types/challenge-marketplace';

@@ -328,11 +328,15 @@ describe('ChallengeMarketplacePageComponent', () => {
   });
 
   describe('copying a challenge', () => {
-    const copyEndpointOf = (id: string) =>
+    const copyEndpointOf = (id: string): string =>
       '/api/engine-challenge/challenges/marketplace/' + id + '/copy';
 
     /** Copy response exactly as the engine sends it (snake_case). */
-    function wireOperation(id: string, status: string, extra: Record<string, unknown> = {}) {
+    function wireOperation(
+      id: string,
+      status: string,
+      extra: Record<string, unknown> = {},
+    ): Record<string, unknown> {
       return {
         operation_id: 'op-1',
         challenge_id: 'draft-1',
@@ -375,9 +379,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       vi.useFakeTimers();
       copyButton().click();
 
-      http
-        .expectOne(req => req.url === copyEndpointOf('c1'))
-        .flush(wireOperation('c1', 'PENDING'));
+      http.expectOne(req => req.url === copyEndpointOf('c1')).flush(wireOperation('c1', 'PENDING'));
 
       vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
       expect(component.copyState()?.phase).toBe('pending');
@@ -443,13 +445,12 @@ describe('ChallengeMarketplacePageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      const open = Array.from(root.querySelectorAll('.copy-status generic-button')).find(
-        button => button.textContent?.includes('Abrir el borrador'),
-      )!;
+      const open = Array.from(
+        root.querySelectorAll<HTMLButtonElement>('.copy-status generic-button'),
+      ).find(button => button.textContent?.includes('Abrir el borrador'))!;
       open.click();
 
       expect(navigate).toHaveBeenCalledWith(['/challenges', 'draft-7']);
-      request();
     });
   });
 

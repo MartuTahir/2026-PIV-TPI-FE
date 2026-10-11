@@ -159,9 +159,12 @@
                 @if (phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending') {
                   <generic-spinner
                     size="sm"
-                    [label]="(phaseFor(item.id) === 'pending'
+                    [label]="
+                      (phaseFor(item.id) === 'pending'
                         ? 'challengeMarketplace.copy.pending'
-                        : 'challengeMarketplace.copy.requesting') | t"
+                        : 'challengeMarketplace.copy.requesting'
+                      ) | t
+                    "
                   />
                 } @else {
                   <generic-button

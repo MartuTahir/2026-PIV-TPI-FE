@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { outputToObservable } from '@angular/core/rxjs-interop';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -19,6 +20,7 @@ const challenge: MarketplaceChallenge = {
 
 describe('ChallengeMarketplaceCardComponent', () => {
   let fixture: ComponentFixture<ChallengeMarketplaceCardComponent>;
+  let component: ChallengeMarketplaceCardComponent;
   let root: HTMLElement;
 
   beforeEach(async () => {
@@ -27,6 +29,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
       providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(ChallengeMarketplaceCardComponent);
+    component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', challenge);
     fixture.componentRef.setInput('difficultyLabel', 'Intermedio');
     fixture.componentRef.setInput('sharedAtText', '11/10/2026');
@@ -82,9 +85,9 @@ describe('ChallengeMarketplaceCardComponent', () => {
 
   it('emits copyRequested when the professor clicks copy', () => {
     let emitted = 0;
-    component.copyRequested.subscribe(() => emitted++);
+    outputToObservable(component.copyRequested).subscribe(() => emitted++);
 
-    root.querySelector('generic-button')!.click();
+    root.querySelector<HTMLElement>('generic-button')!.click();
 
     expect(emitted).toBe(1);
   });
@@ -95,7 +98,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
 
     expect(root.querySelector('generic-button')).toBeNull();
     const spinner = root.querySelector('generic-spinner')!;
-    expect(spinner.getAttribute('label')).toBe('Solicitando la copia…');
+    expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Solicitando la copia…');
   });
 
   it('announces the pending copy with the other progress label', () => {
@@ -103,6 +106,6 @@ describe('ChallengeMarketplaceCardComponent', () => {
     fixture.detectChanges();
 
     const spinner = root.querySelector('generic-spinner')!;
-    expect(spinner.getAttribute('label')).toBe('Copia en curso…');
+    expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Copia en curso…');
   });
 });

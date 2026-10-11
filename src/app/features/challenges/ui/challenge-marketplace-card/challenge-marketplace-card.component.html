@@ -31,18 +31,19 @@
       @if (copying()) {
         <generic-spinner
           size="sm"
-          [label]="(copyPhase() === 'pending'
+          [label]="
+            (copyPhase() === 'pending'
               ? 'challengeMarketplace.copy.pending'
-              : 'challengeMarketplace.copy.requesting') | t"
+              : 'challengeMarketplace.copy.requesting'
+            ) | t
+          "
         />
       } @else {
         <generic-button
           variant="secondary"
           size="sm"
           (click)="copyRequested.emit()"
-          [attr.aria-label]="
-            ('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title
-          "
+          [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
         >
           {{ 'challengeMarketplace.copy.button' | t }}
         </generic-button>

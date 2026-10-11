@@ -338,13 +338,9 @@ export class ChallengeMarketplacePageComponent {
     clearTimeout(this.copyTimer);
     let errorCode = 'COPY_FAILED';
     if (error instanceof HttpErrorResponse) {
-      const body = error.error;
-      const code = typeof body?.code === 'string' ? body.code : undefined;
-      errorCode = code ?? `http_${error.status}`;
+      errorCode = readProblemCode(error.error) ?? `http_${error.status}`;
     }
-    const challengeId = operationScope
-      ? (this.copyState()?.challengeId ?? scopeId)
-      : scopeId;
+    const challengeId = operationScope ? (this.copyState()?.challengeId ?? scopeId) : scopeId;
     this.copyState.set({ challengeId, phase: 'failed', errorCode });
   }
 
@@ -397,6 +393,15 @@ function readViewMode(): ViewMode {
   } catch {
     return 'cards';
   }
+}
+
+/** Reads the stable `code` member of a problem+json body without trusting its shape. */
+function readProblemCode(body: unknown): string | undefined {
+  if (typeof body === 'object' && body !== null && 'code' in body) {
+    const code = (body as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
 }
 
 function isDifficultyFilter(value: string): value is MarketplaceDifficultyFilter {
