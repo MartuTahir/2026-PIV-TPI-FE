@@ -256,11 +256,20 @@ const CEMETERY_SCALE: Record<string, number> = {
   [`${CEMETERY}/trunk.glb`]: 1.0,
   [`${CEMETERY}/urn_round.glb`]: 1.3,
   [`${CEMETERY}/shovel_dirt.glb`]: 1.1,
+  // Node buildings: the crypt with its roof is 1.5u wide and 1.74u tall, the tombs 1.12u long
+  [`${CEMETERY}/crypt_small.glb`]: 0.8,
+  [`${CEMETERY}/crypt_a.glb`]: 1.2,
+  [`${CEMETERY}/crypt_b.glb`]: 1.2,
+  [`${CEMETERY}/altar_stone.glb`]: 1.1,
 };
 // The pines have their base below the origin (min y = -0.10): they must be lifted
 const CEMETERY_LIFT: Record<string, number> = {
   [`${CEMETERY}/pine_fall.glb`]: 0.1,
   [`${CEMETERY}/pine_fall_crooked.glb`]: 0.1,
+};
+/** Kit pieces that sit on top of a building: height of their base in the model (before scaling). */
+const CEMETERY_PART_LIFT: Record<string, number> = {
+  [`${CEMETERY}/crypt_small_roof.glb`]: 1.0,
 };
 const isCemeteryProp = (m: string): boolean => m.startsWith(`${CEMETERY}/`);
 /** Lit props of the cemetery and the height of their flame in the model (before scaling). */
@@ -665,6 +674,11 @@ export class World3dService {
     const f = cyberFitOf(model);
     g.scale.multiplyScalar(f.s);
     g.position.y += f.lift;
+  }
+
+  /** Graveyard kit buildings (crypt, tombs): scaled to fit a tile like the medieval ones. */
+  private fitCemetery(g: THREE.Group, model: string): void {
+    if (isCemeteryProp(model)) g.scale.multiplyScalar(CEMETERY_SCALE[model] ?? 1);
   }
 
   /** Magma rivers: dark base + pulsing orange emissive (see loop). */
@@ -2311,13 +2325,18 @@ export class World3dService {
       const g = await this.loadModel(m.model);
       // Kit pieces that snap onto the building (moon radar tower): children in the kit's own
       // units, so the building's normalization scales them along
-      for (const part of m.parts ?? []) g.add(await this.assets.load(part));
+      for (const part of m.parts ?? []) {
+        const piece = await this.assets.load(part);
+        piece.position.y += CEMETERY_PART_LIFT[part] ?? 0;
+        g.add(piece);
+      }
       if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
       g.position.x = x;
       g.position.z = z;
       g.rotation.y = m.rotY;
       if (m.s) g.scale.setScalar(m.s);
       this.fitCyber(g, m.model);
+      this.fitCemetery(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
@@ -2368,6 +2387,7 @@ export class World3dService {
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
+      this.fitCemetery(g, x.model);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
