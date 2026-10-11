@@ -1,3 +1,4 @@
+import es from '../../../../assets/i18n/es.json';
 import { AccountingItem, CourseAccounting } from './accounting.models';
 
 const ANGULAR_ITEMS = {
@@ -144,3 +145,17 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     reservedItems: [],
   },
 ];
+
+/** Spanish text of an i18n key, from the real dictionary; the key when it is missing. */
+export function translateEs(key: string): string {
+  const value = key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      es as unknown,
+    );
+  return typeof value === 'string' ? value : key;
+}
+
+/** Day names of the movements list in Spanish. */
+export const SPANISH_DAYS = { locale: 'es-AR', today: 'Hoy', yesterday: 'Ayer' };

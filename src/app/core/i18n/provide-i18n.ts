@@ -1,4 +1,5 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import {
   EnvironmentProviders,
   effect,
@@ -21,6 +22,9 @@ import { TranslocoI18nAdapter } from './transloco-i18n.adapter';
  * adapter (and the library providers) here; nothing else in the app changes.
  */
 export function provideI18n(): EnvironmentProviders {
+  // Angular ships `en` built in; `es-AR` must be registered so its pipes and
+  // `formatNumber` / `formatDate` can format with `I18nPort.locale`.
+  registerLocaleData(localeEsAr, 'es-AR');
   return makeEnvironmentProviders([
     provideTransloco({
       config: {

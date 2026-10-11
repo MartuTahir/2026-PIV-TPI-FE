@@ -51,18 +51,21 @@ export interface BackendInventory {
   items: BackendInventoryItem[];
 }
 
-/** One item instance of the equipment summary (`EquipSummaryItem`). */
-export interface BackendEquipSummaryItem {
-  itemInstanceId: string;
-  itemName: string;
-  itemType: string;
-  status: BackendItemStatus;
-}
+/**
+ * One item instance of the equipment summary (`EquipSummaryItem`): the same fields as the
+ * inventory, without the creation date.
+ */
+export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
 
-/** Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). */
+/**
+ * Lives, balance and items of a student, as Roadmap reads them (`EquipSummaryResponse`).
+ * It stays in camelCase on the wire until Roadmap accepts snake_case.
+ */
 export interface BackendEquipSummary {
   currentLives: number;
   reservedLives: number;
+  availableBalance: number;
+  /** Every item instance of the account, in any state. */
   items: BackendEquipSummaryItem[];
 }
 

@@ -2198,5 +2198,171 @@
     },
     "processed": "{{ processed }} rows were processed ({{ added }} added).",
     "importFailed": "The roster could not be submitted."
+  },
+  "accounting": {
+    "page": {
+      "title": "Economy",
+      "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
+      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "wallet": "Wallet",
+      "inventory": "Inventory",
+      "loadingCourses": "Loading your courses...",
+      "loadingEconomy": "Loading your economy...",
+      "noCoursesTitle": "No courses",
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+    },
+    "errors": {
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "It is created once Courses confirms your enrollment. Try again in a while."
+      },
+      "forbidden": {
+        "title": "You cannot see this economy",
+        "description": "This section is only for the students of the course."
+      },
+      "unavailable": {
+        "title": "The service is not available",
+        "description": "We could not reach the server. Try again in a few seconds."
+      },
+      "unknown": {
+        "title": "We could not load your economy",
+        "description": "Something unexpected happened. Try again in a few seconds."
+      },
+      "retry": "Retry",
+      "reference": "Reference code:"
+    },
+    "scopes": {
+      "ALL": {
+        "label": "All challenges",
+        "description": "Work in any challenge"
+      },
+      "PRACTICAL_ONLY": {
+        "label": "Practical",
+        "description": "Only in practical challenges"
+      },
+      "THEORETICAL_ONLY": {
+        "label": "Theoretical",
+        "description": "Only in theoretical challenges"
+      },
+      "NO_EXAMS": {
+        "label": "No exams",
+        "description": "In any challenge that is not an exam"
+      },
+      "UNSPECIFIED": {
+        "label": "No scope",
+        "description": "Accounting does not report which challenges it applies to"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Available",
+      "EQUIPPED": "Equipped",
+      "RESERVED": "In use by a challenge",
+      "CONSUMED": "Consumed"
+    },
+    "stats": {
+      "ariaLabel": "Course summary",
+      "lives": "Lives",
+      "coins": "Coins",
+      "xp": "XP",
+      "filterMovements": "Filter movements",
+      "xpBar": "Level XP",
+      "xpUnavailable": "XP not available right now.",
+      "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
+      "levelMax": "Level {{ level }} · top level"
+    },
+    "inventory": {
+      "backpackOf": "{{ course }} backpack",
+      "equippedOne": "{{ count }} item equipped",
+      "equippedOther": "{{ count }} items equipped",
+      "nothingEquipped": "You have not equipped any item in this course yet.",
+      "reservedTitle": "In use by a challenge",
+      "reservedHint": "They stay reserved until the challenge ends.",
+      "readOnly": "Equipping and unequipping items from here is not available yet.",
+      "search": "Search an item",
+      "noAvailable": "You have no available items in this course."
+    },
+    "carousel": {
+      "previous": "Previous {{ section }}",
+      "next": "Next {{ section }}",
+      "empty": "No available items"
+    },
+    "slot": {
+      "empty": "Empty slot",
+      "uses": "{{ charges }} uses"
+    },
+    "backpack": {
+      "label": "Course backpack"
+    },
+    "panel": {
+      "title": "Inventory",
+      "items": "{{ count }} items",
+      "equipped": "Equipped",
+      "nothingEquipped": "You have not equipped any item yet.",
+      "reserved": "{{ count }} in use by a challenge",
+      "available": "Available",
+      "availableKinds": "{{ count }} kinds",
+      "noAvailable": "You have no available items in this course.",
+      "legend": "Legend",
+      "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "market": "Market",
+      "viewInventory": "View inventory"
+    },
+    "summary": {
+      "title": "Equipment summary",
+      "lives": "Lives",
+      "livesAtStake": "({{ count }} at stake in a challenge)",
+      "equipped": "Equipped",
+      "reserved": "In use by a challenge",
+      "byScope": "Equipped by scope",
+      "loading": "Loading the summary..."
+    },
+    "movements": {
+      "title": "Movements",
+      "resource": "Resource",
+      "resources": {
+        "all": "All",
+        "coins": "Coins",
+        "lives": "Lives"
+      },
+      "searchLabel": "Challenge or class",
+      "searchPlaceholder": "Search by name",
+      "period": "Period",
+      "periods": {
+        "1": "Last month",
+        "3": "Last 3 months",
+        "12": "Last year"
+      },
+      "inPeriod": "In this period:",
+      "coinsUnit": "coins",
+      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "loading": "Loading movements...",
+      "loadErrorTitle": "We could not load your movements",
+      "loadErrorDescription": "Try again in a few seconds.",
+      "emptyTitle": "No movements",
+      "emptyDescription": "There are no movements with these filters in the chosen period.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "units": {
+        "coinOne": "coin",
+        "coinOther": "coins",
+        "lifeOne": "life",
+        "lifeOther": "lives"
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Challenge",
+          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
+          "AUCTION_WIN_DEBIT": "Market · Auction",
+          "COINS_REVERSAL": "Reversal"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Starting lives",
+          "CHALLENGE_DEDUCT": "Challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
+          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
+          "LIFE_REVERSAL": "Reversal"
+        }
+      }
+    }
   }
 }

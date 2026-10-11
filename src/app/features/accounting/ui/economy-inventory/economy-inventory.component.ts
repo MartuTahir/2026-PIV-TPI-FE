@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 
 import { GenericBadge, GenericInput } from '@2026-p4-fe/ui';
 
@@ -12,6 +12,7 @@ import type {
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { AvailableItemsCarouselComponent } from '../available-items-carousel/available-items-carousel.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * Inventory screen of one course, read only: the backpack with the equipped items by scope
@@ -21,6 +22,7 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
 @Component({
   selector: 'app-economy-inventory',
   imports: [
+    TPipe,
     GenericBadge,
     GenericInput,
     AccountingBackpackComponent,
@@ -29,17 +31,14 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
   ],
   template: `
     <div class="inventory">
-      <section class="backpack" [attr.aria-label]="'Maleta de ' + course().courseName">
+      <section class="backpack" [attr.aria-label]="backpackLabel()">
         <header class="backpack-head">
-          <app-accounting-backpack
-            [backpack]="course().backpack"
-            [label]="'Maleta de ' + course().courseName"
-          />
+          <app-accounting-backpack [backpack]="course().backpack" [label]="backpackLabel()" />
           <div>
-            <h2 class="title">Maleta de {{ course().courseName }}</h2>
+            <h2 class="title">{{ backpackLabel() }}</h2>
             <p class="meta">
               {{ equippedCount() }}
-              {{ equippedCount() === 1 ? 'ítem equipado' : 'ítems equipados' }}
+              {{ equippedLabel() }}
             </p>
           </div>
         </header>
@@ -51,7 +50,7 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
               [appearance]="group.section.appearance"
               size="sm"
             >
-              {{ group.section.label }}
+              {{ group.section.labelKey | t }}
             </generic-badge>
             <div class="slots">
               @for (item of group.items; track item.id) {
@@ -60,13 +59,13 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
             </div>
           </div>
         } @empty {
-          <p class="meta">Todavía no equipaste ítems en este curso.</p>
+          <p class="meta">{{ 'accounting.inventory.nothingEquipped' | t }}</p>
         }
 
         @if (course().reservedItems.length > 0) {
-          <div class="reserved" aria-label="En uso en un desafío">
-            <p class="subhead">En uso en un desafío</p>
-            <p class="meta">Quedan reservados hasta que termine el desafío.</p>
+          <div class="reserved" [attr.aria-label]="'accounting.inventory.reservedTitle' | t">
+            <p class="subhead">{{ 'accounting.inventory.reservedTitle' | t }}</p>
+            <p class="meta">{{ 'accounting.inventory.reservedHint' | t }}</p>
             <div class="slots">
               @for (item of course().reservedItems; track item.id) {
                 <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
@@ -75,18 +74,18 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
           </div>
         }
 
-        <p class="hint">Equipar y desequipar ítems desde acá todavía no está disponible.</p>
+        <p class="hint">{{ 'accounting.inventory.readOnly' | t }}</p>
       </section>
 
       <div class="catalog">
         <generic-input
           class="search"
-          placeholder="Buscá un ítem"
+          [placeholder]="'accounting.inventory.search' | t"
           [value]="query()"
           (valueChange)="query.set($event)"
         />
         @if (course().unlockedItems.length === 0) {
-          <p class="meta">No tenés ítems disponibles en este curso.</p>
+          <p class="meta">{{ 'accounting.inventory.noAvailable' | t }}</p>
         }
         <div class="groups">
           @for (section of sections(); track section.scope) {
@@ -105,10 +104,23 @@ import { AvailableItemsCarouselComponent } from '../available-items-carousel/ava
 export class EconomyInventoryComponent {
   readonly course = input.required<CourseAccounting>();
 
+  private readonly i18n = inject(I18nPort);
+
   protected readonly query = signal('');
 
   protected readonly equippedByScope = computed(() => groupByScope(this.course().equippedItems));
   protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
+
+  protected readonly backpackLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('accounting.inventory.backpackOf', { course: this.course().courseName });
+  });
+  protected readonly equippedLabel = computed(() => {
+    this.i18n.lang();
+    const count = this.equippedCount();
+    const key = count === 1 ? 'equippedOne' : 'equippedOther';
+    return this.i18n.t(`accounting.inventory.${key}`, { count });
+  });
 
   /** Every scope with a carousel; the unknown one only when some item has it. */
   protected readonly sections = computed(() =>
