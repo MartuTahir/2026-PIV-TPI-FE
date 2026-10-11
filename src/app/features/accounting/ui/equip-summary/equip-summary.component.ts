@@ -6,6 +6,7 @@ import type { AccountingLoadError } from '../../data-access/accounting-error';
 import { countUnits, groupByScope } from '../../data-access/accounting-stock';
 import type { EquipSummary } from '../../data-access/accounting.models';
 import { AccountingLoadErrorComponent } from '../accounting-load-error/accounting-load-error.component';
+import { TPipe } from '../../../../core/i18n';
 
 /**
  * What the student has at stake in a course, from Accounting `equip-summary`: lives (and
@@ -14,10 +15,10 @@ import { AccountingLoadErrorComponent } from '../accounting-load-error/accountin
  */
 @Component({
   selector: 'app-equip-summary',
-  imports: [GenericBadge, GenericIcon, GenericSpinner, AccountingLoadErrorComponent],
+  imports: [TPipe, GenericBadge, GenericIcon, GenericSpinner, AccountingLoadErrorComponent],
   template: `
     <section class="summary" aria-labelledby="equip-summary-title">
-      <h2 id="equip-summary-title" class="title">Resumen de equipamiento</h2>
+      <h2 id="equip-summary-title" class="title">{{ 'accounting.summary.title' | t }}</h2>
       @if (error(); as failure) {
         <app-accounting-load-error [error]="failure" (retry)="retry.emit()" />
       } @else if (summary(); as current) {
@@ -25,26 +26,28 @@ import { AccountingLoadErrorComponent } from '../accounting-load-error/accountin
           <div class="fact">
             <dt>
               <generic-icon name="heart" [size]="14" />
-              Vidas
+              {{ 'accounting.summary.lives' | t }}
             </dt>
             <dd>
               {{ current.currentLives }}
               @if (current.reservedLives > 0) {
-                <span class="muted">({{ current.reservedLives }} en juego en un desafío)</span>
+                <span class="muted">
+                  {{ 'accounting.summary.livesAtStake' | t: { count: current.reservedLives } }}
+                </span>
               }
             </dd>
           </div>
           <div class="fact">
-            <dt>Equipados</dt>
+            <dt>{{ 'accounting.summary.equipped' | t }}</dt>
             <dd>{{ equippedCount() }}</dd>
           </div>
           <div class="fact">
-            <dt>En uso en un desafío</dt>
+            <dt>{{ 'accounting.summary.reserved' | t }}</dt>
             <dd>{{ reservedCount() }}</dd>
           </div>
         </dl>
         @if (equippedByScope().length > 0) {
-          <ul class="scopes" aria-label="Equipados por alcance">
+          <ul class="scopes" [attr.aria-label]="'accounting.summary.byScope' | t">
             @for (group of equippedByScope(); track group.section.scope) {
               <li>
                 <generic-badge
@@ -52,14 +55,14 @@ import { AccountingLoadErrorComponent } from '../accounting-load-error/accountin
                   [appearance]="group.section.appearance"
                   size="sm"
                 >
-                  {{ group.section.label }}: {{ unitsOf(group.items) }}
+                  {{ group.section.labelKey | t }}: {{ unitsOf(group.items) }}
                 </generic-badge>
               </li>
             }
           </ul>
         }
       } @else if (loading()) {
-        <generic-spinner label="Cargando el resumen..." />
+        <generic-spinner [label]="'accounting.summary.loading' | t" />
       }
     </section>
   `,

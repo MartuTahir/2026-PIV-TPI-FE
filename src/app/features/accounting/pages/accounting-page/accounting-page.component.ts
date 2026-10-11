@@ -42,6 +42,7 @@ import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.comp
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Most movements requested per ledger; the list filters and groups them locally. */
 const MOVEMENTS_PAGE_SIZE = 200;
@@ -59,6 +60,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
+    TPipe,
     GenericEmptyState,
     AccountingLoadErrorComponent,
     GenericSpinner,
@@ -82,6 +84,7 @@ export class AccountingPageComponent {
   private readonly api = inject(AccountingApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Enrollments of the student in Course: the list of courses the page offers. */
   protected readonly enrollments = this.data.enrollments;
@@ -97,8 +100,8 @@ export class AccountingPageComponent {
   protected readonly isInventory = this.viewData;
   protected readonly section = computed(() =>
     this.isInventory()
-      ? { label: 'Inventario', href: '/accounting/inventory' }
-      : { label: 'Billetera', href: '/accounting' },
+      ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
+      : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
   protected readonly period = signal('3');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
@@ -165,6 +168,7 @@ export class AccountingPageComponent {
     toWalletMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
+      key => this.label(key),
     ),
   );
   /** The count received when either ledger was cut, so the list states how many were shown. */
@@ -183,6 +187,12 @@ export class AccountingPageComponent {
   protected readonly movementsError = computed(
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
+
+  /** Translation that follows the active language. */
+  private label(key: string): string {
+    this.i18n.lang();
+    return this.i18n.t(key);
+  }
 
   protected goToInventory(): void {
     const courseId = this.courseId();

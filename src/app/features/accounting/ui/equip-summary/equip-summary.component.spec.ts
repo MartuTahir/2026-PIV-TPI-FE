@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { AccountingItem, EquipSummary } from '../../data-access/accounting.models';
 import { EquipSummaryComponent } from './equip-summary.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const item = (id: string, scope: AccountingItem['scope'], quantity = 1): AccountingItem => ({
   id,
@@ -29,6 +30,7 @@ describe('EquipSummaryComponent', () => {
   };
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(EquipSummaryComponent);
     host = fixture.nativeElement as HTMLElement;
   });

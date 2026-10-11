@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { AccountingLoadError } from '../../data-access/accounting-error';
 import { AccountingLoadErrorComponent } from './accounting-load-error.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('AccountingLoadErrorComponent', () => {
   let fixture: ComponentFixture<AccountingLoadErrorComponent>;
@@ -17,6 +18,7 @@ describe('AccountingLoadErrorComponent', () => {
     );
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(AccountingLoadErrorComponent);
     host = fixture.nativeElement as HTMLElement;
   });

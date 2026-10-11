@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyStatsComponent } from './economy-stats.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyStatsComponent', () => {
   let fixture: ComponentFixture<EconomyStatsComponent>;
@@ -30,7 +31,10 @@ describe('EconomyStatsComponent', () => {
   const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [EconomyStatsComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [EconomyStatsComponent],
+    }).compileComponents();
     fixture = TestBed.createComponent(EconomyStatsComponent);
     host = fixture.nativeElement as HTMLElement;
     show(course);

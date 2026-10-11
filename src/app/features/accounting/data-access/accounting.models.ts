@@ -10,13 +10,16 @@ export type BadgeAppearance = 'solid' | 'outline';
  */
 export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'UNSPECIFIED';
 
-/** How one item scope is rendered with `generic-badge`, wherever it appears. */
+/**
+ * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
+ * description are i18n keys (`accounting.scopes.<scope>.*`), translated by the views.
+ */
 export interface ItemScopeSection {
   scope: ItemScope;
-  label: string;
+  labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
-  description: string;
+  descriptionKey: string;
 }
 
 /**
@@ -27,38 +30,38 @@ export interface ItemScopeSection {
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'ALL',
-    label: 'Todos los desafíos',
+    labelKey: 'accounting.scopes.ALL.label',
     tone: 'gold',
     appearance: 'solid',
-    description: 'Sirven en cualquier desafío',
+    descriptionKey: 'accounting.scopes.ALL.description',
   },
   {
     scope: 'PRACTICAL_ONLY',
-    label: 'Prácticos',
+    labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
     tone: 'secondary',
     appearance: 'outline',
-    description: 'Solo en desafíos prácticos',
+    descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
-    label: 'Teóricos',
+    labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
     tone: 'primary',
     appearance: 'solid',
-    description: 'Solo en desafíos teóricos',
+    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
   {
     scope: 'NO_EXAMS',
-    label: 'Sin exámenes',
+    labelKey: 'accounting.scopes.NO_EXAMS.label',
     tone: 'success',
     appearance: 'solid',
-    description: 'En cualquier desafío que no sea un examen',
+    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
   },
   {
     scope: 'UNSPECIFIED',
-    label: 'Sin alcance',
+    labelKey: 'accounting.scopes.UNSPECIFIED.label',
     tone: 'neutral',
     appearance: 'outline',
-    description: 'Accounting no informa en qué desafíos aplica',
+    descriptionKey: 'accounting.scopes.UNSPECIFIED.description',
   },
 ];
 

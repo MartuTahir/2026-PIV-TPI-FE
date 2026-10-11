@@ -25,6 +25,7 @@ import {
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
   loading?: boolean;
@@ -133,6 +134,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const lives = stubResource(options.lives ?? movementsPage([], 0));
   TestBed.configureTestingModule({
     providers: [
+      provideSpanishI18n(),
       provideRouter([{ path: 'accounting', children: ACCOUNTING_ROUTES }]),
       {
         provide: CourseAccountingService,
