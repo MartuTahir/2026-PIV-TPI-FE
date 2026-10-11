@@ -150,6 +150,15 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         <circle cx="10.5" cy="7" r="1" />
         <circle cx="15.5" cy="7.5" r="1" />
       </symbol>
+      <symbol id="nav-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+        />
+      </symbol>
+      <symbol id="nav-moon" viewBox="0 0 24 24">
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />
+      </symbol>
       <symbol id="nav-chevron" viewBox="0 0 24 24">
         <path d="m6 9 6 6 6-6" />
       </symbol>

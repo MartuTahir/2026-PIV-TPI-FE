@@ -14,9 +14,9 @@ import { RouterLink } from '@angular/router';
 import {
   AppearanceName,
   AppearanceService,
+  GenericIconButton,
   GenericSegmented,
   GenericSegmentedOption,
-  ThemeName,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -42,6 +42,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    GenericIconButton,
     GenericSegmented,
     LanguageSwitcherComponent,
     NotificationBellComponent,
@@ -96,14 +97,6 @@ export class TopbarComponent {
 
   protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
 
-  protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'dark', label: this.i18n.t('auth.stage.dark') },
-      { value: 'light', label: this.i18n.t('auth.stage.light') },
-    ];
-  });
-
   protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -127,8 +120,8 @@ export class TopbarComponent {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
   }
 
-  protected setTheme(theme: string): void {
-    this.themeService.set(theme as ThemeName);
+  protected toggleTheme(): void {
+    this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
   }
 
   protected setAppearance(appearance: string): void {

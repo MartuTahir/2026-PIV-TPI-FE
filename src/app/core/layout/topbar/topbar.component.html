@@ -4,6 +4,19 @@
   <div class="actions">
     <app-notification-bell />
 
+    <button
+      genericIconButton
+      type="button"
+      [attr.aria-label]="
+        (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
+      "
+      (click)="toggleTheme()"
+    >
+      <svg class="tpi-icon" aria-hidden="true" focusable="false">
+        <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
+      </svg>
+    </button>
+
     <div class="account" #account>
       <button
         #trigger
@@ -87,16 +100,6 @@
                 [options]="appearanceOptions()"
                 [value]="appearance()"
                 (valueChange)="setAppearance($event)"
-              />
-            </div>
-            <div class="pref-row">
-              <span class="pref-label" aria-hidden="true">{{ 'auth.stage.theme' | t }}</span>
-              <generic-segmented
-                size="sm"
-                [label]="'auth.stage.theme' | t"
-                [options]="themeOptions()"
-                [value]="theme()"
-                (valueChange)="setTheme($event)"
               />
             </div>
             <div class="pref-row">
