@@ -321,23 +321,151 @@ describe('ParameterEditModalComponent', () => {
       expect(confirmed).toEqual([{ value: difficulties.value, reason: validReason }]);
     });
 
-    it('does not let the original options be removed', () => {
+    it('does not let base difficulties be removed in PAR-01 and PAR-02', () => {
       openParameter(difficulties);
+      expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
 
+      openParameter({
+        key: 'PAR-02',
+        value: { low: 10, medium: 20, high: 30 },
+        version: 1,
+      });
       expect(host.querySelectorAll('button[aria-label^="Quitar"]').length).toBe(0);
     });
 
-    it('names the next level itself on the level curve', () => {
+    it('allows removing an existing custom difficulty in PAR-01', () => {
+      openParameter({
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500, muy_facil: 50 },
+        version: 1,
+      });
+
+      const removeBtn = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Quitar Muy facil"]',
+      );
+      expect(removeBtn).not.toBeNull();
+      removeBtn?.click();
+      fixture.detectChanges();
+
+      expect(host.querySelector('button[aria-label="Quitar Muy facil"]')).toBeNull();
+      expect(host.querySelector('#field-muy_facil')).toBeNull();
+
+      typeInto(reasonField(), validReason);
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: { easy: 100, medium: 250, hard: 500 },
+          reason: validReason,
+        },
+      ]);
+    });
+
+    it('disables deletion when the level curve has 10 levels and shows the minimum hint', () => {
+      const tenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 10; i++) {
+        tenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: tenLevels, version: 1 });
+
+      const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
+        'button[aria-label^="Quitar"]',
+      );
+      expect(deleteButtons.length).toBe(10);
+      deleteButtons.forEach(btn => expect(btn.disabled).toBe(true));
+      expect(host.textContent).toContain('La curva debe tener al menos 10 niveles.');
+    });
+
+    it('enables deletion when the level curve has 11 or more levels', () => {
+      const elevenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 11; i++) {
+        elevenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
+
+      const deleteButtons = host.querySelectorAll<HTMLButtonElement>(
+        'button[aria-label^="Quitar"]',
+      );
+      expect(deleteButtons.length).toBe(11);
+      deleteButtons.forEach(btn => expect(btn.disabled).toBe(false));
+    });
+
+    it('renumbers keys consecutively without gaps and keeps XP growing when removing a level in PAR-09', () => {
+      const elevenLevels: Record<string, number> = {};
+      for (let i = 1; i <= 11; i++) {
+        elevenLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({ key: 'PAR-09', value: elevenLevels, version: 1 });
+
+      // Remove Nivel 3 (key level_3, xp 3000)
+      const removeLevel3 = host.querySelector<HTMLButtonElement>(
+        'button[aria-label="Quitar Nivel 3"]',
+      );
+      expect(removeLevel3).not.toBeNull();
+      removeLevel3?.click();
+      fixture.detectChanges();
+
+      typeInto(reasonField(), validReason);
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: {
+            level_1: 1000,
+            level_2: 2000,
+            level_3: 4000,
+            level_4: 5000,
+            level_5: 6000,
+            level_6: 7000,
+            level_7: 8000,
+            level_8: 9000,
+            level_9: 10000,
+            level_10: 11000,
+          },
+          reason: validReason,
+        },
+      ]);
+    });
+
+    it('does not enable save when PAR-09 has fewer than 10 levels', () => {
       openParameter({
         key: 'PAR-09',
-        value: { level_1: 0, level_2: 1000, level_5: 5000 },
+        value: { level_1: 0, level_2: 1000, level_3: 2000, level_4: 3000, level_5: 4000 },
+        version: 1,
+      });
+
+      typeInto(reasonField(), validReason);
+      expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+    });
+
+    it('displays 422 business rule error message from backend in danger callout', () => {
+      fixture.componentRef.setInput(
+        'requestError',
+        'El XP de cada nivel debe ser estrictamente creciente.',
+      );
+      fixture.detectChanges();
+
+      const callout = host.querySelector('generic-callout[tone="danger"]');
+      expect(callout?.textContent).toContain(
+        'El XP de cada nivel debe ser estrictamente creciente.',
+      );
+    });
+
+    it('names the next level itself on the level curve', () => {
+      const eightLevels: Record<string, number> = {};
+      for (let i = 1; i <= 8; i++) {
+        eightLevels[`level_${i}`] = i * 1000;
+      }
+      openParameter({
+        key: 'PAR-09',
+        value: eightLevels,
         version: 1,
       });
       addOption();
       addOption();
 
-      expect(host.querySelectorAll('.extra-name-fixed')[0].textContent?.trim()).toBe('Nivel 6');
-      expect(host.querySelectorAll('.extra-name-fixed')[1].textContent?.trim()).toBe('Nivel 7');
+      expect(host.querySelectorAll('.extra-name-fixed')[0].textContent?.trim()).toBe('Nivel 9');
+      expect(host.querySelectorAll('.extra-name-fixed')[1].textContent?.trim()).toBe('Nivel 10');
       expect(newOptionName()).toBeNull();
 
       typeInto(
@@ -346,17 +474,15 @@ describe('ParameterEditModalComponent', () => {
       );
       typeInto(
         host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[1],
-        '12000',
+        '10000',
       );
       typeInto(reasonField(), validReason);
       submitForm();
 
       expect(confirmed[0].value).toEqual({
-        level_1: 0,
-        level_2: 1000,
-        level_5: 5000,
-        level_6: 9000,
-        level_7: 12000,
+        ...eightLevels,
+        level_9: 9000,
+        level_10: 10000,
       });
     });
 
