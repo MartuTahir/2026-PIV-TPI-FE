@@ -257,17 +257,14 @@ export class UsersListPageComponent {
       return factor * (rank(a) - rank(b));
     };
 
-    const compare =
-      key === 'name'
-        ? byName
-        : key === 'email'
-          ? byEmail
-          : key === 'role'
-            ? byRole
-            : key === 'status'
-              ? byStatus
-              : byTime;
-    return [...this.filtered()].sort(compare);
+    const comparators: Record<SortKey, (a: AdminUser, b: AdminUser) => number> = {
+      name: byName,
+      email: byEmail,
+      createdAt: byTime,
+      role: byRole,
+      status: byStatus,
+    };
+    return [...this.filtered()].sort(comparators[key]);
   });
 
   /** Zero-based; clamped so a stale `?page=` never lands past the last page. */
