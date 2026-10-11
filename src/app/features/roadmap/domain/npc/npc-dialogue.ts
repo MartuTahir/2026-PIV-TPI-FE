@@ -257,6 +257,7 @@ export function departureLine(ctx: Pick<NpcChallengeContext, 'challengeTitle'>):
 
 /** What the librarian knows: the annexes read in the unit and the ones of no challenge it holds. */
 export interface LibrarianContext {
+  character?: NpcCharacter;
   sectionTitle: string;
   /** Every annex of the unit already read: they can be opened again. */
   read: NpcAnnex[];
@@ -268,8 +269,10 @@ export interface LibrarianContext {
 
 /** The librarian's talk: who it is, then the annexes to hand and the ones to see again. */
 export function librarianTalk(ctx: LibrarianContext): NpcLine[] {
+  const name = ctx.character?.name ?? LIBRARIAN.name;
+  const greeting = ctx.character?.greeting ?? LIBRARIAN.greeting;
   const intro: NpcLine = {
-    text: `${LIBRARIAN.greeting} Soy ${LIBRARIAN.name} y esta es la Biblioteca 📚. Guardo todos los anexos de «${ctx.sectionTitle}» que vas leyendo.`,
+    text: `${greeting} Soy ${name} y esta es la Biblioteca 📚. Guardo todos los anexos de «${ctx.sectionTitle}» que vas leyendo.`,
     options: [NEXT],
   };
   const pending = ctx.held.filter(a => !a.read);

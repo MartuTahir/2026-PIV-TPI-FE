@@ -1136,7 +1136,9 @@ export class Archipelago3dService {
               ? 0xcfe6f6
               : biome === 'desert'
                 ? 0xfde68a
-                : 0xfae8b0;
+                : biome === 'japan'
+                  ? 0xfecdd3 // Sakura beach
+                  : 0xfae8b0;
 
     const cliffColor =
       biome === 'meadow'
@@ -1149,7 +1151,9 @@ export class Archipelago3dService {
               ? 0x374151 // Lunar bedrock
               : biome === 'cyberpunk'
                 ? 0x1a0b3d // Neon-lit deck
-                : 0x1c1917; // Volcanic basalt
+                : biome === 'japan'
+                  ? 0x8a7065 // Japanese stone cliff
+                  : 0x1c1917; // Volcanic basalt
 
     const plateColor =
       biome === 'meadow'
@@ -1162,7 +1166,9 @@ export class Archipelago3dService {
               ? 0xc7c9d1 // Lunar regolith
               : biome === 'cyberpunk'
                 ? 0xff2bd6 // Neon magenta
-                : 0x18181b; // Dark volcanic soil
+                : biome === 'japan'
+                  ? 0xded7c8 // Sand floor / Zen garden
+                  : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1478,6 +1484,33 @@ export class Archipelago3dService {
         pylon.position.set(x, y + 1.3, z);
         pylon.castShadow = true;
         group.add(pylon);
+      } else if (biome === 'japan') {
+        // Red Japanese Pagoda shrine peak
+        const pagodaMat = new THREE.MeshStandardMaterial({
+          color: 0xef4444, // Red vermilion
+          roughness: 0.5,
+          flatShading: true,
+        });
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: 0x1f2937, // Dark tile roof
+          roughness: 0.6,
+          flatShading: true,
+        });
+        for (let tier = 0; tier < 3; tier++) {
+          const body = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2 - tier * 0.3, 0.45, 1.2 - tier * 0.3),
+            pagodaMat,
+          );
+          body.position.set(x, y + 0.22 + tier * 0.6, z);
+          body.castShadow = true;
+          group.add(body);
+
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.0 - tier * 0.25, 0.3, 4), roofMat);
+          roof.position.set(x, y + 0.55 + tier * 0.6, z);
+          roof.rotation.y = Math.PI / 4;
+          roof.castShadow = true;
+          group.add(roof);
+        }
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1562,6 +1595,33 @@ export class Archipelago3dService {
         cube.rotation.y = 0.6;
         cube.castShadow = true;
         group.add(cube);
+      } else if (biome === 'japan') {
+        // Japanese cherry / plum blossom tree + stone lantern
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3728, roughness: 0.9 });
+        const foliageMat = new THREE.MeshStandardMaterial({
+          color: 0xf43f5e,
+          roughness: 0.6,
+          flatShading: true,
+        });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 1.0, 6), trunkMat);
+        trunk.position.set(x - 0.25, y + 0.5, z - 0.2);
+        trunk.castShadow = true;
+        group.add(trunk);
+        const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), foliageMat);
+        foliage.position.set(x - 0.25, y + 1.25, z - 0.2);
+        foliage.castShadow = true;
+        group.add(foliage);
+
+        // Stone lantern
+        const lanternMat = new THREE.MeshStandardMaterial({
+          color: 0x9ca3af,
+          roughness: 0.8,
+          flatShading: true,
+        });
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.3), lanternMat);
+        lantern.position.set(x + 0.35, y + 0.25, z + 0.25);
+        lantern.castShadow = true;
+        group.add(lantern);
       } else {
         // Basalt rocks
         const rock = new THREE.Mesh(
@@ -1577,7 +1637,14 @@ export class Archipelago3dService {
     } else if (tile.role === 'road') {
       // Dirt path / cobblestones connecting the hexagon
       const pathMat = new THREE.MeshStandardMaterial({
-        color: biome === 'snow' ? 0x94a3b8 : biome === 'space' ? 0x6b7280 : 0x78350f,
+        color:
+          biome === 'snow'
+            ? 0x94a3b8
+            : biome === 'space'
+              ? 0x6b7280
+              : biome === 'japan'
+                ? 0x69584b
+                : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });

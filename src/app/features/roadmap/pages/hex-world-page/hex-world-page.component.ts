@@ -205,7 +205,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** What the librarian keeps: every annex read, and those of the stretches with no challenge. */
-  private libraryContext(): LibrarianContext {
+  private libraryContext(character?: NpcCharacter): LibrarianContext {
     const byNpc = !!this.layout?.annexesByNpc;
     // Moon: the librarian hands the annexes of stretches with no challenge (no keeper has them);
     // elsewhere those are chests too
@@ -217,6 +217,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const all = this.annexesOf();
     const held = (this.layout?.attachments ?? []).filter(x => loose.has(x.moduleId));
     return {
+      character,
       sectionTitle: this.title(),
       read: all.filter(a => a.read),
       held: all.filter(a => held.some(x => x.attachmentId === a.id)),
@@ -231,7 +232,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (!talk) return null;
       const { npc, step } = talk;
       if (npc.role === 'librarian') {
-        const lines = librarianTalk(this.libraryContext());
+        const lines = librarianTalk(this.libraryContext(npc.character));
         const at = typeof step === 'number' ? step : lines.length - 1;
         return { character: npc.character, frame: lines[Math.min(at, lines.length - 1)] };
       }

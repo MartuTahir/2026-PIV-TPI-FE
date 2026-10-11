@@ -714,11 +714,47 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
+  it('japan: deterministic cherry blossom biome with pagoda, train station, torii gates, and red plum trees', () => {
+    expect(biomeOf({ biome: 'japan' })).toBe('japan');
+    const wJ1 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    const wJ2 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    expect(wJ1).toEqual(wJ2);
+    expect(wJ1.biome).toBe('japan');
+
+    // Terminus castle is replaced by Japanese train station
+    expect(wJ1.castle.model).toContain('train_station.glb');
+
+    // Challenge towers are pagodas
+    const challengeTowers = wJ1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(challengeTowers.every(t => t.model.includes('pagoda.glb'))).toBe(true);
+
+    // Torii gates placed on the path leading to each node
+    const toriiGates = wJ1.decor.filter(d => d.model.includes('torii_gate.glb'));
+    expect(toriiGates.length).toBeGreaterThanOrEqual(1);
+
+    // Japan nature decor includes Red Plum trees and Stone Lanterns
+    expect(wJ1.decor.some(d => d.model.includes('Tree_RedPlum.gltf'))).toBe(true);
+    expect(wJ1.decor.some(d => d.model.includes('StoneLantern.gltf'))).toBe(true);
+
+    // Maestro Panda NPC is present as librarian at spawn
+    const pandaNpc = wJ1.npcs.find(n => n.model.includes('panda.glb'));
+    expect(pandaNpc).toBeDefined();
+    expect(pandaNpc?.role).toBe('librarian');
+
+    // Layout structure is identical to meadow (same seed, same tile coordinates)
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wJ1.modules.map(m => [m.q, m.r])).toEqual(wP.modules.map(m => [m.q, m.r]));
+    expect(wJ1.roads.map(r => [r.q, r.r])).toEqual(wP.roads.map(r => [r.q, r.r]));
+  });
+
   it('isWorldBiome narrows only the known world biomes', () => {
     expect(isWorldBiome('space')).toBe(true);
     expect(isWorldBiome('lava')).toBe(true);
     expect(isWorldBiome('cemetery')).toBe(true);
+    expect(isWorldBiome('cyberpunk')).toBe(true);
+    expect(isWorldBiome('japan')).toBe(true);
     expect(isWorldBiome('Space')).toBe(false);
+    expect(isWorldBiome('Japan')).toBe(false);
     expect(isWorldBiome('moon')).toBe(false);
     expect(isWorldBiome(null)).toBe(false);
   });

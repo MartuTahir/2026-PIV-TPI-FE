@@ -9,6 +9,7 @@ export const WORLD_BIOMES: readonly Biome[] = [
   'snow',
   'lava',
   'space',
+  'japan',
   'cemetery',
   'cyberpunk',
 ];
@@ -96,6 +97,23 @@ export const CEMETERY_LANDMARKS = cemeteryModels('crypt', 'cross_column', 'pilla
 export const CEMETERY_LIGHTS = cemeteryModels('lightpost_single', 'lantern_candle');
 const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin_carved');
 
+// Japan biome assets: Torii, Pagoda (challenges), Train Station (end), Red Plum trees, stone lanterns, etc.
+const JAPAN_DIR = `${G}/decoration/japan`;
+const JAPAN_TORII = `${JAPAN_DIR}/torii_gate.glb`;
+const JAPAN_PAGODA = `${JAPAN_DIR}/pagoda.glb`;
+const JAPAN_TRAIN_STATION = `${JAPAN_DIR}/train_station.glb`;
+const JAPAN_TREE = `${JAPAN_DIR}/Tree_RedPlum.gltf`;
+const JAPAN_LANTERN = `${JAPAN_DIR}/StoneLantern.gltf`;
+const JAPAN_VENDING = `${JAPAN_DIR}/vending_machine.glb`;
+const JAPAN_DANGLO = `${JAPAN_DIR}/Sweets_RiceDumpling_Spring.gltf`;
+const JAPAN_HOUSE = `${JAPAN_DIR}/House_4x5.gltf`;
+const JAPAN_FENCE = `${JAPAN_DIR}/Fence_Wood.gltf`;
+const JAPAN_BOXES = `${JAPAN_DIR}/WoodenBox_Stack.gltf`;
+const JAPAN_BARREL = `${JAPAN_DIR}/Barrel.gltf`;
+const JAPAN_MARKET_FLAT = `${JAPAN_DIR}/MarketStall_Table_Flat.gltf`;
+const JAPAN_MARKET_TIERED = `${JAPAN_DIR}/MarketStall_Table_Tiered.gltf`;
+const JAPAN_PANDA = `${JAPAN_DIR}/panda.glb`;
+
 /**
  * Buildings of the nodes per biome: the tower of each challenge and the building at each annex
  * spot. A biome without an entry, or without one of the two, keeps the medieval pack in the
@@ -104,6 +122,10 @@ const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
   tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
+  /** Castle / terminus building at the end of the road. */
+  castle?: string;
+  /** Scale factor for the terminus castle building. */
+  castleScale?: number;
   /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
   annexes?: string[];
 }
@@ -125,6 +147,14 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
   cyberpunk: {
     tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
     annexes: [...CYBER.homes],
+  },
+  japan: {
+    tower: {
+      model: JAPAN_PAGODA,
+    },
+    castle: JAPAN_TRAIN_STATION,
+    castleScale: 0.9,
+    annexes: [JAPAN_HOUSE, JAPAN_MARKET_FLAT, JAPAN_MARKET_TIERED],
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -233,6 +263,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const space = biome === 'space';
   const cemetery = biome === 'cemetery';
   const cyber = biome === 'cyberpunk';
+  const japan = biome === 'japan';
+  const toriiGates: { q: number; r: number; targetQ: number; targetR: number }[] = [];
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -282,10 +314,17 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   connect(-2, 0, mkDoor.q, mkDoor.r, '__start');
   connect(mkDoor.q, mkDoor.r, mkSpot.q, mkSpot.r, '__start');
   taken.add(key(mkSpot.q, mkSpot.r));
+  if (japan) {
+    toriiGates.push({ q: mkDoor.q, r: mkDoor.r, targetQ: mkSpot.q, targetR: mkSpot.r });
+  }
   modules.push({
     q: mkSpot.q,
     r: mkSpot.r,
-    model: cyber ? CYBER.market : `${G}/buildings/${color}/building_market_${color}.gltf`,
+    model: cyber
+      ? CYBER.market
+      : japan
+        ? `${JAPAN_DIR}/House_4x5.gltf`
+        : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -359,6 +398,14 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     connect(curQ, curR, towerDoor.q, towerDoor.r, m.id);
     connect(towerDoor.q, towerDoor.r, towerSpot.q, towerSpot.r, m.id);
     taken.add(key(towerSpot.q, towerSpot.r));
+    if (japan) {
+      toriiGates.push({
+        q: towerDoor.q,
+        r: towerDoor.r,
+        targetQ: towerSpot.q,
+        targetR: towerSpot.r,
+      });
+    }
     modules.push({
       q: towerSpot.q,
       r: towerSpot.r,
@@ -450,6 +497,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const endR = curR;
   connect(curQ + 3, curR, endQ, endR, '__end');
   taken.add(key(endQ, endR));
+  if (japan) {
+    toriiGates.push({ q: castleDoor.q, r: castleDoor.r, targetQ: endQ, targetR: endR });
+  }
 
   // 5. Resolve road pieces and rotations through Auto-Tiling
   for (const [k, nbs] of roadEdges) {
@@ -563,7 +613,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const isletDecor: Placed[] = [];
   const mounts = space
     ? SPACE_MOUNTS
-    : (desert || snow || lava || cemetery || cyber
+    : (japan || desert || snow || lava || cemetery || cyber
         ? ['mountain_A', 'mountain_B', 'mountain_C']
         : [
             'mountain_A',
@@ -586,18 +636,20 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...CYBER.isletProps]
     : space
       ? [...SPACE_ROCKS, ...SPACE_PLANTS]
-      : cemetery
-        ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
-        : desert || snow || lava
-          ? [
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-            ]
-          : [
-              `${G}/decoration/nature/tree_single_A.gltf`,
-              `${G}/decoration/nature/tree_single_B.gltf`,
-              `${G}/decoration/nature/trees_A_medium.gltf`,
-            ];
+      : japan
+        ? [JAPAN_TREE, JAPAN_LANTERN]
+        : cemetery
+          ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
+          : desert || snow || lava
+            ? [
+                `${G}/decoration/nature/rock_single_A.gltf`,
+                `${G}/decoration/nature/rock_single_B.gltf`,
+              ]
+            : [
+                `${G}/decoration/nature/tree_single_A.gltf`,
+                `${G}/decoration/nature/tree_single_B.gltf`,
+                `${G}/decoration/nature/trees_A_medium.gltf`,
+              ];
 
   for (let i = 0; i < nR; i++) {
     let center: TileRef | null = null;
@@ -726,32 +778,39 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...CYBER.decor]
     : space
       ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
-      : cemetery
-        ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
-        : desert
-          ? [
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-              ...CACTUS,
-            ]
-          : snow
+      : japan
+        ? [
+            JAPAN_TREE,
+            JAPAN_LANTERN,
+            `${G}/decoration/nature/rock_single_A.gltf`,
+            `${G}/decoration/nature/rock_single_B.gltf`,
+          ]
+        : cemetery
+          ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
+          : desert
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
-                ...SNOW,
+                ...CACTUS,
               ]
-            : lava
+            : snow
               ? [
                   `${G}/decoration/nature/rock_single_A.gltf`,
                   `${G}/decoration/nature/rock_single_B.gltf`,
+                  ...SNOW,
                 ]
-              : [
-                  `${G}/decoration/nature/trees_A_medium.gltf`,
-                  `${G}/decoration/nature/tree_single_A.gltf`,
-                  `${G}/decoration/nature/tree_single_B.gltf`,
-                  `${G}/decoration/nature/rock_single_A.gltf`,
-                  `${G}/decoration/nature/rock_single_B.gltf`,
-                ];
+              : lava
+                ? [
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ]
+                : [
+                    `${G}/decoration/nature/trees_A_medium.gltf`,
+                    `${G}/decoration/nature/tree_single_A.gltf`,
+                    `${G}/decoration/nature/tree_single_B.gltf`,
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -773,43 +832,55 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     ? [...CYBER.decor]
     : space
       ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
-      : cemetery
+      : japan
         ? [
-            ...CEMETERY_LANDMARKS,
-            ...CEMETERY_LIGHTS,
-            ...CEMETERY_PROPS,
-            ...CEMETERY_GRAVES.slice(0, 3),
-            ...CEMETERY_TREES,
+            JAPAN_TREE,
+            JAPAN_LANTERN,
+            JAPAN_BOXES,
+            JAPAN_BARREL,
+            JAPAN_FENCE,
+            JAPAN_MARKET_FLAT,
+            JAPAN_DANGLO,
+            JAPAN_VENDING,
+            `${G}/decoration/nature/rock_single_A.gltf`,
           ]
-        : desert
+        : cemetery
           ? [
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-              ...CACTUS,
-              TUMBLEWEED,
-              'proc:huesos',
+              ...CEMETERY_LANDMARKS,
+              ...CEMETERY_LIGHTS,
+              ...CEMETERY_PROPS,
+              ...CEMETERY_GRAVES.slice(0, 3),
+              ...CEMETERY_TREES,
             ]
-          : snow
+          : desert
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
-                ...SNOW,
+                ...CACTUS,
+                TUMBLEWEED,
+                'proc:huesos',
               ]
-            : lava
+            : snow
               ? [
                   `${G}/decoration/nature/rock_single_A.gltf`,
                   `${G}/decoration/nature/rock_single_B.gltf`,
+                  ...SNOW,
                 ]
-              : [
-                  `${G}/decoration/nature/tree_single_A.gltf`,
-                  `${G}/decoration/nature/tree_single_B.gltf`,
-                  `${G}/decoration/nature/trees_A_medium.gltf`,
-                  `${G}/decoration/nature/rock_single_A.gltf`,
-                  `${G}/decoration/nature/rock_single_B.gltf`,
-                  `${G}/decoration/props/tent.gltf`,
-                  `${G}/decoration/props/barrel.gltf`,
-                  `${G}/decoration/props/crate_A_small.gltf`,
-                ];
+              : lava
+                ? [
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ]
+                : [
+                    `${G}/decoration/nature/tree_single_A.gltf`,
+                    `${G}/decoration/nature/tree_single_B.gltf`,
+                    `${G}/decoration/nature/trees_A_medium.gltf`,
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                    `${G}/decoration/props/tent.gltf`,
+                    `${G}/decoration/props/barrel.gltf`,
+                    `${G}/decoration/props/crate_A_small.gltf`,
+                  ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
@@ -865,6 +936,27 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       if (!spot) break;
       const pick = pool[Math.floor(rand() * pool.length)];
       decor.push({ ...spot, model: pick, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
+    }
+  }
+  if (japan) {
+    for (const tg of toriiGates) {
+      decor.push({
+        q: tg.q,
+        r: tg.r,
+        model: JAPAN_TORII,
+        ox: 0,
+        oz: 0,
+        rotY: faceDoor(tg.q, tg.r, tg.targetQ, tg.targetR),
+        s: 1.0,
+      });
+    }
+    if (!decor.some(d => d.model === JAPAN_TREE)) {
+      const spot =
+        blobTiles.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ??
+        free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
+      if (spot) {
+        decor.push({ ...spot, model: JAPAN_TREE, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
+      }
     }
   }
   decor.push(...isletDecor);
@@ -1009,12 +1101,13 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       character: NpcCharacter,
       role: NpcSpot['role'],
       moduleId: string,
+      modelOverride?: string,
     ): void => {
       npcs.push({
         q: at.q,
         r: at.r,
         patrolTo,
-        model: spaceNpcModel(character),
+        model: modelOverride ?? spaceNpcModel(character),
         character,
         role,
         moduleId,
@@ -1037,7 +1130,27 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         if (spot) place(spot[0], spot[1], character, 'keeper', tower.moduleId);
       });
     const library = patrolNextTo('__start', librarySpot ?? spawn, [1]);
-    if (library) place(library[0], library[1], LIBRARIAN, 'librarian', LIBRARY_ID);
+    if (library) {
+      if (japan) {
+        place(
+          library[0],
+          library[1],
+          {
+            name: 'Maestro Panda',
+            kind: 'adventurer',
+            file: '',
+            emoji: '🐼',
+            greeting:
+              '¡Konnichiwa! Te doy la bienvenida a la aldea. Cruza los arcos Torii y visita las pagodas.',
+          },
+          'librarian',
+          LIBRARY_ID,
+          JAPAN_PANDA,
+        );
+      } else {
+        place(library[0], library[1], LIBRARIAN, 'librarian', LIBRARY_ID);
+      }
+    }
   }
 
   // Volcanoes: new volcano-type islets only in the lava biome (they do not replace existing ones)
@@ -1138,11 +1251,13 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     castle: {
       q: endQ,
       r: endR,
-      model: cyber ? CYBER.castle : `${G}/buildings/${color}/building_castle_${color}.gltf`,
+      model: cyber
+        ? CYBER.castle
+        : (buildings?.castle ?? `${G}/buildings/${color}/building_castle_${color}.gltf`),
       ox: 0,
       oz: 0,
       rotY: faceDoor(endQ, endR, castleDoor.q, castleDoor.r),
-      s: 1.3,
+      s: buildings?.castleScale ?? 1.3,
     },
     hqs: [],
     modules,

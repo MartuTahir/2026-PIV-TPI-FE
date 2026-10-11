@@ -199,6 +199,33 @@ const CEMETERY_LIGHT_INTENSITY = 2.2;
 const MIST_COUNT = 16;
 const MIST_OPACITY = 0.2;
 const WISP_COUNT = 36;
+
+// Japan biome props (Torii, Pagoda, Train station, Red Plum trees, Stone lanterns, etc.)
+const JAPAN = `${G}/decoration/japan`;
+const JAPAN_SCALE: Record<string, number> = {
+  [`${JAPAN}/torii_gate.glb`]: 3.2,
+  [`${JAPAN}/pagoda.glb`]: 0.00024,
+  [`${JAPAN}/train_station.glb`]: 0.45,
+  [`${JAPAN}/Tree_RedPlum.gltf`]: 0.4,
+  [`${JAPAN}/StoneLantern.gltf`]: 0.5,
+  [`${JAPAN}/House_4x5.gltf`]: 0.3,
+  [`${JAPAN}/MarketStall_Table_Flat.gltf`]: 0.45,
+  [`${JAPAN}/MarketStall_Table_Tiered.gltf`]: 0.45,
+  [`${JAPAN}/WoodenBox_Stack.gltf`]: 0.45,
+  [`${JAPAN}/Barrel.gltf`]: 0.45,
+  [`${JAPAN}/Fence_Wood.gltf`]: 0.45,
+  [`${JAPAN}/Sweets_RiceDumpling_Spring.gltf`]: 0.5,
+  [`${JAPAN}/vending_machine.glb`]: 0.13,
+  [`${JAPAN}/panda.glb`]: 0.0038,
+};
+const JAPAN_LIFT: Record<string, number> = {
+  [`${JAPAN}/torii_gate.glb`]: 0.22,
+  [`${JAPAN}/pagoda.glb`]: 0.05,
+  [`${JAPAN}/train_station.glb`]: 0.42,
+  [`${JAPAN}/vending_machine.glb`]: 1.05,
+};
+const isJapanProp = (m: string): boolean => m.startsWith(`${JAPAN}/`);
+
 // Planets floating around the board (ambience only: no collision, not part of the seed).
 const SPACE_PLANETS = [
   { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
@@ -312,6 +339,8 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
+  japan: { sky: 0xffeef2, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
+  zombie: { sky: 0x2a3d2e, hemiGround: 0x3b4d3c, sand: 0x4a4d3b, road: 0x33332d, water: 0x4d6633 },
   // Night graveyard: withered grass, dark earth path and murky water
   cemetery: {
     sky: 0x232838,
@@ -449,6 +478,10 @@ export class World3dService {
   private planets: { g: THREE.Group; baseY: number; spin: number; phase: number }[] = [];
   private effectsOn = true;
   private biome: Biome = 'meadow';
+  private japanCityGroup: THREE.Group | null = null;
+  private japanApartmentGroup: THREE.Group | null = null;
+  private inStore = false;
+  private islandRadius = 28;
   private clickCleanups: (() => void)[] = [];
   private grow: { o: THREE.Object3D; base: THREE.Vector3; t0: number }[] = [];
   private booted = false;
@@ -966,7 +999,8 @@ export class World3dService {
       this.biome === 'desert' ||
       this.biome === 'snow' ||
       this.biome === 'lava' ||
-      this.biome === 'cemetery'
+      this.biome === 'cemetery' ||
+      this.biome === 'japan'
     ) {
       const fog = this.scene.fog as THREE.Fog | null;
       if (fog) fog.color.setHex(style.sky);
@@ -1069,9 +1103,13 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      // In space and cyberpunk the sky is the background: the store image arrives later and must
-      // not cover it
-      if (this.currentTheme === 'tabletop' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+      // In space/cyberpunk/japan the sky or room model is the background
+      if (
+        this.currentTheme === 'tabletop' &&
+        this.biome !== 'space' &&
+        this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan'
+      )
         this.scene.background = tex;
     });
 
@@ -1079,7 +1117,12 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+      if (
+        this.currentTheme === 'arcade' &&
+        this.biome !== 'space' &&
+        this.biome !== 'cyberpunk' &&
+        this.biome !== 'japan'
+      )
         this.scene.background = tex;
     });
 
@@ -1153,7 +1196,14 @@ export class World3dService {
     const space = this.biome === 'space';
     const cemetery = this.biome === 'cemetery';
     const cyber = this.biome === 'cyberpunk';
-    const tinted = this.biome === 'desert' || snow || lava || space || cemetery || cyber;
+    const tinted =
+      this.biome === 'desert' ||
+      snow ||
+      lava ||
+      space ||
+      cemetery ||
+      cyber ||
+      this.biome === 'japan';
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -1205,6 +1255,7 @@ export class World3dService {
       if (p.s) m.scale.setScalar(p.s);
       if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
       this.fitCyber(m, p.model);
+      if (isJapanProp(p.model)) this.normalizeJapanProp(m, p.model);
       if (snow) this.snowcap(m);
       if (cemetery) this.sand(m, 0x8a8f9c, false); // cold, darker rock under the night sky
       if (lava) {
@@ -1280,6 +1331,7 @@ export class World3dService {
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
       this.fitCyber(m, model);
+      if (isJapanProp(model)) this.normalizeJapanProp(m, model);
       shadowed(m);
       this.scene.add(m);
       this.colliders.push({ x, z, r: rad });
@@ -1314,6 +1366,7 @@ export class World3dService {
       // units, so the building's normalization scales them along
       for (const part of m.parts ?? []) g.add(await this.assets.load(part));
       if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
+      if (isJapanProp(m.model)) this.normalizeJapanProp(g, m.model);
       g.position.x = x;
       g.position.z = z;
       g.rotation.y = m.rotY;
@@ -1357,6 +1410,7 @@ export class World3dService {
       if (layout.annexesByNpc) {
         const prop = await this.assets.load(x.model);
         if (isSpaceProp(x.model)) this.normalizeSpaceProp(prop, x.model);
+        if (isJapanProp(x.model)) this.normalizeJapanProp(prop, x.model);
         prop.position.x += px;
         prop.position.z += pz;
         prop.rotation.y = x.rotY;
@@ -1366,6 +1420,7 @@ export class World3dService {
         continue;
       }
       const g = await this.assets.load(x.model);
+      if (isJapanProp(x.model)) this.normalizeJapanProp(g, x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
@@ -1416,6 +1471,8 @@ export class World3dService {
         g.position.y += (CEMETERY_LIFT[d.model] ?? 0) * g.scale.x;
         const flame = CEMETERY_FLAME_HEIGHT[d.model];
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
+      } else if (isJapanProp(d.model)) {
+        this.normalizeJapanProp(g, d.model);
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {
@@ -1434,11 +1491,16 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
+      const isCustomModel = spot.model && spot.model !== ADVENTURER_NPC_MODEL;
       const [model, clips] =
-        kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL
+        !isCustomModel && (kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL)
           ? await this.buildLibrarian()
           : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      if (kind !== 'adventurer') model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
+      if (spot.model.endsWith('panda.glb')) {
+        model.scale.setScalar(0.0038 * (size ?? 1));
+      } else if (kind !== 'adventurer') {
+        model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
+      }
       if (tint !== undefined) this.tintNpc(model, tint);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
@@ -1505,6 +1567,15 @@ export class World3dService {
       this.startStarfield(cx, cz, radius);
       this.startSpaceSky();
       await this.addPlanets(cx, cz, radius);
+    }
+
+    // Japan: distant city skylines framing the horizon
+    if (this.biome === 'japan') {
+      const pts = layout.tiles.map(t => this.ax(t.q, t.r));
+      const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+      const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+      const radius = Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz)));
+      await this.addDistantCities(cx, cz, radius);
     }
 
     // Meadow fauna: little fish jumping in the water and a flock of birds
@@ -1591,6 +1662,7 @@ export class World3dService {
   applyTheme(theme: EnvironmentTheme): void {
     this.currentTheme = theme;
     const islandRadius = (this.layout?.boundR ?? 14) * this.sx;
+    this.islandRadius = islandRadius;
 
     // 1. Remove and dispose of the previous environment
     if (this.environmentGroup) {
@@ -1643,12 +1715,17 @@ export class World3dService {
       this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      if (this.tabletopBg) {
+      if (this.biome === 'japan') {
+        this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
+        this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
+      } else if (this.tabletopBg) {
         this.scene.background = this.tabletopBg;
       } else {
         this.scene.background = new THREE.Color(0x231610);
       }
-      this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+      if (this.biome !== 'japan') {
+        this.scene.fog = new THREE.Fog(0x231610, 50, 130);
+      }
 
       if (this.hemiLight) {
         this.hemiLight.color.setHex(0xfff1e0);
@@ -2279,6 +2356,7 @@ export class World3dService {
       const marketId = bestMarket?.moduleId ?? null;
       if (marketId !== this.lastNearMarketId) {
         this.lastNearMarketId = marketId;
+        void this.setInStore(bestMarket !== null);
         this.ngZone.run(() => this.callbacks?.onNearMarket(bestMarket));
       }
 
@@ -2687,6 +2765,113 @@ export class World3dService {
     // The kit's rocks are Mars-brown: moon rock is gray (big ring rocks a shade darker)
     if (model.includes('/rock_large_')) this.sand(g, 0x7c7f8a, true);
     else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
+  }
+
+  /** Brings a Japan kit model to the hexagon pack's scale (on top of the layout's own `s`). */
+  private normalizeJapanProp(g: THREE.Group, model: string): void {
+    if (model.endsWith('vending_machine.glb')) {
+      for (const c of g.children) {
+        c.position.x -= 7.646;
+        c.position.z -= 0.666;
+      }
+    }
+    g.scale.multiplyScalar(JAPAN_SCALE[model] ?? 1.0);
+    g.position.y += (JAPAN_LIFT[model] ?? 0) * g.scale.x;
+  }
+
+  /**
+   * Distant city skyline for Japan biome: repeats city_distant.glb in an outer ring
+   * (radius 60-80) forming an urban skyline silhouette in the far distance.
+   */
+  private async addDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
+    if (this.japanCityGroup) {
+      this.scene.remove(this.japanCityGroup);
+      this.japanCityGroup = null;
+    }
+    const group = new THREE.Group();
+    const cityModelPath = `${JAPAN}/city_distant.glb`;
+    const cityBase = await this.assets.load(cityModelPath);
+
+    // Place 24 city clusters in two concentric rings around the island
+    const count = 24;
+    const baseRadius = Math.max(55, islandR + 32);
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (i % 3) * 0.08;
+      const ringOffset = (i % 2 === 0 ? 0 : 12) + Math.sin(i * 3.7) * 4;
+      const dist = baseRadius + ringOffset;
+      const x = cx + Math.cos(angle) * dist;
+      const z = cz + Math.sin(angle) * dist;
+
+      const cluster = cityBase.clone();
+      cluster.position.set(x, -0.6, z);
+      cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
+      cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
+
+      // Soft aerial perspective tinting matching Japan sky
+      cluster.traverse(o => {
+        if ((o as THREE.Mesh).isMesh) {
+          const m = o as THREE.Mesh;
+          const mat = (m.material as THREE.MeshStandardMaterial).clone();
+          mat.color.lerp(new THREE.Color(0xd8b4fe), 0.25);
+          m.material = mat;
+        }
+      });
+
+      group.add(cluster);
+    }
+
+    this.japanCityGroup = group;
+    this.scene.add(group);
+  }
+
+  /**
+   * Japan apartment store interior: activated only when entering the store / market.
+   * Places apartment.glb as a subtle surrounding architectural backdrop.
+   */
+  public async setInStore(inStore: boolean): Promise<void> {
+    if (this.inStore === inStore) return;
+    this.inStore = inStore;
+    if (this.biome !== 'japan') return;
+
+    if (inStore) {
+      if (!this.japanApartmentGroup) {
+        await this.buildJapanApartmentEnvironment(this.islandRadius);
+      } else {
+        this.japanApartmentGroup.visible = true;
+      }
+      if (this.japanCityGroup) {
+        this.japanCityGroup.visible = false;
+      }
+    } else {
+      if (this.japanApartmentGroup) {
+        this.japanApartmentGroup.visible = false;
+      }
+      if (this.japanCityGroup) {
+        this.japanCityGroup.visible = true;
+      }
+    }
+  }
+
+  private async buildJapanApartmentEnvironment(islandRadius: number): Promise<void> {
+    if (this.japanApartmentGroup) {
+      this.scene.remove(this.japanApartmentGroup);
+      this.japanApartmentGroup = null;
+    }
+    try {
+      const group = new THREE.Group();
+      const aptModel = await this.assets.load(`${JAPAN}/apartment.glb`);
+      const apt = aptModel.clone();
+      const scale = Math.max(0.18, (islandRadius / 15) * 0.18);
+      apt.scale.setScalar(scale);
+      apt.position.set(0, -1.02, 0);
+      group.add(apt);
+
+      this.japanApartmentGroup = group;
+      this.scene.add(group);
+    } catch {
+      // Fallback silently if apartment background asset fails to load
+    }
   }
 
   /** Starfield (space only): points over the island; the loop twinkles and turns it on its center. */
@@ -3830,6 +4015,8 @@ export class World3dService {
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
     this.environmentGroup = null;
+    this.japanCityGroup = null;
+    this.japanApartmentGroup = null;
     this.assets.dispose();
     this.renderer?.dispose();
     this.renderer = null;

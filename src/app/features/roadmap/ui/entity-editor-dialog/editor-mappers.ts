@@ -17,6 +17,9 @@ export function toEditorBiome(biome: RoadmapBiome | undefined): EditorBiome {
   if (biome === 'Snow') return 'snow';
   if (biome === 'Nether') return 'lava';
   if (biome === 'Space') return 'space';
+  if (biome === 'Japan') return 'japan';
+  if (biome === 'Zombie') return 'zombie';
+  if (biome === 'Cemetery') return 'cemetery';
   if (biome === 'Cyberpunk') return 'cyberpunk';
   return 'meadow';
 }
@@ -27,6 +30,9 @@ export function toRoadmapBiome(biome: EditorBiome): RoadmapBiome {
   if (biome === 'snow') return 'Snow';
   if (biome === 'lava') return 'Nether';
   if (biome === 'space') return 'Space';
+  if (biome === 'japan') return 'Japan';
+  if (biome === 'zombie') return 'Zombie';
+  if (biome === 'cemetery') return 'Cemetery';
   if (biome === 'cyberpunk') return 'Cyberpunk';
   return 'Forest';
 }
