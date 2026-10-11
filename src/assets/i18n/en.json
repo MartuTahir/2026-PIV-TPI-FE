@@ -875,11 +875,11 @@
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "forgot": "I forgot my password",
       "submit": "Sign in",
       "submitting": "Signing in…",
-      "noAccount": "No account yet?",
-      "register": "Sign up",
       "errors": {
         "emailInvalid": "Enter a valid email.",
         "passwordRequired": "The password is missing.",
