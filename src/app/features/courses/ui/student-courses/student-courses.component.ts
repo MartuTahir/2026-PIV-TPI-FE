@@ -256,9 +256,9 @@ export class StudentCoursesComponent {
   ];
 
   readonly tabs: GenericTabItem[] = [
-    { id: 'active', label: 'En curso', icon: 'book' },
-    { id: 'history', label: 'Historial / Anteriores', icon: 'clock' },
-    { id: 'all', label: 'Todas', icon: 'folder' },
+    { id: 'active', label: 'En curso' },
+    { id: 'history', label: 'Historial / Anteriores' },
+    { id: 'all', label: 'Todas' },
   ];
 
   readonly subtitle = computed<string>(() => TAB_SUBTITLES[this.tab()]);
