@@ -828,9 +828,12 @@ export class ArcadeWalkwayComponent {
 
   /** The floating hint over the player: the ladder in reach when nothing else is near. */
   readonly promptLabel = computed(() => {
+    if (this.submitted()) {
+      return null;
+    }
     const near = this.nearby();
     if (near === 'door') {
-      return this.submitted() || this.disabled() ? null : 'Entregar (E)';
+      return this.disabled() ? null : 'Entregar (E)';
     }
     const at = this.nearbySpot();
     if (at !== null) {
@@ -1251,11 +1254,18 @@ export class ArcadeWalkwayComponent {
     }
   }
 
-  /** Talks to the character next to the player, uses a spot, or uses the exit. */
+  /**
+   * Talks to the character next to the player, uses a spot, or uses the exit. Once the
+   * attempt is submitted nothing opens: the finish sign would cover it, and the detail
+   * is where the answers are reviewed.
+   */
   interact(): void {
+    if (this.submitted()) {
+      return;
+    }
     const near = this.nearby();
     if (near === 'door') {
-      if (!this.submitted() && !this.disabled()) {
+      if (!this.disabled()) {
         this.askToExit();
       }
       return;
@@ -1778,6 +1788,10 @@ export class ArcadeWalkwayComponent {
    * way is not jumped over: the dialog of its character opens instead.
    */
   goToNext(): void {
+    // The button is gone once submitted; this keeps a stale click from opening a question.
+    if (this.submitted()) {
+      return;
+    }
     const target = this.nextTarget();
     const destination = target === 'door' ? this.doorX() : this.npcX(target);
     // An empty hole ahead stops the jump: the character whose bridge it is comes first.

@@ -655,9 +655,12 @@
         <span class="hud-count">Respondidas {{ answeredCount() }}/{{ questions().length }}</span>
       </div>
       <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
-      <button type="button" class="pixel-button" [disabled]="busy()" (click)="goToNext()">
-        {{ nextLabel() }}
-      </button>
+      <!-- Once submitted there is nothing left to answer, so the jump would only open a question under the finish sign. -->
+      @if (!submitted()) {
+        <button type="button" class="pixel-button" [disabled]="busy()" (click)="goToNext()">
+          {{ nextLabel() }}
+        </button>
+      }
     </div>
 
     <!-- Only on a touch screen: elsewhere they are hidden and inert, so nothing focusable hides from a screen reader. -->

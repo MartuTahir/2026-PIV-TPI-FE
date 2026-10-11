@@ -292,6 +292,32 @@ describe('ArcadeWalkwayComponent', () => {
     expect(exit).not.toHaveBeenCalled();
   });
 
+  it('drops the jump button once the attempt was submitted', () => {
+    const host = render();
+    fixture.componentRef.setInput('submitted', true);
+    fixture.detectChanges();
+
+    const labels = Array.from(host.querySelectorAll('.hud button'), button =>
+      button.textContent?.trim(),
+    );
+    walkway.goToNext();
+
+    expect(labels).not.toContain('Ir al siguiente personaje');
+    expect(walkway.openIndex()).toBeNull();
+  });
+
+  it('opens no question when talking to a character after submitting', () => {
+    render();
+    fixture.componentRef.setInput('submitted', true);
+    walkway.playerX.set(walkway.npcX(0));
+
+    walkway.interact();
+
+    expect(walkway.promptLabel()).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+    expect(walkway.signIndex()).toBeNull();
+  });
+
   it('marks the characters already answered', () => {
     const host = render('FREE', { 8: { value: false } });
 
