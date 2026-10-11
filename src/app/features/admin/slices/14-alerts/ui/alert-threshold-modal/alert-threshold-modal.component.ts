@@ -55,6 +55,9 @@ export class AlertThresholdModalComponent {
   /** Threshold being edited, or null if creating a new one. */
   readonly initialThreshold = input<AlertThreshold | null>(null);
 
+  /** Existing thresholds used to detect duplicate rules in creation mode. */
+  readonly existingThresholds = input<AlertThreshold[]>([]);
+
   /** Emitted with the payload when saving. */
   readonly save = output<AlertThresholdRequest>();
 
@@ -129,7 +132,12 @@ export class AlertThresholdModalComponent {
    * @param value text typed in the field.
    */
   onMinChange(value: string): void {
-    this.minValue.set(value.trim() === '' ? null : Number(value));
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.minValue.set(null);
+      return;
+    }
+    this.minValue.set(Number(trimmed));
   }
 
   /**
@@ -138,25 +146,107 @@ export class AlertThresholdModalComponent {
    * @param value text typed in the field.
    */
   onMaxChange(value: string): void {
-    this.maxValue.set(value.trim() === '' ? null : Number(value));
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.maxValue.set(null);
+      return;
+    }
+    this.maxValue.set(Number(trimmed));
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');
 
-  readonly validationError = computed<string | null>(() => {
-    const min = this.minValue();
-    const max = this.maxValue();
+  /** Error text for the course identifier input. */
+  readonly courseIdError = computed<string>(() => {
+    const trimmed = this.courseId().trim();
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'El ID de curso no puede ser "ALL" (palabra reservada).';
+    }
+    if (trimmed.length > 64) {
+      return 'El ID de curso no puede superar los 64 caracteres.';
+    }
+    return '';
+  });
 
-    if (min != null && min < 0) {
+  /** Error text when a duplicate threshold exists for the indicator and scope. */
+  readonly duplicateError = computed<string>(() => {
+    if (this.isEditing()) {
+      return '';
+    }
+    const targetCourse = this.courseId().trim() || null;
+    const exists = this.existingThresholds().some(
+      th => th.indicator === this.indicator() && (th.courseId ?? null) === targetCourse,
+    );
+    if (exists) {
+      return targetCourse
+        ? `Ya existe un umbral para el indicador "${this.indicatorLabels[this.indicator()]}" en el curso "${targetCourse}".`
+        : `Ya existe un umbral global para el indicador "${this.indicatorLabels[this.indicator()]}".`;
+    }
+    return '';
+  });
+
+  /** Error text for the minimum boundary input. */
+  readonly minError = computed<string>(() => {
+    const min = this.minValue();
+    if (min !== null && Number.isNaN(min)) {
+      return 'Ingresá un número válido.';
+    }
+    if (min !== null && min < 0) {
       return 'El valor mínimo no puede ser negativo.';
     }
-    if (max != null && max < 0) {
-      return 'El valor máximo no puede ser negativo.';
+    if (this.currentUnit() === '%' && min !== null && min > 100) {
+      return 'El porcentaje mínimo no puede superar el 100%.';
     }
-    if (min != null && max != null && min > max) {
+    const max = this.maxValue();
+    if (min !== null && max !== null && !Number.isNaN(max) && max >= 0 && min > max) {
       return 'El valor mínimo no puede ser mayor que el valor máximo.';
     }
-    if (min == null && max == null) {
+    return '';
+  });
+
+  /** Error text for the maximum boundary input. */
+  readonly maxError = computed<string>(() => {
+    const max = this.maxValue();
+    if (max !== null && Number.isNaN(max)) {
+      return 'Ingresá un número válido.';
+    }
+    if (max !== null && max < 0) {
+      return 'El valor máximo no puede ser negativo.';
+    }
+    if (this.currentUnit() === '%' && max !== null && max > 100) {
+      return 'El porcentaje máximo no puede superar el 100%.';
+    }
+    return '';
+  });
+
+  readonly validationError = computed<string | null>(() => {
+    if (this.courseIdError()) {
+      return this.courseIdError();
+    }
+    if (this.duplicateError()) {
+      return this.duplicateError();
+    }
+    const min = this.minValue();
+    const max = this.maxValue();
+    if (
+      min !== null &&
+      (Number.isNaN(min) || min < 0 || (this.currentUnit() === '%' && min > 100))
+    ) {
+      return this.minError();
+    }
+    if (
+      max !== null &&
+      (Number.isNaN(max) || max < 0 || (this.currentUnit() === '%' && max > 100))
+    ) {
+      return this.maxError();
+    }
+    if (this.minError()) {
+      return this.minError();
+    }
+    if (this.maxError()) {
+      return this.maxError();
+    }
+    if (min === null && max === null) {
       return 'Debés especificar al menos un límite (mínimo o máximo).';
     }
     return null;

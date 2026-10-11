@@ -1,7 +1,8 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
@@ -164,5 +165,58 @@ describe('AlertsPageComponent', () => {
 
     component.resolveAlert(alert);
     expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
+  });
+
+  it('saveThreshold_duplicateConflict409_displaysConflictErrorMessage', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    vi.spyOn(service, 'createThreshold').mockReturnValue(throwError(() => ({ status: 409 })));
+
+    // WHEN
+    component.openCreateModal();
+    component.saveThreshold({
+      indicator: 'FAILURE_RATE',
+      minValue: 0,
+      maxValue: 10,
+    });
+
+    // THEN
+    expect(component.feedbackError()).toBe(
+      'Ya existe un umbral configurado para ese indicador y curso.',
+    );
+    expect(component.isMutating()).toBe(false);
+  });
+
+  it('saveThreshold_genericError_displaysGenericErrorMessage', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    vi.spyOn(service, 'createThreshold').mockReturnValue(throwError(() => ({ status: 500 })));
+
+    // WHEN
+    component.openCreateModal();
+    component.saveThreshold({
+      indicator: 'FAILURE_RATE',
+      minValue: 0,
+      maxValue: 10,
+    });
+
+    // THEN
+    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    expect(component.isMutating()).toBe(false);
+  });
+
+  it('openCreateModal_rendersCreationSidePanelWithProperLabel', () => {
+    // GIVEN
+    expect(component.isModalOpen()).toBe(false);
+
+    // WHEN
+    component.openCreateModal();
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.selectedThreshold()).toBeNull();
+    const aside = (fixture.nativeElement as HTMLElement).querySelector('aside.side-panel-area');
+    expect(aside?.getAttribute('aria-label')).toBe('Nuevo umbral');
   });
 });

@@ -67,11 +67,15 @@
             (delete)="requestDeleteThreshold($event)"
           />
           @if (isModalOpen()) {
-            <aside class="side-panel-area" aria-label="Edición de umbral">
+            <aside
+              class="side-panel-area"
+              [attr.aria-label]="selectedThreshold() ? 'Edición de umbral' : 'Nuevo umbral'"
+            >
               <app-alert-threshold-modal
                 [isOpen]="true"
                 [isSaving]="isMutating()"
                 [initialThreshold]="selectedThreshold()"
+                [existingThresholds]="thresholds()"
                 (save)="saveThreshold($event)"
                 (modalClosed)="closeModal()"
               />

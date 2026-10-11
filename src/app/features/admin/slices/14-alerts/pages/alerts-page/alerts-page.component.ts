@@ -152,9 +152,14 @@ export class AlertsPageComponent {
         );
         this.thresholdsResource.reload();
       },
-      error: () => {
+      error: (err: unknown) => {
         this.isMutating.set(false);
-        this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+        const status = (err as { status?: number })?.status;
+        if (status === 409) {
+          this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
+        } else {
+          this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');
+        }
       },
     });
   }

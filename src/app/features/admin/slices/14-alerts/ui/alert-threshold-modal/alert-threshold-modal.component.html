@@ -5,7 +5,12 @@
   <form class="panel-form" (submit)="$event.preventDefault(); onSave()">
     <app-side-panel
       [heading]="initialThreshold() ? 'Editar umbral de alerta' : 'Nuevo umbral de alerta'"
-      closeLabel="Cerrar edición del umbral"
+      [subtitle]="
+        initialThreshold()
+          ? 'Modificá los límites del umbral existente.'
+          : 'Definí un rango aceptable para activar alertas automáticas.'
+      "
+      [closeLabel]="initialThreshold() ? 'Cerrar edición del umbral' : 'Cerrar nuevo umbral'"
       [closeDisabled]="isSaving()"
       (closed)="modalClosed.emit()"
     >
@@ -25,10 +30,13 @@
         />
 
         <generic-input
+          name="courseId"
           label="ID de curso"
-          hint="Opcional. Vacío significa global."
+          hint="Opcional. Vacío significa global para todos los cursos."
           placeholder="Ej: CURS-2W2"
+          [maxlength]="64"
           [disabled]="isEditing()"
+          [error]="courseIdError()"
           [value]="courseId()"
           (valueChange)="courseId.set($event)"
         />
@@ -39,6 +47,8 @@
             inputmode="decimal"
             [label]="'Límite mínimo (' + currentUnit() + ')'"
             placeholder="Sin mínimo"
+            [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Mínimo de días'"
+            [error]="minError()"
             [value]="minText()"
             (valueChange)="onMinChange($event)"
           />
@@ -48,6 +58,8 @@
             inputmode="decimal"
             [label]="'Límite máximo (' + currentUnit() + ')'"
             placeholder="Sin máximo"
+            [hint]="currentUnit() === '%' ? 'Porcentaje entre 0 y 100' : 'Máximo de días'"
+            [error]="maxError()"
             [value]="maxText()"
             (valueChange)="onMaxChange($event)"
           />
@@ -61,7 +73,12 @@
       </div>
 
       <ng-container ngProjectAs="[panelActions]">
-        <generic-button variant="ghost" type="button" (click)="modalClosed.emit()">
+        <generic-button
+          variant="ghost"
+          type="button"
+          [disabled]="isSaving()"
+          (click)="modalClosed.emit()"
+        >
           Cancelar
         </generic-button>
         <generic-button
@@ -70,9 +87,9 @@
           [disabled]="validationError() !== null || isSaving()"
         >
           @if (isSaving()) {
-            Guardando…
+            {{ isEditing() ? 'Guardando…' : 'Creando…' }}
           } @else {
-            Guardar
+            {{ isEditing() ? 'Guardar' : 'Crear umbral' }}
           }
         </generic-button>
       </ng-container>
