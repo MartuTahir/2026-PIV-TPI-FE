@@ -107,31 +107,32 @@
         </div>
       }
     </dl>
+  }
 
-    @if (activity(); as act) {
-      <hr class="divider" />
-      <section class="activity" aria-labelledby="profile-activity-title">
-        <h4 id="profile-activity-title" class="activity-title">
-          {{ 'profile.activity.title' | t }}
-        </h4>
-        <dl class="activity-list">
-          @if (act.last; as last) {
-            <div class="detail-item">
-              <dt>{{ 'profile.activity.last' | t }}</dt>
-              <dd>{{ last.relative }}</dd>
-            </div>
-          }
-          @if (act.first; as first) {
-            <div class="detail-item">
-              <dt>{{ 'profile.activity.memberSince' | t }}</dt>
-              <dd>{{ first.relative }} ({{ first.exact }})</dd>
-            </div>
-          }
-        </dl>
-        <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
-          {{ 'profile.activity.viewHistory' | t }}
-        </generic-button>
-      </section>
-    }
+  <!-- Its own section, outside the form/read-view split: visible while editing too, as before. -->
+  @if (activity(); as act) {
+    <hr class="divider" />
+    <section class="activity" aria-labelledby="profile-activity-title">
+      <h4 id="profile-activity-title" class="activity-title">
+        {{ 'profile.activity.title' | t }}
+      </h4>
+      <dl class="activity-list">
+        @if (act.last; as last) {
+          <div class="detail-item">
+            <dt>{{ 'profile.activity.last' | t }}</dt>
+            <dd>{{ last.relative }}</dd>
+          </div>
+        }
+        @if (act.first; as first) {
+          <div class="detail-item">
+            <dt>{{ 'profile.activity.memberSince' | t }}</dt>
+            <dd>{{ first.relative }} ({{ first.exact }})</dd>
+          </div>
+        }
+      </dl>
+      <generic-button variant="ghost" size="sm" (click)="historyRequested.emit()">
+        {{ 'profile.activity.viewHistory' | t }}
+      </generic-button>
+    </section>
   }
 </generic-card>

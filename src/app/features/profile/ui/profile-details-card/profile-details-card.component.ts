@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterRenderEffect,
   computed,
@@ -8,6 +9,7 @@ import {
   inject,
   input,
   output,
+  signal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -64,18 +66,21 @@ function formatRelative(date: Date, locale: string, now: number): string {
 }
 
 /** Current time in an IANA zone, or `null` when the browser does not know the zone. */
-function localTime(timeZone: string | null, locale: string): string | null {
+function localTime(timeZone: string | null, locale: string, now: number): string | null {
   if (!timeZone) return null;
   try {
     return new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
       timeZone,
-    }).format(new Date());
+    }).format(new Date(now));
   } catch {
     return null;
   }
 }
+
+/** How often the clock below ticks: the relative dates and the local time it feeds never need finer. */
+const CLOCK_INTERVAL_MS = 60_000;
 
 /**
  * Presentational card for the caller's extended profile: a read view and an
@@ -101,6 +106,7 @@ function localTime(timeZone: string | null, locale: string): string | null {
 export class ProfileDetailsCardComponent {
   private readonly fb = inject(FormBuilder);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly details = input.required<ProfileDetails>();
   readonly editing = input(false);
@@ -127,6 +133,9 @@ export class ProfileDetailsCardComponent {
 
   private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
 
+  /** Ticks every minute so "now" and "2 minutes ago" stay right while the card sits open. */
+  private readonly clock = signal(Date.now());
+
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
     const details = this.details();
@@ -150,7 +159,7 @@ export class ProfileDetailsCardComponent {
         key: 'timeZone',
         label: 'profile.details.timeZone',
         value: details.timeZone?.replace(/_/g, ' ') ?? null,
-        extra: localTime(details.timeZone, this.locale()),
+        extra: localTime(details.timeZone, this.locale(), this.clock()),
         wide: true,
       },
       {
@@ -193,6 +202,9 @@ export class ProfileDetailsCardComponent {
         this.countrySelect()?.nativeElement.focus();
       }
     });
+
+    const clockId = setInterval(() => this.clock.set(Date.now()), CLOCK_INTERVAL_MS);
+    this.destroyRef.onDestroy(() => clearInterval(clockId));
   }
 
   protected cityError(): string {
@@ -229,7 +241,7 @@ export class ProfileDetailsCardComponent {
     if (Number.isNaN(date.getTime())) return null;
     const locale = this.locale();
     return {
-      relative: formatRelative(date, locale, Date.now()),
+      relative: formatRelative(date, locale, this.clock()),
       exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
     };
   }

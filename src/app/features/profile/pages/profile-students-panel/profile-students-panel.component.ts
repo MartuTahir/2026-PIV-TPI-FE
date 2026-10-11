@@ -277,15 +277,9 @@ export class ProfileStudentsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
 
-  protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return pageSizeMenuItems(
-      this.i18n,
-      PAGE_SIZES,
-      this.pageSize(),
-      'profile.students.pageSizeOption',
-    );
-  });
+  protected readonly sizeItems = computed<GenericMenuItem[]>(() =>
+    pageSizeMenuItems(this.i18n, PAGE_SIZES, this.pageSize(), 'profile.students.pageSizeOption'),
+  );
 
   private readonly cohortsResource = this.courses.getMyCohortsResource(
     () => 'ALL',

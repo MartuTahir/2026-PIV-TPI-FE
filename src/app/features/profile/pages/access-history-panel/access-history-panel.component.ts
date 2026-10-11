@@ -178,15 +178,14 @@ export class AccessHistoryPanelComponent {
   });
 
   protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-  protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
-    this.i18n.lang();
-    return pageSizeMenuItems(
+  protected readonly sizeItems = computed<GenericMenuItem[]>(() =>
+    pageSizeMenuItems(
       this.i18n,
       PAGE_SIZE_OPTIONS,
       this.pageSize(),
       'profile.accessHistory.pageSizeOption',
-    );
-  });
+    ),
+  );
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
    * the page can expand it, e.g. when "View history" is pressed on the details card.

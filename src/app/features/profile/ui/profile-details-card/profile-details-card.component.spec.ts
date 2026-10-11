@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
@@ -124,6 +126,24 @@ describe('ProfileDetailsCardComponent', () => {
       expect(requested).toBe(true);
     });
 
+    it('keeps "hace X" current while the card stays open, without a page reload', () => {
+      vi.useFakeTimers();
+      try {
+        const root = setUp({
+          ...FILLED,
+          lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        });
+        expect(root.textContent).toContain('hace 2 horas');
+
+        vi.advanceTimersByTime(60 * 60 * 1000);
+        fixture.detectChanges();
+
+        expect(root.textContent).toContain('hace 3 horas');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('asks to edit when the button is pressed', () => {
       const root = setUp(FILLED);
       let requested = false;
@@ -143,6 +163,17 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.querySelector('dl')).toBeFalsy();
       expect(root.textContent).toContain('Guardar cambios');
       expect(root.textContent).toContain('Cancelar');
+    });
+
+    it('keeps showing the activity and "View history" while the form is open', () => {
+      const root = setUp(
+        { ...FILLED, lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
+        true,
+      );
+
+      expect(root.textContent).toContain('Actividad de la cuenta');
+      expect(root.textContent).toContain('hace 2 horas');
+      expect(root.textContent).toContain('Ver historial de accesos');
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
