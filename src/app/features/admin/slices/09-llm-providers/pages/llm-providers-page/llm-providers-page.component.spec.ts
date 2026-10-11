@@ -593,7 +593,7 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.isSubmitting()).toBe(false);
-      expect(component.credential()).toEqual({
+      expect(component.form().value()).toEqual({
         providerKey: 'openai',
         displayName: '',
         apiKey: '',
@@ -625,20 +625,44 @@ describe('LlmProvidersPageComponent', () => {
       httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
     });
 
+    it.each([
+      ['a name of only spaces', { displayName: '     ' }],
+      ['an API key of only spaces', { apiKey: '          ' }],
+    ])('rejects %s without calling the backend', (_case, override) => {
+      // GIVEN
+      flushInitialRequests();
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        apiKey: 'sk-12345678',
+        ...override,
+      });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      expect(component.form().invalid()).toBe(true);
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    });
+
     it('shows the field errors only after a failed submit and hides them after a registration', () => {
+      // GIVEN an invalid form nobody tried to submit yet
       flushInitialRequests();
       component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
       fixture.detectChanges();
-
       expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
 
+      // WHEN it is submitted
       component.submit();
       fixture.detectChanges();
 
+      // THEN every invalid field says why
       expect(element().textContent).toContain('Ingresá un nombre de al menos 3 caracteres.');
       expect(element().textContent).toContain('Ingresá la clave de API (mínimo 8 caracteres).');
       expect(element().textContent).not.toContain('Elegí un proveedor.');
 
+      // WHEN a valid credential is then registered
       component.form().value.set({
         providerKey: 'openai',
         displayName: 'OpenAI Prod',
@@ -650,6 +674,7 @@ describe('LlmProvidersPageComponent', () => {
         .flush({ credentialId: 'cred-010', displayName: 'OpenAI Prod', status: 'ACTIVE' });
       fixture.detectChanges();
 
+      // THEN the fresh form shows no errors
       expect(component.form().touched()).toBe(false);
       expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
     });

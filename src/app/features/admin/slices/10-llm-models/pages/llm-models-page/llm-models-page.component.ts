@@ -40,6 +40,7 @@ import { LlmModelsService } from '../../data-access/llm-models.service';
 import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/llm-model-status-badge.component';
 import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/llm-model-switch-modal.component';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { requiredText } from '../../../../utils/signal-form-rules';
 
 /**
  * Highest max tokens per call accepted by the backend (DeployModelRequestDto).
@@ -77,17 +78,18 @@ export const EMPTY_MODEL_REGISTRATION: ModelRegistrationForm = {
 };
 
 /**
- * Whether a typed text is a number inside a closed range; an empty text is left to `required`.
+ * Whether a typed text is a number inside a closed range. Only spaces is not a number:
+ * `Number('   ')` is 0, so it must be rejected here and never reach `submit`.
  *
  * @param text text typed in the field.
  * @param min lowest value accepted.
  * @param max highest value accepted.
  * @param integer whether the number must be whole.
- * @returns true when the text is empty or a number inside the range.
+ * @returns true when the text is a number inside the range.
  */
-function isEmptyOrWithin(text: string, min: number, max: number, integer = false): boolean {
+function isNumberWithin(text: string, min: number, max: number, integer = false): boolean {
   if (text.trim() === '') {
-    return true;
+    return false;
   }
   const value = Number(text);
   return (
@@ -325,17 +327,21 @@ export class LlmModelsPageComponent {
    */
   readonly form = form(this.registration, path => {
     required(path.credentialId);
-    required(path.modelName);
+    requiredText(path.modelName);
     // T07 deploys the model by id: once a model is picked, its name cannot be edited.
     disabled(path.modelName, () => this.modelNameLocked());
-    required(path.modelVersion);
+    requiredText(path.modelVersion);
+    required(path.function);
+    // An empty number is left to `required`, so the field shows a single error.
     required(path.temperature);
     validate(path.temperature, ({ value }) =>
-      isEmptyOrWithin(value(), 0, 2) ? null : { kind: 'temperatureRange' },
+      value() === '' || isNumberWithin(value(), 0, 2) ? null : { kind: 'temperatureRange' },
     );
     required(path.maxTokens);
     validate(path.maxTokens, ({ value }) =>
-      isEmptyOrWithin(value(), 1, this.maxTokensLimit(), true) ? null : { kind: 'maxTokensRange' },
+      value() === '' || isNumberWithin(value(), 1, this.maxTokensLimit(), true)
+        ? null
+        : { kind: 'maxTokensRange' },
     );
   });
 
@@ -419,14 +425,20 @@ export class LlmModelsPageComponent {
   }
 
   /**
-   * Model picked from the discovery: fills the read-only name and version and caps the tokens.
+   * Model picked from the discovery: fills the read-only name and caps the tokens. Going back
+   * to "Elegí un modelo" clears the pick, so the name is editable again and the cap is lifted.
    *
-   * @param modelId id of the model picked.
+   * @param modelId id of the model picked, or empty when the pick is cleared.
    */
   onModelChange(modelId: string): void {
     const model = this.discoveredModels().find(candidate => candidate.modelId === modelId);
     if (model) {
       this.applyModel(model);
+      return;
+    }
+    if (this.selectedModel() !== null) {
+      this.selectedModel.set(null);
+      this.form.modelName().value.set('');
     }
   }
 

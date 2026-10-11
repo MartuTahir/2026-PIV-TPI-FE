@@ -69,11 +69,9 @@
         [error]="maxTokensError()"
       />
       <div class="form-actions">
-        <generic-button
-          type="submit"
-          variant="primary"
-          [disabled]="form().invalid() || isSubmitting()"
-        >
+        <!-- Enabled while the form is invalid: the inputs report no blur, so only a submit
+             touches the fields and shows what is missing. -->
+        <generic-button type="submit" variant="primary" [disabled]="isSubmitting()">
           {{ isSubmitting() ? 'Registrando…' : 'Registrar modelo' }}
         </generic-button>
       </div>
