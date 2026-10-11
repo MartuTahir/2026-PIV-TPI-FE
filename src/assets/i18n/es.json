@@ -848,6 +848,8 @@
       "experience": "Experiencia",
       "sober": "Sobrio",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
+      "themeToLight": "Cambiar a tema claro",
+      "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión"
     },
     "roles": {

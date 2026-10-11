@@ -10,7 +10,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
  * values of the 3D world and the live preview uses the real WebGL character. Every change
  * saves instantly to the same `modular_character_config` key that the world reads.
  *
- * "◀ AL MAPA" and ESC navigate back to the student map.
+ * "Al mapa" and ESC navigate back to the student map.
  */
 @Component({
   selector: 'app-avatar-editor-page',
@@ -25,19 +25,30 @@ import { GenericButton } from '@2026-p4-fe/ui';
       display: flex;
       align-items: center;
       gap: 0.75rem;
-      margin-bottom: 1rem;
+      margin-bottom: 1.25rem;
     }
     .avatar-title {
-      font-size: 1.5rem;
-      color: var(--accent-primary);
+      margin: 0;
+    }
+    .back-icon {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
   `,
   template: `
     <div class="avatar-bar">
-      <generic-button variant="gold" size="sm" routerLink="/roadmap/student">
-        ◀ AL MAPA
+      <generic-button variant="ghost" size="sm" routerLink="/roadmap/student">
+        <svg class="back-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 6-6 6 6 6" />
+        </svg>
+        Al mapa
       </generic-button>
-      <h2 class="avatar-title title-font">Tu personaje</h2>
+      <h2 class="avatar-title">Tu personaje</h2>
     </div>
 
     <app-avatar-panel (closed)="back()" />

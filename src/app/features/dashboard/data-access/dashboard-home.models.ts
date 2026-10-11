@@ -1,3 +1,4 @@
+import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { MyCohortSummary } from '../../courses/data-access/course-cohort.models';
 
@@ -26,6 +27,8 @@ export interface RecentCourseCard {
   readonly name: string;
   /** Cohort dates (e.g. `mar 2026 – jul 2026`); empty when they are missing. */
   readonly period: string;
+  /** XP, coins and lives of the student in the course; absent while unknown. */
+  readonly stats?: CourseStats | null;
 }
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -43,13 +46,17 @@ function monthYear(isoDate: string | undefined): string | null {
 }
 
 /** Maps a cohort of GET /course/course-cohorts/me to its carousel card. */
-export function toRecentCourseCard(cohort: MyCohortSummary): RecentCourseCard {
+export function toRecentCourseCard(
+  cohort: MyCohortSummary,
+  stats: CourseStats | null = null,
+): RecentCourseCard {
   const start = monthYear(cohort.startDate);
   const end = monthYear(cohort.endDate);
   return {
     cohortId: cohort.id,
     name: cohortDisplayName(cohort),
     period: start && end ? `${start} – ${end}` : (start ?? end ?? ''),
+    stats: stats ?? undefined,
   };
 }
 

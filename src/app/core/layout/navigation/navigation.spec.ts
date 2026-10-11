@@ -29,18 +29,19 @@ describe('shell navigation', () => {
       '/challenges',
       '/ranking',
       '/accounting',
-      '/chat',
     ]);
+    expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors course management first', () => {
+  it('gives professors the home first, then course management', () => {
     expect(primaryPaths('PROFESSOR')).toEqual([
+      '/dashboard',
       '/courses',
       '/challenges',
       '/ranking',
       '/marketplace',
-      '/chat',
     ]);
+    expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
   it('gives admins the overview and one item per Backoffice group', () => {

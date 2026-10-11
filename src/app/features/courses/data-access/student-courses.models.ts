@@ -1,3 +1,4 @@
+import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { MyCohortSummary } from './course-cohort.models';
 
 /**
@@ -25,6 +26,8 @@ export interface StudentCourse {
   readonly period: string;
   /** In `En curso` when true, in `Historial` when false. */
   readonly active: boolean;
+  /** XP, coins and lives of the student in the course; absent while unknown. */
+  readonly stats?: CourseStats | null;
 }
 
 function formatDate(value: string): string {
@@ -33,12 +36,16 @@ function formatDate(value: string): string {
 }
 
 /** Maps a cohort of the authenticated student onto the card model. */
-export function toStudentCourse(cohort: MyCohortSummary): StudentCourse {
+export function toStudentCourse(
+  cohort: MyCohortSummary,
+  stats: CourseStats | null = null,
+): StudentCourse {
   return {
     id: cohort.id,
     name: cohort.courseBaseName,
     period: `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`,
     active: cohort.status === 'ACTIVE',
+    stats: stats ?? undefined,
   };
 }
 
