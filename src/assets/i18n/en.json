@@ -1409,7 +1409,11 @@
       "NUMERIC": "Numeric",
       "MISSING_WORD": "Missing word",
       "RANDOM_MATCHING": "Random matching",
-      "OPEN_ANSWER": "Open answer"
+      "OPEN_ANSWER": "Open answer",
+      "CLOZE": "Nested answers (Cloze)",
+      "CALCULATED": "Calculated",
+      "CALCULATED_SIMPLE": "Simple calculated",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
     },
     "pointsErrors": {
       "empty": "Required",

@@ -1409,7 +1409,11 @@
       "NUMERIC": "Numérica",
       "MISSING_WORD": "Palabra faltante",
       "RANDOM_MATCHING": "Emparejamiento aleatorio",
-      "OPEN_ANSWER": "Respuesta abierta"
+      "OPEN_ANSWER": "Respuesta abierta",
+      "CLOZE": "Respuestas anidadas (Cloze)",
+      "CALCULATED": "Calculada",
+      "CALCULATED_SIMPLE": "Calculada simple",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
     },
     "pointsErrors": {
       "empty": "Falta",
