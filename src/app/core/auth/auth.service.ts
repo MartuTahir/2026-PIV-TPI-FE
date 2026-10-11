@@ -17,6 +17,7 @@ import {
 
 import { API } from '../config/api.config';
 import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
+import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
   AlternateCodeRequest,
@@ -164,6 +165,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    clearDevGatewayIdentity();
   }
 
   /** Restores the cookie-backed session without failing application startup. */
@@ -261,6 +263,7 @@ export class AuthService {
 
   private storeCurrentUser(me: MeResponse): void {
     this.tokenStore.setFromMe(me);
+    publishDevGatewayIdentity(me.id, [me.role]);
     const legacyRole =
       me.role === 'PROFESSOR'
         ? 'teacher'

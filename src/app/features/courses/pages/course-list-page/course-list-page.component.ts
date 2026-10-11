@@ -88,6 +88,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
+            (chatOpened)="openCourseChat($event)"
           />
         }
       </section>
@@ -445,6 +446,11 @@ export class CourseListPageComponent {
   /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
+  }
+
+  /** Opens the people of this course the student can talk to. */
+  openCourseChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates to the cohort detail overview page. */

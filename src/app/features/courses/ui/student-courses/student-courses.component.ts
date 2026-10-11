@@ -124,6 +124,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
             [view]="view()"
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
           />
         }
       </div>
@@ -135,6 +136,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
             [view]="view()"
             [enterLabel]="enterLabel()"
             (opened)="opened.emit($event)"
+            (chatOpened)="chatOpened.emit($event)"
           />
         }
       </div>
@@ -190,6 +192,7 @@ export class StudentCoursesComponent {
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');

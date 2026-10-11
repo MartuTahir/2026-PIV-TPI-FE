@@ -35,6 +35,15 @@ import { StudentCourse } from '../../data-access/student-courses.models';
             >
               {{ enterLabel() }}
             </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [ariaLabel]="'Chat del curso: ' + course().name"
+              (click)="chatOpened.emit(course().id)"
+            >
+              Chat
+            </generic-button>
           </div>
         </article>
       </generic-card>
@@ -52,6 +61,15 @@ import { StudentCourse } from '../../data-access/student-courses.models';
               (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
+            </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [ariaLabel]="'Chat del curso: ' + course().name"
+              (click)="chatOpened.emit(course().id)"
+            >
+              Chat
             </generic-button>
           </div>
         </article>
@@ -83,9 +101,11 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       -webkit-box-orient: vertical;
     }
 
-    .grid-foot {
+    .grid-foot,
+    .row-action {
       display: flex;
       justify-content: flex-end;
+      gap: 0.5rem;
       margin-top: 0.25rem;
     }
 
@@ -119,4 +139,5 @@ export class StudentCourseCardComponent {
   readonly view = input<ViewMode>('cards');
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
 }

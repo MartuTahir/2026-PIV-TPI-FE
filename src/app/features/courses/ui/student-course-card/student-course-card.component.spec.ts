@@ -36,14 +36,14 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).not.toContain('NV');
   });
 
-  it('renders the compact row in list view with a single interactive element', () => {
+  it('renders the compact row in list view with the course and chat actions', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
     expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(1);
+    expect(element().querySelectorAll('button').length).toBe(2);
   });
 
   it('emits the cohort id once when continuing from the grid', () => {
