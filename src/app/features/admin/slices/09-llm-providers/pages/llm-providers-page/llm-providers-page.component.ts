@@ -82,16 +82,21 @@ export class LlmProvidersPageComponent implements OnInit {
   );
 
   /**
+   * Whether credentials can be registered: requires at least one installed provider.
+   */
+  readonly canRegisterCredential = computed(() => this.providers().length > 0);
+
+  /**
    * Indicates whether no LLM providers are available after loading without error.
    */
   readonly hasNoProviders = computed(
-    () => !this.isLoading() && this.providers().length === 0 && !this.hasLoadError(),
+    () => !this.isLoading() && !this.canRegisterCredential() && !this.hasLoadError(),
   );
 
   /**
    * Disables credential saving if currently submitting or if no providers are available.
    */
-  readonly isSaveDisabled = computed(() => this.isSubmitting() || this.providers().length === 0);
+  readonly isSaveDisabled = computed(() => this.isSubmitting() || !this.canRegisterCredential());
 
   /**
    * Configured credentials list.
@@ -243,7 +248,7 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
-    if (this.isSubmitting() || this.providers().length === 0) {
+    if (this.isSubmitting() || !this.canRegisterCredential()) {
       return;
     }
     this.clearAlerts();

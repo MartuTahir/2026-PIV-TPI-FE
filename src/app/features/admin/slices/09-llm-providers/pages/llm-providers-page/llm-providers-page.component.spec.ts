@@ -91,31 +91,59 @@ describe('LlmProvidersPageComponent', () => {
   });
 
   it('displays warning callout and disables credential registration when providers list is empty', () => {
+    // GIVEN no providers returned
     flushInitialRequests([], mockCredentials);
 
+    // THEN the warning callout is shown and form controls are disabled
     const element = fixture.nativeElement as HTMLElement;
     expect(component.hasNoProviders()).toBe(true);
     expect(component.isSaveDisabled()).toBe(true);
     expect(element.textContent).toContain('Sin proveedores disponibles');
     expect(element.textContent).toContain('No es posible registrar nuevas credenciales');
 
+    const select = element.querySelector<HTMLSelectElement>('generic-select select');
+    expect(select?.disabled).toBe(true);
+
+    const inputs = element.querySelectorAll<HTMLInputElement>('generic-input input');
+    inputs.forEach(input => expect(input.disabled).toBe(true));
+
     const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]');
     expect(submitBtn?.disabled).toBe(true);
   });
 
   it('prevents credential submission and does not call backend when providers list is empty', () => {
+    // GIVEN no providers and an otherwise valid form
     flushInitialRequests([], mockCredentials);
-
     component.form.setValue({
-      providerKey: '',
+      providerKey: 'openai',
       displayName: 'Test Credential',
       apiKey: 'sk-12345678',
     });
 
+    // WHEN
     component.submit();
     fixture.detectChanges();
 
+    // THEN the guard stops it before the validation banner and the POST
     httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    expect(component.errorMessage()).toBeNull();
+  });
+
+  it('does not display warning callout when providers fail to load with an error', () => {
+    // GIVEN a load error on providers
+    fixture.detectChanges();
+    httpTesting
+      .expectOne('/api' + LLM_PROVIDERS_ENDPOINT)
+      .error(new ProgressEvent('Network error'));
+    httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush(mockCredentials);
+    fixture.detectChanges();
+
+    // THEN the load error banner is shown instead of the empty providers callout
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasNoProviders()).toBe(false);
+    expect(component.hasLoadError()).toBe(true);
+    expect(element.textContent).not.toContain('Sin proveedores disponibles');
+    expect(element.textContent).toContain('Reintentar');
   });
 
   it('renders existing credentials table', () => {
