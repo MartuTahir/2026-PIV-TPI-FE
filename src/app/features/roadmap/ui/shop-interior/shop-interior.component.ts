@@ -112,7 +112,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       inset: 0;
       z-index: 50;
       overflow: hidden;
-      background: #130a21;
+      background: var(--tpi-bg, #130a21);
       user-select: none;
     }
 
@@ -154,12 +154,12 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       align-items: center;
       gap: 0.5rem;
       padding: 0.375rem 0.875rem;
-      border: 1px solid rgb(255 255 255 / 20%);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
       border-radius: 0.75rem;
       background: rgb(0 0 0 / 75%);
       backdrop-filter: blur(12px);
       box-shadow: 0 20px 25px -5px rgb(0 0 0 / 30%);
-      color: #fff;
+      color: var(--tpi-text, #ffffff);
     }
 
     .shop-keys-icon {
@@ -170,7 +170,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font:
         500 10px ui-monospace,
         monospace;
-      color: #e5e7eb;
+      color: var(--tpi-text-secondary, #e5e7eb);
     }
 
     .shop-sign {
@@ -179,7 +179,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       align-items: center;
       gap: 0.75rem;
       padding: 0.5rem 1.5rem;
-      border: 2px solid rgb(202 164 98 / 90%);
+      border: 2px solid color-mix(in srgb, var(--tpi-warning, #caa462) 90%, transparent);
       border-radius: 1rem;
       background: linear-gradient(
         90deg,
@@ -189,7 +189,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       );
       backdrop-filter: blur(12px);
       box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
-      color: #f5e6c8;
+      color: var(--tpi-warning, #f5e6c8);
     }
 
     .shop-sign-icon {
@@ -200,7 +200,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font: 800 0.875rem serif;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #fdf6e2;
+      color: var(--tpi-text, #fdf6e2);
       text-shadow: 0 4px 3px rgb(0 0 0 / 30%);
     }
 
@@ -213,7 +213,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     .shop-kbd {
       display: none;
       padding: 0 0.25rem;
-      border: 1px solid rgb(255 255 255 / 20%);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
       border-radius: 0.25rem;
       background: rgb(0 0 0 / 40%);
       font-size: 8px;
@@ -227,7 +227,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #130a21;
+      background: var(--tpi-bg, #130a21);
       opacity: 0;
       transition: opacity 0.7s ease-in-out;
       pointer-events: none;
@@ -262,14 +262,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font-weight: 800;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
 
     .veil-note {
       font:
         0.75rem ui-monospace,
         monospace;
-      color: #9ca3af;
+      color: var(--tpi-text-secondary, #9ca3af);
     }
 
     @media (min-width: 640px) {

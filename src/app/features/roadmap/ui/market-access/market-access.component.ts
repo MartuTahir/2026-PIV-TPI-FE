@@ -48,12 +48,12 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       align-items: center;
       gap: 0.875rem;
       padding: 0.875rem 1.25rem;
-      border: 2px solid rgb(251 191 36 / 0.8);
+      border: 2px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 80%, transparent);
       border-radius: 1rem;
-      background: rgb(28 30 43 / 0.95);
+      background: color-mix(in srgb, var(--tpi-surface, #1c1e2b) 95%, transparent);
       backdrop-filter: blur(12px);
       box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
+      color: var(--tpi-text, #ffffff);
       transform: translateX(-50%);
       animation: market-access-bounce 1s infinite;
     }
@@ -90,22 +90,22 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
       font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.025em;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
     .market-access-hint {
       margin-top: 0.125rem;
       font-size: 10px;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary, #d1d5db);
     }
     .market-access-key {
       padding: 0 0.375rem;
-      border: 1px solid rgb(251 191 36 / 0.5);
+      border: 1px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 50%, transparent);
       border-radius: 0.25rem;
-      background: rgb(245 158 11 / 0.2);
+      background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 20%, transparent);
       font:
         700 0.75rem ui-monospace,
         monospace;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
     .market-access-cta {
       margin-left: 0.5rem;
