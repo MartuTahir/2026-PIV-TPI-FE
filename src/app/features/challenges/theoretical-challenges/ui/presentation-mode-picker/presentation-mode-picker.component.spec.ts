@@ -52,6 +52,43 @@ describe('PresentationModePickerComponent', () => {
     expect(radio(host, 'ARCADE').checked).toBe(false);
   });
 
+  describe('a quiz saved as classic never becomes arcade', () => {
+    const renderSaved = (saved: 'CLASSIC' | 'ARCADE' | null): HTMLElement => {
+      fixture = TestBed.createComponent(PresentationModePickerComponent);
+      fixture.componentRef.setInput('savedMode', saved);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('disables the arcade card and ignores a choice of it', () => {
+      const host = renderSaved('CLASSIC');
+
+      expect(radio(host, 'ARCADE').disabled).toBe(true);
+      expect(radio(host, 'CLASSIC').disabled).toBe(false);
+      fixture.componentInstance.choose(fixture.componentInstance.options[1]);
+      expect(fixture.componentInstance.value()).toBe('CLASSIC');
+    });
+
+    it('lets an arcade quiz go to the classic mode and back', () => {
+      const host = renderSaved('ARCADE');
+
+      expect(radio(host, 'ARCADE').disabled).toBe(false);
+      radio(host, 'CLASSIC').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.value()).toBe('CLASSIC');
+      radio(host, 'ARCADE').click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.value()).toBe('ARCADE');
+    });
+
+    it('offers both modes for a new quiz', () => {
+      const host = renderSaved(null);
+
+      expect(radio(host, 'ARCADE').disabled).toBe(false);
+      expect(radio(host, 'CLASSIC').disabled).toBe(false);
+    });
+  });
+
   it('previews each mode once, with the real walkway and no controls (HU74 CA2)', () => {
     const host = render();
     const screens = host.querySelectorAll('.mini-screen');
