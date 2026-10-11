@@ -132,6 +132,26 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(walkway.promptLabel()).toBe('E: escribir en el atril');
     });
 
+    it('shows the question once: nothing near the machine, the sign after E on its character (H4)', () => {
+      const host = render();
+
+      for (const index of [0, 1, 2]) {
+        walkway.playerX.set(walkway.npcX(index));
+        fixture.detectChanges();
+        expect(host.querySelector('.question-sign')).toBeNull();
+        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'e' }));
+        fixture.detectChanges();
+
+        expect(host.querySelector('.question-sign')?.textContent).toContain(
+          questions[index].statement,
+        );
+        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+        standAtMachine(index);
+        expect(host.querySelector('.question-sign')).toBeNull();
+      }
+    });
+
     it('opens the calculator on E next to it, and the typewriter on the next question', () => {
       render();
 
