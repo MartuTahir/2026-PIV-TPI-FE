@@ -1831,7 +1831,9 @@
       "goToLogin": "Ir al inicio de sesión",
       "joining": "Ingresando...",
       "join": "Ingresar a la cohorte",
-      "submitFailed": "No pudimos ingresar a la cohorte. Probá de nuevo."
+      "submitFailed": "No pudimos ingresar a la cohorte. Probá de nuevo.",
+      "sessionFailed": "Tu código se canjeó, pero no pudimos iniciar tu sesión. Probá de nuevo.",
+      "retrySession": "Reintentar el ingreso"
     }
   },
   "cohort": {
@@ -1962,6 +1964,8 @@
       "hint": "Agrega una sola fila al padrón. Si la cohorte ya está activa, la invitación se envía enseguida; en un borrador espera a la activación.",
       "required": "Ingresá el email institucional.",
       "invalid": "Ingresá un email válido."
-    }
+    },
+    "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
+    "importFailed": "No se pudo enviar el padrón."
   }
 }

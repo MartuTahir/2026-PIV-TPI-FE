@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -175,7 +176,11 @@ export class CohortInvitationsPageComponent {
     })).filter(item => item.count > 0);
   });
 
+  /** Wall clock for the "sent X ago" labels, refreshed so they never freeze. */
+  private readonly now = signal(Date.now());
+
   readonly rows = computed<InvitationRow[]>(() => {
+    const now = this.now();
     const lang = this.i18n.lang();
     const locale = lang === 'es' ? 'es-AR' : 'en';
     return this.entries().map(entry => ({
@@ -185,7 +190,7 @@ export class CohortInvitationsPageComponent {
       email: entry.institutionalEmail,
       sentLabel: invitationSentLabel(
         entry,
-        Date.now(),
+        now,
         locale,
         this.i18n.t('cohort.invitations.sent.unconfirmed'),
       ),
@@ -217,6 +222,8 @@ export class CohortInvitationsPageComponent {
   } | null>(null);
 
   constructor() {
+    const clock = setInterval(() => this.now.set(Date.now()), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(clock));
     // A different cohort means a different roster: restart at page zero.
     effect(() => {
       this.effectiveCohortId();

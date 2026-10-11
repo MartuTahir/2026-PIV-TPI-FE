@@ -5,3 +5,11 @@ export function invitationErrorMessage(error: unknown, fallback: string): string
   const slug = error instanceof ApiError ? error.slug : null;
   return (slug ? ERROR_MESSAGES[slug] : undefined) ?? fallback;
 }
+
+/** Errors that leave the invitation unusable, so its form must close. */
+export function isFatalInvitationError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.slug === 'invalid-invitation' || error.slug === 'invitation-locked')
+  );
+}

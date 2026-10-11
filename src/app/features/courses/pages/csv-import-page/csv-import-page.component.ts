@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
@@ -183,7 +183,11 @@ export class CsvImportPageComponent {
   readonly successMessage = signal('');
 
   /** Title of the success callout: the import one, or the single-email one. */
-  readonly successTitle = signal(this.i18n.t('csvImport.importedTitle'));
+  private readonly successTitleKey = signal('csvImport.importedTitle');
+  readonly successTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.successTitleKey());
+  });
 
   /** Last import result, used to feed the summary panel. */
   readonly importResult = signal<CsvImportResult | null>(null);
@@ -227,18 +231,21 @@ export class CsvImportPageComponent {
         next: result => {
           this.importResult.set(result);
           this.isSummaryOpen.set(true);
-          this.successTitle.set(this.i18n.t('csvImport.importedTitle'));
+          this.successTitleKey.set('csvImport.importedTitle');
           this.successMessage.set(
-            `Se procesaron ${result.processedCount} filas (${result.addedCount} agregadas).`,
+            this.i18n.t('csvImport.processed', {
+              processed: result.processedCount,
+              added: result.addedCount,
+            }),
           );
         },
         error: (error: unknown) => {
           if (error instanceof ApiError) {
             this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error) {
-            this.errorMessage.set(error.message || 'No se pudo enviar el padrón.');
+          } else if (error instanceof Error && error.message) {
+            this.errorMessage.set(error.message);
           } else {
-            this.errorMessage.set('No se pudo enviar el padrón.');
+            this.errorMessage.set(this.i18n.t('csvImport.importFailed'));
           }
         },
       });
@@ -272,10 +279,10 @@ export class CsvImportPageComponent {
         next: () => {
           // An active cohort sends the invitation right away; a draft keeps it until activation.
           if (this.cohortFacade.cohort()?.status === 'ACTIVE') {
-            this.successTitle.set(this.i18n.t('csvImport.invitedTitle'));
+            this.successTitleKey.set('csvImport.invitedTitle');
             this.successMessage.set(this.i18n.t('csvImport.invitedMessage', { email }));
           } else {
-            this.successTitle.set(this.i18n.t('csvImport.addedTitle'));
+            this.successTitleKey.set('csvImport.addedTitle');
             this.successMessage.set(this.i18n.t('csvImport.addedMessage', { email }));
           }
         },

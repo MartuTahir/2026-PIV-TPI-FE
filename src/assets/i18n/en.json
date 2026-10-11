@@ -1831,7 +1831,9 @@
       "goToLogin": "Go to sign in",
       "joining": "Joining...",
       "join": "Join the cohort",
-      "submitFailed": "We couldn't join the cohort. Please try again."
+      "submitFailed": "We couldn't join the cohort. Please try again.",
+      "sessionFailed": "Your code was redeemed, but we could not sign you in. Try again.",
+      "retrySession": "Retry sign-in"
     }
   },
   "cohort": {
@@ -1962,6 +1964,8 @@
       "hint": "Adds one row to the roster. If the cohort is active, the invitation is sent right away; in a draft, it waits until activation.",
       "required": "Enter the institutional email.",
       "invalid": "Enter a valid email."
-    }
+    },
+    "processed": "{{ processed }} rows were processed ({{ added }} added).",
+    "importFailed": "The roster could not be submitted."
   }
 }

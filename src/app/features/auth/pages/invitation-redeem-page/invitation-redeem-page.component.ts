@@ -11,15 +11,14 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
-import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import {
+  invitationErrorMessage,
+  isFatalInvitationError,
+} from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
-
-/** Errors that leave the invitation unusable, so the form is closed. */
-const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
 
 /**
  * Last student step: exchanges the cohort code for a real session (magic
@@ -43,7 +42,7 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
           [label]="'invitation.redeem.code' | t"
           [placeholder]="'invitation.redeem.codePlaceholder' | t"
           [value]="code()"
-          [disabled]="loading() || fatal()"
+          [disabled]="loading() || fatal() || sessionFailed()"
           (valueChange)="code.set($event)"
         />
         <p class="hint">{{ 'invitation.redeem.codeHint' | t }}</p>
@@ -53,7 +52,11 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
         <div class="alert" role="alert">{{ errorMessage() }}</div>
       }
 
-      @if (fatal()) {
+      @if (sessionFailed()) {
+        <generic-button variant="primary" size="lg" class="submit" (click)="enterPlatform()">
+          {{ 'invitation.redeem.retrySession' | t }}
+        </generic-button>
+      } @else if (fatal()) {
         <generic-button variant="ghost" size="lg" class="submit" (click)="backToLogin()">
           {{ 'invitation.redeem.goToLogin' | t }}
         </generic-button>
@@ -116,6 +119,8 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly fatal = signal(false);
+  /** The code was redeemed (the token is spent) but the session could not be restored yet. */
+  protected readonly sessionFailed = signal(false);
 
   ngOnInit(): void {
     if (!this.flow.token()) {
@@ -137,7 +142,7 @@ export class InvitationRedeemPageComponent implements OnInit {
       },
       error: (error: unknown) => {
         this.loading.set(false);
-        if (error instanceof ApiError && FATAL_SLUGS.has(error.slug ?? '')) {
+        if (isFatalInvitationError(error)) {
           this.fatal.set(true);
         }
         this.errorMessage.set(
@@ -153,11 +158,18 @@ export class InvitationRedeemPageComponent implements OnInit {
   }
 
   /** The magic link already set the session cookies; restore the claims. */
-  private enterPlatform(): void {
+  protected enterPlatform(): void {
     const kind = this.flow.peek()?.kind;
+    this.sessionFailed.set(false);
+    this.errorMessage.set(null);
     this.authService.restoreSession().subscribe({
       next: () => this.afterSession(kind),
-      error: () => this.afterSession(kind),
+      error: () => {
+        // The token is already spent: keep the flow so the student can retry
+        // restoring the session instead of landing on /login empty-handed.
+        this.sessionFailed.set(true);
+        this.errorMessage.set(this.i18n.t('invitation.redeem.sessionFailed'));
+      },
     });
   }
 

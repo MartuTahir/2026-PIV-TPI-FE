@@ -91,6 +91,8 @@ describe('CsvImportPageComponent', () => {
         provideFakeI18n({
           'csvImport.importedTitle': 'Padrón importado',
           'csvImport.duplicateEntry': 'Ese mail ya está en el padrón de la cohorte.',
+          'csvImport.processed': 'Se procesaron {{ processed }} filas ({{ added }} agregadas).',
+          'csvImport.importFailed': 'No se pudo enviar el padrón.',
           'csvImport.invitedTitle': 'Alumno invitado',
           'csvImport.addedTitle': 'Alumno agregado',
           'csvImport.invitedMessage':

@@ -14,7 +14,10 @@ import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
-import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import {
+  invitationErrorMessage,
+  isFatalInvitationError,
+} from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 
@@ -172,10 +175,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.errorMessage.set(this.i18n.t('invitation.verify.tooManyAttempts', { seconds }));
           return;
         }
-        if (
-          error instanceof ApiError &&
-          (error.slug === 'invalid-invitation' || error.slug === 'invitation-locked')
-        ) {
+        if (isFatalInvitationError(error)) {
           this.fatal.set(true);
         }
         this.errorMessage.set(
@@ -200,10 +200,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
       },
       error: (error: unknown) => {
         this.resending.set(false);
-        if (
-          error instanceof ApiError &&
-          (error.slug === 'invalid-invitation' || error.slug === 'invitation-locked')
-        ) {
+        if (isFatalInvitationError(error)) {
           this.fatal.set(true);
         }
         this.errorMessage.set(

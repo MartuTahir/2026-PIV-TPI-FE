@@ -223,6 +223,36 @@ describe('CohortInvitationsPageComponent', () => {
     expect(host.textContent).toContain('Sin confirmación de envío');
   });
 
+  it('ages the "sent ago" labels while the page stays open', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture, host } = setup();
+      service.rosterValue.set({
+        content: [
+          {
+            id: 'entry-queued',
+            institutionalEmail: 'ana@frc.utn.edu.ar',
+            invitationStatus: 'QUEUED',
+            invitedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+      expect(host.textContent).not.toContain('Sin confirmación de envío');
+
+      vi.advanceTimersByTime(8 * 60_000);
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain('Sin confirmación de envío');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('feeds the status filter into the roster resource and resets the page', () => {
     const { fixture, component } = setup();
 

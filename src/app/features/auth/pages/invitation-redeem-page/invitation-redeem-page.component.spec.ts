@@ -130,6 +130,24 @@ describe('InvitationRedeemPageComponent', () => {
     expect(host.textContent).not.toContain('Ingresando');
   });
 
+  it('keeps the flow and offers a retry when the session cannot be restored', () => {
+    const { fixture, host, router } = setup('NEW');
+    authService.restoreSessionResult = throwError(() => new Error('offline'));
+
+    submit(fixture, 'PIV-2026');
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('no pudimos iniciar tu sesión');
+
+    authService.restoreSessionResult = of(undefined);
+    buttonByText(host, 'Reintentar el ingreso')?.click();
+    fixture.detectChanges();
+
+    expect(authService.restoreSessionCalls).toBe(2);
+    expect(service.redeemCalls).toHaveLength(1);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/onboarding');
+  });
+
   it('sends an existing account straight to the dashboard', () => {
     const { fixture, router } = setup('EXISTING');
 
