@@ -311,7 +311,7 @@ export class ProfilePageComponent {
   }
 
   private notificationPreferenceError(error: unknown, isLoad: boolean): string {
-    if (error instanceof ApiError && error.problem.type.split('/').pop() === 'validation') {
+    if (error instanceof ApiError && error.slug === 'validation') {
       return this.i18n.t('profile.notificationPreferences.errors.invalid');
     }
     return this.i18n.t(

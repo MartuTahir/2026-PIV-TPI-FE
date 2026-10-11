@@ -313,7 +313,7 @@ export class WhitelistAdminPageComponent {
         },
         error: () => {
           this.adding.set(false);
-          this.toast.success(this.i18n.t('admin.whitelist.resendGeneric'));
+          this.toast.error(this.i18n.t('admin.whitelist.errors.resend'));
         },
       });
   }

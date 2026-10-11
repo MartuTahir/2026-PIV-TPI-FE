@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { GenericButton, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
@@ -45,6 +46,7 @@ export class GithubLinkPageComponent {
   private readonly gitLinks = inject(GitLinkService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly steps = TOUR_STEPS;
   /** Tour texts plus the provider step. */
@@ -76,7 +78,10 @@ export class GithubLinkPageComponent {
   }
 
   protected loadingLabel(): string {
-    return this.phase() === 'entering' ? 'Entrando al portal…' : 'Cargando…';
+    this.i18n.lang();
+    return this.phase() === 'entering'
+      ? this.i18n.t('onboarding.entering')
+      : this.i18n.t('onboarding.loading');
   }
 
   /** Zero-based step shown in the dots. Linking is the last one. */

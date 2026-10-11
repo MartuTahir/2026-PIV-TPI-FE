@@ -665,6 +665,29 @@ describe('WhitelistAdminPageComponent · expiration', () => {
     expect(card.querySelector('.request-actions')).toBeNull();
   }
 
+  it('reports a failed invitation resend as an error', () => {
+    load([]);
+    const component = fixture.componentInstance as unknown as {
+      resendInvitation(entry: {
+        id: string;
+        email: string;
+        role: 'PROFESSOR';
+        invitation: { id: string; state: 'EXPIRED'; expiresAt: string };
+      }): void;
+    };
+    component.resendInvitation({
+      id: 'entry-1',
+      email: 'ada@utn.edu.ar',
+      role: 'PROFESSOR',
+      invitation: { id: 'inv-1', state: 'EXPIRED', expiresAt: '2026-01-01T00:00:00Z' },
+    });
+    http
+      .expectOne('/api/users/staff-invitations/inv-1/resend')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    expect(toast.error).toHaveBeenCalledWith('No pudimos reenviar la invitación.');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   it('shows explicit Vencida text with no review actions or rejection textarea', () => {
     load([request('EXPIRED')]);
     expectExpiredCard();

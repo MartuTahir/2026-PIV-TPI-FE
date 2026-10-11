@@ -12,12 +12,13 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { TermsOfService } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
+import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
   StaffInvitationService,
 } from '../../data-access/staff-invitation.service';
 
-type InvitationState = 'loading' | 'register' | 'otp' | 'login' | 'error';
+type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
 
 function passwordsMatch(group: {
   value: { password: string; passwordConfirmation: string };
@@ -53,8 +54,10 @@ export class StaffInvitationComponent {
   private readonly title = inject(Title);
   protected readonly terms = signal<TermsOfService | null>(null);
 
-  protected readonly token = this.readToken(this.route.snapshot.fragment);
-  protected readonly state = signal<InvitationState>(this.token ? 'loading' : 'error');
+  protected readonly token = consumeInvitationToken(this.route.snapshot.fragment, () =>
+    this.location.replaceState('/staff-invitation'),
+  );
+  protected readonly state = signal<InvitationState>(this.token ? 'confirm' : 'error');
   protected readonly message = signal('');
   protected readonly invitation = signal<StaffInvitationPeek | null>(null);
   protected readonly busy = signal(false);
@@ -103,21 +106,30 @@ export class StaffInvitationComponent {
       this.i18n.lang();
       this.title.setTitle(this.i18n.t('auth.staffInvitation.title'));
     });
-    if (!this.token) {
-      this.showInvalid();
-      return;
-    }
-    this.location.replaceState('/staff-invitation');
+    if (!this.token) this.showInvalid();
+  }
+
+  /** Peek only after a click, so a mail scanner cannot spend the rate limit. */
+  protected continueFromLink(): void {
+    if (!this.token || this.busy()) return;
+    this.busy.set(true);
+    this.state.set('loading');
     this.authService
       .terms()
       .pipe(catchError(() => of(null)))
       .subscribe(terms => this.terms.set(terms));
     this.invitationService.peek(this.token).subscribe({
       next: response => {
+        this.busy.set(false);
         this.invitation.set(response);
-        this.state.set('register');
+        if (response.nextStep === 'register') this.state.set('register');
+        else if (response.nextStep === 'sign_in') this.state.set('signIn');
+        else this.showInvalid();
       },
-      error: () => this.showInvalid(),
+      error: () => {
+        this.busy.set(false);
+        this.showInvalid();
+      },
     });
   }
 
@@ -150,15 +162,8 @@ export class StaffInvitationComponent {
         error: (error: unknown) => {
           this.busy.set(false);
           if (error instanceof ApiError && error.slug === 'validation') {
-            const detail = error.problem.detail.toLowerCase();
-            if (detail.includes('confirmation')) {
-              this.message.set(this.i18n.t('auth.staffInvitation.errors.passwordMismatch'));
-              return;
-            }
-            if (detail.includes('password')) {
-              this.message.set(this.i18n.t('auth.staffInvitation.errors.password'));
-              return;
-            }
+            this.message.set(this.i18n.t('auth.staffInvitation.errors.validation'));
+            return;
           }
           this.showInvalid();
         },
@@ -186,8 +191,13 @@ export class StaffInvitationComponent {
           });
           return;
         }
+        if (step.nextStep === 'sign_in' || step.nextStep === 'login') {
+          this.busy.set(false);
+          this.state.set('signIn');
+          return;
+        }
         this.busy.set(false);
-        this.state.set('login');
+        this.showInvalid();
       },
       error: () => {
         this.busy.set(false);
@@ -229,14 +239,5 @@ export class StaffInvitationComponent {
   private showInvalid(): void {
     this.state.set('error');
     this.message.set(this.i18n.t('auth.staffInvitation.errors.invalid'));
-  }
-
-  private readToken(fragment: string | null): string {
-    if (!fragment?.startsWith('token=')) return '';
-    try {
-      return decodeURIComponent(fragment.slice(6));
-    } catch {
-      return '';
-    }
   }
 }

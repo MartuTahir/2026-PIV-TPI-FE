@@ -927,6 +927,7 @@
       "title": "Activá tu acceso",
       "subtitle": "Completá tus datos para continuar.",
       "loading": "Validando invitación…",
+      "confirm": "Presioná el botón para continuar. Por seguridad, no validamos el enlace al abrirlo.",
       "registerTitle": "Invitación para {{ role }}",
       "expires": "El enlace vence el {{ date }}.",
       "email": "Correo invitado:",
@@ -947,7 +948,8 @@
         "confirmPassword": "Repetí la contraseña.",
         "passwordMismatch": "Las contraseñas no coinciden.",
         "acceptTerms": "Tenés que aceptar los términos.",
-        "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página."
+        "termsUnavailable": "No pudimos cargar los términos vigentes. Recargá la página.",
+        "validation": "Revisá los datos ingresados."
       },
       "otp": {
         "title": "Verificá tu correo",
@@ -957,6 +959,11 @@
         "verify": "Verificar",
         "resend": "Reenviar código",
         "resendGeneric": "Si la invitación sigue vigente, recibirás un nuevo código."
+      },
+      "existing": {
+        "title": "Ya tenés una cuenta",
+        "description": "Iniciá sesión con tu correo para continuar.",
+        "action": "Iniciar sesión"
       },
       "login": {
         "title": "Tu correo está verificado",
@@ -1015,7 +1022,8 @@
         "duplicate": "Ese correo ya está habilitado o ya tiene una cuenta.",
         "alreadyRegistered": "Ese correo ya está registrado.",
         "alreadyRegisteredOtherRole": "Ese correo ya está registrado como {{ role }}. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.",
-        "validation": "Revisá el correo ingresado."
+        "validation": "Revisá el correo ingresado.",
+        "resend": "No pudimos reenviar la invitación."
       },
       "invitationStates": {
         "ISSUED": "Enviada",
@@ -1388,6 +1396,10 @@
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }
     }
+  },
+  "onboarding": {
+    "loading": "Cargando…",
+    "entering": "Entrando al portal…"
   },
   "levelHud": {
     "level": "Nivel",

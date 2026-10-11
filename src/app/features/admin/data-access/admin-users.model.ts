@@ -49,7 +49,7 @@ export interface CreateWhitelistRequest {
   reason?: string;
 }
 
-/** The whitelist only ever grants PROFESSOR or GESTOR — never ADMIN. */
+/** Role a whitelist entry can grant. An ADMIN may invite ADMIN, GESTOR, or PROFESSOR. */
 export type WhitelistableRole = 'ADMIN' | 'GESTOR' | 'PROFESSOR';
 
 /** Matches the backend `AddEmailRequest` record (ADMIN/GESTOR direct add). */

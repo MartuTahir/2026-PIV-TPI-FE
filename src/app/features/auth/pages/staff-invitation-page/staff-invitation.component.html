@@ -1,4 +1,17 @@
-@if (state() === 'loading') {
+@if (state() === 'confirm') {
+  <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
+    {{ 'auth.staffInvitation.confirm' | t }}
+  </app-auth-card-head>
+  <generic-button
+    type="button"
+    variant="primary"
+    [block]="true"
+    [disabled]="busy()"
+    (click)="continueFromLink()"
+  >
+    {{ 'auth.staffInvitation.continue' | t }}
+  </generic-button>
+} @else if (state() === 'loading') {
   <app-auth-card-head titleId="invitation-title" [title]="'auth.staffInvitation.title' | t">
     {{ 'auth.staffInvitation.loading' | t }}
   </app-auth-card-head>
@@ -118,6 +131,13 @@
       {{ 'auth.staffInvitation.otp.resend' | t }}
     </button>
   </form>
+} @else if (state() === 'signIn') {
+  <app-auth-card-head titleId="signin-title" [title]="'auth.staffInvitation.existing.title' | t">
+    {{ 'auth.staffInvitation.existing.description' | t }}
+  </app-auth-card-head>
+  <generic-button variant="primary" [block]="true" routerLink="/login">
+    {{ 'auth.staffInvitation.existing.action' | t }}
+  </generic-button>
 } @else if (state() === 'login') {
   <app-auth-card-head titleId="login-title" [title]="'auth.staffInvitation.login.title' | t">
     {{ 'auth.staffInvitation.login.description' | t }}

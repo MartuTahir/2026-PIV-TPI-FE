@@ -6,7 +6,7 @@ import { API } from '../../../core/config/api.config';
 
 export interface StaffInvitationPeek {
   role: 'ADMIN' | 'GESTOR' | 'PROFESSOR';
-  nextStep: string;
+  nextStep: 'register' | 'sign_in';
   expiresAt: string;
   email?: string;
 }

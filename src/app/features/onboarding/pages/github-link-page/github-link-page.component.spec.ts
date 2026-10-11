@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkService } from '../../data-access/git-link.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
@@ -20,6 +21,7 @@ describe('GithubLinkPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [GithubLinkPageComponent],
       providers: [
+        provideSpanishI18n(),
         { provide: Router, useValue: { navigateByUrl: navigate } },
         {
           provide: AuthService,

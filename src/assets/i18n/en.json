@@ -927,6 +927,7 @@
       "title": "Activate your access",
       "subtitle": "Complete your details to continue.",
       "loading": "Validating invitation…",
+      "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
       "expires": "The link expires on {{ date }}.",
       "email": "Invited email:",
@@ -947,7 +948,8 @@
         "confirmPassword": "Repeat the password.",
         "passwordMismatch": "The passwords do not match.",
         "acceptTerms": "You must accept the terms.",
-        "termsUnavailable": "We couldn't load the current terms. Reload the page."
+        "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "validation": "Check the details you entered."
       },
       "otp": {
         "title": "Verify your email",
@@ -957,6 +959,11 @@
         "verify": "Verify",
         "resend": "Resend code",
         "resendGeneric": "If the invitation is still valid, you'll receive a new code."
+      },
+      "existing": {
+        "title": "You already have an account",
+        "description": "Sign in with your email to continue.",
+        "action": "Sign in"
       },
       "login": {
         "title": "Your email is verified",
@@ -1015,7 +1022,8 @@
         "duplicate": "That email is already enabled or already has an account.",
         "alreadyRegistered": "That email is already registered.",
         "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
-        "validation": "Check the email address you entered."
+        "validation": "Check the email address you entered.",
+        "resend": "We couldn't resend the invitation."
       },
       "invitationStates": {
         "ISSUED": "Sent",
@@ -1388,6 +1396,10 @@
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "onboarding": {
+    "loading": "Loading…",
+    "entering": "Entering the portal…"
   },
   "levelHud": {
     "level": "Level",

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
 
@@ -61,9 +62,22 @@ describe('StaffInvitationComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('removes the fragment before peeking and displays invitation metadata', () => {
+  function continueFromLink(): void {
+    const component = fixture.componentInstance as unknown as { continueFromLink(): void };
+    component.continueFromLink();
+    fixture.detectChanges();
+  }
+
+  it('wipes the fragment on open and peeks only after a click', () => {
     create();
     expect(location.replaceState).toHaveBeenCalledWith('/staff-invitation');
+    expect(api.peek).not.toHaveBeenCalled();
+    expect(loadTerms).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'no validamos el enlace al abrirlo',
+    );
+
+    continueFromLink();
     expect(api.peek).toHaveBeenCalledWith('private-token');
     expect(location.replaceState.mock.invocationCallOrder[0]).toBeLessThan(
       loadTerms.mock.invocationCallOrder[0],
@@ -77,6 +91,7 @@ describe('StaffInvitationComponent', () => {
 
   it('submits the accepted identity fields without requesting an email', () => {
     create();
+    continueFromLink();
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
@@ -101,6 +116,7 @@ describe('StaffInvitationComponent', () => {
 
   it('submits registration, verifies OTP, and offers a button to the portal', () => {
     create();
+    continueFromLink();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
@@ -143,6 +159,7 @@ describe('StaffInvitationComponent', () => {
 
   it('resends only with the invitation token and uses a generic response', () => {
     create();
+    continueFromLink();
     const component = fixture.componentInstance as unknown as {
       form: { setValue(value: unknown): void };
       submitRegistration(): void;
@@ -210,6 +227,8 @@ describe('StaffInvitationComponent', () => {
     });
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
+    expect(api.peek).not.toHaveBeenCalled();
+    continueFromLink();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
   });
 
@@ -219,8 +238,46 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
   });
 
+  it('shows a validation error from its type, not from the detail text', () => {
+    create();
+    continueFromLink();
+    api.register.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/validation',
+              title: 'Invalid request',
+              status: 400,
+              detail: 'The password confirmation does not match.',
+              instance: '/staff-invitations/register',
+              requestId: 'req-1',
+            },
+            'validation',
+          ),
+      ),
+    );
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Revisá los datos ingresados.');
+    expect(text).not.toContain('Las contraseñas no coinciden.');
+  });
+
   it('shows Spanish inline validation messages after an incomplete submit', () => {
     create();
+    continueFromLink();
     const component = fixture.componentInstance as unknown as { submitRegistration(): void };
     component.submitRegistration();
     fixture.detectChanges();
