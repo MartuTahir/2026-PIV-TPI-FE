@@ -13,6 +13,7 @@ import type {
 } from './data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
 import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
+import type { PurchaseKind } from './data-access/accounting.models';
 import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
 
 /** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
@@ -49,6 +50,8 @@ const LIFE_TYPES: BackendLifeMovementType[] = [
   'LIFE_REVERSAL',
 ];
 
+const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
+
 const keysBuiltInCode = (): string[] => [
   ...ITEM_SCOPE_SECTIONS.flatMap(section => [section.labelKey, section.descriptionKey]),
   ...ERROR_KINDS.flatMap(kind => [
@@ -58,6 +61,7 @@ const keysBuiltInCode = (): string[] => [
   ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
   ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
   ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
+  ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
 ];
 
 describe('accounting translations', () => {

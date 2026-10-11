@@ -1,7 +1,8 @@
 /**
  * Payload for POST /api/notifications/docente/desafios/{desafioId}/publish (tpi-notifications,
- * Tema 11). Wire format is camelCase, verbatim — the backend is camelCase-native,
- * so requests must be sent with `SKIP_CASE_CONVERSION`.
+ * Tema 11). The backend speaks snake_case on the wire (`docente_id`, `comision_id`,
+ * `due_date`, `student_user_ids`); the case-converter interceptor maps these camelCase
+ * fields on the way out, so requests must NOT set `SKIP_CASE_CONVERSION`.
  */
 export interface PublishDesafioRequest {
   /** UUID of the authenticated docente; the caller must match this id or the backend returns 403. */

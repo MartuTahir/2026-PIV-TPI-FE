@@ -38,6 +38,7 @@ import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/acc
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
+import { PendingPurchasesComponent } from '../../ui/pending-purchases/pending-purchases.component';
 import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
@@ -72,6 +73,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     EconomyNavComponent,
     EconomyStatsComponent,
     EquipSummaryComponent,
+    PendingPurchasesComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -129,6 +131,15 @@ export class AccountingPageComponent {
   );
   protected readonly equipSummaryError = computed(() => {
     const error = this.equipSummary.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
+
+  /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
+  protected readonly pendingPurchases = this.data.pendingPurchases(() =>
+    this.isInventory() ? undefined : this.courseId(),
+  );
+  protected readonly pendingPurchasesError = computed(() => {
+    const error = this.pendingPurchases.error();
     return error ? toAccountingLoadError(error) : undefined;
   });
 

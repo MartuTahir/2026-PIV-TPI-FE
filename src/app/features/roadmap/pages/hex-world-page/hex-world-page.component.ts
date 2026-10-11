@@ -684,14 +684,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (
       (e.key === 'e' || e.key === 'E') &&
       this.nearNpc() &&
+      !this.inShop() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if (e.key === 'v' || e.key === 'V') {
+    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
       this.toggleView();
-    } else if (e.key === 'x' || e.key === 'X') {
+    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
     } else if (
       (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&

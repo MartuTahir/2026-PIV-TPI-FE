@@ -154,6 +154,19 @@ export interface CourseAccounting extends CourseRef {
   reservedItems: AccountingItem[];
 }
 
+/** Kind of Market order behind a purchase in progress. */
+export type PurchaseKind = 'DIRECT_PURCHASE' | 'AUCTION_BID';
+
+/** Coins reserved by a Market order that has not finished yet (a PENDING coin hold). */
+export interface PendingPurchase {
+  holdId: string;
+  kind: PurchaseKind;
+  /** Coins reserved for the order. */
+  amount: number;
+  /** When the reservation runs out if the order does not finish before. */
+  expiresAt: Date;
+}
+
 /** What the student has at stake in one course, from Accounting `equip-summary`. */
 export interface EquipSummary {
   currentLives: number;

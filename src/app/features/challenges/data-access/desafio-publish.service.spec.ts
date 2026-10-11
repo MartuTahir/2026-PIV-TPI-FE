@@ -56,7 +56,7 @@ describe('DesafioPublishService', () => {
     service = TestBed.inject(DesafioPublishService);
   });
 
-  it('posts the publish request to the right URL with SKIP_CASE_CONVERSION', () => {
+  it('posts the publish request to the right URL without skipping the case conversion', () => {
     const payload: PublishDesafioRequest = {
       docenteId: 'docente-1',
       comisionId: 'cohort-1',
@@ -72,7 +72,7 @@ describe('DesafioPublishService', () => {
 
     expect(http.postEndpoint).toBe('/notifications/docente/desafios/desafio-1/publish');
     expect(http.postBody).toEqual(payload);
-    expect(http.postOptions?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(http.postOptions?.context?.get(SKIP_CASE_CONVERSION) ?? false).toBe(false);
     expect(result).toEqual({ eventId: 'event-123', notifiedCount: 2 });
   });
 
