@@ -70,15 +70,15 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         <generic-spinner label="Buscando tus cuestionarios..." />
       } @else if (page.error()) {
         <generic-callout tone="red" title="No pudimos traer tus cuestionarios">
-          <p>El servicio de desafios teoricos no respondio. Proba de nuevo en unos segundos.</p>
+          <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
           <generic-button variant="ghost" size="sm" (click)="page.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state
-          title="Todavia no armaste ningun cuestionario"
-          description="Elegi preguntas de tu banco y arma tu primer cuestionario."
+          title="Todavía no armaste ningún cuestionario"
+          description="Elegí preguntas de tu banco y armá tu primer cuestionario."
         >
           <a action [routerLink]="['/challenges/theoretical/authoring', devChallengeId]">
             <generic-button variant="magenta">Armar cuestionario (dev)</generic-button>

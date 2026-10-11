@@ -166,7 +166,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           @case ('NUMERIC') {
             <generic-input
               type="number"
-              placeholder="Tu respuesta numerica"
+              placeholder="Tu respuesta numérica"
               [disabled]="disabled()"
               [value]="textValue('value')"
               (valueChange)="setNumber($event)"
@@ -235,7 +235,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                 {{ segment.textBefore }}
                 @if (segment.gap; as gap) {
                   <generic-select
-                    placeholder="Elegi"
+                    placeholder="Elegí"
                     [options]="indexedOptions(gap.options)"
                     [disabled]="disabled()"
                     [value]="gapValue(gapIndex)"
@@ -254,7 +254,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                     @case ('MULTIPLE_CHOICE') {
                       <generic-select
                         class="cloze-blank"
-                        placeholder="Elegi"
+                        placeholder="Elegí"
                         [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
                         [options]="indexedOptions(blankOptions(segment.blank))"
                         [disabled]="disabled()"
@@ -265,7 +265,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                     @case ('TRUE_FALSE') {
                       <generic-select
                         class="cloze-blank"
-                        placeholder="Elegi"
+                        placeholder="Elegí"
                         [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
                         [options]="clozeTrueFalseOptions"
                         [disabled]="disabled()"
@@ -309,7 +309,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
                 <div class="matching-row">
                   <span>{{ left }}</span>
                   <generic-select
-                    placeholder="Elegi el par"
+                    placeholder="Elegí el par"
                     [options]="rightOptions()"
                     [disabled]="disabled()"
                     [value]="rightFor(left)"

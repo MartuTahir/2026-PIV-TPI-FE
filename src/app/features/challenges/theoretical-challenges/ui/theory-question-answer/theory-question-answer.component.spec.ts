@@ -262,6 +262,14 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(blank(fixture, 4).querySelector('input[type="number"]')).not.toBeNull();
     });
 
+    it('asks to pick an option with its accent: "Elegí" (H8)', () => {
+      const { fixture } = render(CLOZE);
+
+      const select = blank(fixture, 1).querySelector('select');
+      expect(select?.textContent).toContain('Elegí');
+      expect(select?.textContent).not.toContain('Elegi ');
+    });
+
     it('answers each subtype with the JSON the backend corrector reads', () => {
       const { fixture, component } = render(CLOZE);
 

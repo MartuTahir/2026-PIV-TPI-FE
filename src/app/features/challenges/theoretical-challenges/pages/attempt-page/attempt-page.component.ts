@@ -135,7 +135,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
     <section class="attempt-page" [class.wide]="arcade()">
       <header class="attempt-header">
         <div>
-          <generic-title [level]="2">Desafio teorico</generic-title>
+          <generic-title [level]="2">Desafío teórico</generic-title>
           <generic-subtitle>Respondé las preguntas.</generic-subtitle>
           @if (forward()) {
             <generic-subtitle>
@@ -749,10 +749,10 @@ export class AttemptPageComponent {
           this.loading.set(false);
           this.loadError.set(
             error.status === 404
-              ? 'Este intento no existe. Volvé a entrar desde el desafio.'
+              ? 'Este intento no existe. Volvé a entrar desde el desafío.'
               : error.status === 403
                 ? 'Este intento no es tuyo.'
-                : messageOf(error, 'El servicio de desafios teoricos no respondio.'),
+                : messageOf(error, 'El servicio de desafíos teóricos no respondió.'),
           );
         },
       });
@@ -780,7 +780,7 @@ export class AttemptPageComponent {
         },
         error: () => {
           this.loading.set(false);
-          this.loadError.set('Este intento no existe. Volvé a entrar desde el desafio.');
+          this.loadError.set('Este intento no existe. Volvé a entrar desde el desafío.');
         },
       });
   }

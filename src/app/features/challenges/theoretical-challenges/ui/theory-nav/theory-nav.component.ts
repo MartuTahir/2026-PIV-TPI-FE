@@ -9,7 +9,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   selector: 'app-theory-nav',
   imports: [RouterLink, RouterLinkActive],
   template: `
-    <nav class="theory-nav" aria-label="Desafios teoricos">
+    <nav class="theory-nav" aria-label="Desafíos teóricos">
       <a routerLink="/challenges/theoretical/quizzes" routerLinkActive="active">
         Mis cuestionarios
       </a>
