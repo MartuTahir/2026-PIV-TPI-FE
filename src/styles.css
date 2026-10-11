@@ -188,3 +188,11 @@ generic-tabs .tpi-tabs {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
     center / contain no-repeat;
 }
+
+/* Every tooltip speaks in the UI face (Chakra Petch in arcade, Inter in sober): the kit only sets
+   it on the rail ones, and the general tooltip would otherwise inherit its container's font. */
+.tpi-ui-tooltip,
+.tpi-rail-item[data-tooltip]::after,
+.tpi-rail-toggle[data-tooltip]::after {
+  font-family: var(--font-ui);
+}
