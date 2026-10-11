@@ -920,6 +920,54 @@
         "text": "Taking you to your dashboard."
       }
     },
+    "staffInvitation": {
+      "title": "Activate your access",
+      "subtitle": "Complete your details to continue.",
+      "loading": "Validating invitation…",
+      "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
+      "registerTitle": "Invitation for {{ role }}",
+      "expires": "The link expires on {{ date }}.",
+      "email": "Invited email:",
+      "firstNames": "First name",
+      "lastNames": "Last name",
+      "password": "Password",
+      "confirmPassword": "Repeat password",
+      "acceptTerms": "I accept the current terms and conditions.",
+      "continue": "Continue",
+      "existingAccount": "Already have an account?",
+      "signIn": "Sign in normally",
+      "errors": {
+        "title": "We couldn't validate the invitation",
+        "invalid": "The invitation link is invalid or expired.",
+        "firstNames": "Enter your first name.",
+        "lastNames": "Enter your last name.",
+        "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "confirmPassword": "Repeat the password.",
+        "passwordMismatch": "The passwords do not match.",
+        "acceptTerms": "You must accept the terms.",
+        "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "validation": "Check the details you entered."
+      },
+      "otp": {
+        "title": "Verify your email",
+        "description": "Enter the code we sent to your institutional email.",
+        "code": "Verification code",
+        "codeError": "Enter the code you received.",
+        "verify": "Verify",
+        "resend": "Resend code",
+        "resendGeneric": "If the invitation is still valid, you'll receive a new code."
+      },
+      "existing": {
+        "title": "You already have an account",
+        "description": "Sign in with your email to continue.",
+        "action": "Sign in"
+      },
+      "login": {
+        "title": "Your email is verified",
+        "description": "Sign in with your account and complete the usual verification to continue.",
+        "action": "Go to the portal"
+      }
+    },
     "passwordReset": {
       "email": "Institutional email",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
@@ -950,6 +998,205 @@
       "missing": "The link has no valid token.",
       "backToPlatform": "Back to the platform",
       "login": "Sign in"
+    }
+  },
+  "admin": {
+    "whitelist": {
+      "inviteLabel": "Invite by email",
+      "inviteHint": "The person will receive a link to complete registration.",
+      "invite": "Invite",
+      "inviting": "Sending…",
+      "invitationColumn": "Invitation",
+      "entriesTable": "Whitelisted emails",
+      "noActiveInvitation": "No active invitation",
+      "resendInvitation": "Resend link",
+      "invitationCreated": "The invitation was created. The person will receive a link to continue.",
+      "resendGeneric": "If the invitation is still available, a new link will be sent.",
+      "errors": {
+        "roleDenied": "You don't have permission to grant that role.",
+        "invitationCreate": "We couldn't create the invitation for that email.",
+        "institutional": "The email has to be an institutional address.",
+        "duplicate": "That email is already enabled or already has an account.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "validation": "Check the email address you entered.",
+        "resend": "We couldn't resend the invitation."
+      },
+      "invitationStates": {
+        "ISSUED": "Sent",
+        "REGISTERING": "Registration in progress",
+        "OTP_PENDING": "Awaiting verification",
+        "VERIFIED": "Verified",
+        "SUPERSEDED": "Completed",
+        "REVOKED": "Revoked",
+        "EXPIRED": "Expired",
+        "LOCKED": "Locked"
+      }
+    },
+    "backoffice": {
+      "title": "Backoffice",
+      "nav": {
+        "home": "Overview",
+        "location": "Location in the Backoffice"
+      },
+      "groups": {
+        "accounts": "Accounts",
+        "config": "Configuration",
+        "ai": "AI",
+        "monitoring": "Monitoring",
+        "reports": "Reports and audit"
+      },
+      "sections": {
+        "users": "Users",
+        "whitelist": "Access requests",
+        "parameters": "Parameters",
+        "providers": "LLM providers",
+        "models": "LLM models",
+        "calibration": "Calibration",
+        "alerts": "Alerts and thresholds",
+        "ingestion": "Data monitor",
+        "teacherPanel": "Teacher panel",
+        "kpis": "Survey KPIs",
+        "reportBuilder": "Report builder",
+        "audit": "Audit"
+      },
+      "screens": {
+        "parameterHistory": "History of {{ name }}",
+        "goldenSetRuns": "Calibration runs",
+        "goldenSetCases": "Golden set cases",
+        "course": "Course {{ name }}",
+        "userCreate": "New administrator",
+        "userRole": "Change role"
+      },
+      "parameters": {
+        "export": "Export"
+      },
+      "home": {
+        "title": "Overview",
+        "greeting": "Welcome, {{ name }}!",
+        "lede": {
+          "none": "All good",
+          "one": "1 thing needs your attention",
+          "many": "{{ count }} things need your attention"
+        },
+        "updatedAt": "Updated {{ time }}",
+        "refresh": "Refresh data",
+        "course": {
+          "label": "Course",
+          "none": "No courses",
+          "noneHint": "There are no courses with alerts or surveys to pick yet.",
+          "search": "Search course…",
+          "noResults": "No course matches",
+          "option": "Course {{ name }}"
+        },
+        "stats": {
+          "label": "Platform status",
+          "alerts": {
+            "label": "Open alerts",
+            "none": "No active alerts"
+          },
+          "risk": {
+            "label": "High-risk students",
+            "of": "of {{ total }}",
+            "hint": "Course {{ course }}",
+            "noCourse": "No course selected"
+          },
+          "csat": {
+            "label": "Satisfaction",
+            "hint": "{{ count }} responses",
+            "insufficient": "Not enough responses"
+          },
+          "data": {
+            "label": "Data up to date",
+            "of": "of {{ total }} sources",
+            "ok": "All of them are sending events",
+            "stale": "{{ count }} not sending on time"
+          }
+        },
+        "attention": {
+          "title": "Needs attention",
+          "sub": "Sorted by urgency",
+          "allClear": "All good. Nothing needs attention.",
+          "more": "View {{ count }} more",
+          "severity": {
+            "danger": "Urgent",
+            "warning": "Warning"
+          },
+          "alert": {
+            "title": "{{ indicator }} beyond threshold",
+            "detailCourse": "Course {{ course }} · value {{ value }} · {{ when }}",
+            "detailPlatform": "Whole platform · value {{ value }} · {{ when }}",
+            "action": "View alert"
+          },
+          "risk": {
+            "titleOne": "1 high-risk student",
+            "titleMany": "{{ count }} high-risk students",
+            "detail": "Course {{ course }}",
+            "action": "View students"
+          },
+          "stale": {
+            "title": "{{ source }} is not sending events",
+            "detail": "Last event {{ when }} · limit {{ threshold }} min",
+            "detailNever": "Never sent events · limit {{ threshold }} min",
+            "action": "Check source"
+          }
+        },
+        "ago": {
+          "minutes": "{{ count }} min ago",
+          "hours": "{{ count }} h ago",
+          "days": "{{ count }} d ago"
+        },
+        "indicators": {
+          "FAILURE_RATE": "Failure rate",
+          "INACTIVITY_DAYS": "Days of inactivity",
+          "HIGH_RISK_STUDENTS_RATE": "High-risk students",
+          "DROPOUT_RATE": "Dropout rate",
+          "CSAT_SATISFACTION": "CSAT: Satisfaction",
+          "CSAT_DETRACTORS": "CSAT: Detractors"
+        },
+        "changes": {
+          "title": "Latest changes",
+          "link": "View audit",
+          "empty": "No changes recorded yet."
+        },
+        "riskChart": {
+          "title": "Course risk",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low",
+          "link": "View teacher panel",
+          "emptyTitle": "No courses with data",
+          "emptyDescription": "There are no courses with surveys or alerts to show yet."
+        },
+        "csatChart": {
+          "title": "Satisfaction by course",
+          "caption": "4 and 5 star responses",
+          "link": "View surveys",
+          "emptyTitle": "Not enough responses",
+          "emptyDescription": "No course has a large enough sample of responses yet."
+        },
+        "freshness": {
+          "title": "Data freshness",
+          "sub": "Minutes without events",
+          "link": "View data monitor",
+          "late": "Late",
+          "ok": "Up to date",
+          "minutes": "{{ count }} min",
+          "never": "No events",
+          "emptyTitle": "No sources registered",
+          "emptyDescription": "No source has sent events yet."
+        },
+        "state": {
+          "loading": "Loading data",
+          "error": "This data could not be loaded.",
+          "retry": "Try again"
+        },
+        "manager": {
+          "lead": "From here you manage the accounts of the platform.",
+          "navLabel": "Quick links",
+          "none": "Your role has no Backoffice sections available."
+        }
+      }
     }
   },
   "profile": {
@@ -1093,6 +1340,21 @@
       "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
       "action": "Request access"
     },
+    "whitelistRequest": {
+      "sent": "We sent the request. An administrator or manager will review it.",
+      "sentTitle": "Request sent",
+      "errorTitle": "The request could not be sent",
+      "dismiss": "Got it",
+      "errors": {
+        "validation": "Check the email address you entered.",
+        "accessDenied": "You don't have permission to send this request.",
+        "duplicate": "There is already a pending request for that email.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "institutional": "The email has to be an institutional address.",
+        "generic": "We couldn't send the request. Try again."
+      }
+    },
     "admin": {
       "title": "Platform access",
       "lead": "Approve pending requests and enable teacher emails without waiting for them to ask.",
@@ -1152,6 +1414,21 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "notificationPreferences": {
+      "title": "Access request notifications",
+      "lead": "Choose which request updates you want to receive.",
+      "requested": "Pending access requests",
+      "requestedHint": "Notify me when a new request needs review.",
+      "approved": "Approved requests",
+      "approvedHint": "Notify me when a request I submitted is approved.",
+      "rejected": "Rejected requests",
+      "rejectedHint": "Notify me when a request I submitted is rejected.",
+      "errors": {
+        "invalid": "The preference couldn't be saved. Check the option and try again.",
+        "load": "We couldn't load notification preferences.",
+        "save": "We couldn't save notification preferences. Try again."
+      }
     },
     "sessions": {
       "back": "Back to profile",
@@ -1305,6 +1582,10 @@
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "onboarding": {
+    "loading": "Loading…",
+    "entering": "Entering the portal…"
   },
   "levelHud": {
     "level": "Level",
@@ -1599,173 +1880,6 @@
       "inputLabel": "Message",
       "placeholder": "Type a message…",
       "send": "Send"
-    }
-  },
-  "admin": {
-    "backoffice": {
-      "title": "Backoffice",
-      "nav": {
-        "home": "Overview",
-        "location": "Location in the Backoffice"
-      },
-      "groups": {
-        "accounts": "Accounts",
-        "config": "Configuration",
-        "ai": "AI",
-        "monitoring": "Monitoring",
-        "reports": "Reports and audit"
-      },
-      "sections": {
-        "users": "Users",
-        "whitelist": "Access requests",
-        "parameters": "Parameters",
-        "providers": "LLM providers",
-        "models": "LLM models",
-        "calibration": "Calibration",
-        "alerts": "Alerts and thresholds",
-        "ingestion": "Data monitor",
-        "teacherPanel": "Teacher panel",
-        "kpis": "Survey KPIs",
-        "reportBuilder": "Report builder",
-        "audit": "Audit"
-      },
-      "screens": {
-        "parameterHistory": "History of {{ name }}",
-        "goldenSetRuns": "Calibration runs",
-        "goldenSetCases": "Golden set cases",
-        "course": "Course {{ name }}",
-        "userCreate": "New administrator",
-        "userRole": "Change role"
-      },
-      "parameters": {
-        "export": "Export"
-      },
-      "home": {
-        "title": "Overview",
-        "greeting": "Welcome, {{ name }}!",
-        "lede": {
-          "none": "All good",
-          "one": "1 thing needs your attention",
-          "many": "{{ count }} things need your attention"
-        },
-        "updatedAt": "Updated {{ time }}",
-        "refresh": "Refresh data",
-        "course": {
-          "label": "Course",
-          "none": "No courses",
-          "noneHint": "There are no courses with alerts or surveys to pick yet.",
-          "search": "Search course…",
-          "noResults": "No course matches",
-          "option": "Course {{ name }}"
-        },
-        "stats": {
-          "label": "Platform status",
-          "alerts": {
-            "label": "Open alerts",
-            "none": "No active alerts"
-          },
-          "risk": {
-            "label": "High-risk students",
-            "of": "of {{ total }}",
-            "hint": "Course {{ course }}",
-            "noCourse": "No course selected"
-          },
-          "csat": {
-            "label": "Satisfaction",
-            "hint": "{{ count }} responses",
-            "insufficient": "Not enough responses"
-          },
-          "data": {
-            "label": "Data up to date",
-            "of": "of {{ total }} sources",
-            "ok": "All of them are sending events",
-            "stale": "{{ count }} not sending on time"
-          }
-        },
-        "attention": {
-          "title": "Needs attention",
-          "sub": "Sorted by urgency",
-          "allClear": "All good. Nothing needs attention.",
-          "more": "View {{ count }} more",
-          "severity": {
-            "danger": "Urgent",
-            "warning": "Warning"
-          },
-          "alert": {
-            "title": "{{ indicator }} beyond threshold",
-            "detailCourse": "Course {{ course }} · value {{ value }} · {{ when }}",
-            "detailPlatform": "Whole platform · value {{ value }} · {{ when }}",
-            "action": "View alert"
-          },
-          "risk": {
-            "titleOne": "1 high-risk student",
-            "titleMany": "{{ count }} high-risk students",
-            "detail": "Course {{ course }}",
-            "action": "View students"
-          },
-          "stale": {
-            "title": "{{ source }} is not sending events",
-            "detail": "Last event {{ when }} · limit {{ threshold }} min",
-            "detailNever": "Never sent events · limit {{ threshold }} min",
-            "action": "Check source"
-          }
-        },
-        "ago": {
-          "minutes": "{{ count }} min ago",
-          "hours": "{{ count }} h ago",
-          "days": "{{ count }} d ago"
-        },
-        "indicators": {
-          "FAILURE_RATE": "Failure rate",
-          "INACTIVITY_DAYS": "Days of inactivity",
-          "HIGH_RISK_STUDENTS_RATE": "High-risk students",
-          "DROPOUT_RATE": "Dropout rate",
-          "CSAT_SATISFACTION": "CSAT: Satisfaction",
-          "CSAT_DETRACTORS": "CSAT: Detractors"
-        },
-        "changes": {
-          "title": "Latest changes",
-          "link": "View audit",
-          "empty": "No changes recorded yet."
-        },
-        "riskChart": {
-          "title": "Course risk",
-          "high": "High",
-          "medium": "Medium",
-          "low": "Low",
-          "link": "View teacher panel",
-          "emptyTitle": "No courses with data",
-          "emptyDescription": "There are no courses with surveys or alerts to show yet."
-        },
-        "csatChart": {
-          "title": "Satisfaction by course",
-          "caption": "4 and 5 star responses",
-          "link": "View surveys",
-          "emptyTitle": "Not enough responses",
-          "emptyDescription": "No course has a large enough sample of responses yet."
-        },
-        "freshness": {
-          "title": "Data freshness",
-          "sub": "Minutes without events",
-          "link": "View data monitor",
-          "late": "Late",
-          "ok": "Up to date",
-          "minutes": "{{ count }} min",
-          "never": "No events",
-          "emptyTitle": "No sources registered",
-          "emptyDescription": "No source has sent events yet."
-        },
-        "state": {
-          "loading": "Loading data",
-          "error": "This data could not be loaded.",
-          "retry": "Try again"
-        },
-        "manager": {
-          "lead": "From here you manage the accounts of the platform.",
-          "navLabel": "Quick links",
-          "none": "Your role has no Backoffice sections available."
-        }
-      }
     }
   }
 }

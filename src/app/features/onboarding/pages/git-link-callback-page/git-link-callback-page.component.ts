@@ -77,10 +77,9 @@ export class GitLinkCallbackPageComponent {
       next: () => {
         const backTo = this.returnTo();
         if (backTo === 'onboarding') {
-          this.authService.patchOnboardingClaims();
           this.authService.refresh().subscribe({
-            next: () => void this.router.navigateByUrl('/dashboard'),
-            error: () => void this.router.navigateByUrl('/dashboard'),
+            next: () => this.finishOnboarding(),
+            error: () => this.finishOnboarding(),
           });
           return;
         }
@@ -103,6 +102,12 @@ export class GitLinkCallbackPageComponent {
         }
       },
     });
+  }
+
+  /** Refresh writes claims from /me and would put the gate back if it ran last. */
+  private finishOnboarding(): void {
+    this.authService.patchOnboardingClaims();
+    void this.router.navigateByUrl('/dashboard');
   }
 
   private fail(message: string): void {
