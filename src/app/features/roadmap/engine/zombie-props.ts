@@ -38,6 +38,12 @@ function softPuff(): THREE.CanvasTexture {
   return smokeTexture;
 }
 
+/** Releases the shared smoke puff texture; the next fire with smoke draws it again. */
+export function disposeSmokeTexture(): void {
+  smokeTexture?.dispose();
+  smokeTexture = null;
+}
+
 /**
  * Fire made of additive cones, rising sparks and (optionally) smoke and a warm point light.
  * The meshes carry `userData` flags (`flame`, `sparks`, `smoke`) the engine animates.
