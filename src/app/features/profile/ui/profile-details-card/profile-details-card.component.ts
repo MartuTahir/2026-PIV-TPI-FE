@@ -153,6 +153,15 @@ export class ProfileDetailsCardComponent {
         extra: localTime(details.timeZone, this.locale()),
         wide: true,
       },
+      {
+        key: 'emailVisibleToCourse',
+        label: 'profile.details.emailVisible',
+        value: this.i18n.t(
+          details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
+        ),
+        extra: null,
+        wide: false,
+      },
     ];
   });
 

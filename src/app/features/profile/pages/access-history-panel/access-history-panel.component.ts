@@ -32,6 +32,7 @@ import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import { AccessHistoryEntry, AccessHistoryPage } from '../../data-access/access-history.models';
 import { isRejectedPage } from '../../data-access/access-history.errors';
 import { AccessHistoryService } from '../../data-access/access-history.service';
+import { pageSizeMenuItems, pickPageSize } from '../../data-access/page-size-menu';
 import { formatDevice } from '../../data-access/user-agent.parser';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 50] as const;
@@ -177,13 +178,14 @@ export class AccessHistoryPanelComponent {
   });
 
   protected readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-  /** The size in use is marked with a check; the menu has no notion of a selected entry. */
   protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return PAGE_SIZE_OPTIONS.map(size => {
-      const label = this.i18n.t('profile.accessHistory.pageSizeOption', { size });
-      return { id: String(size), label: size === this.pageSize() ? `✓ ${label}` : label };
-    });
+    return pageSizeMenuItems(
+      this.i18n,
+      PAGE_SIZE_OPTIONS,
+      this.pageSize(),
+      'profile.accessHistory.pageSizeOption',
+    );
   });
   /**
    * Collapsed by default: the list is secondary to the account actions around it. A model so
@@ -276,10 +278,8 @@ export class AccessHistoryPanelComponent {
 
   /** A different size changes where every page starts, so it goes back to the first one. */
   protected setPageSize(item: GenericMenuItem): void {
-    const size = Number(item.id);
-    if (!PAGE_SIZE_OPTIONS.some(option => option === size) || size === this.pageSize()) {
-      return;
-    }
+    const size = pickPageSize(PAGE_SIZE_OPTIONS, this.pageSize(), item.id);
+    if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);
   }

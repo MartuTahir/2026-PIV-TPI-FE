@@ -71,15 +71,15 @@ describe('ProfileDetailsCardComponent', () => {
       // The description is part of the answer but not shown yet (task #4489).
       expect(text).not.toContain('Estudiante de la TUP');
       expect(text).not.toContain('Descripción');
-      // The email already sits in the identity card above.
-      expect(text).not.toContain('Email visible para el curso');
+      expect(text).toContain('Mostrar mi email a los integrantes del curso');
+      expect(text).toContain('Sí');
     });
 
     it('shows "Sin especificar" for a profile that was never filled, without failing', () => {
       const root = setUp(NEVER_SET);
 
       const rows = Array.from(root.querySelectorAll('dd')).map(dd => dd.textContent?.trim());
-      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar']);
+      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar', 'No']);
     });
 
     it('treats a blank city (cleared by the user) as not specified', () => {

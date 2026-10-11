@@ -20,6 +20,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { toCohortRosterPaginatedResponse } from '../../../courses/data-access/roster.models';
+import { pageSizeMenuItems, pickPageSize } from '../../data-access/page-size-menu';
 
 const PAGE_SIZES = [10, 25, 50];
 
@@ -276,13 +277,14 @@ export class ProfileStudentsPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly courses = inject(CoursesService);
 
-  /** The size in use is marked with a check; the menu has no notion of a selected entry. */
   protected readonly sizeItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
-    return PAGE_SIZES.map(size => {
-      const label = this.i18n.t('profile.students.pageSizeOption', { size });
-      return { id: String(size), label: size === this.pageSize() ? `✓ ${label}` : label };
-    });
+    return pageSizeMenuItems(
+      this.i18n,
+      PAGE_SIZES,
+      this.pageSize(),
+      'profile.students.pageSizeOption',
+    );
   });
 
   private readonly cohortsResource = this.courses.getMyCohortsResource(
@@ -355,10 +357,8 @@ export class ProfileStudentsPanelComponent {
   }
 
   protected setPageSize(item: GenericMenuItem): void {
-    const size = Number(item.id);
-    if (!PAGE_SIZES.includes(size) || size === this.pageSize()) {
-      return;
-    }
+    const size = pickPageSize(PAGE_SIZES, this.pageSize(), item.id);
+    if (size === null) return;
     this.pageSize.set(size);
     this.page.set(0);
   }

@@ -1085,7 +1085,6 @@
       "of": "de",
       "pageSizeOption": "{{ size }} por página",
       "pageSizeButton": "Mostrar {{ size }}",
-      "perPage": "Por página",
       "columns": {
         "student": "Alumno",
         "email": "Email",
@@ -1296,6 +1295,8 @@
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
+      "yes": "Sí",
+      "no": "No",
       "cancel": "Cancelar",
       "save": "Guardar cambios",
       "saving": "Guardando…",
