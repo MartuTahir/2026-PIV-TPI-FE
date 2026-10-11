@@ -2354,6 +2354,19 @@
           "LIFE_REVERSAL": "Reversión"
         }
       }
+    },
+    "purchases": {
+      "title": "Compras en curso",
+      "total": "{{ amount }} monedas reservadas",
+      "empty": "No tenés compras en curso.",
+      "loading": "Cargando tus compras en curso...",
+      "expires": "La reserva vence el {{ when }}",
+      "coins": "{{ amount }} monedas",
+      "hint": "Estas monedas no se pueden usar hasta que la compra termine o la reserva venza.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Compra en el mercado",
+        "AUCTION_BID": "Oferta en una subasta"
+      }
     }
   }
 }
