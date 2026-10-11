@@ -63,19 +63,17 @@
         </div>
 
         <div class="toolbar-actions">
-          @if (canWrite()) {
-            <generic-button
-              variant="cyan"
-              size="sm"
-              aria-label="Cargar alumnos al padrón"
-              (click)="openImportModal()"
-            >
-              <span class="filter-btn-content">
-                <generic-icon name="upload" [size]="14" label="" />
-                Cargar alumnos
-              </span>
-            </generic-button>
-          }
+          <generic-button
+            variant="primary"
+            size="sm"
+            aria-label="Cargar alumnos al padrón"
+            (click)="openImportModal()"
+          >
+            <span class="filter-btn-content">
+              <generic-icon name="upload" [size]="14" label="" />
+              Cargar alumnos
+            </span>
+          </generic-button>
 
           <generic-button
             variant="ghost"

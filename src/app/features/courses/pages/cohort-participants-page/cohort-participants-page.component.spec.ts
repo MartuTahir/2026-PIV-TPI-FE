@@ -289,6 +289,7 @@ describe('CohortParticipantsPageComponent', () => {
               name: 'Cohorte 2026',
               professorId: 'prof-1',
             }),
+            canWrite: signal(true),
           },
         },
       ],

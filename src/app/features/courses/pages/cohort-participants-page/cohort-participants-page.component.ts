@@ -222,7 +222,7 @@ export class CohortParticipantsPageComponent {
   readonly actionError = signal<string>('');
 
   /** Whether the user has write/edit permissions. */
-  readonly canWrite = input<boolean>(true);
+  readonly canWrite = this.contextFacade.canWrite;
 
   /** Active segmented view tab ('participants' | 'requests'). */
   readonly activeViewTab = signal<ParticipantsViewTab>('participants');
