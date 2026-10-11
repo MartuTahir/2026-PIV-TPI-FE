@@ -1,10 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../../../testing/me-with-role.testing';
 
@@ -14,11 +19,14 @@ import {
 } from '../../../../../courses/data-access/course-cohort.models';
 import { AdminUser } from '../../../../data-access/admin-users.model';
 import { StudentActivitySummary } from '../../../../data-access/reports.models';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
 import { TeacherPanelPageComponent } from './teacher-panel-page.component';
 
 const PANEL_URL = '/api/backoffice/reports/courses/CURS-1/teacher';
 const USERS_URL = '/api/users';
+/** users-service lookup of one account; the panel never reads the whole directory. */
+const PROFILE_URL = '/api/users/profile/';
 const MY_COURSES_URL = '/api/course/course-cohorts/me';
 
 const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
@@ -91,9 +99,12 @@ describe('TeacherPanelPageComponent', () => {
   let fixture: ComponentFixture<TeacherPanelPageComponent>;
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.fn>;
+  /** Every account lookup the page sent, in order. */
+  let lookups: TestRequest[];
 
   beforeEach(async () => {
     navigate = vi.fn();
+    lookups = [];
     await TestBed.configureTestingModule({
       imports: [TeacherPanelPageComponent],
       providers: [
@@ -108,8 +119,10 @@ describe('TeacherPanelPageComponent', () => {
 
   afterEach(() => {
     // The courses of the picker are not what these tests are about: a test that never settles
-    // leaves that request open, and only the panel and directory requests must be accounted for.
+    // leaves that request open, and only the panel requests must be accounted for. The same goes
+    // for the lookups of a page nobody answered: the tests about them read `lookups` instead.
     answerMyCourses();
+    answerLookups();
     http.verify();
   });
 
@@ -127,11 +140,17 @@ describe('TeacherPanelPageComponent', () => {
       .forEach(request => request.flush(cohortPage(cohorts)));
   }
 
-  async function settle(): Promise<void> {
-    fixture.detectChanges();
-    answerMyCourses();
-    await fixture.whenStable();
-    fixture.detectChanges();
+  /**
+   * Renders and answers what the page asks for meanwhile. The lookups of the students go out only
+   * once the table is on screen, so they are answered here, round after round, until none is open.
+   */
+  async function settle(users: AdminUser[] | number = USERS): Promise<void> {
+    do {
+      fixture.detectChanges();
+      answerMyCourses();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    } while (answerLookups(users) > 0);
   }
 
   /** Only renders: with a request pending, whenStable() would wait for an answer that never comes. */
@@ -140,25 +159,46 @@ describe('TeacherPanelPageComponent', () => {
     fixture.detectChanges();
   }
 
-  /** Answers the users directory: with the accounts, or with an error status. */
-  function answerDirectory(users: AdminUser[] | number = USERS): void {
-    const request = http.expectOne(USERS_URL);
-    if (typeof users === 'number') {
-      request.flush({ message: 'denied' }, { status: users, statusText: 'x' });
-    } else {
-      request.flush(users);
+  /**
+   * Answers every account lookup that is open, and the ones the queue sends after them: with the
+   * account of that id, with a 404 when `users` does not have it, or with the given error status
+   * for all of them. Returns how many it answered.
+   */
+  function answerLookups(users: AdminUser[] | number = USERS): number {
+    let answered = 0;
+    let open = http.match(request => request.url.startsWith(PROFILE_URL));
+    while (open.length > 0) {
+      for (const request of open) {
+        lookups.push(request);
+        const user =
+          typeof users === 'number'
+            ? undefined
+            : users.find(candidate => request.request.url === PROFILE_URL + candidate.id);
+        if (user) {
+          request.flush(user);
+        } else {
+          const status = typeof users === 'number' ? users : 404;
+          request.flush({ message: 'denied' }, { status, statusText: 'x' });
+        }
+      }
+      answered += open.length;
+      open = http.match(request => request.url.startsWith(PROFILE_URL));
     }
+    return answered;
   }
+
+  /** Urls of the lookups sent so far, sorted so the order of the queue does not matter. */
+  const lookedUpUrls = (): string[] => lookups.map(request => request.request.url).sort();
+
+  const profileUrls = (...ids: string[]): string[] => ids.map(id => PROFILE_URL + id).sort();
 
   async function answer(body: TeacherPanel, users: AdminUser[] | number = USERS): Promise<void> {
     http.expectOne(PANEL_URL).flush(body);
-    answerDirectory(users);
-    await settle();
+    await settle(users);
   }
 
   async function fail(status: number): Promise<void> {
     http.expectOne(PANEL_URL).flush({ message: 'denied by rule X' }, { status, statusText: 'x' });
-    answerDirectory();
     await settle();
   }
 
@@ -227,17 +267,22 @@ describe('TeacherPanelPageComponent', () => {
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
 
-  it('should show the id of a student the directory does not know', async () => {
+  it('should show the id of a student users-service does not know, and still name the others', async () => {
     openCourse();
 
     await answer(panel(), [account('green-01', 'Gabriela', 'Verde')]);
 
     const text = element().textContent ?? '';
-    expect(text).toContain('Alumno sin datos de cuenta');
+    expect(listedNames()).toEqual([
+      'Alumno sin datos de cuenta',
+      'Alumno sin datos de cuenta',
+      'Gabriela Verde',
+    ]);
     expect(text).toContain('red-0001');
+    expect(text).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
-  it('should keep working with ids and say so when the directory cannot be read', async () => {
+  it('should keep working with ids and say so when no account can be read', async () => {
     openCourse();
 
     await answer(panel(), 403);
@@ -251,7 +296,56 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().querySelectorAll('generic-table tbody tr').length).toBe(3);
   });
 
-  it('should not warn about the directory when it was read', async () => {
+  it('should not warn about the directory, nor ask again, when users-service knows none of the students', async () => {
+    // GIVEN: ids that are not accounts (e.g. seed data): every lookup answers 404
+    openCourse();
+    await answer(panel(), []);
+    expect(lookups.length).toBe(3);
+    lookups = [];
+
+    // WHEN: the user refreshes
+    element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+    fixture.detectChanges();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle([]);
+
+    // THEN: users-service is fine, so there is no warning and nothing is retried
+    expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
+    expect(listedNames()).toEqual([
+      'Alumno sin datos de cuenta',
+      'Alumno sin datos de cuenta',
+      'Alumno sin datos de cuenta',
+    ]);
+    expect(lookups).toEqual([]);
+  });
+
+  it('should not warn about the directory while some lookups have not answered yet', async () => {
+    // GIVEN: the panel is on screen and its three lookups are out
+    openCourse();
+    http.expectOne(PANEL_URL).flush(panel());
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+    await new Promise(resolve => setTimeout(resolve));
+    const open = http.match(request => request.url.startsWith(PROFILE_URL));
+    expect(open.length).toBe(3);
+
+    // WHEN: the first one fails and the others are still in flight
+    open[0].flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    fixture.detectChanges();
+
+    // THEN: no warning yet
+    expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
+
+    // WHEN: the rest fail too
+    open[1].flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    open[2].flush({ message: 'down' }, { status: 500, statusText: 'x' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().textContent).toContain('No se pudo leer el directorio de usuarios');
+  });
+
+  it('should not warn about the directory when the accounts were read', async () => {
     openCourse();
 
     await answer(panel());
@@ -259,13 +353,58 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
-  it('should ask for the directory once, not once per student', async () => {
+  it('should look up only the students of the panel, one GET each, never the whole directory', async () => {
     openCourse();
 
     await answer(panel());
 
-    // answerDirectory used expectOne: a second request would have made verify() fail
-    expect(listedNames().length).toBe(3);
+    expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
+    expect(lookups.every(request => request.request.method === 'GET')).toBe(true);
+    http.expectNone(USERS_URL);
+  });
+
+  it('should mark every lookup as optional so a failure raises no global toast', async () => {
+    openCourse();
+
+    await answer(panel(), 403);
+
+    expect(lookups.length).toBe(3);
+    expect(lookups.every(request => request.request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
+  it('should show the name of a student whose email and legajo users-service keeps private', async () => {
+    // GIVEN: what a PROFESSOR gets, the profile without email nor legajo
+    openCourse();
+    const privateAccount = { id: 'red-0001', firstNames: 'Rosa', lastNames: 'Rojo', email: null };
+
+    // WHEN
+    await answer(panel({ students: [student({ studentId: 'red-0001', riskLevel: 'RED' })] }), [
+      privateAccount as unknown as AdminUser,
+    ]);
+
+    // THEN: the id stands where the email would go
+    const row = element().querySelector('generic-table tbody tr')?.textContent ?? '';
+    expect(row).toContain('Rosa Rojo · red-0001');
+    expect(row).toContain('—');
+  });
+
+  it('should try again only the lookups that failed when the user asks to refresh', async () => {
+    // GIVEN: users-service was down, so no student could be read
+    openCourse();
+    await answer(panel(), 500);
+    lookups = [];
+
+    // WHEN
+    const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
+    refresh?.click();
+    fixture.detectChanges();
+    http.expectOne(PANEL_URL).flush(panel());
+    await settle();
+
+    // THEN: they are asked for again, once each, and now have a name
+    expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
+    expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+    expect(element().textContent).not.toContain('No se pudo leer el directorio de usuarios');
   });
 
   it('should show the counts of every level and the approval rate', async () => {
@@ -574,8 +713,219 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rosa Rojo']);
   });
 
+  it('should look up only the page of the table on screen, and each student once', async () => {
+    // GIVEN: 25 students on a table of ten per page
+    const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
+    openCourse();
+
+    // WHEN: the panel arrives
+    await answer(
+      panel({
+        students: ids.map(studentId => student({ studentId, riskLevel: 'GREEN' })),
+        riskDistribution: { GREEN: 25 },
+      }),
+    );
+
+    // THEN: ten lookups, the ones of the first page, not twenty-five
+    expect(element().querySelectorAll('generic-table tbody tr').length).toBe(10);
+    expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(0, 10)));
+
+    // WHEN: the user moves to the second page
+    nextPage();
+    await settle();
+
+    // THEN: the ten of that page are added, and none of the first page is asked for again
+    expect(lookups.length).toBe(20);
+    expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(0, 20)));
+
+    // WHEN: the user comes back to the first page
+    element().querySelectorAll<HTMLButtonElement>('generic-table button.tpi-pg-arrow')[0].click();
+    await settle();
+
+    // THEN: nothing is asked for again
+    expect(pageStatus()).toBe('1 / 3');
+    expect(lookups.length).toBe(20);
+  });
+
+  describe('accounts of the page on screen', () => {
+    const DIRECTORY_WARNING = 'No se pudo leer el directorio de usuarios';
+    /** 25 students on a table of ten per page: `green-00` to `green-24`, in that order. */
+    const ids = Array.from({ length: 25 }, (_, index) => `green-${String(index).padStart(2, '0')}`);
+    const firstPage = ids.slice(0, 10).map(id => account(id, 'Gabriela', id));
+    const manyStudents = (): TeacherPanel =>
+      panel({
+        students: ids.map(studentId => student({ studentId, riskLevel: 'GREEN' })),
+        riskDistribution: { GREEN: 25 },
+      });
+
+    /**
+     * Renders and answers the lookups round after round: the students of the first page with their
+     * account, every other one with the given error status.
+     */
+    async function settleFailingOtherPages(status: number): Promise<void> {
+      let open: TestRequest[];
+      do {
+        fixture.detectChanges();
+        answerMyCourses();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        open = http.match(request => request.url.startsWith(PROFILE_URL));
+        for (const request of open) {
+          lookups.push(request);
+          const user = firstPage.find(
+            candidate => request.request.url === PROFILE_URL + candidate.id,
+          );
+          if (user) {
+            request.flush(user);
+          } else {
+            request.flush({ message: 'down' }, { status, statusText: 'x' });
+          }
+        }
+      } while (open.length > 0);
+    }
+
+    const previousPage = (): void => {
+      element().querySelectorAll<HTMLButtonElement>('generic-table button.tpi-pg-arrow')[0].click();
+      fixture.detectChanges();
+    };
+
+    it('should warn on a page where every lookup failed, even when another page was read', async () => {
+      // GIVEN: the first page got its names
+      openCourse();
+      http.expectOne(PANEL_URL).flush(manyStudents());
+      await settleFailingOtherPages(500);
+      expect(listedNames()[0]).toBe('Gabriela green-00');
+      expect(element().textContent).not.toContain(DIRECTORY_WARNING);
+
+      // WHEN: the user moves to the second page and users-service fails for all of it
+      nextPage();
+      await settleFailingOtherPages(500);
+
+      // THEN: the page on screen shows ids, so it says why
+      expect(pageStatus()).toBe('2 / 3');
+      expect(lookups.length).toBe(20);
+      expect(listedNames()).toEqual(Array.from({ length: 10 }, () => 'Alumno sin datos de cuenta'));
+      expect(element().textContent).toContain(DIRECTORY_WARNING);
+    });
+
+    it('should drop the warning when the user goes back to a page that was read', async () => {
+      // GIVEN: the second page failed and warns
+      openCourse();
+      http.expectOne(PANEL_URL).flush(manyStudents());
+      await settleFailingOtherPages(500);
+      nextPage();
+      await settleFailingOtherPages(500);
+      expect(element().textContent).toContain(DIRECTORY_WARNING);
+
+      // WHEN: the user comes back to the first page
+      previousPage();
+      await settleFailingOtherPages(500);
+
+      // THEN: its names are on screen, nothing to warn about, and nothing was asked for again
+      expect(pageStatus()).toBe('1 / 3');
+      expect(listedNames()[0]).toBe('Gabriela green-00');
+      expect(element().textContent).not.toContain(DIRECTORY_WARNING);
+      expect(lookups.length).toBe(20);
+    });
+
+    it('should try the failed page again on refresh and name its students once it answers', async () => {
+      // GIVEN: the user is on the second page, which failed
+      openCourse();
+      http.expectOne(PANEL_URL).flush(manyStudents());
+      await settleFailingOtherPages(500);
+      nextPage();
+      await settleFailingOtherPages(500);
+      lookups = [];
+
+      // WHEN: the user refreshes and users-service is back
+      element().querySelector<HTMLElement>('.header-actions generic-button')?.click();
+      fixture.detectChanges();
+      http.expectOne(PANEL_URL).flush(manyStudents());
+      await settle(ids.map(id => account(id, 'Gabriela', id)));
+
+      // THEN: only the ten that failed are asked for again
+      expect(lookedUpUrls()).toEqual(profileUrls(...ids.slice(10, 20)));
+      expect(pageStatus()).toBe('2 / 3');
+      expect(listedNames()[0]).toBe('Gabriela green-10');
+      expect(element().textContent).not.toContain(DIRECTORY_WARNING);
+    });
+
+    it('should not warn on a page where only some lookups failed', async () => {
+      // GIVEN / WHEN: three students, one of them cannot be read
+      openCourse();
+      http.expectOne(PANEL_URL).flush(panel());
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      for (const request of http.match(candidate => candidate.url.startsWith(PROFILE_URL))) {
+        const user = USERS.find(candidate => request.request.url === PROFILE_URL + candidate.id);
+        if (user && user.id !== 'red-0001') {
+          request.flush(user);
+        } else {
+          request.flush({ message: 'down' }, { status: 500, statusText: 'x' });
+        }
+      }
+      fixture.detectChanges();
+
+      // THEN: the others have a name, so users-service is not down
+      expect(listedNames()).toEqual([
+        'Alumno sin datos de cuenta',
+        'Yago Amarillo',
+        'Gabriela Verde',
+      ]);
+      expect(element().textContent).not.toContain(DIRECTORY_WARNING);
+    });
+
+    it('should name a student whose account comes back with its id in another letter case', async () => {
+      // GIVEN: users-service normalizes the id, so the answer does not carry the one asked for
+      openCourse();
+
+      // WHEN
+      http
+        .expectOne(PANEL_URL)
+        .flush(panel({ students: [student({ studentId: 'red-0001', riskLevel: 'RED' })] }));
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      http.expectOne(`${PROFILE_URL}red-0001`).flush(account('RED-0001', 'Rosa', 'Rojo'));
+      fixture.detectChanges();
+
+      // THEN: the student is found by the id the panel has
+      expect(listedNames()).toEqual(['Rosa Rojo']);
+    });
+
+    it('should not ask for the page again each time one of its lookups answers', async () => {
+      // GIVEN: the panel is on screen and the three lookups of its page are out
+      const lookup = fixture.debugElement.injector.get(UserLookupService);
+      const request = vi.spyOn(lookup, 'request');
+      openCourse();
+      http.expectOne(PANEL_URL).flush(panel());
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+      await new Promise(resolve => setTimeout(resolve));
+      const open = http.match(candidate => candidate.url.startsWith(PROFILE_URL));
+      expect(open.length).toBe(3);
+      const askedForThePage = request.mock.calls.filter(([asked]) => [...asked].length > 0);
+      expect(askedForThePage.length).toBe(1);
+      const callsBeforeTheAnswers = request.mock.calls.length;
+
+      // WHEN: the lookups answer one by one, and each answer rebuilds the rows with a name
+      for (const pending of open) {
+        const user = USERS.find(candidate => pending.request.url === PROFILE_URL + candidate.id);
+        pending.flush(user ?? null);
+        fixture.detectChanges();
+        await new Promise(resolve => setTimeout(resolve));
+        fixture.detectChanges();
+      }
+
+      // THEN: the names are on screen and the lookup was not asked for anything again
+      expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
+      expect(request.mock.calls.length).toBe(callsBeforeTheAnswers);
+    });
+  });
+
   it('should keep the page the user is on when the names arrive after the panel', async () => {
-    // GIVEN: the panel is on screen and the user went to page 2 while the directory still loads
+    // GIVEN: the panel is on screen and the user went to page 2 while the names still load
     const many = Array.from({ length: 25 }, (_, index) =>
       student({ studentId: `green-${String(index).padStart(2, '0')}`, riskLevel: 'GREEN' }),
     );
@@ -586,8 +936,8 @@ describe('TeacherPanelPageComponent', () => {
     nextPage();
     expect(pageStatus()).toBe('2 / 3');
 
-    // WHEN: the directory answers, which rebuilds every row with a name
-    answerDirectory([account('green-00', 'Gabriela', 'Verde')]);
+    // WHEN: the lookups answer, which rebuilds the rows with a name
+    expect(answerLookups([account('green-00', 'Gabriela', 'Verde')])).toBeGreaterThan(0);
     await new Promise(resolve => setTimeout(resolve));
     fixture.detectChanges();
 
@@ -738,6 +1088,7 @@ describe('TeacherPanelPageComponent', () => {
   it('should read the panel again, and only the panel, when the user asks to refresh', async () => {
     openCourse();
     await answer(panel());
+    lookups = [];
 
     const refresh = element().querySelector<HTMLElement>('.header-actions generic-button');
     refresh?.click();
@@ -748,6 +1099,7 @@ describe('TeacherPanelPageComponent', () => {
       .flush(panel({ students: [student({ studentId: 'red-0001', riskLevel: 'RED' })] }));
     await settle();
     expect(listedNames()).toEqual(['Rosa Rojo']);
+    expect(lookups).toEqual([]);
   });
 
   it('should navigate to the panel of the course the user asks for', () => {
@@ -831,9 +1183,10 @@ describe('TeacherPanelPageComponent', () => {
     it('should keep the typed identifier, and the panel working, when the courses cannot be read', async () => {
       // GIVEN
       openCourse();
-      http
-        .expectOne(req => req.url.startsWith(MY_COURSES_URL))
-        .flush({ message: 'down' }, { status: 503, statusText: 'x' });
+      const courses = http.expectOne(req => req.url.startsWith(MY_COURSES_URL));
+      // The picker is optional, so its failure must not raise the global toast.
+      expect(courses.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      courses.flush({ message: 'down' }, { status: 503, statusText: 'x' });
 
       // WHEN
       await answer(panel());
@@ -963,7 +1316,6 @@ describe('TeacherPanelPageComponent', () => {
     openCourse();
 
     http.expectOne(PANEL_URL).error(new ProgressEvent('error'));
-    answerDirectory();
     await settle();
 
     expect(element().querySelector('[role="alert"]')?.textContent).toContain(
@@ -1052,7 +1404,7 @@ describe('TeacherPanelPageComponent', () => {
     expect(element().querySelector('app-teacher-panel-filter-menu')).toBeNull();
   });
 
-  it('should show the students of the new course without asking for the directory again', async () => {
+  it('should show the students of the new course without looking up again the ones already known', async () => {
     openCourse();
     await answer(panel());
 
@@ -1068,7 +1420,7 @@ describe('TeacherPanelPageComponent', () => {
 
     expect(listedNames()).toEqual(['Yago Amarillo']);
     expect(liveStatus()).toBe('Panel cargado. Mostrando 1 de 1 alumnos.');
-    http.expectNone(USERS_URL);
+    expect(lookedUpUrls()).toEqual(profileUrls('green-01', 'red-0001', 'yellow01'));
   });
 
   it('should warn that the data is out of date when a source is behind', async () => {

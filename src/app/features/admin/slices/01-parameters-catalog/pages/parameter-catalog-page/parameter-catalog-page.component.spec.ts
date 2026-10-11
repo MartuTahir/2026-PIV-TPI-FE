@@ -1,4 +1,5 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -7,6 +8,7 @@ import { Observable, of, Subject } from 'rxjs';
 import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
@@ -19,7 +21,6 @@ import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/p
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
 import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
-import { AdminUser } from '../../../../data-access/admin-users.model';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
@@ -29,6 +30,7 @@ interface FakeResource<T> {
   error: () => unknown;
   reload: () => boolean;
   reloadCalls: number;
+  hasValue: () => boolean;
 }
 
 function stubResource<T>(state: {
@@ -45,6 +47,8 @@ function stubResource<T>(state: {
       return true;
     },
     reloadCalls: 0,
+    // As a real resource: no value to read while it is in error.
+    hasValue: (): boolean => state.value !== undefined && !fake.error(),
   };
   return fake;
 }
@@ -63,6 +67,10 @@ const apiParameters: GlobalParameter[] = [
   // A backend row without descriptive metadata.
   { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' },
 ];
+
+/** users-service lookup of one account; the history never reads the whole directory. */
+const PROFILE_URL = '/api/users/profile/';
+const USERS_URL = '/api/users';
 
 const historyEntries: ParameterHistoryEntry[] = [
   {
@@ -100,6 +108,7 @@ describe('ParameterCatalogPageComponent', () => {
   let updateResult: Observable<ParameterToEdit>;
   let historyResource: FakeResource<ParameterHistoryEntry[]>;
   let historyKeyAsked: () => string;
+  let http: HttpTestingController;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
     exportToCsv: ReturnType<typeof vi.fn>;
@@ -116,6 +125,9 @@ describe('ParameterCatalogPageComponent', () => {
       imports: [ParameterCatalogPageComponent],
       providers: [
         provideSpanishI18n(),
+        // Only the author lookups of the history side panel go through HTTP here.
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ExportService, useValue: exportService },
         {
           provide: ParametersService,
@@ -155,15 +167,11 @@ describe('ParameterCatalogPageComponent', () => {
                 ParameterHistoryEntry[] | undefined
               >;
             },
-            usersDirectoryResource: (): HttpResourceRef<AdminUser[] | undefined> =>
-              ({
-                ...stubResource<AdminUser[]>({ value: [] }),
-                hasValue: (): boolean => true,
-              }) as unknown as HttpResourceRef<AdminUser[] | undefined>,
           },
         },
       ],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ParameterCatalogPageComponent);
     fixture.detectChanges();
   }
@@ -596,6 +604,123 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       expect(historyPanel()).toBeNull();
+    });
+
+    describe('authors', () => {
+      const luciano = {
+        id: 'usr-admin-1',
+        firstNames: 'Luciano',
+        lastNames: 'Paz',
+        email: 'lpaz@example.com',
+        legajo: null,
+      };
+
+      /** Authors of the versions listed in the panel, newest first. */
+      const authorNames = (): (string | undefined)[] =>
+        Array.from(
+          historyPanel()?.querySelectorAll('.version-actor strong[tabindex]') ?? [],
+          node => node.textContent?.trim(),
+        );
+
+      const openLookups = (): number =>
+        http.match(request => request.url.startsWith(PROFILE_URL)).length;
+
+      it('should ask users-service for nobody while no history is open', async () => {
+        await createFixture();
+
+        http.expectNone(() => true);
+      });
+
+      it('should ask only for the authors of the open history, never for the directory', async () => {
+        await createFixture();
+
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+
+        // SYSTEM is not an account: only the real author is looked up, by its id.
+        http.expectNone(USERS_URL);
+        const lookup = http.expectOne(`${PROFILE_URL}usr-admin-1`);
+        expect(lookup.request.method).toBe('GET');
+        expect(lookup.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+        expect(authorNames()).toEqual(['Cargando autor…', 'Sistema']);
+
+        lookup.flush(luciano);
+        fixture.detectChanges();
+
+        expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+        http.verify();
+      });
+
+      it('should name an author whose account comes back with its id in another letter case', async () => {
+        await createFixture();
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+
+        http.expectOne(`${PROFILE_URL}usr-admin-1`).flush({ ...luciano, id: 'USR-ADMIN-1' });
+        fixture.detectChanges();
+
+        expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+      });
+
+      it('should keep the identifier of an author users-service does not know', async () => {
+        await createFixture();
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+
+        http
+          .expectOne(`${PROFILE_URL}usr-admin-1`)
+          .flush({ message: 'x' }, { status: 404, statusText: 'x' });
+        fixture.detectChanges();
+
+        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+        expect(historyPanel()?.querySelector('generic-callout')).toBeNull();
+      });
+
+      it('should not ask again for an author when the same history is opened again', async () => {
+        await createFixture();
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+        http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
+        fixture.componentInstance.closeHistory();
+        fixture.detectChanges();
+
+        fixture.componentInstance.viewHistory('PAR-01');
+        fixture.detectChanges();
+
+        expect(openLookups()).toBe(0);
+        expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+      });
+
+      it('should ask again for the authors whose lookup failed when the history is reloaded', async () => {
+        await createFixture();
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+        http
+          .expectOne(`${PROFILE_URL}usr-admin-1`)
+          .flush({ message: 'x' }, { status: 503, statusText: 'x' });
+        fixture.detectChanges();
+        expect(authorNames()).toEqual(['usr-admin-1', 'Sistema']);
+
+        fixture.componentInstance.reloadHistory();
+        fixture.detectChanges();
+
+        expect(historyResource.reloadCalls).toBe(1);
+        http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
+        fixture.detectChanges();
+        expect(authorNames()).toEqual(['Luciano Paz', 'Sistema']);
+      });
+
+      it('should reload through the retry of the panel when the history failed to load', async () => {
+        await createFixture();
+        historyResource.error = (): unknown => new HttpErrorResponse({ status: 500 });
+        pickAction('PAR-01', 'Historial');
+        fixture.detectChanges();
+        http.match(request => request.url.startsWith(PROFILE_URL));
+
+        historyPanel()?.querySelector<HTMLElement>('generic-callout generic-button')?.click();
+
+        expect(historyResource.reloadCalls).toBe(1);
+      });
     });
   });
 
