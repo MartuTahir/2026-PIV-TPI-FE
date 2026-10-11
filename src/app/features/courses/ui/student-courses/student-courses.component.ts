@@ -163,14 +163,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     }
 
     .tabs-nav {
-      display: flex;
-      justify-content: center;
       margin-bottom: 1rem;
-      box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--tpi-border);
-    }
-
-    .tabs-nav generic-tabs {
-      max-width: 100%;
     }
 
     .toolbar {
