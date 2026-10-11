@@ -1,0 +1,175 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import {
+  canApproveDraft,
+  canApproveQuestion,
+  canRegenerate,
+  describeDraftError,
+  editOf,
+  toQuestionEdit,
+  validateQuestionEdit,
+  withQuestion,
+} from './draft-review.rules';
+import { DraftQuestion, DraftView } from './question-generator.models';
+
+const question = (overrides: Partial<DraftQuestion> = {}): DraftQuestion => ({
+  id: 'q-1',
+  position: 1,
+  type: 'MULTIPLE_CHOICE',
+  difficulty: 'MEDIUM',
+  statement: '¿Qué política sigue una pila?',
+  options: ['FIFO', 'LIFO', 'Aleatoria', 'Por prioridad'],
+  correctOptionIndex: 1,
+  reviewStatus: 'PENDING',
+  regenerationsUsed: 0,
+  regenerationsLeft: 3,
+  ...overrides,
+});
+
+const draft = (questions: DraftQuestion[], overrides: Partial<DraftView> = {}): DraftView => ({
+  generationRequestId: 'req-1',
+  version: 1,
+  status: 'IN_REVIEW',
+  counts: { pending: 0, approved: 0, discarded: 0 },
+  questions,
+  ...overrides,
+});
+
+const conflict = (body: object): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 409, error: body });
+
+describe('validateQuestionEdit (HU86)', () => {
+  it('accepts a complete multiple choice edition', () => {
+    expect(validateQuestionEdit('MULTIPLE_CHOICE', editOf(question()))).toEqual([]);
+  });
+
+  it('asks for a statement of 10 to 500 characters', () => {
+    expect(validateQuestionEdit('TRUE_FALSE', { statement: 'Corta', correctAnswer: true })).toEqual(
+      ['El enunciado tiene que tener entre 10 y 500 caracteres.'],
+    );
+  });
+
+  it('asks for four different options and the correct one', () => {
+    const errors = validateQuestionEdit('MULTIPLE_CHOICE', {
+      statement: '¿Qué política sigue una pila?',
+      options: ['FIFO', 'fifo', 'Aleatoria', 'Por prioridad'],
+      correctOptionIndex: undefined,
+    });
+
+    expect(errors).toEqual([
+      'Las opciones tienen que ser distintas entre sí.',
+      'Marcá cuál es la opción correcta.',
+    ]);
+  });
+
+  it('asks for a single word without spaces', () => {
+    expect(
+      validateQuestionEdit('SINGLE_WORD', {
+        statement: '¿Cómo se llama la estructura?',
+        expectedAnswer: 'pila de datos',
+      }),
+    ).toEqual(['La respuesta tiene que ser una sola palabra, sin espacios.']);
+  });
+
+  it('asks for a guide answer of 20 to 1000 characters', () => {
+    expect(
+      validateQuestionEdit('ESSAY', {
+        statement: 'Explicá qué es una pila.',
+        expectedAnswer: 'LIFO',
+      }),
+    ).toEqual(['La respuesta guía tiene que tener entre 20 y 1000 caracteres.']);
+  });
+});
+
+describe('toQuestionEdit (HU86)', () => {
+  it('sends only the answer fields of the type, trimmed', () => {
+    expect(
+      toQuestionEdit('SINGLE_WORD', {
+        statement: ' ¿Cómo se llama? ',
+        expectedAnswer: ' pila ',
+        options: ['a'],
+      }),
+    ).toEqual({ statement: '¿Cómo se llama?', expectedAnswer: 'pila' });
+  });
+});
+
+describe('approval rules (HU86)', () => {
+  it('CA7 - a question that could not be generated cannot be approved', () => {
+    expect(canApproveQuestion(question({ generationFailed: true }))).toBe(false);
+    expect(canApproveQuestion(question())).toBe(true);
+  });
+
+  it('CA3 - a question without regenerations left cannot be regenerated', () => {
+    expect(canRegenerate(question({ regenerationsUsed: 3, regenerationsLeft: 0 }))).toBe(false);
+  });
+
+  it('the set needs nothing pending and at least one approved', () => {
+    expect(canApproveDraft(draft([], { counts: { pending: 0, approved: 1, discarded: 1 } }))).toBe(
+      true,
+    );
+    expect(canApproveDraft(draft([], { counts: { pending: 1, approved: 1, discarded: 0 } }))).toBe(
+      false,
+    );
+    expect(canApproveDraft(draft([], { counts: { pending: 0, approved: 0, discarded: 2 } }))).toBe(
+      false,
+    );
+    expect(
+      canApproveDraft(
+        draft([], { status: 'APPROVED', counts: { pending: 0, approved: 2, discarded: 0 } }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('withQuestion (HU86 CA2)', () => {
+  it('replaces the question and recounts the review states', () => {
+    const approved = question({ reviewStatus: 'APPROVED' });
+    const other = question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' });
+
+    const updated = withQuestion(draft([approved, other]), {
+      ...approved,
+      reviewStatus: 'PENDING',
+      edited: true,
+    });
+
+    expect(updated.questions[0]?.reviewStatus).toBe('PENDING');
+    expect(updated.counts).toEqual({ pending: 1, approved: 0, discarded: 1 });
+  });
+});
+
+describe('describeDraftError (HU86, contract section 6)', () => {
+  it('CA4 - highlights the questions of pending_questions', () => {
+    const view = describeDraftError(
+      conflict({ error: 'pending_questions', pendingQuestionIds: ['q-2'] }),
+    );
+
+    expect(view.conflict).toBe('pending_questions');
+    expect(view.questionIds).toEqual(['q-2']);
+  });
+
+  it('CA5 - marks the questions of retired_sources', () => {
+    const view = describeDraftError(
+      conflict({ error: 'retired_sources', affectedQuestionIds: ['q-3'] }),
+    );
+
+    expect(view.conflict).toBe('retired_sources');
+    expect(view.questionIds).toEqual(['q-3']);
+  });
+
+  it('CA3 - explains regeneration_limit_reached', () => {
+    expect(
+      describeDraftError(conflict({ error: 'regeneration_limit_reached', limit: 3 })).message,
+    ).toContain('3 veces');
+  });
+
+  it('a 504 can be retried after reading the draft again', () => {
+    expect(describeDraftError(new HttpErrorResponse({ status: 504 })).retryable).toBe(true);
+  });
+
+  it('a 404 does not say whether the draft exists', () => {
+    expect(describeDraftError(new HttpErrorResponse({ status: 404 })).message).toBe(
+      'El pedido o el borrador no existe, o no es de un curso tuyo.',
+    );
+  });
+});

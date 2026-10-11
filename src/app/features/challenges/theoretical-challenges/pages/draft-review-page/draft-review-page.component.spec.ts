@@ -1,0 +1,338 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { WritableSignal, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericButton } from '@2026-p4-fe/ui';
+
+import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
+import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+import { QuestionImportService } from '../../data-access/question-import';
+import { DraftQuestionCardComponent } from '../../ui/draft-question-card/draft-question-card.component';
+import { DraftReviewPageComponent, filterQuestions } from './draft-review-page.component';
+
+interface FakeDraftResource {
+  value: WritableSignal<DraftView | undefined>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+  hasValue: () => boolean;
+  reload: Mock;
+}
+
+const question = (overrides: Partial<DraftQuestion> = {}): DraftQuestion => ({
+  id: 'q-1',
+  position: 1,
+  type: 'TRUE_FALSE',
+  difficulty: 'EASY',
+  statement: 'Una pila sigue la política LIFO.',
+  correctAnswer: true,
+  reviewStatus: 'PENDING',
+  regenerationsUsed: 0,
+  regenerationsLeft: 3,
+  ...overrides,
+});
+
+const draftOf = (questions: DraftQuestion[], overrides: Partial<DraftView> = {}): DraftView => ({
+  generationRequestId: 'req-1',
+  version: 1,
+  status: 'IN_REVIEW',
+  counts: {
+    pending: questions.filter(item => item.reviewStatus === 'PENDING').length,
+    approved: questions.filter(item => item.reviewStatus === 'APPROVED').length,
+    discarded: questions.filter(item => item.reviewStatus === 'DISCARDED').length,
+  },
+  questions,
+  ...overrides,
+});
+
+const conflict = (body: object): HttpErrorResponse =>
+  new HttpErrorResponse({ status: 409, error: body });
+
+describe('filterQuestions', () => {
+  it('keeps the questions of the filter in position order', () => {
+    const questions = [
+      question({ id: 'b', position: 2, reviewStatus: 'APPROVED' }),
+      question({ id: 'a', position: 1 }),
+    ];
+
+    expect(filterQuestions(questions, 'ALL').map(item => item.id)).toEqual(['a', 'b']);
+    expect(filterQuestions(questions, 'APPROVED').map(item => item.id)).toEqual(['b']);
+  });
+});
+
+describe('DraftReviewPageComponent (HU86, HU87)', () => {
+  let resource: FakeDraftResource;
+  let generator: Record<string, Mock>;
+  let importItem: Mock;
+
+  beforeEach(() => {
+    const value = signal<DraftView | undefined>(undefined);
+    resource = {
+      value,
+      isLoading: signal(false),
+      error: signal<unknown>(undefined),
+      hasValue: (): boolean => value() !== undefined,
+      reload: vi.fn(),
+    };
+    generator = {
+      reviewQuestion: vi.fn(),
+      editQuestion: vi.fn(),
+      regenerateQuestion: vi.fn(),
+      approveDraft: vi.fn(),
+      openDraftVersion: vi.fn(),
+    };
+    importItem = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [DraftReviewPageComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: QuestionGeneratorService,
+          useValue: { ...generator, draftResource: (): FakeDraftResource => resource },
+        },
+        { provide: QuestionImportService, useValue: { importItem } },
+      ],
+    });
+  });
+
+  const render = (draft: DraftView): ComponentFixture<DraftReviewPageComponent> => {
+    resource.value.set(draft);
+    const fixture = TestBed.createComponent(DraftReviewPageComponent);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('requestId', 'req-1');
+    fixture.detectChanges();
+    return fixture;
+  };
+
+  const text = (fixture: ComponentFixture<DraftReviewPageComponent>): string =>
+    (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  const click = (fixture: ComponentFixture<DraftReviewPageComponent>, label: string): void => {
+    const element = fixture.debugElement
+      .queryAll(By.directive(GenericButton))
+      .find(candidate =>
+        (candidate.nativeElement as HTMLElement).textContent?.trim().startsWith(label),
+      );
+    if (!element) {
+      throw new Error(`No button "${label}"`);
+    }
+    (element.nativeElement as HTMLElement).dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+  };
+
+  const cards = (
+    fixture: ComponentFixture<DraftReviewPageComponent>,
+  ): DraftQuestionCardComponent[] =>
+    fixture.debugElement
+      .queryAll(By.directive(DraftQuestionCardComponent))
+      .map(element => element.componentInstance as DraftQuestionCardComponent);
+
+  it('CA1 - shows every question with the counts by review state', () => {
+    const fixture = render(
+      draftOf([question(), question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' })]),
+    );
+
+    expect(cards(fixture)).toHaveLength(2);
+    expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 1 descartadas');
+  });
+
+  it('CA2 - editing an approved question sends it back to pending and updates the counts', () => {
+    const approved = question({ reviewStatus: 'APPROVED' });
+    generator['editQuestion'].mockReturnValue(
+      of({ ...approved, reviewStatus: 'PENDING', edited: true }),
+    );
+    const fixture = render(draftOf([approved]));
+
+    cards(fixture)[0]?.action.emit({
+      kind: 'edit',
+      edit: { statement: 'Una pila sigue LIFO, ¿verdadero?', correctAnswer: true },
+    });
+    fixture.detectChanges();
+
+    expect(generator['editQuestion']).toHaveBeenCalledWith('cohort-1', 'req-1', 'q-1', {
+      statement: 'Una pila sigue LIFO, ¿verdadero?',
+      correctAnswer: true,
+    });
+    expect(text(fixture)).toContain('1 pendientes · 0 aprobadas · 0 descartadas');
+  });
+
+  it('CA3 - reports regeneration_limit_reached without changing the question', () => {
+    generator['regenerateQuestion'].mockReturnValue(
+      throwError(() => conflict({ error: 'regeneration_limit_reached', limit: 3 })),
+    );
+    const fixture = render(draftOf([question()]));
+
+    cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('ya se regeneró 3 veces');
+    expect(cards(fixture)[0]?.question().regenerationsLeft).toBe(3);
+  });
+
+  it('reads the draft again when the gateway cuts a regeneration (504)', () => {
+    generator['regenerateQuestion'].mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 504 })),
+    );
+    const fixture = render(draftOf([question()]));
+
+    cards(fixture)[0]?.action.emit({ kind: 'regenerate' });
+    fixture.detectChanges();
+
+    expect(resource.reload).toHaveBeenCalled();
+  });
+
+  it('CA4 - approving the set with pending questions highlights them and does not approve', () => {
+    generator['approveDraft'].mockReturnValue(
+      throwError(() => conflict({ error: 'pending_questions', pendingQuestionIds: ['q-2'] })),
+    );
+    const fixture = render(
+      draftOf([
+        question({ reviewStatus: 'APPROVED' }),
+        question({ id: 'q-2', position: 2, reviewStatus: 'DISCARDED' }),
+      ]),
+    );
+
+    click(fixture, 'Aprobar el conjunto');
+
+    expect(text(fixture)).toContain('no puede quedar ninguna pregunta pendiente');
+    expect(
+      cards(fixture)
+        .find(card => card.question().id === 'q-2')
+        ?.highlighted(),
+    ).toBe(true);
+    expect(text(fixture)).toContain('En revisión');
+  });
+
+  it('CA5 - with retired sources, the professor can confirm and approve anyway', () => {
+    generator['approveDraft']
+      .mockReturnValueOnce(
+        throwError(() => conflict({ error: 'retired_sources', affectedQuestionIds: ['q-1'] })),
+      )
+      .mockReturnValueOnce(
+        of(draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' })),
+      );
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+
+    click(fixture, 'Aprobar el conjunto');
+    expect(cards(fixture)[0]?.highlighted()).toBe(true);
+    click(fixture, 'Aprobar igual');
+
+    expect(generator['approveDraft']).toHaveBeenLastCalledWith('cohort-1', 'req-1', {
+      acknowledgeRetiredSources: true,
+    });
+    expect(text(fixture)).toContain('Aprobada');
+  });
+
+  it('approves every pending question that can be approved', () => {
+    generator['reviewQuestion'].mockImplementation((_c: string, _r: string, id: string) =>
+      of(question({ id, position: id === 'q-1' ? 1 : 2, reviewStatus: 'APPROVED' })),
+    );
+    const fixture = render(
+      draftOf([
+        question(),
+        question({ id: 'q-2', position: 2 }),
+        question({ id: 'q-3', position: 3, generationFailed: true }),
+      ]),
+    );
+
+    click(fixture, 'Aprobar todas las pendientes');
+
+    expect(generator['reviewQuestion']).toHaveBeenCalledTimes(2);
+    expect(text(fixture)).toContain('1 pendientes · 2 aprobadas');
+  });
+
+  it('CA6 - an approved version is read-only and offers a new version', () => {
+    generator['openDraftVersion'].mockReturnValue(
+      of(draftOf([question({ reviewStatus: 'APPROVED' })], { version: 2 })),
+    );
+    const fixture = render(
+      draftOf([question({ reviewStatus: 'APPROVED' })], { status: 'APPROVED' }),
+    );
+
+    expect(cards(fixture)[0]?.editable()).toBe(false);
+    click(fixture, 'Abrir una versión nueva');
+
+    expect(text(fixture)).toContain('Versión 2');
+    expect(cards(fixture)[0]?.editable()).toBe(true);
+  });
+
+  it('HU87 CA5 - a draft in review cannot be imported', () => {
+    const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+
+    expect(text(fixture)).not.toContain('Importar al banco');
+  });
+
+  it('HU87 CA1, CA4, CA6 - imports only the approved questions and summarizes the result', () => {
+    importItem
+      .mockReturnValueOnce(of({ item: { itemId: 10 }, created: true }))
+      .mockReturnValueOnce(of({ item: { itemId: 11 }, created: false }))
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 400,
+              error: { message: 'statement: item.statement.too_long' },
+            }),
+        ),
+      );
+    const fixture = render(
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-3', position: 3, reviewStatus: 'APPROVED' }),
+          question({ id: 'q-4', position: 4, reviewStatus: 'DISCARDED' }),
+        ],
+        { status: 'APPROVED' },
+      ),
+    );
+
+    click(fixture, 'Importar al banco');
+
+    expect(importItem).toHaveBeenCalledTimes(3);
+    const origins = importItem.mock.calls.map(call => (call[0] as { origin: unknown }).origin);
+    expect(origins).toEqual([
+      { generationRequestId: 'req-1', position: 1 },
+      { generationRequestId: 'req-1', position: 2 },
+      { generationRequestId: 'req-1', position: 3 },
+    ]);
+    expect(text(fixture)).toContain('1 creadas en tu banco.');
+    expect(text(fixture)).toContain('1 ya estaban importadas.');
+    expect(text(fixture)).toContain(
+      'Pregunta 3: El banco la rechazó: statement: item.statement.too_long',
+    );
+  });
+
+  it('HU87 CA2, CA3 - importing again only creates what was missing', () => {
+    importItem
+      .mockReturnValueOnce(of({ item: { itemId: 10 }, created: false }))
+      .mockReturnValueOnce(of({ item: { itemId: 11 }, created: true }));
+    const fixture = render(
+      draftOf(
+        [
+          question({ reviewStatus: 'APPROVED' }),
+          question({ id: 'q-2', position: 2, reviewStatus: 'APPROVED' }),
+        ],
+        { status: 'APPROVED' },
+      ),
+    );
+
+    click(fixture, 'Importar al banco');
+
+    expect(text(fixture)).toContain('1 creadas en tu banco.');
+    expect(text(fixture)).toContain('1 ya estaban importadas.');
+  });
+
+  it('explains a draft that is not ready yet', () => {
+    resource.error.set(conflict({ error: 'request_not_ready' }));
+    const fixture = TestBed.createComponent(DraftReviewPageComponent);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('requestId', 'req-1');
+    fixture.detectChanges();
+
+    expect(text(fixture)).toContain('todavía no está listo para revisar');
+  });
+});

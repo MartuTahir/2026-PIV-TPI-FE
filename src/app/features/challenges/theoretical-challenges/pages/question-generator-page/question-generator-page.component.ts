@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericBackLink,
@@ -178,6 +179,11 @@ export const followedStatusMessage = (
             <h2 id="followed-heading" class="section-title">Estado del pedido</h2>
             <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status]">
               <p aria-live="polite">{{ followedMessage() }}</p>
+              @if (request.status === 'READY') {
+                <generic-button action variant="primary" (click)="review(request)">
+                  Revisar preguntas
+                </generic-button>
+              }
             </generic-callout>
           </section>
         }
@@ -208,6 +214,7 @@ export const followedStatusMessage = (
               [requests]="requestList()"
               [followedId]="followedId()"
               (followed)="follow($event)"
+              (reviewed)="review($event)"
             />
           }
         </section>
@@ -252,6 +259,7 @@ export const followedStatusMessage = (
 })
 export class QuestionGeneratorPageComponent {
   private readonly generator = inject(QuestionGeneratorService);
+  private readonly router = inject(Router);
 
   protected readonly statusLabels = GENERATION_STATUS_LABELS;
 
@@ -387,6 +395,19 @@ export class QuestionGeneratorPageComponent {
 
   protected selectCohort(cohortId: string): void {
     this.cohortId.set(cohortId || undefined);
+  }
+
+  /** Opens the review of a ready request (HU86). */
+  protected review(request: GenerationRequest): void {
+    const cohortId = this.cohortId();
+    if (cohortId) {
+      void this.router.navigate([
+        '/challenges/theoretical/generator',
+        cohortId,
+        'requests',
+        request.id,
+      ]);
+    }
   }
 
   protected follow(request: GenerationRequest): void {

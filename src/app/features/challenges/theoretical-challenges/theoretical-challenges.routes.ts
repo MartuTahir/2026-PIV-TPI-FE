@@ -41,6 +41,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
+    path: 'generator/:cohortId/requests/:requestId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/draft-review-page/draft-review-page.component').then(
+        m => m.DraftReviewPageComponent,
+      ),
+  },
+  {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>

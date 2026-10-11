@@ -1,10 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   GenerationMaterialList,
@@ -21,7 +21,15 @@ import { GenerationRequestListComponent } from '../../ui/generation-request-list
 import { QuestionGeneratorPageComponent } from './question-generator-page.component';
 
 /** A resource double with the signals the page reads. */
-const fakeResource = <T>(initial?: T) => {
+interface FakeResource<T> {
+  value: WritableSignal<T | undefined>;
+  isLoading: WritableSignal<boolean>;
+  error: WritableSignal<unknown>;
+  hasValue: () => boolean;
+  reload: Mock;
+}
+
+const fakeResource = <T>(initial?: T): FakeResource<T> => {
   const value = signal<T | undefined>(initial);
   return {
     value,
@@ -48,10 +56,10 @@ const validForm = (overrides: Partial<GenerationFormValue> = {}): GenerationForm
 });
 
 describe('QuestionGeneratorPageComponent (HU85)', () => {
-  let cohorts: ReturnType<typeof fakeResource<{ content: unknown[] }>>;
-  let material: ReturnType<typeof fakeResource<GenerationMaterialList>>;
-  let requests: ReturnType<typeof fakeResource<GenerationRequestList>>;
-  let followed: ReturnType<typeof fakeResource<GenerationRequest>>;
+  let cohorts: FakeResource<{ content: unknown[] }>;
+  let material: FakeResource<GenerationMaterialList>;
+  let requests: FakeResource<GenerationRequestList>;
+  let followed: FakeResource<GenerationRequest>;
   let createRequest: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -85,10 +93,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         {
           provide: QuestionGeneratorService,
           useValue: {
-            cohortsResource: () => cohorts,
-            materialResource: () => material,
-            requestsResource: () => requests,
-            requestResource: () => followed,
+            cohortsResource: (): FakeResource<{ content: unknown[] }> => cohorts,
+            materialResource: (): FakeResource<GenerationMaterialList> => material,
+            requestsResource: (): FakeResource<GenerationRequestList> => requests,
+            requestResource: (): FakeResource<GenerationRequest> => followed,
             createRequest,
           },
         },
@@ -290,5 +298,22 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     const fixture = render();
 
     expect(text(fixture)).toContain('No pudimos cargar tus cursos');
+  });
+
+  it('HU86 - a ready request opens its review', () => {
+    requests.value.set({ items: [request({ status: 'READY' })] });
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    const list = fixture.debugElement.query(By.directive(GenerationRequestListComponent))
+      .componentInstance as GenerationRequestListComponent;
+    list.reviewed.emit(request({ status: 'READY' }));
+
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges/theoretical/generator',
+      'c-1',
+      'requests',
+      'req-1',
+    ]);
   });
 });

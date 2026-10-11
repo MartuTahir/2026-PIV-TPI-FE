@@ -53,6 +53,11 @@ export const GENERATION_STATUS_TONES: Record<
             <p class="failure">{{ failure(request.failureCode) }}</p>
           }
           <div class="actions">
+            @if (request.status === 'READY') {
+              <generic-button variant="primary" size="sm" (click)="reviewed.emit(request)">
+                Revisar preguntas
+              </generic-button>
+            }
             <generic-button
               variant="ghost"
               size="sm"
@@ -108,7 +113,9 @@ export const GENERATION_STATUS_TONES: Record<
 
       .actions {
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
+        gap: 0.5rem;
       }
     `,
   ],
@@ -121,6 +128,8 @@ export class GenerationRequestListComponent {
   readonly followedId = input<string | undefined>(undefined);
   /** The professor wants to follow a request. */
   readonly followed = output<GenerationRequest>();
+  /** The professor wants to review the draft of a ready request (HU86). */
+  readonly reviewed = output<GenerationRequest>();
 
   protected readonly labels = GENERATION_STATUS_LABELS;
   protected readonly tones = GENERATION_STATUS_TONES;
