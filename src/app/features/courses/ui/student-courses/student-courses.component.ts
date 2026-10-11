@@ -7,11 +7,10 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 
 import {
   GenericBreadcrumb,
-  GenericButton,
   GenericEmptyState,
   GenericSearchField,
   GenericSelect,
@@ -50,9 +49,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   selector: 'app-student-courses',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBreadcrumb,
-    GenericButton,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
@@ -75,11 +72,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       <div>
         <generic-title [level]="1">Mis Cursos</generic-title>
         <generic-text [muted]="true">{{ subtitle() }}</generic-text>
-      </div>
-      <div class="head-tools">
-        <generic-button variant="primary" size="sm" routerLink="/challenges">
-          Ir a Desafíos
-        </generic-button>
       </div>
     </div>
 
@@ -152,11 +144,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       gap: 1.5rem;
       flex-wrap: wrap;
       margin: 1rem 0 1.25rem;
-    }
-
-    .head-tools {
-      display: flex;
-      gap: 0.75rem;
     }
 
     .tabs-nav {

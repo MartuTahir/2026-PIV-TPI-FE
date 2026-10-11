@@ -20,7 +20,6 @@ describe('shell navigation', () => {
     expect(primaryPaths('STUDENT')).toEqual([
       '/dashboard',
       '/courses',
-      '/challenges',
       '/ranking',
       '/accounting',
       '/chat',

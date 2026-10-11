@@ -57,11 +57,6 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
           <generic-button variant="ghost" size="sm" routerLink="/courses">
             Ver Mis Cursos
           </generic-button>
-          @if (isStudent()) {
-            <generic-button variant="primary" size="sm" routerLink="/challenges">
-              Ir a Desafíos
-            </generic-button>
-          }
         </div>
       </header>
 

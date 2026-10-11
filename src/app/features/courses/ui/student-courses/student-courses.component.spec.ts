@@ -53,7 +53,7 @@ describe('StudentCoursesComponent', () => {
   it('renders the header with the active tab subtitle', () => {
     expect(element().textContent).toContain('Mis Cursos');
     expect(element().textContent).toContain('activas en curso');
-    expect(element().textContent).toContain('Ir a Desafíos');
+    expect(element().textContent).not.toContain('Ir a Desafíos');
   });
 
   it('shows only the active courses by default', () => {
