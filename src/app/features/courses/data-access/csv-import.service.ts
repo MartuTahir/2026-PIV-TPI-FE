@@ -1,25 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, map, throwError } from 'rxjs';
+import { Observable, catchError, throwError } from 'rxjs';
 
 import { ApiErrorResponse } from '../../../core/models';
 import { ApiError } from '../../../core/models/problem-details.model';
 import { HttpGenericService } from '../../../core/http';
-import {
-  CsvImportResult,
-  CSV_IMPORT_ENDPOINT,
-  CSV_TEMPLATE_ENDPOINT,
-  RawStudentRosterUploadSummaryDto,
-} from './csv-import.models';
-
-/** Import result reported when the backend answers with an empty body (e.g. 204). */
-const EMPTY_IMPORT_RESULT: CsvImportResult = {
-  processedCount: 0,
-  addedCount: 0,
-  duplicatesCount: 0,
-  rejectedCount: 0,
-  errors: [],
-};
+import { CSV_TEMPLATE_ENDPOINT } from './csv-import.models';
 
 /**
  * Extracts a user-facing message from an ApiError or HttpErrorResponse,
@@ -50,11 +36,11 @@ function toHttpErrorMessage(error: unknown): string {
 }
 
 /**
- * Data-access service for the CSV roster template workflow.
+ * Data-access service for the CSV roster template download.
  *
- * Multipart uploads and Blob downloads use the shared HttpGenericService:
- * the inbox interceptor skips binary payloads and the snake_case import
- * result is converted to camelCase automatically.
+ * Uploading the completed file is a roster mutation and lives in
+ * {@link RosterUploadService}, so both upload channels (manual and CSV) share
+ * one service and one response normalization.
  */
 @Injectable({ providedIn: 'root' })
 export class CsvImportService {
@@ -69,36 +55,5 @@ export class CsvImportService {
     return this.httpService
       .getBlob(endpoint)
       .pipe(catchError(error => throwError(() => new Error(toHttpErrorMessage(error)))));
-  }
-
-  /** Sends the completed CSV roster file to be imported for the given cohort. */
-  importRoster(cohortId: string, file: File): Observable<CsvImportResult> {
-    if (!cohortId) {
-      return throwError(() => new Error('Falta el identificador de la cohorte.'));
-    }
-    const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
-    const formData = new FormData();
-    formData.append('file', file, file.name);
-
-    return this.httpService.post<RawStudentRosterUploadSummaryDto>(endpoint, formData).pipe(
-      map(raw => {
-        if (!raw) {
-          return EMPTY_IMPORT_RESULT;
-        }
-        return {
-          processedCount: raw.processedCount ?? 0,
-          addedCount: raw.addedCount ?? 0,
-          duplicatesCount: raw.duplicateCount ?? raw.duplicatesCount ?? 0,
-          rejectedCount: raw.rejectedCount ?? 0,
-          errors: (raw.errors ?? []).map(err => ({
-            row: err.rowNumber ?? err.row ?? 0,
-            rowNumber: err.rowNumber,
-            field: err.field,
-            message: err.message,
-          })),
-        };
-      }),
-      catchError(error => throwError(() => new Error(toHttpErrorMessage(error)))),
-    );
   }
 }
