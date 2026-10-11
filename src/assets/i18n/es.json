@@ -606,6 +606,61 @@
       "ADVANCED": "Avanzado"
     }
   },
+  "challengeMarketplace": {
+    "title": "Marketplace de desafíos",
+    "catalog": "Catálogo de desafíos",
+    "breadcrumb": "Marketplace",
+    "navigation": "Navegación del marketplace",
+    "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
+    "filters": "Filtros del marketplace",
+    "search": "Buscar por título",
+    "searchPlaceholder": "Ej.: recursión",
+    "clearSearch": "Limpiar búsqueda",
+    "difficulty": "Dificultad",
+    "allDifficulties": "Todas las dificultades",
+    "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
+    "loading": "Cargando desafíos compartidos…",
+    "results": "{{ count }} desafíos compartidos",
+    "errorTitle": "No pudimos cargar el marketplace",
+    "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
+    "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+    "retry": "Reintentar",
+    "listLabel": "Desafíos compartidos",
+    "unavailable": "No disponible",
+    "theoretical": "Teórico",
+    "author": "Autor",
+    "sharedAt": "Publicado",
+    "version": "Versión",
+    "empty": "Todavía no hay desafíos compartidos",
+    "emptyDetail": "Cuando un profesor publique un desafío teórico en el marketplace, aparecerá acá.",
+    "noMatches": "Ningún desafío coincide con los filtros",
+    "noMatchesDetail": "Probá con otro título u otra dificultad.",
+    "clearFilters": "Limpiar filtros",
+    "firstPage": "Volver a la primera página",
+    "noun": "desafíos",
+    "showing": "Mostrando",
+    "of": "de",
+    "pagination": "Paginación del marketplace",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
+    "columns": {
+      "challenge": "Desafío",
+      "author": "Autor",
+      "sharedAt": "Publicado",
+      "version": "Versión"
+    },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    }
+  },
   "challengeHistory": {
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",

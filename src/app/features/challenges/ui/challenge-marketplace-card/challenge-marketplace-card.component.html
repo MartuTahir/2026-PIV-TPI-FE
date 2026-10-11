@@ -1,0 +1,31 @@
+<generic-card padding="md">
+  <article class="card" [attr.aria-labelledby]="'marketplace-card-' + challenge().challengeId">
+    <generic-title
+      class="title"
+      [id]="'marketplace-card-' + challenge().challengeId"
+      [level]="headingLevel()"
+    >
+      {{ challenge().title }}
+    </generic-title>
+    <div class="badges">
+      <generic-badge tone="secondary">{{ 'challengeMarketplace.theoretical' | t }}</generic-badge>
+      <generic-badge appearance="outline">{{ difficultyLabel() }}</generic-badge>
+    </div>
+    <dl class="meta">
+      <div>
+        <dt>{{ 'challengeMarketplace.author' | t }}</dt>
+        <dd class="author">{{ challenge().authorId }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'challengeMarketplace.sharedAt' | t }}</dt>
+        <dd>
+          <time [attr.datetime]="challenge().sharedAt">{{ sharedAtText() }}</time>
+        </dd>
+      </div>
+      <div>
+        <dt>{{ 'challengeMarketplace.version' | t }}</dt>
+        <dd>{{ challenge().sharedVersion }}</dd>
+      </div>
+    </dl>
+  </article>
+</generic-card>

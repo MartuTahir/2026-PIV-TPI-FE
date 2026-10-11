@@ -606,6 +606,61 @@
       "ADVANCED": "Advanced"
     }
   },
+  "challengeMarketplace": {
+    "title": "Challenge marketplace",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Marketplace",
+    "navigation": "Marketplace navigation",
+    "description": "Theoretical challenges shared by other professors. The newest appear first.",
+    "filters": "Marketplace filters",
+    "search": "Search by title",
+    "searchPlaceholder": "E.g. recursion",
+    "clearSearch": "Clear search",
+    "difficulty": "Difficulty",
+    "allDifficulties": "All difficulties",
+    "authorNote": "The author is shown by identifier until the professor's name is available.",
+    "loading": "Loading shared challenges…",
+    "results": "{{ count }} shared challenges",
+    "errorTitle": "We couldn't load the marketplace",
+    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
+    "forbidden": "Only professors can see the challenge marketplace.",
+    "retry": "Retry",
+    "listLabel": "Shared challenges",
+    "unavailable": "Unavailable",
+    "theoretical": "Theoretical",
+    "author": "Author",
+    "sharedAt": "Published",
+    "version": "Version",
+    "empty": "No shared challenges yet",
+    "emptyDetail": "When a professor publishes a theoretical challenge to the marketplace, it shows up here.",
+    "noMatches": "No challenge matches the filters",
+    "noMatchesDetail": "Try another title or difficulty.",
+    "clearFilters": "Clear filters",
+    "firstPage": "Back to the first page",
+    "noun": "challenges",
+    "showing": "Showing",
+    "of": "of",
+    "pagination": "Marketplace pagination",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "page": "Page",
+    "view": {
+      "label": "View",
+      "cards": "Cards",
+      "list": "List"
+    },
+    "columns": {
+      "challenge": "Challenge",
+      "author": "Author",
+      "sharedAt": "Published",
+      "version": "Version"
+    },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    }
+  },
   "challengeHistory": {
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
