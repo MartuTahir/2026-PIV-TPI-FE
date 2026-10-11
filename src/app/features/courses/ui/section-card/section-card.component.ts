@@ -165,7 +165,7 @@ interface VisibilityAction {
 
     .section-title {
       margin: 0;
-      font-size: 1.125rem;
+      font-size: clamp(1.35rem, 1.2rem + 0.45vw, 1.6rem);
       font-weight: 700;
       overflow-wrap: anywhere;
     }

@@ -22,6 +22,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
 /** Editing mode for the section form modal. */
 export type SectionFormMode = 'create' | 'edit';
+export type SectionEntityKind = 'section' | 'subsection';
 
 /** Normalized value emitted by the section form on submit. */
 export interface SectionFormValue {
@@ -138,6 +139,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
 })
 export class SectionFormModalComponent {
   readonly mode = input<SectionFormMode>('create');
+  readonly entityKind = input<SectionEntityKind>('section');
   /** Existing section to prefill the form when editing. */
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
@@ -156,25 +158,40 @@ export class SectionFormModalComponent {
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
 
   readonly modalTitle = computed(() =>
-    this.mode() === 'edit' ? 'Editar sección' : 'Nueva sección',
+    this.mode() === 'edit'
+      ? this.entityKind() === 'subsection'
+        ? 'Editar subsección'
+        : 'Editar sección'
+      : this.entityKind() === 'subsection'
+        ? 'Nueva subsección'
+        : 'Nueva sección',
   );
 
   readonly modalSubtitle = computed(() =>
     this.mode() === 'edit'
       ? 'Modificá el título, la descripción o la visibilidad.'
-      : 'Se crea oculta y se agrega al final de la cohorte.',
+      : this.entityKind() === 'subsection'
+        ? 'Se crea dentro de la sección seleccionada y se agrega al final.'
+        : 'Se crea oculta y se agrega al final de la cohorte.',
   );
 
   readonly errorTitle = computed(() =>
-    this.mode() === 'edit' ? 'No se pudo guardar la sección' : 'No se pudo crear la sección',
+    this.mode() === 'edit'
+      ? `No se pudo guardar ${this.entityLabel()}`
+      : `No se pudo crear ${this.entityLabel()}`,
   );
 
   readonly submitLabel = computed(() => {
     if (this.submitting()) {
       return this.mode() === 'edit' ? 'Guardando...' : 'Creando...';
     }
-    return this.mode() === 'edit' ? 'Guardar cambios' : 'Crear sección';
+    if (this.mode() === 'edit') return 'Guardar cambios';
+    return this.entityKind() === 'subsection' ? 'Crear subsección' : 'Crear sección';
   });
+
+  private readonly entityLabel = computed(() =>
+    this.entityKind() === 'subsection' ? 'la subsección' : 'la sección',
+  );
 
   readonly titleError = computed(() => {
     if (!this.hasSubmitted()) return '';
