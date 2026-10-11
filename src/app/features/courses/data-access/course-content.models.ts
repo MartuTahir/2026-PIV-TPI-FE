@@ -48,6 +48,12 @@ export interface PublishExternalContentResponse {
   content: CourseContent;
 }
 
+/** Short-lived storage URL returned when a ready file is opened or downloaded. */
+export interface CourseContentDownloadUrl {
+  url: string;
+  expires_at: string;
+}
+
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 
 const MIME_TYPES: Readonly<Record<string, string>> = {

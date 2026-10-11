@@ -1,3 +1,4 @@
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
@@ -9,11 +10,25 @@ import { CourseContentService } from './course-content.service';
 
 class HttpGenericServiceStub {
   readonly postCalls: { endpoint: string; body: unknown; options?: RequestOptions }[] = [];
+  readonly getCalls: { endpoint: string; options?: RequestOptions }[] = [];
   readonly deleteCalls: { endpoint: string; options?: RequestOptions }[] = [];
   readonly responses: unknown[] = [];
+  readonly resourceRequests: (() => string | HttpResourceRequest | undefined)[] = [];
+
+  resource<T>(
+    request: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    this.resourceRequests.push(request);
+    return {} as HttpResourceRef<T | undefined>;
+  }
 
   post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
     this.postCalls.push({ endpoint, body, options });
+    return of(this.responses.shift() as T);
+  }
+
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+    this.getCalls.push({ endpoint, options });
     return of(this.responses.shift() as T);
   }
 
@@ -33,6 +48,43 @@ describe('CourseContentService', () => {
       providers: [{ provide: HttpGenericService, useValue: http }],
     });
     service = TestBed.inject(CourseContentService);
+  });
+
+  it('lists section contents through the cohort endpoint and section filter', () => {
+    service.listSectionContents(
+      () => 'cohort-1',
+      () => 'section-1',
+    );
+
+    const request = http.resourceRequests[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/cohort-1/contents');
+    expect(request.params).toEqual({ course_section_id: 'section-1' });
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('lists all visible section contents in one cohort request', () => {
+    service.listContents(
+      () => 'cohort-1',
+      () => true,
+    );
+
+    const request = http.resourceRequests[0]() as HttpResourceRequest;
+    expect(request.url).toBe('/course/course-cohorts/cohort-1/contents');
+    expect(request.params).toEqual({ include_sections: true });
+    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  });
+
+  it('requests a fresh inline URL for a PDF', () => {
+    http.responses.push({
+      url: 'https://storage.test/signed-pdf',
+      expires_at: '2026-10-10T12:30:00Z',
+    });
+
+    service.getDownloadUrl('content-1').subscribe();
+
+    expect(http.getCalls[0].endpoint).toBe('/course/course-contents/content-1/download-url');
+    expect(http.getCalls[0].options?.params).toEqual({ disposition: 'inline' });
+    expect(http.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
   });
 
   it('publishes external content in wire case', () => {

@@ -8,6 +8,7 @@ import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.
 
 import {
   CourseContent,
+  CourseContentDownloadUrl,
   PublishExternalContentRequest,
   PublishExternalContentResponse,
   StartFileUploadRequest,
@@ -25,14 +26,46 @@ export class CourseContentService {
 
   /** Lists the content assigned to one course section. */
   listSectionContents(
+    courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined,
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
-      const id = courseSectionId();
-      return id
-        ? { url: `/course/course-sections/${id}/contents`, ...WIRE_CASE_OPTIONS }
-        : undefined;
+      const cohortId = courseCohortId();
+      const sectionId = courseSectionId();
+      if (!cohortId || !sectionId) return undefined;
+      return {
+        url: `/course/course-cohorts/${cohortId}/contents`,
+        params: { course_section_id: sectionId },
+        ...WIRE_CASE_OPTIONS,
+      };
     });
+  }
+
+  /** Lists cohort content, optionally including resources assigned to its visible sections. */
+  listContents(
+    courseCohortId: () => string | undefined,
+    includeSections: () => boolean = () => false,
+  ): HttpResourceRef<CourseContent[] | undefined> {
+    return this.httpService.resource<CourseContent[]>(() => {
+      const cohortId = courseCohortId();
+      if (!cohortId) return undefined;
+      return {
+        url: `/course/course-cohorts/${cohortId}/contents`,
+        params: includeSections() ? { include_sections: true } : undefined,
+        ...WIRE_CASE_OPTIONS,
+      };
+    });
+  }
+
+  /** Requests a fresh signed URL for opening a ready file in the browser. */
+  getDownloadUrl(courseContentId: string): Observable<CourseContentDownloadUrl> {
+    return this.httpService.get<CourseContentDownloadUrl>(
+      `/course/course-contents/${courseContentId}/download-url`,
+      {
+        params: { disposition: 'inline' },
+        ...WIRE_CASE_OPTIONS,
+      },
+    );
   }
 
   /** Publishes an external link or video in its target section. */

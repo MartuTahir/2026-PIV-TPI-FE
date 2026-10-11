@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
@@ -130,6 +138,7 @@ function contentErrorMessage(error: unknown): string {
               [contentsLoading]="contentResource.isLoading()"
               [uploadingContent]="isPublishingContent()"
               [contentRequestError]="contentFeedback()"
+              [initialTab]="initialTab()"
               (saved)="save($event)"
               (cancelled)="goBack()"
               (fileSelected)="publishFile($event)"
@@ -289,11 +298,16 @@ export class SectionSettingsPageComponent {
   private readonly router = inject(Router);
 
   readonly sectionId = input<string>();
+  readonly tab = input<string>();
+  readonly initialTab = computed<'settings' | 'resources'>(() =>
+    this.tab() === 'resources' ? 'resources' : 'settings',
+  );
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = this.resource.value;
   readonly isResourcesTabActive = signal(false);
-  readonly contentResource = this.contentService.listSectionContents(() =>
-    this.isResourcesTabActive() ? this.sectionId() : undefined,
+  readonly contentResource = this.contentService.listSectionContents(
+    () => (this.isResourcesTabActive() ? this.section()?.courseCohortId : undefined),
+    () => (this.isResourcesTabActive() ? this.sectionId() : undefined),
   );
   readonly sectionContents = computed(() => {
     if (this.contentResource.error()) return [];
@@ -362,6 +376,10 @@ export class SectionSettingsPageComponent {
       ? 'No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.'
       : '';
   });
+
+  constructor() {
+    effect(() => this.isResourcesTabActive.set(this.initialTab() === 'resources'));
+  }
   readonly restrictionLoadError = computed(() => {
     const error = this.restrictionResource.error();
     return error instanceof HttpErrorResponse

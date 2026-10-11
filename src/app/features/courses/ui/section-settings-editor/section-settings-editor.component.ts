@@ -14,12 +14,10 @@ import {
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
-  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import {
-  SectionContentFormat,
   SectionDisplayStyle,
   SectionResponse,
   SectionSettingsRequest,
@@ -71,7 +69,6 @@ export interface TinyMceEditorConfig {
     GenericSelect,
     GenericSwitch,
     GenericTabs,
-    GenericTextarea,
     SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
@@ -122,66 +119,26 @@ export interface TinyMceEditorConfig {
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <generic-textarea
-                label="Resumen corto"
-                placeholder="Una breve introducción a la sección"
-                [rows]="3"
-                [showCount]="true"
-                [maxLength]="1000"
+              <label class="rich-text-label" for="section-description-editor">Descripción</label>
+              <editor
+                id="section-description-editor"
+                licenseKey="gpl"
                 [disabled]="saving()"
-                [value]="description()"
-                (valueChange)="description.set($event)"
+                [init]="editorConfig"
+                [ngModel]="description()"
+                [ngModelOptions]="{ standalone: true }"
+                (ngModelChange)="setDescription($event)"
               />
+              <p class="field-help">
+                Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
+                código.
+              </p>
               <generic-switch
                 label="Visible para estudiantes"
                 [disabled]="saving()"
                 [checked]="isVisible()"
                 (checkedChange)="isVisible.set($event)"
               />
-            </div>
-          </details>
-
-          <details class="settings-group">
-            <summary class="group-heading">
-              <div>
-                <h3 id="content-title">Contenido</h3>
-                <p>Texto principal enriquecido de la sección.</p>
-              </div>
-              <span class="group-chevron" aria-hidden="true">⌄</span>
-            </summary>
-            <div class="group-content">
-              <generic-select
-                label="Formato"
-                [options]="contentFormatOptions"
-                [value]="contentFormat()"
-                [disabled]="saving()"
-                (valueChange)="setContentFormat($event)"
-              />
-              @if (contentFormat() === 'HTML') {
-                <editor
-                  id="section-content-editor"
-                  licenseKey="gpl"
-                  [disabled]="saving()"
-                  [init]="editorConfig"
-                  [ngModel]="contentHtml()"
-                  [ngModelOptions]="{ standalone: true }"
-                  (ngModelChange)="contentHtml.set($event)"
-                />
-                <p class="field-help">
-                  Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
-                  código. Los archivos y las imágenes se habilitarán cuando exista el servicio de
-                  recursos.
-                </p>
-              } @else {
-                <generic-textarea
-                  label="Texto de la sección"
-                  [rows]="10"
-                  [maxLength]="100000"
-                  [disabled]="saving()"
-                  [value]="contentHtml()"
-                  (valueChange)="contentHtml.set($event)"
-                />
-              }
             </div>
           </details>
 
@@ -290,6 +247,13 @@ export interface TinyMceEditorConfig {
     .field-help {
       margin: 0;
     }
+    .rich-text-label {
+      display: block;
+      margin-bottom: -0.5rem;
+      color: var(--tpi-text);
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
     .settings-group {
       border: 1px solid var(--tpi-border);
       border-radius: 8px;
@@ -372,6 +336,7 @@ export class SectionSettingsEditorComponent {
   readonly contentsLoading = input(false);
   readonly uploadingContent = input(false);
   readonly contentRequestError = input('');
+  readonly initialTab = input<'settings' | 'resources'>('settings');
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
   readonly fileSelected = output<File>();
@@ -383,8 +348,6 @@ export class SectionSettingsEditorComponent {
   readonly description = signal('');
   readonly isVisible = signal(false);
   readonly titleError = signal('');
-  readonly contentFormat = signal<SectionContentFormat>('HTML');
-  readonly contentHtml = signal('');
   readonly displayStyle = signal<SectionDisplayStyle>('CARD');
   readonly accentColor = signal('#00E5FF');
   readonly icon = signal('book');
@@ -406,10 +369,6 @@ export class SectionSettingsEditorComponent {
     { id: 'learning-plans', label: 'Plantillas de plan de aprendizaje', disabled: true },
     { id: 'competencies', label: 'Marcos de competencias', disabled: true },
     { id: 'content-bank', label: 'Banco de contenidos', disabled: true },
-  ];
-  readonly contentFormatOptions: GenericSelectOption[] = [
-    { value: 'HTML', label: 'HTML enriquecido' },
-    { value: 'PLAIN_TEXT', label: 'Texto plano' },
   ];
   readonly displayOptions: GenericSelectOption[] = [
     { value: 'CARD', label: 'Tarjeta' },
@@ -477,8 +436,6 @@ export class SectionSettingsEditorComponent {
       this.title.set(section.title);
       this.description.set(section.description ?? '');
       this.isVisible.set(section.isVisible);
-      this.contentFormat.set(settings.content.format);
-      this.contentHtml.set(settings.content.html);
       this.displayStyle.set(settings.presentation.displayStyle);
       this.accentColor.set(settings.presentation.accentColor);
       this.icon.set(settings.presentation.icon);
@@ -487,10 +444,11 @@ export class SectionSettingsEditorComponent {
       this.showDescription.set(settings.presentation.showDescription);
       this.showActivityCount.set(settings.presentation.showActivityCount);
     });
+    effect(() => this.setActiveTab(this.initialTab()));
   }
 
-  setContentFormat(value: string): void {
-    if (value === 'HTML' || value === 'PLAIN_TEXT') this.contentFormat.set(value);
+  setDescription(value: string): void {
+    this.description.set(value);
   }
 
   setActiveTab(value: string): void {
@@ -530,7 +488,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: this.contentFormat(), html: this.contentHtml() },
+      content: { format: 'HTML', html: this.description() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),
