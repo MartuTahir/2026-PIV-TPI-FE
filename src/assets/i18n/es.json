@@ -391,6 +391,18 @@
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
     "loadContentNamed": "Cargar contenido de {{ title }}",
+    "shared": "Compartido en el marketplace",
+    "share": "Compartir en el marketplace",
+    "shareNamed": "Compartir {{ title }} en el marketplace",
+    "unshare": "Retirar del marketplace",
+    "unshareNamed": "Retirar {{ title }} del marketplace",
+    "sharing": {
+      "shared": "«{{ title }}» quedó compartido en el marketplace de profesores.",
+      "withdrawn": "«{{ title }}» se retiró del marketplace de profesores.",
+      "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
+      "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
+      "error": "Ocurrió un error con el marketplace al procesar «{{ title }}». Intentá de nuevo."
+    },
     "removeNamed": "Eliminar {{ title }}",
     "columns": {
       "title": "Título",
@@ -599,6 +611,62 @@
     "types": {
       "THEORETICAL": "Teórico",
       "PRACTICAL": "Práctico"
+    },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    }
+  },
+  "challengeMarketplace": {
+    "title": "Marketplace de desafíos",
+    "catalog": "Catálogo de desafíos",
+    "breadcrumb": "Marketplace",
+    "navigation": "Navegación del marketplace",
+    "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
+    "filters": "Filtros del marketplace",
+    "search": "Buscar por título",
+    "searchPlaceholder": "Ej.: recursión",
+    "clearSearch": "Limpiar búsqueda",
+    "difficulty": "Dificultad",
+    "allDifficulties": "Todas las dificultades",
+    "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
+    "loading": "Cargando desafíos compartidos…",
+    "results": "{{ count }} desafíos compartidos",
+    "errorTitle": "No pudimos cargar el marketplace",
+    "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
+    "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+    "retry": "Reintentar",
+    "listLabel": "Desafíos compartidos",
+    "unavailable": "No disponible",
+    "theoretical": "Teórico",
+    "practical": "Práctico",
+    "author": "Autor",
+    "sharedAt": "Publicado",
+    "version": "Versión",
+    "empty": "Todavía no hay desafíos compartidos",
+    "emptyDetail": "Cuando un profesor publique un desafío teórico en el marketplace, aparecerá acá.",
+    "noMatches": "Ningún desafío coincide con los filtros",
+    "noMatchesDetail": "Probá con otro título u otra dificultad.",
+    "clearFilters": "Limpiar filtros",
+    "firstPage": "Volver a la primera página",
+    "noun": "desafíos",
+    "showing": "Mostrando",
+    "of": "de",
+    "pagination": "Paginación del marketplace",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
+    "columns": {
+      "challenge": "Desafío",
+      "author": "Autor",
+      "sharedAt": "Publicado",
+      "version": "Versión"
     },
     "difficulties": {
       "BASIC": "Básico",
@@ -875,11 +943,11 @@
       "email": "Mail institucional",
       "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
       "password": "Contraseña",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
       "forgot": "Olvidé mi contraseña",
       "submit": "Ingresar",
       "submitting": "Ingresando…",
-      "noAccount": "¿No tenés cuenta?",
-      "register": "Registrate",
       "errors": {
         "emailInvalid": "Ingresá un mail válido.",
         "passwordRequired": "Falta la contraseña.",
@@ -1837,6 +1905,15 @@
       "insufficient": "No te alcanzan las monedas. No se te cobró nada."
     }
   },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Desempate por insignias",
+      "lostLives": "Desempate por vidas perdidas",
+      "completedExercises": "Desempate por ejercicios",
+      "shared": "Puesto compartido",
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
+    }
+  },
   "chat": {
     "channel": {
       "backToRooms": "Volver a salas",
@@ -2189,5 +2266,184 @@
     },
     "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
     "importFailed": "No se pudo enviar el padrón."
+  },
+  "accounting": {
+    "page": {
+      "title": "Economía",
+      "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
+      "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
+      "wallet": "Billetera",
+      "inventory": "Inventario",
+      "loadingCourses": "Cargando tus cursos...",
+      "loadingEconomy": "Cargando tu economía...",
+      "noCoursesTitle": "Sin cursos",
+      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
+    },
+    "errors": {
+      "no-account": {
+        "title": "Todavía no tenés cuenta en este curso",
+        "description": "Se crea cuando Cursos confirma tu matrícula. Probá de nuevo en un rato."
+      },
+      "forbidden": {
+        "title": "No podés ver esta economía",
+        "description": "Esta sección es solo para los alumnos del curso."
+      },
+      "unavailable": {
+        "title": "El servicio no está disponible",
+        "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
+      },
+      "unknown": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos."
+      },
+      "retry": "Reintentar",
+      "reference": "Código de referencia:"
+    },
+    "scopes": {
+      "ALL": {
+        "label": "Todos los desafíos",
+        "description": "Sirven en cualquier desafío"
+      },
+      "PRACTICAL_ONLY": {
+        "label": "Prácticos",
+        "description": "Solo en desafíos prácticos"
+      },
+      "THEORETICAL_ONLY": {
+        "label": "Teóricos",
+        "description": "Solo en desafíos teóricos"
+      },
+      "NO_EXAMS": {
+        "label": "Sin exámenes",
+        "description": "En cualquier desafío que no sea un examen"
+      },
+      "UNSPECIFIED": {
+        "label": "Sin alcance",
+        "description": "Accounting no informa en qué desafíos aplica"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Disponible",
+      "EQUIPPED": "Equipado",
+      "RESERVED": "En uso en un desafío",
+      "CONSUMED": "Consumido"
+    },
+    "stats": {
+      "ariaLabel": "Resumen del curso",
+      "lives": "Vidas",
+      "coins": "Monedas",
+      "xp": "XP",
+      "filterMovements": "Filtrar movimientos",
+      "xpBar": "XP del nivel",
+      "xpUnavailable": "XP no disponible por ahora.",
+      "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
+      "levelMax": "Nivel {{ level }} · nivel máximo"
+    },
+    "inventory": {
+      "backpackOf": "Maleta de {{ course }}",
+      "equippedOne": "{{ count }} ítem equipado",
+      "equippedOther": "{{ count }} ítems equipados",
+      "nothingEquipped": "Todavía no equipaste ítems en este curso.",
+      "reservedTitle": "En uso en un desafío",
+      "reservedHint": "Quedan reservados hasta que termine el desafío.",
+      "readOnly": "Equipar y desequipar ítems desde acá todavía no está disponible.",
+      "search": "Buscá un ítem",
+      "noAvailable": "No tenés ítems disponibles en este curso."
+    },
+    "carousel": {
+      "previous": "Anteriores {{ section }}",
+      "next": "Siguientes {{ section }}",
+      "empty": "Sin ítems disponibles"
+    },
+    "slot": {
+      "empty": "Slot vacío",
+      "uses": "{{ charges }} usos"
+    },
+    "backpack": {
+      "label": "Mochila del curso"
+    },
+    "panel": {
+      "title": "Inventario",
+      "items": "{{ count }} ítems",
+      "equipped": "Equipados",
+      "nothingEquipped": "Todavía no equipaste ítems.",
+      "reserved": "{{ count }} en uso en un desafío",
+      "available": "Disponibles",
+      "availableKinds": "{{ count }} tipos",
+      "noAvailable": "No tenés ítems disponibles en este curso.",
+      "legend": "Referencias",
+      "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
+      "market": "Mercado",
+      "viewInventory": "Ver inventario"
+    },
+    "summary": {
+      "title": "Resumen de equipamiento",
+      "lives": "Vidas",
+      "livesAtStake": "({{ count }} en juego en un desafío)",
+      "equipped": "Equipados",
+      "reserved": "En uso en un desafío",
+      "byScope": "Equipados por alcance",
+      "loading": "Cargando el resumen..."
+    },
+    "movements": {
+      "title": "Movimientos",
+      "resource": "Recurso",
+      "resources": {
+        "all": "Todos",
+        "coins": "Monedas",
+        "lives": "Vidas"
+      },
+      "searchLabel": "Desafío o clase",
+      "searchPlaceholder": "Buscá por nombre",
+      "period": "Período",
+      "periods": {
+        "1": "Último mes",
+        "3": "Últimos 3 meses",
+        "12": "Último año"
+      },
+      "inPeriod": "En este período:",
+      "coinsUnit": "monedas",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "loading": "Cargando movimientos...",
+      "loadErrorTitle": "No pudimos cargar tus movimientos",
+      "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
+      "emptyTitle": "Sin movimientos",
+      "emptyDescription": "No hay movimientos con estos filtros en el período elegido.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "units": {
+        "coinOne": "moneda",
+        "coinOther": "monedas",
+        "lifeOne": "vida",
+        "lifeOther": "vidas"
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Desafío",
+          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
+          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
+          "COINS_REVERSAL": "Reversión"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Vidas iniciales",
+          "CHALLENGE_DEDUCT": "Desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
+          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
+          "LIFE_REVERSAL": "Reversión"
+        }
+      }
+    },
+    "purchases": {
+      "title": "Compras en curso",
+      "total": "{{ amount }} monedas reservadas",
+      "empty": "No tenés compras en curso.",
+      "loading": "Cargando tus compras en curso...",
+      "expires": "La reserva vence el {{ when }}",
+      "coins": "{{ amount }} monedas",
+      "hint": "Estas monedas no se pueden usar hasta que la compra termine o la reserva venza.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Compra en el mercado",
+        "AUCTION_BID": "Oferta en una subasta"
+      }
+    }
   }
 }

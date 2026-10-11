@@ -169,7 +169,7 @@ class DesafioPublishServiceStub {
       title: 'Solicitud inválida',
       status: 400,
       detail: 'No se pudo publicar el desafío.',
-      instance: '/api/docente/desafios/test-challenge-id/publish',
+      instance: '/api/notifications/docente/desafios/test-challenge-id/publish',
       requestId: 'req-1',
     },
     'validation',

@@ -35,6 +35,15 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'marketplace',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeMarketplace.title'),
+    loadComponent: () =>
+      import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
+        m => m.ChallengeMarketplacePageComponent,
+      ),
+  },
+  {
     path: 'practical',
     loadChildren: () =>
       import('./practical-challenges/practical-challenges.routes').then(

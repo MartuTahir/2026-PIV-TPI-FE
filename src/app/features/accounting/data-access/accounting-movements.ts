@@ -39,25 +39,18 @@ export interface MovementSummary {
 
 /** Periods offered by the list, in months back from today. */
 export const MOVEMENT_PERIODS = [
-  { value: '1', label: 'Último mes', months: 1 },
-  { value: '3', label: 'Últimos 3 meses', months: 3 },
-  { value: '12', label: 'Último año', months: 12 },
+  { value: '1', labelKey: 'accounting.movements.periods.1', months: 1 },
+  { value: '3', labelKey: 'accounting.movements.periods.3', months: 3 },
+  { value: '12', labelKey: 'accounting.movements.periods.12', months: 12 },
 ] as const;
 
-const COIN_KIND_LABEL: Record<BackendCoinsMovement['movementType'], string> = {
-  CHALLENGE_CREDIT: 'Desafío',
-  DIRECT_PURCHASE_DEBIT: 'Mercado · Compra',
-  AUCTION_WIN_DEBIT: 'Mercado · Subasta',
-  COINS_REVERSAL: 'Reversión',
-};
+/** i18n key of the kind of each coins movement (`accounting.movements.kinds.coins.*`). */
+const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
+  `accounting.movements.kinds.coins.${type}`;
 
-const LIFE_KIND_LABEL: Record<BackendLivesMovement['movementType'], string> = {
-  INITIAL_CREDIT: 'Vidas iniciales',
-  CHALLENGE_DEDUCT: 'Desafío',
-  CHALLENGE_RECOVERY_CREDIT: 'Recuperación',
-  LIFE_PURCHASE_CREDIT: 'Mercado · Compra',
-  LIFE_REVERSAL: 'Reversión',
-};
+/** i18n key of the kind of each lives movement (`accounting.movements.kinds.lives.*`). */
+const lifeKindKey = (type: BackendLivesMovement['movementType']): string =>
+  `accounting.movements.kinds.lives.${type}`;
 
 /**
  * Start of the period `months` back from `now`, as ISO-8601 for the `from` query param. When the
@@ -74,18 +67,25 @@ export function periodStart(months: number, now: Date = new Date()): string {
   return start.toISOString();
 }
 
-/** Merges both ledgers into one list, newest first. */
+/** Translates an i18n key in the active language. */
+export type Translate = (key: string) => string;
+
+/**
+ * Merges both ledgers into one list, newest first. `translate` names the kind of each
+ * movement, which is also the title of a movement without a description.
+ */
 export function toWalletMovements(
   coins: readonly BackendCoinsMovement[],
   lives: readonly BackendLivesMovement[],
+  translate: Translate,
 ): WalletMovement[] {
   const rows: WalletMovement[] = [
     ...coins.map(entry => ({
       id: `coins-${entry.id}`,
       resource: 'coins' as const,
       amount: entry.amount,
-      title: descriptionOr(entry.description, COIN_KIND_LABEL[entry.movementType]),
-      kindLabel: COIN_KIND_LABEL[entry.movementType],
+      title: descriptionOr(entry.description, translate(coinKindKey(entry.movementType))),
+      kindLabel: translate(coinKindKey(entry.movementType)),
       reversal: entry.movementType === 'COINS_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
@@ -93,8 +93,8 @@ export function toWalletMovements(
       id: `lives-${entry.id}`,
       resource: 'lives' as const,
       amount: entry.quantity,
-      title: descriptionOr(entry.description, LIFE_KIND_LABEL[entry.movementType]),
-      kindLabel: LIFE_KIND_LABEL[entry.movementType],
+      title: descriptionOr(entry.description, translate(lifeKindKey(entry.movementType))),
+      kindLabel: translate(lifeKindKey(entry.movementType)),
       reversal: entry.movementType === 'LIFE_REVERSAL',
       occurredAt: new Date(entry.createdDatetime),
     })),
@@ -149,15 +149,23 @@ export function summarizeMovements(movements: readonly WalletMovement[]): Moveme
   };
 }
 
+/** How the day groups are named: today and yesterday by name, older days by `locale`. */
+export interface DayLabels {
+  locale: string;
+  today: string;
+  yesterday: string;
+}
+
 /**
- * Groups already-sorted movements by calendar day. "Hoy" and "Ayer" are named;
- * older days use the long date.
+ * Groups already-sorted movements by calendar day. Today and yesterday are named;
+ * older days use the long date of `labels.locale`.
  */
 export function groupMovementsByDay(
   movements: readonly WalletMovement[],
+  labels: DayLabels,
   now: Date = new Date(),
 ): MovementDayGroup[] {
-  const longDate = new Intl.DateTimeFormat('es-AR', {
+  const longDate = new Intl.DateTimeFormat(labels.locale, {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -171,9 +179,9 @@ export function groupMovementsByDay(
     if (group?.key !== key) {
       let label = longDate.format(movement.occurredAt);
       if (key === today) {
-        label = 'Hoy';
+        label = labels.today;
       } else if (key === yesterday) {
-        label = 'Ayer';
+        label = labels.yesterday;
       }
       group = { key, label, movements: [] };
       groups.push(group);
