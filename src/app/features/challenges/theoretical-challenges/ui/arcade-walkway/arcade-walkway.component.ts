@@ -62,6 +62,9 @@ import {
   withPlank,
 } from './walkway-stations';
 
+/** The highest the hint over the player goes, in cqh, so it stays under the question sign. */
+const PROMPT_CEILING = 46;
+
 /** How long the "sent" mark of a machine stays on screen, in milliseconds. */
 const SENT_MARK_MS = 1100;
 
@@ -938,6 +941,20 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
+   * The "Hueco N" tag of a door, only on the first door of its blank: the doors of one blank
+   * share a single tag instead of repeating it over each one (H4).
+   * @param index the question, from 0
+   * @param spotIndex the spot, from 0
+   * @returns the tag, or null for a door that is not the first of its blank
+   */
+  firstOfGapLabel(index: number, spotIndex: number): string | null {
+    const spots = this.stations()[index]?.spots ?? [];
+    const gap = blankOf(spots[spotIndex]);
+    const repeated = spots.slice(0, spotIndex).some(spot => blankOf(spot) === gap);
+    return gap === undefined || repeated ? null : `Hueco ${gap + 1}`;
+  }
+
+  /**
    * The text of a `CLOZE` question split around its blanks, for the sign.
    * @param question the question
    * @returns the text chunks, each with the blank that follows, if any
@@ -1801,7 +1818,8 @@ export class ArcadeWalkwayComponent {
    */
   promptBottom(): string {
     const drawn = this.levelLayout().project(this.playerX(), this.playerLevel()).bottomLevel;
-    return `calc(43cqh + ${drawn * this.levelStep()}cqh)`;
+    // Never above 46cqh: the question sign takes the top 43cqh, and the hint must not cover it (H4).
+    return `min(calc(43cqh + ${drawn * this.levelStep()}cqh), ${PROMPT_CEILING}cqh)`;
   }
 
   /**

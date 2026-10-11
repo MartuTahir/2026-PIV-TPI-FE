@@ -156,7 +156,7 @@
             "
           >
             <span class="door-sign">{{ spot.letter }}</span>
-            @if (gapLabel(spot); as label) {
+            @if (firstOfGapLabel(i, k); as label) {
               <span class="gap-tag">{{ label }}</span>
             }
           </div>

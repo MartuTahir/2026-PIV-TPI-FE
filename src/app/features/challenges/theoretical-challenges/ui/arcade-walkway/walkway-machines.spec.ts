@@ -475,10 +475,18 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
     );
   });
 
-  it('puts a "Hueco N" tag over the doors and machines of each blank', () => {
+  it('puts one "Hueco N" tag per blank, over its first door or its machine (H4)', () => {
     const host = render();
 
     const tags = Array.from(host.querySelectorAll('.gap-tag'), tag => tag.textContent.trim());
-    expect(tags).toEqual(['Hueco 1', 'Hueco 1', 'Hueco 2']);
+    expect(tags).toEqual(['Hueco 1', 'Hueco 2']);
+  });
+
+  it('keeps the hint over the player under the question sign (H4)', () => {
+    render();
+
+    const bottom = walkway.promptBottom();
+    expect(bottom.startsWith('min(')).toBe(true);
+    expect(bottom.endsWith(', 46cqh)')).toBe(true);
   });
 });
