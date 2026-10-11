@@ -1113,8 +1113,14 @@ export class DungeonShop3dService {
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].includes(k)) {
       this.keysPressed.add(k);
     }
-    // Space or E to talk to the merchant if nearby
-    if ((k === 'e' || k === ' ') && this.lastNearCounter) {
+    // E near the counter opens the Market, but never by hijacking a focused
+    // control: Space already activates buttons natively, so it is left alone.
+    const target = e.target as HTMLElement | null;
+    const onControl =
+      target?.tagName === 'BUTTON' ||
+      target?.tagName === 'A' ||
+      target?.getAttribute('role') === 'button';
+    if (k === 'e' && this.lastNearCounter && !onControl) {
       e.preventDefault();
       this.triggerVendorReaction();
       this.callbacks?.onVendorClick?.();
