@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 
 import { GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { CohortGroup } from '../../data-access/cohort-groups.models';
 import {
+  canManageParticipantHierarchically,
   CohortParticipant,
   CohortParticipantRole,
   formatRelativeTime,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
+  isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
 
 /**
@@ -27,10 +30,16 @@ export class CohortParticipantsTableComponent {
   readonly participants = input.required<CohortParticipant[]>();
 
   /** Available groups for selection in the group dropdown. */
-  readonly availableGroups = input<string[]>([]);
+  readonly availableGroups = input<CohortGroup[]>([]);
 
   /** Whether the user has permissions to modify roles or groups. */
   readonly canEdit = input<boolean>(true);
+
+  /** Authenticated user's identifier for hierarchy and self-action prevention. */
+  readonly currentUserId = input<string | null>(null);
+
+  /** Authenticated user's active role ('ADMIN' | 'GESTOR' | 'PROFESSOR' | etc.). */
+  readonly currentUserRole = input<string | null>(null);
 
   /** Zero-based active page index. */
   readonly page = input<number>(0);
@@ -56,14 +65,15 @@ export class CohortParticipantsTableComponent {
     newRole: CohortParticipantRole;
   }>();
 
-  /** Emitted when a group is selected from the dropdown. */
-  readonly changeGroup = output<{ participant: CohortParticipant; newGroupId: string | null }>();
+  /** Emitted when a group is toggled (added or removed) from the multi-group dropdown. */
+  readonly toggleGroup = output<{
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }>();
 
-  /** Emitted when the user requests changing a participant's role (backward compat). */
-  readonly editRole = output<CohortParticipant>();
-
-  /** Emitted when the user requests assigning or changing a student's group (backward compat). */
-  readonly editGroup = output<CohortParticipant>();
+  /** Emitted when the user requests deactivating a participant (dar de baja). */
+  readonly deactivate = output<CohortParticipant>();
 
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
@@ -113,6 +123,57 @@ export class CohortParticipantsTableComponent {
     return getParticipantStatusBadge(status).label;
   }
 
+  isInactive(participant: CohortParticipant): boolean {
+    return isParticipantInactive(participant.status);
+  }
+
+  canManage(participant: CohortParticipant): boolean {
+    return canManageParticipantHierarchically(
+      this.currentUserRole(),
+      this.currentUserId(),
+      participant,
+    );
+  }
+
+  getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
+    if (participant.groups && participant.groups.length > 0) {
+      return participant.groups;
+    }
+    // Fallback if participant only had groupId or groupName from legacy mock
+    if (participant.groupName) {
+      return [
+        {
+          id: participant.groupId ?? participant.groupName,
+          name: participant.groupName,
+          courseCohortId: '',
+        },
+      ];
+    }
+    return [];
+  }
+
+  isParticipantInGroup(participant: CohortParticipant, groupId: string): boolean {
+    const groups = this.getParticipantGroups(participant);
+    return groups.some(g => g.id === groupId || g.name === groupId);
+  }
+
+  toggleGroupOption(participant: CohortParticipant, group: CohortGroup): void {
+    const isCurrentlyMember = this.isParticipantInGroup(participant, group.id);
+    this.toggleGroup.emit({
+      participant,
+      group,
+      selected: !isCurrentlyMember,
+    });
+  }
+
+  onDeactivateClick(participant: CohortParticipant): void {
+    if (!this.canManage(participant)) {
+      return;
+    }
+    this.closeDropdown();
+    this.deactivate.emit(participant);
+  }
+
   toggleEditRow(participant: CohortParticipant): void {
     if (this.activeEditId() === participant.id) {
       this.activeEditId.set(null);
@@ -145,25 +206,6 @@ export class CohortParticipantsTableComponent {
   onSelectRole(participant: CohortParticipant, newRole: CohortParticipantRole): void {
     this.closeDropdown();
     this.changeRole.emit({ participant, newRole });
-    this.editRole.emit(participant);
-  }
-
-  onSelectGroup(participant: CohortParticipant, newGroupId: string | null): void {
-    this.closeDropdown();
-    this.changeGroup.emit({ participant, newGroupId });
-    this.editGroup.emit(participant);
-  }
-
-  onEditRoleClick(participant: CohortParticipant): void {
-    this.toggleEditRow(participant);
-    this.toggleDropdown('role', participant.id);
-    this.editRole.emit(participant);
-  }
-
-  onEditGroupClick(participant: CohortParticipant): void {
-    this.toggleEditRow(participant);
-    this.toggleDropdown('group', participant.id);
-    this.editGroup.emit(participant);
   }
 
   onPageChange(nextPage: number): void {

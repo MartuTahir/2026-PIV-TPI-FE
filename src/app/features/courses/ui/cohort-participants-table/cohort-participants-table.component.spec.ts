@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortParticipant } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsTableComponent } from './cohort-participants-table.component';
 
@@ -10,6 +11,11 @@ describe('CohortParticipantsTableComponent', () => {
   let fixture: ComponentFixture<CohortParticipantsTableComponent>;
   let component: CohortParticipantsTableComponent;
   let element: HTMLElement;
+
+  const mockGroups: CohortGroup[] = [
+    { id: 'grp-1', name: 'Comisión 2K1', courseCohortId: 'cohort-100' },
+    { id: 'grp-2', name: 'Comisión 2K2', courseCohortId: 'cohort-100' },
+  ];
 
   const mockParticipants: CohortParticipant[] = [
     {
@@ -20,6 +26,7 @@ describe('CohortParticipantsTableComponent', () => {
       role: 'PROFESSOR',
       status: 'ACTIVE',
       groupName: null,
+      groups: [],
       lastConnectionDatetime: new Date(Date.now() - 1000 * 60 * 5).toISOString(), // 5 min ago
     },
     {
@@ -32,6 +39,7 @@ describe('CohortParticipantsTableComponent', () => {
       role: 'STUDENT',
       status: 'VALIDATED',
       groupName: 'Comisión 2K1',
+      groups: [mockGroups[0]],
       lastConnectionDatetime: new Date(Date.now() - 1000 * 60 * 60 * 2).toISOString(), // 2 hours ago
     },
     {
@@ -42,6 +50,7 @@ describe('CohortParticipantsTableComponent', () => {
       role: 'GESTOR',
       status: 'PENDING',
       groupName: null,
+      groups: [],
       lastConnectionDatetime: null,
     },
   ];
@@ -148,7 +157,7 @@ describe('CohortParticipantsTableComponent', () => {
 
   it('clicking the row pencil enters edit mode and enables role and group dropdown triggers', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
-    fixture.componentRef.setInput('availableGroups', ['Comisión 2K1', 'Comisión 2K2']);
+    fixture.componentRef.setInput('availableGroups', mockGroups);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
@@ -209,17 +218,17 @@ describe('CohortParticipantsTableComponent', () => {
     expect(component.openDropdownType()).toBeNull();
   });
 
-  it('opens group dropdown upon clicking group and emits changeGroup when selecting an option', () => {
+  it('opens multi-group dropdown and emits toggleGroup when selecting a group checkbox item', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
-    fixture.componentRef.setInput('availableGroups', ['Comisión 2K1', 'Comisión 2K2']);
+    fixture.componentRef.setInput('availableGroups', mockGroups);
     fixture.componentRef.setInput('canEdit', true);
     fixture.detectChanges();
 
-    let emittedGroupChange:
-      { participant: CohortParticipant; newGroupId: string | null } | undefined;
-    component.changeGroup.subscribe(e => (emittedGroupChange = e));
+    let emittedToggle:
+      { participant: CohortParticipant; group: CohortGroup; selected: boolean } | undefined;
+    component.toggleGroup.subscribe(e => (emittedToggle = e));
 
-    // 1. Click pencil on row 1
+    // 1. Click pencil on row 1 (Student Riquelme, currently has Comisión 2K1)
     const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
       '.actions-cell .edit-action-btn',
     );
@@ -233,19 +242,25 @@ describe('CohortParticipantsTableComponent', () => {
     groupTrigger?.click();
     fixture.detectChanges();
 
-    // 3. Dropdown has "Sin grupo asignado" + 2 available groups
-    const groupMenuItems = element.querySelectorAll<HTMLButtonElement>(
-      '.group-cell .dropdown-menu-item',
+    // 3. Multi-group dropdown has items for each group
+    const groupCheckboxItems = element.querySelectorAll<HTMLButtonElement>(
+      '.group-cell .checkbox-item',
     );
-    expect(groupMenuItems.length).toBe(3);
+    expect(groupCheckboxItems.length).toBe(2);
 
-    // 4. Select "Sin grupo asignado"
-    groupMenuItems[0].click();
+    // First group is checked (Comisión 2K1)
+    expect(groupCheckboxItems[0].getAttribute('aria-checked')).toBe('true');
+    // Second group is not checked (Comisión 2K2)
+    expect(groupCheckboxItems[1].getAttribute('aria-checked')).toBe('false');
+
+    // 4. Click second group to add it
+    groupCheckboxItems[1].click();
     fixture.detectChanges();
 
-    expect(emittedGroupChange).toEqual({
+    expect(emittedToggle).toEqual({
       participant: mockParticipants[1],
-      newGroupId: null,
+      group: mockGroups[1],
+      selected: true,
     });
   });
 
@@ -275,5 +290,71 @@ describe('CohortParticipantsTableComponent', () => {
     nextBtn?.click();
 
     expect(emittedPage).toBe(1);
+  });
+
+  it('renders trash button in edit mode and emits deactivate output', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
+    fixture.componentRef.setInput('currentUserId', 'different-user');
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    let emittedParticipant: CohortParticipant | undefined;
+    component.deactivate.subscribe(p => (emittedParticipant = p));
+
+    // Edit row 1 (Student Riquelme)
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
+    );
+    editRowButtons[1].click();
+    fixture.detectChanges();
+
+    const deleteBtn = element.querySelector<HTMLButtonElement>('.delete-action-btn');
+    expect(deleteBtn).not.toBeNull();
+    expect(deleteBtn?.disabled).toBe(false);
+
+    deleteBtn?.click();
+    fixture.detectChanges();
+
+    expect(emittedParticipant).toEqual(mockParticipants[1]);
+  });
+
+  it('disables trash button if current user does not outrank participant hierarchically', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    // Professor attempting to edit another Professor
+    fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
+    fixture.componentRef.setInput('currentUserId', 'different-user');
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
+    );
+    editRowButtons[0].click(); // Martín Palermo (PROFESSOR)
+    fixture.detectChanges();
+
+    const deleteBtn = element.querySelector<HTMLButtonElement>('.delete-action-btn');
+    expect(deleteBtn).not.toBeNull();
+    expect(deleteBtn?.disabled).toBe(true);
+  });
+
+  it('renders inactive-row class for inactive participant in edit mode', () => {
+    const inactiveParticipant: CohortParticipant = {
+      id: 'p-inact',
+      userId: 'u-inact',
+      fullName: 'Lucas Viatri',
+      email: 'viatri@utn.edu.ar',
+      role: 'STUDENT',
+      status: 'INACTIVE',
+    };
+
+    fixture.componentRef.setInput('participants', [inactiveParticipant]);
+    fixture.componentRef.setInput('currentUserRole', 'PROFESSOR');
+    fixture.componentRef.setInput('currentUserId', 'prof-user');
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    const row = element.querySelector('.participant-row');
+    expect(row?.classList.contains('inactive-row')).toBe(true);
   });
 });
