@@ -1327,7 +1327,8 @@
       "noun": "alumnos",
       "showing": "Mostrando",
       "of": "de",
-      "perPage": "Por página",
+      "pageSizeOption": "{{ size }} por página",
+      "pageSizeButton": "Mostrar {{ size }}",
       "columns": {
         "student": "Alumno",
         "email": "Email",
@@ -1524,10 +1525,12 @@
     "activity": {
       "title": "Actividad de la cuenta",
       "last": "Último acceso",
-      "first": "Primer acceso"
+      "memberSince": "Miembro desde",
+      "viewHistory": "Ver historial de accesos →"
     },
     "accessHistory": {
       "title": "Historial de accesos",
+      "summary": "Quién inició sesión en tu cuenta, cuándo y desde dónde.",
       "lead": "Los inicios de sesión de tu cuenta, del más reciente al más antiguo. Si ves uno que no reconocés, cambiá tu contraseña.",
       "retention": "Guardamos tu historial durante {{ days }} días; los accesos más antiguos se eliminan.",
       "retentionOne": "Guardamos tu historial durante {{ days }} día; los accesos más antiguos se eliminan.",
@@ -1539,6 +1542,8 @@
       "unknownPlace": "Ubicación desconocida",
       "unknownDate": "Fecha desconocida",
       "unknownDevice": "Desconocido",
+      "pageSizeOption": "{{ size }} por página",
+      "pageSizeButton": "Mostrar {{ size }}",
       "noun": "accesos",
       "showing": "Mostrando",
       "of": "de",
@@ -1553,7 +1558,26 @@
       }
     },
     "details": {
+      "title": "Datos del perfil",
+      "subtitle": "Información opcional sobre vos que podés completar y cambiar.",
+      "edit": "Editar datos",
+      "country": "País",
+      "countryPlaceholder": "Elegí un país",
+      "city": "Ciudad",
+      "timeZone": "Zona horaria",
+      "timeZonePlaceholder": "Elegí una zona horaria",
+      "localTime": "ahora son las {{ time }}",
+      "notSet": "Sin especificar",
+      "emailVisible": "Mostrar mi email a los integrantes del curso",
+      "yes": "Sí",
+      "no": "No",
+      "cancel": "Cancelar",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "saveErrorTitle": "No pudimos guardar los cambios",
       "errors": {
+        "maxLength": "Máximo {{ max }} caracteres.",
+        "html": "No se permite código HTML.",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }

@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -82,15 +86,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   validation: 'profile.details.errors.invalid',
 };
 
-/** Local date and time, or `null` when the value is missing or unparsable. */
-function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 /**
  * Own profile, with one layout per role (student, professor, gestor/admin): identity
  * card with photo and bio, then tabs for the account (role shortcuts, extended profile,
@@ -133,6 +128,7 @@ function formatDateTime(value: string | null | undefined): string | null {
 })
 export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -164,13 +160,6 @@ export class ProfilePageComponent {
   protected readonly savingDetails = signal(false);
   protected readonly detailsError = signal<string | null>(null);
 
-  protected readonly firstAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.firstAccessAt),
-  );
-  protected readonly lastAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.lastAccessAt),
-  );
-
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   protected readonly bioEditing = signal(false);
   protected readonly bioSaving = signal(false);
@@ -187,6 +176,11 @@ export class ProfilePageComponent {
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
+  /** Bound to the access history panel's own `open` model; "View history" expands it. */
+  protected readonly historyPanelOpen = signal(false);
+  private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
+    read: ElementRef,
+  });
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
@@ -469,6 +463,15 @@ export class ProfilePageComponent {
           this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
+    });
+  }
+
+  /** "View history" on the details card: jump to the security tab with the panel expanded. */
+  protected requestHistory(): void {
+    this.activeTab.set('security');
+    this.historyPanelOpen.set(true);
+    afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
+      injector: this.injector,
     });
   }
 
