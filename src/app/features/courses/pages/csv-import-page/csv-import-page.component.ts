@@ -9,6 +9,7 @@ import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
@@ -59,7 +60,7 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
 
       @if (importResult(); as result) {
         @if (isSummaryOpen()) {
-          <app-csv-import-summary [result]="result" (closed)="closeSummary()" />
+          <app-csv-import-summary [result]="result" [open]="true" (closed)="closeSummary()" />
         }
       }
     </section>
@@ -150,7 +151,8 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CsvImportPageComponent {
-  private readonly service = inject(CsvImportService);
+  private readonly importService = inject(CsvImportService);
+  private readonly uploadService = inject(RosterUploadService);
   private readonly router = inject(Router);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly cohortFacade = inject(CohortContextFacade);
@@ -170,10 +172,10 @@ export class CsvImportPageComponent {
   /** Success message shown after a completed import. */
   readonly successMessage = signal('');
 
-  /** Last import result, used to feed the summary panel. */
+  /** Last import result, used to feed the summary modal. */
   readonly importResult = signal<CsvImportResult | null>(null);
 
-  /** Whether the import summary panel is visible. */
+  /** Whether the import summary modal is visible. */
   readonly isSummaryOpen = signal(false);
 
   private get effectiveCohortId(): string {
@@ -191,7 +193,7 @@ export class CsvImportPageComponent {
     this.successMessage.set('');
     this.isBusy.set(true);
 
-    this.service
+    this.importService
       .downloadTemplate(id)
       .pipe(finalize(() => this.isBusy.set(false)))
       .subscribe({
@@ -224,8 +226,8 @@ export class CsvImportPageComponent {
     this.successMessage.set('');
     this.isBusy.set(true);
 
-    this.service
-      .importRoster(id, file)
+    this.uploadService
+      .importCsv(id, file)
       .pipe(finalize(() => this.isBusy.set(false)))
       .subscribe({
         next: result => {
@@ -247,7 +249,7 @@ export class CsvImportPageComponent {
       });
   }
 
-  /** Hides the import summary panel. */
+  /** Hides the import summary modal. */
   closeSummary(): void {
     this.isSummaryOpen.set(false);
   }

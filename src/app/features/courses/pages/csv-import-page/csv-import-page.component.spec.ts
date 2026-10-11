@@ -12,6 +12,7 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortRole } from '../../data-access/course-cohort.models';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
 
@@ -42,19 +43,22 @@ class CohortContextFacadeStub {
 
 class CsvImportServiceStub {
   templateResponse: Observable<Blob> = of(new Blob(['nombre,email\n'], { type: 'text/csv' }));
-  importResponse: Observable<CsvImportResult> = of({
-    processedCount: 5,
-    addedCount: 5,
-    duplicatesCount: 0,
-    rejectedCount: 0,
-    errors: [],
-  });
 
   downloadTemplate(_cohortId: string): Observable<Blob> {
     return this.templateResponse;
   }
+}
 
-  importRoster(_cohortId: string, _file: File): Observable<CsvImportResult> {
+class RosterUploadServiceStub {
+  importResponse: Observable<CsvImportResult> = of({
+    processedCount: 5,
+    addedCount: 5,
+    duplicateCount: 0,
+    rejectedCount: 0,
+    errors: [],
+  });
+
+  importCsv(_cohortId: string, _file: File): Observable<CsvImportResult> {
     return this.importResponse;
   }
 }
@@ -63,11 +67,13 @@ describe('CsvImportPageComponent', () => {
   let fixture: ComponentFixture<CsvImportPageComponent>;
   let component: CsvImportPageComponent;
   let service: CsvImportServiceStub;
+  let upload: RosterUploadServiceStub;
   let facadeStub: CohortContextFacadeStub;
   let saveSpy: Mock;
 
   beforeEach(async () => {
     service = new CsvImportServiceStub();
+    upload = new RosterUploadServiceStub();
     facadeStub = new CohortContextFacadeStub();
     saveSpy = vi.fn().mockImplementation((blob: Blob, name: string) => ({ blob, name }));
 
@@ -76,6 +82,7 @@ describe('CsvImportPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CsvImportService, useValue: service },
+        { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
       ],
@@ -130,7 +137,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.errorMessage()).toBe('');
   });
 
-  it('shows the inline summary with the import result after a successful upload', () => {
+  it('opens the summary modal with the import result after a successful upload', () => {
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -140,7 +147,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.importResult()).toEqual({
       processedCount: 5,
       addedCount: 5,
-      duplicatesCount: 0,
+      duplicateCount: 0,
       rejectedCount: 0,
       errors: [],
     });
@@ -148,7 +155,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('keeps the summary closed when the upload fails', () => {
-    service.importResponse = throwError(() => new Error('CSV inválido'));
+    upload.importResponse = throwError(() => new Error('CSV inválido'));
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -159,7 +166,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('surfaces the backend error when the upload fails', () => {
-    service.importResponse = throwError(() => new Error('CSV inválido'));
+    upload.importResponse = throwError(() => new Error('CSV inválido'));
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -169,7 +176,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('surfaces ApiError detail when upload fails', () => {
-    service.importResponse = throwError(
+    upload.importResponse = throwError(
       () =>
         new ApiError(
           problemDetail('El archivo CSV tiene un encabezado inválido.', 400),
