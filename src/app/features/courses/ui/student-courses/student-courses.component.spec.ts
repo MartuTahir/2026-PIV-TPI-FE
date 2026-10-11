@@ -5,9 +5,27 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
 const COURSES: readonly StudentCourse[] = [
-  { id: 'c-1', name: 'Metodología de Sistemas II', period: '1/3/2026 – 30/6/2026', active: true },
-  { id: 'c-2', name: 'Programación IV', period: '1/3/2026 – 30/6/2026', active: true },
-  { id: 'c-3', name: 'Legislación', period: '1/3/2025 – 30/6/2025', active: false },
+  {
+    id: 'c-1',
+    name: 'Metodología de Sistemas II',
+    period: '1/3/2026 – 30/6/2026',
+    active: true,
+    status: 'ACTIVE',
+  },
+  {
+    id: 'c-2',
+    name: 'Programación IV',
+    period: '1/3/2026 – 30/6/2026',
+    active: true,
+    status: 'ACTIVE',
+  },
+  {
+    id: 'c-3',
+    name: 'Legislación',
+    period: '1/3/2025 – 30/6/2025',
+    active: false,
+    status: 'ARCHIVED',
+  },
 ];
 
 describe('StudentCoursesComponent', () => {

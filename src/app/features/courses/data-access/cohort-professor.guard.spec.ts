@@ -123,13 +123,13 @@ describe('cohortProfessorGuard', () => {
     expect(facade.canWrite()).toBe(false);
   });
 
-  it('redirects a STUDENT member to /courses, since this layout is for teaching staff', async () => {
+  it('redirects a STUDENT member to /courses/:cohortId/general, since this layout is for teaching staff', async () => {
     membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(router.mockRedirectTree);
-    expect(router.lastParsedUrl).toBe('/courses');
+    expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
   });
 
   it('redirects to Access Denied when the membership cannot be resolved', async () => {

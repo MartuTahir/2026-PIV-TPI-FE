@@ -175,9 +175,8 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders course name and general header', () => {
+  it('renders general workspace header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Contenido del curso');
   });
 

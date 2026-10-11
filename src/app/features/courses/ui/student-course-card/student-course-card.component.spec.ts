@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from './student-course-card.component';
@@ -11,6 +12,7 @@ describe('StudentCourseCardComponent', () => {
     name: 'Metodología de Sistemas II',
     period: '1/3/2026 – 30/6/2026',
     active: true,
+    status: 'ACTIVE',
   };
 
   function element(): HTMLElement {
@@ -20,6 +22,7 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
@@ -64,5 +67,50 @@ describe('StudentCourseCardComponent', () => {
     element().querySelector<HTMLElement>('.row-action generic-button')!.click();
 
     expect(opened).toEqual(['cohort-1']);
+  });
+
+  it('renders gamification HUD, professors team, sections and description when available', () => {
+    const richCourse: StudentCourse = {
+      id: 'cohort-2',
+      name: 'Programación IV',
+      description: 'Materia avanzada de desarrollo',
+      period: '1/3/2026 – 30/6/2026',
+      active: true,
+      status: 'ACTIVE',
+      modality: 'VIRTUAL',
+      color: '#3b82f6',
+      stats: {
+        lives: 3,
+        maxLives: 5,
+        coins: 450,
+        level: 3,
+        currentXp: 120,
+        levelXp: 300,
+      },
+      professors: [{ name: 'Prof. Casamayor', role: 'Titular' }, { name: 'Prof. Almada' }],
+      tags: ['Angular', 'Spring Boot'],
+    };
+
+    fixture.componentRef.setInput('course', richCourse);
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Materia avanzada de desarrollo');
+    expect(element().textContent).toContain('Virtual');
+    expect(element().querySelector('.gamification-hud')).not.toBeNull();
+    expect(element().textContent).toContain('3/5');
+    expect(element().textContent).toContain('450');
+    expect(element().textContent).toContain('Nivel 3');
+    expect(element().textContent).toContain('120/300 XP');
+
+    // Professors team (natural chips/pills, no raw table)
+    expect(element().querySelector('table')).toBeNull();
+    expect(element().textContent).toContain('Equipo docente');
+    expect(element().textContent).toContain('Prof. Casamayor');
+    expect(element().textContent).toContain('(Titular)');
+    expect(element().textContent).toContain('Prof. Almada');
+
+    // Tags
+    expect(element().textContent).toContain('#Angular');
+    expect(element().textContent).toContain('#Spring Boot');
   });
 });
