@@ -554,6 +554,35 @@ describe('QuestionEditorPageComponent', () => {
         'La pregunta está en un contenido de corrección inmediata',
       );
     });
+
+    // HU52 (option C): an open wizard attempt already confirmed the question, so its key cannot change.
+    it('shows the wizard attempts in progress 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('quiz_mode: content.wizard.attempts_in_progress')),
+      );
+      const page = render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago',
+      );
+      expect(query('generic-callout').textContent).not.toContain('content.wizard');
+      expect(page.fieldErrors()).toEqual({});
+    });
+
+    it('shows a broken wizard rule 409 of an edit as a general message', () => {
+      updateItem.mockReturnValue(
+        throwError(() => conflict('quiz_mode: content.wizard.single_correct')),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(query('generic-callout').textContent).toContain(
+        'tiene que tener una sola opción correcta, sin puntaje parcial',
+      );
+    });
   });
 
   describe('logical deletion (CA3)', () => {

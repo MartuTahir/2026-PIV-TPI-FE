@@ -78,12 +78,24 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.payload.option_ids.blank',
   'item.payload.option_ids.too_long',
   'item.payload.option_ids.duplicated',
+  // HU52: the 409s of editing a question of a wizard quiz.
+  'content.wizard.multiple_choice_only',
+  'content.wizard.min_options',
+  'content.wizard.single_correct',
+  'content.wizard.penalty_not_allowed',
+  'content.wizard.attempts_in_progress',
 ];
 
 describe('ERROR_TRANSLATIONS', () => {
   it('uses snake_case for every item error code segment', () => {
     for (const key of Object.keys(ERROR_TRANSLATIONS).filter(key => key.startsWith('item.'))) {
       expect(key).toMatch(/^item(\.[a-z0-9_]+)+$/);
+    }
+  });
+
+  it('uses snake_case for every wizard quiz error code segment (HU52)', () => {
+    for (const key of Object.keys(ERROR_TRANSLATIONS).filter(key => key.startsWith('content.'))) {
+      expect(key).toMatch(/^content\.wizard(\.[a-z0-9_]+)+$/);
     }
   });
   it.each(BACKEND_KEYS_OF_EDITABLE_TYPES)('translates the backend key %s', key => {
