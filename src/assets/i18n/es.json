@@ -650,11 +650,29 @@
       "cards": "Tarjetas",
       "list": "Lista"
     },
+    "copy": {
+      "button": "Copiar",
+      "ariaLabel": "Copiar desafío",
+      "requesting": "Solicitando la copia…",
+      "requestingDetail": "Estamos reservando tu copia independiente.",
+      "pending": "Copia en curso…",
+      "pendingDetail": "El contenido se está duplicando. Esta página avisa cuando termine.",
+      "completed": "Copia creada",
+      "completedDetail": "Ya tenés una copia independiente como borrador.",
+      "openDraft": "Abrir el borrador",
+      "failed": "No se pudo copiar",
+      "forbidden": "Solo los profesores pueden copiar desafíos del marketplace.",
+      "notFound": "El desafío ya no está disponible en el marketplace.",
+      "conflict": "No se pudo completar la copia con estos datos. Probá de nuevo.",
+      "unavailable": "El servicio de contenido no está disponible. Probá de nuevo en unos minutos.",
+      "generic": "Ocurrió un error al copiar el desafío. Probá de nuevo."
+    },
     "columns": {
       "challenge": "Desafío",
       "author": "Autor",
       "sharedAt": "Publicado",
-      "version": "Versión"
+      "version": "Versión",
+      "actions": "Acciones"
     },
     "difficulties": {
       "BASIC": "Básico",

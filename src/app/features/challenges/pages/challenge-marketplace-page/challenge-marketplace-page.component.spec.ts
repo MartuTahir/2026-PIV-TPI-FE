@@ -13,6 +13,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   ChallengeMarketplacePageComponent,
+  MARKETPLACE_COPY_POLL_MS,
   MARKETPLACE_PAGE_SIZE,
   MARKETPLACE_SEARCH_DEBOUNCE_MS,
   MARKETPLACE_VIEW_KEY,
@@ -323,6 +324,132 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(root.querySelector('app-challenge-marketplace-card')?.textContent).toContain(
         'Ordenamiento',
       );
+    });
+  });
+
+  describe('copying a challenge', () => {
+    const copyEndpointOf = (id: string) =>
+      '/api/engine-challenge/challenges/marketplace/' + id + '/copy';
+
+    /** Copy response exactly as the engine sends it (snake_case). */
+    function wireOperation(id: string, status: string, extra: Record<string, unknown> = {}) {
+      return {
+        operation_id: 'op-1',
+        challenge_id: 'draft-1',
+        status,
+        source_challenge_id: id,
+        source_version: 2,
+        error_code: null,
+        ...extra,
+      };
+    }
+
+    function copyButton(): HTMLElement {
+      return root.querySelector('app-challenge-marketplace-card generic-button')!;
+    }
+
+    it('completes a fresh copy and offers the new draft', async () => {
+      await respond();
+      copyButton().click();
+
+      const request = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      expect(request.request.method).toBe('POST');
+      expect(request.request.headers.get('Idempotency-Key')).toBeTruthy();
+      expect(request.request.body).toEqual({ sharing_id: 'sharing-c1' });
+      request.flush(wireOperation('c1', 'COMPLETED', { challenge_id: 'draft-9' }), {
+        status: 201,
+        statusText: 'Created',
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('completed');
+      expect(component.copyState()?.copyChallengeId).toBe('draft-9');
+      const status = root.querySelector('.copy-status')!;
+      expect(status.textContent).toContain('Copia creada');
+      expect(status.textContent).toContain('Abrir el borrador');
+    });
+
+    it('polls a pending operation until the engine completes it', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+
+      http
+        .expectOne(req => req.url === copyEndpointOf('c1'))
+        .flush(wireOperation('c1', 'PENDING'));
+
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      expect(component.copyState()?.phase).toBe('pending');
+      http
+        .expectOne(req => req.url.includes('/copy-operations/op-1'))
+        .flush(wireOperation('c1', 'PENDING'));
+
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      http
+        .expectOne(req => req.url.includes('/copy-operations/op-1'))
+        .flush(wireOperation('c1', 'COMPLETED', { challenge_id: 'draft-2' }));
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('completed');
+      expect(component.copyState()?.copyChallengeId).toBe('draft-2');
+    });
+
+    it('shows the sanitized conflict when the engine rejects the key', async () => {
+      await respond();
+      copyButton().click();
+
+      http
+        .expectOne(req => req.url === copyEndpointOf('c1'))
+        .flush(
+          {
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'MARKETPLACE_COPY_KEY_CONFLICT',
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('failed');
+      expect(component.copyErrorKey()).toBe('challengeMarketplace.copy.conflict');
+      const status = root.querySelector('.copy-status')!;
+      expect(status.textContent).toContain('No se pudo copiar');
+      expect(status.textContent).toContain('No se pudo completar la copia con estos datos');
+    });
+
+    it('ignores a second click while the attempt is still in flight', async () => {
+      await respond();
+      copyButton().click();
+      copyButton().click();
+
+      http.expectOne(req => req.url === copyEndpointOf('c1')).flush(wireOperation('c1', 'PENDING'));
+      http.expectNone(req => req.url === copyEndpointOf('c1'));
+      expect(component.copyState()?.phase).toBe('pending');
+    });
+
+    it('opens the draft created by the completed copy', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      await respond();
+      copyButton().click();
+      http
+        .expectOne(req => req.url === copyEndpointOf('c1'))
+        .flush(wireOperation('c1', 'COMPLETED', { challenge_id: 'draft-7' }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const open = Array.from(root.querySelectorAll('.copy-status generic-button')).find(
+        button => button.textContent?.includes('Abrir el borrador'),
+      )!;
+      open.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/challenges', 'draft-7']);
+      request();
     });
   });
 

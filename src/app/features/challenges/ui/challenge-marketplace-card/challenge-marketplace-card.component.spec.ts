@@ -73,4 +73,36 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(heading.getAttribute('aria-level')).toBe('2');
     expect(heading.textContent).toContain('Recursión básica');
   });
+
+  it('shows the copy button with its translated accessible label', () => {
+    const button = root.querySelector('generic-button')!;
+    expect(button.textContent).toContain('Copiar');
+    expect(button.getAttribute('aria-label')).toBe('Copiar desafío: Recursión básica');
+  });
+
+  it('emits copyRequested when the professor clicks copy', () => {
+    let emitted = 0;
+    component.copyRequested.subscribe(() => emitted++);
+
+    root.querySelector('generic-button')!.click();
+
+    expect(emitted).toBe(1);
+  });
+
+  it('replaces the button with a labelled spinner while the copy runs', () => {
+    fixture.componentRef.setInput('copyPhase', 'requesting');
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-button')).toBeNull();
+    const spinner = root.querySelector('generic-spinner')!;
+    expect(spinner.getAttribute('label')).toBe('Solicitando la copia…');
+  });
+
+  it('announces the pending copy with the other progress label', () => {
+    fixture.componentRef.setInput('copyPhase', 'pending');
+    fixture.detectChanges();
+
+    const spinner = root.querySelector('generic-spinner')!;
+    expect(spinner.getAttribute('label')).toBe('Copia en curso…');
+  });
 });
