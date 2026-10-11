@@ -90,6 +90,34 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.form.value.providerKey).toBe('openai');
   });
 
+  it('displays warning callout and disables credential registration when providers list is empty', () => {
+    flushInitialRequests([], mockCredentials);
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasNoProviders()).toBe(true);
+    expect(component.isSaveDisabled()).toBe(true);
+    expect(element.textContent).toContain('Sin proveedores disponibles');
+    expect(element.textContent).toContain('No es posible registrar nuevas credenciales');
+
+    const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
+  });
+
+  it('prevents credential submission and does not call backend when providers list is empty', () => {
+    flushInitialRequests([], mockCredentials);
+
+    component.form.setValue({
+      providerKey: '',
+      displayName: 'Test Credential',
+      apiKey: 'sk-12345678',
+    });
+
+    component.submit();
+    fixture.detectChanges();
+
+    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+  });
+
   it('renders existing credentials table', () => {
     flushInitialRequests();
 

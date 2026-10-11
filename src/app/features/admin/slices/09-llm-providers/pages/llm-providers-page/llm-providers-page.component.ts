@@ -82,6 +82,18 @@ export class LlmProvidersPageComponent implements OnInit {
   );
 
   /**
+   * Indicates whether no LLM providers are available after loading without error.
+   */
+  readonly hasNoProviders = computed(
+    () => !this.isLoading() && this.providers().length === 0 && !this.hasLoadError(),
+  );
+
+  /**
+   * Disables credential saving if currently submitting or if no providers are available.
+   */
+  readonly isSaveDisabled = computed(() => this.isSubmitting() || this.providers().length === 0);
+
+  /**
    * Configured credentials list.
    */
   readonly credentials = this.service.credentials;
@@ -175,7 +187,12 @@ export class LlmProvidersPageComponent implements OnInit {
   /**
    * Error text of each field, shown next to it after a failed submit.
    */
-  readonly providerError = computed(() => this.fieldError('providerKey', 'Elegí un proveedor.'));
+  readonly providerError = computed(() => {
+    if (this.hasNoProviders()) {
+      return '';
+    }
+    return this.fieldError('providerKey', 'Elegí un proveedor.');
+  });
   readonly displayNameError = computed(() =>
     this.fieldError('displayName', 'Ingresá un nombre de al menos 3 caracteres.'),
   );
@@ -201,6 +218,8 @@ export class LlmProvidersPageComponent implements OnInit {
         next: providers => {
           if (providers.length > 0 && !this.form.value.providerKey) {
             this.form.patchValue({ providerKey: providers[0].key });
+          } else if (providers.length === 0) {
+            this.form.patchValue({ providerKey: '' });
           }
         },
         error: err => {
@@ -224,7 +243,7 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
-    if (this.isSubmitting()) {
+    if (this.isSubmitting() || this.providers().length === 0) {
       return;
     }
     this.clearAlerts();
