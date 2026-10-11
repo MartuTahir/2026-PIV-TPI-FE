@@ -84,7 +84,6 @@ const marketplace: NavItem = {
   icon: 'bag',
 };
 const roadmap: NavItem = { path: '/roadmap', labelKey: 'navbar.items.roadmap', icon: 'map' };
-const aiTutor: NavItem = { path: '/ai-tutor', labelKey: 'navbar.items.aiTutor', icon: 'bot' };
 const surveys: NavItem = { path: '/surveys', labelKey: 'navbar.items.surveys', icon: 'survey' };
 
 /**
@@ -133,7 +132,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
       chat,
     ],
-    secondary: [marketplace, roadmap, aiTutor, surveys],
+    secondary: [],
   },
   PROFESSOR: {
     primary: [

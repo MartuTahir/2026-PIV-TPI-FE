@@ -31,6 +31,7 @@ describe('shell navigation', () => {
       '/accounting',
       '/chat',
     ]);
+    expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
   it('gives professors course management first', () => {
