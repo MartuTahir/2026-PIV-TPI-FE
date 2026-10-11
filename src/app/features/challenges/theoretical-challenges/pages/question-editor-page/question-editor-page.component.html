@@ -30,8 +30,8 @@
       </div>
       <p class="subtitle">
         @if (isEditMode()) {
-          Al guardar los cambios se creará una nueva versión inmutable (HU10 / HU59), preservando
-          los intentos y entregas anteriores de los alumnos.
+          Al guardar los cambios se creará una nueva versión inmutable, preservando los intentos y
+          entregas anteriores de los alumnos.
         } @else {
           Cree una nueva pregunta pedagógica para los desafíos teóricos eligiendo uno de los 4
           formatos autocorregibles o una respuesta abierta, que corrige el profesor.
@@ -119,7 +119,6 @@
     [open]="isDeleteModalOpen()"
     [title]="'Confirmar Baja de Pregunta'"
     [subtitle]="'Identificador #' + itemId()"
-    [tone]="'magenta'"
     [size]="'md'"
     [dismissable]="!isDeleting()"
     (closed)="closeDeleteModal()"

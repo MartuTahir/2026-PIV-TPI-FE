@@ -65,6 +65,17 @@ import {
               <div class="header-main">
                 <h1 class="detail-title">{{ current.title }}</h1>
               </div>
+              <generic-badge
+                [tone]="visibility().tone"
+                appearance="solid"
+                size="sm"
+                [attr.aria-label]="visibility().ariaLabel"
+              >
+                <span class="badge-content">
+                  <generic-icon [name]="visibility().icon" [size]="14" />
+                  <span>{{ visibility().label }}</span>
+                </span>
+              </generic-badge>
             </header>
             <div
               class="section-description"

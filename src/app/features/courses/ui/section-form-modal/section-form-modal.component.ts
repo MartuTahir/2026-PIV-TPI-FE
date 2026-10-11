@@ -12,12 +12,13 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { SectionResponse } from '../../data-access/section.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** Editing mode for the section form modal. */
 export type SectionFormMode = 'create' | 'edit';
@@ -46,19 +47,19 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   selector: 'app-section-form-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSwitch,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"
-      tone="cyan"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
@@ -109,7 +110,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
           </generic-button>
         </div>
       </form>
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     .form {

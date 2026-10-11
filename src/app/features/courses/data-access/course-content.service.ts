@@ -1,157 +1,230 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-
 import { Observable, catchError, from, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 
 import {
   CourseContent,
-  CourseContentDownloadUrl,
-  PublishExternalContentRequest,
-  PublishExternalContentResponse,
-  StartFileUploadRequest,
-  StartFileUploadResponse,
+  CourseContentCreated,
+  CourseContentDownload,
+  CourseContentDraft,
+  CreateCourseContentRequest,
   mimeTypeFor,
-  validateContentFile,
 } from './course-content.models';
 
-const WIRE_CASE_OPTIONS = { context: new HttpContext().set(SKIP_CASE_CONVERSION, true) };
-
-/** Data access for files, links and external videos assigned to course sections. */
+/**
+ * Data-access service for the academic content of a cohort (tpi-course).
+ *
+ * Wraps the endpoints:
+ * - GET    /course/course-cohorts/{courseCohortId}/contents[?course_section_id=|?include_sections=true]
+ * - GET    /course/course-sections/{courseSectionId}/contents
+ * - POST   /course/course-cohorts/{courseCohortId}/contents
+ * - POST   /course/course-contents/{courseContentId}/confirm
+ * - GET    /course/course-contents/{courseContentId}/download-url
+ * - DELETE /course/course-contents/{courseContentId}
+ *
+ * The models are camelCase; the global case converter interceptor translates them
+ * to and from the snake_case names of the contract. Query parameters are not
+ * translated, so they are written in snake_case here. A file never goes through
+ * the backend: it is uploaded straight to the object storage with a signed URL,
+ * in three steps (ask for the URL, PUT the bytes, confirm).
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseContentService {
   private readonly httpService = inject(HttpGenericService);
 
-  /** Lists the content assigned to one course section. */
-  listSectionContents(
-    courseCohortId: () => string | undefined,
-    courseSectionId: () => string | undefined,
-  ): HttpResourceRef<CourseContent[] | undefined> {
-    return this.httpService.resource<CourseContent[]>(() => {
-      const cohortId = courseCohortId();
-      const sectionId = courseSectionId();
-      if (!cohortId || !sectionId) return undefined;
-      return {
-        url: `/course/course-cohorts/${cohortId}/contents`,
-        params: { course_section_id: sectionId },
-        ...WIRE_CASE_OPTIONS,
-      };
-    });
-  }
-
-  /** Lists cohort content, optionally including resources assigned to its visible sections. */
+  /**
+   * Declarative query resource listing the available content of a cohort. With a
+   * section it lists that section's content; without it, the cohort's own; with
+   * `includeSections` it lists everything at once (the cohort's own first, then
+   * each section the user can open). Paused while no cohort id is available.
+   *
+   * @param courseCohortId Signal returning the cohort identifier (or undefined).
+   * @param courseSectionId Signal returning the section identifier, or undefined for the cohort's own.
+   * @param includeSections Signal returning true to list the cohort and all its sections.
+   */
   listContents(
     courseCohortId: () => string | undefined,
+    courseSectionId: () => string | undefined = () => undefined,
     includeSections: () => boolean = () => false,
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
-      if (!cohortId) return undefined;
-      return {
-        url: `/course/course-cohorts/${cohortId}/contents`,
-        params: includeSections() ? { include_sections: true } : undefined,
-        ...WIRE_CASE_OPTIONS,
-      };
+      if (!cohortId) {
+        return undefined;
+      }
+      const sectionId = courseSectionId();
+      let query = '';
+      if (sectionId) {
+        query = `?course_section_id=${encodeURIComponent(sectionId)}`;
+      } else if (includeSections()) {
+        query = '?include_sections=true';
+      }
+      return `/course/course-cohorts/${cohortId}/contents${query}`;
     });
   }
 
-  /** Requests a fresh signed URL for opening a ready file in the browser. */
-  getDownloadUrl(courseContentId: string): Observable<CourseContentDownloadUrl> {
-    return this.httpService.get<CourseContentDownloadUrl>(
-      `/course/course-contents/${courseContentId}/download-url`,
-      {
-        params: { disposition: 'inline' },
-        ...WIRE_CASE_OPTIONS,
-      },
-    );
-  }
-
-  /** Publishes an external link or video in its target section. */
-  publishExternal(
-    courseCohortId: string,
-    request: PublishExternalContentRequest,
-  ): Observable<CourseContent> {
-    return this.httpService
-      .post<PublishExternalContentResponse, PublishExternalContentRequest>(
-        `/course/course-cohorts/${courseCohortId}/contents`,
-        request,
-        WIRE_CASE_OPTIONS,
-      )
-      .pipe(map(response => response.content));
+  /**
+   * Declarative query resource listing the available content of one section. Paused
+   * while no section id is available.
+   *
+   * @param courseSectionId Signal returning the section identifier (or undefined).
+   */
+  listSectionContents(
+    courseSectionId: () => string | undefined,
+  ): HttpResourceRef<CourseContent[] | undefined> {
+    return this.httpService.resource<CourseContent[]>(() => {
+      const sectionId = courseSectionId();
+      if (!sectionId) {
+        return undefined;
+      }
+      return `/course/course-sections/${sectionId}/contents`;
+    });
   }
 
   /**
-   * Creates a pending file resource, puts its bytes directly in storage, then confirms it.
-   * The signed URL is deliberately used with native fetch, without cookies or interceptors.
+   * Registers content. A link or an external video is available at once; a file is
+   * registered as pending and the answer carries where to upload it.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   * @param payload What to publish.
    */
-  publishFile(
+  create(
     courseCohortId: string,
-    courseSectionId: string,
-    file: File,
-  ): Observable<CourseContent> {
-    const validationError = validateContentFile(file);
-    const contentType = mimeTypeFor(file.name);
-    if (validationError || !contentType) {
-      return throwError(() => new Error(validationError ?? 'El archivo no es válido.'));
-    }
-
-    const request: StartFileUploadRequest = {
-      type: 'FILE',
-      title: file.name,
-      file_name: file.name,
-      content_type: contentType,
-      size: file.size,
-      course_section_id: courseSectionId,
-    };
-    return this.httpService
-      .post<StartFileUploadResponse, StartFileUploadRequest>(
-        `/course/course-cohorts/${courseCohortId}/contents`,
-        request,
-        WIRE_CASE_OPTIONS,
-      )
-      .pipe(
-        switchMap(start =>
-          from(
-            fetch(start.upload.upload_url, {
-              method: 'PUT',
-              headers: { 'Content-Type': start.upload.content_type },
-              body: file,
-            }),
-          ).pipe(
-            switchMap(response => {
-              if (!response.ok) {
-                return throwError(
-                  () => new Error(`No se pudo subir el archivo (HTTP ${response.status}).`),
-                );
-              }
-              return this.httpService.post<CourseContent>(
-                `/course/course-contents/${start.content.id}/confirm`,
-                {},
-                WIRE_CASE_OPTIONS,
-              );
-            }),
-            catchError((error: unknown) =>
-              this.deleteContent(start.content.id).pipe(
-                catchError(() => of(undefined)),
-                switchMap(() =>
-                  throwError(() =>
-                    error instanceof Error ? error : new Error('No se pudo subir el archivo.'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+    payload: CreateCourseContentRequest,
+  ): Observable<CourseContentCreated> {
+    return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
+      `/course/course-cohorts/${courseCohortId}/contents`,
+      payload,
+    );
   }
 
-  /** Deletes a published or pending resource. */
+  /**
+   * Step 2 of a file: PUT the bytes straight to the object storage.
+   *
+   * Native `fetch` on purpose: the target is another origin and must carry no
+   * cookies, interceptors or Authorization header (the storage rejects a request
+   * with two signatures). The Content-Type must be the one signed in step 1.
+   *
+   * @param uploadUrl Signed URL returned by {@link create}.
+   * @param file The file to upload.
+   * @param contentType The exact Content-Type returned by {@link create}.
+   */
+  uploadBytes(uploadUrl: string, file: File, contentType: string): Observable<void> {
+    return from(
+      fetch(uploadUrl, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': contentType },
+        credentials: 'omit',
+      }),
+    ).pipe(
+      map(response => {
+        if (!response.ok) {
+          throw new Error(`File upload failed with status ${response.status}`);
+        }
+      }),
+    );
+  }
+
+  /**
+   * Step 3 of a file: tell the backend the object is uploaded, so it verifies it.
+   *
+   * @param courseContentId Identifier of the pending file.
+   */
+  confirm(courseContentId: string): Observable<CourseContent> {
+    return this.httpService.post<CourseContent, null>(
+      `/course/course-contents/${courseContentId}/confirm`,
+      null,
+    );
+  }
+
+  /**
+   * Publishes what the form collected: a file in three steps, or a link or an
+   * external video in one. If the upload of a file fails, the pending record is
+   * deleted on a best-effort basis so it does not wait for the server cleanup.
+   *
+   * @param courseCohortId Identifier of the cohort.
+   * @param draft What the form collected.
+   * @param courseSectionId Section to publish in; omitted for the cohort itself.
+   */
+  publish(
+    courseCohortId: string,
+    draft: CourseContentDraft,
+    courseSectionId?: string,
+  ): Observable<CourseContent> {
+    if (draft.type === 'FILE') {
+      return this.publishFile(courseCohortId, draft, courseSectionId);
+    }
+    return this.create(courseCohortId, {
+      type: draft.type,
+      title: draft.title,
+      externalUrl: draft.url,
+      ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
+    }).pipe(map(created => created.content));
+  }
+
+  /**
+   * Asks for a short-lived URL to read a file. Never store it: ask again each time.
+   *
+   * @param courseContentId Identifier of the file.
+   * @param inline True to show it in the page, false to download it.
+   */
+  getDownloadUrl(courseContentId: string, inline: boolean): Observable<CourseContentDownload> {
+    const disposition = inline ? 'inline' : 'attachment';
+    return this.httpService.get<CourseContentDownload>(
+      `/course/course-contents/${courseContentId}/download-url?disposition=${disposition}`,
+    );
+  }
+
+  /**
+   * Deletes content. For a file the backend deletes the object first, so with the
+   * storage down the call fails and the content is kept.
+   *
+   * @param courseContentId Identifier of the content.
+   */
   deleteContent(courseContentId: string): Observable<void> {
-    return this.httpService.delete<void>(
-      `/course/course-contents/${courseContentId}`,
-      WIRE_CASE_OPTIONS,
+    return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+  }
+
+  private publishFile(
+    courseCohortId: string,
+    draft: CourseContentDraft,
+    courseSectionId?: string,
+  ): Observable<CourseContent> {
+    const file = draft.file;
+    const contentType = file ? mimeTypeFor(file.name) : null;
+    if (!file || !contentType) {
+      return throwError(() => new Error('A file with an accepted type is required.'));
+    }
+    return this.create(courseCohortId, {
+      type: 'FILE',
+      title: draft.title,
+      fileName: file.name,
+      contentType: contentType,
+      size: file.size,
+      ...(courseSectionId ? { courseSectionId: courseSectionId } : {}),
+    }).pipe(
+      switchMap(created => {
+        const upload = created.upload;
+        if (!upload) {
+          return throwError(() => new Error('The backend did not return an upload URL.'));
+        }
+        return this.uploadBytes(upload.uploadUrl, file, upload.contentType).pipe(
+          catchError((error: unknown) => this.discardAndFail(created.content.id, error)),
+          switchMap(() => this.confirm(created.content.id)),
+        );
+      }),
+    );
+  }
+
+  // Best effort: the original error is what the caller needs, not the cleanup's. The
+  // cleanup always emits once (its own failure becomes a value) so the error is rethrown.
+  private discardAndFail(courseContentId: string, error: unknown): Observable<never> {
+    return this.deleteContent(courseContentId).pipe(
+      catchError(() => of(undefined)),
+      switchMap(() => throwError(() => error)),
     );
   }
 }

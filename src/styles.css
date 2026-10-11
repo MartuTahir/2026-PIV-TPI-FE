@@ -13,10 +13,16 @@
 html,
 body {
   max-width: 100vw;
+}
+
+html {
   overflow-x: hidden;
 }
 
 body {
+  /* `clip`, not `hidden`: with both on html and body, body becomes its own scroll container
+     and the sticky sidebar sticks to it instead of to the viewport. */
+  overflow-x: clip;
   font-family: var(--tpi-font-family, 'Inter', system-ui, sans-serif);
   background-color: var(--tpi-bg, #fafafa);
   color: var(--tpi-text, #1a1a2e);
@@ -46,6 +52,17 @@ h6 {
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
+}
+
+/* App-level aliases the ui-kit does not ship, built on its real tokens so they
+   still follow the active theme/appearance. Components had been hardcoding a
+   light-mode fallback color for each of these instead (wrong in dark mode). */
+:root {
+  --tpi-surface-alt: var(--bg-surface-alt);
+  --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
+  --tpi-radius-sm: 4px;
+  --tpi-radius-md: 6px;
+  --tpi-radius-lg: 12px;
 }
 
 input,

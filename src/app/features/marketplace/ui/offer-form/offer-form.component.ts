@@ -419,7 +419,7 @@ function cardOf(
                         placeholder="Elegí dónde aplica"
                         [required]="true"
                         [options]="applicableChallengesOptions()"
-                        [value]="selectsReady() ? applicableChallenges() : ''"
+                        [value]="applicableChallenges()"
                         (valueChange)="
                           onFieldChange('applicableChallenges', applicableChallenges, $event)
                         "
@@ -463,7 +463,7 @@ function cardOf(
                         placeholder="Elegí el modo"
                         [required]="true"
                         [options]="boostModeOptions()"
-                        [value]="selectsReady() ? boostMode() : ''"
+                        [value]="boostMode()"
                         (valueChange)="onBoostModeChange($event)"
                         [error]="visibleError('boostMode', boostModeRawError())"
                       />
@@ -495,7 +495,7 @@ function cardOf(
                           placeholder="Elegí la regla de consumo"
                           [required]="true"
                           [options]="consumptionRuleOptions()"
-                          [value]="selectsReady() ? consumptionRule() : ''"
+                          [value]="consumptionRule()"
                           (valueChange)="onFieldChange('consumptionRule', consumptionRule, $event)"
                           [error]="visibleError('consumptionRule', consumptionRuleRawError())"
                         />
@@ -1125,12 +1125,6 @@ export class OfferFormComponent {
     livesGranted: this.livesGrantedRawError(),
   }));
 
-  /**
-   * The kit's select sets its value before it has drawn its options, so a value known at
-   * creation shows as the placeholder. The selects get theirs one render later.
-   */
-  readonly selectsReady = signal(false);
-
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -1280,8 +1274,6 @@ export class OfferFormComponent {
 
   private activate(step: StepId): void {
     this.stepMessage.set('');
-    this.selectsReady.set(false);
-    afterNextRender(() => this.selectsReady.set(true), { injector: this.injector });
     this.activeStepId.set(step);
   }
 

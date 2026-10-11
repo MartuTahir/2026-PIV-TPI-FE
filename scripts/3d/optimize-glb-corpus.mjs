@@ -736,7 +736,7 @@ async function analyzeModel(absolutePath) {
 
 export async function analyzeCorpus() {
   await verifyCorpus(scope);
-  const files = scope.manifest.models
+  const files = scope.snapshot.models
     .map(([model]) => path.resolve(repositoryRoot, model))
     .sort((left, right) => left.localeCompare(right, 'en'));
   const models = [];
@@ -752,7 +752,7 @@ export async function analyzeCorpus() {
     generatedAt: new Date().toISOString(),
     sourceRoot: toRepositoryPath(assetRoot),
     context: scope.context,
-    expectedModels: scope.manifest.models.length,
+    expectedModels: scope.snapshot.count,
     discoveredModels: models.length,
     totalBytes: models.reduce((total, model) => total + model.fileBytes, 0),
     inventorySha256: hashJson(models.map(({ model, sha256: hash }) => ({ model, sha256: hash }))),
@@ -869,6 +869,7 @@ function printDryRun(result) {
   console.log(
     `T-08.3 dry-run: ${result.discoveredModels} GLB files, ${formatBytes(result.totalBytes)}`,
   );
+  console.log(`Corpus commit: ${scope.snapshot.commit}`);
   console.log(`Inventory SHA-256: ${result.inventorySha256}`);
   console.log(`Configuration SHA-256: ${result.configurationSha256}`);
   for (const model of result.models) {
@@ -1407,16 +1408,29 @@ async function processCandidates(analysis, candidates) {
   return { processed, loaderResults };
 }
 
+// The sample reproduces the T-08.3.1 corrective check on its three reference models.
+// They are ordinary frontend assets, so they can legitimately disappear from the corpus.
+export function correctiveSampleCandidates(models) {
+  const modelByPath = new Map(models.map(model => [model.model, model]));
+  const missing = correctiveSampleModels.filter(modelPath => !modelByPath.has(modelPath));
+  if (missing.length) {
+    throw new Error(
+      `Sample mode needs the T-08.3.1 reference models, which are no longer in the current corpus: ${missing.join(', ')}. Use "run" for the current corpus, or choose new reference models in correctiveSampleModels.`,
+    );
+  }
+  const unsuitable = correctiveSampleModels.filter(
+    modelPath => modelByPath.get(modelPath).action !== 'quantize',
+  );
+  if (unsuitable.length) {
+    throw new Error(
+      `Sample mode reference models are no longer classified "quantize": ${unsuitable.join(', ')}`,
+    );
+  }
+  return correctiveSampleModels.map(modelPath => modelByPath.get(modelPath));
+}
+
 async function runCorrectiveSample(analysis) {
-  const modelByPath = new Map(analysis.models.map(model => [model.model, model]));
-  const candidates = correctiveSampleModels.map(modelPath => {
-    const model = modelByPath.get(modelPath);
-    if (!model) throw new Error(`Corrective sample model is missing: ${modelPath}`);
-    if (model.action !== 'quantize') {
-      throw new Error(`Corrective sample model is not classified quantize: ${modelPath}`);
-    }
-    return model;
-  });
+  const candidates = correctiveSampleCandidates(analysis.models);
   const { processed, loaderResults } = await processCandidates(analysis, candidates);
   const models = processed.map(({ model, generated, validation }) => {
     const reductionBytes = model.fileBytes - validation.output.fileBytes;
@@ -1558,6 +1572,7 @@ async function main() {
       throw new Error('Refusing to run without the explicit --confirm-run flag');
     }
     const analysis = await analyzeCorpus();
+    if (mode === 'sample') correctiveSampleCandidates(analysis.models);
     if (mode !== 'dry-run') {
       await initializeRun(scope);
       await writeAtomic(analysisJsonPath, `${JSON.stringify(analysis, null, 2)}\n`);

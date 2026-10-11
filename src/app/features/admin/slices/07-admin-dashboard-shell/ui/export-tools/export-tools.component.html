@@ -3,61 +3,30 @@
     <div class="export-header">
       <div class="header-title">
         <generic-icon name="scroll"></generic-icon>
-        <generic-title class="title-text" [level]="3">Herramientas de exportación</generic-title>
+        <generic-title class="title-text" [level]="3">Exportar el catálogo</generic-title>
       </div>
       <p class="subtitle-text">
-        Descargá instantáneamente instantáneas del catálogo o auditoría en formato JSON o CSV (100%
-        en cliente).
+        Descargá el catálogo de parámetros en formato JSON o CSV (se genera en tu navegador).
       </p>
     </div>
 
-    <div class="export-actions">
-      <div class="action-group">
-        <span class="group-label">Catálogo de Parámetros:</span>
-        <div class="buttons-row">
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="!canExportParameters()"
-            (click)="requestExport('parameters', 'json')"
-          >
-            Exportar JSON
-          </generic-button>
-          <generic-button
-            variant="primary"
-            size="sm"
-            [disabled]="!canExportParameters()"
-            (click)="requestExport('parameters', 'csv')"
-          >
-            Exportar CSV
-          </generic-button>
-        </div>
-      </div>
-
-      <div class="action-group">
-        <span class="group-label">Historial de Auditoría:</span>
-        <div class="buttons-row">
-          <generic-button
-            variant="gold"
-            size="sm"
-            [disabled]="!canExportAudit()"
-            (click)="requestExport('audit', 'json')"
-          >
-            Auditoría JSON
-          </generic-button>
-          <generic-button
-            variant="gold"
-            size="sm"
-            [disabled]="!canExportAudit()"
-            (click)="requestExport('audit', 'csv')"
-          >
-            Auditoría CSV
-          </generic-button>
-        </div>
-        @if (auditLogsCount() === 0) {
-          <span class="group-hint">Sin registros de auditoría para exportar todavía.</span>
-        }
-      </div>
+    <div class="buttons-row">
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="!canExport()"
+        (click)="requestExport('json')"
+      >
+        Exportar JSON
+      </generic-button>
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="!canExport()"
+        (click)="requestExport('csv')"
+      >
+        Exportar CSV
+      </generic-button>
     </div>
   </div>
 </generic-card>

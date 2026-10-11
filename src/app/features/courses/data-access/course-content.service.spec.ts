@@ -1,147 +1,362 @@
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
-import { vi } from 'vitest';
+import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
-
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
+import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
 
+interface Capture {
+  endpoint: string;
+  body: unknown;
+  options: RequestOptions | undefined;
+}
+
+function content(overrides: Partial<CourseContent> = {}): CourseContent {
+  return {
+    id: 'k1',
+    courseCohortId: 'c1',
+    courseSectionId: null,
+    type: 'FILE',
+    title: 'Informe',
+    externalUrl: null,
+    fileName: 'informe.pdf',
+    contentType: 'application/pdf',
+    size: 1000,
+    status: 'PENDING',
+    createdDatetime: '2026-01-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
 class HttpGenericServiceStub {
-  readonly postCalls: { endpoint: string; body: unknown; options?: RequestOptions }[] = [];
-  readonly getCalls: { endpoint: string; options?: RequestOptions }[] = [];
-  readonly deleteCalls: { endpoint: string; options?: RequestOptions }[] = [];
-  readonly responses: unknown[] = [];
-  readonly resourceRequests: (() => string | HttpResourceRequest | undefined)[] = [];
+  resourceRequest: string | HttpResourceRequest | undefined;
+  posts: Capture[] = [];
+  gets: string[] = [];
+  getOptions: (RequestOptions | undefined)[] = [];
+  deletes: string[] = [];
+  deleteOptions: (RequestOptions | undefined)[] = [];
+  createResponse: Observable<CourseContentCreated> = of({
+    content: content(),
+    upload: {
+      uploadUrl: 'https://s3.example.com/signed',
+      contentType: 'application/pdf',
+      expiresAt: '2026-01-01T00:05:00Z',
+    },
+  });
+  confirmResponse: Observable<CourseContent> = of(content({ status: 'READY' }));
+  deleteResponse: Observable<void> = of(undefined);
 
   resource<T>(
-    request: () => string | HttpResourceRequest | undefined,
+    urlFn: () => string | HttpResourceRequest | undefined,
   ): HttpResourceRef<T | undefined> {
-    this.resourceRequests.push(request);
+    this.resourceRequest = urlFn();
     return {} as HttpResourceRef<T | undefined>;
   }
 
-  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
-    this.postCalls.push({ endpoint, body, options });
-    return of(this.responses.shift() as T);
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+    this.gets.push(endpoint);
+    this.getOptions.push(options);
+    return of({ url: 'https://s3.example.com/read', expiresAt: '2026-01-01T00:30:00Z' } as T);
   }
 
-  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
-    this.getCalls.push({ endpoint, options });
-    return of(this.responses.shift() as T);
+  post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+    this.posts.push({ endpoint, body, options });
+    return (
+      endpoint.endsWith('/confirm') ? this.confirmResponse : this.createResponse
+    ) as Observable<T>;
   }
 
   delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
-    this.deleteCalls.push({ endpoint, options });
-    return of(undefined as T);
+    this.deletes.push(endpoint);
+    this.deleteOptions.push(options);
+    return this.deleteResponse as Observable<T>;
   }
 }
 
+interface FetchCall {
+  url: string;
+  init: RequestInit;
+}
+
+async function failureOf(source: Observable<unknown>): Promise<unknown> {
+  try {
+    await firstValueFrom(source);
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+function urlOf(request: string | HttpResourceRequest | undefined): string | undefined {
+  return typeof request === 'object' ? request.url : request;
+}
+
 describe('CourseContentService', () => {
-  let service: CourseContentService;
   let http: HttpGenericServiceStub;
+  let service: CourseContentService;
+  let fetchCalls: FetchCall[];
+  let fetchResponse: { ok: boolean; status: number };
+  const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
     http = new HttpGenericServiceStub();
+    fetchCalls = [];
+    fetchResponse = { ok: true, status: 200 };
+    // The service always calls fetch with a string URL, so that is the only shape stubbed.
+    const stubbedFetch = (url: string, init?: RequestInit): Promise<Response> => {
+      fetchCalls.push({ url, init: init ?? {} });
+      return Promise.resolve(fetchResponse as Response);
+    };
+    globalThis.fetch = stubbedFetch as typeof fetch;
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: http }],
+      providers: [CourseContentService, { provide: HttpGenericService, useValue: http }],
     });
     service = TestBed.inject(CourseContentService);
   });
 
-  it('lists section contents through the cohort endpoint and section filter', () => {
-    service.listSectionContents(
-      () => 'cohort-1',
-      () => 'section-1',
-    );
-
-    const request = http.resourceRequests[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/course/course-cohorts/cohort-1/contents');
-    expect(request.params).toEqual({ course_section_id: 'section-1' });
-    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
   });
 
-  it('lists all visible section contents in one cohort request', () => {
-    service.listContents(
-      () => 'cohort-1',
-      () => true,
-    );
+  describe('listContents', () => {
+    it('lists the cohort own content by default', () => {
+      service.listContents(() => 'c1');
 
-    const request = http.resourceRequests[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/course/course-cohorts/cohort-1/contents');
-    expect(request.params).toEqual({ include_sections: true });
-    expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
-  });
-
-  it('requests a fresh inline URL for a PDF', () => {
-    http.responses.push({
-      url: 'https://storage.test/signed-pdf',
-      expires_at: '2026-10-10T12:30:00Z',
+      expect(urlOf(http.resourceRequest)).toBe('/course/course-cohorts/c1/contents');
     });
 
-    service.getDownloadUrl('content-1').subscribe();
+    it('lists the content of a section with the courseSectionId query', () => {
+      service.listContents(
+        () => 'c1',
+        () => 's1',
+      );
 
-    expect(http.getCalls[0].endpoint).toBe('/course/course-contents/content-1/download-url');
-    expect(http.getCalls[0].options?.params).toEqual({ disposition: 'inline' });
-    expect(http.getCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-cohorts/c1/contents?course_section_id=s1',
+      );
+    });
+
+    it('lists the cohort and all its sections with include_sections', () => {
+      service.listContents(
+        () => 'c1',
+        () => undefined,
+        () => true,
+      );
+
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-cohorts/c1/contents?include_sections=true',
+      );
+    });
+
+    it('is paused while there is no cohort id', () => {
+      service.listContents(() => undefined);
+
+      expect(http.resourceRequest).toBeUndefined();
+    });
   });
 
-  it('publishes external content in wire case', () => {
-    http.responses.push({ content: { id: 'content-1' } });
+  describe('listSectionContents', () => {
+    it('lists the content of a section by its id', () => {
+      service.listSectionContents(() => 's1');
 
-    service
-      .publishExternal('cohort-1', {
+      expect(urlOf(http.resourceRequest)).toBe('/course/course-sections/s1/contents');
+    });
+
+    it('is paused while there is no section id', () => {
+      service.listSectionContents(() => undefined);
+
+      expect(http.resourceRequest).toBeUndefined();
+    });
+  });
+
+  describe('publishing a link or an external video', () => {
+    it('publishes a link in one step, without touching the storage', async () => {
+      http.createResponse = of({ content: content({ type: 'LINK', status: 'READY' }) });
+
+      const result = await firstValueFrom(
+        service.publish('c1', { type: 'LINK', title: 'Guía', url: 'https://example.com/guia' }),
+      );
+
+      expect(result.type).toBe('LINK');
+      expect(http.posts.length).toBe(1);
+      expect(http.posts[0].endpoint).toBe('/course/course-cohorts/c1/contents');
+      expect(http.posts[0].body).toEqual({
         type: 'LINK',
         title: 'Guía',
-        external_url: 'https://example.test/guide',
-        course_section_id: 'section-1',
-      })
-      .subscribe();
-
-    expect(http.postCalls[0].endpoint).toBe('/course/course-cohorts/cohort-1/contents');
-    expect(http.postCalls[0].body).toEqual({
-      type: 'LINK',
-      title: 'Guía',
-      external_url: 'https://example.test/guide',
-      course_section_id: 'section-1',
+        externalUrl: 'https://example.com/guia',
+      });
+      expect(fetchCalls.length).toBe(0);
     });
-    expect(http.postCalls[0].options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+
+    it('publishes an external video in a section', async () => {
+      http.createResponse = of({ content: content({ type: 'VIDEO_EXTERNAL', status: 'READY' }) });
+
+      await firstValueFrom(
+        service.publish(
+          'c1',
+          { type: 'VIDEO_EXTERNAL', title: 'Clase 1', url: 'https://youtu.be/abc123' },
+          's1',
+        ),
+      );
+
+      expect(http.posts[0].body).toEqual({
+        type: 'VIDEO_EXTERNAL',
+        title: 'Clase 1',
+        externalUrl: 'https://youtu.be/abc123',
+        courseSectionId: 's1',
+      });
+    });
   });
 
-  it('uploads a file to storage before confirming it', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    vi.stubGlobal('fetch', fetchSpy);
-    http.responses.push(
-      {
-        content: { id: 'content-1' },
-        upload: {
-          upload_url: 'https://storage.test/signed-upload',
-          content_type: 'application/pdf',
-          expires_at: '2026-10-10T12:00:00Z',
-        },
-      },
-      { id: 'content-1', status: 'READY' },
-    );
-    const result = await new Promise<unknown>((resolve, reject) =>
-      service.publishFile('cohort-1', 'section-1', new File(['pdf'], 'guide.pdf')).subscribe({
-        next: resolve,
-        error: reject,
-      }),
-    );
+  describe('publishing a file', () => {
+    it('asks for the URL, uploads the bytes straight to the storage and confirms', async () => {
+      const file = new File(['hola'], 'informe.pdf');
 
-    const [uploadUrl, uploadOptions] = fetchSpy.mock.calls[0] as [
-      string,
-      { method: string; headers: Record<string, string> },
-    ];
-    expect(uploadUrl).toBe('https://storage.test/signed-upload');
-    expect(uploadOptions.method).toBe('PUT');
-    expect(uploadOptions.headers).toEqual({ 'Content-Type': 'application/pdf' });
-    expect(http.postCalls.map(call => call.endpoint)).toEqual([
-      '/course/course-cohorts/cohort-1/contents',
-      '/course/course-contents/content-1/confirm',
-    ]);
-    expect(result).toEqual({ id: 'content-1', status: 'READY' });
-    vi.unstubAllGlobals();
+      const result = await firstValueFrom(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file }),
+      );
+
+      expect(http.posts[0].endpoint).toBe('/course/course-cohorts/c1/contents');
+      expect(http.posts[0].body).toEqual({
+        type: 'FILE',
+        title: 'Informe',
+        fileName: 'informe.pdf',
+        contentType: 'application/pdf',
+        size: file.size,
+      });
+      expect(fetchCalls.length).toBe(1);
+      expect(fetchCalls[0].url).toBe('https://s3.example.com/signed');
+      expect(fetchCalls[0].init.method).toBe('PUT');
+      expect(fetchCalls[0].init.body).toBe(file);
+      expect(fetchCalls[0].init.headers).toEqual({ 'Content-Type': 'application/pdf' });
+      expect(fetchCalls[0].init.credentials).toBe('omit');
+      expect(http.posts[1].endpoint).toBe('/course/course-contents/k1/confirm');
+      expect(http.posts[1].body).toBeNull();
+      expect(result.status).toBe('READY');
+    });
+
+    it('declares the type from the extension, not from what the browser reports', async () => {
+      const csv = new File(['a,b'], 'notas.csv', { type: 'application/vnd.ms-excel' });
+      http.createResponse = of({
+        content: content({ fileName: 'notas.csv' }),
+        upload: {
+          uploadUrl: 'https://s3.example.com/s',
+          contentType: 'text/csv',
+          expiresAt: 'x',
+        },
+      });
+
+      await firstValueFrom(service.publish('c1', { type: 'FILE', title: 'Notas', file: csv }));
+
+      expect((http.posts[0].body as { contentType: string }).contentType).toBe('text/csv');
+      expect(fetchCalls[0].init.headers).toEqual({ 'Content-Type': 'text/csv' });
+    });
+
+    it('publishes the file in a section', async () => {
+      await firstValueFrom(
+        service.publish(
+          'c1',
+          { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') },
+          's1',
+        ),
+      );
+
+      expect((http.posts[0].body as { courseSectionId: string }).courseSectionId).toBe('s1');
+    });
+
+    it('deletes the pending record and does not confirm when the upload is refused', async () => {
+      fetchResponse = { ok: false, status: 403 };
+
+      const error = await failureOf(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') }),
+      );
+
+      expect((error as Error).message).toContain('403');
+      expect(http.deletes).toEqual(['/course/course-contents/k1']);
+      expect(http.posts.some(post => post.endpoint.endsWith('/confirm'))).toBe(false);
+    });
+
+    it('still reports the upload error when the cleanup fails too', async () => {
+      fetchResponse = { ok: false, status: 403 };
+      http.deleteResponse = throwError(() => new Error('cleanup failed'));
+
+      const error = await failureOf(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') }),
+      );
+
+      expect((error as Error).message).toContain('403');
+    });
+
+    it('does not call the backend for a file whose type is not accepted', async () => {
+      const error = await failureOf(
+        service.publish('c1', { type: 'FILE', title: 'Virus', file: new File(['x'], 'virus.exe') }),
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      expect(http.posts.length).toBe(0);
+      expect(fetchCalls.length).toBe(0);
+    });
+
+    it('fails when the backend does not return an upload URL', async () => {
+      http.createResponse = of({ content: content() });
+
+      const error = await failureOf(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') }),
+      );
+
+      expect(error).toBeInstanceOf(Error);
+      expect(fetchCalls.length).toBe(0);
+    });
+  });
+
+  describe('case conversion', () => {
+    it('leaves the translation to the global interceptor', async () => {
+      service.listContents(() => 'c1');
+      await firstValueFrom(
+        service.publish('c1', { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') }),
+      );
+      await firstValueFrom(service.getDownloadUrl('k1', true));
+      await firstValueFrom(service.deleteContent('k1'));
+
+      expect(typeof http.resourceRequest).toBe('string');
+      expect(http.posts.every(post => post.options === undefined)).toBe(true);
+      expect(http.getOptions[0]).toBeUndefined();
+      expect(http.deleteOptions[0]).toBeUndefined();
+    });
+
+    it('sends camelCase names in the payload', async () => {
+      await firstValueFrom(
+        service.publish(
+          'c1',
+          { type: 'FILE', title: 'Informe', file: new File(['x'], 'a.pdf') },
+          's1',
+        ),
+      );
+
+      const body = http.posts[0].body as Record<string, unknown>;
+      expect(Object.keys(body).sort()).toEqual(
+        ['contentType', 'courseSectionId', 'fileName', 'size', 'title', 'type'].sort(),
+      );
+    });
+  });
+
+  describe('reading and deleting', () => {
+    it('asks for an inline or an attachment URL', async () => {
+      const inline = await firstValueFrom(service.getDownloadUrl('k1', true));
+      await firstValueFrom(service.getDownloadUrl('k1', false));
+
+      expect(inline.url).toBe('https://s3.example.com/read');
+      expect(http.gets).toEqual([
+        '/course/course-contents/k1/download-url?disposition=inline',
+        '/course/course-contents/k1/download-url?disposition=attachment',
+      ]);
+    });
+
+    it('deletes content by id', async () => {
+      await firstValueFrom(service.deleteContent('k1'));
+
+      expect(http.deletes).toEqual(['/course/course-contents/k1']);
+    });
   });
 });

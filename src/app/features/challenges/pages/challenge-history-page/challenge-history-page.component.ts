@@ -73,6 +73,8 @@ export class ChallengeHistoryPageComponent {
           (a, b) => b.versionNumber - a.versionNumber,
         ),
   );
+  /** The catalogue lookup carries no title: the owned version history does. */
+  readonly challengeTitle = computed(() => this.versions()[0]?.title ?? '');
   readonly selectedId = linkedSignal<string | undefined>(() => {
     this.challengeId();
     return undefined;

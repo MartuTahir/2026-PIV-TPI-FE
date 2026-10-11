@@ -6,6 +6,7 @@ import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { describePrice } from '../../data-access/offer-effect.text';
 import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Purchase confirmation modal of the student shop: what is being bought, what it
@@ -15,7 +16,7 @@ import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
 @Component({
   selector: 'app-offer-detail-modal',
   standalone: true,
-  imports: [GenericBadge, GenericItemIcon, GenericModal],
+  imports: [OverlayFocusDirective, GenericBadge, GenericItemIcon, GenericModal],
   template: `
     <generic-modal [(open)]="open" title="Confirmar compra" size="md">
       @if (shop(); as current) {

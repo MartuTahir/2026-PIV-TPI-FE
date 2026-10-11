@@ -7,7 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 
 import { ChallengeAuthoringService } from './challenge-authoring.service';
-import { EvaluationStatus } from './practical-challenges.models';
+import { ChallengeType, EvaluationStatus } from './practical-challenges.models';
 import { PracticalChallengesService } from './practical-challenges.service';
 
 /**
@@ -113,11 +113,15 @@ describe('practical-challenge wire contract (snake_case)', () => {
   });
 
   it('sends the authoring bodies in snake_case', async () => {
-    const imported = firstValueFrom(authoring.ensureFromMotor('challenge-1', 'course-1'));
+    const imported = firstValueFrom(
+      authoring.ensureFromMotor('challenge-1', 'course-1', ChallengeType.BugHunting, 'cohort-1'),
+    );
     const importRequest = http.expectOne('/api/practical-challenge/challenges');
     expect(importRequest.request.body).toEqual({
       challenge_id: 'challenge-1',
       course_id: 'course-1',
+      type: 'BUG_HUNTING',
+      course_cohort_id: 'cohort-1',
     });
     importRequest.flush({ id: 'challenge-1' });
     expect((await imported).id).toBe('challenge-1');

@@ -11,7 +11,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -25,6 +25,7 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
 } from '../../data-access/alerts.models';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Presentational modal component to create or edit an alert threshold.
@@ -33,10 +34,11 @@ import {
   selector: 'app-alert-threshold-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericSelect,
     GenericSwitch,
   ],

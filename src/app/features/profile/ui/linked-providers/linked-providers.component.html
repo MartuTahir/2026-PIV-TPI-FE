@@ -47,7 +47,7 @@
   <ng-container [ngTemplateOutlet]="providerList" />
 }
 
-<generic-modal [(open)]="confirmOpen" title="Desvincular proveedor" tone="red" size="sm">
+<generic-modal [(open)]="confirmOpen" title="Desvincular proveedor" size="sm">
   <p>¿Estás seguro de que querés desvincular {{ confirmLabel() }}?</p>
   <div footer class="confirm-actions">
     <generic-button variant="ghost" size="sm" (click)="cancelUnlink()">Cancelar</generic-button>

@@ -48,6 +48,12 @@ describe('Verify2faPageComponent', () => {
     expect(countdown()).toBe('5:00');
   });
 
+  it('marks the code field as a one-time code so the browser can offer it', () => {
+    create(true);
+
+    expect(host.querySelector('input')?.getAttribute('autocomplete')).toBe('one-time-code');
+  });
+
   it('ticks every second and keeps the seconds zero-padded', () => {
     create(true);
 
