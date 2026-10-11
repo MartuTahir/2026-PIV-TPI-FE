@@ -1313,3 +1313,22 @@
   gap: 0.75rem;
   justify-content: space-between;
 }
+
+/*
+ * Forced colors (high contrast) drop box-shadow and drop-shadow: the focus of the scene and of
+ * the buttons would vanish. A real outline in a system color stays visible.
+ */
+@media (forced-colors: active) {
+  .scene:focus-visible,
+  .pixel-button:focus-visible,
+  .finish-sign .finish-detail:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .skinned.near,
+  .sign-gap.near,
+  .sign-choices li.near {
+    outline: 2px solid Highlight;
+  }
+}
