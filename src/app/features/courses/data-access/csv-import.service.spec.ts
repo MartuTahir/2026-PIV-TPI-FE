@@ -179,7 +179,7 @@ describe('CsvImportService', () => {
       expect(result).toEqual({
         processedCount: 10,
         addedCount: 7,
-        duplicatesCount: 2,
+        duplicateCount: 2,
         rejectedCount: 1,
         errors: [{ row: 3, rowNumber: 3, field: 'email', message: 'email duplicado' }],
       });
@@ -194,7 +194,7 @@ describe('CsvImportService', () => {
       expect(result).toEqual({
         processedCount: 0,
         addedCount: 0,
-        duplicatesCount: 0,
+        duplicateCount: 0,
         rejectedCount: 0,
         errors: [],
       });

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, output } fr
 
 import { GenericButton, GenericCallout, GenericModal, GenericStat } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 
 interface SummaryMetric {
@@ -24,7 +25,7 @@ interface SummaryMetric {
 @Component({
   selector: 'app-csv-import-summary',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericStat],
+  imports: [GenericButton, GenericCallout, GenericModal, GenericStat, OverlayFocusDirective],
   template: `
     <generic-modal
       [(open)]="open"
@@ -66,9 +67,7 @@ interface SummaryMetric {
       </div>
 
       <div footer class="summary-actions">
-        <generic-button type="button" variant="cyan" (click)="open.set(false)">
-          Cerrar
-        </generic-button>
+        <generic-button type="button" variant="cyan" (click)="onClose()">Cerrar</generic-button>
       </div>
     </generic-modal>
   `,
@@ -123,17 +122,23 @@ export class CsvImportSummaryComponent {
   readonly result = input.required<CsvImportResult>();
 
   /** Controls the visibility of the underlying modal. */
-  readonly open = model(false);
+  readonly open = model(true);
 
   /** Emitted when the user dismisses the modal through its close affordance. */
   readonly closed = output<void>();
 
+  onClose(): void {
+    this.open.set(false);
+    this.closed.emit();
+  }
+
   readonly metrics = computed<SummaryMetric[]>(() => {
-    const { processedCount, addedCount, duplicatesCount, rejectedCount } = this.result();
+    const { processedCount, addedCount, rejectedCount } = this.result();
+    const duplicates = this.result().duplicateCount ?? this.result().duplicatesCount ?? 0;
     return [
       { label: 'Procesados', value: processedCount, tone: 'neutral' },
       { label: 'Agregados', value: addedCount, tone: 'green' },
-      { label: 'Duplicados', value: duplicatesCount, tone: 'gold' },
+      { label: 'Duplicados', value: duplicates, tone: 'gold' },
       { label: 'Rechazados', value: rejectedCount, tone: 'red' },
     ];
   });
@@ -141,9 +146,10 @@ export class CsvImportSummaryComponent {
   /** Textual, screen-reader friendly list of rows rejected with their cause. */
   readonly rejectedRows = computed(() => this.result().errors);
 
-  readonly hasWarnings = computed(
-    () => this.result().duplicatesCount > 0 || this.result().rejectedCount > 0,
-  );
+  readonly hasWarnings = computed(() => {
+    const duplicates = this.result().duplicateCount ?? this.result().duplicatesCount ?? 0;
+    return duplicates > 0 || this.result().rejectedCount > 0;
+  });
 
   readonly hasRejected = computed(() => this.result().rejectedCount > 0);
 
@@ -158,8 +164,9 @@ export class CsvImportSummaryComponent {
     if (this.result().rejectedCount > 0) {
       details.push(`${this.result().rejectedCount} rechazada(s)`);
     }
-    if (this.result().duplicatesCount > 0) {
-      details.push(`${this.result().duplicatesCount} duplicada(s)`);
+    const duplicates = this.result().duplicateCount ?? this.result().duplicatesCount ?? 0;
+    if (duplicates > 0) {
+      details.push(`${duplicates} duplicada(s)`);
     }
     return `El padrón se procesó con ${details.join(' y ')}. Revisá el detalle a continuación.`;
   });

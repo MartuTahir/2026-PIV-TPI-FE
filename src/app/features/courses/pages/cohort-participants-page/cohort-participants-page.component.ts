@@ -31,13 +31,14 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { EnrollmentResponse, EnrollmentStatus } from '../../data-access/enrollment.models';
+import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
-import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
+import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /** Sorting options for cohort participants. */
 export type SortOption = 'DEFAULT' | 'NEWEST_CONNECTION' | 'OLDEST_CONNECTION';
@@ -101,9 +102,9 @@ function safeResourceContent<T>(
     GenericSelect,
     GenericSpinner,
     CohortParticipantsTableComponent,
-    CsvImportPanelComponent,
     CsvImportSummaryComponent,
     EnrollmentDecisionModalComponent,
+    RosterUploadModalComponent,
   ],
   templateUrl: './cohort-participants-page.component.html',
   styleUrl: './cohort-participants-page.component.css',
@@ -964,6 +965,22 @@ export class CohortParticipantsPageComponent {
     this.isImportModalOpen.set(false);
     this.importErrorMessage.set('');
     this.importSuccessMessage.set('');
+  }
+
+  onUploadCompleted(outcome: RosterUploadOutcome): void {
+    if (outcome.channel === 'CSV') {
+      this.participantsResource.reload();
+      this.pendingEnrollmentsResource.reload();
+      this.toast.show('Padrón CSV procesado correctamente.', { tone: 'green' });
+    } else {
+      if (outcome.result.addedCount > 0) {
+        this.participantsResource.reload();
+        this.pendingEnrollmentsResource.reload();
+        this.toast.show(`Se agregó ${outcome.email} al padrón.`, { tone: 'green' });
+      } else if (outcome.result.duplicateCount > 0) {
+        this.toast.show(`${outcome.email} ya estaba en el padrón.`, { tone: 'gold' });
+      }
+    }
   }
 
   downloadTemplate(): void {

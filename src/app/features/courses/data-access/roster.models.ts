@@ -1,6 +1,17 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 
 /**
+ * Channel a student entered the cohort through, mirroring the backend
+ * `OriginChannel` enum.
+ */
+export type RosterOriginChannel = 'MANUAL_PROFESOR' | 'CSV_PROFESOR' | 'AUTO_ENROLLMENT_STUDENT';
+
+/**
+ * Lifecycle status of a student inside the cohort roster.
+ */
+export type RosterStatus = 'REQUESTED' | 'APPROVED' | 'ENROLLED' | 'EXPIRED';
+
+/**
  * Student row of the official cohort roster.
  * Consultation columns required by the acceptance criteria (CA1) are modeled:
  * Legajo, Nombre y Apellido, and Email Institucional.

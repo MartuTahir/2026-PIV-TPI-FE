@@ -67,12 +67,12 @@
             <generic-button
               variant="cyan"
               size="sm"
-              aria-label="Importar padrón mediante archivo CSV"
+              aria-label="Cargar alumnos al padrón"
               (click)="openImportModal()"
             >
               <span class="filter-btn-content">
                 <generic-icon name="upload" [size]="14" label="" />
-                Importar CSV
+                Cargar alumnos
               </span>
             </generic-button>
           }
@@ -644,30 +644,13 @@
     </generic-modal>
   }
 
-  <!-- Modal de Importación CSV -->
+  <!-- Modal de Carga de Padrón (CSV + Manual) -->
   @if (isImportModalOpen()) {
-    <generic-modal
-      [open]="true"
-      title="Importar padrón de estudiantes"
-      subtitle="Descargá la plantilla CSV o cargá un archivo completado para matricular alumnos en la cohorte."
-      tone="cyan"
-      size="lg"
-      (closed)="closeImportModal()"
-    >
-      <app-csv-import-panel
-        [submitting]="isImporting()"
-        [errorMessage]="importErrorMessage()"
-        [successMessage]="importSuccessMessage()"
-        (downloadTemplate)="downloadTemplate()"
-        (uploadFile)="submitRoster($event)"
-      />
-
-      <div footer class="import-modal-footer">
-        <generic-button variant="ghost" size="sm" (click)="closeImportModal()">
-          Cerrar
-        </generic-button>
-      </div>
-    </generic-modal>
+    <app-roster-upload-modal
+      [cohortId]="effectiveCohortId()"
+      (completed)="onUploadCompleted($event)"
+      (cancelled)="closeImportModal()"
+    />
   }
 
   <!-- Resumen de Importación CSV -->

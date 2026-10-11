@@ -50,10 +50,13 @@ export class RosterTableComponent {
 
   /** Rows mapped to the value-only contract expected by the GenericTable. */
   readonly rows = computed<GenericTableRow[]>(() => {
-    return this.students().map(student => ({
-      studentNumber: student.studentNumber,
-      fullName: `${student.firstName} ${student.lastName}`.trim(),
-      institutionalEmail: student.institutionalEmail,
-    }));
+    return this.students().map(student => {
+      const name = `${student.firstName ?? ''} ${student.lastName ?? ''}`.trim();
+      return {
+        studentNumber: student.studentNumber ?? '-',
+        fullName: name || student.institutionalEmail,
+        institutionalEmail: student.institutionalEmail,
+      };
+    });
   });
 }

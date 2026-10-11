@@ -20,6 +20,11 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
+import {
+  ManualEnrollmentRequest,
+  ManualEnrollmentResult,
+} from '../../data-access/roster-upload.models';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
 
 class MockCoursesService {
@@ -109,6 +114,38 @@ class MockCsvImportService {
     return of({
       processedCount: 10,
       addedCount: 8,
+      duplicateCount: 2,
+      duplicatesCount: 2,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+}
+
+class MockRosterUploadService {
+  lastManualEmail = '';
+  lastImportedFile?: File;
+
+  enrollManually(
+    _cohortId: string,
+    payload: ManualEnrollmentRequest,
+  ): Observable<ManualEnrollmentResult> {
+    this.lastManualEmail = payload.institutionalEmail;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+
+  importCsv(_cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 10,
+      addedCount: 8,
+      duplicateCount: 2,
       duplicatesCount: 2,
       rejectedCount: 0,
       errors: [],
@@ -228,6 +265,7 @@ describe('CohortParticipantsPageComponent', () => {
         { provide: CohortParticipantsService, useValue: participantsService },
         { provide: CoursesService, useValue: coursesService },
         { provide: CsvImportService, useValue: csvImportService },
+        { provide: RosterUploadService, useValue: new MockRosterUploadService() },
         { provide: BLOB_SAVER, useValue: mockBlobSaver },
         { provide: ToastService, useValue: toastService },
         {
@@ -865,5 +903,67 @@ describe('CohortParticipantsPageComponent', () => {
     });
     expect(toastService.lastMessage).toContain('Solicitud rechazada con éxito');
     expect(component.activeDecisionRequest()).toBeNull();
+  });
+
+  it('handles CSV upload completion by reloading resources and notifying with toast', () => {
+    participantsService.reloaded = false;
+    coursesService.reloaded = false;
+
+    component.onUploadCompleted({
+      channel: 'CSV',
+      result: {
+        processedCount: 5,
+        addedCount: 5,
+        duplicateCount: 0,
+        duplicatesCount: 0,
+        rejectedCount: 0,
+        errors: [],
+      },
+    });
+
+    expect(participantsService.reloaded).toBe(true);
+    expect(coursesService.reloaded).toBe(true);
+    expect(toastService.lastMessage).toContain('Padrón CSV procesado correctamente');
+  });
+
+  it('handles manual enrollment completion for newly added student', () => {
+    participantsService.reloaded = false;
+    coursesService.reloaded = false;
+
+    component.onUploadCompleted({
+      channel: 'MANUAL',
+      email: 'juan@frc.utn.edu.ar',
+      result: {
+        processedCount: 1,
+        addedCount: 1,
+        duplicateCount: 0,
+        rejectedCount: 0,
+        errors: [],
+      },
+    });
+
+    expect(participantsService.reloaded).toBe(true);
+    expect(coursesService.reloaded).toBe(true);
+    expect(toastService.lastMessage).toContain('Se agregó juan@frc.utn.edu.ar al padrón');
+  });
+
+  it('handles manual enrollment completion when student was already duplicate', () => {
+    participantsService.reloaded = false;
+    coursesService.reloaded = false;
+
+    component.onUploadCompleted({
+      channel: 'MANUAL',
+      email: 'juan@frc.utn.edu.ar',
+      result: {
+        processedCount: 1,
+        addedCount: 0,
+        duplicateCount: 1,
+        rejectedCount: 0,
+        errors: [],
+      },
+    });
+
+    expect(participantsService.reloaded).toBe(false);
+    expect(toastService.lastMessage).toContain('juan@frc.utn.edu.ar ya estaba en el padrón');
   });
 });

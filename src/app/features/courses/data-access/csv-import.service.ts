@@ -16,7 +16,7 @@ import {
 const EMPTY_IMPORT_RESULT: CsvImportResult = {
   processedCount: 0,
   addedCount: 0,
-  duplicatesCount: 0,
+  duplicateCount: 0,
   rejectedCount: 0,
   errors: [],
 };
@@ -46,7 +46,7 @@ function toHttpErrorMessage(error: unknown): string {
     }
     return `${error.status} ${error.statusText}`.trim();
   }
-  return error instanceof Error ? error.message : 'Request failed.';
+  return error instanceof Error ? error.message : 'Falló la solicitud.';
 }
 
 /**
@@ -88,7 +88,7 @@ export class CsvImportService {
         return {
           processedCount: raw.processedCount ?? 0,
           addedCount: raw.addedCount ?? 0,
-          duplicatesCount: raw.duplicateCount ?? raw.duplicatesCount ?? 0,
+          duplicateCount: raw.duplicateCount ?? raw.duplicatesCount ?? 0,
           rejectedCount: raw.rejectedCount ?? 0,
           errors: (raw.errors ?? []).map(err => ({
             row: err.rowNumber ?? err.row ?? 0,

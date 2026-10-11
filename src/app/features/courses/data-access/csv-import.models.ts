@@ -7,8 +7,10 @@ export interface CsvImportResult {
   processedCount: number;
   /** Number of rows that were accepted and added as students. */
   addedCount: number;
-  /** Number of rows discarded because they duplicated an existing record. */
-  duplicatesCount: number;
+  /** Institutional metric for duplicates. */
+  duplicateCount?: number;
+  /** Legacy alias for duplicateCount. */
+  duplicatesCount?: number;
   /** Number of rows rejected because they were invalid. */
   rejectedCount: number;
   /** Row-level errors reported by the backend while processing the CSV file. */

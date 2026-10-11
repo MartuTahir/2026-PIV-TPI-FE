@@ -129,7 +129,9 @@ describe('CsvImportSummaryComponent', () => {
     expect(text).not.toContain('duplicada(s)');
   });
 
-  it('closes the modal through the Cerrar button', () => {
+  it('closes the modal and emits closed through the Cerrar button', () => {
+    const closedSpy = vi.fn();
+    component.closed.subscribe(closedSpy);
     component.open.set(true);
     renderWith(mixedResult);
     expect(component.open()).toBe(true);
@@ -139,6 +141,7 @@ describe('CsvImportSummaryComponent', () => {
     (button.nativeElement as HTMLElement).click();
     fixture.detectChanges();
     expect(component.open()).toBe(false);
+    expect(closedSpy).toHaveBeenCalledTimes(1);
   });
 
   it('forwards modal events to the open model and the closed output', () => {

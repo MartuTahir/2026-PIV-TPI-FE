@@ -84,4 +84,18 @@ describe('RosterTableComponent', () => {
     expect(table?.textContent).toContain('Nuevo Estudiante');
     expect(table?.textContent).toContain('nuevo@academia.utn.edu.ar');
   });
+
+  it('falls back to institutional email for fullName when name is empty', () => {
+    fixture.componentRef.setInput('students', [
+      {
+        studentNumber: '11955',
+        firstName: '',
+        lastName: '',
+        institutionalEmail: 'sin.nombre@academia.utn.edu.ar',
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.rows()[0]['fullName']).toBe('sin.nombre@academia.utn.edu.ar');
+  });
 });
