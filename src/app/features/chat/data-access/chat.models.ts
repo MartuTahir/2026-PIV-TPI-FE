@@ -118,6 +118,30 @@ export interface ChatLiveMessage {
   readonly createdAt: string;
 }
 
+/** Lifecycle of a channel, as the backend reports it for a course group. */
+export type CourseChannelStatus = 'DRAFT' | 'ACTIVE' | 'READ_ONLY';
+
+/** Kind of channel the chat service exposes. */
+export type ChannelType = 'COURSE_GROUP' | 'STUDENT_DIRECT' | 'TEACHER_DIRECT' | 'SUPPORT';
+
+/** One member of a course channel with the role they hold inside it. */
+export interface CourseChannelMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
+/**
+ * `GET /api/notifications/chat/courses/{courseId}/channel`.
+ * The case converter turns the snake_case wire into these camelCase fields.
+ */
+export interface CourseChannel {
+  readonly id: string;
+  readonly courseId: string;
+  readonly type: ChannelType;
+  readonly status: CourseChannelStatus;
+  readonly members: readonly CourseChannelMember[];
+}
+
 /**
  * Legacy HTTP payload returned by `POST /api/notifications/chat/messages`.
  * Kept for backward compatibility with existing REST endpoints.

@@ -23,6 +23,7 @@ import {
   ReportConfig,
   ReportDimension,
   ReportMetric,
+  MetricAvailability,
   ReportMetricInfo,
   ReportTemplate,
   RiskLevel,
@@ -66,9 +67,23 @@ interface Choice<T extends string> {
   label: string;
   /** True when the option cannot be picked today. */
   disabled?: boolean;
-  /** Why it cannot be picked, shown under the label. */
+  /** Why it cannot be picked; unavailable metrics are grouped under it. */
   description?: string;
+  /** Catalog availability; it orders the groups of unavailable metrics. */
+  availability?: MetricAvailability;
 }
+
+/** Unavailable metrics that share one reason. */
+interface UnavailableGroup {
+  reason: string;
+  choices: Choice<ReportMetric>[];
+}
+
+/** Order of the groups of unavailable metrics: the ones that are coming first. */
+const UNAVAILABLE_ORDER: readonly MetricAvailability[] = ['AWAITING_CONTRACT', 'NOT_PROVIDED'];
+
+/** Reason of a metric whose availability this screen does not know yet. */
+export const UNKNOWN_AVAILABILITY_REASON = 'Todavía no está disponible.';
 
 /**
  * Why a metric of the catalog cannot be used yet, in the words of the screen. The backend
@@ -79,22 +94,30 @@ interface Choice<T extends string> {
  * @returns the reason, or an empty string for an available metric
  */
 export function metricUnavailableReason(info: ReportMetricInfo): string {
-  if (info.availability === 'AVAILABLE') {
-    return '';
-  }
-  const source = METRIC_SOURCE_NAMES[info.sourceTeam];
-  if (info.availability === 'NOT_PROVIDED') {
-    const ownReason = NOT_PROVIDED_REASONS[info.metric];
-    if (ownReason) {
-      return ownReason;
+  // An own key only: a code like "toString" must not resolve to a prototype member.
+  const source = Object.hasOwn(METRIC_SOURCE_NAMES, info.sourceTeam)
+    ? METRIC_SOURCE_NAMES[info.sourceTeam]
+    : undefined;
+  switch (info.availability) {
+    case 'AVAILABLE':
+      return '';
+    case 'AWAITING_CONTRACT':
+      return source
+        ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
+        : 'Se habilita cuando se complete la integración con su fuente de datos.';
+    case 'NOT_PROVIDED':
+      return (
+        NOT_PROVIDED_REASONS[info.metric] ??
+        (source
+          ? `El módulo de ${source} no informa este dato.`
+          : 'Su fuente de datos no informa este dato.')
+      );
+    default: {
+      // A new availability fails the build here; at runtime it still gets a neutral reason.
+      const _unexpected: never = info.availability;
+      return UNKNOWN_AVAILABILITY_REASON;
     }
-    return source
-      ? `El módulo de ${source} no informa este dato.`
-      : 'Su fuente de datos no informa este dato.';
   }
-  return source
-    ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
-    : 'Se habilita cuando se complete la integración con su fuente de datos.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -215,6 +238,7 @@ export class ReportConfigFormComponent {
       label: METRIC_LABELS[info.metric] ?? info.metric,
       disabled: info.availability !== 'AVAILABLE',
       description: metricUnavailableReason(info),
+      availability: info.availability,
     })),
   );
 
@@ -227,6 +251,28 @@ export class ReportConfigFormComponent {
   readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metricChoices().filter(choice => choice.disabled),
   );
+
+  /**
+   * Unavailable metrics grouped by their reason, so each reason shows once as the heading
+   * of its metrics: the ones awaiting an integration first, each group in catalog order.
+   */
+  readonly unavailableMetricGroups = computed<UnavailableGroup[]>(() => {
+    const rank = (choice: Choice<ReportMetric>): number => {
+      const position = UNAVAILABLE_ORDER.indexOf(choice.availability ?? 'AVAILABLE');
+      return position === -1 ? UNAVAILABLE_ORDER.length : position;
+    };
+    const groups = new Map<string, UnavailableGroup>();
+    for (const choice of [...this.unavailableMetricChoices()].sort((a, b) => rank(a) - rank(b))) {
+      const reason = choice.description ?? '';
+      const group = groups.get(reason);
+      if (group) {
+        group.choices.push(choice);
+      } else {
+        groups.set(reason, { reason, choices: [choice] });
+      }
+    }
+    return [...groups.values()];
+  });
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
     value: dimension,

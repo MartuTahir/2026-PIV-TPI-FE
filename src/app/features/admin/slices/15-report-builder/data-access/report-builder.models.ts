@@ -24,6 +24,7 @@ export const DEFAULT_PAGE_SIZE = 50;
 export const METRIC_LABELS: Record<ReportMetric, string> = {
   ACTIVE_STUDENTS: 'Alumnos activos',
   WEEKLY_ACTIVITY: 'Actividad semanal',
+  RESOLUTION_PACE: 'Ritmo de resolución (desafíos por alumno por semana)',
   APPROVAL_RATE: 'Tasa de aprobación',
   FAILURE_RATE: 'Tasa de reprobación',
   AVG_RESOLUTION_TIME: 'Tiempo promedio de resolución',
@@ -41,13 +42,19 @@ export const METRIC_LABELS: Record<ReportMetric, string> = {
 
 /**
  * UI name of the theme that supplies a metric, keyed by the `sourceTeam` code of the
- * catalog. Internal codes (T03, Tema 03) never reach the screen; an unknown code has no entry.
+ * catalog. Internal codes (T03, Tema 03) never reach the screen; an unknown code has no entry
+ * and the reason says "su fuente de datos". T12 is this Backoffice: its own metrics (risk
+ * distribution) are always available, so it only shows if that ever changes.
  */
 export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = {
+  T01: 'Usuarios',
   T02: 'Cursos',
   T03: 'Desafíos',
   T05: 'Prácticos',
+  T07: 'Evaluación LLM',
+  T08: 'Banco',
   T10: 'Roadmap',
+  T12: 'Backoffice',
 };
 
 /** Reason of a metric its source never supplies, when the generic one would say too little. */

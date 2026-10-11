@@ -153,14 +153,33 @@ describe('CohortSectionsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.page()).toBe(0);
-    component.prevPage();
+    component.goToPage(-1);
     expect(component.page()).toBe(0);
-    component.nextPage();
+    component.goToPage(1);
     expect(component.page()).toBe(1);
-    component.nextPage();
+    component.goToPage(2);
     expect(component.page()).toBe(2);
-    component.nextPage();
+    component.goToPage(3);
     expect(component.page()).toBe(2);
+  });
+
+  it('changes page through the shared pagination and hides it with a single page', () => {
+    // 120 sections at 50 per page are the 3 pages the backend reports.
+    service.value.set(page([makeSection('a')], 3, 120));
+    fixture.detectChanges();
+    const press = (label: string): void => {
+      compiled.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    press('Página siguiente');
+    expect(component.page()).toBe(1);
+    press('Página anterior');
+    expect(component.page()).toBe(0);
+
+    service.value.set(page([makeSection('a')], 1, 1));
+    fixture.detectChanges();
+    expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
   it('hides write actions for read-only users', () => {

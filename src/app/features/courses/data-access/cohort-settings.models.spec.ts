@@ -13,6 +13,7 @@ const EMPTY_SETTINGS: CohortSettings = {
   maxStudents: null,
   tags: [],
   visibility: 'PRIVATE',
+  gitOrganization: '',
 };
 
 describe('cohort settings helpers', () => {
@@ -31,6 +32,7 @@ describe('cohort settings helpers', () => {
         maxStudents: 40,
         tags: ['utn', 'p4'],
         visibility: 'PUBLIC',
+        gitOrganization: 'utn-frc-piv-2026',
       }),
     ).toEqual({
       displayName: 'Comisión 1',
@@ -45,6 +47,7 @@ describe('cohort settings helpers', () => {
       maxStudents: 40,
       tags: ['utn', 'p4'],
       visibility: 'PUBLIC',
+      gitOrganization: 'utn-frc-piv-2026',
     });
   });
 

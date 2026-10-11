@@ -120,6 +120,8 @@ describe('ReportBuilderPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [ReportBuilderPageComponent],
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         { provide: ReportBuilderService, useValue: service },
         {
           provide: PermissionsService,
@@ -138,6 +140,51 @@ describe('ReportBuilderPageComponent', () => {
     fixture.detectChanges();
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   };
+
+  it('exportSection_admin_isOffered', async () => {
+    await render(true);
+
+    expect(component.canExportReports).toBe(true);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
+    ).not.toBeNull();
+  });
+
+  it('exportSection_nonAdmin_isNotOffered', async () => {
+    await render(false);
+
+    expect(component.canExportReports).toBe(false);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-report-export-section'),
+    ).toBeNull();
+  });
+
+  it('viewTabs_admin_rendersTabsAndSwitchesViews', async () => {
+    await render(true);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const tabs = el.querySelector('.view-tabs');
+    expect(tabs).not.toBeNull();
+
+    const builderView = el.querySelector<HTMLElement>('.builder-view')!;
+    const exportView = el.querySelector<HTMLElement>('.export-view')!;
+
+    expect(builderView.hidden).toBe(false);
+    expect(exportView.hidden).toBe(true);
+
+    component.activeView.set('export');
+    fixture.detectChanges();
+
+    expect(builderView.hidden).toBe(true);
+    expect(exportView.hidden).toBe(false);
+  });
+
+  it('viewTabs_nonAdmin_doesNotRenderTabs', async () => {
+    await render(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.view-tabs')).toBeNull();
+  });
 
   it('requiresCourse_admin_isFalse', async () => {
     // GIVEN / WHEN

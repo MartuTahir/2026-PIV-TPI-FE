@@ -1,75 +1,267 @@
 <div class="page">
-  <div class="header">
-    <div>
-      <generic-title [level]="1">Usuarios</generic-title>
-      <p class="lead">Gestión de cuentas de la plataforma.</p>
+  <div class="visually-hidden">
+    <generic-title [level]="1">Usuarios</generic-title>
+  </div>
+
+  <div class="toolbar" role="search">
+    <generic-search-field
+      class="toolbar-search"
+      label="Buscar usuarios"
+      placeholder="Buscar por nombre o email…"
+      clearLabel="Borrar búsqueda"
+      [value]="searchText()"
+      (valueChange)="setQuery($event)"
+    />
+    <app-multi-select-dropdown
+      class="toolbar-filter"
+      label="Rol"
+      [options]="roleOptions()"
+      [selected]="roleFilter()"
+      (selectionChange)="setRole($event)"
+    />
+    <app-multi-select-dropdown
+      class="toolbar-filter"
+      label="Estado"
+      [options]="statusOptions"
+      [selected]="statusFilter()"
+      (selectionChange)="setStatus($event)"
+    />
+    <div class="toolbar-clear">
+      @if (hasFilters()) {
+        <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+          Limpiar filtros
+        </generic-button>
+      }
     </div>
     @if (perms.can('createUsers')) {
-      <generic-button variant="cyan" routerLink="/admin/users/new">+ Nuevo usuario</generic-button>
+      <generic-button
+        class="toolbar-new"
+        variant="primary"
+        [attr.aria-expanded]="creating()"
+        (click)="openCreate()"
+      >
+        + Nuevo usuario
+      </generic-button>
     }
   </div>
 
-  <generic-input
-    class="search"
-    placeholder="Buscar por nombre o email…"
-    [value]="search()"
-    (valueChange)="search.set($event)"
-  />
+  <p class="visually-hidden" role="status" aria-live="polite">
+    @if (users.hasValue()) {
+      {{ filtered().length }} {{ filtered().length === 1 ? 'usuario' : 'usuarios' }}
+    }
+  </p>
 
-  @if (users() === undefined) {
-    <div class="loading"><generic-spinner size="md" /></div>
-  } @else if (users() === null) {
-    <generic-card tone="red" padding="md" class="error-card">
-      No pudimos cargar la lista de usuarios.
-    </generic-card>
-  } @else {
-    <generic-card tone="default" padding="none" class="table-card">
-      <div class="table-scroll">
-        <table>
-          <thead>
+  @if (users.error()) {
+    <generic-callout tone="danger" title="No pudimos cargar los usuarios">
+      Revisá tu conexión e intentá de nuevo.
+      <generic-button action variant="ghost" size="sm" (click)="users.reload()">
+        Reintentar
+      </generic-button>
+    </generic-callout>
+  } @else if (!users.hasValue()) {
+    <div class="table-card tpi-table-wrap" aria-busy="true">
+      <table class="tpi-data">
+        <thead>
+          <tr>
+            <th scope="col">Usuario</th>
+            <th scope="col">Email</th>
+            <th scope="col" class="col-fit">Rol</th>
+            <th scope="col" class="col-fit">Estado</th>
+            <th scope="col" class="col-fit">Alta</th>
+            <th scope="col" class="col-fit actions">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of skeletonRows; track row) {
             <tr>
-              <th>Nombre</th>
-              <th>Email</th>
-              <th>Rol</th>
-              <th>Estado</th>
-              <th class="actions-col">Acciones</th>
+              <td><generic-skeleton variant="text" [lines]="1" /></td>
+              <td><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"><generic-skeleton variant="text" [lines]="1" /></td>
+              <td class="col-fit"></td>
             </tr>
-          </thead>
-          <tbody>
-            @for (user of filtered(); track user.id) {
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (users.value().length === 0) {
+    <div class="users-layout">
+      <generic-empty-state class="layout-main" title="Todavía no hay usuarios." />
+      <ng-container [ngTemplateOutlet]="sidePanel" />
+    </div>
+  } @else if (filtered().length === 0) {
+    <div class="users-layout">
+      <generic-empty-state
+        class="layout-main"
+        title="Ningún usuario coincide con los filtros."
+        description="Probá con otra búsqueda o quitá algún filtro."
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+          Limpiar filtros
+        </generic-button>
+      </generic-empty-state>
+      <ng-container [ngTemplateOutlet]="sidePanel" />
+    </div>
+  } @else {
+    <div class="results">
+      <div class="users-layout">
+        <div class="table-card tpi-table-wrap">
+          <table class="tpi-data">
+            <thead>
               <tr>
-                <td class="primary">{{ user.firstNames }} {{ user.lastNames }}</td>
-                <td class="muted">{{ user.email }}</td>
-                <td>
-                  <generic-badge tone="cyan">{{ user.role | roleLabel }}</generic-badge>
-                </td>
-                <td>
-                  <generic-badge [tone]="user.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
-                    {{ user.accountStatus }}
-                  </generic-badge>
-                </td>
-                <td class="actions">
-                  <a [routerLink]="['/profile/public', user.id]" class="action-link">Ver perfil</a>
-                  @if (perms.canEditUser(user)) {
-                    <a [routerLink]="['/admin/users', user.id, 'role']" class="action-link">Rol</a>
-                    <a
-                      [routerLink]="['/admin/users', user.id, 'delete']"
-                      [state]="{ email: user.email, name: user.firstNames + ' ' + user.lastNames }"
-                      class="action-link action-link-danger"
-                    >
-                      Eliminar
+                <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('name')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('name')">
+                    Usuario
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </th>
+                <th scope="col" class="tpi-sortable-th" [attr.aria-sort]="ariaSort('email')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('email')">
+                    Email
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </th>
+                <th scope="col" class="tpi-sortable-th col-fit" [attr.aria-sort]="ariaSort('role')">
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('role')">
+                    Rol
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  class="tpi-sortable-th col-fit"
+                  [attr.aria-sort]="ariaSort('status')"
+                >
+                  <button type="button" class="tpi-th-content sort" (click)="toggleSort('status')">
+                    Estado
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  class="tpi-sortable-th col-fit"
+                  [attr.aria-sort]="ariaSort('createdAt')"
+                >
+                  <button
+                    type="button"
+                    class="tpi-th-content sort"
+                    (click)="toggleSort('createdAt')"
+                  >
+                    Alta
+                    <svg class="tpi-sort-icon" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </th>
+                <th scope="col" class="col-fit actions">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (user of pageRows(); track user.id) {
+                @let meta = statusMeta(user.accountStatus);
+                <tr [class.is-editing]="user.id === roleUser()?.id">
+                  <td>
+                    <a class="user-link" [routerLink]="['/profile/public', user.id]">
+                      <generic-avatar
+                        size="xs"
+                        ring="none"
+                        aria-hidden="true"
+                        [name]="user.firstNames + ' ' + user.lastNames"
+                      />
+                      <span class="user-name">{{ user.firstNames }} {{ user.lastNames }}</span>
                     </a>
-                  }
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5" class="empty">Sin resultados.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
+                  </td>
+                  <td>
+                    <span class="email" [title]="user.email">{{ user.email }}</span>
+                  </td>
+                  <td class="col-fit">{{ user.role | roleLabel }}</td>
+                  <td class="col-fit">
+                    <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
+                      {{ meta.label }}
+                    </generic-badge>
+                  </td>
+                  <td class="col-fit num">
+                    {{ user.createdAt ? (user.createdAt | date: 'dd/MM/yyyy') : '—' }}
+                  </td>
+                  <td class="col-fit actions">
+                    <app-row-actions-menu
+                      [label]="'Acciones para ' + user.firstNames + ' ' + user.lastNames"
+                      [items]="menuFor(user)"
+                      (itemSelect)="onAction(user, $event)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <ng-container [ngTemplateOutlet]="sidePanel" />
       </div>
-    </generic-card>
+
+      @if (showPager()) {
+        <div class="pager-row">
+          <p class="pager-summary">
+            Mostrando
+            <b>{{ rangeFrom() }}–{{ rangeTo() }}</b>
+            de
+            <b>{{ filtered().length }}</b>
+            usuarios
+          </p>
+          <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
+          <generic-pagination
+            class="pager"
+            noun="usuarios"
+            summaryText=" "
+            [page]="pageIndex()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="filtered().length"
+            (pageChange)="setPage($event)"
+          />
+        </div>
+      }
+    </div>
   }
 </div>
+
+<!-- One panel slot beside the table (or the empty state): new admin or role change. -->
+<ng-template #sidePanel>
+  @if (creating()) {
+    <aside class="side-panel-area" aria-label="Alta de administrador">
+      <app-user-create-page
+        [embedded]="true"
+        (created)="onUserCreated()"
+        (cancelled)="creating.set(false)"
+      />
+    </aside>
+  } @else if (roleUser(); as user) {
+    <aside class="side-panel-area" aria-label="Cambiar rol de usuario">
+      <app-user-role-page
+        [embedded]="true"
+        [id]="user.id"
+        [currentRole]="user.role"
+        [userName]="user.firstNames + ' ' + user.lastNames"
+        (saved)="onRoleSaved()"
+        (cancelled)="roleUser.set(null)"
+      />
+    </aside>
+  }
+</ng-template>
+
+@if (deleteTarget(); as target) {
+  <app-user-delete-dialog
+    [user]="target"
+    (deleted)="onUserDeleted()"
+    (closed)="deleteTarget.set(null)"
+  />
+}

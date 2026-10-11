@@ -35,6 +35,7 @@ export type ReportDimension = 'WEEK' | 'CHALLENGE' | 'RISK_LEVEL' | 'COURSE';
 export type ReportMetric =
   | 'ACTIVE_STUDENTS'
   | 'WEEKLY_ACTIVITY'
+  | 'RESOLUTION_PACE'
   | 'APPROVAL_RATE'
   | 'FAILURE_RATE'
   | 'AVG_RESOLUTION_TIME'

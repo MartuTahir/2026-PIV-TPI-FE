@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import {
+  describeAge,
   describeFreshness,
   IngestionSummaryPanelComponent,
 } from './ingestion-summary-panel.component';
@@ -29,10 +30,10 @@ describe('describeFreshness', () => {
     const badge = describeFreshness(stats);
 
     // THEN
-    expect(badge).toEqual({ tone: 'success', label: 'Al día · hace 15 min' });
+    expect(badge).toEqual({ tone: 'success', label: 'Al día' });
   });
 
-  it('describeFreshness_oneMinuteOverThreshold_returnsStaleBadgeWithThreshold', () => {
+  it('describeFreshness_oneMinuteOverThreshold_returnsLateBadge', () => {
     // GIVEN
     const stats = buildStats({ minutesSinceLastEvent: 16, stale: true });
 
@@ -40,7 +41,7 @@ describe('describeFreshness', () => {
     const badge = describeFreshness(stats);
 
     // THEN
-    expect(badge).toEqual({ tone: 'gold', label: 'Desactualizado · 16 min (umbral 15 min)' });
+    expect(badge).toEqual({ tone: 'gold', label: 'Atrasado' });
   });
 
   it('describeFreshness_neverPublished_returnsGoldNoEventsBadgeLikeTheHeader', () => {
@@ -55,6 +56,16 @@ describe('describeFreshness', () => {
   });
 });
 
+describe('describeAge', () => {
+  it('describeAge_minutesHoursAndDays_readsNaturally', () => {
+    expect(describeAge(null)).toBe('—');
+    expect(describeAge(15)).toBe('hace 15 min');
+    expect(describeAge(60)).toBe('hace 1 h');
+    expect(describeAge(79)).toBe('hace 1 h 19 min');
+    expect(describeAge(3 * 24 * 60 + 5)).toBe('hace 3 d');
+  });
+});
+
 describe('IngestionSummaryPanelComponent', () => {
   let fixture: ComponentFixture<IngestionSummaryPanelComponent>;
 
@@ -65,7 +76,7 @@ describe('IngestionSummaryPanelComponent', () => {
     fixture = TestBed.createComponent(IngestionSummaryPanelComponent);
   });
 
-  it('cards_statsGiven_pairsEachSourceWithItsFreshness', () => {
+  it('cards_statsGiven_putsLateSourcesFirstWithTheirFreshness', () => {
     // GIVEN
     const upToDate = buildStats({ sourceTeam: 'T03' });
     const stale = buildStats({ sourceTeam: 'T02', minutesSinceLastEvent: 40, stale: true });
@@ -76,8 +87,10 @@ describe('IngestionSummaryPanelComponent', () => {
 
     // THEN
     const cards = fixture.componentInstance.cards();
-    expect(cards.map(card => card.stats.sourceTeam)).toEqual(['T03', 'T02']);
-    expect(cards[1].freshness.label).toBe('Desactualizado · 40 min (umbral 15 min)');
+    expect(cards.map(card => card.stats.sourceTeam)).toEqual(['T02', 'T03']);
+    expect(cards[0].freshness.label).toBe('Atrasado');
+    expect(cards[0].age).toBe('hace 40 min');
+    expect(fixture.componentInstance.summaryLabel()).toBe('1 de 2 atrasado');
   });
 
   it('render_statsGiven_showsSourceBadgeTextAndCounters', () => {
@@ -90,7 +103,10 @@ describe('IngestionSummaryPanelComponent', () => {
     // THEN
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('T03');
-    expect(text).toContain('Al día · hace 15 min');
+    expect(text).toContain('Al día');
+    expect(text).toContain('hace 15 min');
+    expect(text).toContain('Todos al día');
+    expect(text).toContain('Atrasado: más de 15 min sin recibir eventos.');
     expect(text).toContain('12');
   });
 
@@ -118,6 +134,22 @@ describe('IngestionSummaryPanelComponent', () => {
     // THEN
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('generic-empty-state')).not.toBeNull();
-    expect(element.querySelector('.summary-grid')).toBeNull();
+    expect(element.querySelector('.source-grid')).toBeNull();
+  });
+
+  it('cardClicked_emitsItsSourceTeam', () => {
+    // GIVEN
+    const opened: string[] = [];
+    fixture.componentInstance.sourceSelect.subscribe(team => opened.push(team));
+    fixture.componentRef.setInput('stats', [buildStats({ sourceTeam: 'T02' })]);
+    fixture.detectChanges();
+
+    // WHEN
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.source-card')
+      ?.click();
+
+    // THEN
+    expect(opened).toEqual(['T02']);
   });
 });

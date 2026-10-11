@@ -8,6 +8,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -62,6 +63,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSpinner,
     GenericTabs,
   ],
@@ -205,31 +207,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             </div>
 
             @if (totalPages() > 1) {
-              <nav class="pagination-bar" aria-label="Paginación de cohortes">
-                <span class="pagination-info">
-                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
-                </span>
-                <div class="pagination-buttons">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() === 0"
-                    aria-label="Página anterior"
-                    (click)="prevPage()"
-                  >
-                    Anterior
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() >= totalPages() - 1"
-                    aria-label="Página siguiente"
-                    (click)="nextPage()"
-                  >
-                    Siguiente
-                  </generic-button>
-                </div>
-              </nav>
+              <generic-pagination
+                class="pagination"
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="[]"
+                [total]="totalElements()"
+                noun="cohortes"
+              />
             }
           }
         </main>
@@ -346,31 +332,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       align-items: stretch;
     }
 
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 1.5rem;
+    .pagination {
+      display: block;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--tpi-border);
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .pagination-buttons {
-      display: flex;
-      gap: 0.5rem;
     }
 
     @media (max-width: 40rem) {
       .page-header {
         align-items: stretch;
         flex-direction: column;
-      }
-
-      .pagination-bar {
-        flex-direction: column;
-        gap: 0.75rem;
       }
     }
   `,
@@ -430,6 +400,7 @@ export class CourseListPageComponent {
 
   readonly selectedTab = this.facade.selectedTab;
   readonly page = this.facade.page;
+  readonly pageSize = this.facade.pageSize;
   readonly cohorts = this.facade.cohorts;
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
@@ -463,12 +434,8 @@ export class CourseListPageComponent {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
-  nextPage(): void {
-    this.facade.nextPage();
-  }
-
-  prevPage(): void {
-    this.facade.prevPage();
+  goToPage(page: number): void {
+    this.facade.goToPage(page);
   }
 
   reloadCohorts(): void {

@@ -1,0 +1,75 @@
+<generic-modal
+  size="sm"
+  tone="danger"
+  [open]="true"
+  [title]="step() === 'code' ? 'Confirmá con tu código' : 'Eliminar usuario'"
+  [subtitle]="user().name + ' · ' + user().email"
+  [dismissable]="!loading()"
+  (closed)="closed.emit()"
+>
+  @if (step() === 'code') {
+    <p class="lead">
+      Te enviamos un código de verificación por email. Ingresalo para eliminar definitivamente a
+      <strong>{{ user().name }}</strong>
+      .
+    </p>
+    <app-otp-input [(value)]="code" />
+  } @else {
+    <p class="lead">
+      Esta acción es irreversible. Vas a tener que confirmar tu contraseña y un código de
+      verificación.
+    </p>
+    <form [formGroup]="confirmForm" (ngSubmit)="requestCode()" class="form" novalidate>
+      <!--
+        Chrome reads email + password as a login form and autofills the saved session, hiding the
+        placeholders. "new-password" stops that fill, so the admin types both on purpose.
+      -->
+      <generic-input
+        label="Email de la cuenta a eliminar"
+        type="email"
+        name="account-to-delete"
+        autocomplete="off"
+        placeholder="nombre@frc.utn.edu.ar"
+        [value]="confirmForm.controls.usernameConfirmation.value"
+        (valueChange)="confirmForm.controls.usernameConfirmation.setValue($event)"
+      />
+      <generic-input
+        label="Tu contraseña"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Tu contraseña de administrador"
+        [value]="confirmForm.controls.password.value"
+        (valueChange)="confirmForm.controls.password.setValue($event)"
+      />
+      <!-- Lets Enter submit the form; the visible action lives in the modal footer. -->
+      <button type="submit" hidden></button>
+    </form>
+  }
+
+  @if (errorMessage()) {
+    <p class="alert" role="alert">{{ errorMessage() }}</p>
+  }
+
+  <div footer class="actions">
+    <generic-button variant="ghost" [disabled]="loading()" (click)="closed.emit()">
+      Cancelar
+    </generic-button>
+    @if (step() === 'code') {
+      <generic-button
+        variant="danger"
+        [disabled]="code().length !== 6 || loading()"
+        (click)="confirmDelete()"
+      >
+        {{ loading() ? 'Eliminando…' : 'Eliminar definitivamente' }}
+      </generic-button>
+    } @else {
+      <generic-button
+        variant="primary"
+        [disabled]="loading() || !confirmationMatches()"
+        (click)="requestCode()"
+      >
+        {{ loading() ? 'Enviando…' : 'Enviar código' }}
+      </generic-button>
+    }
+  </div>
+</generic-modal>

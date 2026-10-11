@@ -831,10 +831,7 @@
       "profile": "Profile",
       "economy": "Economy",
       "community": "Community",
-      "gamification": "Gamification",
-      "backoffice": "Back office",
-      "access": "Access",
-      "users": "Users"
+      "gamification": "Gamification"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -1083,7 +1080,8 @@
       "noun": "students",
       "showing": "Showing",
       "of": "of",
-      "perPage": "Per page",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "columns": {
         "student": "Student",
         "email": "Email",
@@ -1250,10 +1248,12 @@
     "activity": {
       "title": "Account activity",
       "last": "Last access",
-      "first": "First access"
+      "memberSince": "Member since",
+      "viewHistory": "View access history →"
     },
     "accessHistory": {
       "title": "Access history",
+      "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
       "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
@@ -1265,6 +1265,8 @@
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
       "unknownDevice": "Unknown",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "noun": "sign-ins",
       "showing": "Showing",
       "of": "of",
@@ -1279,7 +1281,26 @@
       }
     },
     "details": {
+      "title": "Profile details",
+      "subtitle": "Optional information about you that you can fill in and change.",
+      "edit": "Edit details",
+      "country": "Country",
+      "countryPlaceholder": "Choose a country",
+      "city": "City",
+      "timeZone": "Time zone",
+      "timeZonePlaceholder": "Choose a time zone",
+      "localTime": "it is now {{ time }}",
+      "notSet": "Not specified",
+      "emailVisible": "Show my email to course members",
+      "yes": "Yes",
+      "no": "No",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saveErrorTitle": "We could not save your changes",
       "errors": {
+        "maxLength": "Maximum {{ max }} characters.",
+        "html": "HTML code is not allowed.",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
@@ -1521,6 +1542,230 @@
       "errorTooLong": "The reason can be up to 500 characters.",
       "errorConflict": "A pending review already exists for this message.",
       "errorGeneric": "Could not send the request. Try again."
+    },
+    "courseChannel": {
+      "title": "Course channel",
+      "statusActive": "Active",
+      "statusDraft": "Draft",
+      "statusReadOnly": "Read only",
+      "loading": "Loading channel",
+      "errorTitle": "Error",
+      "loadError": "Could not load the channel.",
+      "retry": "Retry",
+      "emptyTitle": "No messages",
+      "emptyDescription": "There are no messages in this channel yet.",
+      "readOnlyTitle": "Read only",
+      "readOnlyNotice": "The course is archived: you can read the history but cannot send messages.",
+      "sendError": "Could not send the message.",
+      "inputLabel": "Message",
+      "placeholder": "Type a message…",
+      "send": "Send",
+      "sending": "Sending…",
+      "roleProfessor": "Professor",
+      "roleProfessorAria": "Message sent by the professor",
+      "roleStudent": "Student",
+      "roleStudentAria": "Message sent by a student",
+      "draftUnavailableTitle": "Channel unavailable",
+      "draftUnavailableDescription": "The channel is not published yet."
+    },
+    "teacherDirect": {
+      "title": "Contact students",
+      "lead": "Pick a course to see its students and open a direct chat.",
+      "cohortsLabel": "Teacher courses",
+      "statusActive": "Active",
+      "statusArchived": "Archived",
+      "statusDraft": "Draft",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Name or student number",
+      "loadingStudents": "Loading students",
+      "noCohortsTitle": "No courses",
+      "noCohortsDescription": "When you have courses assigned, they will appear here.",
+      "noStudentsTitle": "No students",
+      "noStudentsDescription": "No students match the search.",
+      "openChat": "Open chat",
+      "openError": "Could not open the chat.",
+      "institutionalLabel": "Institutional Teacher Message",
+      "institutionalAria": "Institutional message sent by the teacher",
+      "conversationTitle": "Conversation with the teacher",
+      "loadingConversation": "Loading conversation",
+      "errorTitle": "Error",
+      "loadError": "Could not load the conversation.",
+      "retry": "Retry",
+      "emptyTitle": "No messages",
+      "emptyDescription": "There are no messages in this conversation yet.",
+      "readOnlyTitle": "Read only",
+      "readOnlyNotice": "You cannot send messages in this conversation.",
+      "sendError": "Could not send the message.",
+      "inputLabel": "Message",
+      "placeholder": "Type a message…",
+      "send": "Send"
+    }
+  },
+  "admin": {
+    "backoffice": {
+      "title": "Backoffice",
+      "nav": {
+        "home": "Overview",
+        "location": "Location in the Backoffice"
+      },
+      "groups": {
+        "accounts": "Accounts",
+        "config": "Configuration",
+        "ai": "AI",
+        "monitoring": "Monitoring",
+        "reports": "Reports and audit"
+      },
+      "sections": {
+        "users": "Users",
+        "whitelist": "Access requests",
+        "parameters": "Parameters",
+        "providers": "LLM providers",
+        "models": "LLM models",
+        "calibration": "Calibration",
+        "alerts": "Alerts and thresholds",
+        "ingestion": "Data monitor",
+        "teacherPanel": "Teacher panel",
+        "kpis": "Survey KPIs",
+        "reportBuilder": "Report builder",
+        "audit": "Audit"
+      },
+      "screens": {
+        "parameterHistory": "History of {{ name }}",
+        "goldenSetRuns": "Calibration runs",
+        "goldenSetCases": "Golden set cases",
+        "course": "Course {{ name }}",
+        "userCreate": "New administrator",
+        "userRole": "Change role"
+      },
+      "parameters": {
+        "export": "Export"
+      },
+      "home": {
+        "title": "Overview",
+        "greeting": "Welcome, {{ name }}!",
+        "lede": {
+          "none": "All good",
+          "one": "1 thing needs your attention",
+          "many": "{{ count }} things need your attention"
+        },
+        "updatedAt": "Updated {{ time }}",
+        "refresh": "Refresh data",
+        "course": {
+          "label": "Course",
+          "none": "No courses",
+          "noneHint": "There are no courses with alerts or surveys to pick yet.",
+          "search": "Search course…",
+          "noResults": "No course matches",
+          "option": "Course {{ name }}"
+        },
+        "stats": {
+          "label": "Platform status",
+          "alerts": {
+            "label": "Open alerts",
+            "none": "No active alerts"
+          },
+          "risk": {
+            "label": "High-risk students",
+            "of": "of {{ total }}",
+            "hint": "Course {{ course }}",
+            "noCourse": "No course selected"
+          },
+          "csat": {
+            "label": "Satisfaction",
+            "hint": "{{ count }} responses",
+            "insufficient": "Not enough responses"
+          },
+          "data": {
+            "label": "Data up to date",
+            "of": "of {{ total }} sources",
+            "ok": "All of them are sending events",
+            "stale": "{{ count }} not sending on time"
+          }
+        },
+        "attention": {
+          "title": "Needs attention",
+          "sub": "Sorted by urgency",
+          "allClear": "All good. Nothing needs attention.",
+          "more": "View {{ count }} more",
+          "severity": {
+            "danger": "Urgent",
+            "warning": "Warning"
+          },
+          "alert": {
+            "title": "{{ indicator }} beyond threshold",
+            "detailCourse": "Course {{ course }} · value {{ value }} · {{ when }}",
+            "detailPlatform": "Whole platform · value {{ value }} · {{ when }}",
+            "action": "View alert"
+          },
+          "risk": {
+            "titleOne": "1 high-risk student",
+            "titleMany": "{{ count }} high-risk students",
+            "detail": "Course {{ course }}",
+            "action": "View students"
+          },
+          "stale": {
+            "title": "{{ source }} is not sending events",
+            "detail": "Last event {{ when }} · limit {{ threshold }} min",
+            "detailNever": "Never sent events · limit {{ threshold }} min",
+            "action": "Check source"
+          }
+        },
+        "ago": {
+          "minutes": "{{ count }} min ago",
+          "hours": "{{ count }} h ago",
+          "days": "{{ count }} d ago"
+        },
+        "indicators": {
+          "FAILURE_RATE": "Failure rate",
+          "INACTIVITY_DAYS": "Days of inactivity",
+          "HIGH_RISK_STUDENTS_RATE": "High-risk students",
+          "DROPOUT_RATE": "Dropout rate",
+          "CSAT_SATISFACTION": "CSAT: Satisfaction",
+          "CSAT_DETRACTORS": "CSAT: Detractors"
+        },
+        "changes": {
+          "title": "Latest changes",
+          "link": "View audit",
+          "empty": "No changes recorded yet."
+        },
+        "riskChart": {
+          "title": "Course risk",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low",
+          "link": "View teacher panel",
+          "emptyTitle": "No courses with data",
+          "emptyDescription": "There are no courses with surveys or alerts to show yet."
+        },
+        "csatChart": {
+          "title": "Satisfaction by course",
+          "caption": "4 and 5 star responses",
+          "link": "View surveys",
+          "emptyTitle": "Not enough responses",
+          "emptyDescription": "No course has a large enough sample of responses yet."
+        },
+        "freshness": {
+          "title": "Data freshness",
+          "sub": "Minutes without events",
+          "link": "View data monitor",
+          "late": "Late",
+          "ok": "Up to date",
+          "minutes": "{{ count }} min",
+          "never": "No events",
+          "emptyTitle": "No sources registered",
+          "emptyDescription": "No source has sent events yet."
+        },
+        "state": {
+          "loading": "Loading data",
+          "error": "This data could not be loaded.",
+          "retry": "Try again"
+        },
+        "manager": {
+          "lead": "From here you manage the accounts of the platform.",
+          "navLabel": "Quick links",
+          "none": "Your role has no Backoffice sections available."
+        }
+      }
     }
   }
 }
