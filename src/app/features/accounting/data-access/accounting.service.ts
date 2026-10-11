@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, resource } from '@angular/core';
+import { Injectable, computed, inject, resource } from '@angular/core';
 
 import { Observable, catchError, firstValueFrom, forkJoin, map, of } from 'rxjs';
 
@@ -74,6 +74,22 @@ export class AccountingService {
     },
     loader: ({ params }) => this.loadUserAccounting(params),
   });
+
+  /** XP, coins and lives per course (cohort id); empty until the accounting loads. */
+  readonly statsByCourse = computed(
+    () =>
+      new Map(
+        (this.userAccounting.hasValue() ? this.userAccounting.value().courses : []).map(course => [
+          course.courseId,
+          {
+            xp: course.totalXp,
+            coins: course.coins,
+            lives: course.lives,
+            maxLives: course.maxLives,
+          },
+        ]),
+      ),
+  );
 
   /**
    * Equips one unit of an owned item into a free slot (local state only for now).

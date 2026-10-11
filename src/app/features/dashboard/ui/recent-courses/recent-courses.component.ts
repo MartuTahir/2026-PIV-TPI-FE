@@ -3,6 +3,7 @@ import {
   Component,
   ElementRef,
   afterRenderEffect,
+  computed,
   effect,
   input,
   output,
@@ -10,8 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButton, GenericCard, GenericEmptyState, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericTitle } from '@2026-p4-fe/ui';
 
+import {
+  CourseCardComponent,
+  CourseCardData,
+} from '../../../../core/ui/course-card/course-card.component';
 import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 
 /**
@@ -24,7 +29,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 @Component({
   selector: 'app-recent-courses',
   standalone: true,
-  imports: [GenericButton, GenericCard, GenericEmptyState, GenericTitle],
+  imports: [GenericButton, GenericEmptyState, GenericTitle, CourseCardComponent],
   template: `
     <section class="recent" aria-labelledby="recent-courses-heading">
       <div class="recent-head">
@@ -64,28 +69,13 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
         />
       } @else {
         <div #track class="recent-track" tabindex="0" (scroll)="onTrackScroll()">
-          @for (course of courses(); track course.cohortId) {
-            <generic-card padding="none">
-              <article class="recent-card">
-                @if (course.period) {
-                  <span class="recent-period">{{ course.period }}</span>
-                }
-                <h3 class="recent-name" [title]="course.name">{{ course.name }}</h3>
-                <div class="recent-foot">
-                  <generic-button
-                    variant="primary"
-                    size="sm"
-                    type="button"
-                    [block]="true"
-                    [ariaLabel]="'Continuar cursada de ' + course.name"
-                    (click)="opened.emit(course.cohortId)"
-                  >
-                    Continuar cursada
-                    <span class="enter-arrow" aria-hidden="true">→</span>
-                  </generic-button>
-                </div>
-              </article>
-            </generic-card>
+          @for (course of cards(); track course.id) {
+            <app-course-card
+              class="recent-card"
+              [course]="course"
+              enterLabel="Continuar cursada"
+              (opened)="opened.emit($event)"
+            />
           }
         </div>
       }
@@ -143,59 +133,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
     }
 
     .recent-card {
-      display: grid;
-      gap: 0.75rem;
-      padding: 1.25rem;
-      border-top: var(--border-width) solid var(--tpi-primary);
+      min-width: 0;
       scroll-snap-align: start;
-    }
-
-    .recent-period {
-      font-size: var(--fs-micro);
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--tpi-text-secondary);
-    }
-
-    .recent-name {
-      margin: 0;
-      font-size: var(--fs-body);
-      line-height: 1.3;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-
-    .recent-foot {
-      margin-top: 0.5rem;
-    }
-
-    .enter-arrow {
-      display: inline-block;
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      generic-card {
-        border-radius: var(--radius-card);
-        transition:
-          transform 0.18s var(--ease-out),
-          box-shadow 0.18s var(--ease-out);
-      }
-
-      generic-card:hover {
-        transform: translateY(-2px);
-        box-shadow: var(--shadow-card);
-      }
-
-      .enter-arrow {
-        transition: transform 0.18s var(--ease-out);
-      }
-
-      generic-card:hover .enter-arrow {
-        transform: translateX(3px);
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -203,6 +142,10 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 export class RecentCoursesComponent {
   readonly courses = input.required<readonly RecentCourseCard[]>();
   readonly opened = output<string>();
+
+  protected readonly cards = computed<CourseCardData[]>(() =>
+    this.courses().map(course => ({ ...course, id: course.cohortId })),
+  );
 
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   readonly canGoPrev = signal(false);

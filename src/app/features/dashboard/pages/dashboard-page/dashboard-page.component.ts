@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TimelineActivity, toRecentCourseCard } from '../../data-access/dashboard-home.models';
 import { DashboardService } from '../../data-access/dashboard.service';
@@ -125,15 +126,19 @@ export class DashboardPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /** Session claims (`STUDENT`), not the legacy `AuthService.roles()` names. */
   readonly isStudent = computed(() => this.tokenStore.hasAnyRole(['STUDENT']));
 
   readonly cohortsResource = inject(DashboardService).activeCohorts(this.isStudent);
 
-  readonly recentCourses = computed(() =>
-    (this.cohortsResource.value()?.content ?? []).map(toRecentCourseCard),
-  );
+  readonly recentCourses = computed(() => {
+    const cohorts = this.cohortsResource.value()?.content ?? [];
+    // Read lazily so only students trigger the accounting load.
+    const stats = this.isStudent() ? this.injector.get(AccountingService).statsByCourse() : null;
+    return cohorts.map(c => toRecentCourseCard(c, stats?.get(c.id) ?? null));
+  });
 
   /** No deadlines contract yet: the timeline renders its empty state. */
   readonly timeline: readonly TimelineActivity[] = [];

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
+import { CourseCardComponent } from '../../../../core/ui/course-card/course-card.component';
 import { StudentCourse } from '../../data-access/student-courses.models';
 
 /**
@@ -16,7 +17,7 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericButton, GenericCard],
+  imports: [GenericButton, GenericCard, CourseCardComponent],
   template: `
     @if (view() === 'list') {
       <generic-card padding="none">
@@ -40,25 +41,11 @@ import { StudentCourse } from '../../data-access/student-courses.models';
         </article>
       </generic-card>
     } @else {
-      <generic-card padding="none">
-        <article class="grid-card">
-          <span class="grid-period">{{ course().period }}</span>
-          <h3 class="grid-name" [title]="course().name">{{ course().name }}</h3>
-          <div class="grid-foot">
-            <generic-button
-              variant="primary"
-              size="sm"
-              type="button"
-              [block]="true"
-              [ariaLabel]="enterLabel() + ': ' + course().name"
-              (click)="opened.emit(course().id)"
-            >
-              {{ enterLabel() }}
-              <span class="enter-arrow" aria-hidden="true">→</span>
-            </generic-button>
-          </div>
-        </article>
-      </generic-card>
+      <app-course-card
+        [course]="course()"
+        [enterLabel]="enterLabel()"
+        (opened)="opened.emit($event)"
+      />
     }
   `,
   styles: `
@@ -66,40 +53,8 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       display: block;
     }
 
-    .grid-card,
     .row-card {
       padding: 1.25rem;
-    }
-
-    .grid-card {
-      display: grid;
-      gap: 0.75rem;
-      border-top: var(--border-width) solid var(--tpi-primary);
-    }
-
-    .grid-period {
-      font-size: var(--fs-micro);
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      color: var(--tpi-text-secondary);
-    }
-
-    .grid-name {
-      margin: 0;
-      font-size: var(--fs-body);
-      line-height: 1.3;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-
-    .grid-foot {
-      margin-top: 0.5rem;
-    }
-
-    .row-card {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;

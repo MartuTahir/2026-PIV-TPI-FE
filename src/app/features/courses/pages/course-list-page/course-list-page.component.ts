@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -14,6 +21,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -347,6 +355,7 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly appearance = inject(AppearanceService);
+  private readonly injector = inject(Injector);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -361,7 +370,11 @@ export class CourseListPageComponent {
    * from the same `/me` response the facade already loads. The gamified
    * extras (progress, level, lives, pending) have no contract yet.
    */
-  readonly studentCourses = computed(() => this.facade.cohorts().map(toStudentCourse));
+  readonly studentCourses = computed(() => {
+    // Read lazily: the accounting only loads for students, who are the only ones that get here.
+    const stats = this.injector.get(AccountingService).statsByCourse();
+    return this.facade.cohorts().map(c => toStudentCourse(c, stats.get(c.id) ?? null));
+  });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
   readonly enterLabel = computed(() =>

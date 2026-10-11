@@ -198,16 +198,10 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     }
 
     .courses-grid {
-      --courses-cols: 4;
+      --courses-cols: 3;
       display: grid;
       grid-template-columns: repeat(var(--courses-cols), minmax(0, 1fr));
       gap: 1.25rem;
-    }
-
-    @media (width <= 1200px) {
-      .courses-grid {
-        --courses-cols: 3;
-      }
     }
 
     @media (width <= 900px) {
