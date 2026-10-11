@@ -30,6 +30,16 @@ describe('GoogleButtonComponent', () => {
     expect(render).not.toHaveBeenCalled();
   });
 
+  it('draws the Google logo inside the stand-in button without blocking clicks', () => {
+    const host = create({ configured: false });
+    const badge = host.querySelector<HTMLElement>('generic-button .badge');
+
+    expect(badge).not.toBeNull();
+    expect(badge?.getAttribute('aria-hidden')).toBe('true');
+    expect(badge?.querySelectorAll('svg path').length).toBe(4);
+    expect(getComputedStyle(badge!).pointerEvents).toBe('none');
+  });
+
   it('pressing the stand-in button only reports that Google is not available', () => {
     const host = create({ configured: false });
     const unavailable = vi.fn();

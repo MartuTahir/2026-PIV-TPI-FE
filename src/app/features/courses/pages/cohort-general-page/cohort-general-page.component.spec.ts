@@ -11,6 +11,8 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
+import { CourseContentService } from '../../data-access/course-content.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
 import {
@@ -18,6 +20,7 @@ import {
   InviteProfessorRequest,
 } from '../../data-access/professor-assignment.models';
 import {
+  CreateSectionRequest,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionPageResponse,
   SectionResponse,
@@ -25,26 +28,6 @@ import {
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { CohortGeneralPageComponent } from './cohort-general-page.component';
-
-const externalGroupsStub = {
-  watch: (): {
-    value: () => { telegramUrl: null; discordUrl: null };
-    isLoading: () => boolean;
-    error: () => undefined;
-    reload: () => undefined;
-  } => ({
-    value: (): { telegramUrl: null; discordUrl: null } => ({
-      telegramUrl: null,
-      discordUrl: null,
-    }),
-    isLoading: (): boolean => false,
-    error: (): undefined => undefined,
-    reload: (): undefined => undefined,
-  }),
-  save: (): Observable<{ telegramUrl: null; discordUrl: null }> =>
-    of({ telegramUrl: null, discordUrl: null }),
-  createBindCode: (): Observable<{ code: string }> => of({ code: '' }),
-};
 
 class CoursesServiceStub {
   readonly rosterValue = signal<CourseCohortProfessorPageResponse | undefined>(undefined);
@@ -91,13 +74,14 @@ class SectionsServiceStub {
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
+  readonly sectionItems = signal<SectionResponse[]>([this.section]);
   readonly sectionsResource = {
     value: () =>
       ({
-        content: [this.section],
+        content: this.sectionItems(),
         page: 0,
         size: 50,
-        totalElements: 1,
+        totalElements: this.sectionItems().length,
         totalPages: 1,
       }) satisfies SectionPageResponse,
     isLoading: () => false,
@@ -106,9 +90,55 @@ class SectionsServiceStub {
   } as unknown as HttpResourceRef<SectionPageResponse | undefined>;
 
   listCohortSections = vi.fn(() => this.sectionsResource);
+  createSection = vi.fn((_cohortId: string, payload: CreateSectionRequest) =>
+    of({
+      ...this.section,
+      id: 'subsection-created',
+      title: payload.title,
+      description: payload.description ?? '',
+      isVisible: payload.isVisible ?? false,
+      parentSectionId: payload.parentSectionId ?? null,
+    }),
+  );
   updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
   replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
     of(DEFAULT_SECTION_SETTINGS_RESPONSE),
+  );
+}
+
+class CourseContentServiceStub {
+  readonly content: CourseContent = {
+    id: 'pdf-1',
+    courseCohortId: 'cohort-200',
+    courseSectionId: '11111111-1111-4111-8111-111111111111',
+    type: 'FILE',
+    title: 'Apunte de Unidad 1.pdf',
+    externalUrl: null,
+    fileName: 'apunte-unidad-1.pdf',
+    contentType: 'application/pdf',
+    size: 4096,
+    status: 'READY',
+    createdDatetime: '2026-10-10T12:00:00Z',
+  };
+  readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
+  readonly contentsResource = {
+    value: this.contentsValue,
+    isLoading: () => false,
+    error: () => undefined,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<CourseContent[] | undefined>;
+
+  listSectionContents = vi.fn(
+    (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
+      this.contentsResource,
+  );
+  getDownloadUrl = vi.fn<
+    (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
+  >(() =>
+    of({
+      url: 'https://storage.test/signed-pdf',
+      expiresAt: '2026-10-10T12:30:00Z',
+    }),
   );
 }
 
@@ -126,7 +156,11 @@ class CohortGroupsServiceStub {
 }
 
 class ExternalGroupsServiceStub {
-  watch() {
+  watch(): {
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<unknown>>;
+    value: ReturnType<typeof signal<undefined>>;
+  } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),
@@ -145,7 +179,7 @@ class SectionRestrictionsServiceStub {
     conditions: [],
   };
 
-  getRestrictions = vi.fn(() => of(this.configuration));
+  getRestrictions = vi.fn((_sectionId: string) => of(this.configuration));
 }
 
 describe('CohortGeneralPageComponent', () => {
@@ -153,6 +187,7 @@ describe('CohortGeneralPageComponent', () => {
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
   let sectionsService: SectionsServiceStub;
+  let contentService: CourseContentServiceStub;
   let groupsService: CohortGroupsServiceStub;
   let restrictionsService: SectionRestrictionsServiceStub;
 
@@ -170,6 +205,7 @@ describe('CohortGeneralPageComponent', () => {
   beforeEach(async () => {
     service = new CoursesServiceStub();
     sectionsService = new SectionsServiceStub();
+    contentService = new CourseContentServiceStub();
     groupsService = new CohortGroupsServiceStub();
     restrictionsService = new SectionRestrictionsServiceStub();
     await TestBed.configureTestingModule({
@@ -178,7 +214,7 @@ describe('CohortGeneralPageComponent', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
-        { provide: ExternalGroupsService, useValue: externalGroupsStub },
+        { provide: CourseContentService, useValue: contentService },
         { provide: CohortGroupsService, useValue: groupsService },
         { provide: SectionRestrictionsService, useValue: restrictionsService },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
@@ -216,6 +252,34 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.textContent).toContain('Unidad 1');
   });
 
+  it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {
+    const replace = vi.fn();
+    const popup = {
+      opener: window,
+      document: { title: '' },
+      location: { replace },
+      close: vi.fn(),
+    } as unknown as Window;
+    vi.spyOn(window, 'open').mockReturnValue(popup);
+
+    const disclosure = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>(
+      '.section-disclosure',
+    );
+    if (disclosure) disclosure.open = true;
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Apunte de Unidad 1.pdf');
+    const [cohortIdSignal, sectionIdSignal] = contentService.listSectionContents.mock.calls[0];
+    expect(cohortIdSignal()).toBe('cohort-200');
+    expect(sectionIdSignal()).toBe(sectionsService.section.id);
+
+    host.querySelector<HTMLButtonElement>('app-section-resource-list button')?.click();
+
+    expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1', true);
+    expect(replace).toHaveBeenCalledWith('https://storage.test/signed-pdf');
+    expect(popup.opener).toBeNull();
+  });
+
   it('shows readable access restrictions to professors without entering settings', () => {
     restrictionsService.getRestrictions.mockReturnValueOnce(
       of({
@@ -243,6 +307,38 @@ describe('CohortGeneralPageComponent', () => {
     expect(restrictionText).toContain('Unidad 1');
   });
 
+  it('loads and renders restrictions configured on subsections', () => {
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'subsection-1',
+      title: 'Material teórico',
+      parentSectionId: sectionsService.section.id,
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([sectionsService.section, subsection]);
+    restrictionsService.getRestrictions.mockImplementation(sectionId => {
+      const configuration: SectionRestrictionConfiguration =
+        sectionId === subsection.id
+          ? {
+              operator: 'ALL',
+              onUnmet: 'LOCKED',
+              conditions: [{ type: 'DATE', from: '2026-10-10', until: '2026-10-20' }],
+            }
+          : { operator: 'ALL', onUnmet: 'LOCKED', conditions: [] };
+      return of(configuration);
+    });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    expect(restrictionsService.getRestrictions).toHaveBeenCalledWith(subsection.id);
+    const subsectionCard = (fixture.nativeElement as HTMLElement).querySelector('.subsection-card');
+    expect(subsectionCard?.querySelector('.section-restrictions')?.textContent).toContain(
+      '10/10/2026',
+    );
+  });
+
   it('keeps the section description visible while its details are collapsed', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
@@ -253,6 +349,19 @@ describe('CohortGeneralPageComponent', () => {
     expect(summary?.textContent).toContain('Unidad 1');
     expect(summary?.textContent).toContain('Fundamentos');
     expect(summary?.querySelector('.section-description')).toBeTruthy();
+  });
+
+  it('renders rich section descriptions without exposing HTML tags', () => {
+    sectionsService.sectionItems.set([
+      { ...sectionsService.section, description: '<p>Descripción enriquecida</p>' },
+    ]);
+    fixture.detectChanges();
+
+    const description = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '.section-description',
+    );
+    expect(description?.innerHTML).toContain('<p>Descripción enriquecida</p>');
+    expect(description?.textContent).toBe('Descripción enriquecida');
   });
 
   it('shows section actions in a three-dot menu without expanding its details', () => {
@@ -272,8 +381,11 @@ describe('CohortGeneralPageComponent', () => {
 
     const menuItems = menuSlot?.querySelectorAll('[role="menuitem"]');
     expect(disclosure?.open).toBe(false);
-    expect(menuItems?.length).toBe(3);
+    expect(menuItems?.length).toBe(4);
     expect(menuSlot?.textContent).toContain('Configuración');
+    expect(menuSlot?.textContent).toContain('Ver');
+    expect(menuSlot?.textContent).not.toContain('Subir recursos');
+    expect(menuSlot?.textContent).not.toContain('Añadir subsección');
     expect(menuSlot?.textContent).toContain('Ocultar');
     expect(menuSlot?.textContent).toContain('Dar de baja');
   });
@@ -294,6 +406,86 @@ describe('CohortGeneralPageComponent', () => {
       section.id,
       'settings',
     ]);
+  });
+
+  it('groups a subsection under its parent and never offers a third nesting level', () => {
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'subsection-1',
+      parentSectionId: sectionsService.section.id,
+      title: 'Material teórico',
+      orderIndex: 0,
+    };
+    sectionsService.sectionItems.set([subsection, sectionsService.section]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.sections()).toEqual([sectionsService.section]);
+    expect(fixture.componentInstance.subsectionsFor(sectionsService.section.id)).toEqual([
+      subsection,
+    ]);
+    expect(host.querySelector('.subsection-card')?.textContent).toContain('Material teórico');
+    expect(fixture.componentInstance.contentActionItems(false)).toEqual([
+      { id: 'add-resource', label: 'Actividad o recurso' },
+    ]);
+    const sectionActions = fixture.componentInstance.sectionActionItems(sectionsService.section);
+    expect(sectionActions.length).toBe(4);
+    expect(sectionActions.map(item => item.id)).toEqual([
+      'view',
+      'settings',
+      'visibility',
+      'delete',
+    ]);
+  });
+
+  it('navigates to the read-only section view', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.openSectionView(sectionsService.section);
+
+    expect(navigateSpy).toHaveBeenCalledWith([
+      '/courses',
+      'cohort-200',
+      'sections',
+      sectionsService.section.id,
+    ]);
+  });
+
+  it('creates a subsection with the selected root section as parent', () => {
+    const component = fixture.componentInstance;
+    component.openCreateSubsection(sectionsService.section);
+    component.createSection({
+      title: 'Ejercicios',
+      description: 'Práctica guiada',
+      isVisible: false,
+    });
+
+    expect(sectionsService.createSection).toHaveBeenCalledWith('cohort-200', {
+      title: 'Ejercicios',
+      description: 'Práctica guiada',
+      isVisible: false,
+      parentSectionId: sectionsService.section.id,
+    });
+    expect(component.subsectionParent()).toBeNull();
+    expect(component.sectionSuccess()).toContain('subsección');
+  });
+
+  it('opens the resources tab for a subsection', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'subsection-1',
+      parentSectionId: sectionsService.section.id,
+    };
+
+    fixture.componentInstance.openSectionResources(subsection);
+
+    expect(navigateSpy).toHaveBeenCalledWith(
+      ['/courses', 'cohort-200', 'general', 'sections', 'subsection-1', 'settings'],
+      { queryParams: { tab: 'resources' } },
+    );
   });
 
   it('hides the professor assignment action for non-gestor professors', () => {

@@ -127,6 +127,23 @@ describe('SectionsService', () => {
     expect(http.lastPost?.options?.context).toBeUndefined();
   });
 
+  it('creates a subsection through the section endpoint with its parent identifier', () => {
+    service
+      .createSection('cohort-1', {
+        title: 'Práctica',
+        parentSectionId: 'section-parent',
+        isVisible: false,
+      })
+      .subscribe();
+
+    expect(http.lastPost?.endpoint).toBe('/course/course-cohorts/cohort-1/sections');
+    expect(http.lastPost?.body).toEqual({
+      title: 'Práctica',
+      parentSectionId: 'section-parent',
+      isVisible: false,
+    });
+  });
+
   it('updates a section with an object body and no case-conversion bypass', () => {
     service
       .updateSection('sec-1', { title: 'Editada', description: 'd', isVisible: true })

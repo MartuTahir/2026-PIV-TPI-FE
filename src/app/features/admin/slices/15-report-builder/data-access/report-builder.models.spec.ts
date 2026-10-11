@@ -41,8 +41,8 @@ describe('report-builder.models', () => {
     // GIVEN / WHEN
     const labels = Object.values(METRIC_LABELS);
 
-    // THEN: the 15 metrics of the closed catalog
-    expect(labels.length).toBe(15);
+    // THEN: the 16 metrics of the closed catalog
+    expect(labels.length).toBe(16);
     for (const label of labels) {
       expect(label.trim().length).toBeGreaterThan(0);
     }

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { courseChatGuard } from './data-access/course-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
@@ -25,6 +26,18 @@ export const COURSES_ROUTES: Routes = [
       import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
         m => m.OfferDetailPageComponent,
       ),
+  },
+  {
+    path: ':cohortId/chat',
+    canActivate: [courseChatGuard],
+    loadComponent: () =>
+      import('../chat/pages/course-people-page/course-people-page.component').then(
+        m => m.CoursePeoplePageComponent,
+      ),
+    data: {
+      title: 'Chat del curso',
+      description: 'Personas del curso con las que se puede abrir una conversación.',
+    },
   },
   {
     path: ':cohortId',
@@ -68,6 +81,17 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'Importar padrón CSV',
           description: 'Carga masiva de alumnos matriculados mediante archivo CSV.',
+        },
+      },
+      {
+        path: 'invitations',
+        loadComponent: () =>
+          import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
+            m => m.CohortInvitationsPageComponent,
+          ),
+        data: {
+          title: 'Invitaciones',
+          description: 'Estado, reenvío y exportación de las invitaciones de la cohorte.',
         },
       },
       {

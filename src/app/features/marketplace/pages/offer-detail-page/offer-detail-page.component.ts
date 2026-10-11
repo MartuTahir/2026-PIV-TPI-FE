@@ -83,7 +83,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
       :host {
         display: grid;
         gap: 1.25rem;
-        padding: 1.5rem;
+        min-width: 0;
       }
     `,
   ],

@@ -1,5 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
@@ -146,5 +147,128 @@ describe('courses wire contract (snake_case)', () => {
 
     controller.expectOne('/api/course/course-base').flush({ institution_id: 'inst-1' });
     expect(result?.institutionId).toBe('inst-1');
+  });
+
+  it('sends the invitation resend body as snake_case', () => {
+    TestBed.inject(CoursesService)
+      .resendInvitations('cohort-1', ['entry-1', 'entry-2'])
+      .subscribe();
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1/invitations/resend');
+    expect(req.request.body).toEqual({ roster_entry_ids: ['entry-1', 'entry-2'] });
+    req.flush({ resent: 2, rejected: [] });
+  });
+
+  it('sends the bulk invitation body as snake_case', () => {
+    TestBed.inject(CoursesService).sendPendingInvitations('cohort-1').subscribe();
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1/invitations/send');
+    expect(req.request.body).toEqual({});
+    req.flush({ invited: 3 });
+  });
+
+  it('reads the invitation roster resource as camelCase and keeps the camelCase filter', async () => {
+    const roster = TestBed.runInInjectionContext(() =>
+      TestBed.inject(CoursesService).getCohortInvitationRosterResource(
+        () => 'cohort-1',
+        () => 'ana',
+        () => 1,
+        () => 20,
+        () => 'FAILED',
+      ),
+    );
+    TestBed.tick();
+
+    controller
+      .expectOne(
+        '/api/course/course-cohorts/cohort-1/students?page=1&size=20&search=ana&invitationStatus=FAILED',
+      )
+      .flush({
+        content: [
+          {
+            id: 'entry-1',
+            student_number: '12345',
+            institutional_email: 'ana@utn.edu.ar',
+            first_name: 'Ana',
+            last_name: 'Paz',
+            invitation_status: 'FAILED',
+            invitation_kind: 'NEW',
+            last_sent_at: '2026-10-06T12:00:00Z',
+            link_expires_at: '2026-10-13T12:00:00Z',
+            link_expired: false,
+            send_attempts: 2,
+          },
+        ],
+        page: 1,
+        size: 20,
+        total_elements: 1,
+        total_pages: 1,
+      });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(roster.value()).toEqual({
+      content: [
+        {
+          id: 'entry-1',
+          studentNumber: '12345',
+          institutionalEmail: 'ana@utn.edu.ar',
+          firstName: 'Ana',
+          lastName: 'Paz',
+          invitationStatus: 'FAILED',
+          invitationKind: 'NEW',
+          lastSentAt: '2026-10-06T12:00:00Z',
+          linkExpiresAt: '2026-10-13T12:00:00Z',
+          linkExpired: false,
+          sendAttempts: 2,
+        },
+      ],
+      page: 1,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+  });
+
+  it('reads the invitation summary counters as camelCase', async () => {
+    const summary = TestBed.runInInjectionContext(() =>
+      TestBed.inject(CoursesService).getInvitationSummaryResource(() => 'cohort-1'),
+    );
+    TestBed.tick();
+
+    controller.expectOne('/api/course/course-cohorts/cohort-1/invitations/summary').flush({
+      total: 10,
+      counts: { SENT: 4, FAILED: 1 },
+      expired_count: 2,
+      registration_alert_days: 7,
+      unfinished_after_alert_days: 3,
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(summary.value()).toEqual({
+      total: 10,
+      counts: { SENT: 4, FAILED: 1 },
+      expiredCount: 2,
+      registrationAlertDays: 7,
+      unfinishedAfterAlertDays: 3,
+    });
+  });
+
+  it('downloads the invitation report CSV with the status filter and keeps the Blob', () => {
+    let result: Blob | undefined;
+    TestBed.inject(CoursesService)
+      .exportInvitationReportCsv('cohort-1')
+      .subscribe(value => (result = value));
+
+    const req = controller.expectOne(
+      request =>
+        request.url ===
+          '/api/course/course-cohorts/cohort-1/invitations/report/csv?status=FAILED%2CBOUNCED' &&
+        request.method === 'GET',
+    );
+    expect(req.request.responseType).toBe('blob');
+    const payload = new Blob(['institutional_email\n'], { type: 'text/csv' });
+    req.flush(payload);
+
+    expect(result).toBe(payload);
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Payload for POST /api/docente/desafios/{desafioId}/publish (tpi-notifications,
+ * Payload for POST /api/notifications/docente/desafios/{desafioId}/publish (tpi-notifications,
  * Tema 11). Wire format is camelCase, verbatim — the backend is camelCase-native,
  * so requests must be sent with `SKIP_CASE_CONVERSION`.
  */

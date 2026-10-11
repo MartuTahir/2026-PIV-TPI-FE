@@ -3,7 +3,7 @@
     <div class="header-titles">
       <generic-title [level]="2">Alertas y umbrales de monitoreo</generic-title>
       <p class="page-description">
-        Configuración de umbrales cuantitativos y seguimiento de alertas automáticas (HU14).
+        Configuración de umbrales cuantitativos y seguimiento de alertas automáticas.
       </p>
     </div>
 
@@ -59,24 +59,30 @@
       </div>
     } @else {
       @if (activeTab() === 'thresholds') {
-        <app-alert-threshold-table
-          [thresholds]="thresholds()"
-          (edit)="openEditModal($event)"
-          (delete)="requestDeleteThreshold($event)"
-        />
+        <div class="thresholds-layout">
+          <app-alert-threshold-table
+            class="layout-main"
+            [thresholds]="thresholds()"
+            (edit)="openEditModal($event)"
+            (delete)="requestDeleteThreshold($event)"
+          />
+          @if (isModalOpen()) {
+            <aside class="side-panel-area" aria-label="Edición de umbral">
+              <app-alert-threshold-modal
+                [isOpen]="true"
+                [isSaving]="isMutating()"
+                [initialThreshold]="selectedThreshold()"
+                (save)="saveThreshold($event)"
+                (modalClosed)="closeModal()"
+              />
+            </aside>
+          }
+        </div>
       } @else {
         <app-active-alerts-list [alerts]="alerts()" (resolve)="resolveAlert($event)" />
       }
     }
   </section>
-
-  <app-alert-threshold-modal
-    [isOpen]="isModalOpen()"
-    [isSaving]="isMutating()"
-    [initialThreshold]="selectedThreshold()"
-    (save)="saveThreshold($event)"
-    (modalClosed)="closeModal()"
-  />
 
   <generic-modal
     [open]="isDeleteModalOpen()"

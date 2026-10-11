@@ -73,9 +73,20 @@
 }
 
 .unavailable-metrics-section {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px dashed var(--tpi-border);
+}
+
+/* The reason heads its group of metrics, once. */
+.unavailable-reason {
+  margin: 0.75rem 0 0.375rem;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+}
+
+.metric-group-title + .unavailable-reason {
+  margin-top: 0;
 }
 
 .metric-group-title {
@@ -110,6 +121,14 @@
 .errors {
   margin: 0;
   padding-left: 1.25rem;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
 }
 
 .actions {

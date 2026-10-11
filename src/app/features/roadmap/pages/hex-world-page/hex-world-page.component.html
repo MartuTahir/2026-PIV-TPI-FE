@@ -30,10 +30,7 @@
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
       @if (readingProgressLabel(); as label) {
-        <span
-          class="hex-pill hex-pill-violet"
-          title="Avance de lectura obligatoria de la unidad (HU-19)"
-        >
+        <span class="hex-pill hex-pill-violet" title="Avance de lectura obligatoria de la unidad">
           📖 {{ label }}
         </span>
       }
@@ -354,7 +351,11 @@
         <generic-button variant="cyan" size="sm" (click)="openTalk()">Hablar 💬</generic-button>
       </aside>
     } @else if (nearMarket()) {
-      <app-market-access (openMarket)="goToMarket()" />
+      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
+    }
+
+    @if (inShop()) {
+      <app-shop-interior (openMarket)="goToMarket()" (closed)="closeShop()" />
     }
 
     @if (loading()) {

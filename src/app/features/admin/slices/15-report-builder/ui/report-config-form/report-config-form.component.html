@@ -111,17 +111,27 @@
                 <h3 id="unavailable-metrics-heading" class="metric-group-title">
                   No disponibles todavía
                 </h3>
-                <div class="choice-grid">
-                  @for (choice of unavailableMetricChoices(); track choice.value) {
-                    <generic-checkbox
-                      [label]="choice.label"
-                      [description]="choice.description ?? ''"
-                      [disabled]="!selectedMetrics().includes(choice.value)"
-                      [checked]="selectedMetrics().includes(choice.value)"
-                      (checkedChange)="toggleMetric(choice.value, $event)"
-                    />
-                  }
-                </div>
+                <!-- One plain reason per group instead of a note under every metric; the reason
+                     also names its group for screen readers. -->
+                @for (group of unavailableMetricGroups(); track group.reason; let index = $index) {
+                  <p class="unavailable-reason" [id]="'unavailable-reason-' + index">
+                    {{ group.reason }}
+                  </p>
+                  <div
+                    class="choice-grid"
+                    role="group"
+                    [attr.aria-labelledby]="'unavailable-reason-' + index"
+                  >
+                    @for (choice of group.choices; track choice.value) {
+                      <generic-checkbox
+                        [label]="choice.label"
+                        [disabled]="!selectedMetrics().includes(choice.value)"
+                        [checked]="selectedMetrics().includes(choice.value)"
+                        (checkedChange)="toggleMetric(choice.value, $event)"
+                      />
+                    }
+                  </div>
+                }
               </div>
             }
           </fieldset>
@@ -163,11 +173,6 @@
     </div>
   </div>
 
-  <p class="summary" aria-live="polite">
-    <strong>Resumen:</strong>
-    {{ summary() }}
-  </p>
-
   @if (visibleErrors().length > 0) {
     <!-- Empty kit title: its default "Error" fails WCAG AA contrast (3.97:1) on the dark theme. -->
     <generic-callout tone="danger" title="">
@@ -182,20 +187,27 @@
     </generic-callout>
   }
 
-  <div class="actions">
-    <generic-button
-      type="button"
-      variant="ghost"
-      size="md"
-      [disabled]="saving()"
-      (click)="openSaveDialog()"
-    >
-      {{ saving() ? 'Guardando...' : 'Guardar como plantilla' }}
-    </generic-button>
-    <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
-    <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
-      {{ running() ? 'Generando...' : 'Generar reporte' }}
-    </generic-button>
+  <!-- Summary left, actions right: one row, so the buttons stay in view. -->
+  <div class="footer">
+    <p class="summary" aria-live="polite">
+      <strong>Resumen:</strong>
+      {{ summary() }}
+    </p>
+    <div class="actions">
+      <generic-button
+        type="button"
+        variant="ghost"
+        size="md"
+        [disabled]="saving()"
+        (click)="openSaveDialog()"
+      >
+        {{ saving() ? 'Guardando...' : 'Guardar como plantilla' }}
+      </generic-button>
+      <!-- gold, not primary: the kit's primary button text is 4.10:1 on the light theme (WCAG AA asks 4.5:1). -->
+      <generic-button type="submit" variant="gold" size="md" [disabled]="running()">
+        {{ running() ? 'Generando...' : 'Generar reporte' }}
+      </generic-button>
+    </div>
   </div>
 </form>
 

@@ -1,4 +1,9 @@
-import { HistoryAuthorInfo, HistoryUser } from './parameter-history.model';
+import {
+  HistoryAuthorInfo,
+  HistoryUser,
+  HistoryVersionView,
+  ParameterHistoryEntry,
+} from './parameter-history.model';
 
 /** Shown while the users directory is still loading and the author is not known yet. */
 const LOADING_AUTHOR_LABEL = 'Cargando autor…';
@@ -35,4 +40,33 @@ export function formatHistoryAuthor(
     displayName: directoryLoading ? LOADING_AUTHOR_LABEL : changedBy,
     tooltip: changedBy,
   };
+}
+
+/** Directory users by id, with the name the history shows (the email when they have none). */
+export function buildHistoryUserMap(
+  users: readonly { id: string; firstNames?: string; lastNames?: string; email: string }[],
+): Map<string, HistoryUser> {
+  const map = new Map<string, HistoryUser>();
+  for (const user of users) {
+    const name = [user.firstNames, user.lastNames].filter(Boolean).join(' ').trim();
+    map.set(user.id, { fullName: name || user.email, email: user.email });
+  }
+  return map;
+}
+
+/**
+ * Newest version first, each with its author resolved, so the history page and the catalog
+ * side panel render the same list.
+ */
+export function withHistoryAuthors(
+  entries: readonly ParameterHistoryEntry[],
+  userMap: Map<string, HistoryUser>,
+  directoryLoading: boolean,
+): HistoryVersionView[] {
+  return [...entries]
+    .sort((a, b) => b.version - a.version)
+    .map(entry => ({
+      ...entry,
+      author: formatHistoryAuthor(entry.changedBy, userMap, directoryLoading),
+    }));
 }

@@ -1,79 +1,154 @@
-/** Lifecycle of a course channel. `READ_ONLY` closes the composer. */
-export type ChatChannelStatus = 'OPEN' | 'READ_ONLY';
-
-/** Access flag. `CLOSED` closes the composer the same way `READ_ONLY` does. */
-export type ChatChannelAccess = 'OPEN' | 'CLOSED';
-
 /**
- * Channel row from `GET /api/notifications/chat/channels`.
- * Spring sends `ACTIVE` for an open room and `READ_ONLY` for a closed one.
+ * @fileoverview Domain and wire models for the Chat feature.
+ * Conforms to HU 4/4 specifications ("Aviso neutro en emisor ante mensaje bloqueado"),
+ * RF-CHT-12 opacity guidelines, and STOMP messaging contracts.
  */
-export interface ChatChannelDto {
-  id: string;
-  name: string;
-  status?: 'ACTIVE' | 'READ_ONLY';
-  access?: ChatChannelAccess;
-}
 
 /**
- * Room the screens render. `ACTIVE` is already mapped to `OPEN`.
+ * Channel returned by `GET /api/notifications/chat/channels`.
+ * The HTTP interceptor turns the snake_case wire into these camelCase fields.
  */
 export interface ChatRoom {
-  id: string;
-  name: string;
-  status?: ChatChannelStatus;
-  access?: ChatChannelAccess;
+  /** Unique identifier of the chat room / channel. */
+  readonly id: string;
+  /** Human-readable display name of the room. */
+  readonly name: string;
 }
 
-function mapChannelStatus(status: ChatChannelDto['status']): ChatChannelStatus | undefined {
-  if (status === 'READ_ONLY') {
-    return 'READ_ONLY';
-  }
-  if (status === 'ACTIVE') {
-    return 'OPEN';
-  }
-  return undefined;
+/** Room kinds stored by the notifications chat API. */
+export type ConversationKind =
+  'STUDENT_PAIR' | 'STUDENT_TEACHER' | 'STAFF' | 'ADMIN_DIRECT' | 'GROUP';
+
+/** Who may read or write a room. */
+export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
+
+/**
+ * Role the chat service accepts on directory and open.
+ * The wire values match `X-User-Roles`: PROFESSOR, STUDENT, ADMIN, GESTOR.
+ */
+export type ParticipantRole = 'STUDENT' | 'PROFESSOR' | 'ADMIN' | 'GESTOR';
+
+/** What an archive keeps. The interceptor reads the snake_case wire. */
+export interface ArchiveFlags {
+  readonly archiveEffect: 'NONE' | 'ARCHIVED';
+  readonly aiInteractionsPreserved: boolean;
+  readonly pendingModerationKept: boolean;
 }
 
-/** Maps a Spring channel onto the screen model. `ACTIVE` opens the composer. */
-export function toChatRoom(channel: ChatChannelDto): ChatRoom {
-  return {
-    id: channel.id,
-    name: channel.name,
-    status: mapChannelStatus(channel.status),
-    access: channel.access,
-  };
+/** One room returned by `GET /api/notifications/chat/conversations`. */
+export interface Conversation {
+  readonly id: string;
+  readonly kind: ConversationKind;
+  readonly courseId: string | null;
+  readonly access: RoomAccess;
+  readonly canWrite: boolean;
+  readonly archive: ArchiveFlags;
+  readonly memberIds: readonly string[];
 }
 
-/** Student pair sent to `POST /api/notifications/chat/conversations`. Support chats are a different body. */
+/** One person the caller already knows and offers to chat. */
+export interface DirectoryPerson {
+  readonly id: string;
+  readonly role: ParticipantRole;
+}
+
+/** One course roster the caller already knows. */
+export interface DirectoryCourse {
+  readonly id: string;
+  readonly phase: string;
+  readonly studentIds: readonly string[];
+  readonly teacherIds: readonly string[];
+}
+
+/** `POST /api/notifications/chat/directory`. Chat does not own users, so the caller supplies them. */
+export interface DirectoryRequest {
+  readonly actor: DirectoryPerson;
+  readonly people: readonly DirectoryPerson[];
+  readonly courses: readonly DirectoryCourse[];
+}
+
+/** One room the directory says the actor may open. */
+export interface ConversationOffer {
+  readonly kind: ConversationKind;
+  readonly courseId: string | null;
+  readonly peerId: string | null;
+  readonly access: RoomAccess;
+}
+
+/**
+ * `POST /api/notifications/chat/conversations`.
+ * Opens the room for one peer. `course` is null for an admin talking to anyone.
+ */
 export interface OpenConversationRequest {
-  actor: { id: string; role: 'STUDENT' };
-  peer: { id: string; role: 'STUDENT' };
-  course: {
-    id: string;
-    phase: 'ACTIVE';
-    student_ids: string[];
-    teacher_ids: [];
-  };
+  readonly actor: DirectoryPerson;
+  readonly peer: DirectoryPerson;
+  readonly course: DirectoryCourse | null;
+  readonly reason?: string | null;
 }
 
-/** Room id returned by `POST /api/notifications/chat/conversations`. */
-export interface OpenConversationResponse {
-  id?: string | null;
-  channel_id?: string | null;
-}
-
-/** Channel id returned when a direct conversation is created. */
-export function openedChannelId(response: OpenConversationResponse): string | null {
-  const id = response.channel_id ?? response.id;
-  if (typeof id !== 'string' || id.length === 0) {
-    return null;
+/** Spanish label for a room kind. */
+export function conversationKindLabel(kind: ConversationKind): string {
+  switch (kind) {
+    case 'STUDENT_PAIR':
+      return 'Compañeros';
+    case 'STUDENT_TEACHER':
+      return 'Alumno y docente';
+    case 'STAFF':
+      return 'Equipo docente';
+    case 'ADMIN_DIRECT':
+      return 'Administración';
+    case 'GROUP':
+      return 'Grupo del curso';
   }
-  return id;
 }
 
-/** How a reply is marked. Absent on a new message: the backend treats that as DIRECT. */
-export type ChatReplyType = 'THREAD_REPLY' | 'QUOTE';
+/** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
+export interface ChannelMessage {
+  readonly id: string;
+  readonly authorId: string;
+  readonly authorRole: string;
+  readonly content: string;
+  readonly createdAt: string;
+}
+
+/** Newest-first page of a channel the caller belongs to. */
+export interface ChannelMessagePage {
+  readonly messages: readonly ChannelMessage[];
+  readonly nextCursor: string | null;
+}
+
+/** Live line pushed to `/topic/channels/{channelId}`. */
+export interface ChatLiveMessage {
+  readonly messageId: string;
+  readonly channelId: string;
+  readonly authorId: string;
+  readonly body: string;
+  readonly createdAt: string;
+}
+
+/** Lifecycle of a channel, as the backend reports it for a course group. */
+export type CourseChannelStatus = 'DRAFT' | 'ACTIVE' | 'READ_ONLY';
+
+/** Kind of channel the chat service exposes. */
+export type ChannelType = 'COURSE_GROUP' | 'STUDENT_DIRECT' | 'TEACHER_DIRECT' | 'SUPPORT';
+
+/** One member of a course channel with the role they hold inside it. */
+export interface CourseChannelMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
+/**
+ * `GET /api/notifications/chat/courses/{courseId}/channel`.
+ * The case converter turns the snake_case wire into these camelCase fields.
+ */
+export interface CourseChannel {
+  readonly id: string;
+  readonly courseId: string;
+  readonly type: ChannelType;
+  readonly status: CourseChannelStatus;
+  readonly members: readonly CourseChannelMember[];
+}
 
 /**
  * Legacy HTTP payload returned by `POST /api/notifications/chat/messages`.
@@ -119,36 +194,9 @@ export interface SendChatMessageRequest {
 }
 
 /**
- * Wire DTO sent by Spring STOMP backend to the private user feedback destination:
- * `/user/queue/chat-feedback`.
- *
- * Wire format is strictly snake_case due to global Jackson serialization
- * (specified in `GUIA_FRONTEND_HU4_4.md` and `CONTRATO-MODERACION-LLM-CHAT.md`).
- */
-export interface MessageBlockedFeedbackDto {
-  /** Backend-generated message UUID (persisted as BLOCKED). */
-  readonly message_id: string;
-  /** Target channel/room UUID where the message was originally sent. */
-  readonly channel_id?: string;
-  /**
-   * Client-generated correlation UUIDv4 sent during STOMP publication.
-   * Used by the frontend state manager to match the provisional local bubble.
-   */
-  readonly client_message_id?: string;
-  /** Fixed delivery status string indicating moderation rejection. */
-  readonly delivery_status: 'BLOCKED';
-  /**
-   * Opaque, neutral explanatory copy provided by backend to display in the UI.
-   * Example: "Tu mensaje no pudo ser entregado por las políticas de convivencia."
-   */
-  readonly display_message: string;
-  /** ISO-8601 server timestamp when the block verdict was recorded. */
-  readonly timestamp: string;
-}
-
-/**
- * Normalized domain representation of the blocked feedback event.
- * Mapped to camelCase for clean architecture usage across application layers.
+ * Blocked-message feedback from `/user/queue/chat-feedback`.
+ * The STOMP client applies the same key transform as the HTTP interceptor,
+ * so this type is camelCase like the rest of the app.
  */
 export interface MessageBlockedFeedback {
   /** Backend message UUID. */
@@ -208,14 +256,15 @@ export interface LocalChatMessage {
 }
 
 /**
- * Payload sent to STOMP destination `/app/channel/{channelId}/messages`.
- * Includes dual-cased correlation identifiers to ensure interoperability.
+ * Body of `SEND /app/channels/{channelId}/send`.
+ * The author is the session principal and the channel is the destination.
+ * `ChatStompService` turns these camelCase keys into snake_case on the frame.
  */
 export interface SendStompChatMessagePayload {
-  /** Correlation UUID generated by the frontend. */
-  readonly clientMessageId: string;
-  /** Message text. The room screen sends `ChatStompSendPayload` instead. */
+  /** Plain text. Wire key: `content`. */
   readonly content: string;
+  /** Client correlation id. Wire key: `client_message_id`. */
+  readonly clientMessageId: string;
 }
 
 /**
@@ -255,9 +304,20 @@ export interface StompFrame {
 export type StompConnectionStatus =
   'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'RECONNECTING' | 'ERROR';
 
-/**
- * Active subscription handle returned by the STOMP client.
- */
+/** Lifecycle the composer uses to decide if a room still accepts messages. */
+export type ChatChannelStatus = 'OPEN' | 'READ_ONLY';
+
+/** Access result for the caller of a conversation. */
+export type ChatChannelAccess = 'OPEN' | 'CLOSED';
+
+/** Broker or REST rejection the composer is allowed to explain. */
+export interface ChatQueueError {
+  readonly status?: number;
+  readonly code?: string;
+  readonly retryAfterSeconds?: number;
+}
+
+/** Active subscription handle returned by the STOMP client. */
 export interface StompSubscriptionHandle {
   /** Internal unique subscription identifier. */
   readonly id: string;
@@ -265,103 +325,4 @@ export interface StompSubscriptionHandle {
   readonly destination: string;
   /** Method to unsubscribe and release listeners. */
   readonly unsubscribe: () => void;
-}
-
-/**
- * Body of STOMP SEND `/app/channels/{channelId}/send`
- * and of `POST /api/notifications/chat/channels/{channelId}/messages`.
- * `parent_message_id` and `reply_type` are sent only when this message replies to another.
- */
-export interface ChatStompSendPayload {
-  content: string;
-  client_message_id: string;
-  parent_message_id?: string;
-  reply_type?: ChatReplyType;
-}
-
-/** Message stored by `POST /api/notifications/chat/channels/{channelId}/messages`. */
-export interface ChatChannelMessage {
-  id: string;
-  channel_id: string;
-  sender_id: string;
-  content: string;
-  created_at: string;
-  parent_message_id: string | null;
-  reply_type: ChatReplyType | 'DIRECT' | null;
-}
-
-/** What that POST means. 202 does not include a delivered message. */
-export type ChannelMessagePostResult =
-  | { outcome: 'created'; message: ChatChannelMessage }
-  | { outcome: 'existing'; message: ChatChannelMessage }
-  | { outcome: 'pending' };
-
-/**
- * Answer of `GET /api/notifications/chat/eligibility/{recipientId}`.
- * Both casings are accepted: this call skips case conversion, so Spring may
- * send `shared_active_course_id` while a converted payload uses camelCase.
- */
-export interface EligibilityResponse {
-  eligible: boolean;
-  shared_active_course_id?: string | null;
-  sharedActiveCourseId?: string | null;
-}
-
-/** Course id from either wire casing. Empty strings count as missing. */
-export function sharedActiveCourseId(response: EligibilityResponse): string | null {
-  const id = response.sharedActiveCourseId ?? response.shared_active_course_id;
-  if (typeof id !== 'string' || id.length === 0) {
-    return null;
-  }
-  return id;
-}
-
-/** Live channel transition pushed on `/user/queue/channel-status`. */
-export interface ChatChannelStatusEvent {
-  channelId?: string;
-  status?: ChatChannelStatus;
-  access?: ChatChannelAccess;
-}
-
-/**
- * Rejection from `/user/queue/errors` or a STOMP ERROR frame.
- * `retryAfterSeconds` is the third token of `429 RATE_LIMITED {seconds}`.
- */
-export interface ChatQueueError {
-  status?: number;
-  code?: string;
-  detail?: string;
-  retryAfterSeconds?: number;
-}
-
-/** Live message from `/topic/channels/{channelId}` or `/user/queue/messages`. */
-export interface IncomingChatMessage {
-  messageId: string;
-  channelId?: string;
-  authorId?: string;
-  body: string;
-}
-
-/** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
-export interface ChannelMessage {
-  readonly id: string;
-  readonly authorId: string;
-  readonly authorRole: string;
-  readonly content: string;
-  readonly createdAt: string;
-}
-
-/** Newest-first page of a channel the caller belongs to. */
-export interface ChannelMessagePage {
-  readonly messages: readonly ChannelMessage[];
-  readonly nextCursor: string | null;
-}
-
-/** Live line pushed to `/topic/channels/{channelId}`. */
-export interface ChatLiveMessage {
-  readonly messageId: string;
-  readonly channelId: string;
-  readonly authorId: string;
-  readonly body: string;
-  readonly createdAt: string;
 }

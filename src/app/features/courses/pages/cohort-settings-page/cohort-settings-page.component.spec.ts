@@ -4,12 +4,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseCohortResponse } from '../../data-access/course-cohort.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
@@ -27,7 +28,7 @@ class ExternalGroupsServiceStub {
   }
 
   save = vi.fn(() => of(undefined));
-  createBindCode = vi.fn(() => of({ deep_link: '', expires_at: '' }));
+  createBindCode = vi.fn(() => of({ deepLink: '', expiresAt: '' }));
 }
 
 class CoursesServiceStub {
@@ -104,6 +105,7 @@ describe('CohortSettingsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },

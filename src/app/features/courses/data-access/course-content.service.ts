@@ -67,19 +67,21 @@ export class CourseContentService {
 
   /**
    * Declarative query resource listing the available content of one section. Paused
-   * while no section id is available.
+   * while the cohort or section identifier is unavailable.
    *
    * @param courseSectionId Signal returning the section identifier (or undefined).
    */
   listSectionContents(
+    courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined,
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
+      const cohortId = courseCohortId();
       const sectionId = courseSectionId();
-      if (!sectionId) {
+      if (!cohortId || !sectionId) {
         return undefined;
       }
-      return `/course/course-sections/${sectionId}/contents`;
+      return `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`;
     });
   }
 

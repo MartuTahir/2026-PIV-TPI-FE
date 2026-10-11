@@ -148,7 +148,7 @@
   },
 
   "/api/accounting": {
-    "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es el userId del mock de accounting. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto el front sigue mostrando el mock.",
+    "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es un alumno fijo de prueba. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto la pantalla de Accounting muestra el error de cada consulta, nunca el mock.",
     "target": "http://localhost:8090",
     "secure": false,
     "changeOrigin": true,
@@ -194,54 +194,26 @@
   },
 
   "/api/notifications": {
-    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080): HTTP /api/notifications/** y STOMP /api/notifications/chat/ws. Headers de identidad son un demo solo para levantar el back sin el API Gateway en local; el código real nunca los envía.",
+    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",
     "ws": true,
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
-      "X-User-Roles": "STUDENT,PROFESSOR"
-    }
+    "logLevel": "debug"
   },
   "/api/v1/notifications": {
     "_tema": "Tema 11 - alias legado de la campana. El contrato real es /api/notifications.",
     "target": "http://localhost:8080",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
-      "X-User-Roles": "STUDENT,PROFESSOR"
-    }
+    "logLevel": "debug"
   },
   "/api/docente": {
-    "_tema": "Tema 11 - Social y Notificaciones (Publicación de Desafíos: POST /docente/desafios/{id}/publish, backend :8080).",
-    "target": "http://localhost:8080",
+    "_tema": "Tema 11 - Social y Notificaciones (Publicación de Desafíos: POST /docente/desafios/{id}/publish)",
+    "target": "http://localhost:8011",
     "secure": false,
     "changeOrigin": true,
-    "logLevel": "debug",
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
-      "X-User-Roles": "STUDENT,PROFESSOR"
-    }
-  },
-  "/ws": {
-    "_tema": "Tema 11 - STOMP del chat (CONNECT, /app/channels/{id}/send, /user/queue/channel-status, /user/queue/errors). Mismo backend :8080. Headers de identidad son un demo local.",
-    "target": "http://localhost:8080",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug",
-    "ws": true,
-    "headers": {
-      "X-Principal-Type": "user",
-      "X-User-Id": "7b1d6c1e-4d7a-4f4e-9a55-0c2f1d3b8a10",
-      "X-User-Roles": "STUDENT,PROFESSOR"
-    }
+    "logLevel": "debug"
   },
 
   "/api/v1/admin": {

@@ -8,3 +8,9 @@
   text-align: center;
   color: var(--tpi-text-secondary, #666);
 }
+
+.mismatch {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+}

@@ -490,6 +490,106 @@ describe('world-gen v2 (world per section)', () => {
     for (const v of wL1.volcanoes) expect(rset.has(`${v.q},${v.r}`)).toBe(true);
   });
 
+  it('zombie: deterministic ruined-city biome with pack models, zombies and no medieval kit', () => {
+    expect(biomeOf({ biome: 'zombie' })).toBe('zombie');
+    const wZ1 = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const wZ2 = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    expect(wZ1).toEqual(wZ2);
+    expect(wZ1.biome).toBe('zombie');
+    expect(wZ1.castle.model).toContain('water-tower');
+    const towers = wZ1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(towers.every(t => t.model === 'proc:container_stack')).toBe(true);
+    expect(wZ1.attachments.every(x => x.model.includes('container-'))).toBe(true);
+    expect(wZ1.decor.some(d => d.model.includes('/zombie/characters/'))).toBe(true);
+    const models = [...wZ1.decor.map(d => d.model), ...wZ1.ridge.map(m => m.model)];
+    expect(
+      models.some(m => m.includes('tree_') || m.includes('_grass') || m.includes('cactus')),
+    ).toBe(false);
+  });
+
+  it('zombie: ruined skyline in the backdrop, only there', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    expect(wZ.ridge.some(m => m.model.includes('/zombie/city/'))).toBe(true);
+    expect(
+      wZ.ridge.every(
+        m => m.model.includes('/zombie/city/') || /mountain_[ABC]\.gltf$/.test(m.model),
+      ),
+    ).toBe(true);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.ridge.some(m => m.model.includes('/zombie/'))).toBe(false);
+  });
+
+  it('zombie: rooted zombies beside the road and animated campfires, only in zombie', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const zombies = wZ.decor.filter(
+      d => d.model.includes('/zombie/characters/') && d.wander === undefined,
+    );
+    expect(zombies.length).toBeGreaterThanOrEqual(3);
+    for (const z of zombies) expect(wZ.roads.some(r => dd(r, z) <= 2)).toBe(true);
+    expect(wZ.decor.filter(d => d.model === 'proc:fogata').length).toBeGreaterThanOrEqual(1);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.decor.some(d => d.model === 'proc:fogata')).toBe(false);
+  });
+
+  it('zombie: a few walkers pace the street, only in zombie', () => {
+    const wZ = genSectionWorld(section({ biome: 'zombie' }), 'a1');
+    const walkers = wZ.decor.filter(d => d.wander !== undefined);
+    expect(walkers.length).toBeGreaterThanOrEqual(2);
+    expect(walkers.length).toBeLessThanOrEqual(4);
+    const streetRows = new Set(wZ.streets.map(s => s.r));
+    for (const w of walkers) {
+      expect(w.model.includes('/zombie/characters/')).toBe(true);
+      expect(w.wander).toBeGreaterThan(0);
+      expect(streetRows.has(w.r)).toBe(true);
+      // They pace along the street (east-west), never across it
+      expect(Math.abs(Math.sin(w.rotY))).toBeCloseTo(1, 5);
+    }
+    expect(genSectionWorld(section({ biome: 'zombie' }), 'a1')).toEqual(wZ);
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wP.decor.some(d => d.wander !== undefined)).toBe(false);
+  });
+
+  it('cyberpunk: deterministic, only kit GLBs on buildings/decor, floating decks, no volcanoes', () => {
+    expect(biomeOf({ biome: 'cyberpunk' })).toBe('cyberpunk');
+    const w1 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    const w2 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    expect(w1).toEqual(w2);
+    expect(w1.biome).toBe('cyberpunk');
+    const kit = [
+      w1.castle,
+      ...w1.modules,
+      ...w1.attachments,
+      ...w1.decor.filter(d => !d.model.startsWith('proc:')),
+      ...w1.ridge,
+    ];
+    expect(kit.every(p => p.model.includes('/decoration/cyberpunk/'))).toBe(true);
+    expect(w1.ridge.every(p => p.model.includes('/platform-'))).toBe(true);
+    expect(w1.volcanoes).toEqual([]);
+    // Challenge towers are platforms, each with at least 3 robots around/on it
+    const towers = w1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(towers.every(m => m.model.includes('/platform-'))).toBe(true);
+    const robots = w1.decor.filter(d => d.model.includes('/robot-'));
+    expect(robots.length).toBeGreaterThanOrEqual(towers.length * 2);
+    expect(robots.filter(d => d.y !== undefined).length).toBe(towers.length);
+  });
+
+  it('cyberpunk: same layout as meadow for the same seed (only the models change, HU-55)', () => {
+    const where = (w: WorldLayout): unknown => ({
+      tiles: w.tiles.map(t => [t.q, t.r]),
+      roads: w.roads.map(t => [t.q, t.r]),
+      modules: w.modules.map(m => [m.moduleId, m.q, m.r]),
+      attachments: w.attachments.map(x => [x.attachmentId, x.q, x.r]),
+      castle: [w.castle.q, w.castle.r],
+    });
+    for (const seed of ['a1', 'b2', 'c3']) {
+      const meadow = genSectionWorld(section({ biome: 'meadow' }), seed);
+      const cyber = genSectionWorld(section({ biome: 'cyberpunk' }), seed);
+      expect(where(cyber)).toEqual(where(meadow));
+    }
+  });
+
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {
     const wD = genSectionWorld(section({ biome: 'desert' }), 'a1');
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);

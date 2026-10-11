@@ -157,14 +157,29 @@ describe('CourseContentService', () => {
   });
 
   describe('listSectionContents', () => {
-    it('lists the content of a section by its id', () => {
-      service.listSectionContents(() => 's1');
+    it('lists the content of a section through its cohort', () => {
+      service.listSectionContents(
+        () => 'c1',
+        () => 's1',
+      );
 
-      expect(urlOf(http.resourceRequest)).toBe('/course/course-sections/s1/contents');
+      expect(urlOf(http.resourceRequest)).toBe(
+        '/course/course-cohorts/c1/contents?course_section_id=s1',
+      );
     });
 
-    it('is paused while there is no section id', () => {
-      service.listSectionContents(() => undefined);
+    it('is paused while there is no cohort or section id', () => {
+      service.listSectionContents(
+        () => undefined,
+        () => 's1',
+      );
+
+      expect(http.resourceRequest).toBeUndefined();
+
+      service.listSectionContents(
+        () => 'c1',
+        () => undefined,
+      );
 
       expect(http.resourceRequest).toBeUndefined();
     });

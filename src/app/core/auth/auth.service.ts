@@ -17,6 +17,7 @@ import {
 
 import { API } from '../config/api.config';
 import { SILENT_AUTH_CHECK } from '../interceptors/auth.interceptor';
+import { clearDevGatewayIdentity, publishDevGatewayIdentity } from './dev-gateway-identity';
 import {
   ActivateAccountRequest,
   AlternateCodeRequest,
@@ -80,10 +81,18 @@ export class AuthService {
    * HttpOnly session cookies.
    */
   verify2fa(body: Verify2faRequest): Observable<SessionResponse> {
-    return this.http.post<SessionResponse>(API.verify2fa, body).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<SessionResponse>(API.verify2fa, body)
+      .pipe(switchMap(session => this.adoptSession(session)));
+  }
+
+  /**
+   * Loads the claims of a session the server just issued in the HttpOnly cookies.
+   * Used when a flow other than the login code opens that same session.
+   */
+  adoptSession(session: SessionResponse): Observable<SessionResponse> {
+    this.scheduleSilentRefresh(session.expiresIn);
+    return this.populateClaims(session);
   }
 
   /**
@@ -164,6 +173,7 @@ export class AuthService {
     }
     this.tokenStore.clear(options);
     this.currentUser.set(null);
+    clearDevGatewayIdentity();
   }
 
   /** Restores the cookie-backed session without failing application startup. */
@@ -261,6 +271,7 @@ export class AuthService {
 
   private storeCurrentUser(me: MeResponse): void {
     this.tokenStore.setFromMe(me);
+    publishDevGatewayIdentity(me.id, [me.role]);
     const legacyRole =
       me.role === 'PROFESSOR'
         ? 'teacher'

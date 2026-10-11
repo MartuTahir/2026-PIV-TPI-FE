@@ -1,59 +1,75 @@
 import type { ArcadeTone, GenericIconName } from '@2026-p4-fe/ui';
 
-/** Maximum number of items a student can equip for a single challenge type. */
-export const MAX_EQUIPPED_ITEMS_PER_CHALLENGE = 3;
-
-/** Challenge categories items can be equipped for. */
-export type AccountingChallengeType = 'practical' | 'theoretical' | 'llm';
-
 /** Appearances supported by `generic-badge`. */
 export type BadgeAppearance = 'solid' | 'outline';
 
 /**
- * Single source of truth for how each challenge type is rendered with
- * `generic-badge`, wherever it appears. Practical uses `danger` rather than
- * `secondary` because the secondary fill token is teal in the light theme and
- * would be indistinguishable from `primary`.
+ * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
+ * `UNSPECIFIED` stands for an item whose scope Accounting does not know (the column is
+ * nullable), so it is never guessed.
  */
-export const CHALLENGE_TYPE_META: Record<
-  AccountingChallengeType,
-  { label: string; tone: ArcadeTone; appearance: BadgeAppearance }
-> = {
-  practical: { label: 'Prácticos', tone: 'danger', appearance: 'solid' },
-  theoretical: { label: 'Teóricos', tone: 'primary', appearance: 'solid' },
-  llm: { label: 'LLM', tone: 'success', appearance: 'solid' },
-};
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'UNSPECIFIED';
 
 /**
- * Compatibility of an item: `general` items fit any challenge type; the rest
- * only fit the challenge type with the same name. It is not an equip target.
+ * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
+ * description are i18n keys (`accounting.scopes.<scope>.*`), translated by the views.
  */
-export type AccountingItemType = 'general' | AccountingChallengeType;
-
-/** How one group of the "Disponibles" section is rendered. */
-export interface AvailableSection {
-  type: AccountingItemType;
-  label: string;
+export interface ItemScopeSection {
+  scope: ItemScope;
+  labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
-  description: string;
+  descriptionKey: string;
 }
 
-/** Groups of the "Disponibles" section, in display order. */
-export const AVAILABLE_SECTIONS: readonly AvailableSection[] = [
+/**
+ * Item scopes in display order. A scope is a content category, so it never takes a status
+ * tone such as `danger`. Prácticos uses `secondary`, which still paints like `primary` in
+ * `@2026-p4-fe/ui` 0.7.1, so it is told apart from Teóricos by its `outline` appearance.
+ */
+export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
-    type: 'general',
-    label: 'Generales',
+    scope: 'ALL',
+    labelKey: 'accounting.scopes.ALL.label',
     tone: 'gold',
     appearance: 'solid',
-    description: 'Se pueden equipar en cualquier categoría',
+    descriptionKey: 'accounting.scopes.ALL.description',
   },
-  ...(Object.keys(CHALLENGE_TYPE_META) as AccountingChallengeType[]).map(type => ({
-    type,
-    ...CHALLENGE_TYPE_META[type],
-    description: `Solo para ${CHALLENGE_TYPE_META[type].label}`,
-  })),
+  {
+    scope: 'PRACTICAL_ONLY',
+    labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
+    tone: 'secondary',
+    appearance: 'outline',
+    descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
+  },
+  {
+    scope: 'THEORETICAL_ONLY',
+    labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
+    tone: 'primary',
+    appearance: 'solid',
+    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
+  },
+  {
+    scope: 'NO_EXAMS',
+    labelKey: 'accounting.scopes.NO_EXAMS.label',
+    tone: 'success',
+    appearance: 'solid',
+    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
+  },
+  {
+    scope: 'UNSPECIFIED',
+    labelKey: 'accounting.scopes.UNSPECIFIED.label',
+    tone: 'neutral',
+    appearance: 'outline',
+    descriptionKey: 'accounting.scopes.UNSPECIFIED.description',
+  },
 ];
+
+/** Items of one scope, in accounting order. */
+export interface ScopedItems {
+  section: ItemScopeSection;
+  items: AccountingItem[];
+}
 
 /**
  * Color family of a course backpack. Each value is resolved to a UI Kit
@@ -74,51 +90,47 @@ export interface CourseBackpack {
   imageUrl?: string;
 }
 
-/** An item the student owns in a course. */
+/**
+ * Units of the same catalog item, in the same state and with the same charges left, that
+ * the student owns in a course. Each unit is an Accounting item instance.
+ */
 export interface AccountingItem {
   id: string;
   name: string;
   icon: GenericIconName;
   /**
-   * What the item is for, as Accounting names it (`LIFE`, `SHIELD`, ...). The icon is only how it is
-   * drawn, so rules such as "how many life potions" must read this and never the icon.
+   * What the item is, as Accounting names it (`SHIELD`, `BOOST_XP`, ...). The icon is only
+   * how it is drawn, so rules must read this and never the icon.
    */
   kind?: string;
-  /** Which challenge types the item can be equipped for (see `canEquipItem`). */
-  type: AccountingItemType;
+  /** What the item does, as Accounting names it (`ABSORB_FAILURE`, ...). */
+  effect?: string;
+  /** Challenges the item applies to. */
+  scope: ItemScope;
   description?: string;
-  /**
-   * Units the student owns. Equipping does not change it: only a definitive
-   * consumption would. How many are free is derived (see `getAvailableItems`).
-   */
+  /** Units grouped into this item. */
   quantity: number;
-  /** Uses left before the item is consumed (Accounting `remaining_uses`). */
+  /** Uses left before each unit is consumed (Accounting `remaining_uses`). */
   remainingUses?: number;
-  /** Uses the item was created with (Accounting `max_charges`). */
+  /** Uses each unit was created with (Accounting `max_charges`). */
   maxCharges?: number;
-  /** Accounting item instances grouped into this item, one per owned unit. */
+  /** Accounting item instances grouped into this item, one per unit. */
   instanceIds?: string[];
 }
 
-/** An owned item enriched with how many units are not equipped anywhere. */
-export interface AvailableAccountingItem extends AccountingItem {
-  availableQuantity: number;
-}
-
 /**
- * Equipped slots for one challenge type. Always `MAX_EQUIPPED_ITEMS_PER_CHALLENGE`
- * positions; `null` is a free slot. Each filled slot uses one unit of an item
- * from `unlockedItems`, which remains the source of truth for owned quantities.
+ * One course the student is enrolled in, as Course lists it: `courseId` is the cohort id
+ * Accounting and Roadmap use. The backpack is derived from the course, since no service
+ * defines it.
  */
-export interface EquippedItemsGroup {
-  challengeType: AccountingChallengeType;
-  slots: (AccountingItem | null)[];
+export interface CourseRef {
+  courseId: string;
+  courseName: string;
+  backpack: CourseBackpack;
 }
 
 /** Accounting and progress of the student inside a single course. */
-export interface CourseAccounting {
-  courseId: string;
-  courseName: string;
+export interface CourseAccounting extends CourseRef {
   level: number;
   coins: number;
   lives: number;
@@ -129,31 +141,42 @@ export interface CourseAccounting {
   currentXp: number;
   /** XP the current level requires. */
   levelXp: number;
-  challengeTypes: AccountingChallengeType[];
-  backpack: CourseBackpack;
-  equippedItems: EquippedItemsGroup[];
+  /**
+   * `true` when Roadmap did not answer: level and XP are then not known and must not be
+   * shown as if they were.
+   */
+  xpUnavailable?: boolean;
+  /** Items ready to use (`AVAILABLE`). */
   unlockedItems: AccountingItem[];
+  /** Items the student equipped (`EQUIPPED`). */
+  equippedItems: AccountingItem[];
+  /** Items reserved by a challenge in progress (`RESERVED`); they cannot be touched. */
+  reservedItems: AccountingItem[];
 }
 
-/** Aggregated view of a single student and all of their course inventories. */
-export interface UserAccounting {
-  userId: string;
-  name: string;
-  avatarUrl?: string;
-  level: number;
+/** What the student has at stake in one course, from Accounting `equip-summary`. */
+export interface EquipSummary {
+  currentLives: number;
+  /** Lives a challenge in progress holds; they come back or are lost when it closes. */
+  reservedLives: number;
+  equipped: AccountingItem[];
+  reserved: AccountingItem[];
+}
+
+/** Balance and lives of the student in one course, from Accounting `/me`. */
+export interface CourseBalance {
+  courseId: string;
+  courseName: string;
+  coins: number;
   lives: number;
   maxLives: number;
-  courses: CourseAccounting[];
 }
 
-/** Identifies one equipped slot of a course. */
-export interface EquippedSlotRef {
-  courseId: string;
-  challengeType: AccountingChallengeType;
-  slotIndex: number;
-}
-
-/** Request to equip an unlocked item into a specific free slot. */
-export interface EquipItemRequest extends EquippedSlotRef {
-  itemId: string;
+/**
+ * Balances of the signed-in student across their courses. A course whose account could
+ * not be read is left out, so a reader never sees an invented balance.
+ */
+export interface UserAccounting {
+  userId: string;
+  courses: CourseBalance[];
 }

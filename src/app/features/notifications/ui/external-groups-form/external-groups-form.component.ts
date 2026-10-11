@@ -37,7 +37,7 @@ import type {
         [disabled]="saving()"
       />
       <div class="groups__actions">
-        <generic-button type="submit" variant="cyan" size="sm" [disabled]="saving()">
+        <generic-button type="submit" variant="primary" size="sm" [disabled]="saving()">
           Guardar grupos
         </generic-button>
         <generic-button
