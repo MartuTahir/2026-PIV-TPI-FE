@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   OnDestroy,
   OnInit,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
@@ -75,6 +76,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
@@ -149,19 +151,22 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
     this.photoError.set(null);
     this.uploadingPhoto.set(true);
-    this.invitationService.uploadAvatar(token, file).subscribe({
-      next: key => {
-        const previous = this.photoPreview();
-        if (previous) URL.revokeObjectURL(previous);
-        this.avatarKey.set(key);
-        this.photoPreview.set(URL.createObjectURL(file));
-        this.uploadingPhoto.set(false);
-      },
-      error: () => {
-        this.uploadingPhoto.set(false);
-        this.photoError.set(this.i18n.t('invitation.register.photoUploadFailed'));
-      },
-    });
+    this.invitationService
+      .uploadAvatar(token, file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: key => {
+          const previous = this.photoPreview();
+          if (previous) URL.revokeObjectURL(previous);
+          this.avatarKey.set(key);
+          this.photoPreview.set(URL.createObjectURL(file));
+          this.uploadingPhoto.set(false);
+        },
+        error: () => {
+          this.uploadingPhoto.set(false);
+          this.photoError.set(this.i18n.t('invitation.register.photoUploadFailed'));
+        },
+      });
   }
 
   removePhoto(): void {

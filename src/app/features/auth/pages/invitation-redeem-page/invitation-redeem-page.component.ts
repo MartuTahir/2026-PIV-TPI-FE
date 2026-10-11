@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
@@ -103,6 +104,7 @@ export class InvitationRedeemPageComponent implements OnInit {
   private readonly flow = inject(InvitationFlowState);
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
   protected readonly i18n = inject(I18nPort);
 
@@ -162,15 +164,19 @@ export class InvitationRedeemPageComponent implements OnInit {
     const kind = this.flow.peek()?.kind;
     this.sessionFailed.set(false);
     this.errorMessage.set(null);
+    // restoreSession() never errors: on failure it clears the local session and
+    // completes, so a missing session is what tells us it did not work.
     this.authService.restoreSession().subscribe({
-      next: () => this.afterSession(kind),
-      error: () => {
-        // The token is already spent: keep the flow so the student can retry
-        // restoring the session instead of landing on /login empty-handed.
-        this.sessionFailed.set(true);
-        this.errorMessage.set(this.i18n.t('invitation.redeem.sessionFailed'));
-      },
+      next: () =>
+        this.tokenStore.isAuthenticated() ? this.afterSession(kind) : this.keepForRetry(),
+      error: () => this.keepForRetry(),
     });
+  }
+
+  /** The token is already spent: keep the flow so the student can retry restoring the session. */
+  private keepForRetry(): void {
+    this.sessionFailed.set(true);
+    this.errorMessage.set(this.i18n.t('invitation.redeem.sessionFailed'));
   }
 
   private afterSession(kind: string | undefined): void {

@@ -43,6 +43,9 @@ import {
 } from '../../data-access/cohort-invitations.models';
 import { CoursesService } from '../../data-access/courses.service';
 
+/** Pause after the last keystroke before the roster is queried. */
+const SEARCH_DEBOUNCE_MS = 300;
+
 /** Statuses shown in the summary strip, in workflow order. */
 const SUMMARY_STATUSES: InvitationStatus[] = [
   'NOT_INVITED',
@@ -111,6 +114,9 @@ export class CohortInvitationsPageComponent {
   readonly canWrite = this.facade.canWrite;
 
   readonly search = signal('');
+  /** `search` once typing paused; only this one reaches the roster request. */
+  private readonly appliedSearch = signal('');
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
   readonly page = signal(0);
   readonly pageSize = signal(20);
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
@@ -132,7 +138,7 @@ export class CohortInvitationsPageComponent {
 
   private readonly rosterResource = this.service.getCohortInvitationRosterResource(
     () => this.effectiveCohortId(),
-    () => this.search(),
+    () => this.appliedSearch(),
     () => this.page(),
     () => this.pageSize(),
     () => this.statusFilter(),
@@ -223,7 +229,10 @@ export class CohortInvitationsPageComponent {
 
   constructor() {
     const clock = setInterval(() => this.now.set(Date.now()), 30_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(clock));
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(clock);
+      clearTimeout(this.searchTimer);
+    });
     // A different cohort means a different roster: restart at page zero.
     effect(() => {
       this.effectiveCohortId();
@@ -234,6 +243,8 @@ export class CohortInvitationsPageComponent {
   onSearchChange(term: string): void {
     this.search.set(term);
     this.page.set(0);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(term), SEARCH_DEBOUNCE_MS);
   }
 
   onStatusChange(value: string): void {

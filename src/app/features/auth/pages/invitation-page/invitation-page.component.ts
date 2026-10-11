@@ -147,10 +147,13 @@ export class InvitationPageComponent {
   logoutAndContinue(): void {
     if (this.loggingOut()) return;
     this.loggingOut.set(true);
-    this.authService.logout().subscribe(() => {
-      this.loggingOut.set(false);
-      this.errorMessage.set(null);
-      this.status.set(this.flow.peek() ? 'ready' : 'idle');
+    this.authService.logout().subscribe({
+      next: () => {
+        this.loggingOut.set(false);
+        this.errorMessage.set(null);
+        this.status.set(this.flow.peek() ? 'ready' : 'idle');
+      },
+      error: () => this.loggingOut.set(false),
     });
   }
 

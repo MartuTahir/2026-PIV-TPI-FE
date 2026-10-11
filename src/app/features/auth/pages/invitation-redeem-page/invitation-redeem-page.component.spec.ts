@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ApiError,
@@ -50,6 +51,7 @@ function apiError(slug: ErrorTypeSlug, status: number): ApiError {
 describe('InvitationRedeemPageComponent', () => {
   let service: InvitationServiceStub;
   let authService: AuthServiceStub;
+  let authenticated: boolean;
 
   function setup(
     kind: InvitationKind = 'NEW',
@@ -61,6 +63,7 @@ describe('InvitationRedeemPageComponent', () => {
   } {
     service = new InvitationServiceStub();
     authService = new AuthServiceStub();
+    authenticated = true;
     TestBed.configureTestingModule({
       imports: [InvitationRedeemPageComponent],
       providers: [
@@ -68,6 +71,7 @@ describe('InvitationRedeemPageComponent', () => {
         provideSpanishI18n(),
         { provide: AuthService, useValue: authService },
         { provide: InvitationService, useValue: service },
+        { provide: TokenStoreService, useValue: { isAuthenticated: (): boolean => authenticated } },
       ],
     });
 
@@ -132,14 +136,15 @@ describe('InvitationRedeemPageComponent', () => {
 
   it('keeps the flow and offers a retry when the session cannot be restored', () => {
     const { fixture, host, router } = setup('NEW');
-    authService.restoreSessionResult = throwError(() => new Error('offline'));
+    // restoreSession() completes without a session when /me and the refresh fail
+    authenticated = false;
 
     submit(fixture, 'PIV-2026');
 
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(host.textContent).toContain('no pudimos iniciar tu sesión');
 
-    authService.restoreSessionResult = of(undefined);
+    authenticated = true;
     buttonByText(host, 'Reintentar el ingreso')?.click();
     fixture.detectChanges();
 

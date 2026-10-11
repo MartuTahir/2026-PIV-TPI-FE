@@ -253,6 +253,25 @@ describe('CohortInvitationsPageComponent', () => {
     }
   });
 
+  it('waits for typing to pause before querying the roster', () => {
+    vi.useFakeTimers();
+    try {
+      const { fixture } = setup();
+      const page = fixture.componentInstance;
+
+      page.onSearchChange('an');
+      page.onSearchChange('ana');
+      fixture.detectChanges();
+      expect(service.requestFns.search?.()).toBe('');
+
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(service.requestFns.search?.()).toBe('ana');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('feeds the status filter into the roster resource and resets the page', () => {
     const { fixture, component } = setup();
 

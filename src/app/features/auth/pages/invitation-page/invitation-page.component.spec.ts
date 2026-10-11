@@ -27,9 +27,11 @@ class InvitationServiceStub {
 class AuthServiceStub {
   readonly currentUser = signal<{ email: string } | null>(null);
   logoutCalls = 0;
+  logoutFails = false;
 
   logout(): Observable<void> {
     this.logoutCalls += 1;
+    if (this.logoutFails) return throwError(() => new Error('offline'));
     this.currentUser.set(null);
     return of(undefined);
   }
@@ -270,6 +272,18 @@ describe('InvitationPageComponent', () => {
     accept(host, fixture);
 
     expect(host.textContent).not.toContain('Estás logueado como');
+  });
+
+  it('re-enables the logout button when the logout request fails', () => {
+    const { fixture, host } = setup('#token=abc123');
+    auth.currentUser.set({ email: 'otro@frc.utn.edu.ar' });
+    auth.logoutFails = true;
+    accept(host, fixture);
+
+    buttonByText(host, 'Cerrar sesión y continuar')?.click();
+    fixture.detectChanges();
+
+    expect(buttonByText(host, 'Cerrar sesión y continuar')?.disabled).toBe(false);
   });
 
   it('logs out and re-renders the same page keeping the token in memory', () => {
