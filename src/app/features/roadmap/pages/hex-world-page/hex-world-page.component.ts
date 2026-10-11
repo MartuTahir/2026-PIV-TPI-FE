@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -102,6 +103,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 @Component({
   selector: 'app-hex-world-page',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
     MarketAccessComponent,
