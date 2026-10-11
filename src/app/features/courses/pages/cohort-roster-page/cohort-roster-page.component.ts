@@ -24,7 +24,9 @@ import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
+import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
+import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-upload-modal.component';
 
 /**
  * Container page to consult the official roster of a cohort.
@@ -43,6 +45,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
     GenericPagination,
     GenericSpinner,
     RosterTableComponent,
+    RosterUploadModalComponent,
   ],
   template: `
     <section class="roster-page">
@@ -54,19 +57,6 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           </p>
         </div>
         <div class="header-actions">
-          @if (canWrite()) {
-            <generic-button variant="primary" size="sm" (click)="goToImport()">
-              Importar padrón CSV
-            </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="isExporting()"
-              (click)="exportRoster()"
-            >
-              {{ isExporting() ? 'Exportando...' : 'Exportar padrón CSV' }}
-            </generic-button>
-          }
           <generic-button variant="ghost" size="sm" (click)="goBack()">
             Volver al detalle
           </generic-button>
@@ -76,16 +66,24 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       <div class="search-bar">
         <generic-input
           label="Buscar alumno"
-          placeholder="Buscar por legajo o email institucional"
+          placeholder="Buscar por email institucional"
           [value]="searchTerm()"
           (valueChange)="onSearchChange($event)"
         />
         <p class="search-hint">
-          La búsqueda se aplica en tiempo real sobre el legajo y el email institucional.
+          La búsqueda se aplica en tiempo real sobre el email institucional.
         </p>
       </div>
 
       <main class="roster-section" aria-live="polite">
+        @if (uploadNotice(); as notice) {
+          <div class="upload-notice">
+            <generic-callout tone="success" title="Padrón actualizado">
+              <p>{{ notice }}</p>
+            </generic-callout>
+          </div>
+        }
+
         @if (isLoading()) {
           <div class="state-container" aria-label="Cargando padrón" aria-busy="true">
             <generic-spinner label="Cargando el padrón de la cohorte..." />
@@ -108,14 +106,43 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           />
           @if (!hasActiveSearch() && canWrite()) {
             <div class="empty-action">
-              <generic-button variant="primary" size="sm" (click)="goToImport()">
-                Importar padrón CSV
+              <generic-button variant="primary" size="sm" (click)="openUploadModal()">
+                Importar padrón
+              </generic-button>
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="isExporting()"
+                (click)="exportRoster()"
+              >
+                {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
               </generic-button>
             </div>
           }
         } @else {
           <div class="roster-toolbar">
             <p class="table-summary">{{ totalElements() }} alumnos en el padrón</p>
+            <div class="toolbar-actions">
+              @if (canWrite()) {
+                <generic-button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  (click)="openUploadModal()"
+                >
+                  Importar padrón
+                </generic-button>
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  [disabled]="isExporting()"
+                  (click)="exportRoster()"
+                >
+                  {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+                </generic-button>
+              }
+            </div>
           </div>
 
           @if (exportError()) {
@@ -139,6 +166,14 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           }
         }
       </main>
+
+      @if (isUploadModalOpen()) {
+        <app-roster-upload-modal
+          [cohortId]="facade.cohortId()"
+          (completed)="onUploadCompleted($event)"
+          (cancelled)="closeUploadModal()"
+        />
+      }
     </section>
   `,
   styles: `
@@ -191,6 +226,10 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       min-height: 16rem;
     }
 
+    .upload-notice {
+      margin-bottom: 1rem;
+    }
+
     .state-container {
       display: flex;
       justify-content: center;
@@ -206,9 +245,16 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       margin-bottom: 0.75rem;
     }
 
+    .toolbar-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
     .empty-action {
       display: flex;
       justify-content: center;
+      gap: 0.6rem;
       margin-top: 1rem;
     }
 
@@ -244,7 +290,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortRosterPageComponent {
-  private readonly facade = inject(RosterFacade);
+  readonly facade = inject(RosterFacade);
   private readonly coursesService = inject(CoursesService);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly router = inject(Router);
@@ -268,7 +314,16 @@ export class CohortRosterPageComponent {
   /** Error message shown when the CSV export fails. */
   readonly exportError = signal('');
 
-  /** Whether the roster action modal (import or export) is open. */
+  /** Whether the shared manual/CSV upload modal is visible. */
+  readonly isUploadModalOpen = signal(false);
+
+  /** How many times the roster was refetched after an upload; asserted by the specs. */
+  readonly rosterReloadCount = signal(0);
+
+  /**
+   * Confirmation shown after a successful upload, so the refresh is not silent.
+   */
+  readonly uploadNotice = signal('');
 
   constructor() {
     effect(() =>
@@ -315,14 +370,6 @@ export class CohortRosterPageComponent {
     this.facade.reload();
   }
 
-  /** Navigates to the CSV import page for this cohort. */
-  goToImport(): void {
-    const cohortId = this.facade.cohortId();
-    if (cohortId) {
-      void this.router.navigate(['/courses', cohortId, 'import']);
-    }
-  }
-
   /** Downloads the full official roster as a CSV file. */
   exportRoster(): void {
     const cohortId = this.facade.cohortId();
@@ -351,6 +398,47 @@ export class CohortRosterPageComponent {
           }
         },
       });
+  }
+
+  /** Opens the shared upload modal so the professor can import students. */
+  openUploadModal(): void {
+    if (this.canWrite()) {
+      this.isUploadModalOpen.set(true);
+    }
+  }
+
+  /**
+   * Refreshes the roster listing after a successful upload.
+   *
+   * Only refetches when the channel actually added students: a CSV made of
+   * duplicates or invalid rows leaves the listing untouched, and an extra
+   * request would only cost the professor a loading flash.
+   */
+  onUploadCompleted(outcome: RosterUploadOutcome): void {
+    const addedCount = outcome.result.addedCount;
+    if (addedCount > 0) {
+      this.rosterReloadCount.update(count => count + 1);
+      this.uploadNotice.set(
+        outcome.channel === 'CSV'
+          ? `Se agregaron ${addedCount} alumnos al padrón. La lista ya está actualizada.`
+          : `Se agregó ${outcome.email} al padrón. La lista ya está actualizada.`,
+      );
+      this.facade.reload();
+      return;
+    }
+    // Both channels report 0 additions for the same reason: the email was
+    // already held by the cohort, so nothing was written and the listing is
+    // still accurate.
+    this.uploadNotice.set(
+      outcome.channel === 'CSV'
+        ? 'El archivo se procesó pero no agregó alumnos nuevos, así que la lista no cambió.'
+        : `${outcome.email} ya estaba en el padrón, así que no se agregó de nuevo y la lista no cambió.`,
+    );
+  }
+
+  /** Closes the upload modal. */
+  closeUploadModal(): void {
+    this.isUploadModalOpen.set(false);
   }
 
   goBack(): void {
