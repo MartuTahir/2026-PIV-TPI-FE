@@ -65,7 +65,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
       } @else {
         <div #track class="recent-track" tabindex="0" (scroll)="onTrackScroll()">
           @for (course of courses(); track course.cohortId) {
-            <generic-card padding="md">
+            <generic-card padding="none">
               <article class="recent-card">
                 @if (course.period) {
                   <span class="recent-period">{{ course.period }}</span>
@@ -76,10 +76,12 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
                     variant="primary"
                     size="sm"
                     type="button"
+                    [block]="true"
                     [ariaLabel]="'Continuar cursada de ' + course.name"
                     (click)="opened.emit(course.cohortId)"
                   >
                     Continuar cursada
+                    <span class="enter-arrow" aria-hidden="true">→</span>
                   </generic-button>
                 </div>
               </article>
@@ -109,29 +111,56 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
     }
 
     .recent-track {
+      --recent-cols: 4;
+      --recent-gap: 1rem;
       display: grid;
       grid-auto-flow: column;
-      grid-auto-columns: minmax(16rem, 20rem);
-      gap: 1rem;
+      grid-auto-columns: calc(
+        (100% - (var(--recent-cols) - 1) * var(--recent-gap)) / var(--recent-cols)
+      );
+      gap: var(--recent-gap);
       overflow-x: auto;
       padding-bottom: 0.5rem;
       scroll-snap-type: x mandatory;
     }
 
+    @media (width <= 1200px) {
+      .recent-track {
+        --recent-cols: 3;
+      }
+    }
+
+    @media (width <= 900px) {
+      .recent-track {
+        --recent-cols: 2;
+      }
+    }
+
+    @media (width <= 560px) {
+      .recent-track {
+        --recent-cols: 1;
+      }
+    }
+
     .recent-card {
       display: grid;
       gap: 0.5rem;
+      padding: 1rem;
+      border-top: var(--border-width) solid var(--tpi-primary);
       scroll-snap-align: start;
     }
 
     .recent-period {
-      font-size: 0.75rem;
+      font-size: var(--fs-micro);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
       color: var(--tpi-text-secondary);
     }
 
     .recent-name {
       margin: 0;
-      font-size: 1rem;
+      font-size: var(--fs-body);
       line-height: 1.3;
       overflow: hidden;
       display: -webkit-box;
@@ -140,9 +169,33 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
     }
 
     .recent-foot {
-      display: flex;
-      justify-content: flex-end;
       margin-top: 0.25rem;
+    }
+
+    .enter-arrow {
+      display: inline-block;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      generic-card {
+        border-radius: var(--radius-card);
+        transition:
+          transform 0.18s var(--ease-out),
+          box-shadow 0.18s var(--ease-out);
+      }
+
+      generic-card:hover {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-card);
+      }
+
+      .enter-arrow {
+        transition: transform 0.18s var(--ease-out);
+      }
+
+      generic-card:hover .enter-arrow {
+        transform: translateX(3px);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
