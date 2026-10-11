@@ -1522,5 +1522,12 @@
       "errorConflict": "A pending review already exists for this message.",
       "errorGeneric": "Could not send the request. Try again."
     }
+  },
+  "csvImport": {
+    "addedTitle": "Student added",
+    "addedMessage": "We added {{ email }} to the roster. The invitation is sent when you activate the cohort.",
+    "invitedTitle": "Student invited",
+    "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
+    "importedTitle": "Roster imported"
   }
 }

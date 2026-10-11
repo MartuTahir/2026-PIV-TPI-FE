@@ -4,6 +4,7 @@ import { finalize } from 'rxjs';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -164,6 +165,7 @@ export class CsvImportPageComponent {
   private readonly router = inject(Router);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly cohortFacade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort identifier resolved from route parameter. */
   readonly cohortId = input<string>();
@@ -273,15 +275,11 @@ export class CsvImportPageComponent {
         next: () => {
           // An active cohort sends the invitation right away; a draft keeps it until activation.
           if (this.cohortFacade.cohort()?.status === 'ACTIVE') {
-            this.successTitle.set('Alumno invitado');
-            this.successMessage.set(
-              `Le enviamos la invitación a ${email}. Podés seguir su estado en Invitaciones.`,
-            );
+            this.successTitle.set(this.i18n.t('csvImport.invitedTitle'));
+            this.successMessage.set(this.i18n.t('csvImport.invitedMessage', { email }));
           } else {
-            this.successTitle.set('Alumno agregado');
-            this.successMessage.set(
-              `Agregamos a ${email} al padrón. La invitación se envía cuando actives la cohorte.`,
-            );
+            this.successTitle.set(this.i18n.t('csvImport.addedTitle'));
+            this.successMessage.set(this.i18n.t('csvImport.addedMessage', { email }));
           }
         },
         error: (error: unknown) => {

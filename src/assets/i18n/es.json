@@ -1522,5 +1522,12 @@
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     }
+  },
+  "csvImport": {
+    "addedTitle": "Alumno agregado",
+    "addedMessage": "Agregamos a {{ email }} al padrón. La invitación se envía cuando actives la cohorte.",
+    "invitedTitle": "Alumno invitado",
+    "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
+    "importedTitle": "Padrón importado"
   }
 }

@@ -340,9 +340,7 @@ function invitationByToken(req, res) {
 
 function generateInvitationOtp(invitation) {
   invitation.otp = String(Math.floor(100000 + Math.random() * 900000));
-  console.log(
-    `🔐 invitation OTP for ${invitation.email}: ${invitation.otp} (bypass ${INVITATION_OTP_BYPASS})`,
-  );
+  console.log(`🔐 invitation OTP generated (bypass ${INVITATION_OTP_BYPASS})`);
 }
 
 // POST peek: reads the invitation without consuming the token.

@@ -14,6 +14,7 @@ import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 
 function problemDetail(detail: string, status = 400): ProblemDetails {
   return {
@@ -87,6 +88,14 @@ describe('CsvImportPageComponent', () => {
         { provide: CsvImportService, useValue: service },
         { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
+        provideFakeI18n({
+          'csvImport.invitedTitle': 'Alumno invitado',
+          'csvImport.addedTitle': 'Alumno agregado',
+          'csvImport.invitedMessage':
+            'Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.',
+          'csvImport.addedMessage':
+            'Agregamos a {{ email }} al padrón. La invitación se envía cuando actives la cohorte.',
+        }),
       ],
     }).compileComponents();
 
