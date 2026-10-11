@@ -78,8 +78,8 @@ Si la sincronización saca del roadmap una unidad que tenía nodos (su sección 
 el editor lo avisa debajo del botón con el nombre de cada unidad y cuántos nodos tenía (T-37.3). La respuesta
 del sync no nombra las bajas, así que `RoadmapStore` las deduce comparando las unidades abiertas con las que
 vuelven: una unidad sin nodos se va sin aviso. El aviso queda hasta que el profesor lo cierra con «Entendido»,
-abre otra materia o la unidad se reactiva en Cursos. Hasta que el backend implemente la baja de HU-17 el sync no
-quita unidades, y el aviso no llega a mostrarse.
+abre otra materia o la unidad se reactiva en Cursos. Vive en memoria: no sobrevive a una recarga, ni aparece si
+la baja la produjo la sincronización de otro profesor.
 
 - **Pendiente — bioma de la unidad**: el bioma es un dato propio del roadmap (no viene de Cursos) y **debe poder
   editarse**. Hasta T-37.1 se cambiaba desde el diálogo «Editar unidad», junto con el nombre; al quitar ese diálogo
