@@ -87,7 +87,63 @@ describe('LlmProvidersPageComponent', () => {
     const options = element.querySelectorAll('select option');
     expect(options.length).toBe(4);
     expect(element.textContent).toContain('OpenAI');
-    expect(component.form.value.providerKey).toBe('openai');
+    expect(component.form.providerKey().value()).toBe('openai');
+  });
+
+  it('displays warning callout and disables credential registration when providers list is empty', () => {
+    // GIVEN no providers returned
+    flushInitialRequests([], mockCredentials);
+
+    // THEN the warning callout is shown and form controls are disabled
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasNoProviders()).toBe(true);
+    expect(component.isSaveDisabled()).toBe(true);
+    expect(element.textContent).toContain('Sin proveedores disponibles');
+    expect(element.textContent).toContain('No es posible registrar nuevas credenciales');
+
+    const select = element.querySelector<HTMLSelectElement>('generic-select select');
+    expect(select?.disabled).toBe(true);
+
+    const inputs = element.querySelectorAll<HTMLInputElement>('generic-input input');
+    inputs.forEach(input => expect(input.disabled).toBe(true));
+
+    const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
+  });
+
+  it('prevents credential submission and does not call backend when providers list is empty', () => {
+    // GIVEN no providers and an otherwise valid form
+    flushInitialRequests([], mockCredentials);
+    component.form().value.set({
+      providerKey: 'openai',
+      displayName: 'Test Credential',
+      apiKey: 'sk-12345678',
+    });
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN the guard stops it before the validation banner and the POST
+    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    expect(component.errorMessage()).toBeNull();
+  });
+
+  it('does not display warning callout when providers fail to load with an error', () => {
+    // GIVEN a load error on providers
+    fixture.detectChanges();
+    httpTesting
+      .expectOne('/api' + LLM_PROVIDERS_ENDPOINT)
+      .error(new ProgressEvent('Network error'));
+    httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush(mockCredentials);
+    fixture.detectChanges();
+
+    // THEN the load error banner is shown instead of the empty providers callout
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasNoProviders()).toBe(false);
+    expect(component.hasLoadError()).toBe(true);
+    expect(element.textContent).not.toContain('Sin proveedores disponibles');
+    expect(element.textContent).toContain('Reintentar');
   });
 
   it('renders existing credentials table', () => {
@@ -102,7 +158,7 @@ describe('LlmProvidersPageComponent', () => {
   it('shows error callout when submitting invalid form', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: '',
       displayName: '',
       apiKey: '',
@@ -121,7 +177,7 @@ describe('LlmProvidersPageComponent', () => {
 
     const rawSecret = 'sk-super-secret-key-12345678';
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Production API',
       apiKey: rawSecret,
@@ -151,7 +207,7 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.successMessage()).toContain('Google Production API');
 
     // Control apiKey must be cleared after creation
-    expect(component.form.value.apiKey).toBe('');
+    expect(component.form.apiKey().value()).toBe('');
 
     // STRICT CHECK: Raw secret key must NEVER appear in the rendered DOM text
     const element = fixture.nativeElement as HTMLElement;
@@ -168,7 +224,7 @@ describe('LlmProvidersPageComponent', () => {
   it('clears apiKey control when credential registration fails', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Production API',
       apiKey: 'sk-invalid-secret-key-1234',
@@ -182,7 +238,7 @@ describe('LlmProvidersPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.errorMessage()).toContain('Credencial inválida');
-    expect(component.form.value.apiKey).toBe('');
+    expect(component.form.apiKey().value()).toBe('');
   });
 
   it('discovers models and displays friendly credential name on badge', () => {
@@ -292,7 +348,7 @@ describe('LlmProvidersPageComponent', () => {
   it('prevents reentrant submit when isSubmitting is already true', () => {
     flushInitialRequests();
 
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'google',
       displayName: 'Google Test',
       apiKey: 'sk-abcdef123456',
@@ -486,7 +542,7 @@ describe('LlmProvidersPageComponent', () => {
       flushInitialRequests([], []);
 
       expect(element().querySelectorAll('select option').length).toBe(0);
-      expect(component.form.value.providerKey).toBe('');
+      expect(component.form.providerKey().value()).toBe('');
       expect(element().querySelector('app-llm-provider-credentials-table')).toBeNull();
       expect(element().textContent).toContain('No hay credenciales configuradas');
       expect(element().textContent).not.toContain('OpenAI');
@@ -529,20 +585,20 @@ describe('LlmProvidersPageComponent', () => {
 
       expect(findButton('Reintentar')).toBeUndefined();
       expect(element().textContent).toContain('OpenAI Production');
-      expect(component.form.value.providerKey).toBe('openai');
+      expect(component.form.providerKey().value()).toBe('openai');
     });
 
     it('does not overwrite a provider the user already picked when providers reload', () => {
-      component.form.patchValue({ providerKey: 'mistral' });
+      component.form.providerKey().value.set('mistral');
 
       flushInitialRequests();
 
-      expect(component.form.value.providerKey).toBe('mistral');
+      expect(component.form.providerKey().value()).toBe('mistral');
     });
 
     it('resets the form to the first provider after a successful registration', () => {
       flushInitialRequests();
-      component.form.setValue({
+      component.form().value.set({
         providerKey: 'anthropic',
         displayName: 'Anthropic Prod',
         apiKey: 'sk-ant-12345678',
@@ -559,7 +615,11 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.isSubmitting()).toBe(false);
-      expect(component.form.value).toEqual({ providerKey: 'openai', displayName: '', apiKey: '' });
+      expect(component.form().value()).toEqual({
+        providerKey: 'openai',
+        displayName: '',
+        apiKey: '',
+      });
       expect(component.successMessage()).toBe(
         'Credencial "Anthropic Prod" registrada exitosamente con clave enmascarada.',
       );
@@ -567,7 +627,7 @@ describe('LlmProvidersPageComponent', () => {
 
     it('rejects an API key shorter than 8 characters without calling the backend', () => {
       flushInitialRequests();
-      component.form.setValue({ providerKey: 'openai', displayName: 'OpenAI', apiKey: 'sk-1' });
+      component.form().value.set({ providerKey: 'openai', displayName: 'OpenAI', apiKey: 'sk-1' });
 
       component.submit();
 
@@ -577,7 +637,9 @@ describe('LlmProvidersPageComponent', () => {
 
     it('rejects a display name shorter than 3 characters without calling the backend', () => {
       flushInitialRequests();
-      component.form.setValue({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-12345678' });
+      component
+        .form()
+        .value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-12345678' });
 
       component.submit();
 
@@ -585,9 +647,104 @@ describe('LlmProvidersPageComponent', () => {
       httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
     });
 
+    it.each([
+      ['nameOfOnlySpaces', { displayName: '     ' }],
+      ['apiKeyOfOnlySpaces', { apiKey: '          ' }],
+    ])('submit_%s_isRejectedWithoutCallingTheBackend', (_case, override) => {
+      // GIVEN
+      flushInitialRequests();
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        apiKey: 'sk-12345678',
+        ...override,
+      });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      expect(component.form().invalid()).toBe(true);
+      httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    });
+
+    it('submit_textsWithSurroundingSpaces_sendsThemTrimmed', () => {
+      // GIVEN a name and a key pasted with spaces around them
+      flushInitialRequests();
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: '  OpenAI Prod  ',
+        apiKey: ' sk-12345678 ',
+      });
+
+      // WHEN
+      component.submit();
+
+      // THEN
+      const req = httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT);
+      expect(req.request.body).toEqual(
+        expect.objectContaining({
+          display_name: 'OpenAI Prod',
+          secrets: { apiKey: 'sk-12345678' },
+        }),
+      );
+      req.flush({ credential_id: 'cred-012', display_name: 'OpenAI Prod', status: 'ACTIVE' });
+    });
+
+    it('render_invalidFormNotSubmitted_showsNoFieldErrors', () => {
+      // GIVEN
+      flushInitialRequests();
+
+      // WHEN an invalid credential is typed but not submitted
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+      fixture.detectChanges();
+
+      // THEN
+      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
+      expect(element().textContent).not.toContain('Ingresá la clave de API (mínimo 8 caracteres).');
+    });
+
+    it('submit_invalidForm_showsTheErrorOfEachInvalidField', () => {
+      // GIVEN
+      flushInitialRequests();
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+
+      // WHEN
+      component.submit();
+      fixture.detectChanges();
+
+      // THEN
+      expect(element().textContent).toContain('Ingresá un nombre de al menos 3 caracteres.');
+      expect(element().textContent).toContain('Ingresá la clave de API (mínimo 8 caracteres).');
+      expect(element().textContent).not.toContain('Elegí un proveedor.');
+    });
+
+    it('submit_registrationAfterAFailedSubmit_hidesTheFieldErrors', () => {
+      // GIVEN a failed submit that touched every field, then a valid credential
+      flushInitialRequests();
+      component.form().value.set({ providerKey: 'openai', displayName: 'AB', apiKey: 'sk-1' });
+      component.submit();
+      component.form().value.set({
+        providerKey: 'openai',
+        displayName: 'OpenAI Prod',
+        apiKey: 'sk-12345678',
+      });
+
+      // WHEN it is registered
+      component.submit();
+      httpTesting
+        .expectOne('/api' + LLM_CREDENTIALS_ENDPOINT)
+        .flush({ credentialId: 'cred-010', displayName: 'OpenAI Prod', status: 'ACTIVE' });
+      fixture.detectChanges();
+
+      // THEN the fresh form shows no errors
+      expect(component.form().touched()).toBe(false);
+      expect(element().textContent).not.toContain('Ingresá un nombre de al menos 3 caracteres.');
+    });
+
     it('uses the message field of the error body when there is no detail', () => {
       flushInitialRequests();
-      component.form.setValue({
+      component.form().value.set({
         providerKey: 'openai',
         displayName: 'OpenAI Prod',
         apiKey: 'sk-12345678',
@@ -624,9 +781,15 @@ describe('LlmProvidersPageComponent', () => {
       expect(element().querySelector('.loading-card generic-spinner')).not.toBeNull();
       const tableButtons = Array.from(
         element().querySelectorAll<HTMLButtonElement>(
-          'app-llm-provider-credentials-table generic-button button',
+          'app-llm-provider-credentials-table button.kebab',
         ),
-      );
+      ).flatMap(kebab => {
+        kebab.click();
+        fixture.detectChanges();
+        return Array.from(
+          kebab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+        );
+      });
       expect(tableButtons.length).toBeGreaterThan(0);
       expect(tableButtons.every(b => b.disabled)).toBe(true);
 
@@ -841,10 +1004,18 @@ describe('LlmProvidersPageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    /** A button of the screen, or an entry of a row's three-dots menu (opened the first time). */
     function button(label: string, scope: ParentNode = host()): HTMLButtonElement {
-      const found = Array.from(
-        scope.querySelectorAll<HTMLButtonElement>('generic-button button'),
-      ).find(candidate => (candidate.textContent ?? '').includes(label));
+      const withLabel = (selector: string): HTMLButtonElement | undefined =>
+        Array.from(scope.querySelectorAll<HTMLButtonElement>(selector)).find(candidate =>
+          (candidate.textContent ?? '').includes(label),
+        );
+      let found = withLabel('generic-button button');
+      if (!found && scope.querySelector('[role="menuitem"]') === null) {
+        scope.querySelector<HTMLButtonElement>('button.kebab')?.click();
+        fixture.detectChanges();
+      }
+      found ??= withLabel('[role="menuitem"]');
       if (!found) {
         throw new Error(`No button "${label}"`);
       }
@@ -894,7 +1065,28 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
     }
 
-    it('registers through the real inputs and Guardar credencial, then clears the API key field', () => {
+    it('submit_formRootOnTheForm_preventsTheNativeSubmitAndPostsOnce', () => {
+      // GIVEN a valid credential typed in the real inputs
+      flushInitialRequests();
+      fillCredentialForm();
+      const formElement = host().querySelector<HTMLFormElement>('form.credential-form');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+
+      // WHEN the browser submits the form
+      formElement?.dispatchEvent(event);
+      fixture.detectChanges();
+
+      // THEN FormRoot keeps the page and the browser validation out, and one POST goes out
+      expect(event.defaultPrevented).toBe(true);
+      expect(formElement?.hasAttribute('novalidate')).toBe(true);
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush({
+        credential_id: 'cred-011',
+        display_name: 'Google Production API',
+        status: 'ACTIVE',
+      });
+    });
+
+    it('submit_realInputsAndSaveButton_postsAndClearsTheApiKeyField', () => {
       flushInitialRequests();
 
       fillCredentialForm();

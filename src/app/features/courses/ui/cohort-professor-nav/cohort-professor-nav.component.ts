@@ -143,7 +143,9 @@ export class CohortProfessorNavComponent {
 
   private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'General', path: 'general', icon: 'folder' },
+    { id: 'chat', label: 'Chat', path: 'chat', icon: 'chat' },
     { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
+    { id: 'invitations', label: 'Invitaciones', path: 'invitations', icon: 'bell' },
     {
       id: 'pending-requests',
       label: 'Solicitudes Pendientes',

@@ -1,60 +1,136 @@
 <div class="page">
   @if (profile() === undefined) {
-    <div class="loading"><generic-spinner size="md" /></div>
-  } @else if (profile(); as profile) {
-    <generic-card tone="cyan" padding="md">
-      <div class="header">
-        @if (profile.avatarUrl) {
-          <img
-            class="avatar avatar-img"
-            [src]="profile.avatarUrl"
-            [alt]="'Foto de ' + profile.firstNames + ' ' + profile.lastNames"
-          />
-        } @else {
-          <div class="avatar">
-            {{ profile.firstNames.charAt(0) }}{{ profile.lastNames.charAt(0) }}
+    <div class="loading">
+      <generic-spinner size="md" [label]="'profile.loading' | t" />
+    </div>
+  } @else if (profile(); as p) {
+    <div class="profile-layout">
+      <generic-breadcrumb
+        [showHome]="true"
+        [homeLabel]="'navbar.items.dashboard' | t"
+        navLabel="Miga de pan"
+        [items]="breadcrumb()"
+        (homeClick)="goHome()"
+        (itemClick)="onBreadcrumbClick($event)"
+      />
+
+      <generic-card padding="none">
+        <section class="identity" aria-labelledby="profile-name">
+          <div class="photo-col">
+            <generic-avatar
+              [name]="fullName()"
+              [src]="avatarError() ? undefined : (p.avatarUrl ?? undefined)"
+              size="xl"
+            />
           </div>
-        }
-        <div class="identity">
-          <generic-title [level]="1">
-            {{ profile.firstNames }} {{ profile.lastNames }}
-          </generic-title>
-          @if (profile.githubUsername) {
-            <a
-              [href]="'https://github.com/' + profile.githubUsername"
-              target="_blank"
-              rel="noopener"
-              class="github-link"
-            >
-              &#64;{{ profile.githubUsername }}
-            </a>
-          }
-        </div>
-      </div>
-      @if (profile.email) {
-        <dl class="admin-fields">
-          <dt>Email</dt>
-          <dd>{{ profile.email }}</dd>
-          @if (profile.legajo) {
-            <dt>Legajo</dt>
-            <dd>{{ profile.legajo }}</dd>
-          }
-          @if (profile.accountStatus) {
-            <dt>Estado</dt>
-            <dd>
-              <generic-badge [tone]="profile.accountStatus === 'ACTIVE' ? 'green' : 'gold'">
-                {{ profile.accountStatus }}
-              </generic-badge>
-            </dd>
-          }
-        </dl>
-      } @else {
+
+          <div class="main">
+            <div class="head">
+              <div class="titles">
+                <div class="name-row">
+                  <h1 id="profile-name">{{ fullName() }}</h1>
+                  @if (p.role) {
+                    <generic-badge tone="secondary" size="sm">
+                      {{ 'navbar.roles.' + p.role | t }}
+                    </generic-badge>
+                  }
+                </div>
+
+                @if (p.email) {
+                  <p class="email">
+                    {{ p.email }}
+                    @if (p.emailVerified) {
+                      <span class="verified">
+                        <span aria-hidden="true">✓</span>
+                        {{ 'profile.identity.verified' | t }}
+                      </span>
+                    }
+                  </p>
+                }
+
+                @if (p.githubUsername) {
+                  <a
+                    [href]="'https://github.com/' + p.githubUsername"
+                    target="_blank"
+                    rel="noopener"
+                    class="github-link"
+                  >
+                    &#64;{{ p.githubUsername }}
+                  </a>
+                }
+              </div>
+
+              @if (p.accountStatus) {
+                <generic-badge [tone]="isActive() ? 'success' : 'gold'" size="sm">
+                  @if (isActive()) {
+                    <span aria-hidden="true">✓</span>
+                  }
+                  {{ 'profile.status.' + p.accountStatus | t }}
+                </generic-badge>
+              }
+            </div>
+
+            @if (p.description) {
+              <p class="bio">{{ p.description }}</p>
+            }
+
+            @if (facts().length > 0) {
+              <dl class="facts">
+                @for (fact of facts(); track fact.labelKey) {
+                  <div class="fact">
+                    <dt>{{ fact.labelKey | t }}</dt>
+                    <dd class="tpi-num">{{ fact.value }}</dd>
+                  </div>
+                }
+              </dl>
+            }
+          </div>
+        </section>
+      </generic-card>
+
+      @if (!p.email) {
         <p class="hint">
           Este es el perfil público: solo se comparten nombre, apellido, GitHub y avatar entre
           servicios.
         </p>
+      } @else {
+        <div class="admin-fields">
+          <generic-card tone="default" padding="md" class="profile-card">
+            <header class="card-header">
+              <generic-title [level]="3">Datos del perfil</generic-title>
+              <p class="card-subtitle">Información de perfil del usuario.</p>
+            </header>
+
+            <dl class="details-grid">
+              @for (row of detailsRows(); track row.label) {
+                <div class="detail-item">
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.value }}</dd>
+                </div>
+              }
+            </dl>
+          </generic-card>
+
+          <generic-card tone="default" padding="md" class="profile-card">
+            <header class="card-header">
+              <generic-title [level]="3">{{ 'profile.activity.title' | t }}</generic-title>
+              <p class="card-subtitle">Registro de actividad e inicios de sesión del usuario.</p>
+            </header>
+
+            <dl class="details-grid">
+              <div class="detail-item">
+                <dt>{{ 'profile.activity.last' | t }}</dt>
+                <dd class="tpi-num">{{ lastAccess() ?? 'Sin actividad registrada' }}</dd>
+              </div>
+              <div class="detail-item">
+                <dt>{{ 'profile.activity.first' | t }}</dt>
+                <dd class="tpi-num">{{ firstAccess() ?? 'Sin actividad registrada' }}</dd>
+              </div>
+            </dl>
+          </generic-card>
+        </div>
       }
-    </generic-card>
+    </div>
   } @else {
     <generic-card tone="default" padding="md" class="error-card">
       <p>No encontramos este perfil.</p>

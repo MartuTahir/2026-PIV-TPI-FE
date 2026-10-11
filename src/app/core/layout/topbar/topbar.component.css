@@ -193,6 +193,10 @@
   color: var(--text-muted);
 }
 
+.pref-link .tpi-icon {
+  color: var(--tpi-primary);
+}
+
 .menu-item:hover {
   background: var(--bg-surface-alt);
 }
@@ -207,7 +211,7 @@
   gap: 8px;
   margin: 6px;
   padding: 10px;
-  border: 1px solid var(--border-subtle);
+  border: var(--border-width) solid var(--tpi-border);
   border-radius: var(--radius-control);
   background: var(--bg-surface-alt);
 }
@@ -230,13 +234,12 @@
 .pref-link {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 10px;
   padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
-  font-size: var(--fs-micro);
+  border-top: var(--border-width) solid var(--tpi-border);
+  font-size: var(--fs-small);
   font-weight: 600;
-  color: var(--accent-primary);
+  color: var(--tpi-text);
   text-decoration: none;
 }
 

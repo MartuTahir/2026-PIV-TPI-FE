@@ -47,7 +47,7 @@ describe('CourseMarketComingSoonPageComponent', () => {
 
     const header = element().querySelector('app-course-market-header');
     expect(header?.textContent).toContain('Programación IV');
-    expect(header?.querySelectorAll('nav a').length).toBe(5);
+    expect(header?.querySelectorAll('nav.tpi-tabs a').length).toBe(5);
   });
 
   it('shows the wallet of the course in the header once the balance is known', () => {

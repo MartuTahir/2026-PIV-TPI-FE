@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { PublicProfile } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
+import { NotificationPreferencesService } from './notification-preferences.service';
 
 class HttpGenericServiceStub {
   getEndpoint = '';
@@ -36,11 +38,22 @@ class HttpGenericServiceStub {
 describe('ProfileService', () => {
   let service: ProfileService;
   let httpService: HttpGenericServiceStub;
+  let notificationPreferences: {
+    get: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
+    notificationPreferences = {
+      get: vi.fn(),
+      update: vi.fn(),
+    };
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        { provide: NotificationPreferencesService, useValue: notificationPreferences },
+      ],
     });
     service = TestBed.inject(ProfileService);
   });
@@ -69,5 +82,13 @@ describe('ProfileService', () => {
     expect(httpService.patchBody).toEqual({ city: 'Rosario' });
     expect(httpService.patchOptions).toBeUndefined();
     expect(city).toBe('Rosario');
+  });
+
+  it('exposes the own-profile notification preference API through profile data access', () => {
+    service.notificationPreferences();
+    service.updateNotificationPreference('STAFF_ACCESS_APPROVED', false);
+
+    expect(notificationPreferences.get).toHaveBeenCalledTimes(1);
+    expect(notificationPreferences.update).toHaveBeenCalledWith('STAFF_ACCESS_APPROVED', false);
   });
 });

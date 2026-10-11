@@ -42,7 +42,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
         <div class="header-actions">
           <generic-button
-            variant="cyan"
+            variant="primary"
             size="md"
             (click)="onCreateTrigger()"
             aria-label="Crear nuevo disparador de notificación"
@@ -93,7 +93,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
           >
             <div class="empty-actions">
               <generic-button
-                variant="cyan"
+                variant="primary"
                 size="md"
                 (click)="onCreateTrigger()"
                 aria-label="Crear el primer disparador del sistema"
@@ -105,12 +105,12 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         </div>
       } @else {
         <div
-          class="table-container"
+          class="table-container tpi-table-wrap"
           tabindex="0"
           role="region"
           aria-label="Tabla de disparadores de notificación registrados"
         >
-          <table class="catalog-table" role="table" aria-label="Disparadores de notificación">
+          <table class="tpi-data" role="table" aria-label="Disparadores de notificación">
             <thead>
               <tr role="row">
                 <th scope="col">Disparador (Trigger)</th>
@@ -203,7 +203,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
                         </generic-button>
                       } @else {
                         <generic-button
-                          variant="cyan"
+                          variant="primary"
                           size="sm"
                           (click)="onOpenStatusDialog(trigger)"
                           [attr.aria-label]="'Activar disparador ' + trigger.triggerName"
@@ -306,45 +306,9 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
         margin-top: 1rem;
       }
 
-      .table-container {
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-
       .table-container:focus-visible {
         outline: 2px solid var(--tpi-primary, #2563eb);
         outline-offset: 2px;
-      }
-
-      .catalog-table {
-        width: 100%;
-        border-collapse: collapse;
-        text-align: left;
-        font-size: 0.875rem;
-      }
-
-      .catalog-table th {
-        padding: 0.75rem 1rem;
-        font-weight: 600;
-        color: var(--tpi-text-secondary, #4b5563);
-        background: var(--tpi-surface-alt);
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .catalog-table td {
-        padding: 0.875rem 1rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        vertical-align: middle;
-      }
-
-      .catalog-table tr:last-child td {
-        border-bottom: none;
-      }
-
-      .table-row:hover {
-        background-color: var(--tpi-bg);
       }
 
       .trigger-info-cell {
@@ -362,7 +326,7 @@ import { TriggerStatusDialogComponent } from '../../ui/trigger-status-dialog/tri
       .template-id {
         font-family: monospace;
         font-size: 0.75rem;
-        background: var(--tpi-surface-alt);
+        background: var(--tpi-bg-subtle, #f3f4f6);
         padding: 0.125rem 0.375rem;
         border-radius: 0.25rem;
         color: var(--tpi-text-secondary, #374151);

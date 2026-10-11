@@ -1,0 +1,227 @@
+import type { Capability } from '../../services/permissions.service';
+import type { NavIconName } from './navigation';
+
+/**
+ * Catalog of the Backoffice: its sections grouped by what the admin does in them. The shell rail
+ * shows one item per group and the Backoffice shell shows the sections of the active group as tabs.
+ */
+
+export interface BackofficeSection {
+  id: string;
+  /** Translation key of the section's name. */
+  labelKey: string;
+  route: string;
+  /** Capability the section's route requires; the section is hidden without it. */
+  capability?: Capability;
+  /** Prefix that keeps the section active, when it spans several routes. */
+  match?: string;
+}
+
+export interface BackofficeGroup {
+  id: string;
+  /** Translation key of the group's name. */
+  labelKey: string;
+  icon: NavIconName;
+  sections: BackofficeSection[];
+}
+
+const NAV = 'admin.backoffice.sections';
+
+/** Overview of the Backoffice. It is not part of any group: it is the way back to the dashboard. */
+export const HOME_SECTION: BackofficeSection = {
+  id: 'home',
+  labelKey: 'admin.backoffice.nav.home',
+  route: '/admin',
+};
+
+/** Sections of the Backoffice, grouped by what the admin does in them. */
+export const GROUPS: readonly BackofficeGroup[] = [
+  {
+    id: 'accounts',
+    labelKey: 'admin.backoffice.groups.accounts',
+    icon: 'users',
+    sections: [
+      { id: 'users', labelKey: `${NAV}.users`, route: '/admin/users', capability: 'manageUsers' },
+      {
+        id: 'whitelist',
+        labelKey: `${NAV}.whitelist`,
+        route: '/admin/whitelist',
+        capability: 'manageWhitelist',
+      },
+    ],
+  },
+  {
+    id: 'config',
+    labelKey: 'admin.backoffice.groups.config',
+    icon: 'sliders',
+    sections: [
+      {
+        id: 'parameters',
+        labelKey: `${NAV}.parameters`,
+        route: '/admin/parameters',
+        capability: 'editGlobalConfig',
+      },
+    ],
+  },
+  {
+    id: 'ai',
+    labelKey: 'admin.backoffice.groups.ai',
+    icon: 'bot',
+    sections: [
+      {
+        id: 'providers',
+        labelKey: `${NAV}.providers`,
+        route: '/admin/llm/providers',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'models',
+        labelKey: `${NAV}.models`,
+        route: '/admin/llm/models',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'calibration',
+        labelKey: `${NAV}.calibration`,
+        route: '/admin/llm/golden-set/profile',
+        match: '/admin/llm/golden-set',
+        capability: 'editGlobalConfig',
+      },
+    ],
+  },
+  {
+    id: 'monitoring',
+    labelKey: 'admin.backoffice.groups.monitoring',
+    icon: 'eye',
+    sections: [
+      {
+        id: 'alerts',
+        labelKey: `${NAV}.alerts`,
+        route: '/admin/alerts',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ingestion',
+        labelKey: `${NAV}.ingestion`,
+        route: '/admin/ingestion',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'teacher-panel',
+        labelKey: `${NAV}.teacherPanel`,
+        route: '/admin/reports/teacher',
+        capability: 'viewTeacherPanel',
+      },
+      {
+        id: 'kpis',
+        labelKey: `${NAV}.kpis`,
+        route: '/admin/reports/kpis',
+        capability: 'editGlobalConfig',
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    labelKey: 'admin.backoffice.groups.reports',
+    icon: 'report',
+    sections: [
+      {
+        id: 'report-builder',
+        labelKey: `${NAV}.reportBuilder`,
+        route: '/admin/reports/builder',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'audit',
+        labelKey: `${NAV}.audit`,
+        route: '/admin/audit',
+        capability: 'editGlobalConfig',
+      },
+    ],
+  },
+];
+
+export const SECTIONS: readonly BackofficeSection[] = [
+  HOME_SECTION,
+  ...GROUPS.flatMap(group => group.sections),
+];
+
+/**
+ * Screens that hang from a section: where they live (a segment starting with a colon takes any value),
+ * the section they belong to and the translation key of the name of the screen, which receives the
+ * value of that segment as `name`.
+ */
+export const SUB_SCREENS: readonly {
+  segments: readonly string[];
+  sectionId: string;
+  labelKey: string;
+}[] = [
+  {
+    segments: ['admin', 'parameters', ':key', 'history'],
+    sectionId: 'parameters',
+    labelKey: 'admin.backoffice.screens.parameterHistory',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'runs'],
+    sectionId: 'calibration',
+    labelKey: 'admin.backoffice.screens.goldenSetRuns',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'cases'],
+    sectionId: 'calibration',
+    labelKey: 'admin.backoffice.screens.goldenSetCases',
+  },
+  {
+    segments: ['admin', 'reports', 'teacher', ':courseId'],
+    sectionId: 'teacher-panel',
+    labelKey: 'admin.backoffice.screens.course',
+  },
+  {
+    segments: ['admin', 'users', 'new'],
+    sectionId: 'users',
+    labelKey: 'admin.backoffice.screens.userCreate',
+  },
+  {
+    segments: ['admin', 'users', ':id', 'role'],
+    sectionId: 'users',
+    labelKey: 'admin.backoffice.screens.userRole',
+  },
+];
+
+/**
+ * Decodes a URL segment; a badly encoded one (for example `%E0%A4%A`) is returned as it came,
+ * because `decodeURIComponent` throws on it and the breadcrumb must not break the layout.
+ *
+ * @param segment URL segment as it arrived.
+ * @returns the decoded segment, or the raw one when it cannot be decoded.
+ */
+function safeDecode(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}
+
+/**
+ * Matches a path against the location of a screen.
+ *
+ * @param path path of the current URL, without query or fragment.
+ * @param segments location of the screen; a segment starting with a colon takes any value.
+ * @returns the value of the colon segment ('' when there is none), or null when it does not match.
+ */
+export function matchScreen(path: string, segments: readonly string[]): string | null {
+  const parts = path.split('/').filter(part => part !== '');
+  if (parts.length !== segments.length) {
+    return null;
+  }
+  let param = '';
+  for (let index = 0; index < segments.length; index++) {
+    if (segments[index].startsWith(':')) {
+      param = safeDecode(parts[index]);
+    } else if (segments[index] !== parts[index]) {
+      return null;
+    }
+  }
+  return param;
+}

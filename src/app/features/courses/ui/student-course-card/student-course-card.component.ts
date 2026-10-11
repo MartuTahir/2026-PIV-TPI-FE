@@ -919,6 +919,7 @@ export class StudentCourseCardComponent {
   readonly view = input<ViewMode>('cards');
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
+  readonly chatOpened = output<string>();
 
   protected readonly formattedCoins = computed(() =>
     NUMBER.format(this.course().stats?.coins ?? 0),
