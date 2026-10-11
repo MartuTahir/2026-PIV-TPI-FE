@@ -21,6 +21,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
+import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
   SectionFormModalComponent,
   SectionFormValue,
@@ -313,12 +314,7 @@ export class CohortSectionDetailPageComponent {
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
 
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
-    return [
-      { id: 'add-resource', label: 'Actividad o recurso' },
-      ...(canAddSubsection ? [{ id: 'add-subsection', label: 'Subsección' }] : []),
-    ];
-  }
+  readonly contentActionItems = contentActionItems;
 
   handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'add-resource') {
