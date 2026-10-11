@@ -39,3 +39,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.control-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  user-select: none;
+}
+
+:host ::ng-deep .control-disabled,
+:host ::ng-deep .control-disabled * {
+  cursor: not-allowed;
+}
+
+:host ::ng-deep .control-disabled input,
+:host ::ng-deep .control-disabled select,
+:host ::ng-deep .control-disabled textarea,
+:host ::ng-deep .control-disabled button {
+  cursor: not-allowed;
+  pointer-events: none;
+}

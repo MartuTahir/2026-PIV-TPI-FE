@@ -34,6 +34,16 @@
         [error]="titleError()"
         [disabled]="submitting()"
       />
+      <generic-textarea
+        [label]="'challengeForm.fields.description' | t"
+        [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+        [(value)]="description"
+        [error]="descriptionError()"
+        [disabled]="submitting()"
+        [rows]="3"
+        [maxLength]="100"
+        [showCount]="true"
+      />
       <div class="form-row">
         <generic-select
           [label]="'challengeForm.fields.type' | t"
@@ -74,6 +84,12 @@
           [disabled]="submitting()"
         />
       </div>
+      <generic-input
+        type="datetime-local"
+        [label]="'challengeForm.fields.deadline' | t"
+        [(value)]="deadline"
+        [disabled]="submitting()"
+      />
       <generic-switch
         [label]="'challengeForm.fields.mandatory' | t"
         [hint]="'challengeForm.fields.mandatoryHint' | t"
@@ -81,33 +97,6 @@
         (checkedChange)="mandatory.set($event)"
         [disabled]="submitting()"
       />
-    </section>
-    <section
-      class="form-section"
-      data-form-view="details"
-      [hidden]="activeTab() !== 'details'"
-      role="tabpanel"
-      id="challenge-form-panel-details"
-      aria-labelledby="challenge-form-tab-details"
-    >
-      <div class="form-section">
-        <generic-textarea
-          [label]="'challengeForm.fields.description' | t"
-          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-          [(value)]="description"
-          [error]="descriptionError()"
-          [disabled]="submitting()"
-          [rows]="3"
-          [maxLength]="100"
-          [showCount]="true"
-        />
-        <generic-input
-          type="datetime-local"
-          [label]="'challengeForm.fields.deadline' | t"
-          [(value)]="deadline"
-          [disabled]="submitting()"
-        />
-      </div>
     </section>
     <section
       class="form-section"

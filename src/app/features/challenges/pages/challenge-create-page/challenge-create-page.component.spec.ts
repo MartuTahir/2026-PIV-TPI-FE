@@ -76,12 +76,9 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('has a tab per settings group and preserves values across tabs', async () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(8);
-    expect(root.querySelector<HTMLElement>('[data-form-view="details"]')?.hidden).toBe(true);
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(7);
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
-    component.setTab('details');
-    await fixture.whenStable();
     component.description.set('A description');
     component.deadline.set('2030-01-01T12:00');
     component.setTab('rewards');
@@ -101,12 +98,13 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
-  it('opens the details tab and focuses an invalid description', async () => {
+  it('switches to basic tab and focuses an invalid description', async () => {
     component.title.set('Algoritmos');
     component.description.set('B'.repeat(101));
+    component.setTab('rewards');
     component.onSubmit();
     await fixture.whenStable();
-    expect(component.activeTab()).toBe('details');
+    expect(component.activeTab()).toBe('basic');
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea',
     );
