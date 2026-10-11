@@ -77,19 +77,25 @@ const challenges: NavItem = {
   icon: 'swords',
 };
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
-const chat: NavItem = { path: '/chat', labelKey: 'navbar.items.community', icon: 'chat' };
+/** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
+export const CHAT_ITEM: NavItem = {
+  path: '/chat',
+  labelKey: 'navbar.items.community',
+  icon: 'chat',
+};
+
+/** Roles that get the chat shortcut in the top bar. */
+export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR'];
 const marketplace: NavItem = {
   path: '/marketplace',
   labelKey: 'navbar.items.marketplace',
   icon: 'bag',
 };
-const roadmap: NavItem = { path: '/roadmap', labelKey: 'navbar.items.roadmap', icon: 'map' };
-const aiTutor: NavItem = { path: '/ai-tutor', labelKey: 'navbar.items.aiTutor', icon: 'bot' };
-const surveys: NavItem = { path: '/surveys', labelKey: 'navbar.items.surveys', icon: 'survey' };
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
  * role may open (it leads to the group's first section, the rest are tabs inside the screen).
+ * Courses and challenges stay reachable below.
  *
  * @param can whether the session holds a capability; groups left without sections are left out.
  */
@@ -112,8 +118,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  // Courses and challenges links are disabled for the Backoffice for now.
-  return { primary: [overview, ...groupItems], secondary: [] };
+  return { primary: [overview, ...groupItems], secondary: [courses, challenges] };
 }
 
 /** Everything the Backoffice offers, for a role that may open it all. */
@@ -131,19 +136,18 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       challenges,
       ranking,
       { path: '/accounting', labelKey: 'navbar.items.economy', icon: 'coin' },
-      chat,
     ],
-    secondary: [marketplace, roadmap, aiTutor, surveys],
+    secondary: [],
   },
   PROFESSOR: {
     primary: [
+      dashboard,
       courses,
       challenges,
       { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
       marketplace,
-      chat,
     ],
-    secondary: [dashboard, roadmap, surveys],
+    secondary: [],
   },
   GESTOR: ADMIN_NAVIGATION,
   ADMIN: ADMIN_NAVIGATION,

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
+import { CourseCardComponent } from '../../../../core/ui/course-card/course-card.component';
 import { StudentCourse } from '../../data-access/student-courses.models';
 
 /**
@@ -16,10 +17,10 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericButton, GenericCard],
+  imports: [GenericButton, GenericCard, CourseCardComponent],
   template: `
     @if (view() === 'list') {
-      <generic-card padding="md">
+      <generic-card padding="none">
         <article class="row-card">
           <div class="row-titles">
             <h3 class="row-name">{{ course().name }}</h3>
@@ -34,6 +35,7 @@ import { StudentCourse } from '../../data-access/student-courses.models';
               (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
+              <span class="enter-arrow" aria-hidden="true">→</span>
             </generic-button>
             <generic-button
               variant="secondary"
@@ -48,32 +50,13 @@ import { StudentCourse } from '../../data-access/student-courses.models';
         </article>
       </generic-card>
     } @else {
-      <generic-card padding="md">
-        <article class="grid-card">
-          <span class="grid-period">{{ course().period }}</span>
-          <h3 class="grid-name" [title]="course().name">{{ course().name }}</h3>
-          <div class="grid-foot">
-            <generic-button
-              variant="primary"
-              size="sm"
-              type="button"
-              [ariaLabel]="enterLabel() + ': ' + course().name"
-              (click)="opened.emit(course().id)"
-            >
-              {{ enterLabel() }}
-            </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              [ariaLabel]="'Chat del curso: ' + course().name"
-              (click)="chatOpened.emit(course().id)"
-            >
-              Chat
-            </generic-button>
-          </div>
-        </article>
-      </generic-card>
+      <app-course-card
+        [course]="course()"
+        [enterLabel]="enterLabel()"
+        [chat]="true"
+        (opened)="opened.emit($event)"
+        (chatOpened)="chatOpened.emit($event)"
+      />
     }
   `,
   styles: `
@@ -81,27 +64,6 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       display: block;
     }
 
-    .grid-card {
-      display: grid;
-      gap: 0.5rem;
-    }
-
-    .grid-period {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .grid-name {
-      margin: 0;
-      font-size: 1rem;
-      line-height: 1.3;
-      overflow: hidden;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-    }
-
-    .grid-foot,
     .row-action {
       display: flex;
       justify-content: flex-end;
@@ -110,19 +72,21 @@ import { StudentCourse } from '../../data-access/student-courses.models';
     }
 
     .row-card {
+      padding: 1.25rem;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
       gap: 1rem;
+      border-left: var(--border-width) solid var(--tpi-primary);
     }
 
     .row-name {
       margin: 0;
-      font-size: 1rem;
+      font-size: var(--fs-body);
     }
 
     .row-meta {
-      font-size: 0.875rem;
+      font-size: var(--fs-small);
       color: var(--tpi-text-secondary);
     }
 
@@ -130,6 +94,32 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       display: grid;
       gap: 0.15rem;
       min-width: 0;
+    }
+
+    .enter-arrow {
+      display: inline-block;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      generic-card {
+        border-radius: var(--radius-card);
+        transition:
+          transform 0.18s var(--ease-out),
+          box-shadow 0.18s var(--ease-out);
+      }
+
+      :host(:hover) generic-card {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-card);
+      }
+
+      .enter-arrow {
+        transition: transform 0.18s var(--ease-out);
+      }
+
+      :host(:hover) .enter-arrow {
+        transform: translateX(3px);
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

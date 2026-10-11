@@ -29,18 +29,19 @@ describe('shell navigation', () => {
       '/challenges',
       '/ranking',
       '/accounting',
-      '/chat',
     ]);
+    expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors course management first', () => {
+  it('gives professors the home first, then course management', () => {
     expect(primaryPaths('PROFESSOR')).toEqual([
+      '/dashboard',
       '/courses',
       '/challenges',
       '/ranking',
       '/marketplace',
-      '/chat',
     ]);
+    expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
   it('gives admins the overview and one item per Backoffice group', () => {
@@ -52,7 +53,10 @@ describe('shell navigation', () => {
       '/admin/alerts',
       '/admin/reports/builder',
     ]);
-    expect(NAVIGATION_BY_ROLE.ADMIN.secondary).toEqual([]);
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
+      '/courses',
+      '/challenges',
+    ]);
   });
 
   it('leaves out the groups the session cannot open and leads to the first section it can', () => {

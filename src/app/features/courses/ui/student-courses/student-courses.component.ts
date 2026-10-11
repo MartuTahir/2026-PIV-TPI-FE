@@ -84,23 +84,26 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     </div>
 
     <nav class="tabs-nav" aria-label="Filtrar por ciclo de cursada">
-      <generic-tabs [tabs]="tabs()" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
+      <generic-tabs [tabs]="tabs" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
     </nav>
 
     <div class="toolbar">
-      <generic-search-field
-        label="Buscar materia"
-        placeholder="Buscar materia..."
-        clearLabel="Limpiar búsqueda"
-        size="sm"
-        [(value)]="search"
-      />
-      <generic-select
-        label="Ordenar cursos"
-        [options]="sortOptions"
-        [value]="sort()"
-        (valueChange)="onSortChange($event)"
-      />
+      <div class="toolbar-left">
+        <generic-search-field
+          class="toolbar-search"
+          label="Buscar materia"
+          placeholder="Buscar materia..."
+          clearLabel="Limpiar búsqueda"
+          [(value)]="search"
+        />
+        <div class="toolbar-sort" role="group" aria-label="Ordenar cursos">
+          <generic-select
+            [options]="sortOptions"
+            [value]="sort()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
+      </div>
       <generic-view-toggle
         groupLabel="Modo de visualización"
         cardsLabel="Tarjeta"
@@ -168,15 +171,51 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     .toolbar {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
-      align-items: flex-end;
-      margin-bottom: 1.25rem;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.75rem;
+      background: var(--tpi-surface);
+      border: var(--border-width) solid var(--tpi-border);
+      border-radius: var(--radius-card);
+    }
+
+    .toolbar-left {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .toolbar-search {
+      flex: 1 1 15rem;
+      max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 15rem;
     }
 
     .courses-grid {
+      --courses-cols: 3;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+      grid-template-columns: repeat(var(--courses-cols), minmax(0, 1fr));
       gap: 1.25rem;
+    }
+
+    @media (width <= 900px) {
+      .courses-grid {
+        --courses-cols: 2;
+      }
+    }
+
+    @media (width <= 560px) {
+      .courses-grid {
+        --courses-cols: 1;
+      }
     }
 
     .courses-rows {
@@ -206,18 +245,11 @@ export class StudentCoursesComponent {
     { value: 'name', label: 'Ordenar por nombre' },
   ];
 
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    const all = this.courses();
-    return [
-      { id: 'active', label: 'En curso', count: all.filter(course => course.active).length },
-      {
-        id: 'history',
-        label: 'Historial / Anteriores',
-        count: all.filter(course => !course.active).length,
-      },
-      { id: 'all', label: 'Todas', count: all.length },
-    ];
-  });
+  readonly tabs: GenericTabItem[] = [
+    { id: 'active', label: 'En curso' },
+    { id: 'history', label: 'Historial / Anteriores' },
+    { id: 'all', label: 'Todas' },
+  ];
 
   readonly subtitle = computed<string>(() => TAB_SUBTITLES[this.tab()]);
 

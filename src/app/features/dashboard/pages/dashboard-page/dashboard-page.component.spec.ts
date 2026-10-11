@@ -84,7 +84,7 @@ describe('DashboardPageComponent', () => {
 
     expect(enabled()).toBe(true);
     expect(element().textContent).toContain('Programación IV');
-    expect(element().textContent).toContain('mar 2026 – jul 2026');
+    expect(element().textContent).not.toContain('mar 2026 – jul 2026');
     expect(element().textContent).toContain('Sin vencimientos');
     expect(element().querySelector('.timeline-list')).toBeNull();
   });
@@ -93,7 +93,7 @@ describe('DashboardPageComponent', () => {
     create(['STUDENT']);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    element().querySelector<HTMLElement>('.recent-foot button')?.click();
+    element().querySelector<HTMLElement>('.recent-card button')?.click();
 
     expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'cohort-prog4']);
   });

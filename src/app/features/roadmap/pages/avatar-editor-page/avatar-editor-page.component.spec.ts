@@ -36,13 +36,13 @@ describe('AvatarEditorPage (3D)', () => {
       ?.querySelector('select') ?? undefined;
 
   it('renders the modular 3D editor with controls and the live preview', () => {
-    expect(el.textContent).toContain('ARQUETIPO');
-    expect(el.textContent).toContain('VISTA PREVIA 3D');
+    expect(el.textContent).toContain('Arquetipo');
+    expect(el.textContent).toContain('Se guarda solo al cambiar');
   });
 
   it('applies an archetype and saves it to the modular config', () => {
-    const archetype = selectByLabel('ARQUETIPO');
-    expect(archetype, 'select de ARQUETIPO').toBeTruthy();
+    const archetype = selectByLabel('Arquetipo');
+    expect(archetype, 'select de Arquetipo').toBeTruthy();
     archetype!.value = 'Barbarian';
     archetype!.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -52,11 +52,11 @@ describe('AvatarEditorPage (3D)', () => {
     expect(saved.characterClass).toBe('Barbarian');
   });
 
-  it('navigates back to the student map via AL MAPA', () => {
+  it('navigates back to the student map via Al mapa', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-    const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('AL MAPA'));
-    expect(button, 'botón AL MAPA').toBeTruthy();
+    const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('Al mapa'));
+    expect(button, 'botón Al mapa').toBeTruthy();
     button!.click();
     expect(navigate).toHaveBeenCalledOnce();
     const url = router.serializeUrl(navigate.mock.calls[0][0] as UrlTree);
