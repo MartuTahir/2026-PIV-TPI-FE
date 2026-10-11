@@ -84,7 +84,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     </div>
 
     <nav class="tabs-nav" aria-label="Filtrar por ciclo de cursada">
-      <generic-tabs [tabs]="tabs()" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
+      <generic-tabs [tabs]="tabs" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
     </nav>
 
     <div class="toolbar">
@@ -255,18 +255,11 @@ export class StudentCoursesComponent {
     { value: 'name', label: 'Ordenar por nombre' },
   ];
 
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    const all = this.courses();
-    return [
-      { id: 'active', label: 'En curso', count: all.filter(course => course.active).length },
-      {
-        id: 'history',
-        label: 'Historial / Anteriores',
-        count: all.filter(course => !course.active).length,
-      },
-      { id: 'all', label: 'Todas', count: all.length },
-    ];
-  });
+  readonly tabs: GenericTabItem[] = [
+    { id: 'active', label: 'En curso', icon: 'book' },
+    { id: 'history', label: 'Historial / Anteriores', icon: 'clock' },
+    { id: 'all', label: 'Todas', icon: 'folder' },
+  ];
 
   readonly subtitle = computed<string>(() => TAB_SUBTITLES[this.tab()]);
 
