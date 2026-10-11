@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
+import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -67,6 +68,12 @@ export class TopbarComponent {
 
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+
+  protected readonly chat = CHAT_ITEM;
+  protected readonly hasChat = computed(() => {
+    const role = this.user()?.role;
+    return role !== undefined && ROLES_WITH_CHAT.includes(role);
+  });
 
   protected readonly menuOpen = signal(false);
   protected readonly theme = this.themeService.theme;

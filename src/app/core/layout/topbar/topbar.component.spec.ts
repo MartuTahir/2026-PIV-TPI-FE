@@ -72,6 +72,19 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('[aria-label="auth.stage.theme"]')).toBeNull();
   });
 
+  it('puts the community chat next to the notifications for students and professors', () => {
+    const chatLink = (): Element | null => host().querySelector('.actions > a[href="/chat"]');
+    expect(chatLink()).not.toBeNull();
+
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'ADMIN',
+    });
+    fixture.detectChanges();
+    expect(chatLink()).toBeNull();
+  });
+
   it('keeps the gamification shortcuts out of the staff menu', () => {
     trigger().click();
     fixture.detectChanges();
