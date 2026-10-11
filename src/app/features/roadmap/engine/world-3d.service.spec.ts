@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
 import { AvatarModularService } from './avatar-modular.service';
-import { buildFire } from './zombie-props';
+import { buildFire, seededRand } from './zombie-props';
+import { ZOMBIE_CAMPFIRE, ZOMBIE_WRECK } from '../domain/world-gen/zombie-assets';
 import { World3dService } from './world-3d.service';
 
 interface Disposable {
@@ -29,6 +30,13 @@ interface ZombieInternals {
     owned: Set<Disposable>,
   ): Promise<void>;
   registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void;
+  buildProcedural(model: string, rand?: () => number): THREE.Group;
+  decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number;
+  updateZombies(dt: number, px: number, pz: number): void;
+  updateCampfires(t: number, dt: number): void;
+  applyCampfireFx(c: unknown): void;
+  effectsOn: boolean;
+  reducedMotion: boolean;
 }
 
 type SpiedDisposable = Disposable & { dispose: Mock<() => void> };
@@ -280,6 +288,150 @@ describe('World3dService zombie biome teardown', () => {
 
       expect(probe.dispose).toHaveBeenCalled();
       expect(root.children.filter(c => (c as THREE.InstancedMesh).isInstancedMesh)).toHaveLength(0);
+    });
+  });
+
+  describe('applyZombieBackdrop rebuilds', () => {
+    it('keeps the skyline when the theme changes and only the background is reapplied', () => {
+      const build = vi
+        .spyOn(
+          world as unknown as { buildZombieSkyline: () => Promise<void> },
+          'buildZombieSkyline',
+        )
+        .mockResolvedValue();
+
+      internals.applyZombieBackdrop();
+      const first = internals.zombieSkyline;
+      internals.scene.background = null;
+      internals.applyZombieBackdrop();
+
+      expect(build).toHaveBeenCalledTimes(1);
+      expect(internals.zombieSkyline).toBe(first);
+      expect(internals.scene.background).not.toBeNull();
+      expect(internals.scene.fog).not.toBeNull();
+    });
+
+    it('builds again once the backdrop was disposed', () => {
+      const build = vi
+        .spyOn(
+          world as unknown as { buildZombieSkyline: () => Promise<void> },
+          'buildZombieSkyline',
+        )
+        .mockResolvedValue();
+
+      internals.applyZombieBackdrop();
+      internals.disposeZombieBackdrop();
+      internals.applyZombieBackdrop();
+
+      expect(build).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('reduced motion and effects', () => {
+    function actor(): { mixer: THREE.AnimationMixer; update: Mock<(dt: number) => void> } {
+      const root = new THREE.Group();
+      const mixer = new THREE.AnimationMixer(root);
+      const clip = new THREE.AnimationClip('Idle', 1, []);
+      const idle = mixer.clipAction(clip);
+      const reach = mixer.clipAction(clip);
+      internals.zombieActors = [{ root, mixer, idle, reach, baseYaw: 0, near: false }];
+      return { mixer, update: vi.spyOn(mixer, 'update') as unknown as Mock<(dt: number) => void> };
+    }
+
+    it('animates the zombies by default', () => {
+      const { update } = actor();
+      internals.updateZombies(0.016, 0, 0);
+      expect(update).toHaveBeenCalled();
+    });
+
+    it('leaves the zombies still with reduced motion', () => {
+      const { update } = actor();
+      internals.reducedMotion = true;
+      internals.updateZombies(0.016, 0, 0);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it('leaves the fires still with reduced motion', () => {
+      const fire = buildFire(1, true, false);
+      internals.registerCampfire(fire);
+      const flame = fire.children.find(c => c.userData['flame']) as THREE.Mesh;
+      const before = flame.scale.y;
+      internals.reducedMotion = true;
+
+      internals.updateCampfires(1.3, 0.016);
+
+      expect(flame.scale.y).toBe(before);
+    });
+
+    it('flickers the fires otherwise', () => {
+      const fire = buildFire(1, true, false);
+      internals.registerCampfire(fire);
+      const flame = fire.children.find(c => c.userData['flame']) as THREE.Mesh;
+      const before = flame.scale.y;
+
+      internals.updateCampfires(1.3, 0.016);
+
+      expect(flame.scale.y).not.toBe(before);
+    });
+
+    it('turns a fire light off with its intensity, not its visibility', () => {
+      const fire = buildFire(1, true, false);
+      internals.registerCampfire(fire);
+      const light = fire.children.find(
+        c => (c as THREE.PointLight).isPointLight,
+      ) as THREE.PointLight;
+      expect(light.intensity).toBeGreaterThan(0);
+
+      world.setEffectsEnabled(false);
+      expect(light.intensity).toBe(0);
+      expect(light.visible).toBe(true);
+
+      world.setEffectsEnabled(true);
+      expect(light.intensity).toBeGreaterThan(0);
+      expect(light.visible).toBe(true);
+    });
+  });
+
+  describe('procedural zombie decor', () => {
+    const tile = { q: 3, r: -2, ox: 0.25, oz: 0, model: ZOMBIE_WRECK };
+
+    it('gives the same piece the same seed on every visit', () => {
+      expect(internals.decorSeed(tile)).toBe(internals.decorSeed({ ...tile }));
+    });
+
+    it('gives different pieces different seeds', () => {
+      const seeds = new Set([
+        internals.decorSeed(tile),
+        internals.decorSeed({ ...tile, q: 4 }),
+        internals.decorSeed({ ...tile, r: 5 }),
+        internals.decorSeed({ ...tile, ox: 0.5 }),
+        internals.decorSeed({ ...tile, model: 'proc:tronco' }),
+      ]);
+      expect(seeds.size).toBe(5);
+    });
+
+    it('builds the same wreck from the same seed', () => {
+      const a = internals.buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
+      const b = internals.buildProcedural(ZOMBIE_WRECK, seededRand(internals.decorSeed(tile)));
+      expect(a.children[0].rotation.y).toBe(b.children[0].rotation.y);
+    });
+
+    it('builds the campfire with the shared fire: three flames, a light and sparks', () => {
+      const camp = internals.buildProcedural(ZOMBIE_CAMPFIRE);
+      const flagged = (flag: string): number => {
+        let n = 0;
+        camp.traverse(o => {
+          if (o.userData[flag]) n++;
+        });
+        return n;
+      };
+      let lights = 0;
+      camp.traverse(o => {
+        if ((o as THREE.PointLight).isPointLight) lights++;
+      });
+      expect(flagged('flame')).toBe(3);
+      expect(flagged('sparks')).toBe(1);
+      expect(lights).toBe(1);
     });
   });
 

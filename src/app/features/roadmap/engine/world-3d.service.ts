@@ -10,9 +10,11 @@ import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
   buildDeadTree,
   buildFallenTrunk,
+  buildFire,
   buildWreckedCar,
   disposeSmokeTexture,
   seededRand,
+  type Rand,
 } from './zombie-props';
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
@@ -97,6 +99,9 @@ interface ZombiePatrol {
 interface Disposable {
   dispose(): void;
 }
+
+/** Resting intensity of a campfire's light (it flickers around it). */
+const CAMPFIRE_LIGHT = 7;
 
 /** Walking speed of a patrolling zombie (world units per second). */
 const ZOMBIE_WALK_SPEED = 0.55;
@@ -439,6 +444,8 @@ export class World3dService {
   private zombieOwned = new Set<Disposable>();
   /** Time uniform of the storm sky shader, advanced by the render loop. */
   private stormSkyTime: THREE.IUniform<number> | null = null;
+  /** Island the current skyline was built around (center and radius), to skip useless rebuilds. */
+  private zombieSkylineKey = '';
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
 
@@ -915,8 +922,17 @@ export class World3dService {
     return stack;
   }
 
+  /** Same seed for the same piece of decor on every visit: its tile, offset and model. */
+  private decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number {
+    let h = Math.imul(d.q, 73856093) ^ Math.imul(d.r, 19349663);
+    h ^= Math.imul(Math.round((d.ox ?? 0) * 1000), 83492791);
+    h ^= Math.imul(Math.round((d.oz ?? 0) * 1000), 2654435761);
+    for (let i = 0; i < d.model.length; i++) h = Math.imul(h ^ d.model.charCodeAt(i), 16777619);
+    return h;
+  }
+
   /** Procedural vegetation (`proc:` models — no assets). */
-  private buildProcedural(model: string): THREE.Group {
+  private buildProcedural(model: string, rand: Rand = Math.random): THREE.Group {
     const g = new THREE.Group();
     if (model === 'proc:palmera') {
       // palm: segmented trunk with a curve + crown of flat leaves
@@ -954,15 +970,15 @@ export class World3dService {
         g.add(leaf);
       }
     } else if (model === ZOMBIE_WRECK || model === ZOMBIE_WRECK_FIRE) {
-      const car = buildWreckedCar(Math.random, model === ZOMBIE_WRECK_FIRE);
+      const car = buildWreckedCar(rand, model === ZOMBIE_WRECK_FIRE);
       car.scale.setScalar(1.5);
       g.add(car);
     } else if (model === ZOMBIE_DEAD_TREE) {
-      const tree = buildDeadTree(Math.random);
-      tree.scale.setScalar(1.3 + Math.random() * 0.6);
+      const tree = buildDeadTree(rand);
+      tree.scale.setScalar(1.3 + rand() * 0.6);
       g.add(tree);
     } else if (model === ZOMBIE_TRUNK) {
-      g.add(buildFallenTrunk(Math.random));
+      g.add(buildFallenTrunk(rand));
     } else if (model === ZOMBIE_CAMPFIRE) {
       const stoneMat = new THREE.MeshStandardMaterial({
         color: 0x55595a,
@@ -984,50 +1000,10 @@ export class World3dService {
         log.position.y = 0.1;
         g.add(log);
       }
-      const flameDefs: [number, number, number][] = [
-        [0.55, 0.2, 0xff5a14],
-        [0.42, 0.15, 0xff9a1f],
-        [0.3, 0.1, 0xffe27a],
-      ];
-      for (const [h, r, color] of flameDefs) {
-        const flame = new THREE.Mesh(
-          new THREE.ConeGeometry(r, h, 7, 1, true),
-          new THREE.MeshBasicMaterial({
-            color,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-          }),
-        );
-        flame.position.set(0, 0.12 + h / 2, 0);
-        flame.userData['flame'] = true;
-        g.add(flame);
-      }
-      const light = new THREE.PointLight(0xff8a2a, 7, 9, 1.6);
-      light.position.y = 0.7;
-      g.add(light);
-      const sparkGeo = new THREE.BufferGeometry();
-      const pos = new Float32Array(14 * 3);
-      for (let i = 0; i < 14; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 0.3;
-        pos[i * 3 + 1] = 0.45 + Math.random() * 1.7;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
-      }
-      sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const sparkPoints = new THREE.Points(
-        sparkGeo,
-        new THREE.PointsMaterial({
-          color: 0xffc04a,
-          size: 0.07,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      sparkPoints.userData['sparks'] = true;
-      g.add(sparkPoints);
+      // The fire itself is the shared one (flames, warm light and sparks) set on the logs
+      const fire = buildFire(1, true, false);
+      fire.position.y = 0.12;
+      g.add(fire);
     } else if (model === 'proc:huesos') {
       // skeleton: ivory skull + ribs, low profile over the sand
       const boneMat = new THREE.MeshStandardMaterial({
@@ -1120,7 +1096,8 @@ export class World3dService {
   }
 
   private updateZombies(dt: number, px: number, pz: number): void {
-    if (!this.effectsOn) return;
+    // Reduced motion: the pack stays in its rest pose, like the rest of the animated scenery
+    if (!this.effectsOn || this.reducedMotion) return;
     for (const z of this.zombieActors) {
       const dx = px - z.root.position.x;
       const dz = pz - z.root.position.z;
@@ -1174,7 +1151,7 @@ export class World3dService {
   }
 
   private updateCampfires(t: number, dt: number): void {
-    if (!this.effectsOn) return;
+    if (!this.effectsOn || this.reducedMotion) return;
     for (const c of this.campfires) {
       const n = Math.sin(t * 13 + c.phase) * 0.5 + Math.sin(t * 7.3 + c.phase * 2) * 0.5;
       c.flames.forEach((f, i) => {
@@ -1182,7 +1159,7 @@ export class World3dService {
         f.scale.set(1 - n * 0.08, k, 1 - n * 0.08);
         f.rotation.y += dt * (1.5 + i);
       });
-      if (c.light) c.light.intensity = 7 + n * 2.2;
+      if (c.light) c.light.intensity = CAMPFIRE_LIGHT + n * 2.2;
       const sc = (c.sparks.userData['scale'] as number | undefined) ?? 1;
       const attr = c.sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
       const arr = attr.array as Float32Array;
@@ -1323,7 +1300,8 @@ export class World3dService {
     for (const f of c.flames) f.visible = on;
     c.sparks.visible = on;
     if (c.smoke) c.smoke.visible = on;
-    if (c.light) c.light.visible = on;
+    // Intensity instead of `visible`: hiding a light changes the light count and recompiles shaders
+    if (c.light) c.light.intensity = on ? CAMPFIRE_LIGHT : 0;
   }
 
   /** With the effects off the zombies freeze in their rest pose, facing where they were placed. */
@@ -1426,7 +1404,12 @@ export class World3dService {
     const { cx, cz, radius: islandR } = this.islandBounds();
     const radius = islandR + 60;
     this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
+    // A theme change resets the background and fog above, but the skyline does not depend on the
+    // theme: keep it unless the island it surrounds changed.
+    const key = `${cx}|${cz}|${islandR}`;
+    if (this.zombieSkyline && this.zombieSkylineKey === key) return;
     this.disposeZombieBackdrop();
+    this.zombieSkylineKey = key;
     const root = new THREE.Group();
     root.position.set(cx, 0, cz);
     this.zombieSkyline = root;
@@ -1471,6 +1454,7 @@ export class World3dService {
       this.zombieSkyline = null;
     }
     this.stormSkyTime = null;
+    this.zombieSkylineKey = '';
     for (const item of this.zombieOwned) item.dispose();
     this.zombieOwned = new Set<Disposable>();
   }
@@ -2087,7 +2071,6 @@ export class World3dService {
 
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
-    this.applyBiome();
 
     this.charController = new CharacterController(this.assets, this.sx, this.sz);
     this.charController.bindInput();
@@ -2411,7 +2394,7 @@ export class World3dService {
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
-        ? this.buildProcedural(d.model)
+        ? this.buildProcedural(d.model, seededRand(this.decorSeed(d)))
         : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
