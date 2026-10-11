@@ -204,22 +204,5 @@ describe('CourseAccountingService', () => {
       await settle();
       expect(course.value()?.coins).toBe(70);
     });
-
-    it('equips locally on top of the loaded course', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
-      const course = openCourse('c-1');
-      await settle();
-      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
-      http.expectOne(ITEMS_URL).flush(INVENTORY);
-      http.expectOne(XP_URL).flush(XP);
-      await settle();
-
-      const ref = { courseId: 'c-1', challengeType: 'practical' as const, slotIndex: 0 };
-      expect(course.equipItem({ ...ref, itemId: 'SHIELD:Escudo' })).toBe(true);
-      expect(course.value()?.equippedItems[0].slots[0]?.name).toBe('Escudo');
-
-      expect(course.unequipItem(ref)).toBe(true);
-      expect(course.value()?.equippedItems[0].slots[0]).toBeNull();
-    });
   });
 });

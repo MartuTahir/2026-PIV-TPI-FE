@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
-import { CHALLENGE_TYPE_META } from './accounting.models';
+import { ITEM_SCOPE_SECTIONS } from './accounting.models';
 
-describe('CHALLENGE_TYPE_META', () => {
-  const metas = Object.values(CHALLENGE_TYPE_META);
+describe('ITEM_SCOPE_SECTIONS', () => {
+  const sections = [...ITEM_SCOPE_SECTIONS];
 
   it('never paints a content category with a status tone', () => {
-    expect(metas.map(meta => meta.tone)).not.toContain('danger');
+    const tones = sections.map(section => section.tone);
+
+    expect(tones).not.toContain('danger');
+    expect(tones).not.toContain('red');
   });
 
   it('gives every category a distinct tone + appearance', () => {
-    const looks = metas.map(meta => `${meta.tone}/${meta.appearance}`);
+    const looks = sections.map(section => `${section.tone}/${section.appearance}`);
 
     expect(new Set(looks).size).toBe(looks.length);
   });

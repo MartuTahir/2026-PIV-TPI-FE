@@ -111,8 +111,6 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       isLoading: signal(options.accounting?.loading ?? false),
       error: signal(failureOf(options.accounting)),
       reload: vi.fn<() => void>(),
-      equipItem: vi.fn(),
-      unequipItem: vi.fn(),
     };
     return accounting;
   };
@@ -206,7 +204,7 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open(`/accounting?course=${second.courseId}`);
 
       Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Equipar ítems'))
+        .find(button => button.textContent?.includes('Ver inventario'))
         ?.click();
       await settle(harness);
 
@@ -319,7 +317,9 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting/inventory');
 
       expect(host.querySelector('generic-subtitle')?.textContent).not.toContain('Tocá');
-      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain('Arrastrá');
+      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain(
+        'todavía no está disponible',
+      );
     });
 
     it('shows a spinner while the courses load', async () => {
@@ -397,22 +397,6 @@ describe('AccountingPageComponent', () => {
       expect(host.querySelector('app-accounting-load-error .reference')?.textContent).toContain(
         'req-7',
       );
-    });
-
-    it('equips through the picked course', async () => {
-      const { harness, accounting } = await open('/accounting/inventory');
-      const request = {
-        courseId: first.courseId,
-        challengeType: 'llm' as const,
-        slotIndex: 2,
-        itemId: 'ang-7',
-      };
-
-      harness.fixture.debugElement
-        .query(By.css('app-economy-inventory'))
-        .triggerEventHandler('equip', request);
-
-      expect(accounting.equipItem).toHaveBeenCalledWith(request);
     });
 
     it('says so when the student has no courses', async () => {

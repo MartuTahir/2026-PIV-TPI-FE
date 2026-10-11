@@ -1,16 +1,10 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Injectable, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Injectable, Signal, computed, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
 import { toCourseAccounting } from './accounting-http/accounting-mapper';
-import { equipInCourse, unequipInCourse } from './accounting-equip';
-import {
-  CourseAccounting,
-  CourseRef,
-  EquipItemRequest,
-  EquippedSlotRef,
-} from './accounting.models';
+import { CourseAccounting, CourseRef } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
   BackendCourseEnrollment,
@@ -35,10 +29,6 @@ export interface CourseAccountingRef {
   /** Error of the account or inventory request, the ones the course cannot do without. */
   readonly error: Signal<unknown>;
   reload(): void;
-  /** Equips locally; see `equipInCourse`. @returns whether the item was equipped. */
-  equipItem(request: EquipItemRequest): boolean;
-  /** Frees a slot locally; see `unequipInCourse`. @returns whether a slot was freed. */
-  unequipItem(ref: EquippedSlotRef): boolean;
 }
 
 /**
@@ -80,7 +70,7 @@ export class CourseAccountingService {
     const items = this.api.myItemsResource(() => ref()?.courseId);
     const xp = this.roadmap.courseXpResource(() => ref());
 
-    const loaded = computed((): CourseAccounting | undefined => {
+    const value = computed((): CourseAccounting | undefined => {
       const current = course();
       const state = valueOf(account);
       const inventory = valueOf(items);
@@ -89,33 +79,14 @@ export class CourseAccountingService {
       }
       return toCourseAccounting(current, state, inventory.items, valueOf(xp) ?? null);
     });
-    // Local equip state on top of what was loaded; reset whenever the data changes.
-    const value = linkedSignal(() => loaded());
-
-    const apply = (next: CourseAccounting | undefined): boolean => {
-      if (!next) {
-        return false;
-      }
-      value.set(next);
-      return true;
-    };
-
     return {
-      value: value.asReadonly(),
+      value,
       isLoading: computed(() => account.isLoading() || items.isLoading() || xp.isLoading()),
       error: computed(() => account.error() ?? items.error()),
       reload: (): void => {
         account.reload();
         items.reload();
         xp.reload();
-      },
-      equipItem: (request: EquipItemRequest): boolean => {
-        const current = value();
-        return apply(current && equipInCourse(current, request));
-      },
-      unequipItem: (slot: EquippedSlotRef): boolean => {
-        const current = value();
-        return apply(current && unequipInCourse(current, slot));
       },
     };
   }

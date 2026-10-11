@@ -1,16 +1,10 @@
 import { AccountingItem, CourseAccounting } from './accounting.models';
 
 const ANGULAR_ITEMS = {
-  scroll: {
-    id: 'ang-1',
-    type: 'general',
-    quantity: 1,
-    name: 'Pergamino de pistas',
-    icon: 'scroll',
-  },
+  scroll: { id: 'ang-1', scope: 'ALL', quantity: 1, name: 'Pergamino de pistas', icon: 'scroll' },
   star: {
     id: 'ang-2',
-    type: 'general',
+    scope: 'ALL',
     quantity: 2,
     name: 'Estrella de bonus',
     icon: 'star',
@@ -19,87 +13,83 @@ const ANGULAR_ITEMS = {
   },
   clock: {
     id: 'ang-3',
-    type: 'theoretical',
+    scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Reloj de prórroga',
     icon: 'clock',
   },
-  chat: { id: 'ang-4', type: 'llm', quantity: 1, name: 'Megáfono', icon: 'chat' },
-  medal: { id: 'ang-5', type: 'general', quantity: 1, name: 'Medalla de oratoria', icon: 'medal' },
+  medal: { id: 'ang-5', scope: 'ALL', quantity: 1, name: 'Medalla de oratoria', icon: 'medal' },
   book: {
     id: 'ang-6',
-    type: 'theoretical',
+    scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Libro de Signals',
     icon: 'pdf',
     description: 'Material extra',
   },
-  chest: { id: 'ang-7', type: 'general', quantity: 1, name: 'Cofre sorpresa', icon: 'chest' },
-  potion: {
-    id: 'ang-8',
-    type: 'general',
-    quantity: 3,
-    name: 'Poción de vida',
-    icon: 'heart',
-    kind: 'LIFE',
-    description: 'Recupera 1 vida',
+  chest: { id: 'ang-7', scope: 'NO_EXAMS', quantity: 1, name: 'Cofre sorpresa', icon: 'chest' },
+  shield: {
+    id: 'ang-9',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Escudo',
+    icon: 'lock',
+    kind: 'SHIELD',
+    effect: 'ABSORB_FAILURE',
+    remainingUses: 1,
+    maxCharges: 2,
   },
-  shield: { id: 'ang-9', type: 'general', quantity: 1, name: 'Escudo', icon: 'lock' },
-  checklist: { id: 'ang-10', type: 'practical', quantity: 1, name: 'Checklist', icon: 'check' },
+  checklist: {
+    id: 'ang-10',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 1,
+    name: 'Checklist',
+    icon: 'check',
+  },
   toolbox: {
     id: 'ang-11',
-    type: 'practical',
+    scope: 'PRACTICAL_ONLY',
     quantity: 2,
     name: 'Caja de herramientas',
     icon: 'folder',
   },
-  target: { id: 'ang-12', type: 'practical', quantity: 1, name: 'Objetivo', icon: 'trophy' },
-  practiceBonus: {
-    id: 'ang-13',
-    type: 'practical',
-    quantity: 1,
-    name: 'Bonus de práctica',
-    icon: 'fire',
-  },
-  notes: { id: 'ang-14', type: 'theoretical', quantity: 1, name: 'Apunte', icon: 'scroll' },
-  prompt: { id: 'ang-15', type: 'llm', quantity: 1, name: 'Prompt maestro', icon: 'quiz' },
-  bot: { id: 'ang-16', type: 'llm', quantity: 1, name: 'Bot asistente', icon: 'user' },
 } satisfies Record<string, AccountingItem>;
 
 const NODE_ITEMS = {
   shield: {
     id: 'node-1',
-    type: 'general',
+    scope: 'ALL',
     quantity: 1,
     name: 'Escudo de entrega',
     icon: 'lock',
     remainingUses: 1,
     maxCharges: 2,
   },
-  fire: { id: 'node-2', type: 'practical', quantity: 2, name: 'Racha de fuego', icon: 'fire' },
+  fire: {
+    id: 'node-2',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 2,
+    name: 'Racha de fuego',
+    icon: 'fire',
+  },
   search: {
     id: 'node-3',
-    type: 'theoretical',
+    scope: 'THEORETICAL_ONLY',
     quantity: 1,
     name: 'Lupa de depuración',
     icon: 'search',
   },
-  trophy: { id: 'node-4', type: 'practical', quantity: 1, name: 'Trofeo de API', icon: 'trophy' },
-  link: { id: 'node-5', type: 'llm', quantity: 2, name: 'Enlace rápido', icon: 'link' },
 } satisfies Record<string, AccountingItem>;
 
 const QA_ITEMS = {
-  check: { id: 'qa-1', type: 'practical', quantity: 1, name: 'Check doble', icon: 'check' },
-  bell: { id: 'qa-2', type: 'general', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
-  medal: { id: 'qa-3', type: 'general', quantity: 1, name: 'Medalla QA', icon: 'medal' },
-  replay: { id: 'qa-4', type: 'theoretical', quantity: 1, name: 'Replay', icon: 'video' },
-  folder: { id: 'qa-5', type: 'practical', quantity: 2, name: 'Carpeta de casos', icon: 'folder' },
+  check: { id: 'qa-1', scope: 'PRACTICAL_ONLY', quantity: 1, name: 'Check doble', icon: 'check' },
+  bell: { id: 'qa-2', scope: 'UNSPECIFIED', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
 } satisfies Record<string, AccountingItem>;
 
 /**
- * Test data only: the app never falls back to it. Three courses with every challenge
- * type; `unlockedItems` is everything the student owns (`quantity` = owned units) and
- * each equipped slot uses one unit of one of those items.
+ * Test data only: the app never falls back to it. Three courses with items in every state:
+ * `unlockedItems` are `AVAILABLE`, `equippedItems` `EQUIPPED` and `reservedItems`
+ * `RESERVED` by a challenge in progress.
  */
 export const COURSES_FIXTURE: CourseAccounting[] = [
   {
@@ -112,14 +102,16 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     totalXp: 4540,
     currentXp: 340,
     levelXp: 700,
-    challengeTypes: ['practical', 'theoretical', 'llm'],
     backpack: { tone: 'red', emblemText: 'A' },
-    equippedItems: [
-      { challengeType: 'practical', slots: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.star, null] },
-      { challengeType: 'theoretical', slots: [ANGULAR_ITEMS.clock, null, null] },
-      { challengeType: 'llm', slots: [ANGULAR_ITEMS.chat, ANGULAR_ITEMS.medal, null] },
+    unlockedItems: [
+      ANGULAR_ITEMS.star,
+      ANGULAR_ITEMS.book,
+      ANGULAR_ITEMS.chest,
+      ANGULAR_ITEMS.checklist,
+      ANGULAR_ITEMS.toolbox,
     ],
-    unlockedItems: Object.values(ANGULAR_ITEMS),
+    equippedItems: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.clock, ANGULAR_ITEMS.medal],
+    reservedItems: [ANGULAR_ITEMS.shield],
   },
   {
     courseId: 'course-node-api',
@@ -131,14 +123,10 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     totalXp: 3510,
     currentXp: 510,
     levelXp: 600,
-    challengeTypes: ['practical', 'theoretical', 'llm'],
     backpack: { tone: 'green', emblemText: 'JS' },
-    equippedItems: [
-      { challengeType: 'practical', slots: [NODE_ITEMS.shield, NODE_ITEMS.fire, null] },
-      { challengeType: 'theoretical', slots: [NODE_ITEMS.search, null, null] },
-      { challengeType: 'llm', slots: [null, null, null] },
-    ],
-    unlockedItems: Object.values(NODE_ITEMS),
+    unlockedItems: [NODE_ITEMS.fire, NODE_ITEMS.search],
+    equippedItems: [NODE_ITEMS.shield],
+    reservedItems: [],
   },
   {
     courseId: 'course-testing-qa',
@@ -150,13 +138,9 @@ export const COURSES_FIXTURE: CourseAccounting[] = [
     totalXp: 2120,
     currentXp: 120,
     levelXp: 500,
-    challengeTypes: ['practical', 'theoretical', 'llm'],
     backpack: { tone: 'cyan', emblemIcon: 'check' },
-    equippedItems: [
-      { challengeType: 'practical', slots: [QA_ITEMS.check, QA_ITEMS.bell, QA_ITEMS.medal] },
-      { challengeType: 'theoretical', slots: [QA_ITEMS.replay, null, null] },
-      { challengeType: 'llm', slots: [null, null, null] },
-    ],
-    unlockedItems: Object.values(QA_ITEMS),
+    unlockedItems: [],
+    equippedItems: [QA_ITEMS.check, QA_ITEMS.bell],
+    reservedItems: [],
   },
 ];

@@ -20,7 +20,7 @@ describe('EconomyStatsComponent', () => {
     name: id,
     icon,
     kind,
-    type: 'general',
+    scope: 'ALL',
     quantity,
   });
   const show = (value: CourseAccounting): void => {

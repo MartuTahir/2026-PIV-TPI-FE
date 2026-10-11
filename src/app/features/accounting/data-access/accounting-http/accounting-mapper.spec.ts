@@ -1,18 +1,26 @@
 import { CourseRef } from '../accounting.models';
-import { backendItemsToAccountingItems, toCourseAccounting } from './accounting-mapper';
+import {
+  backendItemsToAccountingItems,
+  itemsByStatus,
+  toCourseAccounting,
+} from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
 const instance = (
   id: string,
-  itemType: string,
-  itemName: string,
-  status: BackendInventoryItem['status'] = 'AVAILABLE',
+  overrides: Partial<BackendInventoryItem> = {},
 ): BackendInventoryItem => ({
   itemInstanceId: id,
-  itemName,
-  itemType,
-  status,
+  catalogItemId: 'cat-shield',
+  itemName: 'Escudo',
+  itemType: 'SHIELD',
+  itemEffect: 'ABSORB_FAILURE',
+  applicableChallengeScope: 'ALL',
+  status: 'AVAILABLE',
   createdDatetime: '2026-09-26T00:00:00Z',
+  maxCharges: 2,
+  remainingUses: 2,
+  ...overrides,
 });
 
 const ACCOUNT: BackendAccountState = {
@@ -33,42 +41,66 @@ const COURSE: CourseRef = {
 };
 
 describe('backendItemsToAccountingItems', () => {
-  it('groups instances by type and name, counting owned units', () => {
-    const items = backendItemsToAccountingItems([
-      instance('i-1', 'SHIELD', 'Escudo'),
-      instance('i-2', 'SHIELD', 'Escudo', 'EQUIPPED'),
-      instance('i-3', 'LIFE', 'Poción'),
-    ]);
+  it('groups units of the same catalog item, with their scope, effect and charges', () => {
+    const items = backendItemsToAccountingItems([instance('i-1'), instance('i-2')]);
 
     expect(items).toEqual([
       {
-        id: 'SHIELD:Escudo',
+        id: 'cat-shield:2',
         name: 'Escudo',
         icon: 'lock',
         kind: 'SHIELD',
-        type: 'general',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
         quantity: 2,
+        maxCharges: 2,
+        remainingUses: 2,
         instanceIds: ['i-1', 'i-2'],
-      },
-      {
-        id: 'LIFE:Poción',
-        name: 'Poción',
-        icon: 'heart',
-        kind: 'LIFE',
-        type: 'general',
-        quantity: 1,
-        instanceIds: ['i-3'],
       },
     ]);
   });
 
-  it('drops consumed instances and falls back to a default icon for unknown types', () => {
+  it('keeps apart units of the same item with different charges left', () => {
     const items = backendItemsToAccountingItems([
-      instance('i-1', 'SHIELD', 'Escudo', 'CONSUMED'),
-      instance('i-2', 'MYSTERY', 'Misterio'),
+      instance('i-1'),
+      instance('i-2', { remainingUses: 1 }),
     ]);
 
-    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio', 'scroll']]);
+    expect(items.map(i => [i.remainingUses, i.quantity])).toEqual([
+      [2, 1],
+      [1, 1],
+    ]);
+  });
+
+  it('marks an item without a known scope instead of guessing one', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { applicableChallengeScope: null }),
+    ]);
+
+    expect(item.scope).toBe('UNSPECIFIED');
+  });
+
+  it('groups by type and name when the catalog id is missing, with a default icon', () => {
+    const items = backendItemsToAccountingItems([
+      instance('i-1', { catalogItemId: undefined, itemType: 'MYSTERY', itemName: 'Misterio' }),
+    ]);
+
+    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio:2', 'scroll']]);
+  });
+});
+
+describe('itemsByStatus', () => {
+  it('splits the inventory by state and leaves consumed units out', () => {
+    const split = itemsByStatus([
+      instance('a'),
+      instance('e', { status: 'EQUIPPED' }),
+      instance('r', { status: 'RESERVED' }),
+      instance('c', { status: 'CONSUMED', remainingUses: 0 }),
+    ]);
+
+    expect(split.available.flatMap(i => i.instanceIds)).toEqual(['a']);
+    expect(split.equipped.flatMap(i => i.instanceIds)).toEqual(['e']);
+    expect(split.reserved.flatMap(i => i.instanceIds)).toEqual(['r']);
   });
 });
 
@@ -93,20 +125,19 @@ describe('toCourseAccounting', () => {
   });
 
   it('marks the XP as unavailable when Roadmap did not answer', () => {
-    const course = toCourseAccounting(COURSE, ACCOUNT, [], null);
-
-    expect(course.xpUnavailable).toBe(true);
+    expect(toCourseAccounting(COURSE, ACCOUNT, [], null).xpUnavailable).toBe(true);
   });
 
-  it('maps the inventory and starts with every slot free', () => {
-    const course = toCourseAccounting(COURSE, ACCOUNT, [instance('i-1', 'LOOT_CHEST', 'Cofre')], 0);
+  it('places each item by its state', () => {
+    const course = toCourseAccounting(
+      COURSE,
+      ACCOUNT,
+      [instance('a'), instance('e', { status: 'EQUIPPED' }), instance('r', { status: 'RESERVED' })],
+      0,
+    );
 
-    expect(course.unlockedItems.map(i => i.id)).toEqual(['LOOT_CHEST:Cofre']);
-    expect(course.challengeTypes).toEqual(['practical', 'theoretical', 'llm']);
-    expect(course.equippedItems.map(g => g.slots)).toEqual([
-      [null, null, null],
-      [null, null, null],
-      [null, null, null],
-    ]);
+    expect(course.unlockedItems.map(i => i.instanceIds)).toEqual([['a']]);
+    expect(course.equippedItems.map(i => i.instanceIds)).toEqual([['e']]);
+    expect(course.reservedItems.map(i => i.instanceIds)).toEqual([['r']]);
   });
 });

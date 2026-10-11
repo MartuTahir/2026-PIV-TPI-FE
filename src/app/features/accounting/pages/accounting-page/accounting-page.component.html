@@ -9,7 +9,7 @@
     <generic-title [level]="1">Economía</generic-title>
     <generic-subtitle>
       @if (isInventory()) {
-        Equipá ítems en la maleta de cada curso. Los generales entran en cualquier ranura.
+        Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.
       } @else {
         Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.
       }
@@ -38,11 +38,7 @@
       <app-accounting-load-error [error]="failure" (retry)="accounting.reload()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
-        <app-economy-inventory
-          [course]="loaded"
-          (equip)="accounting.equipItem($event)"
-          (unequip)="accounting.unequipItem($event)"
-        />
+        <app-economy-inventory [course]="loaded" />
       } @else {
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
         <div class="wallet">
