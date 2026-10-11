@@ -14,6 +14,7 @@ import {
   Challenge,
   ChallengeResponse,
   ChallengeQueryFilters,
+  ChallengeVersion,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 
@@ -43,21 +44,19 @@ describe('ChallengeListPageComponent', () => {
     Promise.resolve(true),
   );
 
-  const storedPreferences = new Map<string, string>();
-  const storage = {
-    getItem: (key: string): string | null => storedPreferences.get(key) ?? null,
-    setItem: (key: string, value: string): void => {
-      storedPreferences.set(key, value);
-    },
-  };
+  const versionsReload = vi.fn();
+  const versionsValue = signal<ChallengeVersion[] | undefined>(undefined);
+  const versionsError = signal<unknown>(undefined);
 
   beforeEach(() => {
-    storedPreferences.clear();
-    vi.stubGlobal('localStorage', storage);
     reload.mockClear();
     navigate.mockClear();
+    versionsReload.mockClear();
     value.set(undefined);
     error.set(undefined);
+    versionsValue.set(undefined);
+    versionsError.set(undefined);
+
     TestBed.configureTestingModule({
       providers: [
         {
@@ -74,6 +73,17 @@ describe('ChallengeListPageComponent', () => {
               readFilters = filters;
               return { reload, value, error, isLoading: () => false };
             },
+            getChallengeVersionsResource: (): {
+              reload: typeof versionsReload;
+              value: typeof versionsValue;
+              error: typeof versionsError;
+              isLoading: () => boolean;
+            } => ({
+              reload: versionsReload,
+              value: versionsValue,
+              error: versionsError,
+              isLoading: () => false,
+            }),
           },
         },
         provideSpanishI18n(),
@@ -82,8 +92,6 @@ describe('ChallengeListPageComponent', () => {
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   it('uses the kit filter button and updates its expanded state and active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
@@ -105,42 +113,21 @@ describe('ChallengeListPageComponent', () => {
     expect(button.querySelector('generic-badge')?.textContent?.trim()).toBe('1');
   });
 
-  it('defaults to grid and remembers the view without changing filters, page or data', () => {
-    expect(page.viewMode()).toBe('cards');
-    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
-    page.setPage(1);
-    page.updateFilters({ search: 'challenge' });
-    const filters = readFilters();
+  it('opens and closes the side drawer in details mode', () => {
+    expect(page.selectedChallenge()).toBeNull();
 
-    page.setViewMode('list');
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallenge()).toEqual(createdChallenge);
+    expect(page.activeDrawerTab()).toBe('details');
 
-    expect(page.viewMode()).toBe('list');
-    expect(readFilters()).toBe(filters);
-    expect(page.filteredChallenges()).toEqual([createdChallenge]);
-    expect(reload).not.toHaveBeenCalled();
-    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-    expect(nextVisit.viewMode()).toBe('list');
+    page.closeDrawer();
+    expect(page.selectedChallenge()).toBeNull();
   });
 
-  it('falls back to grid for an invalid stored preference or unavailable storage', () => {
-    localStorage.setItem('tpi.view.challenges.catalog', 'invalid');
-    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-    expect(nextVisit.viewMode()).toBe('cards');
-    const read = vi.spyOn(storage, 'getItem').mockImplementation(() => {
-      throw new Error('Blocked storage');
-    });
-    const write = vi.spyOn(storage, 'setItem').mockImplementation(() => {
-      throw new Error('Blocked storage');
-    });
-    try {
-      const blocked = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-      expect(blocked.viewMode()).toBe('cards');
-      expect(() => blocked.setViewMode('list')).not.toThrow();
-      expect(blocked.viewMode()).toBe('list');
-    } finally {
-      read.mockRestore();
-      write.mockRestore();
-    }
+  it('opens the side drawer in history mode when history is requested', () => {
+    page.onHistoryRequested(createdChallenge);
+    expect(page.selectedChallenge()).toEqual(createdChallenge);
+    expect(page.activeDrawerTab()).toBe('history');
   });
 
   it('queries server pagination and includes archived challenges without inventing totals', () => {
@@ -204,18 +191,23 @@ describe('ChallengeListPageComponent', () => {
     expect(createdChallenge.status).toBe('DRAFT');
   });
 
-  it('returns to the previous filtered page without firing a duplicate reload', () => {
+  it('returns to the previous filtered page and closes drawer if deleting the open challenge', () => {
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
     page.setPage(1);
     page.setStatus('DRAFT');
     page.setPage(1);
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallenge()).not.toBeNull();
+
     page.openDelete(createdChallenge);
     expect(page.isDeleteModalOpen()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
+
     page.onChallengeDeleted();
     expect(readFilters().page).toBe(0);
     expect(page.isDeleteModalOpen()).toBe(false);
     expect(page.selectedDeleteChallenge()).toBeNull();
+    expect(page.selectedChallenge()).toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -282,10 +274,5 @@ describe('ChallengeListPageComponent', () => {
   it('opens the routed creation page', () => {
     page.openCreatePage();
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
-  });
-
-  it('opens the history page with the Motor challenge id', () => {
-    page.onHistoryRequested(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'versions']);
   });
 });

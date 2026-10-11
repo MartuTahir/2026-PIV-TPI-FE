@@ -1,10 +1,14 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 
@@ -14,17 +18,15 @@ import {
   GenericButtonStyle,
   GenericEmptyState,
   GenericIcon,
-  GenericSkeleton,
-  GenericViewToggle,
-  ViewMode,
-  GenericTitle,
-  GenericTabs,
-  GenericTabItem,
+  GenericPagination,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
-  GenericPagination,
+  GenericSkeleton,
   GenericSwitch,
+  GenericTabItem,
+  GenericTabs,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,6 +37,7 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
+import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
 
 @Component({
@@ -47,8 +50,8 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
     GenericButtonStyle,
     GenericIcon,
     GenericSkeleton,
-    GenericViewToggle,
     TeacherCatalogTableComponent,
+    ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
     GenericTabs,
@@ -68,6 +71,8 @@ export class ChallengeListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
   readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
@@ -76,25 +81,15 @@ export class ChallengeListPageComponent {
   readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
   readonly material = signal('ALL');
   readonly filtersOpen = signal(false);
-  /** Challenges default to cards; the user's layout preference survives subsequent visits. */
-  readonly viewMode = signal<ViewMode>(this.readViewMode());
 
-  private readViewMode(): ViewMode {
-    try {
-      return localStorage.getItem('tpi.view.challenges.catalog') === 'list' ? 'list' : 'cards';
-    } catch {
-      return 'cards';
-    }
-  }
+  readonly selectedChallenge = signal<Challenge | null>(null);
+  readonly activeDrawerTab = signal<'details' | 'history'>('details');
+  readonly selectedChallengeId = computed(() => this.selectedChallenge()?.id ?? null);
 
-  setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    try {
-      localStorage.setItem('tpi.view.challenges.catalog', mode);
-    } catch {
-      // The layout still works when browser storage is unavailable.
-    }
-  }
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.selectedChallengeId() ?? undefined,
+  );
+
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
   readonly isDeleteModalOpen = signal(false);
 
@@ -109,92 +104,122 @@ export class ChallengeListPageComponent {
         a.size === b.size &&
         a.status === b.status &&
         a.type === b.type &&
-        a.difficulty === b.difficulty,
+        a.difficulty === b.difficulty &&
+        a.includeArchived === b.includeArchived,
     },
   );
+
   readonly itemsResource = this.service.getChallengesResource(this.serverFilters);
 
-  /** Steps back when a reload leaves the current page beyond the last available one. */
-  private readonly clampOutOfRangePage = effect(() => {
-    if (this.itemsResource.isLoading() || this.itemsResource.error()) return;
-    const response = this.itemsResource.value();
-    if (!response) return;
-    const { page } = this.activeFilters();
-    if (page > 0 && response.totalPages > 0 && page >= response.totalPages) {
-      this.activeFilters.update(current => ({ ...current, page: response.totalPages - 1 }));
-    }
-  });
+  constructor() {
+    effect(() => {
+      const current = this.itemsResource.value();
+      const page = this.activeFilters().page;
+      if (current && current.totalPages > 0 && page >= current.totalPages) {
+        this.setPage(current.totalPages - 1);
+      }
+    });
+
+    // The side panel is as tall as the table itself.
+    afterNextRender(() => {
+      const area = this.tableArea()?.nativeElement;
+      if (!area || typeof ResizeObserver === 'undefined') {
+        return;
+      }
+      let watchedWrap: HTMLElement | null = null;
+      const sync = (): void => {
+        const wrap = area.querySelector<HTMLElement>('.tpi-table-wrap');
+        if (wrap && wrap !== watchedWrap) {
+          observer.observe(wrap);
+          watchedWrap = wrap;
+        }
+        area.parentElement?.style.setProperty(
+          '--table-height',
+          wrap ? `${wrap.getBoundingClientRect().height}px` : 'auto',
+        );
+      };
+      const observer = new ResizeObserver(sync);
+      observer.observe(area);
+      sync();
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      ['ALL', 'all'],
-      ['PUBLISHED', 'published'],
-      ['DRAFT', 'drafts'],
-      ['ARCHIVED', 'archived'],
-    ].map(([id, key]) => ({ id, label: this.i18n.t('teacherCatalog.' + key) }));
+      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+    ];
   });
-  readonly typeOptions = computed(() =>
-    this.options([
-      ['ALL', 'allTypes'],
-      ['THEORETICAL', 'types.THEORETICAL'],
-      ['PRACTICAL', 'types.PRACTICAL'],
-    ]),
-  );
-  readonly materialOptions = computed(() =>
-    this.options([
-      ['ALL', 'allMaterials'],
-      ['WITH', 'withMaterial'],
-      ['WITHOUT', 'withoutMaterial'],
-    ]),
-  );
-  readonly difficultyOptions = computed(() =>
-    this.options([
-      ['ALL', 'allDifficulties'],
-      ['BASIC', 'difficulties.BASIC'],
-      ['MEDIUM', 'difficulties.MEDIUM'],
-      ['ADVANCED', 'difficulties.ADVANCED'],
-    ]),
-  );
 
-  private options(entries: string[][]): GenericSelectOption[] {
+  readonly typeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return entries.map(([value, key]) => ({ value, label: this.i18n.t('teacherCatalog.' + key) }));
-  }
+    return [
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.allTypes') },
+      { value: 'PRACTICAL', label: this.i18n.t('teacherCatalog.types.PRACTICAL') },
+      { value: 'THEORETICAL', label: this.i18n.t('teacherCatalog.types.THEORETICAL') },
+    ];
+  });
+
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.allDifficulties') },
+      { value: 'BASIC', label: this.i18n.t('teacherCatalog.difficulties.BASIC') },
+      { value: 'MEDIUM', label: this.i18n.t('teacherCatalog.difficulties.MEDIUM') },
+      { value: 'ADVANCED', label: this.i18n.t('teacherCatalog.difficulties.ADVANCED') },
+    ];
+  });
+
+  readonly materialOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.allMaterials') },
+      { value: 'WITH', label: this.i18n.t('teacherCatalog.withMaterial') },
+      { value: 'WITHOUT', label: this.i18n.t('teacherCatalog.withoutMaterial') },
+    ];
+  });
 
   setStatus(status: string): void {
-    if (status === 'ALL' || status === 'PUBLISHED' || status === 'DRAFT' || status === 'ARCHIVED')
-      this.updateFilters({ status });
-  }
-  setType(type: string): void {
-    if (type === 'ALL' || type === 'THEORETICAL' || type === 'PRACTICAL')
-      this.updateFilters({ type });
-  }
-  setDifficulty(difficulty: string): void {
-    if (
-      difficulty === 'ALL' ||
-      difficulty === 'BASIC' ||
-      difficulty === 'MEDIUM' ||
-      difficulty === 'ADVANCED'
-    )
-      this.updateFilters({ difficulty });
-  }
-  updateFilters(filters: Partial<ChallengeFilters>): void {
-    const changesServerFilter =
-      filters.status !== undefined ||
-      filters.type !== undefined ||
-      filters.difficulty !== undefined;
+    if (!['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return;
     this.activeFilters.update(current => ({
       ...current,
-      ...filters,
-      page: changesServerFilter ? 0 : current.page,
+      status: status as ChallengeFilters['status'],
+      page: 0,
     }));
   }
-  setPage(page: number): void {
-    if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages)
-      this.activeFilters.update(current => ({ ...current, page }));
+
+  setType(type: string): void {
+    if (!['ALL', 'PRACTICAL', 'THEORETICAL'].includes(type)) return;
+    this.activeFilters.update(current => ({
+      ...current,
+      type: type as ChallengeFilters['type'],
+      page: 0,
+    }));
   }
-  /** Filters other than the status tabs stay folded behind the toggle, which counts them. */
+
+  setDifficulty(difficulty: string): void {
+    if (!['ALL', 'BASIC', 'MEDIUM', 'ADVANCED'].includes(difficulty)) return;
+    this.activeFilters.update(current => ({
+      ...current,
+      difficulty: difficulty as ChallengeFilters['difficulty'],
+      page: 0,
+    }));
+  }
+
+  setPage(page: number): void {
+    if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages) {
+      this.activeFilters.update(current => ({ ...current, page }));
+    }
+  }
+
+  updateFilters(partial: Partial<ChallengeFilters>): void {
+    this.activeFilters.update(current => ({ ...current, ...partial }));
+  }
+
   readonly activeFilterCount = computed(() => {
     const filters = this.activeFilters();
     return [
@@ -213,9 +238,25 @@ export class ChallengeListPageComponent {
     this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
     this.material.set('ALL');
   }
+
+  openDrawerDetails(challenge: Challenge): void {
+    this.selectedChallenge.set(challenge);
+    this.activeDrawerTab.set('details');
+  }
+
+  openDrawerHistory(challenge: Challenge): void {
+    this.selectedChallenge.set(challenge);
+    this.activeDrawerTab.set('history');
+  }
+
+  closeDrawer(): void {
+    this.selectedChallenge.set(null);
+  }
+
   openDetail(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id]);
   }
+
   /** Publishing lives in its own panel of the edition page. */
   openPublish(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
@@ -224,6 +265,7 @@ export class ChallengeListPageComponent {
   openContent(challenge: Challenge): void {
     void this.router.navigate(['/challenges/practical/authoring', challenge.id]);
   }
+
   openDelete(challenge: Challenge): void {
     this.selectedDeleteChallenge.set(challenge);
     this.isDeleteModalOpen.set(true);
@@ -265,6 +307,7 @@ export class ChallengeListPageComponent {
     return this.currentChallenges().filter(challenge => {
       if (this.material() === 'WITH' && !challenge.contentReference) return false;
       if (this.material() === 'WITHOUT' && challenge.contentReference) return false;
+
       // 1. Text search
       if (
         query &&
@@ -304,6 +347,9 @@ export class ChallengeListPageComponent {
 
   /** Reloads the catalog after deleting or archiving a challenge. */
   onChallengeDeleted(): void {
+    if (this.selectedChallenge()?.id === this.selectedDeleteChallenge()?.id) {
+      this.closeDrawer();
+    }
     this.isDeleteModalOpen.set(false);
     this.selectedDeleteChallenge.set(null);
 
@@ -323,10 +369,8 @@ export class ChallengeListPageComponent {
     this.itemsResource.reload();
   }
 
-  /**
-   * Opens the contextual history using the existing Motor challenge identifier.
-   */
+  /** Opens the contextual history in the side drawer. */
   onHistoryRequested(selectedChallenge: Challenge): void {
-    void this.router.navigate(['/challenges', selectedChallenge.id, 'versions']);
+    this.openDrawerHistory(selectedChallenge);
   }
 }

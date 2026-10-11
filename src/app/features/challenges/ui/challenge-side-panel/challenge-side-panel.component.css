@@ -1,0 +1,276 @@
+:host {
+  display: block;
+  height: 100%;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+.panel-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: none;
+  padding: 1rem 1.25rem 0.75rem;
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.panel-header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.panel-subtitle {
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
+}
+
+.header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-nav {
+  width: 100%;
+}
+
+.panel-nav generic-segmented {
+  width: 100%;
+}
+
+.panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  padding: 1.25rem;
+  overflow-y: auto;
+}
+
+.details-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.description {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.facts-grid dt {
+  font-size: var(--fs-micro, 0.75rem);
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+  letter-spacing: 0.05em;
+}
+
+.facts-grid dd {
+  margin: 0.25rem 0 0;
+  font-size: var(--fs-small, 0.875rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.material-fact {
+  grid-column: 1 / -1;
+}
+
+.fact-difficulty {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.pips i {
+  inline-size: 4px;
+  block-size: 12px;
+  border-radius: 1px;
+  background: var(--tpi-border);
+}
+
+.pips[data-level='BASIC'] i:nth-child(-n + 1) {
+  background: var(--tpi-success);
+}
+
+.pips[data-level='MEDIUM'] i:nth-child(-n + 2) {
+  background: var(--tpi-warning);
+}
+
+.pips[data-level='ADVANCED'] i:nth-child(-n + 3) {
+  background: var(--tpi-danger);
+}
+
+.fact-xp {
+  color: var(--tpi-warning);
+  font-weight: 600;
+}
+
+.fact-note {
+  color: var(--tpi-text-secondary);
+  font-weight: 400;
+}
+
+.rewards-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.panel-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.actions-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.history-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.loading-state {
+  display: flex;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--tpi-border);
+}
+
+.version-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.version-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.in-force {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tpi-primary);
+}
+
+.when {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tpi-text-secondary);
+}
+
+.version-reason {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.version-actor {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary);
+}
+
+.version-actor strong {
+  color: var(--tpi-text);
+  font-weight: 500;
+}
+
+.version-snapshot {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
+  font-size: 0.8125rem;
+}
+
+.snapshot-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.snapshot-label {
+  color: var(--tpi-text-secondary);
+}
+
+.snapshot-value {
+  font-weight: 600;
+  text-align: right;
+}

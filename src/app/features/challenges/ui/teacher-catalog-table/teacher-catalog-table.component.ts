@@ -1,53 +1,35 @@
 import { NgTemplateOutlet } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
   GenericBadge,
-  GenericButton,
   GenericButtonStyle,
-  GenericCard,
-  GenericIcon,
-  GenericModal,
+  GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
-  GenericText,
-  GenericTitle,
-  ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 
-/** Both catalog layouts compose the same metadata and authoring actions from the UI kit. */
+/**
+ * Presentational table displaying the teacher's challenges catalog.
+ * Uses Backoffice row-actions-menu for actions and notifies parent of selections.
+ */
 @Component({
   selector: 'app-teacher-catalog-table',
+  standalone: true,
   imports: [
     NgTemplateOutlet,
-    RouterLink,
     GenericBadge,
-    GenericButton,
     GenericButtonStyle,
-    GenericCard,
-    GenericIcon,
-    GenericModal,
-    OverlayFocusDirective,
     GenericTable,
     GenericTableCell,
-    GenericText,
-    GenericTitle,
+    RowActionsMenuComponent,
     TPipe,
   ],
   templateUrl: './teacher-catalog-table.component.html',
@@ -58,28 +40,33 @@ export class TeacherCatalogTableComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly challenges = input.required<readonly Challenge[]>();
-  readonly mode = input<ViewMode>('list');
+  readonly selectedChallengeId = input<string | null>(null);
+
   /** Authenticated user; the engine only accepts authoring actions from the author or an admin. */
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
+
+  readonly selectChallenge = output<Challenge>();
+  readonly openHistory = output<Challenge>();
   readonly edit = output<Challenge>();
   readonly publish = output<Challenge>();
-  readonly history = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
-  readonly selectedId = signal<string | null>(null);
-  readonly selectedChallenge = computed(
-    () => this.challenges().find(item => item.id === this.selectedId()) ?? null,
-  );
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
   );
+
   private readonly rowMap = computed(() => new Map(this.challenges().map(item => [item.id, item])));
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return ['title', 'type', 'difficulty', 'dueDate', 'rules', 'rewards', 'status', 'actions'].map(
-      key => ({ key, header: this.i18n.t('teacherCatalog.columns.' + key) }),
+      key => ({
+        key,
+        header: this.i18n.t('teacherCatalog.columns.' + key),
+        ...(key === 'actions' ? { align: 'right' as const } : {}),
+      }),
     );
   });
 
@@ -87,22 +74,57 @@ export class TeacherCatalogTableComponent {
     return this.rowMap().get(String(row['id']))!;
   }
 
-  /** Requested overlay keeps details from resizing cards or shifting catalog scroll. */
-  openDetails(item: Challenge): void {
-    this.selectedId.set(item.id);
-  }
-
-  onDetailsOpenChange(open: boolean): void {
-    if (!open) this.selectedId.set(null);
-  }
-
   canManage(item: Challenge): boolean {
     return this.isAdmin() || (!!this.currentUserId() && item.authorId === this.currentUserId());
   }
 
+  rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
+    const actions: GenericMenuItem[] = [
+      { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
+      { id: 'history', label: this.i18n.t('teacherCatalog.history') },
+    ];
+
+    if (this.canManage(item)) {
+      if (item.status === 'DRAFT') {
+        actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
+      }
+      if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
+        actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
+      }
+      if (item.status !== 'ARCHIVED') {
+        actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
+        actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
+      }
+    }
+
+    return actions;
+  }
+
+  onActionSelect(item: Challenge, actionId: string): void {
+    switch (actionId) {
+      case 'details':
+        this.selectChallenge.emit(item);
+        break;
+      case 'history':
+        this.openHistory.emit(item);
+        break;
+      case 'publish':
+        this.publish.emit(item);
+        break;
+      case 'content':
+        this.content.emit(item);
+        break;
+      case 'edit':
+        this.edit.emit(item);
+        break;
+      case 'remove':
+        this.remove.emit(item);
+        break;
+    }
+  }
+
   /**
    * Reward lines for a version; a `null` line means that reward uses the engine default.
-   * Keeping the null checks here avoids repeating the narrowing in both layouts.
    */
   rewardFacts(item: Challenge): { xp: string | null; coins: string | null } {
     const settings = item.settings;
@@ -129,7 +151,6 @@ export class TeacherCatalogTableComponent {
     if (!value) return this.i18n.t('teacherCatalog.noDueDate');
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return this.i18n.t('teacherCatalog.unavailableDate');
-    // Motor returns local academic deadlines without a time zone. Do not force UTC.
     return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
       day: '2-digit',
       month: '2-digit',

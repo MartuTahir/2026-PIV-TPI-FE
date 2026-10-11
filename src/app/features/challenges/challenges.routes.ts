@@ -53,14 +53,6 @@ export const CHALLENGES_ROUTES: Routes = [
         m => m.SubmissionTrackingPageComponent,
       ),
   },
-  {
-    path: ':challengeId/versions',
-    canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
-      import('./pages/challenge-history-page/challenge-history-page.component').then(
-        m => m.ChallengeHistoryPageComponent,
-      ),
-  },
   { path: ':challengeId', component: ChallengeDetailPageComponent },
   { path: ':challengeId/submit', component: ChallengeSolvePageComponent },
 ];

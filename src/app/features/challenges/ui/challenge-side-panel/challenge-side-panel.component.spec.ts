@@ -1,0 +1,142 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
+
+const mockChallenge: Challenge = {
+  id: 'challenge-1',
+  authorId: 'user-1',
+  title: 'Desafío de Algoritmos',
+  description: 'Descripción detallada del desafío.',
+  type: 'PRACTICAL',
+  status: 'DRAFT',
+  incomplete: true,
+  currentVersion: 2,
+  difficulty: 'MEDIUM',
+  mandatory: true,
+  retries: 3,
+  approvalThreshold: 70,
+  createdAt: '2026-10-01T10:00:00Z',
+};
+
+const mockVersions: ChallengeVersion[] = [
+  {
+    id: 'v-2',
+    versionNumber: 2,
+    title: 'Desafío de Algoritmos (v2)',
+    description: null,
+    difficulty: 'MEDIUM',
+    mandatory: true,
+    retries: 3,
+    approvalThreshold: 70,
+    createdBy: 'Profesor X',
+    changedFields: ['RETRIES'],
+    createdAt: '2026-10-05T12:00:00Z',
+  },
+  {
+    id: 'v-1',
+    versionNumber: 1,
+    title: 'Desafío de Algoritmos',
+    description: null,
+    difficulty: 'BASIC',
+    mandatory: true,
+    retries: 2,
+    approvalThreshold: 60,
+    createdBy: 'Profesor X',
+    changedFields: [],
+    createdAt: '2026-10-01T10:00:00Z',
+  },
+];
+
+describe('ChallengeSidePanelComponent', () => {
+  let fixture: ComponentFixture<ChallengeSidePanelComponent>;
+  let component: ChallengeSidePanelComponent;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ChallengeSidePanelComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ChallengeSidePanelComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('challenge', mockChallenge);
+    fixture.componentRef.setInput('currentUserId', 'user-1');
+    await fixture.whenStable();
+    element = fixture.nativeElement as HTMLElement;
+  });
+
+  it('renders challenge details by default', () => {
+    expect(element.textContent).toContain('Desafío de Algoritmos');
+    expect(element.textContent).toContain('Descripción detallada del desafío.');
+    expect(element.textContent).toContain('70 / 100');
+    expect(element.textContent).toContain('Publicar');
+    expect(element.textContent).toContain('Cargar contenido');
+    expect(element.textContent).toContain('Editar');
+  });
+
+  it('emits close event when close button is clicked', () => {
+    let closed = false;
+    component.closed.subscribe(() => {
+      closed = true;
+    });
+
+    const closeBtn = element.querySelector<HTMLButtonElement>(
+      'button[aria-label="Cerrar detalles"]',
+    )!;
+    closeBtn.click();
+
+    expect(closed).toBe(true);
+  });
+
+  it('emits close event on Escape key', () => {
+    let closed = false;
+    component.closed.subscribe(() => {
+      closed = true;
+    });
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed).toBe(true);
+  });
+
+  it('switches to history tab and renders versions list', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
+    fixture.componentRef.setInput('versions', mockVersions);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('v2');
+    expect(element.textContent).toContain('v1');
+    expect(element.textContent).toContain('Profesor X');
+  });
+
+  it('renders spinner when versions are loading', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
+    fixture.componentRef.setInput('versionsLoading', true);
+    await fixture.whenStable();
+
+    expect(element.querySelector('generic-spinner')).not.toBeNull();
+  });
+
+  it('renders error callout and emits retry when failed', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
+    fixture.componentRef.setInput('versionsError', 'Fallo de red');
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Fallo de red');
+    let retried = false;
+    component.retryVersions.subscribe(() => {
+      retried = true;
+    });
+
+    const retryBtn = Array.from(element.querySelectorAll('button')).find(btn =>
+      btn.textContent?.includes('Reintentar'),
+    );
+    retryBtn?.click();
+
+    expect(retried).toBe(true);
+  });
+});
