@@ -89,7 +89,7 @@
             },
             "development": {
               "buildTarget": "app:build:development",
-              "proxyConfig": "proxy.conf.cjs"
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"
