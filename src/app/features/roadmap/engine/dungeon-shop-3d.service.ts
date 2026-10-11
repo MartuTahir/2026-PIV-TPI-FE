@@ -41,7 +41,6 @@ export class DungeonShop3dService {
   private propsGroup!: THREE.Group;
   private vendorGroup!: THREE.Group;
   private playerGroup!: THREE.Group;
-  private itemsDisplayGroup!: THREE.Group;
 
   // Torch lights with soft flicker
   private torchLights: { light: THREE.PointLight; baseIntensity: number; phase: number }[] = [];
@@ -143,13 +142,11 @@ export class DungeonShop3dService {
     this.propsGroup = new THREE.Group();
     this.vendorGroup = new THREE.Group();
     this.playerGroup = new THREE.Group();
-    this.itemsDisplayGroup = new THREE.Group();
 
     this.dioramaGroup.add(this.roomGroup);
     this.dioramaGroup.add(this.propsGroup);
     this.dioramaGroup.add(this.vendorGroup);
     this.dioramaGroup.add(this.playerGroup);
-    this.dioramaGroup.add(this.itemsDisplayGroup);
     this.scene.add(this.dioramaGroup);
 
     // 7. Construction of the diorama room (full floor with hexagons without overlapping wood)
