@@ -62,11 +62,13 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('initializes on basic information with defaults and no overlay', () => {
+  it('initializes on basic information with defaults and standard mode (no tabs)', () => {
     expect(component.activeTab()).toBe('basic');
+    expect(component.isAdvancedMode()).toBe(false);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
     ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]').length).toBe(0);
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
@@ -74,14 +76,19 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('70');
   });
 
-  it('has a tab per settings group and preserves values across tabs', async () => {
+  it('has a tab per settings group and preserves values across tabs when advanced mode is on', async () => {
     const root = fixture.nativeElement as HTMLElement;
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
     expect(root.querySelectorAll('[role="tab"]').length).toBe(7);
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
     component.description.set('A description');
     component.deadline.set('2030-01-01T12:00');
     component.setTab('rewards');
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(root.querySelector<HTMLElement>('[data-settings-section="rewards"]')?.hidden).toBe(
       false,
@@ -89,6 +96,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector<HTMLElement>('[data-settings-section="items"]')?.hidden).toBe(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
     component.setTab('basic');
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.title()).toBe('Algoritmos');
     expect(component.description()).toBe('A description');
@@ -204,7 +212,9 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     component.title.set('Algoritmos');
+    component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    fixture.detectChanges();
     await fixture.whenStable();
 
     component.onSubmit();
@@ -289,5 +299,37 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(inputElement.value).toBe('70');
     expect(component.approvalThreshold()).toBe('70');
+  });
+
+  it('prompts confirmation when turning off advanced mode with modified settings', () => {
+    component.toggleAdvancedMode(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 500 });
+    expect(component.hasCustomSettings()).toBe(true);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+    expect(component.isAdvancedMode()).toBe(true);
+
+    component.cancelResetModal();
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(true);
+    expect(component.settings().maxScore).toBe(500);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+
+    component.confirmResetToStandard();
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(component.settings().maxScore).toBe(100);
+  });
+
+  it('turns off advanced mode without modal when settings were not modified', () => {
+    component.toggleAdvancedMode(true);
+    expect(component.hasCustomSettings()).toBe(false);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(false);
   });
 });

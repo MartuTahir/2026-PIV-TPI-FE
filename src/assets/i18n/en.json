@@ -79,6 +79,18 @@
       "confirm": "Delete challenge",
       "deleting": "Deleting...",
       "error": "Could not delete challenge"
+    },
+    "advancedSettings": {
+      "switchLabel": "Advanced configuration",
+      "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
+      "standardSummaryTitle": "Standard configuration applied",
+      "summaryGrading": "Grading out of 100 points without retry penalties.",
+      "summaryWindow": "No time limit or late submission penalty.",
+      "summaryLlm": "AI assistant (LLM) enabled.",
+      "summaryResults": "Results visible immediately upon correction.",
+      "resetModalTitle": "Switch back to standard configuration?",
+      "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalConfirm": "Reset to standard"
     }
   },
   "evidencePanel": {

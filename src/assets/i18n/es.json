@@ -79,6 +79,18 @@
       "confirm": "Eliminar desafío",
       "deleting": "Eliminando...",
       "error": "No se pudo eliminar el desafío"
+    },
+    "advancedSettings": {
+      "switchLabel": "Configuración avanzada",
+      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
+      "standardSummaryTitle": "Configuración estándar aplicada",
+      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
+      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
+      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
+      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "resetModalTitle": "¿Volver a la configuración estándar?",
+      "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalConfirm": "Restablecer a estándar"
     }
   },
   "evidencePanel": {
