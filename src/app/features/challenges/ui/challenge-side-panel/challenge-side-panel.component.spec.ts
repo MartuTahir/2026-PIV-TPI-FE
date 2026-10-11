@@ -72,10 +72,11 @@ describe('ChallengeSidePanelComponent', () => {
   it('renders challenge details by default', () => {
     expect(element.textContent).toContain('Desafío de Algoritmos');
     expect(element.textContent).toContain('Descripción detallada del desafío.');
-    expect(element.textContent).toContain('70 / 100');
     expect(element.textContent).toContain('Publicar');
     expect(element.textContent).toContain('Cargar contenido');
     expect(element.textContent).toContain('Editar');
+    expect(element.textContent).toContain('Sin material');
+    expect(element.textContent).not.toContain('70 / 100');
   });
 
   it('emits close event when close button is clicked', () => {

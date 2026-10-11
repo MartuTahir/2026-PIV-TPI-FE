@@ -22,7 +22,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge, ChallengeVersion } from '../../types/challenge-response';
-import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -96,10 +95,6 @@ export class ChallengeSidePanelComponent {
     return this.isAdmin() || (!!this.currentUserId() && item.authorId === this.currentUserId());
   }
 
-  scoreScale(item: Challenge): number {
-    return item.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore;
-  }
-
   versionSummary(version: ChallengeVersion): string {
     if (version.changedFields && version.changedFields.length > 0) {
       return this.i18n.t('challengeHistory.updated', {
@@ -113,24 +108,8 @@ export class ChallengeSidePanelComponent {
     );
   }
 
-  rewardFacts(item: Challenge): { xp: string | null; coins: string | null } {
-    const settings = item.settings;
-    const xp = settings?.xpMultiplier;
-    const coins = settings?.coins;
-    return {
-      xp:
-        xp === null || xp === undefined
-          ? null
-          : this.i18n.t('teacherCatalog.xpValue', { value: xp }),
-      coins:
-        coins === null || coins === undefined
-          ? null
-          : this.i18n.t('teacherCatalog.coinsValue', { count: coins }),
-    };
-  }
-
   formatDate(value: string | null | undefined): string {
-    if (!value) return this.i18n.t('teacherCatalog.noDueDate');
+    if (!value) return this.i18n.t('teacherCatalog.unavailableDate');
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return this.i18n.t('teacherCatalog.unavailableDate');
     return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {

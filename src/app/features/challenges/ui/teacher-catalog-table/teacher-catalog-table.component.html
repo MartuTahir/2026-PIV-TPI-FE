@@ -19,15 +19,10 @@
         >
           <span>{{ item.title }}</span>
         </button>
-        <div class="identity-meta">
-          <ng-container
-            [ngTemplateOutlet]="requirementBadge"
-            [ngTemplateOutletContext]="{ $implicit: item }"
-          />
-          @if (item.description) {
-            <span class="muted">{{ item.description }}</span>
-          }
-        </div>
+        <ng-container
+          [ngTemplateOutlet]="requirementBadge"
+          [ngTemplateOutletContext]="{ $implicit: item }"
+        />
       </div>
     </ng-template>
 

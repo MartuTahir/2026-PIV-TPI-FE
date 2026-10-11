@@ -1,13 +1,12 @@
 <div class="side-panel" role="region" [attr.aria-label]="challenge().title">
   <header class="panel-header">
-    <div class="panel-header-top">
-      <div class="title-group">
-        <h3 class="panel-title">{{ challenge().title }}</h3>
-        <span class="panel-subtitle">
-          {{ 'teacherCatalog.types.' + challenge().type | t }} ·
-          {{ 'teacherCatalog.version' | t: { version: challenge().currentVersion } }}
-        </span>
-      </div>
+    <div class="panel-header-toolbar">
+      <generic-segmented
+        label="Sección del panel"
+        [options]="tabOptions()"
+        [value]="activeTab()"
+        (valueChange)="setTab($event)"
+      />
       <button
         genericIconButton
         size="sm"
@@ -21,26 +20,9 @@
       </button>
     </div>
 
-    <div class="header-badges">
-      <generic-badge
-        [tone]="challenge().status === 'PUBLISHED' ? 'success' : 'neutral'"
-        [appearance]="challenge().status === 'PUBLISHED' ? 'soft' : 'outline'"
-      >
-        {{ 'teacherCatalog.statuses.' + challenge().status | t }}
-      </generic-badge>
-
-      <generic-badge tone="neutral" appearance="outline">
-        {{ (challenge().mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional') | t }}
-      </generic-badge>
-    </div>
-
-    <div class="panel-nav">
-      <generic-segmented
-        label="Sección del panel"
-        [options]="tabOptions()"
-        [value]="activeTab()"
-        (valueChange)="setTab($event)"
-      />
+    <div class="title-group">
+      <h3 class="panel-title">{{ challenge().title }}</h3>
+      <generic-badge tone="neutral" size="sm">v{{ challenge().currentVersion }}</generic-badge>
     </div>
   </header>
 
@@ -55,55 +37,6 @@
 
         <dl class="facts-grid">
           <div>
-            <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
-            <dd class="fact-difficulty">
-              <span class="pips" [attr.data-level]="challenge().difficulty" aria-hidden="true">
-                <i></i>
-                <i></i>
-                <i></i>
-              </span>
-              {{ 'teacherCatalog.difficulties.' + challenge().difficulty | t }}
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
-            <dd>
-              @if (challenge().dueDate) {
-                <time [attr.datetime]="challenge().dueDate">
-                  {{ formatDate(challenge().dueDate) }}
-                </time>
-              } @else {
-                {{ 'teacherCatalog.noDueDate' | t }}
-              }
-            </dd>
-          </div>
-          <div>
-            <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
-            <dd>{{ challenge().approvalThreshold }} / {{ scoreScale(challenge()) }}</dd>
-          </div>
-          <div>
-            <dt>{{ 'teacherCatalog.retries' | t }}</dt>
-            <dd>{{ challenge().retries }}</dd>
-          </div>
-        </dl>
-
-        <dl class="facts-grid secondary-facts">
-          <div>
-            <dt>{{ 'teacherCatalog.columns.rewards' | t }}</dt>
-            @let rewards = rewardFacts(challenge());
-            <dd class="rewards-values">
-              @if (rewards.xp) {
-                <span class="fact-xp">{{ rewards.xp }}</span>
-              }
-              @if (rewards.coins) {
-                <span class="fact-note">{{ rewards.coins }}</span>
-              }
-              @if (!rewards.xp && !rewards.coins) {
-                <span class="fact-note">{{ 'teacherCatalog.defaultRewards' | t }}</span>
-              }
-            </dd>
-          </div>
-          <div>
             <dt>{{ 'teacherCatalog.createdAt' | t }}</dt>
             <dd>
               <time [attr.datetime]="challenge().createdAt">
@@ -115,6 +48,23 @@
             <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
             <dd>{{ challenge().contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
           </div>
+          @if (challenge().settings?.timeLimitMinutes) {
+            <div>
+              <dt>{{ 'challengeSettings.window.timeLimitMinutes' | t }}</dt>
+              <dd>{{ challenge().settings?.timeLimitMinutes }} min</dd>
+            </div>
+          }
+          @if (challenge().settings?.latePolicy && challenge().settings?.latePolicy !== 'ACCEPT') {
+            <div>
+              <dt>{{ 'challengeSettings.window.latePolicy' | t }}</dt>
+              <dd>
+                {{ 'challengeSettings.options.latePolicy.' + challenge().settings?.latePolicy | t }}
+                @if (challenge().settings?.latePenaltyPercent) {
+                  ({{ challenge().settings?.latePenaltyPercent }}%)
+                }
+              </dd>
+            </div>
+          }
         </dl>
 
         <div class="panel-actions">

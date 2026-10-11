@@ -22,17 +22,18 @@
   border-bottom: 1px solid var(--tpi-border);
 }
 
-.panel-header-top {
+.panel-header-toolbar {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
 .title-group {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
   min-width: 0;
 }
 
@@ -42,26 +43,6 @@
   font-weight: 700;
   line-height: 1.25;
   overflow-wrap: anywhere;
-}
-
-.panel-subtitle {
-  font-size: 0.8125rem;
-  color: var(--tpi-text-secondary);
-}
-
-.header-badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.panel-nav {
-  width: 100%;
-}
-
-.panel-nav generic-segmented {
-  width: 100%;
 }
 
 .panel-body {
@@ -116,53 +97,6 @@
 
 .material-fact {
   grid-column: 1 / -1;
-}
-
-.fact-difficulty {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.pips {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
-}
-
-.pips i {
-  inline-size: 4px;
-  block-size: 12px;
-  border-radius: 1px;
-  background: var(--tpi-border);
-}
-
-.pips[data-level='BASIC'] i:nth-child(-n + 1) {
-  background: var(--tpi-success);
-}
-
-.pips[data-level='MEDIUM'] i:nth-child(-n + 2) {
-  background: var(--tpi-warning);
-}
-
-.pips[data-level='ADVANCED'] i:nth-child(-n + 3) {
-  background: var(--tpi-danger);
-}
-
-.fact-xp {
-  color: var(--tpi-warning);
-  font-weight: 600;
-}
-
-.fact-note {
-  color: var(--tpi-text-secondary);
-  font-weight: 400;
-}
-
-.rewards-values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 .panel-actions {
