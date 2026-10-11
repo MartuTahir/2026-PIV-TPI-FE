@@ -13,6 +13,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CourseContent } from '../../data-access/course-content.models';
 
 export interface ExternalContentFormValue {
@@ -26,6 +27,7 @@ export interface ExternalContentFormValue {
   selector: 'app-section-resources-editor',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericEmptyState,

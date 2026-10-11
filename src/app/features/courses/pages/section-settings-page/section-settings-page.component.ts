@@ -438,7 +438,7 @@ export class SectionSettingsPageComponent {
     this.isPublishingContent.set(true);
     this.contentRequestError.set('');
     this.contentService
-      .publishFile(section.courseCohortId, section.id, file)
+      .publish(section.courseCohortId, { type: 'FILE', title: file.name, file }, section.id)
       .pipe(finalize(() => this.isPublishingContent.set(false)))
       .subscribe({
         next: () => {
@@ -465,12 +465,11 @@ export class SectionSettingsPageComponent {
     this.isPublishingContent.set(true);
     this.contentRequestError.set('');
     this.contentService
-      .publishExternal(section.courseCohortId, {
-        type: value.type,
-        title,
-        external_url: value.externalUrl,
-        course_section_id: section.id,
-      })
+      .publish(
+        section.courseCohortId,
+        { type: value.type, title, url: value.externalUrl },
+        section.id,
+      )
       .pipe(finalize(() => this.isPublishingContent.set(false)))
       .subscribe({
         next: () => {
