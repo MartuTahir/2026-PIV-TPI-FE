@@ -17,11 +17,11 @@
   container-type: size;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: calc(100vh - 11rem);
+  max-height: calc(100vh - var(--walk-chrome, 11rem));
   min-height: 18rem;
   overflow: hidden;
   background: #0b1214;
-  border: 4px solid var(--walk-ink);
+  border: var(--walk-frame, 4px) solid var(--walk-ink);
   outline: none;
   image-rendering: pixelated;
 }

@@ -1561,6 +1561,51 @@
     "attempt": {
       "errors": {
         "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar."
+      },
+      "header": {
+        "title": "Desafío teórico",
+        "subtitle": "Respondé las preguntas.",
+        "forwardOnly": "Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la siguiente."
+      },
+      "modeSwitch": {
+        "label": "Jugar en modo clásico",
+        "hint": "Podés volver al arcade cuando quieras."
+      },
+      "stepper": {
+        "progress": "Pregunta {{ current }} de {{ total }}",
+        "back": "Volver",
+        "next": "Continuar",
+        "submit": "Entregar"
+      },
+      "confirm": {
+        "title": "¿Seguro que querés entregar?",
+        "note": "No se puede revertir: después no vas a poder cambiar las respuestas.",
+        "unansweredOne": "Te quedó 1 pregunta sin responder.",
+        "unansweredMany": "Te quedaron {{ count }} preguntas sin responder.",
+        "keep": "Seguir respondiendo",
+        "confirm": "Sí, entregar",
+        "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
+      },
+      "sent": {
+        "sendingTitle": "Entregando",
+        "sending": "Entregando tu intento…",
+        "title": "¡Entrega exitosa!",
+        "text": "Tu intento se entregó correctamente.",
+        "seeResult": "Ver resultado"
+      },
+      "result": {
+        "title": "Resultado",
+        "gradeLabel": "Tu nota",
+        "outOf": "sobre {{ scale }}",
+        "correctCount": "{{ correct }} de {{ total }} correctas",
+        "pendingTitle": "En corrección",
+        "pendingText": "Este desafío tiene preguntas que corrige un profesor, así que todavía no hay nota. La vas a ver cuando termine la corrección.",
+        "noAnswersTitle": "Entregado sin respuestas",
+        "noAnswersText": "El intento se cerró sin ninguna respuesta, así que no hay nada para corregir.",
+        "expiredTitle": "Venció el plazo de corrección",
+        "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
+        "viewAnswers": "Ver mis respuestas",
+        "close": "Cerrar"
       }
     },
     "arcade": {

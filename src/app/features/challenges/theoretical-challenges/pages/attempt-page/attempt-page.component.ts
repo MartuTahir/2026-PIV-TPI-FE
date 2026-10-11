@@ -15,6 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, defer, finalize, forkJoin, from, of, switchMap, tap } from 'rxjs';
 
 import {
@@ -23,10 +24,12 @@ import {
   GenericCallout,
   GenericSpinner,
   GenericSubtitle,
+  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { unansweredCount } from '../../data-access/answer-completeness';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
   DevAttemptsData,
@@ -34,6 +37,7 @@ import {
   loadDevAttempts,
   loadedDevAttempts,
 } from '../../data-access/dev-attempts';
+import { DEV_GATE } from '../../data-access/dev-attempts';
 import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
@@ -53,10 +57,22 @@ import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.c
 import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
-import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
+import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
+import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
+import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
+
+/** How long the "on its way" animation stays at least, so it can be seen even when the request is fast. */
+export const MIN_SENDING_MS = 700;
+
+/** How long the green tick stays before the result comes up by itself. */
+export const SENT_MS = 1600;
+
+/** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
+export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -123,41 +139,49 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
   imports: [
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptResultDialogComponent,
+    AttemptStepperComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericSpinner,
     GenericSubtitle,
+    GenericSwitch,
     GenericTitle,
-    TheoryQuestionAnswerComponent,
+    SubmitConfirmDialogComponent,
+    SubmitSentDialogComponent,
+    TPipe,
   ],
+  host: { '[class.arcade]': 'arcade()' },
   template: `
     <section class="attempt-page" [class.wide]="arcade()">
-      <header class="attempt-header">
-        <div>
-          <generic-title [level]="2">Desafío teórico</generic-title>
-          <generic-subtitle>Respondé las preguntas.</generic-subtitle>
-          @if (forward()) {
-            <generic-subtitle>
-              Este cuestionario es de solo avanzar: cada respuesta queda fija al pasar a la
-              siguiente.
-            </generic-subtitle>
-          }
-        </div>
+      @if (arcade()) {
+        <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
+        <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
+      }
+      <header class="attempt-header" [class.toolbar]="arcade()">
+        @if (!arcade()) {
+          <div class="titles">
+            <generic-title [level]="1">{{ 'theoretical.attempt.header.title' | t }}</generic-title>
+            <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
+            @if (forward()) {
+              <generic-subtitle>
+                {{ 'theoretical.attempt.header.forwardOnly' | t }}
+              </generic-subtitle>
+            }
+          </div>
+        }
         @if (arcadeContent() && !submitted()) {
-          <!-- HU74: the student can leave the arcade for the list, and come back, while answering. -->
-          @if (arcade()) {
-            <generic-button variant="ghost" (click)="switchMode('CLASSIC')">
-              Jugar en modo clásico
-            </generic-button>
-          } @else {
-            <generic-button variant="ghost" (click)="switchMode('ARCADE')">
-              Volver al arcade
-            </generic-button>
-          }
+          <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
+          <generic-switch
+            class="mode-switch"
+            [label]="'theoretical.attempt.modeSwitch.label' | t"
+            [checked]="!arcade()"
+            (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
+          />
         }
         @if (dev() && arcade()) {
-          <!-- Spike: go through every pet, and the scene's character, to compare them. -->
+          <!-- Development only: go through every pet, and the scene's character, to compare them. -->
           <generic-button variant="ghost" (click)="nextPet()">
             Jugador: {{ petLabel() }} (cambiar)
           </generic-button>
@@ -165,7 +189,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             Escenario: {{ worldLabel() }} (cambiar)
           </generic-button>
         }
-        @if (canAnswer() && view()) {
+        @if (showSaveBadge()) {
           <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
         }
       </header>
@@ -177,17 +201,6 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
           <p>{{ message }}</p>
         </generic-callout>
       } @else {
-        @if (result(); as attempt) {
-          @if (!arcade()) {
-            <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
-            @if (dev() && attempt.submitted) {
-              <generic-button variant="ghost" (click)="restart()">
-                Jugar de nuevo (dev)
-              </generic-button>
-            }
-          }
-        }
-
         @if (arcade()) {
           <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
                Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
@@ -207,12 +220,12 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
               (exit)="submit()"
-              (detail)="openDetail()"
+              (detail)="openResult()"
             />
           }
-          <!-- The result comes below the walkway once the student asks for it, or at once when there is no grade. -->
+          <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
-            <div #detail class="arcade-detail" tabindex="-1">
+            <div #detail class="attempt-detail" tabindex="-1">
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
               @if (dev()) {
                 <generic-button variant="ghost" (click)="restart()">
@@ -222,63 +235,91 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
             </div>
           }
         } @else {
-          @for (
-            question of classicQuestions();
-            track question.itemVersionId;
-            let position = $index
-          ) {
-            <app-theory-question-answer
-              [index]="position + 1"
-              [statement]="question.statement"
-              [type]="question.type"
-              [payload]="question.payload"
-              [points]="question.points"
-              [gradeScale]="gradeScale()"
-              [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
-              [response]="answers()[question.itemVersionId]"
-              (responseChange)="answer(question.itemVersionId, $event)"
-            />
+          @if (delivery() === 'idle') {
+            @if (result(); as attempt) {
+              @if (attempt.status !== 'OPEN') {
+                <div #detail class="attempt-detail" tabindex="-1">
+                  <app-attempt-result
+                    [result]="attempt"
+                    [questions]="view()?.questions ?? []"
+                    [detail]="showDetail()"
+                  />
+                  @if (attempt.submitted && !showDetail()) {
+                    <div class="detail-actions">
+                      <generic-button variant="ghost" (click)="openResult()">
+                        {{ 'theoretical.attempt.result.title' | t }}
+                      </generic-button>
+                      <generic-button variant="primary" (click)="openReview()">
+                        {{ 'theoretical.attempt.result.viewAnswers' | t }}
+                      </generic-button>
+                    </div>
+                  }
+                  @if (dev() && attempt.submitted) {
+                    <generic-button variant="ghost" (click)="restart()">
+                      Jugar de nuevo (dev)
+                    </generic-button>
+                  }
+                </div>
+              }
+            }
+          }
+          @if (currentQuestion(); as question) {
+            @if (!submitted() || delivery() !== 'idle') {
+              <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
+              <div class="stage">
+                <app-attempt-stepper
+                  [question]="question"
+                  [position]="currentIndex() + 1"
+                  [total]="view()?.questions?.length ?? 1"
+                  [response]="answers()[question.itemVersionId]"
+                  [gradeScale]="gradeScale()"
+                  [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
+                  [canGoBack]="canGoBack()"
+                  (responseChange)="answer(question.itemVersionId, $event)"
+                  (back)="back()"
+                  (next)="next()"
+                  (deliver)="askToSubmit()"
+                />
+              </div>
+            }
           }
         }
 
-        @if (!submitted()) {
-          <footer class="attempt-footer">
-            @if (saveError(); as message) {
-              <generic-callout tone="red" title="No se pudo guardar">
-                <p>{{ message }}</p>
-              </generic-callout>
-            }
-            @if (submitError(); as message) {
-              <generic-callout tone="red" title="No se pudo entregar">
-                <p>{{ message }}</p>
-              </generic-callout>
-            }
-            @if (confirming()) {
-              <p>{{ confirmMessage() }}</p>
-              <div class="footer-actions">
-                <generic-button
-                  variant="ghost"
-                  [disabled]="submitting()"
-                  (click)="confirming.set(false)"
-                >
-                  Seguir respondiendo
-                </generic-button>
-                <generic-button variant="green" [disabled]="submitting()" (click)="submit()">
-                  {{ submitting() ? 'Entregando...' : 'Confirmar entrega' }}
-                </generic-button>
-              </div>
-            } @else if (!arcade()) {
-              <div class="footer-actions">
-                @if (canMoveOn()) {
-                  <generic-button variant="cyan" (click)="moveOn()">Siguiente</generic-button>
-                }
-                <generic-button variant="magenta" (click)="confirming.set(true)">
-                  Entregar
-                </generic-button>
-              </div>
-            }
-          </footer>
-        }
+        <footer class="attempt-footer">
+          @if (saveError(); as message) {
+            <generic-callout tone="red" title="No se pudo guardar">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          @if (submitError(); as message) {
+            <generic-callout tone="red" title="No se pudo entregar">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+        </footer>
+      }
+
+      <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
+      <app-submit-confirm-dialog
+        [open]="delivery() === 'confirm'"
+        [unanswered]="unanswered()"
+        [note]="lateNote()"
+        [busy]="submitting()"
+        (cancelled)="cancelSubmit()"
+        (confirmed)="submit()"
+      />
+      <app-submit-sent-dialog
+        [open]="delivery() === 'sending' || delivery() === 'sent'"
+        [phase]="delivery() === 'sent' ? 'sent' : 'sending'"
+        (skip)="showResultNow()"
+      />
+      @if (result(); as attempt) {
+        <app-attempt-result-dialog
+          [open]="delivery() === 'result'"
+          [result]="attempt"
+          (closed)="closeResult()"
+          (viewAnswers)="openReview()"
+        />
       }
     </section>
   `,
@@ -289,22 +330,74 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         padding: 1.5rem;
       }
 
+      /*
+       * HU74: the arcade scene takes the whole width: its edges are the sidebar and the top bar, so
+       * the page cancels the padding of the shell's content area and the scene loses its own frame.
+       */
+      :host(.arcade) {
+        margin: -22px -32px -32px;
+        padding: 0;
+        --walk-frame: 0px;
+        --walk-chrome: 8rem;
+      }
+
+      @media (width <= 820px) {
+        :host(.arcade) {
+          margin: -18px -16px 0;
+        }
+      }
+
       .attempt-page {
         display: grid;
         gap: 1.25rem;
         max-width: 56rem;
+        margin-inline: auto;
       }
 
-      /* HU74: the walkway takes the whole width of the screen. */
       .attempt-page.wide {
         max-width: none;
+        gap: 0;
       }
 
+      /* At 200% zoom the header wraps instead of cutting anything off the right edge. */
       .attempt-header {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: flex-start;
-        gap: 1rem;
+        gap: 0.75rem 1rem;
+      }
+
+      .titles {
+        min-width: 0;
+      }
+
+      /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
+      .attempt-header.toolbar {
+        justify-content: flex-start;
+        align-items: center;
+        padding: 0.4rem 1rem;
+      }
+
+      /* Off is grey and on is green, like a light switch (the kit's on color is the accent). */
+      .mode-switch {
+        --accent-primary-fill: var(--tpi-success);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* The classic attempt: one question, in the middle of the screen. */
+      .stage {
+        display: grid;
+        place-items: center;
+        min-height: 55vh;
       }
 
       .attempt-footer {
@@ -313,9 +406,24 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         justify-items: start;
       }
 
-      .footer-actions {
+      .attempt-footer:empty {
+        display: none;
+      }
+
+      .attempt-detail {
+        display: grid;
+        gap: 1rem;
+        outline: none;
+      }
+
+      .attempt-page.wide .attempt-detail {
+        padding: 1.5rem;
+      }
+
+      .detail-actions {
         display: flex;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: 0.75rem;
       }
     `,
   ],
@@ -346,7 +454,8 @@ export class AttemptPageComponent {
   readonly loadError = signal<string | null>(null);
   readonly saveState = signal<SaveState>('idle');
   readonly savedAt = signal<string | null>(null);
-  readonly confirming = signal(false);
+  /** Where the delivery stands (confirmation, animation, result); the arcade shares it. */
+  readonly delivery = signal<DeliveryStep>('idle');
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
   readonly saveError = signal<string | null>(null);
@@ -364,10 +473,16 @@ export class AttemptPageComponent {
   /** Whether this is a local test attempt, graded in the front. */
   readonly dev = computed(() => isDevAttempt(this.attemptId()));
 
+  /** The question the student is on in the classic view of a free navigation, from 0. */
+  readonly freeStep = signal(0);
+
   /** Bumped by "Jugar de nuevo", to start the walkway over. */
   readonly run = signal(0);
 
-  /** Whether the student asked for the detail of the arcade attempt, from the walkway's sign. */
+  /**
+   * Whether the detail per question shows: when the student asked for it ("Ver mis respuestas"),
+   * and from the start in an attempt that was already submitted when the page opened.
+   */
   readonly showDetail = signal(false);
 
   /** The detail below the walkway, which the page scrolls to when it opens. */
@@ -376,6 +491,8 @@ export class AttemptPageComponent {
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   /** How each question went, once graded: the marks of the walkway's characters. */
   readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
@@ -425,18 +542,25 @@ export class AttemptPageComponent {
     );
   });
 
-  /** The classic questions on screen: in `FORWARD_ONLY` only up to the current one (HU74). */
-  readonly classicQuestions = computed(() => {
-    const questions = this.view()?.questions ?? [];
-    return this.forward() ? questions.slice(0, this.forwardStep() + 1) : questions;
+  /**
+   * The question on screen in the classic view, from 0. Always one: in `FORWARD_ONLY` the first one
+   * not fixed yet, otherwise the one the student moved to with "Continuar" and "Volver".
+   */
+  readonly currentIndex = computed(() => {
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    const index = this.forward() ? this.forwardStep() : this.freeStep();
+    return Math.min(Math.max(index, 0), last);
   });
 
-  /** Whether "Siguiente" fixes the current question and shows the next one. */
-  readonly canMoveOn = computed(
-    () =>
-      this.forward() &&
-      this.canAnswer() &&
-      this.forwardStep() < (this.view()?.questions.length ?? 0) - 1,
+  /** The question on screen in the classic view, or undefined while nothing is loaded. */
+  readonly currentQuestion = computed(() => this.view()?.questions[this.currentIndex()]);
+
+  /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
+  readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /** How many questions have no whole answer, for the warning before delivering. */
+  readonly unanswered = computed(() =>
+    unansweredCount(this.view()?.questions ?? [], this.answers()),
   );
 
   /** The grade as the walkway's sign shows it, such as `60,00 / 100`; null until it is graded. */
@@ -455,7 +579,7 @@ export class AttemptPageComponent {
    */
   readonly arcadeDetail = computed(() => {
     const result = this.result();
-    if (!result?.submitted) {
+    if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
     }
     return this.showDetail() || result.status !== 'GRADED' ? result : null;
@@ -474,11 +598,20 @@ export class AttemptPageComponent {
    */
   readonly canAnswer = computed(() => (this.result()?.status ?? 'OPEN') === 'OPEN');
 
-  /** What the confirmation says before submitting. */
-  readonly confirmMessage = computed(() =>
-    this.canAnswer()
-      ? '¿Entregás el intento? Después no vas a poder cambiar las respuestas.'
-      : '¿Entregás el intento? Se toman las respuestas que guardaste antes del plazo.',
+  /**
+   * What the confirmation says when the deadline passed, instead of its usual note: what counts
+   * is what was saved before it. Null while the student can still answer.
+   */
+  readonly lateNote = computed(() =>
+    this.canAnswer() ? null : this.i18n.t('theoretical.attempt.confirm.noteLate'),
+  );
+
+  /**
+   * Whether the save status shows. "Sin cambios" is a development aid: a production build only
+   * shows it once there is something to say (saving, saved, failed).
+   */
+  readonly showSaveBadge = computed(
+    () => this.canAnswer() && !!this.view() && (this.saveState() !== 'idle' || DEV_GATE.isOpen()),
   );
 
   /** Status badge text. */
@@ -507,11 +640,20 @@ export class AttemptPageComponent {
 
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** The timer that moves the delivery from the plane to the tick and to the result. */
+  private phaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** When the delivery started, for the minimum time of the plane. */
+  private sendingSince = 0;
+
   /** Bumped on every change, so a save that finishes late never hides a newer one. */
   private changes = 0;
 
   constructor() {
-    this.destroyRef.onDestroy(() => clearTimeout(this.timer));
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.timer);
+      clearTimeout(this.phaseTimer);
+    });
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
@@ -551,12 +693,37 @@ export class AttemptPageComponent {
     }
   }
 
-  /** Classic `FORWARD_ONLY`: "Siguiente" fixes the current question and shows the next one. */
-  moveOn(): void {
-    const question = this.view()?.questions[this.forwardStep()];
-    if (question) {
-      this.fix(question.itemVersionId);
+  /**
+   * "Continuar" in the classic view. In `FORWARD_ONLY` it fixes the current question, which shows
+   * the next one; in a free navigation it only moves to the next question.
+   */
+  next(): void {
+    if (this.forward()) {
+      const question = this.view()?.questions[this.forwardStep()];
+      if (question) {
+        this.fix(question.itemVersionId);
+      }
+      return;
     }
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    this.freeStep.set(Math.min(this.currentIndex() + 1, last));
+  }
+
+  /** "Volver" in the classic view: only a free navigation has it (HU74). */
+  back(): void {
+    if (this.canGoBack()) {
+      this.freeStep.set(this.currentIndex() - 1);
+    }
+  }
+
+  /** "Entregar" on the last question: asks first, and tells how many are left unanswered. */
+  askToSubmit(): void {
+    this.delivery.set('confirm');
+  }
+
+  /** "Seguir respondiendo": the student does not deliver yet. */
+  cancelSubmit(): void {
+    this.delivery.set('idle');
   }
 
   /**
@@ -647,16 +814,41 @@ export class AttemptPageComponent {
   /** Starts a test attempt over, with no answers. */
   restart(): void {
     this.showDetail.set(false);
+    this.delivery.set('idle');
+    this.freeStep.set(0);
     this.run.update(run => run + 1);
     this.load(this.attemptId());
   }
 
   /**
-   * Shows the detail under the walkway and scrolls down to it once it is rendered:
-   * smoothly, or at once under reduced motion. Then it takes the focus, without a jump.
+   * "Ver mis respuestas" of the result dialog: goes to the review screen of this attempt
+   * (`.../attempts/:attemptId/review`), which is its own page.
+   */
+  openReview(): void {
+    this.delivery.set('idle');
+    void this.router.navigate(['review'], { relativeTo: this.route });
+  }
+
+  /** The result dialog, from the arcade sign or from the summary of the classic view. */
+  openResult(): void {
+    this.delivery.set('result');
+  }
+
+  /** The student closed the result dialog. */
+  closeResult(): void {
+    if (this.delivery() === 'result') {
+      this.delivery.set('idle');
+    }
+  }
+
+  /**
+   * "Ver mis respuestas": closes the dialog and shows the detail of what went right and wrong
+   * under the walkway, or in the page, scrolling down to it once it is rendered: smoothly, or at
+   * once under reduced motion. Then it takes the focus, without a jump.
    */
   openDetail(): void {
     this.showDetail.set(true);
+    this.delivery.set('idle');
     afterNextRender(
       () => {
         const element = this.detailBox()?.nativeElement;
@@ -686,6 +878,8 @@ export class AttemptPageComponent {
     this.submitting.set(true);
     this.submitError.set(null);
     clearTimeout(this.timer);
+    this.delivery.set('sending');
+    this.sendingSince = Date.now();
     // In FORWARD_ONLY every answer counts at once: fix them all before the last save.
     if (this.canAnswer() && this.forward()) {
       this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
@@ -703,11 +897,12 @@ export class AttemptPageComponent {
     saved$.pipe(switchMap(() => submit$)).subscribe({
       next: result => {
         this.submitting.set(false);
-        this.confirming.set(false);
         this.result.set(result);
+        this.finishSending();
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
+        this.delivery.set('idle');
         if (this.saveState() === 'saving') {
           this.saveState.set('error');
         }
@@ -716,8 +911,35 @@ export class AttemptPageComponent {
     });
   }
 
+  /**
+   * The delivery arrived: the plane keeps flying a moment if it was too fast to see, then the
+   * green tick shows, and then the result. Under reduced motion there is no wait before the tick.
+   */
+  private finishSending(): void {
+    const wait = this.prefersReducedMotion()
+      ? 0
+      : Math.max(0, MIN_SENDING_MS - (Date.now() - this.sendingSince));
+    clearTimeout(this.phaseTimer);
+    this.phaseTimer = setTimeout(() => {
+      this.delivery.set('sent');
+      this.phaseTimer = setTimeout(() => this.showResultNow(), SENT_MS);
+    }, wait);
+  }
+
+  /**
+   * Leaves the green tick for what comes next: the result dialog, or, in the arcade with a grade,
+   * the walkway's own tour back, which ends in its sign.
+   */
+  showResultNow(): void {
+    clearTimeout(this.phaseTimer);
+    const arcadeTour = this.arcade() && this.result()?.status === 'GRADED';
+    this.delivery.set(arcadeTour ? 'idle' : 'result');
+  }
+
   private load(attemptId: string): void {
     this.loading.set(true);
+    this.delivery.set('idle');
+    this.freeStep.set(0);
     this.loadError.set(null);
     this.saveError.set(null);
     this.modeOverride.set(storedMode(attemptId));
@@ -743,6 +965,8 @@ export class AttemptPageComponent {
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.view.set(view);
           this.result.set(result);
+          // An attempt that was already submitted opens on its detail; the arcade has its sign.
+          this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
         },
         error: (error: HttpErrorResponse) => {
