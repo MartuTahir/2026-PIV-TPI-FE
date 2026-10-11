@@ -283,6 +283,14 @@ export class LlmModelsPageComponent {
     return list.filter(model => model.function === filter);
   });
 
+  /**
+   * Indicates whether the model catalog is completely empty (no models registered yet).
+   */
+  readonly isCatalogEmpty = computed(() => {
+    const list = this.models.value();
+    return Array.isArray(list) && list.length === 0;
+  });
+
   constructor() {
     this.providersService
       .loadCredentials()
