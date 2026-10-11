@@ -19,10 +19,12 @@ import {
   GenericInput,
   GenericModal,
   GenericSelect,
+  GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError, ERROR_MESSAGES } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -30,9 +32,9 @@ import {
   canResendInvitation,
   InvitationRosterEntry,
   InvitationStatus,
-  INVITATION_KIND_LABELS,
-  INVITATION_STATUS_FILTER_OPTIONS,
-  INVITATION_STATUS_LABELS,
+  INVITATION_KIND_LABEL_KEYS,
+  INVITATION_STATUS_FILTER_VALUES,
+  INVITATION_STATUS_LABEL_KEYS,
   INVITATION_STATUS_TONES,
   invitationEntryName,
   invitationSentLabel,
@@ -88,6 +90,7 @@ interface InvitationRow {
     GenericModal,
     GenericSelect,
     GenericSpinner,
+    TPipe,
     OverlayFocusDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +102,7 @@ export class CohortInvitationsPageComponent {
   private readonly service = inject(CoursesService);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort identifier taken from the `:cohortId` route parameter. */
   readonly cohortId = input<string>();
@@ -110,7 +114,16 @@ export class CohortInvitationsPageComponent {
   readonly pageSize = signal(20);
   readonly statusFilter = signal<InvitationStatus | 'ALL'>('ALL');
 
-  readonly statusOptions = INVITATION_STATUS_FILTER_OPTIONS;
+  readonly statusOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('cohort.invitations.status.all') },
+      ...INVITATION_STATUS_FILTER_VALUES.map(status => ({
+        value: status,
+        label: this.i18n.t(INVITATION_STATUS_LABEL_KEYS[status]),
+      })),
+    ];
+  });
 
   private readonly effectiveCohortId = computed(
     () => this.cohortId() ?? this.facade.cohort()?.id ?? '',
@@ -146,42 +159,53 @@ export class CohortInvitationsPageComponent {
 
   readonly summary = computed(() => this.summaryResource.value());
 
-  readonly errorMessage = computed(() =>
-    backendErrorMessage(this.error(), 'No se pudieron obtener las invitaciones de la cohorte.'),
-  );
+  readonly errorMessage = computed(() => {
+    this.i18n.lang();
+    return backendErrorMessage(this.error(), this.i18n.t('cohort.invitations.errors.loadFailed'));
+  });
 
   readonly summaryItems = computed(() => {
+    this.i18n.lang();
     const current = this.summary();
     return SUMMARY_STATUSES.map(status => ({
       status,
-      label: INVITATION_STATUS_LABELS[status],
+      label: this.i18n.t(INVITATION_STATUS_LABEL_KEYS[status]),
       tone: INVITATION_STATUS_TONES[status],
       count: statusCount(current, status),
     })).filter(item => item.count > 0);
   });
 
-  readonly rows = computed<InvitationRow[]>(() =>
-    this.entries().map(entry => ({
+  readonly rows = computed<InvitationRow[]>(() => {
+    const lang = this.i18n.lang();
+    const locale = lang === 'es' ? 'es-AR' : 'en';
+    return this.entries().map(entry => ({
       entry,
       studentNumber: entry.studentNumber ?? '—',
       name: invitationEntryName(entry),
       email: entry.institutionalEmail,
-      sentLabel: invitationSentLabel(entry),
+      sentLabel: invitationSentLabel(
+        entry,
+        Date.now(),
+        locale,
+        this.i18n.t('cohort.invitations.sent.unconfirmed'),
+      ),
       statusLabel: entry.invitationStatus
-        ? INVITATION_STATUS_LABELS[entry.invitationStatus]
-        : INVITATION_STATUS_LABELS.NOT_INVITED,
+        ? this.i18n.t(INVITATION_STATUS_LABEL_KEYS[entry.invitationStatus])
+        : this.i18n.t(INVITATION_STATUS_LABEL_KEYS.NOT_INVITED),
       statusTone: entry.invitationStatus
         ? INVITATION_STATUS_TONES[entry.invitationStatus]
         : INVITATION_STATUS_TONES.NOT_INVITED,
-      kindLabel: entry.invitationKind ? INVITATION_KIND_LABELS[entry.invitationKind] : '—',
+      kindLabel: entry.invitationKind
+        ? this.i18n.t(INVITATION_KIND_LABEL_KEYS[entry.invitationKind])
+        : '—',
       reason: entry.bounceReason ?? entry.skipReason ?? '—',
       attempts:
         entry.sendAttempts === null || entry.sendAttempts === undefined
           ? '—'
           : String(entry.sendAttempts),
       canResend: canResendInvitation(entry),
-    })),
-  );
+    }));
+  });
 
   readonly isLoadingActions = signal(false);
   readonly isExporting = signal(false);
@@ -248,16 +272,18 @@ export class CohortInvitationsPageComponent {
         next: response => {
           this.actionMessage.set({
             tone: 'green',
-            title: 'Invitaciones enviadas',
-            text: `Se pidieron ${response.invited} invitaciones para las personas que todavía no tenían ninguna.`,
+            title: this.i18n.t('cohort.invitations.actions.sendSuccessTitle'),
+            text: this.i18n.t('cohort.invitations.actions.sendSuccess', {
+              count: response.invited,
+            }),
           });
           this.reload();
         },
         error: (error: unknown) => {
           this.actionMessage.set({
             tone: 'red',
-            title: 'No se pudieron enviar',
-            text: backendErrorMessage(error, 'No pudimos enviar las invitaciones. Probá de nuevo.'),
+            title: this.i18n.t('cohort.invitations.actions.sendFailedTitle'),
+            text: backendErrorMessage(error, this.i18n.t('cohort.invitations.actions.sendFailed')),
           });
         },
       });
@@ -278,14 +304,16 @@ export class CohortInvitationsPageComponent {
           if (response.resent > 0) {
             this.actionMessage.set({
               tone: 'green',
-              title: 'Invitación reenviada',
-              text: `Se generó y envió un link nuevo a ${row.email}.`,
+              title: this.i18n.t('cohort.invitations.actions.resendSuccessTitle'),
+              text: this.i18n.t('cohort.invitations.actions.resendSuccess', { email: row.email }),
             });
           } else {
-            const reason = response.rejected[0]?.reason ?? 'La invitación no se puede reenviar.';
+            const reason =
+              response.rejected[0]?.reason ??
+              this.i18n.t('cohort.invitations.actions.cannotResend');
             this.actionMessage.set({
               tone: 'red',
-              title: 'No se reenvió',
+              title: this.i18n.t('cohort.invitations.actions.resendRejectedTitle'),
               text: reason,
             });
           }
@@ -294,8 +322,11 @@ export class CohortInvitationsPageComponent {
         error: (error: unknown) => {
           this.actionMessage.set({
             tone: 'red',
-            title: 'No se pudo reenviar',
-            text: backendErrorMessage(error, 'No pudimos reenviar la invitación. Probá de nuevo.'),
+            title: this.i18n.t('cohort.invitations.actions.resendFailedTitle'),
+            text: backendErrorMessage(
+              error,
+              this.i18n.t('cohort.invitations.actions.resendFailed'),
+            ),
           });
         },
       });
@@ -312,12 +343,16 @@ export class CohortInvitationsPageComponent {
       .exportInvitationReportCsv(cohortId)
       .pipe(finalize(() => this.isExporting.set(false)))
       .subscribe({
-        next: blob => this.persistBlob(blob, `invitaciones-no-entregadas-${cohortId}.csv`),
+        next: blob =>
+          this.persistBlob(blob, this.i18n.t('cohort.invitations.exportFileName', { cohortId })),
         error: (error: unknown) => {
           this.actionMessage.set({
             tone: 'red',
-            title: 'No se pudo exportar',
-            text: backendErrorMessage(error, 'No pudimos generar el CSV de no entregadas.'),
+            title: this.i18n.t('cohort.invitations.actions.exportFailedTitle'),
+            text: backendErrorMessage(
+              error,
+              this.i18n.t('cohort.invitations.actions.exportFailed'),
+            ),
           });
         },
       });

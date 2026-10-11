@@ -1,10 +1,9 @@
 <section class="invitations-page">
   <header class="page-header">
     <div class="page-titles">
-      <h1>Invitaciones</h1>
+      <h1>{{ 'cohort.invitations.title' | t }}</h1>
       <p class="page-subtitle">
-        Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién
-        quedó sin matricularse.
+        {{ 'cohort.invitations.subtitle' | t }}
       </p>
     </div>
     <div class="header-actions">
@@ -15,7 +14,7 @@
         [disabled]="isExporting()"
         (click)="exportReport()"
       >
-        {{ isExporting() ? 'Exportando...' : 'Exportar no entregadas' }}
+        {{ (isExporting() ? 'cohort.invitations.exporting' : 'cohort.invitations.export') | t }}
       </generic-button>
       @if (canWrite()) {
         <generic-button
@@ -25,11 +24,11 @@
           [disabled]="isLoadingActions()"
           (click)="openSendConfirmation()"
         >
-          Enviar a no invitados
+          {{ 'cohort.invitations.sendToNotInvited' | t }}
         </generic-button>
       }
       <generic-button type="button" variant="ghost" size="sm" (click)="reload()">
-        Actualizar
+        {{ 'cohort.invitations.refresh' | t }}
       </generic-button>
     </div>
   </header>
@@ -41,10 +40,10 @@
   }
 
   @if (summary(); as counters) {
-    <section class="summary" aria-label="Resumen de invitaciones">
+    <section class="summary" [attr.aria-label]="'cohort.invitations.summary.label' | t">
       <p class="summary-total">
         <strong>{{ counters.total }}</strong>
-        personas en el padrón de la cohorte
+        {{ 'cohort.invitations.summary.people' | t }}
       </p>
       @if (summaryItems().length > 0) {
         <ul class="summary-list">
@@ -60,12 +59,20 @@
       }
       <p class="summary-note">
         @if (counters.expiredCount > 0) {
-          <span>{{ counters.expiredCount }} links vencidos sin matricular.</span>
+          <span>
+            {{ 'cohort.invitations.summary.expired' | t: { count: counters.expiredCount } }}
+          </span>
         }
         @if (counters.registrationAlertDays) {
           <span>
-            {{ counters.unfinishedAfterAlertDays }} sin completar después de
-            {{ counters.registrationAlertDays }} días.
+            {{
+              'cohort.invitations.summary.unfinished'
+                | t
+                  : {
+                      count: counters.unfinishedAfterAlertDays,
+                      days: counters.registrationAlertDays,
+                    }
+            }}
           </span>
         }
       </p>
@@ -74,14 +81,14 @@
 
   <div class="toolbar">
     <generic-input
-      label="Buscar"
-      placeholder="Legajo o email institucional"
+      [label]="'cohort.invitations.search' | t"
+      [placeholder]="'cohort.invitations.searchPlaceholder' | t"
       [value]="search()"
       (valueChange)="onSearchChange($event)"
     />
     <generic-select
-      label="Estado de la invitación"
-      [options]="statusOptions"
+      [label]="'cohort.invitations.status.label' | t"
+      [options]="statusOptions()"
       [value]="statusFilter()"
       (valueChange)="onStatusChange($event)"
     />
@@ -89,29 +96,40 @@
 
   <main class="panel-section" aria-live="polite">
     @if (isLoading()) {
-      <div class="state-container" aria-busy="true" aria-label="Cargando invitaciones">
-        <generic-spinner label="Cargando las invitaciones de la cohorte..." />
+      <div
+        class="state-container"
+        aria-busy="true"
+        [attr.aria-label]="'cohort.invitations.loading' | t"
+      >
+        <generic-spinner [label]="'cohort.invitations.loadingDescription' | t" />
       </div>
     } @else if (error()) {
-      <generic-callout tone="red" title="No se pudieron cargar las invitaciones">
+      <generic-callout tone="red" [title]="'cohort.invitations.loadFailed' | t">
         <p>{{ errorMessage() }}</p>
         <div class="retry-action">
-          <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="reload()">
+            {{ 'cohort.invitations.retry' | t }}
+          </generic-button>
         </div>
       </generic-callout>
     } @else if (isEmpty()) {
       <generic-empty-state
-        [title]="hasActiveSearch() ? 'Sin resultados para el filtro' : 'Padrón sin invitaciones'"
+        [title]="
+          (hasActiveSearch()
+            ? 'cohort.invitations.empty.filteredTitle'
+            : 'cohort.invitations.empty.title'
+          ) | t
+        "
         [description]="
           hasActiveSearch()
-            ? 'Probá con otro estado o limpiá la búsqueda.'
-            : 'Cargá el padrón y activá la cohorte para que salgan las invitaciones.'
+            ? ('cohort.invitations.empty.filteredDescription' | t)
+            : ('cohort.invitations.empty.description' | t)
         "
       />
       @if (!hasActiveSearch() && canWrite()) {
         <div class="empty-action">
           <generic-button variant="ghost" size="sm" (click)="goToRoster()">
-            Ir al padrón
+            {{ 'cohort.invitations.goToRoster' | t }}
           </generic-button>
         </div>
       }
@@ -121,15 +139,15 @@
           <table>
             <thead>
               <tr>
-                <th>Legajo</th>
-                <th>Nombre</th>
-                <th>Email institucional</th>
-                <th>Enviado</th>
-                <th>Estado</th>
-                <th>Clase</th>
-                <th>Motivo</th>
-                <th class="attempts-col">Intentos</th>
-                <th class="actions-col">Acciones</th>
+                <th>{{ 'cohort.invitations.columns.studentNumber' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.name' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.email' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.sent' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.status' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.kind' | t }}</th>
+                <th>{{ 'cohort.invitations.columns.reason' | t }}</th>
+                <th class="attempts-col">{{ 'cohort.invitations.columns.attempts' | t }}</th>
+                <th class="actions-col">{{ 'cohort.invitations.columns.actions' | t }}</th>
               </tr>
             </thead>
             <tbody>
@@ -153,10 +171,10 @@
                         variant="ghost"
                         size="sm"
                         [disabled]="isLoadingActions()"
-                        [attr.aria-label]="'Reenviar invitación a ' + row.email"
+                        [attr.aria-label]="'cohort.invitations.resendFor' | t: { email: row.email }"
                         (click)="resend(row)"
                       >
-                        Reenviar
+                        {{ 'cohort.invitations.resend' | t }}
                       </generic-button>
                     } @else {
                       <span class="muted">—</span>
@@ -170,28 +188,31 @@
       </div>
 
       @if (totalPages() > 1) {
-        <nav class="pagination-bar" aria-label="Paginación de invitaciones">
+        <nav class="pagination-bar" [attr.aria-label]="'cohort.invitations.pagination.label' | t">
           <span class="pagination-info">
-            Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} registros)
+            {{
+              'cohort.invitations.pagination.info'
+                | t: { page: page() + 1, totalPages: totalPages(), count: totalElements() }
+            }}
           </span>
           <div class="pagination-buttons">
             <generic-button
               variant="ghost"
               size="sm"
               [disabled]="page() === 0"
-              aria-label="Página anterior"
+              [attr.aria-label]="'cohort.invitations.pagination.previous' | t"
               (click)="prevPage()"
             >
-              Anterior
+              {{ 'cohort.invitations.pagination.previous' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
               size="sm"
               [disabled]="page() >= totalPages() - 1"
-              aria-label="Página siguiente"
+              [attr.aria-label]="'cohort.invitations.pagination.next' | t"
               (click)="nextPage()"
             >
-              Siguiente
+              {{ 'cohort.invitations.pagination.next' | t }}
             </generic-button>
           </div>
         </nav>
@@ -201,16 +222,15 @@
 
   <generic-modal
     [(open)]="confirmSendOpen"
-    title="Enviar invitaciones"
-    subtitle="Se invita a todas las personas del padrón que todavía no recibieron ninguna."
+    [title]="'cohort.invitations.confirm.title' | t"
+    [subtitle]="'cohort.invitations.confirm.subtitle' | t"
     tone="cyan"
     size="md"
     [dismissable]="!isLoadingActions()"
-    closeLabel="Cerrar confirmación"
+    [closeLabel]="'cohort.invitations.confirm.close' | t"
   >
     <p class="modal-message">
-      ¿Confirmás el envío de las invitaciones pendientes de esta cohorte? El envío es asíncrono:
-      podés seguir el estado desde este panel.
+      {{ 'cohort.invitations.confirm.message' | t }}
     </p>
     <div footer class="modal-actions">
       <generic-button
@@ -218,10 +238,15 @@
         [disabled]="isLoadingActions()"
         (click)="closeSendConfirmation()"
       >
-        Cancelar
+        {{ 'cohort.invitations.confirm.cancel' | t }}
       </generic-button>
       <generic-button variant="primary" [disabled]="isLoadingActions()" (click)="sendPending()">
-        {{ isLoadingActions() ? 'Enviando...' : 'Confirmar envío' }}
+        {{
+          (isLoadingActions()
+            ? 'cohort.invitations.confirm.sending'
+            : 'cohort.invitations.confirm.submit'
+          ) | t
+        }}
       </generic-button>
     </div>
   </generic-modal>

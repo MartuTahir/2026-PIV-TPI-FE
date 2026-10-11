@@ -8,6 +8,7 @@ import {
   ErrorTypeSlug,
   ProblemDetails,
 } from '../../../../core/models/problem-details.model';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { InvitationService } from '../../data-access/invitation.service';
 import { InvitationVerifyPageComponent } from './invitation-verify-page.component';
@@ -58,7 +59,11 @@ describe('InvitationVerifyPageComponent', () => {
     service = new InvitationServiceStub();
     TestBed.configureTestingModule({
       imports: [InvitationVerifyPageComponent],
-      providers: [provideRouter([]), { provide: InvitationService, useValue: service }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: InvitationService, useValue: service },
+      ],
     });
 
     if (options.withToken !== false) {

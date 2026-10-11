@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -157,6 +158,7 @@ describe('CohortInvitationsPageComponent', () => {
       imports: [CohortInvitationsPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: CoursesService, useValue: service },
         {
           provide: CohortContextFacade,

@@ -1744,6 +1744,202 @@
       }
     }
   },
+  "invitation": {
+    "page": {
+      "title": "You've been invited to a cohort",
+      "invitationFor": "Invitation for {{ email }}",
+      "otherSession": {
+        "prefix": "You are signed in as",
+        "middle": "; this invitation is for",
+        "suffix": "."
+      },
+      "loggingOut": "Signing out…",
+      "logoutAndContinue": "Sign out and continue",
+      "goToLogin": "Go to sign in",
+      "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
+      "loading": "Checking…",
+      "continue": "Continue with my invitation",
+      "invalidLink": "The link does not have a valid invitation token.",
+      "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
+      "kind": {
+        "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
+        "existing": "You already have an account on the platform. Enter the cohort code to enroll.",
+        "resume": "You didn't finish registering. Pick up where you left off to enroll.",
+        "newAction": "Create my account",
+        "existingAction": "I already have an account, continue",
+        "resumeAction": "Continue my registration"
+      }
+    },
+    "register": {
+      "title": "Create your account",
+      "courseSubtitle": "Invitation to {{ courseName }}",
+      "subtitle": "Fill in your details to join",
+      "email": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "firstNames": "First names",
+      "firstNamesRequired": "Enter your first name.",
+      "lastNames": "Last names",
+      "lastNamesRequired": "Enter your last name.",
+      "studentNumber": "Student number",
+      "studentNumberRequired": "Enter your student number.",
+      "password": "Password",
+      "passwordRequirements": "The password does not meet the requirements below.",
+      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "confirmPassword": "Confirm password",
+      "passwordMismatch": "The passwords do not match.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "acceptTerms": "I accept the Terms and Conditions",
+      "termsRequired": "You must accept the terms and conditions.",
+      "viewTerms": "View terms",
+      "termsVersion": "(version {{ version }})",
+      "termsLoadFailed": "We couldn't load the terms. Reload the page.",
+      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
+      "creatingAccount": "Creating account",
+      "createAccount": "Create my account",
+      "submitFailed": "We couldn't complete the registration. Please try again."
+    },
+    "verify": {
+      "title": "Check your email",
+      "subtitleWithEmail": "We sent a six-digit code to {{ email }}",
+      "subtitle": "We sent a six-digit code",
+      "code": "Verification code",
+      "verifying": "Verifying...",
+      "verify": "Verify code",
+      "resending": "Resending...",
+      "resendIn": "Resend in {{ seconds }} s",
+      "resend": "Resend code",
+      "goToLogin": "Go to sign in",
+      "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and try again.",
+      "verifyFailed": "We couldn't verify the code. Please try again.",
+      "resent": "We sent you a new code. Check your email.",
+      "resendFailed": "We couldn't resend the code. Please try again."
+    },
+    "redeem": {
+      "title": "Join the cohort",
+      "courseSubtitle": "Cohort {{ courseName }}",
+      "subtitle": "Enter the cohort code",
+      "code": "Cohort code",
+      "codePlaceholder": "E.g. PIV-2026",
+      "codeHint": "Your professor can share it with you. If you don't have it, ask them for it.",
+      "goToLogin": "Go to sign in",
+      "joining": "Joining...",
+      "join": "Join the cohort",
+      "submitFailed": "We couldn't join the cohort. Please try again."
+    }
+  },
+  "cohort": {
+    "invitations": {
+      "title": "Invitations",
+      "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
+      "exporting": "Exporting...",
+      "export": "Export undelivered",
+      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "sendToNotInvited": "Invite those not yet invited",
+      "refresh": "Refresh",
+      "summary": {
+        "label": "Invitation summary",
+        "people": "people in the cohort roster",
+        "expired": "{{ count }} expired links without enrollment.",
+        "unfinished": "{{ count }} have not finished after {{ days }} days."
+      },
+      "search": "Search",
+      "searchPlaceholder": "Student number or institutional email",
+      "status": {
+        "label": "Invitation status",
+        "all": "All statuses",
+        "notInvited": "Not invited",
+        "pendingSend": "Pending send",
+        "queued": "Queued",
+        "sent": "Sent",
+        "notDelivered": "Undelivered",
+        "registered": "Registered",
+        "enrolled": "Enrolled",
+        "locked": "Locked",
+        "skipped": "Skipped"
+      },
+      "loading": "Loading invitations",
+      "loadingDescription": "Loading the cohort invitations...",
+      "loadFailed": "The invitations could not be loaded",
+      "retry": "Try again",
+      "empty": {
+        "filteredTitle": "No results for this filter",
+        "title": "No invitations in the roster",
+        "filteredDescription": "Try another status or clear the search.",
+        "description": "Load the roster and activate the cohort to send invitations."
+      },
+      "goToRoster": "Go to roster",
+      "columns": {
+        "studentNumber": "Student number",
+        "name": "Name",
+        "email": "Institutional email",
+        "sent": "Sent",
+        "status": "Status",
+        "kind": "Type",
+        "reason": "Reason",
+        "attempts": "Attempts",
+        "actions": "Actions"
+      },
+      "resendFor": "Resend invitation to {{ email }}",
+      "resend": "Resend",
+      "pagination": {
+        "label": "Invitation pagination",
+        "info": "Page {{ page }} of {{ totalPages }} ({{ count }} records)",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "confirm": {
+        "title": "Send invitations",
+        "subtitle": "Everyone on the roster who has not received an invitation yet will be invited.",
+        "close": "Close confirmation",
+        "message": "Do you want to send this cohort's pending invitations? Sending is asynchronous, so you can track the status from this panel.",
+        "cancel": "Cancel",
+        "sending": "Sending...",
+        "submit": "Confirm send"
+      },
+      "sent": {
+        "unconfirmed": "Send not confirmed"
+      },
+      "kind": {
+        "new": "New account",
+        "existing": "Existing account",
+        "resume": "Registration pending"
+      },
+      "errors": {
+        "loadFailed": "The cohort invitations could not be retrieved."
+      },
+      "actions": {
+        "sendSuccessTitle": "Invitations sent",
+        "sendSuccess": "Invitations were requested for {{ count }} people who did not have one yet.",
+        "sendFailedTitle": "Could not send invitations",
+        "sendFailed": "We couldn't send the invitations. Please try again.",
+        "resendSuccessTitle": "Invitation resent",
+        "resendSuccess": "A new link was created and sent to {{ email }}.",
+        "cannotResend": "This invitation cannot be resent.",
+        "resendRejectedTitle": "Not resent",
+        "resendFailedTitle": "Could not resend",
+        "resendFailed": "We couldn't resend the invitation. Please try again.",
+        "exportFailedTitle": "Could not export",
+        "exportFailed": "We couldn't generate the undelivered CSV."
+      }
+    },
+    "settings": {
+      "invitations": {
+        "legend": "Invitations",
+        "linkTtl": "Link validity (hours)",
+        "alertDays": "Days before notifying the professor",
+        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }}).",
+        "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
+        "alertDaysError": "Enter an integer between {{ min }} and {{ max }}."
+      }
+    }
+  },
   "csvImport": {
     "addedTitle": "Student added",
     "addedMessage": "We added {{ email }} to the roster. The invitation is sent when you activate the cohort.",
@@ -1751,6 +1947,21 @@
     "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
     "importedTitle": "Roster imported",
     "duplicateEntry": "That email is already in the cohort roster.",
-    "addFailed": "The email could not be added to the roster."
+    "addFailed": "The email could not be added to the roster.",
+    "intro": {
+      "newTemplate": "The new template only needs the column",
+      "legacyTemplate": "; the backend also accepts the previous four-column sheet (",
+      "legacyTemplateSuffix": ") if you already have it filled out."
+    },
+    "singleEmail": {
+      "title": "Add one email",
+      "label": "Institutional email",
+      "placeholder": "student@frc.utn.edu.ar",
+      "adding": "Adding...",
+      "add": "Add to roster",
+      "hint": "Adds one row to the roster. If the cohort is active, the invitation is sent right away; in a draft, it waits until activation.",
+      "required": "Enter the institutional email.",
+      "invalid": "Enter a valid email."
+    }
   }
 }

@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -61,6 +62,7 @@ function passwordsMatch(group: {
     GenericCheckbox,
     GenericInput,
     GenericSpinner,
+    TPipe,
     PasswordStrength,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,10 +75,18 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
   protected readonly email = computed(() => this.peek()?.email ?? '');
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
+  protected readonly subtitle = computed(() => {
+    this.i18n.lang();
+    const courseName = this.courseName();
+    return courseName
+      ? this.i18n.t('invitation.register.courseSubtitle', { courseName })
+      : this.i18n.t('invitation.register.subtitle');
+  });
 
   protected readonly loading = signal(false);
   protected readonly uploadingPhoto = signal(false);
@@ -123,11 +133,11 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
     if (!file || this.uploadingPhoto()) return;
 
     if (!AVATAR_TYPES.includes(file.type)) {
-      this.photoError.set('Elegí una imagen JPG, PNG o WebP.');
+      this.photoError.set(this.i18n.t('invitation.register.invalidPhotoType'));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      this.photoError.set('La imagen no puede pesar más de 5 MB.');
+      this.photoError.set(this.i18n.t('invitation.register.photoTooLarge'));
       return;
     }
 
@@ -149,7 +159,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.uploadingPhoto.set(false);
-        this.photoError.set('No pudimos subir la foto. Probá de nuevo.');
+        this.photoError.set(this.i18n.t('invitation.register.photoUploadFailed'));
       },
     });
   }
@@ -171,9 +181,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
 
     const termsVersion = this.terms()?.version;
     if (!termsVersion) {
-      this.errorMessage.set(
-        'No pudimos cargar los términos y condiciones vigentes. Recargá la página.',
-      );
+      this.errorMessage.set(this.i18n.t('invitation.register.currentTermsLoadFailed'));
       return;
     }
 
@@ -207,7 +215,7 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
         error: (error: unknown) => {
           this.loading.set(false);
           this.errorMessage.set(
-            invitationErrorMessage(error, 'No pudimos completar el registro. Probá de nuevo.'),
+            invitationErrorMessage(error, this.i18n.t('invitation.register.submitFailed')),
           );
         },
       });

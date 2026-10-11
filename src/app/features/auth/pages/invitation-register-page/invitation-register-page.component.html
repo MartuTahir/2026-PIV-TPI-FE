@@ -1,81 +1,84 @@
-<app-auth-shell
-  title="Creá tu cuenta"
-  [subtitle]="courseName() ? 'Invitación a ' + courseName() : 'Completá tus datos para sumarte'"
-  [maxWidth]="560"
->
+<app-auth-shell [title]="'invitation.register.title' | t" [subtitle]="subtitle()" [maxWidth]="560">
   <form [formGroup]="form" (ngSubmit)="submit()" class="form" novalidate>
     <div class="field">
-      <generic-input label="Email institucional" type="email" [value]="email()" [disabled]="true" />
-      <p class="hint">Es el email que recibió la invitación: no se puede cambiar.</p>
+      <generic-input
+        [label]="'invitation.register.email' | t"
+        type="email"
+        [value]="email()"
+        [disabled]="true"
+      />
+      <p class="hint">{{ 'invitation.register.emailHint' | t }}</p>
     </div>
 
     <div class="form-row">
       <generic-input
-        label="Nombres"
+        [label]="'invitation.register.firstNames' | t"
         [value]="form.controls.firstNames.value"
         (valueChange)="form.controls.firstNames.setValue($event)"
         (focusout)="form.controls.firstNames.markAsTouched()"
         [error]="
           form.controls.firstNames.invalid && form.controls.firstNames.touched
-            ? 'Ingresá tu nombre.'
+            ? ('invitation.register.firstNamesRequired' | t)
             : ''
         "
       />
       <generic-input
-        label="Apellidos"
+        [label]="'invitation.register.lastNames' | t"
         [value]="form.controls.lastNames.value"
         (valueChange)="form.controls.lastNames.setValue($event)"
         (focusout)="form.controls.lastNames.markAsTouched()"
         [error]="
           form.controls.lastNames.invalid && form.controls.lastNames.touched
-            ? 'Ingresá tu apellido.'
+            ? ('invitation.register.lastNamesRequired' | t)
             : ''
         "
       />
     </div>
 
     <generic-input
-      label="Legajo"
+      [label]="'invitation.register.studentNumber' | t"
       [value]="form.controls.legajo.value"
       (valueChange)="form.controls.legajo.setValue($event)"
       (focusout)="form.controls.legajo.markAsTouched()"
       [error]="
-        form.controls.legajo.invalid && form.controls.legajo.touched ? 'Ingresá tu legajo.' : ''
+        form.controls.legajo.invalid && form.controls.legajo.touched
+          ? ('invitation.register.studentNumberRequired' | t)
+          : ''
       "
     />
 
     <div class="field">
       <generic-input
-        label="Contraseña"
+        [label]="'invitation.register.password' | t"
         type="password"
         [value]="form.controls.password.value"
         (valueChange)="form.controls.password.setValue($event)"
         (focusout)="form.controls.password.markAsTouched()"
         [error]="
           form.controls.password.invalid && form.controls.password.touched
-            ? 'La contraseña no cumple los requisitos de abajo.'
+            ? ('invitation.register.passwordRequirements' | t)
             : ''
         "
       />
       <app-password-strength [password]="form.controls.password.value" />
-      <p class="hint">Mínimo 12 caracteres, con mayúscula, minúscula y número.</p>
+      <p class="hint">{{ 'invitation.register.passwordHint' | t }}</p>
     </div>
 
     <generic-input
-      label="Confirmar contraseña"
+      [label]="'invitation.register.confirmPassword' | t"
       type="password"
       [value]="form.controls.confirmPassword.value"
       (valueChange)="form.controls.confirmPassword.setValue($event)"
       (focusout)="form.controls.confirmPassword.markAsTouched()"
       [error]="
         form.errors?.['mismatch'] && form.controls.confirmPassword.touched
-          ? 'Las contraseñas no coinciden.'
+          ? ('invitation.register.passwordMismatch' | t)
           : ''
       "
     />
 
     <fieldset class="photo-field">
-      <legend>Foto de perfil (opcional)</legend>
+      <legend>{{ 'invitation.register.photoLegend' | t }}</legend>
       <div class="photo-row">
         <generic-avatar
           [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
@@ -89,7 +92,7 @@
             class="photo-input"
             type="file"
             accept="image/jpeg,image/png,image/webp"
-            aria-label="Elegir foto de perfil"
+            [attr.aria-label]="'invitation.register.choosePhoto' | t"
             (change)="onPhotoSelected($event)"
           />
           <generic-button
@@ -99,36 +102,41 @@
             [disabled]="uploadingPhoto()"
             (click)="photoInput.click()"
           >
-            {{ uploadingPhoto() ? 'Subiendo…' : 'Elegir foto' }}
+            {{
+              (uploadingPhoto()
+                ? 'invitation.register.uploadingPhoto'
+                : 'invitation.register.choosePhoto'
+              ) | t
+            }}
           </generic-button>
           @if (avatarKey()) {
             <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
-              Quitar
+              {{ 'invitation.register.removePhoto' | t }}
             </generic-button>
           }
         </div>
       </div>
-      <p class="hint">JPG, PNG o WebP, hasta 5 MB.</p>
+      <p class="hint">{{ 'invitation.register.photoHint' | t }}</p>
       @if (photoError()) {
         <div class="alert alert-danger" role="alert">{{ photoError() }}</div>
       }
     </fieldset>
 
     <generic-checkbox
-      label="Acepto los Términos y Condiciones"
+      [label]="'invitation.register.acceptTerms' | t"
       [checked]="form.controls.acceptTerms.value"
       (checkedChange)="form.controls.acceptTerms.setValue($event)"
       (focusout)="form.controls.acceptTerms.markAsTouched()"
       [error]="
         form.controls.acceptTerms.invalid && form.controls.acceptTerms.touched
-          ? 'Tenés que aceptar los términos y condiciones.'
+          ? ('invitation.register.termsRequired' | t)
           : ''
       "
     />
     <button type="button" class="terms-link" (click)="showTerms.set(!showTerms())">
-      Ver términos
+      {{ 'invitation.register.viewTerms' | t }}
       @if (terms(); as currentTerms) {
-        (versión {{ currentTerms.version }})
+        {{ 'invitation.register.termsVersion' | t: { version: currentTerms.version } }}
       }
     </button>
     @if (showTerms()) {
@@ -136,7 +144,7 @@
         @if (terms(); as currentTerms) {
           <p class="terms-text">{{ currentTerms.texto }}</p>
         } @else {
-          No pudimos cargar los términos. Recargá la página.
+          {{ 'invitation.register.termsLoadFailed' | t }}
         }
       </div>
     }
@@ -153,9 +161,9 @@
       [disabled]="loading() || uploadingPhoto()"
     >
       @if (loading()) {
-        <generic-spinner size="sm" label="Creando cuenta" />
+        <generic-spinner size="sm" [label]="'invitation.register.creatingAccount' | t" />
       } @else {
-        Crear mi cuenta
+        {{ 'invitation.register.createAccount' | t }}
       }
     </generic-button>
   </form>

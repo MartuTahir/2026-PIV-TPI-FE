@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -16,6 +17,8 @@ import {
   GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import {
   CLASSROOM_MAX_LENGTH,
@@ -43,7 +46,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 @Component({
   selector: 'app-cohort-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea],
+  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
       <fieldset class="group">
@@ -209,18 +212,18 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       </fieldset>
 
       <fieldset class="group">
-        <legend>Invitaciones</legend>
+        <legend>{{ 'cohort.settings.invitations.legend' | t }}</legend>
 
         <div class="two-columns">
           <generic-input
-            label="Vigencia del link (horas)"
+            [label]="'cohort.settings.invitations.linkTtl' | t"
             type="number"
             [error]="invitationLinkTtlError()"
             [disabled]="locked()"
             [(value)]="invitationLinkTtlHours"
           />
           <generic-input
-            label="Días para avisar al profesor"
+            [label]="'cohort.settings.invitations.alertDays' | t"
             type="number"
             [error]="registrationAlertDaysError()"
             [disabled]="locked()"
@@ -228,13 +231,20 @@ import { CohortModality } from '../../data-access/course-cohort.models';
           />
         </div>
         <p class="hint">
-          El link de invitación vence a las
-          {{ invitationLinkTtlHours() || defaultInvitationLinkTtlHours }} horas (entre
-          {{ minInvitationLinkTtlHours }} y {{ maxInvitationLinkTtlHours }}; por defecto
-          {{ defaultInvitationLinkTtlHours }}). El aviso al profesor llega a los
-          {{ registrationAlertDays() || defaultRegistrationAlertDays }} días sin completar (entre
-          {{ minRegistrationAlertDays }} y {{ maxRegistrationAlertDays }}; por defecto
-          {{ defaultRegistrationAlertDays }}).
+          {{
+            'cohort.settings.invitations.hint'
+              | t
+                : {
+                    linkTtl: invitationLinkTtlHours() || defaultInvitationLinkTtlHours,
+                    minLinkTtl: minInvitationLinkTtlHours,
+                    maxLinkTtl: maxInvitationLinkTtlHours,
+                    defaultLinkTtl: defaultInvitationLinkTtlHours,
+                    alertDays: registrationAlertDays() || defaultRegistrationAlertDays,
+                    minAlertDays: minRegistrationAlertDays,
+                    maxAlertDays: maxRegistrationAlertDays,
+                    defaultAlertDays: defaultRegistrationAlertDays,
+                  }
+          }}
         </p>
       </fieldset>
 
@@ -330,6 +340,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsFormComponent {
+  private readonly i18n = inject(I18nPort);
   readonly settings = input.required<CohortSettings>();
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
@@ -468,22 +479,30 @@ export class CohortSettingsFormComponent {
   );
 
   readonly invitationLinkTtlError = computed(() => {
+    this.i18n.lang();
     const value = this.parsedInvitationLinkTtl();
     if (value === null) return '';
     return Number.isNaN(value) ||
       value < MIN_INVITATION_LINK_TTL_HOURS ||
       value > MAX_INVITATION_LINK_TTL_HOURS
-      ? `Ingresá un número entero entre ${MIN_INVITATION_LINK_TTL_HOURS} y ${MAX_INVITATION_LINK_TTL_HOURS}.`
+      ? this.i18n.t('cohort.settings.invitations.linkTtlError', {
+          min: MIN_INVITATION_LINK_TTL_HOURS,
+          max: MAX_INVITATION_LINK_TTL_HOURS,
+        })
       : '';
   });
 
   readonly registrationAlertDaysError = computed(() => {
+    this.i18n.lang();
     const value = this.parsedRegistrationAlertDays();
     if (value === null) return '';
     return Number.isNaN(value) ||
       value < MIN_REGISTRATION_ALERT_DAYS ||
       value > MAX_REGISTRATION_ALERT_DAYS
-      ? `Ingresá un número entero entre ${MIN_REGISTRATION_ALERT_DAYS} y ${MAX_REGISTRATION_ALERT_DAYS}.`
+      ? this.i18n.t('cohort.settings.invitations.alertDaysError', {
+          min: MIN_REGISTRATION_ALERT_DAYS,
+          max: MAX_REGISTRATION_ALERT_DAYS,
+        })
       : '';
   });
 

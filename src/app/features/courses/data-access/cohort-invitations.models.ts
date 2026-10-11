@@ -1,4 +1,4 @@
-import { ArcadeTone, GenericSelectOption } from '@2026-p4-fe/ui';
+import { ArcadeTone } from '@2026-p4-fe/ui';
 
 /**
  * Wire contract of the professor's invitation panel, owned by the Courses
@@ -81,18 +81,18 @@ export interface SendInvitationsResponse {
   invited: number;
 }
 
-/** Human label of every invitation status. `FAILED`/`BOUNCED` read "no entregada" until real bounces exist. */
-export const INVITATION_STATUS_LABELS: Readonly<Record<InvitationStatus, string>> = {
-  NOT_INVITED: 'Sin invitar',
-  PENDING_SEND: 'Pendiente de envío',
-  QUEUED: 'En cola',
-  SENT: 'Enviada',
-  FAILED: 'No entregada',
-  BOUNCED: 'No entregada',
-  REGISTERED: 'Registrada',
-  ENROLLED: 'Matriculada',
-  LOCKED: 'Bloqueada',
-  SKIPPED: 'Omitida',
+/** Translation key for each invitation status label. */
+export const INVITATION_STATUS_LABEL_KEYS: Readonly<Record<InvitationStatus, string>> = {
+  NOT_INVITED: 'cohort.invitations.status.notInvited',
+  PENDING_SEND: 'cohort.invitations.status.pendingSend',
+  QUEUED: 'cohort.invitations.status.queued',
+  SENT: 'cohort.invitations.status.sent',
+  FAILED: 'cohort.invitations.status.notDelivered',
+  BOUNCED: 'cohort.invitations.status.notDelivered',
+  REGISTERED: 'cohort.invitations.status.registered',
+  ENROLLED: 'cohort.invitations.status.enrolled',
+  LOCKED: 'cohort.invitations.status.locked',
+  SKIPPED: 'cohort.invitations.status.skipped',
 };
 
 /** Badge tone used for each invitation status. */
@@ -109,11 +109,11 @@ export const INVITATION_STATUS_TONES: Readonly<Record<InvitationStatus, ArcadeTo
   SKIPPED: 'neutral',
 };
 
-/** Human label of the account classification answered by users-service. */
-export const INVITATION_KIND_LABELS: Readonly<Record<InvitationKind, string>> = {
-  NEW: 'Cuenta nueva',
-  EXISTING: 'Cuenta existente',
-  RESUME: 'Registro pendiente',
+/** Translation key for each account classification answered by users-service. */
+export const INVITATION_KIND_LABEL_KEYS: Readonly<Record<InvitationKind, string>> = {
+  NEW: 'cohort.invitations.kind.new',
+  EXISTING: 'cohort.invitations.kind.existing',
+  RESUME: 'cohort.invitations.kind.resume',
 };
 
 /** Statuses accepted by `resend`; anything else is rejected by the backend. */
@@ -128,38 +128,36 @@ export const RESENDABLE_INVITATION_STATUSES: readonly InvitationStatus[] = [
 /** Minutes a queued row may wait before the panel calls it unconfirmed. */
 export const STALE_QUEUE_MINUTES = 15;
 
-/** Ordered statuses shown in the filter, `ALL` included first. */
-export const INVITATION_STATUS_FILTER_OPTIONS: GenericSelectOption[] = [
-  { value: 'ALL', label: 'Todos los estados' },
-  ...(
-    [
-      'NOT_INVITED',
-      'PENDING_SEND',
-      'QUEUED',
-      'SENT',
-      'FAILED',
-      'BOUNCED',
-      'REGISTERED',
-      'ENROLLED',
-      'LOCKED',
-      'SKIPPED',
-    ] as InvitationStatus[]
-  ).map(status => ({ value: status, label: INVITATION_STATUS_LABELS[status] })),
+/** Ordered statuses shown in the filter, with `ALL` added by the view. */
+export const INVITATION_STATUS_FILTER_VALUES: readonly InvitationStatus[] = [
+  'NOT_INVITED',
+  'PENDING_SEND',
+  'QUEUED',
+  'SENT',
+  'FAILED',
+  'BOUNCED',
+  'REGISTERED',
+  'ENROLLED',
+  'LOCKED',
+  'SKIPPED',
 ];
 
-const RELATIVE_TIME = new Intl.RelativeTimeFormat('es-AR', { numeric: 'auto' });
-
-/** "hace 3 días" / "hace 5 minutos" for an ISO instant, or an empty string. */
-export function timeAgo(value: string | null | undefined, now: number = Date.now()): string {
+/** Localized relative time for an ISO instant, or an empty string. */
+export function timeAgo(
+  value: string | null | undefined,
+  now: number = Date.now(),
+  locale = 'es-AR',
+): string {
   if (!value) return '';
   const time = Date.parse(value);
   if (Number.isNaN(time)) return '';
+  const relativeTime = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   const seconds = Math.round((time - now) / 1000);
   const absolute = Math.abs(seconds);
-  if (absolute < 60) return RELATIVE_TIME.format(Math.round(seconds), 'second');
-  if (absolute < 3600) return RELATIVE_TIME.format(Math.round(seconds / 60), 'minute');
-  if (absolute < 86_400) return RELATIVE_TIME.format(Math.round(seconds / 3600), 'hour');
-  return RELATIVE_TIME.format(Math.round(seconds / 86_400), 'day');
+  if (absolute < 60) return relativeTime.format(Math.round(seconds), 'second');
+  if (absolute < 3600) return relativeTime.format(Math.round(seconds / 60), 'minute');
+  if (absolute < 86_400) return relativeTime.format(Math.round(seconds / 3600), 'hour');
+  return relativeTime.format(Math.round(seconds / 86_400), 'day');
 }
 
 /** Whether the entry may be invited again, per the backend rule. */
@@ -168,23 +166,24 @@ export function canResendInvitation(entry: InvitationRosterEntry): boolean {
 }
 
 /**
- * "Enviado hace X" column. A queued row older than {@link STALE_QUEUE_MINUTES}
- * is shown as "sin confirmación de envío": Notificaciones has not reported a
- * result yet, so the panel cannot claim it was delivered.
+ * Sent-time column. A queued row older than {@link STALE_QUEUE_MINUTES} is
+ * shown with the localized unconfirmed label until Notifications reports a result.
  */
 export function invitationSentLabel(
   entry: InvitationRosterEntry,
-  now: number = Date.now(),
+  now: number,
+  locale: string,
+  unconfirmedLabel: string,
 ): string {
   const status = entry.invitationStatus;
   const queuedAt = entry.invitedAt ?? entry.lastSentAt;
   if (status === 'QUEUED' || status === 'PENDING_SEND') {
     const queuedTime = queuedAt ? Date.parse(queuedAt) : Number.NaN;
     if (Number.isNaN(queuedTime) || now - queuedTime > STALE_QUEUE_MINUTES * 60_000) {
-      return 'Sin confirmación de envío';
+      return unconfirmedLabel;
     }
   }
-  return timeAgo(entry.lastSentAt ?? entry.invitedAt, now) || '—';
+  return timeAgo(entry.lastSentAt ?? entry.invitedAt, now, locale) || '—';
 }
 
 /** Full name of the entry, or a placeholder when the roster carried no names. */

@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -28,12 +29,12 @@ const RESEND_COOLDOWN_SECONDS = 30;
 @Component({
   selector: 'app-invitation-verify-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericInput],
+  imports: [AuthShell, GenericButton, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-shell title="Revisá tu email" [subtitle]="subtitle()">
+    <app-auth-shell [title]="'invitation.verify.title' | t" [subtitle]="subtitle()">
       <generic-input
-        label="Código de verificación"
+        [label]="'invitation.verify.code' | t"
         type="tel"
         class="verification-code"
         [value]="code()"
@@ -56,7 +57,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
           [disabled]="code().length !== 6 || loading() || fatal()"
           (click)="submit()"
         >
-          {{ loading() ? 'Verificando...' : 'Verificar código' }}
+          {{ (loading() ? 'invitation.verify.verifying' : 'invitation.verify.verify') | t }}
         </generic-button>
         <generic-button
           type="button"
@@ -65,16 +66,16 @@ const RESEND_COOLDOWN_SECONDS = 30;
           (click)="resend()"
         >
           @if (resending()) {
-            Reenviando...
+            {{ 'invitation.verify.resending' | t }}
           } @else if (resendCooldown() > 0) {
-            Reenviar en {{ resendCooldown() }} s
+            {{ 'invitation.verify.resendIn' | t: { seconds: resendCooldown() } }}
           } @else {
-            Reenviar código
+            {{ 'invitation.verify.resend' | t }}
           }
         </generic-button>
         @if (fatal()) {
           <generic-button type="button" variant="ghost" (click)="backToLogin()">
-            Ir al inicio de sesión
+            {{ 'invitation.verify.goToLogin' | t }}
           </generic-button>
         }
       </div>
@@ -113,13 +114,15 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
   private readonly flow = inject(InvitationFlowState);
   private readonly invitationService = inject(InvitationService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   protected readonly email = computed(() => this.flow.peek()?.email ?? '');
   protected readonly subtitle = computed(() => {
     const email = this.email();
+    this.i18n.lang();
     return email
-      ? `Te enviamos un código de seis dígitos a ${email}`
-      : 'Te enviamos un código de seis dígitos';
+      ? this.i18n.t('invitation.verify.subtitleWithEmail', { email })
+      : this.i18n.t('invitation.verify.subtitle');
   });
   protected readonly code = signal('');
   protected readonly loading = signal(false);
@@ -166,9 +169,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
         this.loading.set(false);
         if (error instanceof ApiError && error.slug === 'too-many-attempts') {
           const seconds = error.problem.retryAfterSeconds ?? 60;
-          this.errorMessage.set(
-            `Demasiados intentos. Esperá ${seconds} segundos y probá de nuevo.`,
-          );
+          this.errorMessage.set(this.i18n.t('invitation.verify.tooManyAttempts', { seconds }));
           return;
         }
         if (
@@ -178,7 +179,7 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, 'No pudimos verificar el código. Probá de nuevo.'),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.verifyFailed')),
         );
       },
     });
@@ -194,13 +195,13 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
     this.invitationService.resendOtp(token).subscribe({
       next: () => {
         this.resending.set(false);
-        this.resentMessage.set('Te enviamos un código nuevo. Revisá tu email.');
+        this.resentMessage.set(this.i18n.t('invitation.verify.resent'));
         this.startCooldown();
       },
       error: (error: unknown) => {
         this.resending.set(false);
         this.errorMessage.set(
-          invitationErrorMessage(error, 'No pudimos reenviar el código. Probá de nuevo.'),
+          invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed')),
         );
       },
     });

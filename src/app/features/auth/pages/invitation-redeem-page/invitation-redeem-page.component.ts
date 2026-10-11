@@ -12,6 +12,7 @@ import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -29,23 +30,23 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
 @Component({
   selector: 'app-invitation-redeem-page',
   standalone: true,
-  imports: [AuthShell, GenericButton, GenericInput],
+  imports: [AuthShell, GenericButton, GenericInput, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-auth-shell
-      title="Ingresá a la cohorte"
-      [subtitle]="courseName() ? 'Cohorte ' + courseName() : 'Ingresá el código de la cohorte'"
+      [title]="'invitation.redeem.title' | t"
+      [subtitle]="subtitle()"
       [maxWidth]="480"
     >
       <div class="field">
         <generic-input
-          label="Código de la cohorte"
-          placeholder="Ej. PIV-2026"
+          [label]="'invitation.redeem.code' | t"
+          [placeholder]="'invitation.redeem.codePlaceholder' | t"
           [value]="code()"
           [disabled]="loading() || fatal()"
           (valueChange)="code.set($event)"
         />
-        <p class="hint">Lo comparte tu profesor/a. Si no lo tenés, pedíselo.</p>
+        <p class="hint">{{ 'invitation.redeem.codeHint' | t }}</p>
       </div>
 
       @if (errorMessage()) {
@@ -54,7 +55,7 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
 
       @if (fatal()) {
         <generic-button variant="ghost" size="lg" class="submit" (click)="backToLogin()">
-          Ir al inicio de sesión
+          {{ 'invitation.redeem.goToLogin' | t }}
         </generic-button>
       } @else {
         <generic-button
@@ -64,7 +65,7 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
           [disabled]="!code().trim() || loading()"
           (click)="submit()"
         >
-          {{ loading() ? 'Ingresando...' : 'Ingresar a la cohorte' }}
+          {{ (loading() ? 'invitation.redeem.joining' : 'invitation.redeem.join') | t }}
         </generic-button>
       }
     </app-auth-shell>
@@ -100,9 +101,17 @@ export class InvitationRedeemPageComponent implements OnInit {
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly i18n = inject(I18nPort);
 
   protected readonly peek = this.flow.peek;
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
+  protected readonly subtitle = computed(() => {
+    this.i18n.lang();
+    const courseName = this.courseName();
+    return courseName
+      ? this.i18n.t('invitation.redeem.courseSubtitle', { courseName })
+      : this.i18n.t('invitation.redeem.subtitle');
+  });
   protected readonly code = signal('');
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -132,7 +141,7 @@ export class InvitationRedeemPageComponent implements OnInit {
           this.fatal.set(true);
         }
         this.errorMessage.set(
-          invitationErrorMessage(error, 'No pudimos ingresar a la cohorte. Probá de nuevo.'),
+          invitationErrorMessage(error, this.i18n.t('invitation.redeem.submitFailed')),
         );
       },
     });

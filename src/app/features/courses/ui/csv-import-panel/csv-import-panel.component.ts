@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericImportButton, GenericInput } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import {
   CSV_FILE_EXTENSION,
@@ -37,17 +39,17 @@ export function isInstitutionalEmail(value: string): boolean {
 @Component({
   selector: 'app-csv-import-panel',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericImportButton, GenericInput],
+  imports: [GenericButton, GenericCallout, GenericImportButton, GenericInput, TPipe],
   template: `
     <section class="import-panel" aria-labelledby="import-panel-title">
       <h2 id="import-panel-title">Importar padrón de estudiantes</h2>
       <p class="intro" id="import-panel-intro">
-        Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema. La
-        plantilla nueva solo necesita la columna
+        Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema.
+        {{ 'csvImport.intro.newTemplate' | t }}
         <code>institutional_email</code>
-        ; el backend también acepta la planilla anterior de cuatro columnas (
+        {{ 'csvImport.intro.legacyTemplate' | t }}
         <code>student_number,institutional_email,first_name,last_name</code>
-        ) si ya la tenés completa.
+        {{ 'csvImport.intro.legacyTemplateSuffix' | t }}
       </p>
 
       <div class="controls" role="group" aria-labelledby="import-panel-title">
@@ -79,11 +81,13 @@ export function isInstitutionalEmail(value: string): boolean {
       </div>
 
       <div class="single-entry" role="group" aria-labelledby="single-email-label">
-        <span class="control-label" id="single-email-label">Alta de un mail suelto</span>
+        <span class="control-label" id="single-email-label">
+          {{ 'csvImport.singleEmail.title' | t }}
+        </span>
         <div class="single-email-row" [class.has-error]="!!singleEmailError()">
           <generic-input
-            label="Email institucional"
-            placeholder="alumno@frc.utn.edu.ar"
+            [label]="'csvImport.singleEmail.label' | t"
+            [placeholder]="'csvImport.singleEmail.placeholder' | t"
             [value]="singleEmail()"
             [error]="singleEmailError()"
             [disabled]="submitting() || addingEmail()"
@@ -95,12 +99,11 @@ export function isInstitutionalEmail(value: string): boolean {
             [disabled]="submitting() || addingEmail()"
             (click)="submitSingleEmail()"
           >
-            {{ addingEmail() ? 'Agregando...' : 'Agregar al padrón' }}
+            {{ (addingEmail() ? 'csvImport.singleEmail.adding' : 'csvImport.singleEmail.add') | t }}
           </generic-button>
         </div>
         <p class="hint">
-          Agrega una sola fila al padrón. Si la cohorte ya está activa, la invitación se envía
-          enseguida; en un borrador espera a la activación.
+          {{ 'csvImport.singleEmail.hint' | t }}
         </p>
       </div>
 
@@ -118,7 +121,7 @@ export function isInstitutionalEmail(value: string): boolean {
         }
 
         @if (successMessage()) {
-          <generic-callout tone="green" [title]="successTitle()">
+          <generic-callout tone="green" [title]="successTitle() ?? ('csvImport.importedTitle' | t)">
             <p>{{ successMessage() }}</p>
           </generic-callout>
         }
@@ -276,6 +279,7 @@ export function isInstitutionalEmail(value: string): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CsvImportPanelComponent {
+  protected readonly i18n = inject(I18nPort);
   /** Whether a download or an upload is currently in flight. */
   readonly submitting = input(false);
 
@@ -289,7 +293,7 @@ export class CsvImportPanelComponent {
   readonly successMessage = input('');
 
   /** Title of the success callout; a single-email addition replaces the import one. */
-  readonly successTitle = input('Padrón importado');
+  readonly successTitle = input<string>();
 
   /** Emitted when the user requests the CSV template download. */
   readonly downloadTemplate = output<void>();
@@ -362,11 +366,11 @@ export class CsvImportPanelComponent {
     if (this.submitting() || this.addingEmail()) return;
     const email = this.singleEmail().trim();
     if (!email) {
-      this.singleEmailError.set('Ingresá el email institucional.');
+      this.singleEmailError.set(this.i18n.t('csvImport.singleEmail.required'));
       return;
     }
     if (!isInstitutionalEmail(email)) {
-      this.singleEmailError.set('Ingresá un email válido.');
+      this.singleEmailError.set(this.i18n.t('csvImport.singleEmail.invalid'));
       return;
     }
     this.singleEmailError.set('');

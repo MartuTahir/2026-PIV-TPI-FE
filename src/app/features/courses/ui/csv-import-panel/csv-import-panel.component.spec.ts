@@ -7,6 +7,7 @@ import {
   isInstitutionalEmail,
   isWithinSizeLimit,
 } from './csv-import-panel.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function csvFile(name = 'padron.csv'): File {
   return new File(['nombre,email\n'], name, { type: 'text/csv' });
@@ -42,6 +43,7 @@ describe('CsvImportPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CsvImportPanelComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CsvImportPanelComponent);
     fixture.detectChanges();

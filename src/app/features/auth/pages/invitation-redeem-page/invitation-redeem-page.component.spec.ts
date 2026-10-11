@@ -4,6 +4,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ApiError,
   ErrorTypeSlug,
@@ -64,6 +65,7 @@ describe('InvitationRedeemPageComponent', () => {
       imports: [InvitationRedeemPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: authService },
         { provide: InvitationService, useValue: service },
       ],

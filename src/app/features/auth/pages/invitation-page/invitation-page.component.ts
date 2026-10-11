@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
@@ -14,18 +15,17 @@ import { AuthShell } from '../../ui/auth-shell/auth-shell';
 type Status = 'idle' | 'loading' | 'ready' | 'error';
 
 /** Body copy shown once `peek` classified the account behind the email. */
-const KIND_COPY: Readonly<Record<InvitationKind, string>> = {
-  NEW: 'Todavía no tenés cuenta en la plataforma. Completá tus datos y subí una foto para crearla y matricularte.',
-  EXISTING:
-    'Ya tenés una cuenta en la plataforma. Ingresá con el código de la cohorte y quedás matriculado.',
-  RESUME: 'Tu registro quedó a medias. Retomalo donde lo dejaste para matricularte.',
+const KIND_COPY_KEYS: Readonly<Record<InvitationKind, string>> = {
+  NEW: 'invitation.page.kind.new',
+  EXISTING: 'invitation.page.kind.existing',
+  RESUME: 'invitation.page.kind.resume',
 };
 
 /** Call to action of the classification: one button, no fallbacks. */
-const KIND_LABELS: Readonly<Record<InvitationKind, string>> = {
-  NEW: 'Crear mi cuenta',
-  EXISTING: 'Ya tengo cuenta, continuar',
-  RESUME: 'Continuar mi registro',
+const KIND_LABEL_KEYS: Readonly<Record<InvitationKind, string>> = {
+  NEW: 'invitation.page.kind.newAction',
+  EXISTING: 'invitation.page.kind.existingAction',
+  RESUME: 'invitation.page.kind.resumeAction',
 };
 
 /** Case- and whitespace-insensitive email comparison. */
@@ -44,7 +44,7 @@ function normalizeEmail(email: string): string {
 @Component({
   selector: 'app-invitation-page',
   standalone: true,
-  imports: [AuthShell, GenericButton],
+  imports: [AuthShell, GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './invitation-page.component.html',
   styleUrl: './invitation-page.component.css',
@@ -54,6 +54,7 @@ export class InvitationPageComponent {
   private readonly invitationService = inject(InvitationService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly i18n = inject(I18nPort);
 
   protected readonly status = signal<Status>('idle');
   protected readonly errorMessage = signal<string | null>(null);
@@ -82,12 +83,14 @@ export class InvitationPageComponent {
 
   protected readonly kindCopy = computed(() => {
     const kind = this.peek()?.kind;
-    return kind ? KIND_COPY[kind] : '';
+    this.i18n.lang();
+    return kind ? this.i18n.t(KIND_COPY_KEYS[kind]) : '';
   });
 
   protected readonly continueLabel = computed(() => {
     const kind = this.peek()?.kind;
-    return kind ? KIND_LABELS[kind] : '';
+    this.i18n.lang();
+    return kind ? this.i18n.t(KIND_LABEL_KEYS[kind]) : '';
   });
 
   constructor() {
@@ -97,7 +100,7 @@ export class InvitationPageComponent {
     }
     if (!this.flow.token()) {
       this.status.set('error');
-      this.errorMessage.set('El enlace no tiene un token de invitación válido.');
+      this.errorMessage.set(this.i18n.t('invitation.page.invalidLink'));
       return;
     }
     if (this.flow.peek()) {
@@ -120,10 +123,7 @@ export class InvitationPageComponent {
       error: (error: unknown) => {
         this.status.set('error');
         this.errorMessage.set(
-          invitationErrorMessage(
-            error,
-            'No pudimos leer la invitación. Probá de nuevo en unos minutos.',
-          ),
+          invitationErrorMessage(error, this.i18n.t('invitation.page.peekFailed')),
         );
       },
     });

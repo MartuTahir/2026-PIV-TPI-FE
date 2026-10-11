@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { InvitationPeek } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -76,6 +77,7 @@ describe('InvitationPageComponent', () => {
       imports: [InvitationPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: InvitationService, useValue: service },
         { provide: AuthService, useValue: auth },
       ],
@@ -195,6 +197,7 @@ describe('InvitationPageComponent', () => {
       imports: [InvitationPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: InvitationService, useValue: service },
         { provide: AuthService, useValue: auth },
       ],

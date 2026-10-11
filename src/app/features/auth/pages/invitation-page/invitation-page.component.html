@@ -1,4 +1,4 @@
-<app-auth-shell title="Te invitaron a una cohorte" [maxWidth]="520">
+<app-auth-shell [title]="'invitation.page.title' | t" [maxWidth]="520">
   @switch (status()) {
     @case ('ready') {
       <div class="notice">
@@ -8,17 +8,17 @@
             <strong>{{ invitation.courseName }}</strong>
           </p>
           <p>{{ kindCopy() }}</p>
-          <p class="hint">Invitación para {{ invitation.email }}</p>
+          <p class="hint">{{ 'invitation.page.invitationFor' | t: { email: invitation.email } }}</p>
         }
       </div>
       @if (hasOtherSession()) {
         <div class="session-warning" role="status">
           <p>
-            Estás logueado como
+            {{ 'invitation.page.otherSession.prefix' | t }}
             <strong>{{ sessionEmail() }}</strong>
-            ; esta invitación es para
+            {{ 'invitation.page.otherSession.middle' | t }}
             <strong>{{ peek()?.email }}</strong>
-            .
+            {{ 'invitation.page.otherSession.suffix' | t }}
           </p>
           <generic-button
             variant="ghost"
@@ -27,7 +27,10 @@
             [disabled]="loggingOut()"
             (click)="logoutAndContinue()"
           >
-            {{ loggingOut() ? 'Cerrando sesión…' : 'Cerrar sesión y continuar' }}
+            {{
+              (loggingOut() ? 'invitation.page.loggingOut' : 'invitation.page.logoutAndContinue')
+                | t
+            }}
           </generic-button>
         </div>
       }
@@ -41,15 +44,14 @@
         <p class="notice-error">{{ errorMessage() }}</p>
       </div>
       <generic-button variant="ghost" size="lg" class="submit" (click)="goLogin()">
-        Ir al inicio de sesión
+        {{ 'invitation.page.goToLogin' | t }}
       </generic-button>
     }
     @default {
       <div class="notice">
         <div class="notice-icon">📨</div>
         <p>
-          Recibiste una invitación para matricularte en una cohorte. Presioná el botón para verla;
-          no se consume nada al consultarla.
+          {{ 'invitation.page.intro' | t }}
         </p>
       </div>
       <generic-button
@@ -59,7 +61,7 @@
         [disabled]="status() === 'loading'"
         (click)="accept()"
       >
-        {{ status() === 'loading' ? 'Revisando…' : 'Continuar con mi invitación' }}
+        {{ (status() === 'loading' ? 'invitation.page.loading' : 'invitation.page.continue') | t }}
       </generic-button>
     }
   }

@@ -4,6 +4,7 @@ import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -48,6 +49,7 @@ describe('CohortSettingsFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortSettingsFormComponent);
     component = fixture.componentInstance;

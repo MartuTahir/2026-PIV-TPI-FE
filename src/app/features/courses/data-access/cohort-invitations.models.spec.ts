@@ -3,7 +3,7 @@ import {
   InvitationRosterEntry,
   InvitationSummary,
   invitationEntryName,
-  INVITATION_STATUS_LABELS,
+  INVITATION_STATUS_LABEL_KEYS,
   invitationSentLabel,
   statusCount,
   timeAgo,
@@ -20,8 +20,8 @@ function entry(overrides: Partial<InvitationRosterEntry> = {}): InvitationRoster
 describe('cohort-invitations.models', () => {
   describe('status labels', () => {
     it('labels FAILED and BOUNCED as not delivered until real bounces exist', () => {
-      expect(INVITATION_STATUS_LABELS.FAILED).toBe('No entregada');
-      expect(INVITATION_STATUS_LABELS.BOUNCED).toBe('No entregada');
+      expect(INVITATION_STATUS_LABEL_KEYS.FAILED).toBe('cohort.invitations.status.notDelivered');
+      expect(INVITATION_STATUS_LABEL_KEYS.BOUNCED).toBe('cohort.invitations.status.notDelivered');
     });
   });
 
@@ -46,6 +46,8 @@ describe('cohort-invitations.models', () => {
       const label = invitationSentLabel(
         entry({ invitationStatus: 'SENT', lastSentAt: '2026-10-06T09:00:00Z' }),
         now,
+        'es-AR',
+        '',
       );
 
       expect(label).toContain('3');
@@ -55,6 +57,8 @@ describe('cohort-invitations.models', () => {
       const label = invitationSentLabel(
         entry({ invitationStatus: 'SENT', invitedAt: '2026-10-06T11:30:00Z' }),
         now,
+        'es-AR',
+        '',
       );
 
       expect(label).toContain('30');
@@ -64,6 +68,8 @@ describe('cohort-invitations.models', () => {
       const label = invitationSentLabel(
         entry({ invitationStatus: 'QUEUED', invitedAt: '2026-10-06T11:00:00Z' }),
         now,
+        'es-AR',
+        'Sin confirmación de envío',
       );
 
       expect(label).toBe('Sin confirmación de envío');
@@ -73,6 +79,8 @@ describe('cohort-invitations.models', () => {
       const label = invitationSentLabel(
         entry({ invitationStatus: 'QUEUED', invitedAt: '2026-10-06T11:55:00Z' }),
         now,
+        'es-AR',
+        'Sin confirmación de envío',
       );
 
       expect(label).not.toBe('Sin confirmación de envío');
@@ -80,7 +88,7 @@ describe('cohort-invitations.models', () => {
     });
 
     it('shows a dash when nothing was ever sent', () => {
-      expect(invitationSentLabel(entry(), now)).toBe('—');
+      expect(invitationSentLabel(entry(), now, 'es-AR', 'Sin confirmación de envío')).toBe('—');
     });
   });
 

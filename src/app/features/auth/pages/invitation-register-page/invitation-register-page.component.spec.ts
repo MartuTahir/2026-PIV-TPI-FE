@@ -6,6 +6,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import {
@@ -92,6 +93,7 @@ describe('InvitationRegisterPageComponent', () => {
       imports: [InvitationRegisterPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: AuthService, useValue: new AuthServiceStub() },
         { provide: InvitationService, useValue: service },
       ],
