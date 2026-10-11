@@ -148,7 +148,7 @@ describe('LlmProvidersPageComponent', () => {
   it('prevents credential submission and does not call backend when providers list is empty', () => {
     // GIVEN no providers and an otherwise valid form
     flushInitialRequests([], mockCredentials);
-    component.form.setValue({
+    component.form().value.set({
       providerKey: 'openai',
       displayName: 'Test Credential',
       apiKey: 'sk-12345678',
