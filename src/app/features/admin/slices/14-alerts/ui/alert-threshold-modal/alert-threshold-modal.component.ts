@@ -11,7 +11,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -25,20 +24,20 @@ import {
   AlertThreshold,
   AlertThresholdRequest,
 } from '../../data-access/alerts.models';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { SidePanelComponent } from '../../../../../../core/ui/side-panel/side-panel.component';
 
 /**
- * Presentational modal component to create or edit an alert threshold.
+ * Presentational form to create or edit an alert threshold, shown in the side panel next to
+ * the thresholds table (the page lays them out side by side).
  */
 @Component({
   selector: 'app-alert-threshold-modal',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
+    SidePanelComponent,
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericDrawer,
     GenericSelect,
     GenericSwitch,
   ],

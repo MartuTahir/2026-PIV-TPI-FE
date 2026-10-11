@@ -21,7 +21,6 @@ import { ADMIN_ROUTES } from './admin.routes';
 import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component';
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
-import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
 import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component';
 import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
@@ -38,7 +37,10 @@ const REAL_ROUTE_PATHS = [
   '',
   'parameters',
   'parameters/:key/history',
-  'admins',
+  'users',
+  'users/new',
+  'users/:id/role',
+  'whitelist',
   'alerts',
   'llm/providers',
   'llm/models',
@@ -59,6 +61,7 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
   ['calibration', 'llm/golden-set/runs'],
+  ['users/:id/delete', 'users'],
 ];
 
 function findRoute(path: string): Route {
@@ -145,16 +148,21 @@ describe('ADMIN_ROUTES', () => {
     });
   }
 
-  it('resolves "admins" to the administrator accounts page of slice 03', async () => {
-    const route = findRoute('admins');
-
-    expect(await route.loadComponent?.()).toBe(AdminAccountsPageComponent);
-  });
-
   it('resolves "audit" to the administrative audit page of slice 11', async () => {
     const route = findRoute('audit');
 
     expect(await route.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
+
+  it('keeps the user and whitelist screens inside the shell, so the navigation stays visible', () => {
+    const outsideShell = ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE).map(
+      route => route.path,
+    );
+
+    for (const path of ['users', 'users/new', 'users/:id/role', 'users/:id/delete', 'whitelist']) {
+      expect(outsideShell).not.toContain(path);
+      expect(BACKOFFICE_ROUTES.some(route => route.path === path)).toBe(true);
+    }
   });
 
   it('keeps "parameters/:key/history" before "parameters"', () => {
@@ -186,7 +194,6 @@ describe('ADMIN_ROUTES', () => {
     const ADMIN_ONLY_PATHS: readonly string[] = [
       'parameters',
       'parameters/:key/history',
-      'admins',
       'audit',
       'llm/providers',
       'llm/models',

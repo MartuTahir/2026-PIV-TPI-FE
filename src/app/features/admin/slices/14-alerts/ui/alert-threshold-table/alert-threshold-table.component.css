@@ -11,10 +11,3 @@
   font-size: 0.75rem;
   color: var(--tpi-text-secondary);
 }
-
-.actions-group {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}

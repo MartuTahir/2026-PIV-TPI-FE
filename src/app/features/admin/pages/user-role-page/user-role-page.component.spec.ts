@@ -156,7 +156,7 @@ describe('UserRolePageComponent', () => {
     const group = compiled.querySelector('[role="radiogroup"]');
     const radios = Array.from(compiled.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
 
-    expect(group?.getAttribute('aria-labelledby')).toBe('role-label');
+    expect(group?.getAttribute('aria-labelledby')).toBe('role-label-u-1');
     expect(radios).toHaveLength(4);
     expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual([
       'false',
