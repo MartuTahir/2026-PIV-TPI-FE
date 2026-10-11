@@ -271,10 +271,12 @@ describe('LlmModelsPageComponent', () => {
       expect(resource.reloadCalls).toBe(1);
     });
 
-    it('shows the empty state when no model matches', async () => {
+    it('shows the empty state when no model is registered', async () => {
       await setup({ value: [] });
 
       expect(host().textContent).toContain('No hay modelos');
+      expect(host().textContent).toContain('No hay modelos LLM registrados en el catálogo');
+      expect(host().querySelector('.filter')).toBeNull();
     });
   });
 

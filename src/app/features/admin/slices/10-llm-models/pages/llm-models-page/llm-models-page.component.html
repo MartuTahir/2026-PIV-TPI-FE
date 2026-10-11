@@ -89,6 +89,11 @@
         </generic-button>
       </div>
     </generic-callout>
+  } @else if (isCatalogEmpty()) {
+    <generic-empty-state
+      title="No hay modelos"
+      description="No hay modelos LLM registrados en el catálogo. Usá el formulario para registrar el primero."
+    />
   } @else {
     <div class="filter">
       <generic-select

@@ -55,6 +55,15 @@ describe('AdminUsersService (wire contract)', () => {
     expect(firstNames).toBe('Ana');
   });
 
+  it('resends an expired staff invitation using the private invitation id route', () => {
+    service.resendStaffInvitation('invitation-1').subscribe();
+
+    const request = controller.expectOne(
+      r => r.method === 'POST' && r.url === '/api/users/staff-invitations/invitation-1/resend',
+    );
+    request.flush({ accepted: true });
+  });
+
   it('reads the admin directory from snake_case', () => {
     let users: AdminUser[] | undefined;
     service.listUsers().subscribe(value => (users = value));

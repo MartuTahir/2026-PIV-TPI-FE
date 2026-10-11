@@ -1,6 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ReportConfig, ReportMetricInfo } from '../../../../data-access/reports.models';
+import {
+  MetricAvailability,
+  ReportConfig,
+  ReportMetric,
+  ReportMetricInfo,
+} from '../../../../data-access/reports.models';
 import {
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -10,7 +15,8 @@ import {
   COURSE_REQUIRED_MESSAGE,
   FUTURE_DATE_MESSAGE,
   ReportConfigFormComponent,
-  sanitizeMetricNote,
+  UNKNOWN_AVAILABILITY_REASON,
+  metricUnavailableReason,
 } from './report-config-form.component';
 
 const CATALOG: ReportMetricInfo[] = [
@@ -537,34 +543,101 @@ describe('ReportConfigFormComponent', () => {
       expect(metricCheckbox('Tasa de aprobación')).toBeTruthy();
     });
 
+    /** Reasons heading the groups of unavailable metrics, in screen order. */
+    function reasonHeadings(): string[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.unavailable-reason'),
+      ).map(heading => heading.textContent?.trim() ?? '');
+    }
+
+    /** Reason that names the group a metric checkbox belongs to, or null when it has none. */
+    function groupReasonOf(label: string): string | null {
+      const group = metricCheckbox(label).closest('.choice-grid[role="group"]');
+      const headingId = group?.getAttribute('aria-labelledby');
+      if (!headingId) {
+        return null;
+      }
+      const heading = (fixture.nativeElement as HTMLElement).querySelector(`#${headingId}`);
+      return heading?.textContent?.trim() ?? null;
+    }
+
     it('disables a metric that is not available yet and says why', () => {
+      // GIVEN a catalog with a survey metric awaiting the integration with Cursos
       fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+
+      // WHEN
       fixture.detectChanges();
 
+      // THEN the reason heads its group once and names it, not the text of the checkbox
       const box = metricCheckbox('CSAT: % satisfechos');
       expect(box.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
-      // The reason heads the group once, not under every metric
       expect(renderedText()).toContain('No disponibles todavía');
-      expect(renderedText()).toContain('Próximamente disponible (integración en curso).');
-      expect(box.textContent).not.toContain('Próximamente disponible');
+      expect(groupReasonOf('CSAT: % satisfechos')).toBe(
+        'Se habilita cuando se complete la integración con el módulo de Cursos.',
+      );
+      expect(box.textContent).not.toContain('Se habilita');
+      expect(box.getAttribute('title')).toBeNull();
     });
 
-    it('prefers the note of the backend as the reason and sanitizes internal team codes', () => {
-      fixture.componentRef.setInput('metrics', [
-        {
-          ...AWAITING,
-          availability: 'NOT_PROVIDED',
-          note: 'T02 no publica encuestas para este período.',
-        },
-      ]);
+    it('render_availableMetric_hasNoReason', () => {
+      // GIVEN
+      fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
+
+      // WHEN
       fixture.detectChanges();
 
-      // The backend note is the tooltip of its metric; the group keeps the plain reason
-      const box = metricCheckbox('CSAT: % satisfechos');
-      const tooltip = box.closest('generic-checkbox')?.getAttribute('title') ?? '';
-      expect(tooltip).toContain('La fuente de datos no publica encuestas para este período.');
-      expect(tooltip).not.toMatch(/\bT02\b/);
-      expect(renderedText()).toContain('Dato no suministrado por la fuente actual.');
+      // THEN
+      expect(groupReasonOf('Tasa de aprobación')).toBeNull();
+      expect(reasonHeadings()).toEqual([
+        'Se habilita cuando se complete la integración con el módulo de Cursos.',
+      ]);
+    });
+
+    it('render_backendNoteInEnglish_showsTheSpanishReasonInstead', () => {
+      // GIVEN the note the backend sends today for the AI tutor metric
+      fixture.componentRef.setInput('metrics', [
+        {
+          metric: 'AI_TUTOR_USAGE',
+          sourceTeam: 'T03',
+          availability: 'NOT_PROVIDED',
+          note: 'The T03 contract (challenge-engine-kafka-events v1) does not carry usoTutorIa or cantidadConsultasIa.',
+        },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN
+      expect(groupReasonOf('Uso del tutor IA')).toBe(
+        'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+      );
+      expect(renderedText()).not.toMatch(/\bT03\b|contract|usoTutorIa/);
+    });
+
+    it('render_unavailableMetrics_groupsThemByReasonWithTheAwaitingOnesFirst', () => {
+      // GIVEN metrics of three sources, the one that is never supplied listed first
+      fixture.componentRef.setInput('metrics', [
+        { metric: 'AI_TUTOR_USAGE', sourceTeam: 'T03', availability: 'NOT_PROVIDED', note: null },
+        AWAITING,
+        { ...AWAITING, metric: 'SURVEY_RESPONSES' },
+        {
+          metric: 'PROMOTION_RATE',
+          sourceTeam: 'T10',
+          availability: 'AWAITING_CONTRACT',
+          note: null,
+        },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN each reason shows once and both survey metrics share theirs
+      expect(reasonHeadings()).toEqual([
+        'Se habilita cuando se complete la integración con el módulo de Cursos.',
+        'Se habilita cuando se complete la integración con el módulo de Roadmap.',
+        'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+      ]);
+      expect(groupReasonOf('Respuestas de encuesta')).toBe(groupReasonOf('CSAT: % satisfechos'));
     });
 
     it('renders unavailable metric as checked when preset includes it and allows unchecking', () => {
@@ -605,22 +678,6 @@ describe('ReportConfigFormComponent', () => {
       expect(input?.checked).toBe(false);
     });
 
-    it('falls back to default unavailable message when note is empty or whitespace only', () => {
-      fixture.componentRef.setInput('metrics', [
-        {
-          ...AWAITING,
-          availability: 'AWAITING_CONTRACT',
-          note: '   ',
-        },
-      ]);
-      fixture.detectChanges();
-
-      const box = metricCheckbox('CSAT: % satisfechos');
-      expect(box.closest('generic-checkbox')?.getAttribute('title')).toBe(
-        'Próximamente disponible (integración en curso).',
-      );
-    });
-
     it('never selects a metric that is not available', () => {
       fixture.componentRef.setInput('metrics', [...CATALOG, AWAITING]);
       fixture.detectChanges();
@@ -640,31 +697,175 @@ describe('ReportConfigFormComponent', () => {
     });
   });
 
-  describe('sanitizeMetricNote', () => {
-    it('returns empty string when input is empty or whitespace', () => {
-      expect(sanitizeMetricNote('')).toBe('');
-      expect(sanitizeMetricNote('   ')).toBe('');
+  describe('metricUnavailableReason', () => {
+    /** Source of every metric, as `ReportMetricCatalog` of the backend declares it. */
+    const BACKEND_SOURCES: [ReportMetric, string][] = [
+      ['ACTIVE_STUDENTS', 'T03'],
+      ['WEEKLY_ACTIVITY', 'T03'],
+      ['RESOLUTION_PACE', 'T03'],
+      ['APPROVAL_RATE', 'T03'],
+      ['FAILURE_RATE', 'T03'],
+      ['AVG_RESOLUTION_TIME', 'T03'],
+      ['AI_TUTOR_USAGE', 'T03'],
+      ['XP_EARNED', 'T03'],
+      ['RISK_DISTRIBUTION', 'T12'],
+      ['CSAT_SATISFIED_PCT', 'T02'],
+      ['CSAT_DETRACTOR_PCT', 'T02'],
+      ['SURVEY_RESPONSES', 'T02'],
+      ['SURVEY_ABSTENTIONS', 'T02'],
+      ['PROMOTION_RATE', 'T10'],
+      ['DROPOUT_RATE', 'T10'],
+      ['LATE_SUBMISSIONS', 'T05'],
+    ];
+
+    function entry(
+      metric: ReportMetric,
+      sourceTeam: string,
+      availability: MetricAvailability,
+      note: string | null = null,
+    ): ReportMetricInfo {
+      return { metric, sourceTeam, availability, note };
+    }
+
+    it('metricUnavailableReason_available_returnsEmptyEvenWithANote', () => {
+      // GIVEN
+      const info = entry('XP_EARNED', 'T03', 'AVAILABLE', 'Approximate: T10 owns the exact XP.');
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe('');
     });
 
-    it('replaces team codes at start of sentence with capitalized phrasing', () => {
-      expect(sanitizeMetricNote('T02 no publica encuestas.')).toBe(
-        'La fuente de datos no publica encuestas.',
+    it('metricUnavailableReason_awaitingContract_namesTheModuleOfTheSource', () => {
+      // GIVEN
+      const lateSubmissions = entry('LATE_SUBMISSIONS', 'T05', 'AWAITING_CONTRACT');
+      const promotionRate = entry('PROMOTION_RATE', 'T10', 'AWAITING_CONTRACT');
+
+      // WHEN
+      const lateReason = metricUnavailableReason(lateSubmissions);
+      const promotionReason = metricUnavailableReason(promotionRate);
+
+      // THEN
+      expect(lateReason).toBe(
+        'Se habilita cuando se complete la integración con el módulo de Prácticos.',
       );
-      expect(sanitizeMetricNote('T2 no publica encuestas.')).toBe(
-        'La fuente de datos no publica encuestas.',
-      );
-      expect(sanitizeMetricNote('Tema 02 no publica encuestas.')).toBe(
-        'La fuente de datos no publica encuestas.',
+      expect(promotionReason).toBe(
+        'Se habilita cuando se complete la integración con el módulo de Roadmap.',
       );
     });
 
-    it('replaces team codes mid-sentence with lowercase phrasing', () => {
-      expect(sanitizeMetricNote('Esperando contrato con T02 para este período.')).toBe(
-        'Esperando contrato con la fuente de datos para este período.',
+    it('metricUnavailableReason_notProvidedWithoutOwnReason_saysTheSourceDoesNotSupplyIt', () => {
+      // GIVEN
+      const info = entry('SURVEY_RESPONSES', 'T02', 'NOT_PROVIDED');
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe('El módulo de Cursos no informa este dato.');
+    });
+
+    it('metricUnavailableReason_aiTutorNotProvided_usesItsOwnReason', () => {
+      // GIVEN
+      const info = entry('AI_TUTOR_USAGE', 'T03', 'NOT_PROVIDED');
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe(
+        'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
       );
-      expect(sanitizeMetricNote('Integración de T11 pendiente.')).toBe(
-        'Integración de la fuente de datos pendiente.',
+    });
+
+    it('metricUnavailableReason_ownBackofficeSource_namesTheBackoffice', () => {
+      // GIVEN
+      const info = entry('RISK_DISTRIBUTION', 'T12', 'AWAITING_CONTRACT');
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe(
+        'Se habilita cuando se complete la integración con el módulo de Backoffice.',
       );
+    });
+
+    it('metricUnavailableReason_availabilityTheScreenDoesNotKnow_givesANeutralReason', () => {
+      // GIVEN a state the backend could add later, outside the typed union
+      const info = entry('ACTIVE_STUDENTS', 'T03', 'DEPRECATED' as MetricAvailability);
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe(UNKNOWN_AVAILABILITY_REASON);
+    });
+
+    it('metricUnavailableReason_sourceNamedLikeAPrototypeMember_isTreatedAsUnknown', () => {
+      // GIVEN
+      const info = entry('ACTIVE_STUDENTS', 'toString', 'AWAITING_CONTRACT');
+
+      // WHEN
+      const reason = metricUnavailableReason(info);
+
+      // THEN
+      expect(reason).toBe('Se habilita cuando se complete la integración con su fuente de datos.');
+    });
+
+    it('metricUnavailableReason_unknownSource_neverShowsItsCode', () => {
+      // GIVEN
+      const awaiting = entry('ACTIVE_STUDENTS', 'T13', 'AWAITING_CONTRACT');
+      const notProvided = entry('ACTIVE_STUDENTS', 'T13', 'NOT_PROVIDED');
+
+      // WHEN
+      const awaitingReason = metricUnavailableReason(awaiting);
+      const notProvidedReason = metricUnavailableReason(notProvided);
+
+      // THEN
+      expect(awaitingReason).toBe(
+        'Se habilita cuando se complete la integración con su fuente de datos.',
+      );
+      expect(notProvidedReason).toBe('Su fuente de datos no informa este dato.');
+    });
+
+    it('metricUnavailableReason_wholeBackendCatalog_hasNoInternalCodesNorEnglish', () => {
+      // GIVEN every metric of the backend, unavailable for both reasons, with an English note
+      const reasons: string[] = [];
+
+      // WHEN
+      for (const [metric, sourceTeam] of BACKEND_SOURCES) {
+        for (const availability of ['AWAITING_CONTRACT', 'NOT_PROVIDED'] as const) {
+          reasons.push(
+            metricUnavailableReason(
+              entry(
+                metric,
+                sourceTeam,
+                availability,
+                `Waiting for the agreed contract with ${sourceTeam}.`,
+              ),
+            ),
+          );
+        }
+      }
+
+      // THEN no reason is empty, codes or English, and each known source shows its module
+      for (const reason of reasons) {
+        expect(reason).not.toBe('');
+        expect(reason).not.toMatch(
+          /\b(?:tema\s*\d{1,2}|t\d{1,2})\b|PAR-\d|\b(?:the|contract|waiting)\b/i,
+        );
+      }
+      expect(reasons).toContain(
+        'Se habilita cuando se complete la integración con el módulo de Desafíos.',
+      );
+      expect(reasons).toContain('El módulo de Cursos no informa este dato.');
+      expect(reasons).toContain(
+        'Se habilita cuando se complete la integración con el módulo de Prácticos.',
+      );
+      expect(reasons).toContain('El módulo de Roadmap no informa este dato.');
     });
   });
 });
