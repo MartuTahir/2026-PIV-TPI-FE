@@ -1,21 +1,17 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
-import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import {
+  CohortTutorInfo,
+  CurrentUserIdentity,
+  extractTutorsList,
+} from '../../data-access/cohort-tutors.util';
 import { CohortStatus } from '../../data-access/course-cohort.models';
+import { StudentCourseStats } from '../../data-access/student-courses.models';
 
 const NUMBER = new Intl.NumberFormat('es-AR');
 
@@ -74,7 +70,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           variant="primary"
           size="sm"
           aria-label="Abrir el curso en Modo Aventura Roadmap 3D"
-          (click)="openRoadmap()"
+          (click)="openRoadmap.emit()"
         >
           <span class="back-button-content">
             <generic-icon name="star" [size]="14" />
@@ -210,24 +206,26 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 <span class="hud-val gold-text">{{ formattedCoins() }}</span>
               </div>
 
-              <div class="hud-item xp-item" title="Nivel y experiencia">
-                <span class="hud-label">
-                  <generic-icon name="star" [size]="14" />
-                  <span>Nivel {{ stats.level }}</span>
-                </span>
-                <div class="xp-bar-wrap">
-                  <div
-                    class="xp-progress-bar"
-                    role="progressbar"
-                    [attr.aria-valuenow]="stats.currentXp"
-                    aria-valuemin="0"
-                    [attr.aria-valuemax]="stats.levelXp"
-                  >
-                    <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+              @if (hasXpMetrics()) {
+                <div class="hud-item xp-item" title="Nivel y experiencia">
+                  <span class="hud-label">
+                    <generic-icon name="star" [size]="14" />
+                    <span>Nivel {{ stats.level }}</span>
+                  </span>
+                  <div class="xp-bar-wrap">
+                    <div
+                      class="xp-progress-bar"
+                      role="progressbar"
+                      [attr.aria-valuenow]="stats.currentXp"
+                      aria-valuemin="0"
+                      [attr.aria-valuemax]="stats.levelXp"
+                    >
+                      <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                    </div>
+                    <span class="hud-val xp-val">{{ stats.currentXp }}/{{ stats.levelXp }} XP</span>
                   </div>
-                  <span class="hud-val xp-val">{{ stats.currentXp }}/{{ stats.levelXp }} XP</span>
                 </div>
-              </div>
+              }
 
               <div class="hud-item hud-inventory-item" title="Mochila e inventario del curso">
                 <a
@@ -653,11 +651,9 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortProfessorHeaderComponent {
-  private readonly router = inject(Router);
-  private readonly accountingService = inject(AccountingService);
-  private readonly authService = inject(AuthService);
-
   readonly cohort = input.required<CourseCohortDetail>();
+  readonly currentUser = input<CurrentUserIdentity | null>(null);
+  readonly studentStats = input<StudentCourseStats | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly roleLabel = input<string>('Profesor');
@@ -666,6 +662,7 @@ export class CohortProfessorHeaderComponent {
 
   readonly back = output<void>();
   readonly regenerate = output<void>();
+  readonly openRoadmap = output<void>();
 
   readonly copySuccess = signal(false);
 
@@ -692,71 +689,25 @@ export class CohortProfessorHeaderComponent {
     return this.settings().modality ?? '';
   });
 
-  readonly studentStats = computed(() => {
-    const id = this.cohort().id;
-    if (!id) return null;
+  readonly formattedCoins = computed(() => NUMBER.format(this.studentStats()?.coins ?? 0));
+
+  readonly hasXpMetrics = computed(() => {
+    const stats = this.studentStats();
     return (
-      this.accountingService.userAccounting.value()?.courses.find(c => c.courseId === id) ?? null
+      stats?.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined
     );
   });
 
-  readonly formattedCoins = computed(() => NUMBER.format(this.studentStats()?.coins ?? 0));
-
   readonly xpPercent = computed(() => {
     const stats = this.studentStats();
-    if (!stats || stats.levelXp <= 0) return 0;
-    return Math.min(100, Math.round((stats.currentXp / stats.levelXp) * 100));
+    if (stats?.currentXp === undefined || stats.levelXp === undefined || stats.levelXp <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
   });
 
-  readonly tutorsList = computed<
-    { name: string; email?: string; role?: string; isCurrentUser?: boolean }[]
-  >(() => {
-    const rawProfs = this.cohort().settings?.['professors'];
-    if (Array.isArray(rawProfs) && rawProfs.length > 0) {
-      const currentUser = this.authService.currentUser();
-      const currentEmail = currentUser?.email?.toLowerCase().trim();
-      const currentUserId = currentUser?.id;
-      const currentFullName = `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`
-        .trim()
-        .toLowerCase();
-
-      return rawProfs
-        .filter(
-          (p): p is Record<string, unknown> | string =>
-            (typeof p === 'object' && p !== null) || typeof p === 'string',
-        )
-        .map(p => {
-          if (typeof p === 'object') {
-            const name = typeof p['name'] === 'string' ? p['name'] : 'Profesor';
-            const email = typeof p['email'] === 'string' ? p['email'] : undefined;
-            const role = typeof p['role'] === 'string' ? p['role'] : undefined;
-            const id =
-              typeof p['id'] === 'string'
-                ? p['id']
-                : typeof p['professorId'] === 'string'
-                  ? p['professorId']
-                  : undefined;
-
-            const matchesEmail =
-              email !== undefined &&
-              currentEmail !== undefined &&
-              email.toLowerCase().trim() === currentEmail;
-            const matchesId =
-              id !== undefined && currentUserId !== undefined && id === currentUserId;
-            const matchesName =
-              currentFullName.length > 0 && name.toLowerCase().trim() === currentFullName;
-
-            const isCurrentUser = matchesEmail || matchesId || matchesName;
-
-            return { name, email, role, isCurrentUser };
-          }
-          const str = String(p);
-          const isCurrentUser =
-            currentFullName.length > 0 && str.toLowerCase().trim() === currentFullName;
-          return { name: str, isCurrentUser };
-        });
-    }
-    return [];
+  readonly tutorsList = computed<readonly CohortTutorInfo[]>(() => {
+    return extractTutorsList(this.cohort().settings, this.currentUser());
   });
 
   tutorInitial(name: string): string {
@@ -766,10 +717,6 @@ export class CohortProfessorHeaderComponent {
 
   onBack(): void {
     this.back.emit();
-  }
-
-  openRoadmap(): void {
-    void this.router.navigate(['/roadmap/play', this.cohort().id]);
   }
 
   async copyCode(): Promise<void> {

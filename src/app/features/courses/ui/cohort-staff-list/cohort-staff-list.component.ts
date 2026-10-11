@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import {
   GenericCallout,
@@ -8,7 +8,6 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import {
   CourseCohortProfessorItem,
   ProfessorAssignmentRole,
@@ -88,20 +87,19 @@ function formatDate(isoDate: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortStaffListComponent {
-  private readonly authService = inject(AuthService);
-
   readonly members = input.required<CourseCohortProfessorItem[]>();
 
   /** Known platform users, used to show names until the users catalog is integrated. */
   readonly candidates = input<ProfessorCandidate[]>([]);
   readonly loading = input(false);
   readonly error = input('');
+  readonly currentUserId = input<string | null>(null);
 
   readonly columns = STAFF_COLUMNS;
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const namesById = new Map(this.candidates().map(user => [user.id, user.fullName]));
-    const currentUserId = this.authService.currentUser()?.id;
+    const currentUserId = this.currentUserId();
     return this.members().map(member => {
       const isYou = currentUserId && member.professorId === currentUserId;
       const baseName =

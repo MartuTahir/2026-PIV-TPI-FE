@@ -1,17 +1,13 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
+import {
+  CohortTutorInfo,
+  CurrentUserIdentity,
+  extractTutorsList,
+} from '../../data-access/cohort-tutors.util';
 import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
@@ -516,9 +512,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortCardComponent {
-  private readonly authService = inject(AuthService);
-
   readonly cohort = input.required<CourseCohortItem>();
+  readonly currentUser = input<CurrentUserIdentity | null>(null);
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -542,56 +537,9 @@ export class CohortCardComponent {
 
   readonly canMutate = this.isWriteRole;
 
-  readonly tutorsList = computed<
-    { name: string; email?: string; role?: string; isCurrentUser?: boolean }[]
-  >(() => {
-    const rawProfs = this.cohort().settings?.['professors'];
-    if (Array.isArray(rawProfs) && rawProfs.length > 0) {
-      const currentUser = this.authService.currentUser();
-      const currentEmail = currentUser?.email?.toLowerCase().trim();
-      const currentUserId = currentUser?.id;
-      const currentFullName = `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`
-        .trim()
-        .toLowerCase();
-
-      return rawProfs
-        .filter(
-          (p): p is Record<string, unknown> | string =>
-            (typeof p === 'object' && p !== null) || typeof p === 'string',
-        )
-        .map(p => {
-          if (typeof p === 'object') {
-            const name = typeof p['name'] === 'string' ? p['name'] : 'Profesor';
-            const email = typeof p['email'] === 'string' ? p['email'] : undefined;
-            const role = typeof p['role'] === 'string' ? p['role'] : undefined;
-            const id =
-              typeof p['id'] === 'string'
-                ? p['id']
-                : typeof p['professorId'] === 'string'
-                  ? p['professorId']
-                  : undefined;
-
-            const matchesEmail =
-              email !== undefined &&
-              currentEmail !== undefined &&
-              email.toLowerCase().trim() === currentEmail;
-            const matchesId =
-              id !== undefined && currentUserId !== undefined && id === currentUserId;
-            const matchesName =
-              currentFullName.length > 0 && name.toLowerCase().trim() === currentFullName;
-
-            const isCurrentUser = matchesEmail || matchesId || matchesName;
-
-            return { name, email, role, isCurrentUser };
-          }
-          const str = String(p);
-          const isCurrentUser =
-            currentFullName.length > 0 && str.toLowerCase().trim() === currentFullName;
-          return { name: str, isCurrentUser };
-        });
-    }
-    return [];
-  });
+  readonly tutorsList = computed<CohortTutorInfo[]>(() =>
+    extractTutorsList(this.cohort().settings, this.currentUser()),
+  );
 
   tutorInitial(name: string): string {
     const trimmed = name.trim();

@@ -478,8 +478,9 @@ export class CohortSectionDetailPageComponent {
   openContent(item: CourseContent): void {
     this.downloadError.set('');
     if (item.type === 'LINK' || item.type === 'VIDEO_EXTERNAL') {
-      if (item.externalUrl) {
-        window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
+      const url = item.externalUrl?.trim();
+      if (url && /^https?:\/\//i.test(url)) {
+        window.open(url, '_blank', 'noopener,noreferrer');
       }
       return;
     }
@@ -490,7 +491,7 @@ export class CohortSectionDetailPageComponent {
         next: download => {
           this.openingContentId.set(null);
           if (download.url) {
-            window.open(download.url, '_blank');
+            window.open(download.url, '_blank', 'noopener,noreferrer');
           }
         },
         error: () => {

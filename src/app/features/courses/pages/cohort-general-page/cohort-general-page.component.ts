@@ -22,6 +22,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -150,6 +151,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           [candidates]="candidates()"
           [loading]="rosterResource.isLoading()"
           [error]="rosterError()"
+          [currentUserId]="currentUserId()"
         />
       }
 
@@ -662,10 +664,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly facade = inject(CohortContextFacade);
+  private readonly authService = inject(AuthService);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
+  readonly currentUserId = computed(() => this.authService.currentUser()?.id ?? null);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;

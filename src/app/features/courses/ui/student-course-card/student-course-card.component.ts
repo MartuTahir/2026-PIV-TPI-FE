@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -10,8 +10,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
-import { StudentCourse } from '../../data-access/student-courses.models';
+import { StudentCourse, StudentProfessor } from '../../data-access/student-courses.models';
 
 const NUMBER = new Intl.NumberFormat('es-AR');
 
@@ -102,26 +101,30 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                   </a>
                 </div>
 
-                <div class="hud-item xp-item" title="Nivel y experiencia">
-                  <div class="xp-header">
-                    <span class="hud-label">
-                      <generic-icon name="star" [size]="14" />
-                      Nivel {{ stats.level }}
-                    </span>
-                    <span class="hud-val xp-val">{{ stats.currentXp }}/{{ stats.levelXp }} XP</span>
-                  </div>
-                  <div class="xp-bar-container">
-                    <div
-                      class="xp-progress"
-                      role="progressbar"
-                      [attr.aria-valuenow]="stats.currentXp"
-                      aria-valuemin="0"
-                      [attr.aria-valuemax]="stats.levelXp"
-                    >
-                      <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                @if (hasXpMetrics()) {
+                  <div class="hud-item xp-item" title="Nivel y experiencia">
+                    <div class="xp-header">
+                      <span class="hud-label">
+                        <generic-icon name="star" [size]="14" />
+                        Nivel {{ stats.level }}
+                      </span>
+                      <span class="hud-val xp-val">
+                        {{ stats.currentXp }}/{{ stats.levelXp }} XP
+                      </span>
+                    </div>
+                    <div class="xp-bar-container">
+                      <div
+                        class="xp-progress"
+                        role="progressbar"
+                        [attr.aria-valuenow]="stats.currentXp"
+                        aria-valuemin="0"
+                        [attr.aria-valuemax]="stats.levelXp"
+                      >
+                        <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                }
               </div>
             }
 
@@ -274,26 +277,30 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                   </div>
                 </div>
 
-                <div class="hud-item xp-item" title="Nivel y experiencia">
-                  <div class="xp-header">
-                    <span class="hud-label">
-                      <generic-icon name="star" [size]="13" />
-                      Nivel {{ stats.level }}
-                    </span>
-                    <span class="hud-val xp-val">{{ stats.currentXp }}/{{ stats.levelXp }} XP</span>
-                  </div>
-                  <div class="xp-bar-container">
-                    <div
-                      class="xp-progress"
-                      role="progressbar"
-                      [attr.aria-valuenow]="stats.currentXp"
-                      aria-valuemin="0"
-                      [attr.aria-valuemax]="stats.levelXp"
-                    >
-                      <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                @if (hasXpMetrics()) {
+                  <div class="hud-item xp-item" title="Nivel y experiencia">
+                    <div class="xp-header">
+                      <span class="hud-label">
+                        <generic-icon name="star" [size]="13" />
+                        Nivel {{ stats.level }}
+                      </span>
+                      <span class="hud-val xp-val">
+                        {{ stats.currentXp }}/{{ stats.levelXp }} XP
+                      </span>
+                    </div>
+                    <div class="xp-bar-container">
+                      <div
+                        class="xp-progress"
+                        role="progressbar"
+                        [attr.aria-valuenow]="stats.currentXp"
+                        aria-valuemin="0"
+                        [attr.aria-valuemax]="stats.levelXp"
+                      >
+                        <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                }
               </div>
             }
 
@@ -867,54 +874,11 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           justify-content: flex-end;
         }
       }
-
-      /* Row / List layout */
-      .row-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 1.25rem;
-      }
-
-      .row-main {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        min-width: 0;
-      }
-
-      .row-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
-      }
-
-      .row-title-group {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-      }
-
-      @media (max-width: 48rem) {
-        .row-card {
-          grid-template-columns: 1fr;
-        }
-
-        .row-action {
-          display: flex;
-          justify-content: flex-end;
-        }
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCourseCardComponent {
-  private readonly authService = inject(AuthService);
-
   readonly course = input.required<StudentCourse>();
   readonly view = input<ViewMode>('cards');
   readonly enterLabel = input.required<string>();
@@ -925,10 +889,19 @@ export class StudentCourseCardComponent {
     NUMBER.format(this.course().stats?.coins ?? 0),
   );
 
+  protected readonly hasXpMetrics = computed(() => {
+    const stats = this.course().stats;
+    return (
+      stats?.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined
+    );
+  });
+
   protected readonly xpPercent = computed(() => {
     const stats = this.course().stats;
-    if (!stats || stats.levelXp <= 0) return 0;
-    return Math.min(100, Math.round((stats.currentXp / stats.levelXp) * 100));
+    if (stats?.currentXp === undefined || stats.levelXp === undefined || stats.levelXp <= 0) {
+      return 0;
+    }
+    return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
   });
 
   protected readonly modalityLabel = computed(() => {
@@ -944,26 +917,7 @@ export class StudentCourseCardComponent {
     return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : 'P';
   }
 
-  protected isProfCurrentUser(prof: { id?: string; email?: string; name?: string }): boolean {
-    const currentUser = this.authService.currentUser();
-    if (!currentUser) return false;
-    const currentEmail = currentUser.email?.toLowerCase().trim();
-    const currentUserId = currentUser.id;
-    const currentFullName = `${currentUser.firstName ?? ''} ${currentUser.lastName ?? ''}`
-      .trim()
-      .toLowerCase();
-
-    const matchesId =
-      prof.id !== undefined && currentUserId !== undefined && prof.id === currentUserId;
-    const matchesEmail =
-      prof.email !== undefined &&
-      currentEmail !== undefined &&
-      prof.email.toLowerCase().trim() === currentEmail;
-    const matchesName =
-      prof.name !== undefined &&
-      currentFullName.length > 0 &&
-      prof.name.toLowerCase().trim() === currentFullName;
-
-    return matchesId || matchesEmail || matchesName;
+  protected isProfCurrentUser(prof: StudentProfessor): boolean {
+    return Boolean(prof.isCurrentUser);
   }
 }

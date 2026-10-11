@@ -15,7 +15,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { CourseAccounting } from '../../../accounting/data-access/accounting.models';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -90,6 +90,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
+            (chatOpened)="openCourseChat($event)"
           />
         }
       </section>
@@ -200,6 +201,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               @for (cohort of cohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
+                  [currentUser]="currentUser()"
                   (viewCohort)="onViewCohort($event)"
                   (manageCohort)="onManageCohort($event)"
                   (cloneCohort)="onCloneCohort($event)"
@@ -251,17 +253,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
-      background-color: var(--bg-app);
-      min-height: 100vh;
       color: var(--tpi-text);
     }
 
     .course-page {
       display: grid;
       gap: 1.75rem;
-      max-width: 78rem;
-      margin: 0 auto;
     }
 
     .page-header {
@@ -353,6 +350,7 @@ export class CourseListPageComponent {
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
 
@@ -371,16 +369,18 @@ export class CourseListPageComponent {
   readonly studentCourses = computed(() => {
     const cohorts = this.facade.cohorts();
     const accountingData = this.accounting.userAccounting.value();
-    const courseAccountingMap = new Map<string, CourseAccounting>();
+    const courseAccountingMap = new Map<string, CourseBalance>();
     accountingData?.courses.forEach(c => {
       courseAccountingMap.set(c.courseId, c);
     });
+
+    const currentUser = this.auth.currentUser();
 
     return cohorts
       .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
       .map(cohort => {
         const acc = courseAccountingMap.get(cohort.id);
-        return toStudentCourse(cohort, acc);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
       });
   });
 
@@ -461,6 +461,11 @@ export class CourseListPageComponent {
   /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId]);
+  }
+
+  /** Opens the people of this course the student can talk to. */
+  openCourseChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates to the cohort detail overview page. */

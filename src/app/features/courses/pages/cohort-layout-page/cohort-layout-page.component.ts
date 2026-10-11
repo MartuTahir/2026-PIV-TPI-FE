@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
@@ -45,6 +47,8 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
       } @else if (cohort(); as currentCohort) {
         <app-cohort-professor-header
           [cohort]="currentCohort"
+          [currentUser]="currentUser()"
+          [studentStats]="studentStats()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [roleLabel]="roleLabel()"
@@ -52,6 +56,7 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
+          (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
         <app-cohort-professor-nav
@@ -120,6 +125,8 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly accounting = inject(AccountingService);
   readonly facade = inject(CohortContextFacade);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -135,6 +142,20 @@ export class CohortLayoutPageComponent {
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
+
+  readonly currentUser = computed(() => this.auth.currentUser());
+
+  readonly studentStats = computed(() => {
+    const id = this.cohort()?.id;
+    if (!id) return null;
+    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    if (!balance) return null;
+    return {
+      lives: balance.lives,
+      maxLives: balance.maxLives,
+      coins: balance.coins,
+    };
+  });
 
   constructor() {
     effect(() => {
@@ -155,5 +176,9 @@ export class CohortLayoutPageComponent {
 
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  openRoadmap(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }

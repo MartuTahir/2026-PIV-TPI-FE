@@ -1,3 +1,4 @@
+import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
 import { CohortStatus, MyCohortSummary } from './course-cohort.models';
 
 /**
@@ -16,9 +17,9 @@ export interface StudentCourseStats {
   readonly lives: number;
   readonly maxLives: number;
   readonly coins: number;
-  readonly level: number;
-  readonly currentXp: number;
-  readonly levelXp: number;
+  readonly level?: number;
+  readonly currentXp?: number;
+  readonly levelXp?: number;
 }
 
 /** Teaching staff member assigned to the cohort. */
@@ -27,6 +28,7 @@ export interface StudentProfessor {
   readonly name: string;
   readonly email?: string;
   readonly role?: string;
+  readonly isCurrentUser?: boolean;
 }
 
 /** Visible section summary for the course card. */
@@ -70,14 +72,14 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-AR');
 }
 
-/** Source accounting contract required for mapping stats. */
+/** Source accounting contract for mapping stats. Level/XP are optional as CourseBalance only guarantees coins and lives. */
 export interface CourseStatsSource {
   readonly lives: number;
   readonly maxLives: number;
   readonly coins: number;
-  readonly level: number;
-  readonly currentXp: number;
-  readonly levelXp: number;
+  readonly level?: number;
+  readonly currentXp?: number;
+  readonly levelXp?: number;
 }
 
 /** Maps a cohort of the authenticated student onto the card model. */
@@ -86,6 +88,7 @@ export function toStudentCourse(
   accounting?: CourseStatsSource | null,
   professors?: readonly StudentProfessor[],
   sections?: readonly StudentSectionPreview[],
+  currentUser?: CurrentUserIdentity | null,
 ): StudentCourse {
   const settings = cohort.settings;
   const description =
@@ -117,16 +120,21 @@ export function toStudentCourse(
         lives: accounting.lives,
         maxLives: accounting.maxLives,
         coins: accounting.coins,
-        level: accounting.level,
-        currentXp: accounting.currentXp,
-        levelXp: accounting.levelXp,
+        ...(accounting.level !== undefined ? { level: accounting.level } : {}),
+        ...(accounting.currentXp !== undefined ? { currentXp: accounting.currentXp } : {}),
+        ...(accounting.levelXp !== undefined ? { levelXp: accounting.levelXp } : {}),
       }
     : undefined;
 
   const mappedProfessors: readonly StudentProfessor[] | undefined =
     professors ??
-    (Array.isArray(settings?.['professors'])
-      ? (settings['professors'] as readonly StudentProfessor[])
+    (settings?.['professors']
+      ? extractTutorsList(settings, currentUser).map(t => ({
+          name: t.name,
+          ...(t.email !== undefined ? { email: t.email } : {}),
+          ...(t.role !== undefined ? { role: t.role } : {}),
+          ...(t.isCurrentUser ? { isCurrentUser: true } : {}),
+        }))
       : undefined);
 
   const mappedSections: readonly StudentSectionPreview[] | undefined =
