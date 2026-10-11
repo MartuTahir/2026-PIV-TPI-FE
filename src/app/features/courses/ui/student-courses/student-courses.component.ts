@@ -173,7 +173,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.75rem;
       background: var(--tpi-surface);
       border: var(--border-width) solid var(--tpi-border);
       border-radius: var(--radius-card);

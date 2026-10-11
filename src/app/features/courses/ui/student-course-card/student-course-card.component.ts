@@ -68,12 +68,12 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 
     .grid-card,
     .row-card {
-      padding: 1rem;
+      padding: 1.25rem;
     }
 
     .grid-card {
       display: grid;
-      gap: 0.5rem;
+      gap: 0.75rem;
       border-top: var(--border-width) solid var(--tpi-primary);
     }
 
@@ -96,7 +96,7 @@ import { StudentCourse } from '../../data-access/student-courses.models';
     }
 
     .grid-foot {
-      margin-top: 0.25rem;
+      margin-top: 0.5rem;
     }
 
     .row-card {

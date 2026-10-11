@@ -144,8 +144,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 
     .recent-card {
       display: grid;
-      gap: 0.5rem;
-      padding: 1rem;
+      gap: 0.75rem;
+      padding: 1.25rem;
       border-top: var(--border-width) solid var(--tpi-primary);
       scroll-snap-align: start;
     }
@@ -169,7 +169,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
     }
 
     .recent-foot {
-      margin-top: 0.25rem;
+      margin-top: 0.5rem;
     }
 
     .enter-arrow {
