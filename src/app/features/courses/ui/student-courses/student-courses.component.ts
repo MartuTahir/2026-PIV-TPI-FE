@@ -88,19 +88,22 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     </nav>
 
     <div class="toolbar">
-      <generic-search-field
-        label="Buscar materia"
-        placeholder="Buscar materia..."
-        clearLabel="Limpiar búsqueda"
-        size="sm"
-        [(value)]="search"
-      />
-      <generic-select
-        label="Ordenar cursos"
-        [options]="sortOptions"
-        [value]="sort()"
-        (valueChange)="onSortChange($event)"
-      />
+      <div class="toolbar-left">
+        <generic-search-field
+          class="toolbar-search"
+          label="Buscar materia"
+          placeholder="Buscar materia..."
+          clearLabel="Limpiar búsqueda"
+          [(value)]="search"
+        />
+        <div class="toolbar-sort" role="group" aria-label="Ordenar cursos">
+          <generic-select
+            [options]="sortOptions"
+            [value]="sort()"
+            (valueChange)="onSortChange($event)"
+          />
+        </div>
+      </div>
       <generic-view-toggle
         groupLabel="Modo de visualización"
         cardsLabel="Tarjeta"
@@ -160,15 +163,45 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     }
 
     .tabs-nav {
+      display: flex;
+      justify-content: center;
       margin-bottom: 1rem;
+      box-shadow: inset 0 calc(-1 * var(--border-width)) 0 var(--tpi-border);
+    }
+
+    .tabs-nav generic-tabs {
+      max-width: 100%;
     }
 
     .toolbar {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
       gap: 0.75rem;
-      align-items: flex-end;
+      padding: 0.75rem 1rem;
       margin-bottom: 1.25rem;
+      background: var(--tpi-surface);
+      border: var(--border-width) solid var(--tpi-border);
+      border-radius: var(--radius-card);
+    }
+
+    .toolbar-left {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .toolbar-search {
+      flex: 1 1 15rem;
+      max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 15rem;
     }
 
     .courses-grid {
