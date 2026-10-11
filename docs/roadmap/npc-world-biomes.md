@@ -134,6 +134,25 @@ Measured from the file sizes of what a unit loads (tiles, roads and models, not 
 tab): **2.88 MB against 2.70 MB for meadow, +6.7 %**, within the 10 % limit. The Cyberpunk Bar would
 weigh 1.9 MB unoptimised (+71 %), so keep it optimised if it is ever re-exported.
 
+### Feudal Japan
+
+Assets: `decoration/japan/` (Japanese architectural and village kit, CC0 / CC BY with details in
+`LICENSE.txt`). Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, bamboo
+fence, barrels, market stalls, and Maestro Panda.
+
+- **Buildings** (`BIOME_BUILDINGS.japan`): challenge towers are Pagodas (`pagoda.glb`), the unit
+  end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
+  houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
+  Torii gates are placed on the paths leading to doors and endpoints.
+- **Terrain and Ambience:** Cherry blossom and Zen garden palette (`BIOME_STYLE.japan`: pale pink
+  sky, soft green foliage, warm earth roads). The horizon features a ring of distant modern/historic
+  city clusters (`city_distant.glb`), and entering the market activates an apartment backdrop
+  environment (`apartment.glb`).
+- **Characters:** Maestro Panda (`panda.glb`) serves as the village librarian at the starting spawn,
+  providing custom dialogue and Japanese greeting context while handing and tracking unit annexes.
+- **Optimization:** The Maestro Panda character was pruned of 25 unused animation tracks and
+  resampled, reducing its download weight from 3.74 MB to 1.76 MB without visual quality loss.
+
 ## Known limitations
 
 - The section's biome is stored by the backend (`section.biome`, tpi-roadmap V22) and chosen in

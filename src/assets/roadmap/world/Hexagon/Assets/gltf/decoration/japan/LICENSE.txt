@@ -1,0 +1,10 @@
+Feudal Japan Kit & Village Props
+License: CC0 1.0 (Public Domain) / Creative Commons.
+Includes Torii gate, Pagoda, Train Station, House, Red Plum Tree, Stone Lantern, Wooden Fence, Market Stalls, Barrels, and Vending Machine.
+Textures packed under textures/ColorAtlas.png.
+
+Maestro Panda Character:
+Animated panda adventurer NPC.
+Optimized for web performance: unused animation tracks pruned (retaining Idle, Walk, Wave, Yes, No), deduplicated and resampled keyframes.
+
+Used by the 'japan' biome of the hexagonal world (domain/world-gen/world-gen.ts, engine/world-3d.service.ts).
