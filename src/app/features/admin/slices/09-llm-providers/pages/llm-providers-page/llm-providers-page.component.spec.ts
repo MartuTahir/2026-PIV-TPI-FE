@@ -90,6 +90,40 @@ describe('LlmProvidersPageComponent', () => {
     expect(component.form.providerKey().value()).toBe('openai');
   });
 
+  it('displays warning callout and disables credential registration when providers list is empty', () => {
+    flushInitialRequests([], mockCredentials);
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(component.hasNoProviders()).toBe(true);
+    expect(component.isSaveDisabled()).toBe(true);
+    expect(element.textContent).toContain('Sin proveedores disponibles');
+    expect(element.textContent).toContain('No es posible registrar nuevas credenciales');
+
+    const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn?.disabled).toBe(true);
+    // The schema disables the provider field, and formField carries it to the select
+    expect(component.form.providerKey().disabled()).toBe(true);
+    expect(element.querySelector<HTMLSelectElement>('generic-select select')?.disabled).toBe(true);
+  });
+
+  it('prevents credential submission and does not call backend when providers list is empty', () => {
+    // GIVEN no providers: the disabled provider leaves an otherwise valid form
+    flushInitialRequests([], mockCredentials);
+    component.form().value.set({
+      providerKey: '',
+      displayName: 'Test Credential',
+      apiKey: 'sk-12345678',
+    });
+
+    // WHEN
+    component.submit();
+    fixture.detectChanges();
+
+    // THEN the guard stops it before the validation banner and the POST
+    httpTesting.expectNone('/api' + LLM_CREDENTIALS_ENDPOINT);
+    expect(component.errorMessage()).toBeNull();
+  });
+
   it('renders existing credentials table', () => {
     flushInitialRequests();
 

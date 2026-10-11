@@ -9,7 +9,15 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FieldTree, form, FormField, FormRoot, minLength, required } from '@angular/forms/signals';
+import {
+  disabled,
+  FieldTree,
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { Router } from '@angular/router';
 
 import {
@@ -36,6 +44,7 @@ import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmDiscoveredModelsComponent } from '../../ui/llm-discovered-models/llm-discovered-models.component';
 import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-credentials-table/llm-provider-credentials-table.component';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { requiredText } from '../../../../utils/signal-form-rules';
 
 /**
  * Values of the credential registration form.
@@ -98,6 +107,18 @@ export class LlmProvidersPageComponent implements OnInit {
   readonly providerOptions = computed<GenericSelectOption[]>(() =>
     this.providers().map(provider => ({ value: provider.key, label: provider.name })),
   );
+
+  /**
+   * Indicates whether no LLM providers are available after loading without error.
+   */
+  readonly hasNoProviders = computed(
+    () => !this.isLoading() && this.providers().length === 0 && !this.hasLoadError(),
+  );
+
+  /**
+   * Disables credential saving if currently submitting or if no providers are available.
+   */
+  readonly isSaveDisabled = computed(() => this.isSubmitting() || this.providers().length === 0);
 
   /**
    * Configured credentials list.
@@ -179,15 +200,18 @@ export class LlmProvidersPageComponent implements OnInit {
    */
   readonly form = form(this.credential, path => {
     required(path.providerKey);
-    required(path.displayName);
+    // With no provider to pick, the select is disabled (row 17).
+    disabled(path.providerKey, () => this.hasNoProviders());
+    requiredText(path.displayName);
     minLength(path.displayName, 3);
-    required(path.apiKey);
+    requiredText(path.apiKey);
     minLength(path.apiKey, 8);
   });
 
   /**
    * Error text of each field, shown next to it once it was touched (a failed submit touches every field).
    */
+  // A disabled field is never invalid, so the provider shows no error while there is none to pick.
   readonly providerError = computed(() =>
     this.fieldError(this.form.providerKey, 'Elegí un proveedor.'),
   );
@@ -216,6 +240,8 @@ export class LlmProvidersPageComponent implements OnInit {
         next: providers => {
           if (providers.length > 0 && !this.form.providerKey().value()) {
             this.form.providerKey().value.set(providers[0].key);
+          } else if (providers.length === 0) {
+            this.form.providerKey().value.set('');
           }
         },
         error: err => {
@@ -239,7 +265,7 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
-    if (this.isSubmitting()) {
+    if (this.isSubmitting() || this.providers().length === 0) {
       return;
     }
     this.clearAlerts();

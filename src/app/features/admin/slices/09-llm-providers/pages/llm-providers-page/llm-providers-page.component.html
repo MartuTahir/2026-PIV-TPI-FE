@@ -30,6 +30,16 @@
   <generic-card padding="md">
     <form [formRoot]="form" class="credential-form" (submit)="submit()">
       <h3 class="section-title">Nueva credencial</h3>
+
+      @if (hasNoProviders()) {
+        <generic-callout tone="warning" title="Sin proveedores disponibles">
+          <p>
+            Actualmente no hay proveedores LLM disponibles en la plataforma (servicio desactivado o
+            sin proveedores configurados). No es posible registrar nuevas credenciales.
+          </p>
+        </generic-callout>
+      }
+
       <div class="form-grid">
         <generic-select
           label="Proveedor"
@@ -56,7 +66,7 @@
         />
       </div>
       <div class="form-actions">
-        <generic-button type="submit" variant="primary" size="md" [disabled]="isSubmitting()">
+        <generic-button type="submit" variant="primary" size="md" [disabled]="isSaveDisabled()">
           {{ isSubmitting() ? 'Guardando…' : 'Guardar credencial' }}
         </generic-button>
       </div>
