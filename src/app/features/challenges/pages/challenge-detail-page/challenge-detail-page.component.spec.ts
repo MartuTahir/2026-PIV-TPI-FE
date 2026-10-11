@@ -106,6 +106,8 @@ class ChallengesServiceStub {
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
   shouldFailUpdateStatus = false;
+  /** Sequence shared with the publish stub, so call order can be asserted. */
+  callOrder: string[] = [];
   updateStatusError: unknown = {
     status: 500,
     error: { detail: 'No se pudo actualizar el estado.' },
@@ -115,6 +117,7 @@ class ChallengesServiceStub {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
+    this.callOrder.push('status');
 
     if (this.shouldFailUpdateStatus) {
       return throwError(() => this.updateStatusError);
@@ -158,6 +161,9 @@ class DesafioPublishServiceStub {
   shouldFailGetStudentIds = false;
   getStudentIdsError: unknown = { status: 500, error: { detail: 'Error al obtener alumnos.' } };
 
+  /** Sequence shared with the service stub, so call order can be asserted. */
+  callOrder: string[] = [];
+
   publishCalls = 0;
   lastPublishDesafioId: string | undefined;
   lastPublishRequest: PublishDesafioRequest | undefined;
@@ -178,6 +184,7 @@ class DesafioPublishServiceStub {
   getValidatedActiveStudentIds(cohortId: string): Observable<string[]> {
     this.getStudentIdsCalls += 1;
     this.lastCohortIdForStudents = cohortId;
+    this.callOrder.push('roster');
     if (this.shouldFailGetStudentIds) {
       return throwError(() => this.getStudentIdsError);
     }
@@ -188,6 +195,7 @@ class DesafioPublishServiceStub {
     this.publishCalls += 1;
     this.lastPublishDesafioId = desafioId;
     this.lastPublishRequest = request;
+    this.callOrder.push('notify');
     if (this.shouldFailPublish) {
       return throwError(() => this.publishError);
     }
@@ -234,6 +242,10 @@ describe('ChallengeDetailPageComponent', () => {
     coursesServiceStub = new CoursesServiceStub();
     desafioPublishServiceStub = new DesafioPublishServiceStub();
     authServiceStub = new AuthServiceStub();
+
+    const callOrder: string[] = [];
+    serviceStub.callOrder = callOrder;
+    desafioPublishServiceStub.callOrder = callOrder;
 
     await TestBed.configureTestingModule({
       imports: [ChallengeDetailPageComponent],
@@ -484,12 +496,14 @@ describe('ChallengeDetailPageComponent', () => {
       expect(component.publishing()).toBe(false);
     });
 
-    it('publishes successfully: calls publish() then updateChallengeStatus(id, PUBLISHED) and shows notifiedCount', () => {
+    it('publishes successfully: flips the status before notifying and shows notifiedCount', () => {
       setValidPublishInputs();
       desafioPublishServiceStub.publishResponse = { eventId: 'event-9', notifiedCount: 2 };
 
       component.onPublishChallenge();
 
+      // The notification runs only after the challenge is already published.
+      expect(serviceStub.callOrder).toEqual(['roster', 'status', 'notify']);
       expect(desafioPublishServiceStub.publishCalls).toBe(1);
       expect(desafioPublishServiceStub.lastPublishDesafioId).toBe('test-challenge-id');
       expect(desafioPublishServiceStub.lastPublishRequest).toEqual({
@@ -507,6 +521,8 @@ describe('ChallengeDetailPageComponent', () => {
       expect(component.publishSuccessMessage()).toContain('2');
       expect(component.publishing()).toBe(false);
       expect(component.publishError()).toBeNull();
+      expect(component.notifyError()).toBeNull();
+      expect(component.pendingNotification()).toBeNull();
     });
 
     it("sends the staged message's sanitizedText, never composedBody, as customNotificationText", () => {
@@ -526,15 +542,61 @@ describe('ChallengeDetailPageComponent', () => {
       );
     });
 
-    it("surfaces the failing publish call's ApiError.problem.detail inline, without flipping the challenge status", () => {
+    it('surfaces the failing notification without undoing the published status, and the retry only re-notifies', () => {
       setValidPublishInputs();
       desafioPublishServiceStub.shouldFailPublish = true;
 
       component.onPublishChallenge();
 
-      expect(component.publishError()).toBe('No se pudo publicar el desafío.');
-      expect(serviceStub.updateStatusCalls).toBe(0);
+      expect(serviceStub.updateStatusCalls).toBe(1);
+      expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
+      expect(component.publishError()).toBeNull();
+      expect(component.notifyError()).toBe('No se pudo publicar el desafío.');
+      expect(component.pendingNotification()).not.toBeNull();
+      expect(component.publishButtonLabelKey()).toBe('challengeForm.retryNotification');
+      expect(component.canTriggerPublish()).toBe(true);
       expect(component.publishing()).toBe(false);
+
+      desafioPublishServiceStub.shouldFailPublish = false;
+      component.onPublishChallenge();
+
+      expect(desafioPublishServiceStub.publishCalls).toBe(2);
+      expect(serviceStub.updateStatusCalls).toBe(1);
+      expect(component.pendingNotification()).toBeNull();
+      expect(component.notifyError()).toBeNull();
+      expect(component.publishSuccessMessage()).toContain('2');
+    });
+
+    it('does not notify the cohort when the status flip fails', () => {
+      setValidPublishInputs();
+      serviceStub.shouldFailUpdateStatus = true;
+
+      component.onPublishChallenge();
+
+      expect(desafioPublishServiceStub.publishCalls).toBe(0);
+      expect(component.publishError()).toBe('No se pudo actualizar el estado.');
+      expect(component.notifyError()).toBeNull();
+      expect(component.pendingNotification()).toBeNull();
+      expect(component.publishing()).toBe(false);
+    });
+
+    it('keeps the publish section and the retry button when the notification fails after the status flipped', () => {
+      setValidPublishInputs();
+      desafioPublishServiceStub.shouldFailPublish = true;
+      component.onPublishChallenge();
+
+      serviceStub.catalogValue.set({
+        id: 'test-challenge-id',
+        status: 'PUBLISHED',
+        currentVersion: 1,
+        type: 'PRACTICAL',
+      });
+      fixture.detectChanges();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('section[data-form-view="publish"]')).not.toBeNull();
+      expect(root.textContent).toContain('Reintentar notificación');
+      expect(root.textContent).toContain('Desafío publicado, pero no se notificó a los alumnos');
     });
   });
 });
