@@ -1125,11 +1125,11 @@ describe('AttemptPageComponent', () => {
     };
     /** Flips the "Jugar en modo clásico" switch, as a click on its native control does. */
     const toggleMode = (): void => {
-      host().querySelector<HTMLInputElement>('generic-switch input')?.click();
+      host().querySelector<HTMLButtonElement>('app-toggle-switch button')?.click();
       fixture.detectChanges();
     };
-    const modeSwitch = (): HTMLInputElement | null =>
-      host().querySelector<HTMLInputElement>('generic-switch input');
+    const modeSwitch = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('app-toggle-switch button');
     const NEXT = 'theoretical.attempt.stepper.next';
     const BACK = 'theoretical.attempt.stepper.back';
     const SUBMIT = 'theoretical.attempt.stepper.submit';
@@ -1155,7 +1155,7 @@ describe('AttemptPageComponent', () => {
 
       page = render();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.checked).toBe(true);
+      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
 
       toggleMode();
       expect(page.arcade()).toBe(true);
@@ -1196,14 +1196,12 @@ describe('AttemptPageComponent', () => {
 
       const input = modeSwitch()!;
       expect(input.getAttribute('role')).toBe('switch');
-      expect(input.checked).toBe(false);
-      expect(host().querySelector('generic-switch')?.textContent).toContain(
-        'theoretical.attempt.modeSwitch.label',
-      );
+      expect(input.getAttribute('aria-checked')).toBe('false');
+      expect(input.getAttribute('aria-label')).toBe('theoretical.attempt.modeSwitch.label');
 
       toggleMode();
       expect(page.arcade()).toBe(false);
-      expect(modeSwitch()?.checked).toBe(true);
+      expect(modeSwitch()?.getAttribute('aria-checked')).toBe('true');
     });
 
     it('never offers the arcade to a classic content: no switch to turn it on (H6)', () => {

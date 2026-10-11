@@ -24,7 +24,6 @@ import {
   GenericCallout,
   GenericSpinner,
   GenericSubtitle,
-  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -53,6 +52,7 @@ import {
 } from '../../data-access/roadmap-world';
 import { PET_KINDS, StudentPetService } from '../../data-access/student-pet';
 import { petArt } from '../../ui/arcade-walkway/pet-art';
+import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
 import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
 import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
@@ -146,10 +146,10 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
     GenericCallout,
     GenericSpinner,
     GenericSubtitle,
-    GenericSwitch,
     GenericTitle,
     SubmitConfirmDialogComponent,
     SubmitSentDialogComponent,
+    ToggleSwitchComponent,
     TPipe,
   ],
   host: { '[class.arcade]': 'arcade()' },
@@ -173,7 +173,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         }
         @if (arcadeContent() && !submitted()) {
           <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
-          <generic-switch
+          <app-toggle-switch
             class="mode-switch"
             [label]="'theoretical.attempt.modeSwitch.label' | t"
             [checked]="!arcade()"
@@ -377,11 +377,6 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         justify-content: flex-start;
         align-items: center;
         padding: 0.4rem 1rem;
-      }
-
-      /* Off is grey and on is green, like a light switch (the kit's on color is the accent). */
-      .mode-switch {
-        --accent-primary-fill: var(--tpi-success);
       }
 
       .visually-hidden {
