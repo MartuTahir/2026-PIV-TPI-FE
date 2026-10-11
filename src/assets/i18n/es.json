@@ -1665,6 +1665,25 @@
     "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
   },
+  "shop": {
+    "title": "Bazar del Calabozo",
+    "closeTitle": "Salir del bazar",
+    "exit": "SALIR",
+    "moveHint": "WASD / Flechas: Moverte",
+    "nearCounter": "JUNTO AL MOSTRADOR",
+    "entering": "Entrando al Bazar del Calabozo...",
+    "leaving": "Saliendo del bazar...",
+    "waitNote": "El bazar del mercader medieval te aguarda"
+  },
+  "market": {
+    "title": "Mercado",
+    "open": "ABIERTO",
+    "pressAction": "Pulsa",
+    "enterShop": "o pulsa para entrar al Mercado",
+    "openMarket": "o pulsa para abrir el Mercado",
+    "enterCta": "Entrar a la tienda 🏪",
+    "openCta": "Ir al Mercado 🏪"
+  },
   "myQuiz": {
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",

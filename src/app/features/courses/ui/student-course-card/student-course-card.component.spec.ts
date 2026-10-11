@@ -78,7 +78,9 @@ describe('StudentCourseCardComponent', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
-    element().querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!.click();
+    element()
+      .querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!
+      .click();
     expect(chats).toEqual(['cohort-1', 'cohort-1']);
   });
 

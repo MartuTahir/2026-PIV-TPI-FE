@@ -12,6 +12,7 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortRole } from '../../data-access/course-cohort.models';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportPageComponent } from './csv-import-page.component';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -42,26 +43,8 @@ class CohortContextFacadeStub {
 }
 
 class CsvImportServiceStub {
-  importResponse: Observable<CsvImportResult> = of({
-    processedCount: 5,
-    addedCount: 5,
-    duplicatesCount: 0,
-    rejectedCount: 0,
-    errors: [],
-  });
   addEntryResponse: Observable<void> = of(undefined);
   addedEmails: string[] = [];
-  /** Canary: the page must not ask the backend for the template anymore. */
-  templateRequests = 0;
-
-  downloadTemplate(_cohortId: string): Observable<Blob> {
-    this.templateRequests += 1;
-    return of(new Blob(['student_number,institutional_email,first_name,last_name\n']));
-  }
-
-  importRoster(_cohortId: string, _file: File): Observable<CsvImportResult> {
-    return this.importResponse;
-  }
 
   addRosterEntry(_cohortId: string, email: string): Observable<void> {
     this.addedEmails.push(email);
@@ -69,15 +52,31 @@ class CsvImportServiceStub {
   }
 }
 
+class RosterUploadServiceStub {
+  importResponse: Observable<CsvImportResult> = of({
+    processedCount: 5,
+    addedCount: 5,
+    duplicateCount: 0,
+    rejectedCount: 0,
+    errors: [],
+  });
+
+  importCsv(_cohortId: string, _file: File): Observable<CsvImportResult> {
+    return this.importResponse;
+  }
+}
+
 describe('CsvImportPageComponent', () => {
   let fixture: ComponentFixture<CsvImportPageComponent>;
   let component: CsvImportPageComponent;
   let service: CsvImportServiceStub;
+  let upload: RosterUploadServiceStub;
   let facadeStub: CohortContextFacadeStub;
   let saveSpy: Mock;
 
   beforeEach(async () => {
     service = new CsvImportServiceStub();
+    upload = new RosterUploadServiceStub();
     facadeStub = new CohortContextFacadeStub();
     saveSpy = vi.fn().mockImplementation((blob: Blob, name: string) => ({ blob, name }));
 
@@ -86,6 +85,7 @@ describe('CsvImportPageComponent', () => {
       providers: [
         provideRouter([]),
         { provide: CsvImportService, useValue: service },
+        { provide: RosterUploadService, useValue: upload },
         { provide: CohortContextFacade, useValue: facadeStub },
         { provide: BLOB_SAVER, useValue: saveSpy },
         provideFakeI18n({
@@ -112,7 +112,6 @@ describe('CsvImportPageComponent', () => {
   it('offers the one-column template generated in the browser', async () => {
     component.downloadTemplate();
 
-    expect(service.templateRequests).toBe(0);
     const blob = saveSpy.mock.calls[0][0] as Blob;
     expect(blob).toBeInstanceOf(Blob);
     expect(await blob.text()).toBe('institutional_email\n');
@@ -139,7 +138,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.errorMessage()).toBe('');
   });
 
-  it('shows the inline summary with the import result after a successful upload', () => {
+  it('opens the summary modal with the import result after a successful upload', () => {
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -149,7 +148,7 @@ describe('CsvImportPageComponent', () => {
     expect(component.importResult()).toEqual({
       processedCount: 5,
       addedCount: 5,
-      duplicatesCount: 0,
+      duplicateCount: 0,
       rejectedCount: 0,
       errors: [],
     });
@@ -157,7 +156,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('keeps the summary closed when the upload fails', () => {
-    service.importResponse = throwError(() => new Error('CSV inválido'));
+    upload.importResponse = throwError(() => new Error('CSV inválido'));
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -168,7 +167,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('surfaces the backend error when the upload fails', () => {
-    service.importResponse = throwError(() => new Error('CSV inválido'));
+    upload.importResponse = throwError(() => new Error('CSV inválido'));
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
 
     component.submitRoster(file);
@@ -178,7 +177,7 @@ describe('CsvImportPageComponent', () => {
   });
 
   it('surfaces ApiError detail when upload fails', () => {
-    service.importResponse = throwError(
+    upload.importResponse = throwError(
       () =>
         new ApiError(
           problemDetail('El archivo CSV tiene un encabezado inválido.', 400),
@@ -210,7 +209,6 @@ describe('CsvImportPageComponent', () => {
 
     panel.triggerEventHandler('downloadTemplate', undefined);
     expect(saveSpy.mock.calls[0][1]).toBe('plantilla-padron.csv');
-    expect(service.templateRequests).toBe(0);
 
     const file = new File(['nombre,email\n'], 'padron.csv', { type: 'text/csv' });
     panel.triggerEventHandler('uploadFile', file);

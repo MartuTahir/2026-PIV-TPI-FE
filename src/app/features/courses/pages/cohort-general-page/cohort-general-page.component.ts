@@ -112,7 +112,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     <section class="general-page-container" aria-label="Sección General del Curso">
       @if (canWrite() || isGestor()) {
         <div class="staff-actions-bar" aria-label="Acciones de gestión">
-          @if (isGestor() && cohortId()) {
+          @if (isGestor() && cohortId() && !isArchived()) {
             <generic-button
               variant="primary"
               size="sm"
@@ -122,7 +122,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               Asignar profesores
             </generic-button>
           }
-          @if (canWrite() && cohortId()) {
+          @if (canWrite() && cohortId() && !isArchived()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
               Gestionar vitrina
             </generic-button>
@@ -862,6 +862,7 @@ export class CohortGeneralPageComponent {
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
+  readonly isArchived = this.facade.isArchived;
   readonly roleLabel = this.facade.roleLabel;
   readonly cohortSettings = computed(() => readCohortSettings(this.cohort()?.settings));
   readonly courseBaseName = computed(() => {
@@ -1113,13 +1114,14 @@ export class CohortGeneralPageComponent {
   }
 
   openCreateSection(): void {
+    if (!this.canWrite()) return;
     this.sectionCreateError.set('');
     this.subsectionParent.set(null);
     this.isCreateSectionOpen.set(true);
   }
 
   openCreateSubsection(parent: SectionResponse): void {
-    if (parent.parentSectionId) return;
+    if (!this.canWrite() || parent.parentSectionId) return;
     this.sectionCreateError.set('');
     this.subsectionParent.set(parent);
     this.isCreateSectionOpen.set(true);
@@ -1134,7 +1136,7 @@ export class CohortGeneralPageComponent {
 
   createSection(value: SectionFormValue): void {
     const cohortId = this.cohortId();
-    if (!cohortId || this.isCreatingSection()) return;
+    if (!this.canWrite() || !cohortId || this.isCreatingSection()) return;
     const parentSectionId = this.subsectionParent()?.id;
     const payload: CreateSectionRequest = {
       title: value.title,
@@ -1202,7 +1204,7 @@ export class CohortGeneralPageComponent {
   }
 
   toggleSectionVisibility(section: SectionResponse): void {
-    if (this.mutatingSectionId()) return;
+    if (!this.canWrite() || this.mutatingSectionId()) return;
     const isVisible = !section.isVisible;
     const payload: UpdateSectionRequest = {
       title: section.title,
@@ -1229,6 +1231,7 @@ export class CohortGeneralPageComponent {
   }
 
   requestSectionDelete(section: SectionResponse): void {
+    if (!this.canWrite()) return;
     this.sectionDeleteError.set('');
     this.deleteSectionTarget.set(section);
   }
@@ -1239,7 +1242,7 @@ export class CohortGeneralPageComponent {
 
   confirmSectionDelete(): void {
     const section = this.deleteSectionTarget();
-    if (!section || this.isDeletingSection()) return;
+    if (!this.canWrite() || !section || this.isDeletingSection()) return;
     this.isDeletingSection.set(true);
     this.sectionDeleteError.set('');
     this.sectionsService
@@ -1261,7 +1264,7 @@ export class CohortGeneralPageComponent {
 
   enterReorder(): void {
     const cohortId = this.cohortId();
-    if (!cohortId || this.hasSubsections()) return;
+    if (!this.canWrite() || !cohortId || this.hasSubsections()) return;
     this.isReorderMode.set(true);
     this.isLoadingOrder.set(true);
     this.reorderError.set('');
@@ -1287,7 +1290,7 @@ export class CohortGeneralPageComponent {
 
   onReorder(event: SectionReorderEvent): void {
     const cohortId = this.cohortId();
-    if (!cohortId || this.isReordering()) return;
+    if (!this.canWrite() || !cohortId || this.isReordering()) return;
     const previous = this.orderedSections();
     const byId = new Map(previous.map(section => [section.id, section]));
     this.orderedSections.set(
@@ -1313,13 +1316,13 @@ export class CohortGeneralPageComponent {
 
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
-    if (currentCohortId) {
+    if (currentCohortId && !this.isArchived()) {
       void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
   }
 
   openAssignModal(): void {
-    if (!this.isGestor() || !this.cohortId()) return;
+    if (!this.isGestor() || this.isArchived() || !this.cohortId()) return;
     this.assignmentError.set('');
     this.assignedName.set('');
     this.coursesService.getProfessors().subscribe({
@@ -1346,7 +1349,7 @@ export class CohortGeneralPageComponent {
   }
   assignProfessor(payload: InviteProfessorRequest): void {
     const cohortId = this.cohortId();
-    if (!this.isGestor() || !cohortId) return;
+    if (!this.isGestor() || this.isArchived() || !cohortId) return;
     this.isSubmitting.set(true);
     this.assignmentError.set('');
     this.coursesService
