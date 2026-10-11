@@ -310,8 +310,8 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   protected readonly reducedMotion = prefersReducedMotion();
 
-  closed = output<void>();
-  openMarket = output<void>();
+  readonly closed = output<void>();
+  readonly openMarket = output<void>();
 
   readonly nearCounter = signal(false);
 
