@@ -317,16 +317,27 @@ const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
 ];
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
-function stubStoreForGuards(authenticated: boolean, roles: Role[]) {
-  return {
+interface GuardStoreStub {
+  isAuthenticated: () => boolean;
+  roles: () => Role[];
+  isAdmin: () => boolean;
+  hasAnyRole: (allowed: Role[]) => boolean;
+  accountStatus: () => 'ACTIVE';
+  mustChangePassword: () => boolean;
+  onboardingPending: () => boolean;
+}
+
+function stubStoreForGuards(authenticated: boolean, roles: Role[]): GuardStoreStub {
+  const store: GuardStoreStub = {
     isAuthenticated: () => authenticated,
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
-    hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
-    accountStatus: () => 'ACTIVE' as const,
+    hasAnyRole: allowed => roles.some(role => allowed.includes(role)),
+    accountStatus: () => 'ACTIVE',
     mustChangePassword: () => false,
     onboardingPending: () => false,
   };
+  return store;
 }
 
 /** Finds a route whether it is declared outside the shell or among its children. */

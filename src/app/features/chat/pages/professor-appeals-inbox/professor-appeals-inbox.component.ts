@@ -1,7 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AppealsService } from '../../data-access/appeals.service';
@@ -17,6 +24,7 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
   selector: 'app-professor-appeals-inbox',
   standalone: true,
   imports: [
+    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -25,6 +33,12 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
     AppealResolutionModalComponent,
   ],
   template: `
+    <generic-breadcrumb
+      [items]="trail"
+      [showHome]="true"
+      (homeClick)="go('/dashboard')"
+      (itemClick)="go($event.href)"
+    />
     <section class="appeals-inbox" aria-labelledby="inbox-title">
       <!-- Section Header -->
       <header class="appeals-inbox__header">
@@ -140,9 +154,6 @@ import { AppealResolutionModalComponent } from '../../ui/appeal-resolution-modal
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
-      max-width: 56rem;
-      margin: 0 auto;
     }
 
     .appeals-inbox {
@@ -248,6 +259,16 @@ export class ProfessorAppealsInboxComponent {
   private readonly appealsService = inject(AppealsService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  protected readonly trail: GenericBreadcrumbItem[] = [
+    { id: 'chat', label: 'Comunidad', href: '/chat' },
+    { id: 'appeals', label: 'Apelaciones de moderación' },
+  ];
+
+  protected go(href: string | undefined): void {
+    if (href) void this.router.navigateByUrl(href);
+  }
 
   /** Optional input when embedding component with predefined course. */
   readonly courseIdInput = input<string | null>(null);

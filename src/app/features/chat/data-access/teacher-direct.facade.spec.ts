@@ -78,12 +78,13 @@ describe('TeacherDirectFacade', () => {
     facade.openDirectConversation('c-1', 's-1').subscribe();
 
     expect(chat.openConversation).toHaveBeenCalledWith({
-      actor: { id: 'teacher-1', role: 'TEACHER' },
-      offer: {
-        kind: 'STUDENT_TEACHER',
-        courseId: 'c-1',
-        peerId: 's-1',
-        access: 'OPEN',
+      actor: { id: 'teacher-1', role: 'PROFESSOR' },
+      peer: { id: 's-1', role: 'STUDENT' },
+      course: {
+        id: 'c-1',
+        phase: 'ACTIVE',
+        studentIds: ['s-1'],
+        teacherIds: ['teacher-1'],
       },
     });
   });

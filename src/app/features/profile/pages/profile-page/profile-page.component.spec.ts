@@ -1,14 +1,19 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MeResponse } from '../../../../core/models/auth.model';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { GitLinkService } from '../../../onboarding/data-access/git-link.service';
 import { ProfileService } from '../../data-access/profile.service';
+import { NotificationPreferenceKey } from '../../data-access/notification-preferences.service';
 import { ProfilePageComponent } from './profile-page.component';
+import { vi } from 'vitest';
+import { GenericSwitch } from '@2026-p4-fe/ui';
 
 @Component({ standalone: true, template: '' })
 class LoginRouteStub {}
@@ -30,9 +35,19 @@ describe('ProfilePageComponent logout confirmation', () => {
   let fixture: ComponentFixture<ProfilePageComponent>;
   let host: HTMLElement;
   let logoutCalls: number;
+  let notificationPreferences: {
+    get: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     logoutCalls = 0;
+    notificationPreferences = {
+      get: vi.fn(() => of({ preferences: [] })),
+      update: vi.fn(() =>
+        of({ preferences: [{ key: 'STAFF_ACCESS_REQUESTED' as const, enabled: false }] }),
+      ),
+    };
 
     TestBed.configureTestingModule({
       imports: [ProfilePageComponent],
@@ -44,6 +59,15 @@ describe('ProfilePageComponent logout confirmation', () => {
           useValue: {
             me: (): Observable<MeResponse> => of(me),
             myEnrollments: (): Observable<never[]> => of([]),
+            notificationPreferences: () =>
+              (notificationPreferences.get as () => Observable<{ preferences: [] }>)(),
+            updateNotificationPreference: (key: NotificationPreferenceKey, enabled: boolean) =>
+              (
+                notificationPreferences.update as (
+                  preferenceKey: NotificationPreferenceKey,
+                  isEnabled: boolean,
+                ) => Observable<{ preferences: { key: string; enabled: boolean }[] }>
+              )(key, enabled),
             // The extended profile is not under test here: a resource without a value.
             profileDetailsResource: (): object => ({
               hasValue: (): boolean => false,
@@ -121,5 +145,47 @@ describe('ProfilePageComponent logout confirmation', () => {
     fixture.detectChanges();
 
     expect(logoutCalls).toBe(1);
+  });
+
+  it('loads three enabled notification preferences and updates only the selected key', () => {
+    openSecurityTab();
+    expect(notificationPreferences.get.mock.calls.length).toBe(1);
+    expect(host.textContent).toContain('Solicitudes de acceso pendientes');
+    expect(host.textContent).toContain('Solicitudes aprobadas');
+    expect(host.textContent).toContain('Solicitudes rechazadas');
+
+    const switches = fixture.debugElement.queryAll(By.css('generic-switch'));
+    expect(switches.length).toBe(3);
+    expect((switches[0].componentInstance as GenericSwitch).checked()).toBe(true);
+    switches[0].triggerEventHandler('checkedChange', false);
+    fixture.detectChanges();
+    expect(notificationPreferences.update).toHaveBeenCalledWith('STAFF_ACCESS_REQUESTED', false);
+  });
+
+  it('renders a typed validation problem when a preference update fails', () => {
+    openSecurityTab();
+    notificationPreferences.update.mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/validation',
+              title: 'Invalid preference',
+              status: 400,
+              detail: '',
+              instance: '',
+              requestId: 'request-1',
+            },
+            'validation',
+          ),
+      ),
+    );
+    fixture.debugElement
+      .query(By.css('generic-switch'))
+      .triggerEventHandler('checkedChange', false);
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      'No se pudo guardar la preferencia',
+    );
   });
 });

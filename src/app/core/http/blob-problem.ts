@@ -1,0 +1,56 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { catchError, from, map, Observable, of, switchMap, throwError } from 'rxjs';
+
+import { ApiError, problemTypeSlug, ProblemDetails } from '../models/problem-details.model';
+
+/**
+ * Blob downloads receive error bodies as a Blob, so the interceptor cannot read
+ * the problem+json. Reads it here and rethrows an `ApiError`; any other failure
+ * is rethrown untouched.
+ */
+export function mapBlobProblem<T>(source: Observable<T>): Observable<T> {
+  return source.pipe(
+    catchError((error: unknown) => {
+      if (!(error instanceof HttpErrorResponse) || !(error.error instanceof Blob)) {
+        return throwError(() => error);
+      }
+      return from(readText(error.error)).pipe(
+        map(text => parseProblem(text)),
+        catchError(() => of(null)),
+        switchMap(problem =>
+          throwError(() => (problem ? new ApiError(problem, problemTypeSlug(problem)) : error)),
+        ),
+      );
+    }),
+  );
+}
+
+function parseProblem(text: string): ProblemDetails | null {
+  const body: unknown = JSON.parse(text);
+  if (typeof body !== 'object' || body === null) return null;
+  const raw = body as Record<string, unknown>;
+  if (typeof raw['type'] !== 'string' || typeof raw['status'] !== 'number') return null;
+  return {
+    type: raw['type'],
+    title: typeof raw['title'] === 'string' ? raw['title'] : '',
+    status: raw['status'],
+    detail: typeof raw['detail'] === 'string' ? raw['detail'] : '',
+    instance: typeof raw['instance'] === 'string' ? raw['instance'] : '',
+    requestId: typeof raw['request_id'] === 'string' ? raw['request_id'] : '',
+    retryAfterSeconds:
+      typeof raw['retry_after_seconds'] === 'number' ? raw['retry_after_seconds'] : undefined,
+  };
+}
+
+/** `Blob.text()` is missing in some runtimes (jsdom), so fall back to FileReader. */
+function readText(blob: Blob): Promise<string> {
+  if (typeof blob.text === 'function') return blob.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (): void => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = (): void =>
+      reject(reader.error ?? new Error('Could not read the response body'));
+    reader.readAsText(blob);
+  });
+}

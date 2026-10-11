@@ -14,9 +14,9 @@ import { RouterLink } from '@angular/router';
 import {
   AppearanceName,
   AppearanceService,
+  GenericIconButton,
   GenericSegmented,
   GenericSegmentedOption,
-  ThemeName,
   ThemeService,
 } from '@2026-p4-fe/ui';
 
@@ -24,6 +24,7 @@ import { I18nPort, TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { LanguageSwitcherComponent } from '../language-switcher/language-switcher.component';
+import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -42,6 +43,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    GenericIconButton,
     GenericSegmented,
     LanguageSwitcherComponent,
     NotificationBellComponent,
@@ -66,6 +68,12 @@ export class TopbarComponent {
 
   private readonly account = viewChild.required<ElementRef<HTMLElement>>('account');
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
+
+  protected readonly chat = CHAT_ITEM;
+  protected readonly hasChat = computed(() => {
+    const role = this.user()?.role;
+    return role !== undefined && ROLES_WITH_CHAT.includes(role);
+  });
 
   protected readonly menuOpen = signal(false);
   protected readonly theme = this.themeService.theme;
@@ -96,14 +104,6 @@ export class TopbarComponent {
 
   protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
 
-  protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'dark', label: this.i18n.t('auth.stage.dark') },
-      { value: 'light', label: this.i18n.t('auth.stage.light') },
-    ];
-  });
-
   protected readonly appearanceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
@@ -127,8 +127,8 @@ export class TopbarComponent {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
   }
 
-  protected setTheme(theme: string): void {
-    this.themeService.set(theme as ThemeName);
+  protected toggleTheme(): void {
+    this.themeService.set(this.theme() === 'dark' ? 'light' : 'dark');
   }
 
   protected setAppearance(appearance: string): void {
