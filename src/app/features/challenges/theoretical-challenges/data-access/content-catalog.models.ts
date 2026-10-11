@@ -40,6 +40,10 @@ export interface ContentSummary {
   createdAt: string;
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
+  /** HU74: how the quiz is played; absent (a backend older than HU74) means `CLASSIC`. */
+  presentationMode?: PresentationMode;
+  /** HU74: absent means `FREE`. */
+  navigation?: NavigationMode;
 }
 
 /**
