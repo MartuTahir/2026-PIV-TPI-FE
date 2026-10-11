@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -31,6 +32,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
 @Component({
   selector: 'app-shop-interior',
   imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule, TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       #shopBox
