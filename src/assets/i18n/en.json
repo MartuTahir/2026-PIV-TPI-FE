@@ -1572,12 +1572,13 @@
         "scene": "Walkway with {{count}} characters, in the {{scene}} scene. Walk with the arrow keys or A and D, and talk with E. Climb ladders with the up and down arrows.",
         "character": "Character {{number}}",
         "question": "Question {{number}}",
-        "speed": "Character speed: {{speed}}. Change"
+        "speed": "Character speed: {{speed}}. Change",
+        "deliver": "Submit",
+        "sent": "Answer sent"
       },
       "calculator": {
         "label": "Calculator",
         "answer": "Numeric answer",
-
         "signChange": "Change sign",
         "clear": "Clear",
         "backspace": "Backspace",

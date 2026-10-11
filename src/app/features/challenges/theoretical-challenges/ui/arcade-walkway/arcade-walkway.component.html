@@ -570,13 +570,27 @@
           >
             Sonido: {{ soundOn() ? 'sí' : 'no' }}
           </button>
-          <button type="button" class="pixel-button" (click)="closeMachine()">
-            Seguir caminando
-          </button>
+          @if (machine.locked) {
+            <button type="button" class="pixel-button" (click)="closeMachine()">
+              Seguir caminando
+            </button>
+          } @else {
+            <button type="button" class="pixel-button" (click)="deliverMachine()">
+              {{ 'theoretical.arcade.walkway.deliver' | t }}
+            </button>
+          }
         </div>
       </div>
     </div>
   }
+
+  <!-- The region exists before its text, so a screen reader announces the answer left. -->
+  <div class="sent-mark" role="status">
+    @if (sentMark()) {
+      <app-sent-check size="2.5rem" />
+      <span>{{ 'theoretical.arcade.walkway.sent' | t }}</span>
+    }
+  </div>
 
   @if (confirmingExit()) {
     <!-- The door asks before submitting, in the same box as the characters. -->

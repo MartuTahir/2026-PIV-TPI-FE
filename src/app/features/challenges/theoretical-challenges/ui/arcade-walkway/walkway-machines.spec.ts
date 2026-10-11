@@ -178,6 +178,53 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(walkway.busy()).toBe(false);
     });
 
+    it('replaces "Seguir caminando" with "Entregar", which sends the pad and closes it (4.6)', () => {
+      const host = render();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+      standAtMachine(1);
+      walkway.interact();
+      fixture.detectChanges();
+      const tools = host.querySelector('.machine-tools')!;
+      expect(tools.textContent).not.toContain('Seguir caminando');
+      const input = host.querySelector<HTMLInputElement>('app-typewriter-pad input')!;
+      for (const ch of 'O(n)') {
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }),
+        );
+      }
+
+      const deliver = Array.from(tools.querySelectorAll('button')).find(button =>
+        button.textContent?.includes('theoretical.arcade.walkway.deliver'),
+      );
+      deliver!.click();
+      fixture.detectChanges();
+
+      expect(answered).toHaveBeenCalledWith({ itemVersionId: 32, response: { answer: 'O(n)' } });
+      expect(padOf(TypewriterPadComponent)).toBeNull();
+    });
+
+    it('shows the "sent" mark for a moment once an answer leaves a machine (4.6)', () => {
+      vi.useFakeTimers();
+      try {
+        const host = render();
+        standAtMachine(0);
+        walkway.interact();
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).toBeNull();
+
+        padOf(CalculatorPadComponent)!.confirm.emit(12.5);
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).not.toBeNull();
+
+        vi.advanceTimersByTime(1200);
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('answers a SHORT_ANSWER question with its answer, in the dialog shape', () => {
       render();
       const answered = vi.fn();

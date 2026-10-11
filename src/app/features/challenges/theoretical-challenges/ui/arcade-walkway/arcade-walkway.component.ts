@@ -39,6 +39,7 @@ import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanic
 import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
+import { SentCheckComponent } from '../sent-check/sent-check.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
 import {
   blankAnswerText,
@@ -60,6 +61,9 @@ import {
   withDelivery,
   withPlank,
 } from './walkway-stations';
+
+/** How long the "sent" mark of a machine stays on screen, in milliseconds. */
+const SENT_MARK_MS = 1100;
 
 /** The machine a spot opens, or null for a spot that is no machine. */
 const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null =>
@@ -255,6 +259,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
+    SentCheckComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
@@ -267,6 +272,9 @@ export class ArcadeWalkwayComponent {
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
   private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  private readonly calculatorPad = viewChild(CalculatorPadComponent);
+  private readonly typewriterPad = viewChild(TypewriterPadComponent);
+  private readonly parchmentPad = viewChild(ParchmentPadComponent);
 
   /** The questions, one character each, in the student's order. */
   readonly questions = input.required<StudentQuestion[]>();
@@ -384,6 +392,11 @@ export class ArcadeWalkwayComponent {
 
   /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
   readonly machineSpot = signal<number | null>(null);
+
+  /** Whether the "sent" mark of a machine is showing: it lasts a moment after "Entregar" or Enter. */
+  readonly sentMark = signal(false);
+
+  private sentTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly sound = inject(MechanicSound);
 
@@ -846,6 +859,7 @@ export class ArcadeWalkwayComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
+      clearTimeout(this.sentTimer);
       this.stopWalking();
       this.stopTour();
     });
@@ -1606,6 +1620,21 @@ export class ArcadeWalkwayComponent {
     const spotIndex = this.machineSpot();
     this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
     this.closeMachine();
+    if (response !== undefined) {
+      this.showSentMark();
+    }
+  }
+
+  /** Shows the "sent" mark over the scene for a moment, so the student knows the answer left. */
+  private showSentMark(): void {
+    clearTimeout(this.sentTimer);
+    this.sentMark.set(true);
+    this.sentTimer = setTimeout(() => this.sentMark.set(false), SENT_MARK_MS);
+  }
+
+  /** The "Entregar" button of a machine: the open pad sends what it holds, as Enter does. */
+  deliverMachine(): void {
+    (this.calculatorPad() ?? this.typewriterPad() ?? this.parchmentPad())?.send();
   }
 
   /**

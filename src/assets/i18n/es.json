@@ -1572,12 +1572,13 @@
         "scene": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Caminá con las flechas o con A y D, y hablá con E. Subí y bajá escaleras con las flechas ↑ y ↓.",
         "character": "Personaje {{number}}",
         "question": "Pregunta {{number}}",
-        "speed": "Velocidad del personaje: {{speed}}. Cambiar"
+        "speed": "Velocidad del personaje: {{speed}}. Cambiar",
+        "deliver": "Entregar",
+        "sent": "Respuesta enviada"
       },
       "calculator": {
         "label": "Calculadora",
         "answer": "Respuesta numérica",
-
         "signChange": "Cambiar signo",
         "clear": "Limpiar",
         "backspace": "Borrar",
