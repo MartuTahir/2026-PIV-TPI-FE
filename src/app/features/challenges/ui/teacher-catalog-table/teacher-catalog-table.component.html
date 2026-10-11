@@ -23,6 +23,11 @@
           [ngTemplateOutlet]="requirementBadge"
           [ngTemplateOutletContext]="{ $implicit: item }"
         />
+        @if (item.sharingId) {
+          <generic-badge class="shared-badge" tone="secondary" appearance="soft">
+            {{ 'teacherCatalog.shared' | t }}
+          </generic-badge>
+        }
       </div>
     </ng-template>
 

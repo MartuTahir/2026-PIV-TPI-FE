@@ -406,6 +406,18 @@
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
+    "shared": "Shared in the marketplace",
+    "share": "Share in the marketplace",
+    "shareNamed": "Share {{ title }} in the marketplace",
+    "unshare": "Withdraw from the marketplace",
+    "unshareNamed": "Withdraw {{ title }} from the marketplace",
+    "sharing": {
+      "shared": "\"{{ title }}\" is now shared in the professors' marketplace.",
+      "withdrawn": "\"{{ title }}\" was withdrawn from the professors' marketplace.",
+      "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
+      "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
+      "error": "The marketplace failed while processing \"{{ title }}\". Please try again."
+    },
     "removeNamed": "Delete {{ title }}",
     "columns": {
       "title": "Title",
@@ -614,6 +626,62 @@
     "types": {
       "THEORETICAL": "Theoretical",
       "PRACTICAL": "Practical"
+    },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    }
+  },
+  "challengeMarketplace": {
+    "title": "Challenge marketplace",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Marketplace",
+    "navigation": "Marketplace navigation",
+    "description": "Theoretical challenges shared by other professors. The newest appear first.",
+    "filters": "Marketplace filters",
+    "search": "Search by title",
+    "searchPlaceholder": "E.g. recursion",
+    "clearSearch": "Clear search",
+    "difficulty": "Difficulty",
+    "allDifficulties": "All difficulties",
+    "authorNote": "The author is shown by identifier until the professor's name is available.",
+    "loading": "Loading shared challenges…",
+    "results": "{{ count }} shared challenges",
+    "errorTitle": "We couldn't load the marketplace",
+    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
+    "forbidden": "Only professors can see the challenge marketplace.",
+    "retry": "Retry",
+    "listLabel": "Shared challenges",
+    "unavailable": "Unavailable",
+    "theoretical": "Theoretical",
+    "practical": "Practical",
+    "author": "Author",
+    "sharedAt": "Published",
+    "version": "Version",
+    "empty": "No shared challenges yet",
+    "emptyDetail": "When a professor publishes a theoretical challenge to the marketplace, it shows up here.",
+    "noMatches": "No challenge matches the filters",
+    "noMatchesDetail": "Try another title or difficulty.",
+    "clearFilters": "Clear filters",
+    "firstPage": "Back to the first page",
+    "noun": "challenges",
+    "showing": "Showing",
+    "of": "of",
+    "pagination": "Marketplace pagination",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "page": "Page",
+    "view": {
+      "label": "View",
+      "cards": "Cards",
+      "list": "List"
+    },
+    "columns": {
+      "challenge": "Challenge",
+      "author": "Author",
+      "sharedAt": "Published",
+      "version": "Version"
     },
     "difficulties": {
       "BASIC": "Basic",
@@ -889,11 +957,11 @@
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "forgot": "I forgot my password",
       "submit": "Sign in",
       "submitting": "Signing in…",
-      "noAccount": "No account yet?",
-      "register": "Sign up",
       "errors": {
         "emailInvalid": "Enter a valid email.",
         "passwordRequired": "The password is missing.",
@@ -1611,6 +1679,25 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "shop": {
+    "title": "Dungeon Bazaar",
+    "closeTitle": "Leave the bazaar",
+    "exit": "EXIT",
+    "moveHint": "WASD / Arrows: Move",
+    "nearCounter": "AT THE COUNTER",
+    "entering": "Entering the Dungeon Bazaar...",
+    "leaving": "Leaving the bazaar...",
+    "waitNote": "The medieval merchant's bazaar awaits you"
+  },
+  "market": {
+    "title": "Market",
+    "open": "OPEN",
+    "pressAction": "Press",
+    "enterShop": "or tap to enter the Market",
+    "openMarket": "or tap to open the Market",
+    "enterCta": "Enter the shop 🏪",
+    "openCta": "Go to the Market 🏪"
+  },
   "myQuiz": {
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -1849,6 +1936,15 @@
       "uncreditedTitle": "We could not deliver your item",
       "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
       "insufficient": "You do not have enough coins. You were not charged."
+    }
+  },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Tie broken by badges",
+      "lostLives": "Tie broken by lost lives",
+      "completedExercises": "Tie broken by exercises",
+      "shared": "Shared position",
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
     }
   },
   "chat": {
@@ -2203,5 +2299,184 @@
     },
     "processed": "{{ processed }} rows were processed ({{ added }} added).",
     "importFailed": "The roster could not be submitted."
+  },
+  "accounting": {
+    "page": {
+      "title": "Economy",
+      "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
+      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "wallet": "Wallet",
+      "inventory": "Inventory",
+      "loadingCourses": "Loading your courses...",
+      "loadingEconomy": "Loading your economy...",
+      "noCoursesTitle": "No courses",
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+    },
+    "errors": {
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "It is created once Courses confirms your enrollment. Try again in a while."
+      },
+      "forbidden": {
+        "title": "You cannot see this economy",
+        "description": "This section is only for the students of the course."
+      },
+      "unavailable": {
+        "title": "The service is not available",
+        "description": "We could not reach the server. Try again in a few seconds."
+      },
+      "unknown": {
+        "title": "We could not load your economy",
+        "description": "Something unexpected happened. Try again in a few seconds."
+      },
+      "retry": "Retry",
+      "reference": "Reference code:"
+    },
+    "scopes": {
+      "ALL": {
+        "label": "All challenges",
+        "description": "Work in any challenge"
+      },
+      "PRACTICAL_ONLY": {
+        "label": "Practical",
+        "description": "Only in practical challenges"
+      },
+      "THEORETICAL_ONLY": {
+        "label": "Theoretical",
+        "description": "Only in theoretical challenges"
+      },
+      "NO_EXAMS": {
+        "label": "No exams",
+        "description": "In any challenge that is not an exam"
+      },
+      "UNSPECIFIED": {
+        "label": "No scope",
+        "description": "Accounting does not report which challenges it applies to"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Available",
+      "EQUIPPED": "Equipped",
+      "RESERVED": "In use by a challenge",
+      "CONSUMED": "Consumed"
+    },
+    "stats": {
+      "ariaLabel": "Course summary",
+      "lives": "Lives",
+      "coins": "Coins",
+      "xp": "XP",
+      "filterMovements": "Filter movements",
+      "xpBar": "Level XP",
+      "xpUnavailable": "XP not available right now.",
+      "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
+      "levelMax": "Level {{ level }} · top level"
+    },
+    "inventory": {
+      "backpackOf": "{{ course }} backpack",
+      "equippedOne": "{{ count }} item equipped",
+      "equippedOther": "{{ count }} items equipped",
+      "nothingEquipped": "You have not equipped any item in this course yet.",
+      "reservedTitle": "In use by a challenge",
+      "reservedHint": "They stay reserved until the challenge ends.",
+      "readOnly": "Equipping and unequipping items from here is not available yet.",
+      "search": "Search an item",
+      "noAvailable": "You have no available items in this course."
+    },
+    "carousel": {
+      "previous": "Previous {{ section }}",
+      "next": "Next {{ section }}",
+      "empty": "No available items"
+    },
+    "slot": {
+      "empty": "Empty slot",
+      "uses": "{{ charges }} uses"
+    },
+    "backpack": {
+      "label": "Course backpack"
+    },
+    "panel": {
+      "title": "Inventory",
+      "items": "{{ count }} items",
+      "equipped": "Equipped",
+      "nothingEquipped": "You have not equipped any item yet.",
+      "reserved": "{{ count }} in use by a challenge",
+      "available": "Available",
+      "availableKinds": "{{ count }} kinds",
+      "noAvailable": "You have no available items in this course.",
+      "legend": "Legend",
+      "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "market": "Market",
+      "viewInventory": "View inventory"
+    },
+    "summary": {
+      "title": "Equipment summary",
+      "lives": "Lives",
+      "livesAtStake": "({{ count }} at stake in a challenge)",
+      "equipped": "Equipped",
+      "reserved": "In use by a challenge",
+      "byScope": "Equipped by scope",
+      "loading": "Loading the summary..."
+    },
+    "movements": {
+      "title": "Movements",
+      "resource": "Resource",
+      "resources": {
+        "all": "All",
+        "coins": "Coins",
+        "lives": "Lives"
+      },
+      "searchLabel": "Challenge or class",
+      "searchPlaceholder": "Search by name",
+      "period": "Period",
+      "periods": {
+        "1": "Last month",
+        "3": "Last 3 months",
+        "12": "Last year"
+      },
+      "inPeriod": "In this period:",
+      "coinsUnit": "coins",
+      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "loading": "Loading movements...",
+      "loadErrorTitle": "We could not load your movements",
+      "loadErrorDescription": "Try again in a few seconds.",
+      "emptyTitle": "No movements",
+      "emptyDescription": "There are no movements with these filters in the chosen period.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "units": {
+        "coinOne": "coin",
+        "coinOther": "coins",
+        "lifeOne": "life",
+        "lifeOther": "lives"
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Challenge",
+          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
+          "AUCTION_WIN_DEBIT": "Market · Auction",
+          "COINS_REVERSAL": "Reversal"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Starting lives",
+          "CHALLENGE_DEDUCT": "Challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
+          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
+          "LIFE_REVERSAL": "Reversal"
+        }
+      }
+    },
+    "purchases": {
+      "title": "Purchases in progress",
+      "total": "{{ amount }} coins reserved",
+      "empty": "You have no purchases in progress.",
+      "loading": "Loading your purchases in progress...",
+      "expires": "The reservation expires on {{ when }}",
+      "coins": "{{ amount }} coins",
+      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Market purchase",
+        "AUCTION_BID": "Auction bid"
+      }
+    }
   }
 }

@@ -42,7 +42,7 @@ describe('SectionSettingsEditorComponent', () => {
     component.saved.subscribe(saved);
     component.title.set('Unidad editada');
     component.accentColor.set('#FF0000');
-    component.contentHtml.set('<p>Texto introductorio</p>');
+    component.description.set('<p>Texto introductorio</p>');
     component.setDisplayStyle('BANNER');
     component.submit(new Event('submit') as SubmitEvent);
 
@@ -57,11 +57,11 @@ describe('SectionSettingsEditorComponent', () => {
     expect(emitted.settings.presentation.displayStyle).toBe('BANNER');
   });
 
-  it('shows settings, a disabled future resource tab and future options', () => {
+  it('shows settings, an enabled resource tab and future options', () => {
     const component = fixture.componentInstance;
 
     expect(component.editorTabs.map(tab => tab.label)).toEqual(['Configuración', 'Subir recursos']);
-    expect(component.editorTabs[1].disabled).toBe(true);
+    expect(component.editorTabs[1].disabled).not.toBe(true);
     expect(component.moreItems.map(item => item.label)).toEqual([
       'Permisos',
       'Cohortes',
@@ -80,6 +80,31 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.editorConfig.content_style).toContain('background: #121316');
   });
 
+  it('opens directly on resources when requested by the routed container', () => {
+    fixture.componentRef.setInput('initialTab', 'resources');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeTab()).toBe('resources');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-section-resources-editor'),
+    ).toBeTruthy();
+  });
+
+  it('does not emit a tab change while synchronizing the input tab', () => {
+    const changed = vi.fn<(tab: 'settings' | 'resources') => void>();
+    fixture.componentInstance.activeTabChanged.subscribe(changed);
+
+    fixture.componentRef.setInput('initialTab', 'resources');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeTab()).toBe('resources');
+    expect(changed).not.toHaveBeenCalled();
+
+    fixture.componentInstance.setActiveTab('settings');
+
+    expect(changed).toHaveBeenCalledWith('settings');
+  });
+
   it('keeps collapsedByDefault false when collapsing is disabled', () => {
     const component = fixture.componentInstance;
     component.collapsedByDefault.set(true);
@@ -90,12 +115,15 @@ describe('SectionSettingsEditorComponent', () => {
     expect(component.collapsedByDefault()).toBe(false);
   });
 
-  it('renders only identity, content and presentation settings', () => {
+  it('renders identity and presentation settings with the rich description editor', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const groups = compiled.querySelectorAll<HTMLDetailsElement>('details.settings-group');
 
-    expect(groups.length).toBe(3);
+    expect(groups.length).toBe(2);
     expect(groups[0].open).toBe(true);
+    expect(compiled.textContent).toContain('Descripción');
+    expect(compiled.querySelector('#section-description-editor')).toBeTruthy();
+    expect(compiled.textContent).not.toContain('Contenido');
     expect(compiled.textContent).not.toContain('Navegación');
     expect(compiled.textContent).not.toContain('Experiencia del estudiante');
     expect(compiled.textContent).not.toContain('Vista previa de settings JSON');

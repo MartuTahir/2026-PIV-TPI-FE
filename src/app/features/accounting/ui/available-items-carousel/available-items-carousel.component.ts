@@ -4,6 +4,7 @@ import { GenericBadge, GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 import { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
+import { TPipe } from '../../../../core/i18n';
 
 /** Items shown at once in a carousel; the arrows move one item at a time. */
 export const CAROUSEL_ITEMS_PER_PAGE = 3;
@@ -18,7 +19,7 @@ export const CAROUSEL_ITEMS_PER_PAGE = 3;
  */
 @Component({
   selector: 'app-available-items-carousel',
-  imports: [GenericBadge, GenericButton, GenericCard, AccountingItemSlotComponent],
+  imports: [TPipe, GenericBadge, GenericButton, GenericCard, AccountingItemSlotComponent],
   templateUrl: './available-items-carousel.component.html',
   styleUrl: './available-items-carousel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

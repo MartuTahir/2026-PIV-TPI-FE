@@ -1197,6 +1197,52 @@ describe('PlayComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    it('ignores V and X while the shop owns the screen (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+      await walkUpToMarket(fixture);
+
+      const cta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.market-access-cta',
+      );
+      cta!.click();
+      await settle();
+      fixture.detectChanges();
+      expect(page.inShop()).toBe(true);
+
+      const before = page.view();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+      fixture.detectChanges();
+
+      expect(page.view()).toBe(before);
+      expect(page.inShop()).toBe(true);
+    });
+
+    it('does not open talk with E while the shop owns the screen (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+      await walkUpToMarket(fixture);
+      page.nearNpc.set({
+        moduleId: 'u1-a2',
+        character: { name: 'Keeper', emoji: '🧙' },
+      } as unknown as NpcSpot);
+
+      const cta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.market-access-cta',
+      );
+      cta!.click();
+      await settle();
+      fixture.detectChanges();
+      expect(page.inShop()).toBe(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-npc-dialogue')).toBeNull();
+      expect(page.inShop()).toBe(true);
+    });
+
     it('does not fire goToMarket with the E key while the shop interior is open (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);

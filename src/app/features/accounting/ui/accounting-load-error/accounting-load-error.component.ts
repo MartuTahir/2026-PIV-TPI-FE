@@ -6,32 +6,14 @@ import type {
   AccountingLoadError,
   AccountingLoadErrorKind,
 } from '../../data-access/accounting-error';
+import { TPipe } from '../../../../core/i18n';
 
-/** What the student reads for each kind of failure, and whether retrying can help. */
-const COPY: Record<
-  AccountingLoadErrorKind,
-  { title: string; description: string; retry: boolean }
-> = {
-  'no-account': {
-    title: 'Todavía no tenés cuenta en este curso',
-    description: 'Se crea cuando Cursos confirma tu matrícula. Probá de nuevo en un rato.',
-    retry: true,
-  },
-  forbidden: {
-    title: 'No podés ver esta economía',
-    description: 'Esta sección es solo para los alumnos del curso.',
-    retry: false,
-  },
-  unavailable: {
-    title: 'El servicio no está disponible',
-    description: 'No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos.',
-    retry: true,
-  },
-  unknown: {
-    title: 'No pudimos cargar tu economía',
-    description: 'Ocurrió un error inesperado. Volvé a intentarlo en unos segundos.',
-    retry: true,
-  },
+/** Whether retrying can help, for each kind of failure; its copy is `accounting.errors.<kind>`. */
+const RETRY: Record<AccountingLoadErrorKind, boolean> = {
+  'no-account': true,
+  forbidden: false,
+  unavailable: true,
+  unknown: true,
 };
 
 /**
@@ -41,18 +23,18 @@ const COPY: Record<
  */
 @Component({
   selector: 'app-accounting-load-error',
-  imports: [GenericButton, GenericEmptyState],
+  imports: [TPipe, GenericButton, GenericEmptyState],
   template: `
-    <generic-empty-state [title]="copy().title" [description]="copy().description">
+    <generic-empty-state [title]="copy().titleKey | t" [description]="copy().descriptionKey | t">
       @if (copy().retry) {
         <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-          Reintentar
+          {{ 'accounting.errors.retry' | t }}
         </generic-button>
       }
     </generic-empty-state>
     @if (error().requestId; as requestId) {
       <p class="reference">
-        Código de referencia:
+        {{ 'accounting.errors.reference' | t }}
         <code>{{ requestId }}</code>
       </p>
     }
@@ -64,5 +46,12 @@ export class AccountingLoadErrorComponent {
   readonly error = input.required<AccountingLoadError>();
   readonly retry = output<void>();
 
-  protected readonly copy = computed(() => COPY[this.error().kind]);
+  protected readonly copy = computed(() => {
+    const { kind } = this.error();
+    return {
+      titleKey: `accounting.errors.${kind}.title`,
+      descriptionKey: `accounting.errors.${kind}.description`,
+      retry: RETRY[kind],
+    };
+  });
 }

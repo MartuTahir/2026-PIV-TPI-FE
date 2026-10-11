@@ -51,7 +51,8 @@
     <generic-select
       [label]="'teacherCatalog.material' | t"
       [options]="materialOptions()"
-      [(value)]="material"
+      [value]="material()"
+      (valueChange)="setMaterial($event)"
     />
     <generic-select
       [label]="'teacherCatalog.difficulty' | t"
@@ -80,6 +81,14 @@
         {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
       }
     </p>
+  </div>
+
+  <div class="sharing-feedback" role="status" aria-live="polite">
+    @if (sharingFeedback(); as feedback) {
+      <generic-callout [tone]="feedback.tone">
+        {{ feedback.key | t: { title: feedback.title } }}
+      </generic-callout>
+    }
   </div>
 
   <div [attr.aria-busy]="itemsResource.isLoading()">
@@ -131,12 +140,15 @@
               [currentUserId]="currentUserId()"
               [isAdmin]="isAdmin()"
               [canViewHistory]="canViewHistory()"
+              [sharingBusyId]="sharingBusyId()"
               (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (edit)="openDetail($event)"
               (publish)="openPublish($event)"
               (remove)="openDelete($event)"
               (content)="openContent($event)"
+              (share)="onShare($event)"
+              (unshare)="onUnshare($event)"
             />
           </div>
 
@@ -144,7 +156,8 @@
             <aside class="side-panel-area" [attr.aria-label]="'teacherCatalog.sidePanelAria' | t">
               <app-challenge-side-panel
                 [challenge]="item"
-                [(activeTab)]="activeDrawerTab"
+                [activeTab]="activeDrawerTab()"
+                (activeTabChange)="setDrawerTab($event)"
                 [currentUserId]="currentUserId()"
                 [isAdmin]="isAdmin()"
                 [canViewHistory]="canViewHistory()"

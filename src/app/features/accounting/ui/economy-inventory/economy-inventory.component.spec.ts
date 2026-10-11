@@ -6,6 +6,7 @@ import { GenericInput } from '@2026-p4-fe/ui';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyInventoryComponent } from './economy-inventory.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
@@ -24,6 +25,7 @@ describe('EconomyInventoryComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);

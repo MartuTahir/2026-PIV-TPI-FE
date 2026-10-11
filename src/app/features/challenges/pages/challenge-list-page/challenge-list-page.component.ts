@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,9 +10,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericCallout,
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
@@ -33,6 +36,7 @@ import { PermissionsService } from '../../../../core/services/permissions.servic
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
@@ -45,6 +49,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
   imports: [
     GenericEmptyState,
     GenericBadge,
+    GenericCallout,
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
@@ -66,6 +71,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
 })
 export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
+  private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
@@ -91,9 +97,10 @@ export class ChallengeListPageComponent {
     return this.filteredChallenges().find(c => c.id === id) ?? null;
   });
   readonly activeDrawerTab = signal<'details' | 'history'>('details');
+  private readonly historyTargetId = signal<string | null>(null);
 
-  readonly versionsResource = this.service.getChallengeVersionsResource(() =>
-    this.activeDrawerTab() === 'history' ? (this.selectedChallengeId() ?? undefined) : undefined,
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.historyTargetId() ?? undefined,
   );
   readonly versionsList = computed(() =>
     this.versionsResource.error() ? undefined : this.versionsResource.value(),
@@ -129,21 +136,6 @@ export class ChallengeListPageComponent {
       const page = this.activeFilters().page;
       if (current && current.totalPages > 0 && page >= current.totalPages) {
         this.setPage(current.totalPages - 1);
-      }
-    });
-
-    // Clears selection when the selected challenge is no longer part of the visible catalog.
-    effect(() => {
-      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
-        return;
-      }
-      const id = this.selectedChallengeId();
-      if (!id) {
-        return;
-      }
-      const exists = this.filteredChallenges().some(c => c.id === id);
-      if (!exists) {
-        this.selectedChallengeId.set(null);
       }
     });
 
@@ -212,6 +204,7 @@ export class ChallengeListPageComponent {
 
   setStatus(status: string): void {
     if (!['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(status)) return;
+    this.clearSelection();
     this.activeFilters.update(current => ({
       ...current,
       status: status as ChallengeFilters['status'],
@@ -221,6 +214,7 @@ export class ChallengeListPageComponent {
 
   setType(type: string): void {
     if (!['ALL', 'PRACTICAL', 'THEORETICAL'].includes(type)) return;
+    this.clearSelection();
     this.activeFilters.update(current => ({
       ...current,
       type: type as ChallengeFilters['type'],
@@ -230,6 +224,7 @@ export class ChallengeListPageComponent {
 
   setDifficulty(difficulty: string): void {
     if (!['ALL', 'BASIC', 'MEDIUM', 'ADVANCED'].includes(difficulty)) return;
+    this.clearSelection();
     this.activeFilters.update(current => ({
       ...current,
       difficulty: difficulty as ChallengeFilters['difficulty'],
@@ -237,13 +232,21 @@ export class ChallengeListPageComponent {
     }));
   }
 
+  setMaterial(material: string): void {
+    if (this.material() === material) return;
+    this.clearSelection();
+    this.material.set(material);
+  }
+
   setPage(page: number): void {
     if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages) {
+      this.clearSelection();
       this.activeFilters.update(current => ({ ...current, page }));
     }
   }
 
   updateFilters(partial: Partial<ChallengeFilters>): void {
+    this.clearSelection();
     this.activeFilters.update(current => ({ ...current, ...partial }));
   }
 
@@ -262,13 +265,29 @@ export class ChallengeListPageComponent {
   }
 
   resetFilters(): void {
+    this.clearSelection();
     this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
     this.material.set('ALL');
+  }
+
+  private clearSelection(): void {
+    if (this.selectedChallengeId()) {
+      this.selectedChallengeId.set(null);
+      this.historyTargetId.set(null);
+    }
+  }
+
+  setDrawerTab(tab: 'details' | 'history'): void {
+    this.activeDrawerTab.set(tab);
+    if (tab === 'history' && this.selectedChallengeId()) {
+      this.historyTargetId.set(this.selectedChallengeId());
+    }
   }
 
   openDrawerDetails(challenge: Challenge): void {
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
+    this.historyTargetId.set(null);
   }
 
   openDrawerHistory(challenge: Challenge): void {
@@ -277,10 +296,12 @@ export class ChallengeListPageComponent {
     }
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('history');
+    this.historyTargetId.set(challenge.id);
   }
 
   closeDrawer(): void {
     this.selectedChallengeId.set(null);
+    this.historyTargetId.set(null);
   }
 
   openDetail(challenge: Challenge): void {
@@ -371,6 +392,49 @@ export class ChallengeListPageComponent {
     });
   });
 
+  /** Challenge whose marketplace request is in flight. */
+  readonly sharingBusyId = signal<string | null>(null);
+  /** Outcome of the last marketplace request, announced above the catalog. */
+  readonly sharingFeedback = signal<SharingFeedback | null>(null);
+
+  /** Shares a theoretical challenge in the professors' marketplace (G09-HU46). */
+  onShare(item: Challenge): void {
+    this.runSharing(item, () => this.marketplace.publish(item.id), 'teacherCatalog.sharing.shared');
+  }
+
+  /** Withdraws a challenge from the professors' marketplace. */
+  onUnshare(item: Challenge): void {
+    this.runSharing(
+      item,
+      () => this.marketplace.withdraw(item.id),
+      'teacherCatalog.sharing.withdrawn',
+    );
+  }
+
+  private runSharing(
+    item: Challenge,
+    request: () => Observable<unknown>,
+    successKey: string,
+  ): void {
+    if (this.sharingBusyId()) return;
+    this.sharingBusyId.set(item.id);
+    this.sharingFeedback.set(null);
+    request()
+      .pipe(finalize(() => this.sharingBusyId.set(null)))
+      .subscribe({
+        next: () => {
+          this.sharingFeedback.set({ tone: 'success', key: successKey, title: item.title });
+          this.itemsResource.reload();
+        },
+        error: (failure: unknown) =>
+          this.sharingFeedback.set({
+            tone: 'danger',
+            key: sharingErrorKey(failure),
+            title: item.title,
+          }),
+      });
+  }
+
   openCreatePage(): void {
     void this.router.navigate(['/challenges/new']);
   }
@@ -398,4 +462,22 @@ export class ChallengeListPageComponent {
 
     this.itemsResource.reload();
   }
+}
+
+/** Outcome of a marketplace publish or withdraw request. */
+export interface SharingFeedback {
+  tone: 'success' | 'danger';
+  key: string;
+  title: string;
+}
+
+/** A 409 means the engine rejected the publication (incomplete or unconfirmed content). */
+function sharingErrorKey(failure: unknown): string {
+  if (failure instanceof HttpErrorResponse && failure.status === 409) {
+    return 'teacherCatalog.sharing.rejected';
+  }
+  if (failure instanceof HttpErrorResponse && failure.status === 403) {
+    return 'teacherCatalog.sharing.forbidden';
+  }
+  return 'teacherCatalog.sharing.error';
 }

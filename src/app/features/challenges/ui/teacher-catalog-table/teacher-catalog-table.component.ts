@@ -54,6 +54,12 @@ export class TeacherCatalogTableComponent {
   readonly publish = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
+  /** Shares the challenge in the professors' marketplace (G09-HU46). */
+  readonly share = output<Challenge>();
+  /** Withdraws the challenge from the professors' marketplace. */
+  readonly unshare = output<Challenge>();
+  /** Challenge whose marketplace request is in flight; its button stays disabled meanwhile. */
+  readonly sharingBusyId = input<string | null>(null);
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.challenges().map(item => ({ id: item.id })),
@@ -76,6 +82,11 @@ export class TeacherCatalogTableComponent {
     return this.rowMap().get(String(row['id']))!;
   }
 
+  /** Only non-archived theoretical challenges can be shared in this delivery. */
+  canShare(item: Challenge): boolean {
+    return item.type === 'THEORETICAL' && item.status !== 'ARCHIVED';
+  }
+
   canManage(item: Challenge): boolean {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
@@ -94,6 +105,21 @@ export class TeacherCatalogTableComponent {
       }
       if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
         actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
+      }
+      if (this.canShare(item)) {
+        if (item.sharingId) {
+          actions.push({
+            id: 'unshare',
+            label: this.i18n.t('teacherCatalog.unshare'),
+            disabled: this.sharingBusyId() === item.id,
+          });
+        } else {
+          actions.push({
+            id: 'share',
+            label: this.i18n.t('teacherCatalog.share'),
+            disabled: this.sharingBusyId() === item.id,
+          });
+        }
       }
       if (item.status !== 'ARCHIVED') {
         actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
@@ -117,6 +143,12 @@ export class TeacherCatalogTableComponent {
         break;
       case 'content':
         this.content.emit(item);
+        break;
+      case 'share':
+        this.share.emit(item);
+        break;
+      case 'unshare':
+        this.unshare.emit(item);
         break;
       case 'edit':
         this.edit.emit(item);

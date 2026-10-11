@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -13,6 +14,7 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { TPipe } from '../../../../core/i18n';
 
 import { AudioService } from '../../engine/audio.service';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -29,14 +31,15 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
  */
 @Component({
   selector: 'app-shop-interior',
-  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule],
+  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule, TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       #shopBox
       class="shop rm-dark"
       role="dialog"
       aria-modal="true"
-      aria-label="Bazar del Calabozo"
+      [attr.aria-label]="'shop.title' | t"
       tabindex="-1"
       cdkTrapFocus
       [class.shop-reduced]="reducedMotion"
@@ -48,15 +51,17 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       <header class="shop-top">
         <div class="shop-keys">
           <span class="shop-keys-icon" aria-hidden="true">🎮</span>
-          <span class="shop-keys-text">WASD / Flechas: Moverte</span>
+          <span class="shop-keys-text">{{ 'shop.moveHint' | t }}</span>
           @if (nearCounter()) {
-            <generic-badge class="pulse" tone="gold" size="sm">JUNTO AL MOSTRADOR</generic-badge>
+            <generic-badge class="pulse" tone="gold" size="sm">
+              {{ 'shop.nearCounter' | t }}
+            </generic-badge>
           }
         </div>
 
         <div class="shop-sign">
           <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
-          <h1 class="shop-sign-title title-font">Bazar del Calabozo</h1>
+          <h1 class="shop-sign-title title-font">{{ 'shop.title' | t }}</h1>
           <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
         </div>
 
@@ -65,9 +70,9 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
             variant="secondary"
             size="sm"
             (click)="startExit()"
-            title="Salir del bazar"
+            [attr.title]="'shop.closeTitle' | t"
           >
-            ✕ SALIR
+            ✕ {{ 'shop.exit' | t }}
             <kbd class="shop-kbd">ESC</kbd>
           </generic-button>
         </div>
@@ -79,8 +84,8 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         <div class="veil" [class.veil-on]="transitionOpaque()">
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
-            <h2 class="veil-title title-font">{{ transitionText() }}</h2>
-            <p class="veil-note">El bazar del mercader medieval te aguarda</p>
+            <h2 class="veil-title title-font">{{ 'shop.' + transitionPhase() | t }}</h2>
+            <p class="veil-note">{{ 'shop.waitNote' | t }}</p>
           </div>
         </div>
       }
@@ -109,7 +114,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       inset: 0;
       z-index: 50;
       overflow: hidden;
-      background: #130a21;
+      background: var(--tpi-bg, #130a21);
       user-select: none;
     }
 
@@ -151,12 +156,12 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       align-items: center;
       gap: 0.5rem;
       padding: 0.375rem 0.875rem;
-      border: 1px solid rgb(255 255 255 / 20%);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
       border-radius: 0.75rem;
       background: rgb(0 0 0 / 75%);
       backdrop-filter: blur(12px);
       box-shadow: 0 20px 25px -5px rgb(0 0 0 / 30%);
-      color: #fff;
+      color: var(--tpi-text, #ffffff);
     }
 
     .shop-keys-icon {
@@ -167,7 +172,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font:
         500 10px ui-monospace,
         monospace;
-      color: #e5e7eb;
+      color: var(--tpi-text-secondary, #e5e7eb);
     }
 
     .shop-sign {
@@ -176,7 +181,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       align-items: center;
       gap: 0.75rem;
       padding: 0.5rem 1.5rem;
-      border: 2px solid rgb(202 164 98 / 90%);
+      border: 2px solid color-mix(in srgb, var(--tpi-warning, #caa462) 90%, transparent);
       border-radius: 1rem;
       background: linear-gradient(
         90deg,
@@ -186,7 +191,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       );
       backdrop-filter: blur(12px);
       box-shadow: 0 25px 50px -12px rgb(0 0 0 / 50%);
-      color: #f5e6c8;
+      color: var(--tpi-warning, #f5e6c8);
     }
 
     .shop-sign-icon {
@@ -197,7 +202,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font: 800 0.875rem serif;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #fdf6e2;
+      color: var(--tpi-text, #fdf6e2);
       text-shadow: 0 4px 3px rgb(0 0 0 / 30%);
     }
 
@@ -210,7 +215,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
     .shop-kbd {
       display: none;
       padding: 0 0.25rem;
-      border: 1px solid rgb(255 255 255 / 20%);
+      border: 1px solid color-mix(in srgb, var(--tpi-text, #ffffff) 20%, transparent);
       border-radius: 0.25rem;
       background: rgb(0 0 0 / 40%);
       font-size: 8px;
@@ -224,7 +229,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: #130a21;
+      background: var(--tpi-bg, #130a21);
       opacity: 0;
       transition: opacity 0.7s ease-in-out;
       pointer-events: none;
@@ -259,14 +264,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       font-weight: 800;
       letter-spacing: 0.1em;
       text-transform: uppercase;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
 
     .veil-note {
       font:
         0.75rem ui-monospace,
         monospace;
-      color: #9ca3af;
+      color: var(--tpi-text-secondary, #9ca3af);
     }
 
     @media (min-width: 640px) {
@@ -310,14 +315,14 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   protected readonly reducedMotion = prefersReducedMotion();
 
-  closed = output<void>();
-  openMarket = output<void>();
+  readonly closed = output<void>();
+  readonly openMarket = output<void>();
 
   readonly nearCounter = signal(false);
 
   readonly transitioning = signal(true);
   readonly transitionOpaque = signal(true);
-  readonly transitionText = signal('Entrando al Bazar del Calabozo...');
+  readonly transitionPhase = signal<'entering' | 'leaving'>('entering');
 
   ngAfterViewInit(): void {
     this.shopBoxRef().nativeElement.focus();
@@ -361,7 +366,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   }
 
   startExit(): void {
-    this.transitionText.set('Saliendo del bazar...');
+    this.transitionPhase.set('leaving');
     this.transitioning.set(true);
     setTimeout(() => {
       this.transitionOpaque.set(true);

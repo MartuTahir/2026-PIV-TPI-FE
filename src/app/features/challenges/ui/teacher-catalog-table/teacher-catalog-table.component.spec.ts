@@ -150,4 +150,70 @@ describe('TeacherCatalogTableComponent', () => {
     const actions = component.rowActionsFor(draft);
     expect(actions.some(a => a.id === 'history')).toBe(false);
   });
+
+  describe('marketplace sharing', () => {
+    const theoretical: Challenge = { ...draft, id: 'theory-1', type: 'THEORETICAL' };
+
+    it('offers to share a theoretical challenge that is not shared', async () => {
+      fixture.componentRef.setInput('challenges', [theoretical]);
+      await fixture.whenStable();
+
+      const items = component.rowActionsFor(theoretical);
+      expect(items.some(i => i.id === 'share')).toBe(true);
+      expect(items.some(i => i.id === 'unshare')).toBe(false);
+
+      let sharedItem: Challenge | null = null;
+      component.share.subscribe(item => {
+        sharedItem = item;
+      });
+      component.onActionSelect(theoretical, 'share');
+      expect(sharedItem as Challenge | null).toEqual(theoretical);
+    });
+
+    it('offers to withdraw a shared challenge', async () => {
+      const shared: Challenge = {
+        ...theoretical,
+        sharingId: 'sharing-1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      };
+      fixture.componentRef.setInput('challenges', [shared]);
+      await fixture.whenStable();
+
+      const items = component.rowActionsFor(shared);
+      expect(items.some(i => i.id === 'unshare')).toBe(true);
+      expect(items.some(i => i.id === 'share')).toBe(false);
+
+      let unsharedItem: Challenge | null = null;
+      component.unshare.subscribe(item => {
+        unsharedItem = item;
+      });
+      component.onActionSelect(shared, 'unshare');
+      expect(unsharedItem as Challenge | null).toEqual(shared);
+    });
+
+    it('does not offer sharing for practical or archived challenges', async () => {
+      fixture.componentRef.setInput('challenges', [draft]);
+      await fixture.whenStable();
+
+      const practicalItems = component.rowActionsFor(draft);
+      expect(practicalItems.some(i => i.id === 'share' || i.id === 'unshare')).toBe(false);
+
+      const archived: Challenge = { ...theoretical, status: 'ARCHIVED' };
+      fixture.componentRef.setInput('challenges', [archived]);
+      await fixture.whenStable();
+
+      const archivedItems = component.rowActionsFor(archived);
+      expect(archivedItems.some(i => i.id === 'share' || i.id === 'unshare')).toBe(false);
+    });
+
+    it('disables sharing action while request is in flight', async () => {
+      fixture.componentRef.setInput('challenges', [theoretical]);
+      fixture.componentRef.setInput('sharingBusyId', theoretical.id);
+      await fixture.whenStable();
+
+      const items = component.rowActionsFor(theoretical);
+      const shareItem = items.find(i => i.id === 'share');
+      expect(shareItem?.disabled).toBe(true);
+    });
+  });
 });

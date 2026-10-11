@@ -22,6 +22,8 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { LoggerService } from '../../../../core/logger/logger.service';
+
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -56,6 +58,7 @@ import {
   SectionReorderEvent,
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
+import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
 function requestErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
@@ -102,6 +105,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     ExternalGroupsPanelComponent,
     SectionDeleteConfirmModalComponent,
     SectionFormModalComponent,
+    SectionResourcesContainerComponent,
     SectionReorderListComponent,
   ],
   template: `
@@ -115,7 +119,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
             {{ roleLabel() }}
           </generic-badge>
-          @if (isGestor() && cohortId()) {
+          @if (isGestor() && cohortId() && !isArchived()) {
             <generic-button
               variant="primary"
               size="sm"
@@ -125,7 +129,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               Asignar profesores
             </generic-button>
           }
-          @if (cohortId()) {
+          @if (cohortId() && !isArchived()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
               Gestionar vitrina
             </generic-button>
@@ -189,7 +193,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  [disabled]="sections().length === 0"
+                  [disabled]="sections().length === 0 || hasSubsections()"
                   (click)="enterReorder()"
                 >
                   Ordenar
@@ -279,9 +283,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           </generic-badge>
                         }
                       </span>
-                      <span class="section-description">
-                        {{ section.description || 'Sin resumen.' }}
-                      </span>
+                      <span
+                        class="section-description"
+                        [innerHTML]="section.description || 'Sin descripción.'"
+                      ></span>
                       @if (canViewRestrictions() && restrictionSummaries(section).length > 0) {
                         <section
                           class="section-restrictions"
@@ -319,6 +324,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           </p>
                         }
                       }
+                      <app-section-resources-container
+                        [courseCohortId]="section.courseCohortId"
+                        [courseSectionId]="section.id"
+                      />
                       <div class="section-meta">
                         @if (section.settings.presentation.showActivityCount) {
                           <span>{{ section.activeActivityCount }} actividades</span>
@@ -341,6 +350,106 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           <span>Finalización visible</span>
                         }
                       </div>
+                      @if (canWrite()) {
+                        <div class="content-actions">
+                          <generic-dropdown
+                            label="+ Añadir contenido"
+                            [items]="contentActionItems(true)"
+                            (itemSelect)="handleSectionAction(section, $event)"
+                          />
+                        </div>
+                      }
+                      @if (subsectionsFor(section.id).length > 0) {
+                        <section
+                          class="subsections"
+                          [attr.aria-label]="'Subsecciones de ' + section.title"
+                        >
+                          <h4>Subsecciones</h4>
+                          <div class="subsection-list">
+                            @for (subsection of subsectionsFor(section.id); track subsection.id) {
+                              <article class="subsection-card">
+                                <header class="subsection-header">
+                                  <span class="subsection-icon" aria-hidden="true">
+                                    <generic-icon name="book" [size]="18" />
+                                  </span>
+                                  <div class="subsection-copy">
+                                    <div class="subsection-heading">
+                                      <h5>{{ subsection.title }}</h5>
+                                      <generic-badge
+                                        [tone]="subsection.isVisible ? 'green' : 'neutral'"
+                                        size="sm"
+                                      >
+                                        {{ subsection.isVisible ? 'Visible' : 'Oculta' }}
+                                      </generic-badge>
+                                    </div>
+                                    @if (subsection.description) {
+                                      <div [innerHTML]="subsection.description"></div>
+                                    }
+                                    @if (
+                                      canViewRestrictions() &&
+                                      restrictionSummaries(subsection).length > 0
+                                    ) {
+                                      <section
+                                        class="section-restrictions"
+                                        [attr.aria-label]="'Restricciones de ' + subsection.title"
+                                      >
+                                        <span class="restriction-heading">
+                                          <generic-icon
+                                            name="lock"
+                                            [size]="16"
+                                            label="Restricciones"
+                                          />
+                                          Restricciones de acceso
+                                        </span>
+                                        <ul>
+                                          @for (
+                                            summary of restrictionSummaries(subsection);
+                                            track summary
+                                          ) {
+                                            <li>
+                                              <generic-icon
+                                                name="lock"
+                                                [size]="14"
+                                                label="Bloqueada"
+                                              />
+                                              <span>{{ summary }}</span>
+                                            </li>
+                                          }
+                                        </ul>
+                                      </section>
+                                    }
+                                  </div>
+                                  @if (canWrite()) {
+                                    <generic-dropdown
+                                      label="•••"
+                                      align="right"
+                                      [items]="sectionActionItems(subsection)"
+                                      (itemSelect)="handleSectionAction(subsection, $event)"
+                                    >
+                                      <span class="sr-only">
+                                        Acciones de la subsección {{ subsection.title }}
+                                      </span>
+                                    </generic-dropdown>
+                                  }
+                                </header>
+                                <app-section-resources-container
+                                  [courseCohortId]="subsection.courseCohortId"
+                                  [courseSectionId]="subsection.id"
+                                />
+                                @if (canWrite()) {
+                                  <div class="content-actions subsection-actions">
+                                    <generic-dropdown
+                                      label="+ Añadir contenido"
+                                      [items]="contentActionItems(false)"
+                                      (itemSelect)="handleSectionAction(subsection, $event)"
+                                    />
+                                  </div>
+                                }
+                              </article>
+                            }
+                          </div>
+                        </section>
+                      }
                     </div>
                   </div>
                 </details>
@@ -366,6 +475,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     @if (isCreateSectionOpen()) {
       <app-section-form-modal
         mode="create"
+        [entityKind]="subsectionParent() ? 'subsection' : 'section'"
         [submitting]="isCreatingSection()"
         [requestError]="sectionCreateError()"
         (submitted)="createSection($event)"
@@ -577,8 +687,9 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-title {
       color: var(--tpi-text);
-      font-size: 1rem;
+      font-size: clamp(1.35rem, 1.2rem + 0.45vw, 1.6rem);
       font-weight: 700;
+      line-height: 1.2;
     }
     .section-description,
     .section-content {
@@ -601,6 +712,77 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       color: var(--tpi-text-secondary);
       font-size: 0.73rem;
     }
+    .content-actions {
+      display: flex;
+      justify-content: center;
+      margin-top: 1rem;
+    }
+    .subsections {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--tpi-border);
+    }
+    .subsections h4 {
+      margin: 0;
+      color: var(--tpi-text);
+      font-size: 0.9rem;
+    }
+    .subsection-list {
+      display: grid;
+      gap: 0.75rem;
+    }
+    .subsection-card {
+      display: grid;
+      gap: 0.75rem;
+      padding: 0.9rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 8px;
+      background: var(--tpi-surface);
+    }
+    .subsection-header {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: start;
+      gap: 0.75rem;
+    }
+    .subsection-icon {
+      display: grid;
+      place-items: center;
+      width: 2rem;
+      height: 2rem;
+      border-radius: 6px;
+      color: var(--section-accent);
+      background: color-mix(in srgb, var(--section-accent) 12%, transparent);
+    }
+    .subsection-copy {
+      min-width: 0;
+    }
+    .subsection-heading {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .subsection-heading h5,
+    .subsection-copy p {
+      margin: 0;
+    }
+    .subsection-heading h5 {
+      color: var(--tpi-text);
+      font-size: 1.3rem;
+      line-height: 1.25;
+    }
+    .subsection-copy p {
+      margin-top: 0.25rem;
+      color: var(--tpi-text-secondary);
+      line-height: 1.45;
+    }
+    .subsection-actions {
+      justify-content: flex-start;
+      margin-top: 0;
+    }
     .section-menu-slot {
       position: absolute;
       top: 0.7rem;
@@ -622,12 +804,20 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       .section-index {
         display: none;
       }
+      .subsection-header {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+      .subsection-header > generic-dropdown {
+        grid-column: 1 / -1;
+        justify-self: end;
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
+  private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
@@ -635,6 +825,7 @@ export class CohortGeneralPageComponent {
   private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
+  readonly isArchived = this.facade.isArchived;
   readonly roleLabel = this.facade.roleLabel;
   readonly courseBaseName = computed(() => {
     const cohort = this.cohort();
@@ -692,9 +883,29 @@ export class CohortGeneralPageComponent {
     () => 0,
     () => this.sectionPageSize,
   );
-  readonly sections = computed<SectionResponse[]>(
-    () => this.sectionsResource.value()?.content ?? [],
+  readonly allSections = computed<SectionResponse[]>(() => {
+    if (this.sectionsResource.error()) return [];
+    return this.sectionsResource.value()?.content ?? [];
+  });
+  readonly sections = computed<SectionResponse[]>(() =>
+    this.allSections()
+      .filter(section => !section.parentSectionId)
+      .sort((left, right) => left.orderIndex - right.orderIndex),
   );
+  private readonly subsectionsByParent = computed(() => {
+    const grouped = new Map<string, SectionResponse[]>();
+    for (const section of this.allSections()) {
+      if (!section.parentSectionId) continue;
+      const siblings = grouped.get(section.parentSectionId) ?? [];
+      siblings.push(section);
+      grouped.set(section.parentSectionId, siblings);
+    }
+    for (const siblings of grouped.values()) {
+      siblings.sort((left, right) => left.orderIndex - right.orderIndex);
+    }
+    return grouped;
+  });
+  readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
   readonly groupsResource = this.cohortGroupsService.listGroups(() =>
     this.canViewRestrictions() ? this.cohortId() : undefined,
   );
@@ -708,6 +919,7 @@ export class CohortGeneralPageComponent {
   readonly isCreateSectionOpen = signal(false);
   readonly isCreatingSection = signal(false);
   readonly sectionCreateError = signal('');
+  readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
@@ -725,8 +937,27 @@ export class CohortGeneralPageComponent {
       this.orderedSections.set([]);
     });
 
+    effect(() => {
+      const allSections = this.allSections();
+      const rootIds = new Set(
+        allSections.filter(section => !section.parentSectionId).map(section => section.id),
+      );
+      const orphanIds = allSections
+        .filter(section => section.parentSectionId && !rootIds.has(section.parentSectionId))
+        .map(section => section.id);
+      if (orphanIds.length > 0) {
+        this.logger.warn('Course subsections were omitted because their parent was not loaded', {
+          orphanSectionIds: orphanIds,
+          cohortId: this.cohortId(),
+        });
+      }
+    });
+
     effect(onCleanup => {
-      const sections = this.sections();
+      // Restrictions can belong to root sections or to their subsections.
+      // The API returns both levels in the flat section collection, so load
+      // the configuration for every loaded section instead of roots only.
+      const sections = this.allSections();
       const canViewRestrictions = this.canViewRestrictions();
       this.restrictionConfigurations.set({});
 
@@ -770,7 +1001,7 @@ export class CohortGeneralPageComponent {
 
     if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
       const sectionName =
-        this.sections().find(section => section.id === condition.requiredSectionId)?.title ??
+        this.allSections().find(section => section.id === condition.requiredSectionId)?.title ??
         'la sección indicada';
       return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
     }
@@ -796,9 +1027,22 @@ export class CohortGeneralPageComponent {
     return style === 'BANNER' ? 'banner' : style === 'COMPACT' ? 'compacto' : 'tarjeta';
   }
 
+  /** Returns the direct children of one root section in sibling order. */
+  subsectionsFor(sectionId: string): readonly SectionResponse[] {
+    return this.subsectionsByParent().get(sectionId) ?? [];
+  }
+
+  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+    return [
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      ...(canAddSubsection ? [{ id: 'add-subsection', label: 'Subsección' }] : []),
+    ];
+  }
+
   sectionActionItems(section: SectionResponse): GenericMenuItem[] {
     const disabled = this.mutatingSectionId() === section.id;
     return [
+      { id: 'view', label: 'Ver', disabled },
       { id: 'settings', label: '⚙\u00a0Configuración', disabled },
       { id: 'visibility', label: section.isVisible ? 'Ocultar' : 'Mostrar', disabled },
       { id: 'delete', label: 'Dar de baja', disabled, danger: true },
@@ -806,6 +1050,18 @@ export class CohortGeneralPageComponent {
   }
 
   handleSectionAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'view') {
+      this.openSectionView(section);
+      return;
+    }
+    if (item.id === 'add-resource') {
+      this.openSectionResources(section);
+      return;
+    }
+    if (item.id === 'add-subsection') {
+      this.openCreateSubsection(section);
+      return;
+    }
     if (item.id === 'settings') {
       this.openSectionSettings(section);
       return;
@@ -820,21 +1076,35 @@ export class CohortGeneralPageComponent {
   }
 
   openCreateSection(): void {
+    if (!this.canWrite()) return;
     this.sectionCreateError.set('');
+    this.subsectionParent.set(null);
+    this.isCreateSectionOpen.set(true);
+  }
+
+  openCreateSubsection(parent: SectionResponse): void {
+    if (!this.canWrite() || parent.parentSectionId) return;
+    this.sectionCreateError.set('');
+    this.subsectionParent.set(parent);
     this.isCreateSectionOpen.set(true);
   }
 
   closeCreateSection(): void {
-    if (!this.isCreatingSection()) this.isCreateSectionOpen.set(false);
+    if (!this.isCreatingSection()) {
+      this.isCreateSectionOpen.set(false);
+      this.subsectionParent.set(null);
+    }
   }
 
   createSection(value: SectionFormValue): void {
     const cohortId = this.cohortId();
-    if (!cohortId || this.isCreatingSection()) return;
+    if (!this.canWrite() || !cohortId || this.isCreatingSection()) return;
+    const parentSectionId = this.subsectionParent()?.id;
     const payload: CreateSectionRequest = {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
+      ...(parentSectionId ? { parentSectionId } : {}),
     };
     this.isCreatingSection.set(true);
     this.sectionCreateError.set('');
@@ -844,8 +1114,10 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: section => {
           this.isCreateSectionOpen.set(false);
-          this.sectionSuccess.set(`La sección “${section.title}” se creó correctamente.`);
-          this.sectionStatus.set(`Se creó la sección ${section.title}.`);
+          const entity = section.parentSectionId ? 'subsección' : 'sección';
+          this.subsectionParent.set(null);
+          this.sectionSuccess.set(`La ${entity} “${section.title}” se creó correctamente.`);
+          this.sectionStatus.set(`Se creó la ${entity} ${section.title}.`);
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
@@ -868,8 +1140,23 @@ export class CohortGeneralPageComponent {
     ]);
   }
 
+  openSectionView(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'sections', section.id]);
+  }
+
+  openSectionResources(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(
+      ['/courses', cohortId, 'general', 'sections', section.id, 'settings'],
+      { queryParams: { tab: 'resources' } },
+    );
+  }
+
   toggleSectionVisibility(section: SectionResponse): void {
-    if (this.mutatingSectionId()) return;
+    if (!this.canWrite() || this.mutatingSectionId()) return;
     const isVisible = !section.isVisible;
     const payload: UpdateSectionRequest = {
       title: section.title,
@@ -896,6 +1183,7 @@ export class CohortGeneralPageComponent {
   }
 
   requestSectionDelete(section: SectionResponse): void {
+    if (!this.canWrite()) return;
     this.sectionDeleteError.set('');
     this.deleteSectionTarget.set(section);
   }
@@ -906,7 +1194,7 @@ export class CohortGeneralPageComponent {
 
   confirmSectionDelete(): void {
     const section = this.deleteSectionTarget();
-    if (!section || this.isDeletingSection()) return;
+    if (!this.canWrite() || !section || this.isDeletingSection()) return;
     this.isDeletingSection.set(true);
     this.sectionDeleteError.set('');
     this.sectionsService
@@ -928,7 +1216,7 @@ export class CohortGeneralPageComponent {
 
   enterReorder(): void {
     const cohortId = this.cohortId();
-    if (!cohortId) return;
+    if (!this.canWrite() || !cohortId || this.hasSubsections()) return;
     this.isReorderMode.set(true);
     this.isLoadingOrder.set(true);
     this.reorderError.set('');
@@ -954,7 +1242,7 @@ export class CohortGeneralPageComponent {
 
   onReorder(event: SectionReorderEvent): void {
     const cohortId = this.cohortId();
-    if (!cohortId || this.isReordering()) return;
+    if (!this.canWrite() || !cohortId || this.isReordering()) return;
     const previous = this.orderedSections();
     const byId = new Map(previous.map(section => [section.id, section]));
     this.orderedSections.set(
@@ -980,13 +1268,13 @@ export class CohortGeneralPageComponent {
 
   openMarketplace(): void {
     const currentCohortId = this.cohortId();
-    if (currentCohortId) {
+    if (currentCohortId && !this.isArchived()) {
       void this.router.navigate(['/marketplace/manage', currentCohortId]);
     }
   }
 
   openAssignModal(): void {
-    if (!this.isGestor() || !this.cohortId()) return;
+    if (!this.isGestor() || this.isArchived() || !this.cohortId()) return;
     this.assignmentError.set('');
     this.assignedName.set('');
     this.coursesService.getProfessors().subscribe({
@@ -1013,7 +1301,7 @@ export class CohortGeneralPageComponent {
   }
   assignProfessor(payload: InviteProfessorRequest): void {
     const cohortId = this.cohortId();
-    if (!this.isGestor() || !cohortId) return;
+    if (!this.isGestor() || this.isArchived() || !cohortId) return;
     this.isSubmitting.set(true);
     this.assignmentError.set('');
     this.coursesService

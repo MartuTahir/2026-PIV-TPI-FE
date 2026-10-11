@@ -9,6 +9,8 @@ import type {
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { toWalletMovements } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { translateEs } from '../../data-access/accounting.fixtures';
 
 const AT = '2026-10-07T10:00:00';
 
@@ -41,7 +43,7 @@ describe('WalletMovementsComponent', () => {
   let host: HTMLElement;
 
   const show = (coins: BackendCoinsMovement[], lives: BackendLivesMovement[] = []): void => {
-    fixture.componentRef.setInput('movements', toWalletMovements(coins, lives));
+    fixture.componentRef.setInput('movements', toWalletMovements(coins, lives, translateEs));
     fixture.detectChanges();
   };
   const summary = (): string =>
@@ -60,6 +62,7 @@ describe('WalletMovementsComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [WalletMovementsComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletMovementsComponent);
