@@ -1670,6 +1670,23 @@ export class ArcadeWalkwayComponent {
     this.scene()?.nativeElement.focus();
   }
 
+  /**
+   * Enter on the box says "Sí", so the student does not need the mouse. On a focused button
+   * Enter already presses that button, and "No" must stay "No". A held key that opened the
+   * box repeats, and a repeat must not submit by itself. The scene must not get the same
+   * Enter after the box closes: at the door it would ask again.
+   * @param event the Enter that reached the box
+   */
+  confirmExitWithEnter(event: Event): void {
+    const held = event instanceof KeyboardEvent && event.repeat;
+    if (held || event.target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.confirmExit();
+  }
+
   /** "No": back to the walkway, in front of the door. */
   cancelExit(): void {
     this.confirmingExit.set(false);

@@ -247,6 +247,42 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.exit-dialog')).toBeNull();
     });
 
+    it('submits with Enter on the box, without the mouse', () => {
+      const host = atDoor();
+      const exit = vi.fn();
+      walkway.exit.subscribe(exit);
+      walkway.interact();
+      fixture.detectChanges();
+
+      host
+        .querySelector('.exit-dialog')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('.exit-dialog')).toBeNull();
+    });
+
+    it('leaves Enter to the focused "No", and ignores a held Enter', () => {
+      const host = atDoor();
+      const exit = vi.fn();
+      walkway.exit.subscribe(exit);
+      walkway.interact();
+      fixture.detectChanges();
+      const box = host.querySelector('.exit-dialog')!;
+
+      button(host, 'No').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      );
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }),
+      );
+      fixture.detectChanges();
+
+      expect(exit).not.toHaveBeenCalled();
+      expect(walkway.confirmingExit()).toBe(true);
+    });
+
     it('goes back to the walkway with "No" or Escape, without submitting', () => {
       const host = atDoor();
       const exit = vi.fn();
