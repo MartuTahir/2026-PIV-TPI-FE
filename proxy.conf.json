@@ -194,7 +194,7 @@
   },
 
   "/api/notifications": {
-    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080): HTTP /api/notifications/** y STOMP /api/notifications/chat/ws.",
+    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",
     "ws": true,
     "secure": false,

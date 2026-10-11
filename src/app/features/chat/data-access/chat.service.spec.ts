@@ -121,7 +121,7 @@ describe('ChatService', () => {
   it('posts the directory and opens one offered conversation in camelCase', () => {
     const directoryRequest: DirectoryRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      people: [{ id: 'teacher-1', role: 'TEACHER' }],
+      people: [{ id: 'teacher-1', role: 'PROFESSOR' }],
       courses: [
         {
           id: 'course-1',
@@ -133,12 +133,8 @@ describe('ChatService', () => {
     };
     const openRequest: OpenConversationRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      offer: {
-        kind: 'STUDENT_TEACHER',
-        courseId: 'course-1',
-        peerId: 'teacher-1',
-        access: 'OPEN',
-      },
+      peer: { id: 'teacher-1', role: 'PROFESSOR' },
+      course: directoryRequest.courses[0],
     };
 
     service.directory(directoryRequest).subscribe();
