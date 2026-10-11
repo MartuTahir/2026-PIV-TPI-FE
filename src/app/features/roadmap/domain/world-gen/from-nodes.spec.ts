@@ -91,7 +91,7 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(worldSectionOf(section([])).modules).toEqual([]);
   });
 
-  it('turns the content link into the chest type', () => {
+  it('derives the chest type from the resource type and never carries the local link (T-42.3)', () => {
     const world = worldSectionOf(
       section([
         node('v', 'theory', { resourceUrl: 'https://youtu.be/x', resourceType: 'video' }),
@@ -102,12 +102,13 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
       ]),
     );
 
-    expect(world.modules[0].attachments.map(x => [x.id, x.type, x.url])).toEqual([
-      ['v', 'video', 'https://youtu.be/x'],
-      ['p', 'document', 'https://drive/x'],
-      ['l', 'link', 'https://x'],
-      ['d', 'document', undefined],
+    expect(world.modules[0].attachments.map(x => [x.id, x.type])).toEqual([
+      ['v', 'video'],
+      ['p', 'document'],
+      ['l', 'document'],
+      ['d', 'document'],
     ]);
+    expect(JSON.stringify(world)).not.toContain('https://');
   });
 
   it('is accepted by the world generator as is', () => {
@@ -129,6 +130,7 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Nether')).toBe('lava');
     expect(worldBiomeOf('Space')).toBe('space');
     expect(worldBiomeOf('Forest')).toBe('meadow');
+    expect(worldBiomeOf('Cyberpunk')).toBe('cyberpunk');
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });

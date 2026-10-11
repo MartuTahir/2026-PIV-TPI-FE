@@ -85,6 +85,9 @@
                           | t
                       }}
                     } @else if (pendingRequests() === 0) {
+                      <generic-badge tone="secondary" size="sm">
+                        <span class="tpi-num">0</span>
+                      </generic-badge>
                       {{ 'profile.admin.noPending' | t }}
                     }
                   </span>
@@ -112,30 +115,9 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
+              (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
-          }
-
-          @if (firstAccess() || lastAccess()) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-activity-title">
-                <h2 id="profile-activity-title">{{ 'profile.activity.title' | t }}</h2>
-                <dl class="activity">
-                  @if (lastAccess(); as last) {
-                    <div class="activity-item">
-                      <dt>{{ 'profile.activity.last' | t }}</dt>
-                      <dd>{{ last }}</dd>
-                    </div>
-                  }
-                  @if (firstAccess(); as first) {
-                    <div class="activity-item">
-                      <dt>{{ 'profile.activity.first' | t }}</dt>
-                      <dd>{{ first }}</dd>
-                    </div>
-                  }
-                </dl>
-              </section>
-            </generic-card>
           }
 
           <app-linked-providers />
@@ -174,17 +156,13 @@
                 </div>
               </div>
 
-              @if (appearance() === 'sober') {
-                <p class="hint">{{ 'profile.appearance.accentSober' | t }}</p>
-              } @else {
-                <app-accent-picker
-                  [value]="accent()"
-                  [theme]="theme()"
-                  (previewColor)="previewAccent($event)"
-                  (saveColor)="saveAccent($event)"
-                  (resetColor)="resetAccent()"
-                />
-              }
+              <app-accent-picker
+                [value]="accent()"
+                [theme]="theme()"
+                (previewColor)="previewAccent($event)"
+                (saveColor)="saveAccent($event)"
+                (resetColor)="resetAccent()"
+              />
             </section>
           </generic-card>
         }
@@ -196,49 +174,109 @@
             </generic-callout>
           }
 
-          <div class="security-grid">
-            <div class="security-col">
-              <app-google-account-panel />
-              <app-secondary-email-panel />
+          <!-- How you sign in, who signed in, then the housekeeping: terms and sign out. -->
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-password-title">
+                <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
+                <p class="lead">{{ 'profile.security.lead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/change-password')"
+                  >
+                    {{ 'profile.security.changePassword' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+            <app-google-account-panel />
+            <app-secondary-email-panel />
+          </div>
 
-              <generic-card>
-                <section class="panel" aria-labelledby="profile-password-title">
-                  <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
-                  <p class="lead">{{ 'profile.security.lead' | t }}</p>
-                  <div class="row">
-                    <strong class="who">{{ 'profile.security.password' | t }}</strong>
-                    <generic-button
-                      variant="primary"
-                      size="sm"
-                      (click)="navigate('/change-password')"
-                    >
-                      {{ 'profile.security.changePassword' | t }}
-                    </generic-button>
-                  </div>
-                </section>
-              </generic-card>
+          <!-- Opt-in/out of the staff access request notifications. -->
+          <generic-card>
+            <section class="panel" aria-labelledby="profile-notifications-title">
+              <h2 id="profile-notifications-title">
+                {{ 'profile.notificationPreferences.title' | t }}
+              </h2>
+              <p class="lead">{{ 'profile.notificationPreferences.lead' | t }}</p>
+              <div [attr.aria-busy]="notificationPreferencesLoading()">
+                <generic-switch
+                  [label]="'profile.notificationPreferences.requested' | t"
+                  [hint]="'profile.notificationPreferences.requestedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_REQUESTED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REQUESTED', $event)"
+                />
+                <generic-switch
+                  [label]="'profile.notificationPreferences.approved' | t"
+                  [hint]="'profile.notificationPreferences.approvedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_APPROVED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_APPROVED', $event)"
+                />
+                <generic-switch
+                  [label]="'profile.notificationPreferences.rejected' | t"
+                  [hint]="'profile.notificationPreferences.rejectedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_REJECTED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REJECTED', $event)"
+                />
+              </div>
+              @if (notificationPreferencesError()) {
+                <p role="alert">{{ notificationPreferencesError() }}</p>
+              }
+            </section>
+          </generic-card>
 
-              <generic-card>
-                <section class="panel" aria-labelledby="profile-terms-title">
-                  <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
-                  <p class="lead">{{ 'profile.terms.lead' | t }}</p>
-                  <div class="row">
-                    <span class="who">
-                      @if (me.termsVersion) {
-                        <span aria-hidden="true">✓</span>
-                        {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
-                      } @else {
-                        {{ 'profile.terms.pending' | t }}
-                      }
-                    </span>
-                    <generic-button variant="ghost" size="sm" (click)="openTerms()">
-                      {{ 'profile.terms.read' | t }}
-                    </generic-button>
-                  </div>
-                </section>
-              </generic-card>
-            </div>
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-sessions-title">
+                <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
+                <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
+                <div class="row end">
+                  <generic-button
+                    variant="primary"
+                    size="sm"
+                    (click)="navigate('/profile/sessions')"
+                  >
+                    {{ 'profile.security.manageSessions' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
+          </div>
 
+          <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
+
+          <div class="security-row">
+            <generic-card>
+              <section class="panel" aria-labelledby="profile-terms-title">
+                <h2 id="profile-terms-title">{{ 'profile.terms.title' | t }}</h2>
+                <p class="lead">{{ 'profile.terms.lead' | t }}</p>
+                <div class="row">
+                  <span class="who">
+                    @if (me.termsVersion) {
+                      <span aria-hidden="true">✓</span>
+                      {{ 'profile.terms.accepted' | t: { version: me.termsVersion } }}
+                    } @else {
+                      {{ 'profile.terms.pending' | t }}
+                    }
+                  </span>
+                  <generic-button variant="ghost" size="sm" (click)="openTerms()">
+                    {{ 'profile.terms.read' | t }}
+                  </generic-button>
+                </div>
+              </section>
+            </generic-card>
             <generic-card>
               <section class="panel danger" aria-labelledby="profile-signout-title">
                 <h2 id="profile-signout-title">{{ 'profile.signOut.title' | t }}</h2>
@@ -278,7 +316,7 @@
     </div>
   </generic-modal>
 
-  <generic-modal
+  <generic-drawer
     [open]="termsOpen()"
     [title]="'profile.terms.title' | t"
     [closeLabel]="'profile.terms.close' | t"
@@ -294,7 +332,7 @@
     } @else {
       <generic-spinner size="sm" [label]="'profile.terms.loading' | t" />
     }
-  </generic-modal>
+  </generic-drawer>
 } @else {
   <generic-empty-state
     [title]="'profile.error.title' | t"

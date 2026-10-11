@@ -8,7 +8,7 @@
 // the rest of the cohort gets a deterministic combination per student — it never changes
 // between loads and no two students ever share exactly the same look.
 
-import { assembleAvatar, AvatarConfig } from '../../../roadmap/data-access/avatar/avatar.models';
+import { placeholderAvatar } from '../placeholder-avatar';
 import { RankingRow } from '../ranking.models';
 import { sortCohort, percentileOf, zoneOf } from '../../domain/ranking.rules';
 import { studentsSeed } from '../../../roadmap/data-access/mocks/seed';
@@ -17,16 +17,7 @@ import { studentsSeed } from '../../../roadmap/data-access/mocks/seed';
 export const CURRENT_STUDENT_ID = 'stu-01';
 
 /** Deterministic avatar combination by `seed` — same catalog as the avatar editor. */
-export function avatarConfigMock(seed: string): AvatarConfig {
-  // One hash per field: with 12 fields, splitting the 32 bits of a single hash at 3 bits per
-  // field is no longer enough (the last fields would always come out of the same remainder).
-  const hash = (s: string): number => {
-    let h = 0;
-    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return h;
-  };
-  return assembleAvatar((field, options) => options[hash(`${seed}:${field}`) % options.length].id);
-}
+export const avatarConfigMock = placeholderAvatar;
 
 /**
  * Raw data per student (12 rows). Designed to exercise the rules:

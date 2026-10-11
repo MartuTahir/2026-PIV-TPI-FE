@@ -1,0 +1,101 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
+import { AdminAuditExportComponent } from './admin-audit-export.component';
+
+describe('AdminAuditExportComponent', () => {
+  let fixture: ComponentFixture<AdminAuditExportComponent>;
+  let requested: AuditExportFormat[];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminAuditExportComponent],
+    }).compileComponents();
+    fixture = TestBed.createComponent(AdminAuditExportComponent);
+    requested = [];
+    fixture.componentInstance.exportRequested.subscribe(format => requested.push(format));
+  });
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function pickFormat(label: string): void {
+    host().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    Array.from(host().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('render_enabled_showsOneExportMenuAndNamesTheCap', () => {
+    // GIVEN / WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('generic-dropdown')?.textContent).toContain('Exportar');
+    expect(host().querySelector('[role=group]')?.getAttribute('aria-label')).toContain(
+      `hasta ${MAX_EXPORT_ROWS} registros`,
+    );
+  });
+
+  it('pick_eachFormat_emitsItsOwnFormat', () => {
+    // GIVEN
+    fixture.detectChanges();
+
+    // WHEN
+    pickFormat('CSV');
+    pickFormat('JSON');
+
+    // THEN
+    expect(requested).toEqual(['csv', 'json']);
+  });
+
+  it('render_disabled_showsADisabledButtonInsteadOfTheMenu', () => {
+    // GIVEN / WHEN
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // THEN
+    expect(host().querySelector('generic-dropdown')).toBeNull();
+    expect(host().querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(true);
+  });
+
+  it('request_enabled_emitsThePickedFormat', () => {
+    // GIVEN
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.request('json');
+    fixture.componentInstance.request('csv');
+
+    // THEN
+    expect(requested).toEqual(['json', 'csv']);
+  });
+
+  it('request_disabled_emitsNothing', () => {
+    // GIVEN
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.request('csv');
+
+    // THEN
+    expect(requested).toEqual([]);
+  });
+
+  it('request_whileExporting_emitsNothingAndShowsProgress', () => {
+    // GIVEN
+    fixture.componentRef.setInput('exporting', true);
+    fixture.detectChanges();
+
+    // WHEN
+    fixture.componentInstance.request('json');
+
+    // THEN
+    expect(requested).toEqual([]);
+    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando...');
+  });
+});

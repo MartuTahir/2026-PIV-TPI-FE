@@ -186,7 +186,7 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
       .matching-column li {
         padding: 0.5rem 0.75rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
       }
 
       .missing-word-text {

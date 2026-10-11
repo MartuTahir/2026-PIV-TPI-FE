@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import {
+  GenericButton,
   GenericDisclosure,
   GenericEmptyState,
   GenericSpinner,
   GenericTable,
-  GenericTableAction,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -21,12 +22,20 @@ function formatDate(isoDate: string): string {
 
 /**
  * "My active courses" of the student profile, as in the redesign mock: a collapsible
- * panel with one row per enrollment and an "Enter" action that opens the course.
+ * panel with one row per enrollment and an "Enter" button that opens the course.
  */
 @Component({
   selector: 'app-profile-courses-panel',
   standalone: true,
-  imports: [GenericDisclosure, GenericEmptyState, GenericSpinner, GenericTable, TPipe],
+  imports: [
+    GenericButton,
+    GenericDisclosure,
+    GenericEmptyState,
+    GenericSpinner,
+    GenericTable,
+    GenericTableCell,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-disclosure
@@ -41,12 +50,23 @@ function formatDate(isoDate: string): string {
         <generic-table
           [columns]="columns()"
           [rows]="rows()"
-          [actions]="actions()"
-          [actionsHeader]="''"
           [searchable]="false"
           [emptyMessage]="'profile.student.empty' | t"
-          (actionClick)="onAction($event.row)"
-        />
+        >
+          <!-- A real button: the table's own row actions render as plain text links. -->
+          <ng-template genericTableCell="enter" let-row>
+            <div class="enter-cell">
+              <generic-button
+                variant="primary"
+                size="sm"
+                [ariaLabel]="'profile.student.enterCourse' | t: { course: row.course }"
+                (click)="onEnter(row)"
+              >
+                {{ 'profile.student.enter' | t }}
+              </generic-button>
+            </div>
+          </ng-template>
+        </generic-table>
       } @else {
         <generic-empty-state
           [title]="'profile.student.errorTitle' | t"
@@ -58,6 +78,11 @@ function formatDate(isoDate: string): string {
   styles: `
     :host {
       display: block;
+    }
+
+    .enter-cell {
+      display: flex;
+      justify-content: flex-end;
     }
 
     .lead {
@@ -82,12 +107,8 @@ export class ProfileCoursesPanelComponent {
     return [
       { key: 'course', header: this.i18n.t('profile.student.columns.course') },
       { key: 'period', header: this.i18n.t('profile.student.columns.period') },
+      { key: 'enter', header: '' },
     ];
-  });
-
-  protected readonly actions = computed<GenericTableAction[]>(() => {
-    this.i18n.lang();
-    return [{ id: 'enter', label: this.i18n.t('profile.student.enter') }];
   });
 
   protected readonly rows = computed<GenericTableRow[]>(() =>
@@ -98,7 +119,7 @@ export class ProfileCoursesPanelComponent {
     })),
   );
 
-  protected onAction(row: GenericTableRow): void {
+  protected onEnter(row: GenericTableRow): void {
     this.enter.emit(String(row['cohortId']));
   }
 }

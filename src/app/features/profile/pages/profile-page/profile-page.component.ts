@@ -2,11 +2,15 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -23,10 +27,12 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
+  GenericDrawer,
   GenericModal,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSpinner,
+  GenericSwitch,
   GenericTabItem,
   GenericTabs,
   ThemeName,
@@ -52,15 +58,21 @@ import {
   ProfileService,
   StudentEnrollment,
 } from '../../data-access/profile.service';
+import {
+  defaultNotificationPreferences,
+  NotificationPreferenceKey,
+} from '../../data-access/notification-preferences.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
 import { LinkedProvidersComponent } from '../../ui/linked-providers/linked-providers.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
+import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
 import { ProfileStudentsPanelComponent } from '../profile-students-panel/profile-students-panel.component';
 import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { ProfileDetailsCardComponent } from '../../ui/profile-details-card/profile-details-card.component';
 import { ProfileIdentityComponent } from '../../ui/profile-identity/profile-identity.component';
 import { SecondaryEmailPanelComponent } from '../../ui/secondary-email-card/secondary-email-panel.component';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /** i18n keys of the photo errors the backend can explain. */
 const PHOTO_ERROR_KEYS: Record<string, string> = {
@@ -74,15 +86,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
   validation: 'profile.details.errors.invalid',
 };
 
-/** Local date and time, or `null` when the value is missing or unparsable. */
-function formatDateTime(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleString('es-AR', { dateStyle: 'medium', timeStyle: 'short' });
-}
-
 /**
  * Own profile, with one layout per role (student, professor, gestor/admin): identity
  * card with photo and bio, then tabs for the account (role shortcuts, extended profile,
@@ -93,15 +96,18 @@ function formatDateTime(value: string | null | undefined): string | null {
   selector: 'app-profile-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     GenericBadge,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericEmptyState,
+    GenericDrawer,
     GenericModal,
     GenericSegmented,
     GenericSpinner,
+    GenericSwitch,
     GenericTabs,
     TPipe,
     LanguageSwitcherComponent,
@@ -111,6 +117,7 @@ function formatDateTime(value: string | null | undefined): string | null {
     SecondaryEmailPanelComponent,
     ProfileBioComponent,
     ProfileCoursesPanelComponent,
+    AccessHistoryPanelComponent,
     ProfileStudentsPanelComponent,
     ProfileDetailsCardComponent,
     ProfileIdentityComponent,
@@ -121,6 +128,7 @@ function formatDateTime(value: string | null | undefined): string | null {
 })
 export class ProfilePageComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly profileService = inject(ProfileService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
@@ -138,6 +146,10 @@ export class ProfilePageComponent {
   protected readonly enrollmentsLoading = signal(false);
   /** Pending whitelist requests for admins; `null` while unknown. */
   protected readonly pendingRequests = signal<number | null>(null);
+  protected readonly notificationPreferences = signal(defaultNotificationPreferences());
+  protected readonly notificationPreferencesLoading = signal(true);
+  protected readonly notificationPreferenceSaving = signal<NotificationPreferenceKey | null>(null);
+  protected readonly notificationPreferencesError = signal('');
 
   /** The extended profile. A failed load leaves it without a value: its parts are then left out. */
   private readonly detailsResource = this.profileService.profileDetailsResource();
@@ -147,13 +159,6 @@ export class ProfilePageComponent {
   protected readonly editingDetails = signal(false);
   protected readonly savingDetails = signal(false);
   protected readonly detailsError = signal<string | null>(null);
-
-  protected readonly firstAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.firstAccessAt),
-  );
-  protected readonly lastAccess = computed(() =>
-    formatDateTime(this.profileDetails()?.lastAccessAt),
-  );
 
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   protected readonly bioEditing = signal(false);
@@ -171,6 +176,11 @@ export class ProfilePageComponent {
 
   /** Active tab id: 'account', 'appearance' or 'security' (as in the redesign mock). */
   protected readonly activeTab = signal('account');
+  /** Bound to the access history panel's own `open` model; "View history" expands it. */
+  protected readonly historyPanelOpen = signal(false);
+  private readonly historyPanel = viewChild<unknown, ElementRef<HTMLElement>>('historyPanel', {
+    read: ElementRef,
+  });
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
   protected readonly accent = this.accentService.accent;
@@ -218,6 +228,8 @@ export class ProfilePageComponent {
       this.activeTab.set(requestedTab);
     }
 
+    this.loadNotificationPreferences();
+
     // An unsaved accent preview must not outlive the appearance tab or the page.
     effect(() => {
       if (this.activeTab() !== 'appearance') untracked(() => this.accentService.discardPreview());
@@ -248,6 +260,59 @@ export class ProfilePageComponent {
           ),
         );
     }
+  }
+
+  protected changeNotificationPreference(key: NotificationPreferenceKey, enabled: boolean): void {
+    if (this.notificationPreferenceSaving()) return;
+    const previous = this.notificationPreferences()[key];
+    this.notificationPreferences.update(current => ({ ...current, [key]: enabled }));
+    this.notificationPreferencesError.set('');
+    this.notificationPreferenceSaving.set(key);
+    this.profileService.updateNotificationPreference(key, enabled).subscribe({
+      next: response => {
+        this.notificationPreferences.update(current => {
+          const next = { ...current };
+          for (const preference of response.preferences) {
+            next[preference.key] = preference.enabled;
+          }
+          return next;
+        });
+        this.notificationPreferenceSaving.set(null);
+      },
+      error: (error: unknown) => {
+        this.notificationPreferences.update(current => ({ ...current, [key]: previous }));
+        this.notificationPreferenceSaving.set(null);
+        this.notificationPreferencesError.set(this.notificationPreferenceError(error, false));
+      },
+    });
+  }
+
+  private loadNotificationPreferences(): void {
+    this.profileService.notificationPreferences().subscribe({
+      next: response => {
+        const preferences = { ...defaultNotificationPreferences() };
+        for (const preference of response.preferences) {
+          preferences[preference.key] = preference.enabled;
+        }
+        this.notificationPreferences.set(preferences);
+        this.notificationPreferencesLoading.set(false);
+      },
+      error: (error: unknown) => {
+        this.notificationPreferencesLoading.set(false);
+        this.notificationPreferencesError.set(this.notificationPreferenceError(error, true));
+      },
+    });
+  }
+
+  private notificationPreferenceError(error: unknown, isLoad: boolean): string {
+    if (error instanceof ApiError && error.slug === 'validation') {
+      return this.i18n.t('profile.notificationPreferences.errors.invalid');
+    }
+    return this.i18n.t(
+      isLoad
+        ? 'profile.notificationPreferences.errors.load'
+        : 'profile.notificationPreferences.errors.save',
+    );
   }
 
   protected setTheme(theme: string): void {
@@ -398,6 +463,15 @@ export class ProfilePageComponent {
           this.errorMessage(error, DETAILS_ERROR_KEYS, 'profile.details.errors.failed'),
         );
       },
+    });
+  }
+
+  /** "View history" on the details card: jump to the security tab with the panel expanded. */
+  protected requestHistory(): void {
+    this.activeTab.set('security');
+    this.historyPanelOpen.set(true);
+    afterNextRender(() => this.historyPanel()?.nativeElement.scrollIntoView({ block: 'start' }), {
+      injector: this.injector,
     });
   }
 

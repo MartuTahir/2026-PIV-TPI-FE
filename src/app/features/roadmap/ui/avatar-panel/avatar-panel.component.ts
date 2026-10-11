@@ -3,13 +3,14 @@ import {
   computed,
   HostListener,
   inject,
-  input,
   OnDestroy,
   output,
   signal,
 } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
-import { NgTemplateOutlet } from '@angular/common';
+
+import { GenericButton } from '@2026-p4-fe/ui';
+
 import { AvatarModularConfig, sanitizeConfigModular } from '../../engine/avatar-config';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import {
@@ -30,499 +31,479 @@ import {
   TORSO_OPTIONS,
   SHOES_OPTIONS,
   AvatarOption,
+  ColorSwatch,
 } from '../../data-access/avatar/avatar-options';
 
-import { GenericModal } from '@2026-p4-fe/ui';
+type ConfigField = keyof AvatarModularConfig;
+
+/** Extra select that depends on a row (a colour or a variant). */
+interface RowExtra {
+  readonly label: string;
+  readonly field: ConfigField;
+  readonly options: readonly AvatarOption[];
+  /** Shown only while this holds for the current config. */
+  readonly when?: (config: AvatarModularConfig) => boolean;
+}
+
+interface Row {
+  readonly label: string;
+  readonly field: ConfigField;
+  readonly options: readonly AvatarOption[];
+  /** Archetype and head change other fields too (same as the city editor). */
+  readonly apply?: 'archetype' | 'head';
+  readonly extras?: readonly RowExtra[];
+}
+
+interface Group {
+  readonly id: string;
+  readonly label: string;
+  readonly rows: readonly Row[];
+}
+
+const palette = (colors: readonly ColorSwatch[]): AvatarOption[] =>
+  colors.map(c => ({ value: c.hex, label: c.name }));
+
+/** The editor is data-driven: each colour sits under the piece it paints. */
+const GROUPS: readonly Group[] = [
+  {
+    id: 'head',
+    label: 'Cabeza',
+    rows: [
+      { label: 'Cabeza', field: 'headStyle', options: HEAD_OPTIONS, apply: 'head' },
+      {
+        label: 'Cabello',
+        field: 'hairStyle',
+        options: HAIR_OPTIONS,
+        extras: [
+          {
+            label: 'Color de pelo',
+            field: 'hairColor',
+            options: palette(HAIR_COLORS),
+          },
+        ],
+      },
+      {
+        label: 'Cosmético de cara',
+        field: 'beardStyle',
+        options: BEARD_OPTIONS,
+        extras: [
+          {
+            label: 'Color de cara',
+            field: 'beardColor',
+            options: palette(HAIR_COLORS),
+          },
+        ],
+      },
+      {
+        label: 'Accesorio de cabeza',
+        field: 'headItem',
+        options: HEAD_ITEM_OPTIONS,
+        extras: [
+          {
+            label: 'Color de estrellas',
+            field: 'starOrbitColor',
+            options: STAR_COLORS,
+            when: c => c.headItem === 'star_orbit',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'body',
+    label: 'Cuerpo',
+    rows: [
+      {
+        label: 'Arquetipo',
+        field: 'characterClass',
+        options: ARCHETYPE_OPTIONS,
+        apply: 'archetype',
+      },
+      { label: 'Parte superior', field: 'topStyle', options: TORSO_OPTIONS },
+      { label: 'Pantalón', field: 'pantsStyle', options: PANTS_OPTIONS },
+      {
+        label: 'Zapatos',
+        field: 'shoesStyle',
+        options: SHOES_OPTIONS,
+        extras: [
+          {
+            label: 'Color de calzado',
+            field: 'shoesColor',
+            options: palette(SHOES_COLORS),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'gear',
+    label: 'Equipo',
+    rows: [
+      {
+        label: 'Espalda',
+        field: 'backItem',
+        options: BACK_OPTIONS,
+        extras: [
+          {
+            label: 'Color de mochila',
+            field: 'backpackColor',
+            options: palette(BACKPACK_COLORS),
+            when: c => c.backItem === 'backpack',
+          },
+          {
+            label: 'Color de guitarra',
+            field: 'guitarColor',
+            options: [
+              { value: 'A', label: 'Rosa' },
+              { value: 'B', label: 'Azul' },
+            ],
+            when: c => c.backItem === 'guitar',
+          },
+        ],
+      },
+      { label: 'Mano derecha', field: 'rightHandItem', options: HAND_RIGHT_OPTIONS },
+      { label: 'Mano izquierda', field: 'leftHandItem', options: HAND_LEFT_OPTIONS },
+      {
+        label: 'Mascota',
+        field: 'pet',
+        options: PET_OPTIONS,
+        extras: [
+          {
+            label: 'Color de gallina',
+            field: 'chickenVariant',
+            options: [
+              { value: 'A', label: 'Blanca' },
+              { value: 'B', label: 'Marrón' },
+            ],
+            when: c => c.pet === 'chicken',
+          },
+        ],
+      },
+    ],
+  },
+];
 
 /**
  * My character panel: modifies the 3D character with the same groups and values as
  * the city editor. Instant save (same `modular_character_config` key
  * that the city writes) and live 3D preview (iframe of `avatar-preview.html` that
  * reloads with debounce — that preview reads the config only on load).
+ *
+ * Layout: the 3D stage stays fixed on one side and the controls are grouped by body zone in
+ * tabs (head, body, gear); each piece has the colour it paints on its own row. Every panel
+ * stays in the DOM (hidden when inactive), so each control keeps its state.
  */
 @Component({
-  imports: [GenericModal, NgTemplateOutlet],
   selector: 'app-avatar-panel',
   standalone: true,
+  imports: [GenericButton],
   template: `
-    @if (inline()) {
-      <div class="panel-wrap">
-        <ng-container *ngTemplateOutlet="grid" />
-      </div>
-    } @else {
-      <generic-modal
-        [open]="true"
-        size="xl"
-        tone="cyan"
-        title="🧍 Mi personaje 3D"
-        (closed)="closed.emit()"
-      >
-        <ng-container *ngTemplateOutlet="grid" />
-      </generic-modal>
-    }
+    <div class="panel-grid">
+      <aside class="stage" aria-label="Vista previa 3D">
+        <iframe
+          title="Vista previa de tu personaje"
+          [src]="previewUrl()"
+          class="stage-frame"
+        ></iframe>
+        <p class="stage-note">
+          Se guarda solo al cambiar. Tu personaje aparece así en las islas y desafíos.
+        </p>
+      </aside>
 
-    <ng-template #grid>
-      <div class="panel-grid">
-        <div class="panel-controls">
-          <div class="panel-fields">
-            <label class="field">
-              <span class="field-label ui-font">⚡ ARQUETIPO</span>
-              <select
-                class="field-input"
-                [value]="config().characterClass"
-                (change)="archetype(val($event))"
-              >
-                @for (o of archetypes; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().characterClass">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label ui-font">👤 CABEZA</span>
-              <select class="field-input" [value]="config().headStyle" (change)="head(val($event))">
-                @for (o of heads; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().headStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label ui-font">💇 CABELLO</span>
-              <select
-                class="field-input"
-                [value]="config().hairStyle"
-                (change)="set('hairStyle', val($event))"
-              >
-                @for (o of hairstyles; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().hairStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <div>
-              <span class="field-label field-label-block ui-font">COLOR PELO</span>
-              <div class="swatch-row">
-                @for (c of hairColors; track c.hex) {
-                  <button
-                    type="button"
-                    [title]="c.name"
-                    [attr.aria-label]="c.name"
-                    (click)="set('hairColor', c.hex)"
-                    class="swatch"
-                    [style.background]="c.hex"
-                    [class.swatch-on]="config().hairColor === c.hex"
-                  ></button>
-                }
-                <input
-                  type="color"
-                  [value]="config().hairColor"
-                  (input)="set('hairColor', val($event))"
-                  title="Elegir otro color"
-                  class="swatch-picker"
-                />
-              </div>
-            </div>
-            <label class="field">
-              <span class="field-label ui-font">🎭 COSMÉTICO CARA</span>
-              <select
-                class="field-input"
-                [value]="config().beardStyle"
-                (change)="set('beardStyle', val($event))"
-              >
-                @for (o of beards; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().beardStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <div>
-              <span class="field-label field-label-block ui-font">COLOR CARA</span>
-              <div class="swatch-row">
-                @for (c of hairColors; track c.hex) {
-                  <button
-                    type="button"
-                    [title]="c.name"
-                    [attr.aria-label]="c.name"
-                    (click)="set('beardColor', c.hex)"
-                    class="swatch"
-                    [style.background]="c.hex"
-                    [class.swatch-on]="config().beardColor === c.hex"
-                  ></button>
-                }
-                <input
-                  type="color"
-                  [value]="config().beardColor"
-                  (input)="set('beardColor', val($event))"
-                  title="Elegir otro color"
-                  class="swatch-picker"
-                />
-              </div>
-            </div>
-            <label class="field">
-              <span class="field-label ui-font">👕 PARTE SUPERIOR</span>
-              <select
-                class="field-input"
-                [value]="config().topStyle"
-                (change)="set('topStyle', val($event))"
-              >
-                @for (o of torsos; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().topStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label ui-font">👖 PANTALÓN</span>
-              <select
-                class="field-input"
-                [value]="config().pantsStyle"
-                (change)="set('pantsStyle', val($event))"
-              >
-                @for (o of pants; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().pantsStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label ui-font">👟 ZAPATOS</span>
-              <select
-                class="field-input"
-                [value]="config().shoesStyle"
-                (change)="set('shoesStyle', val($event))"
-              >
-                @for (o of shoes; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().shoesStyle">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <div>
-              <span class="field-label field-label-block ui-font">COLOR CALZADO</span>
-              <div class="swatch-row">
-                @for (c of shoesColors; track c.hex) {
-                  <button
-                    type="button"
-                    [title]="c.name"
-                    [attr.aria-label]="c.name"
-                    (click)="set('shoesColor', c.hex)"
-                    class="swatch"
-                    [style.background]="c.hex"
-                    [class.swatch-on]="config().shoesColor === c.hex"
-                  ></button>
-                }
-                <input
-                  type="color"
-                  [value]="config().shoesColor"
-                  (input)="set('shoesColor', val($event))"
-                  title="Elegir otro color"
-                  class="swatch-picker"
-                />
-              </div>
-            </div>
-            <label class="field">
-              <span class="field-label ui-font">🎒 ESPALDA</span>
-              <select
-                class="field-input"
-                [value]="config().backItem"
-                (change)="set('backItem', val($event))"
-              >
-                @for (o of backs; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().backItem">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            @if (config().backItem === 'backpack') {
-              <div>
-                <span class="field-label field-label-block ui-font">COLOR MOCHILA</span>
-                <div class="swatch-row">
-                  @for (c of backpackColors; track c.hex) {
-                    <button
-                      type="button"
-                      [title]="c.name"
-                      [attr.aria-label]="c.name"
-                      (click)="set('backpackColor', c.hex)"
-                      class="swatch"
-                      [style.background]="c.hex"
-                      [class.swatch-on]="config().backpackColor === c.hex"
-                    ></button>
-                  }
-                  <input
-                    type="color"
-                    [value]="config().backpackColor"
-                    (input)="set('backpackColor', val($event))"
-                    title="Elegir otro color"
-                    class="swatch-picker"
-                  />
-                </div>
-              </div>
-            }
-            @if (config().backItem === 'guitar') {
-              <div>
-                <span class="field-label field-label-block ui-font">COLOR GUITARRA</span>
-                <div class="swatch-row">
-                  <button
-                    type="button"
-                    title="Rosa"
-                    aria-label="Guitarra rosa"
-                    (click)="set('guitarColor', 'A')"
-                    class="swatch"
-                    style="background:#ec4899"
-                    [class.swatch-on]="config().guitarColor === 'A'"
-                  ></button>
-                  <button
-                    type="button"
-                    title="Azul"
-                    aria-label="Guitarra azul"
-                    (click)="set('guitarColor', 'B')"
-                    class="swatch"
-                    style="background:#2563eb"
-                    [class.swatch-on]="config().guitarColor === 'B'"
-                  ></button>
-                </div>
-              </div>
-            }
-            <label class="field">
-              <span class="field-label ui-font">🧢 CABEZA ITEM</span>
-              <select
-                class="field-input"
-                [value]="config().headItem"
-                (change)="set('headItem', val($event))"
-              >
-                @for (o of headItems; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().headItem">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            @if (config().headItem === 'star_orbit') {
-              <label class="field">
-                <span class="field-label ui-font">COLOR ESTRELLAS</span>
-                <select
-                  class="field-input"
-                  [value]="config().starOrbitColor"
-                  (change)="set('starOrbitColor', val($event))"
-                >
-                  @for (o of starColors; track o.value) {
-                    <option [value]="o.value" [selected]="o.value === config().starOrbitColor">
-                      {{ o.label }}
-                    </option>
-                  }
-                </select>
-              </label>
-            }
-            <label class="field">
-              <span class="field-label ui-font">🛸 MASCOTA</span>
-              <select class="field-input" [value]="config().pet" (change)="set('pet', val($event))">
-                @for (o of pets; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().pet">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            @if (config().pet === 'chicken') {
-              <label class="field">
-                <span class="field-label ui-font">COLOR GALLINA</span>
-                <select
-                  class="field-input"
-                  [value]="config().chickenVariant"
-                  (change)="set('chickenVariant', val($event))"
-                >
-                  <option value="A" [selected]="config().chickenVariant === 'A'">Blanca</option>
-                  <option value="B" [selected]="config().chickenVariant === 'B'">Marrón</option>
-                </select>
-              </label>
-            }
-            <label class="field">
-              <span class="field-label ui-font">🗡️ MANO DERECHA</span>
-              <select
-                class="field-input"
-                [value]="config().rightHandItem"
-                (change)="set('rightHandItem', val($event))"
-              >
-                @for (o of handRight; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().rightHandItem">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              <span class="field-label ui-font">🛡️ MANO IZQUIERDA</span>
-              <select
-                class="field-input"
-                [value]="config().leftHandItem"
-                (change)="set('leftHandItem', val($event))"
-              >
-                @for (o of handLeft; track o.value) {
-                  <option [value]="o.value" [selected]="o.value === config().leftHandItem">
-                    {{ o.label }}
-                  </option>
-                }
-              </select>
-            </label>
-          </div>
+      <section class="controls" aria-label="Personalización">
+        <div class="tabs" role="tablist" aria-label="Zona del personaje">
+          @for (group of groups; track group.id) {
+            <button
+              type="button"
+              role="tab"
+              class="tab"
+              [id]="'avatar-tab-' + group.id"
+              [attr.aria-selected]="tab() === group.id"
+              [attr.aria-controls]="'avatar-panel-' + group.id"
+              [tabindex]="tab() === group.id ? 0 : -1"
+              (click)="tab.set(group.id)"
+            >
+              {{ group.label }}
+            </button>
+          }
         </div>
 
-        <aside class="preview">
-          <span class="preview-label ui-font">VISTA PREVIA 3D</span>
-          <iframe
-            title="Vista previa de tu personaje"
-            [src]="previewUrl()"
-            class="preview-frame"
-            style="background:#161328"
-          ></iframe>
-          <p class="preview-note">
-            Se guarda solo al cambiar. Tu personaje aparece así en las islas y desafíos.
-          </p>
-        </aside>
-      </div>
-    </ng-template>
+        @for (group of groups; track group.id) {
+          <div
+            role="tabpanel"
+            class="group"
+            [id]="'avatar-panel-' + group.id"
+            [attr.aria-labelledby]="'avatar-tab-' + group.id"
+            [hidden]="tab() !== group.id"
+          >
+            <div class="group-rows">
+              @for (row of group.rows; track row.field) {
+                <div class="row field">
+                  <span class="row-label" [id]="'avatar-' + row.field">{{ row.label }}</span>
+                  <div class="stepper">
+                    <button
+                      type="button"
+                      class="step"
+                      [attr.aria-label]="row.label + ': anterior'"
+                      (click)="step(row, -1)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                    </button>
+                    <select
+                      class="field-input"
+                      [attr.aria-labelledby]="'avatar-' + row.field"
+                      [value]="current(row.field)"
+                      (change)="change(row, val($event))"
+                    >
+                      @for (o of row.options; track o.value) {
+                        <option [value]="o.value" [selected]="o.value === current(row.field)">
+                          {{ o.label }}
+                        </option>
+                      }
+                    </select>
+                    <button
+                      type="button"
+                      class="step"
+                      [attr.aria-label]="row.label + ': siguiente'"
+                      (click)="step(row, 1)"
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                    </button>
+                  </div>
+
+                  @for (extra of row.extras ?? []; track extra.field) {
+                    @if (!extra.when || extra.when(config())) {
+                      <label class="extra">
+                        <span class="sr-only">{{ extra.label }}</span>
+                        @if (isHex(current(extra.field))) {
+                          <span class="dot" [style.background]="current(extra.field)"></span>
+                        }
+                        <select
+                          class="field-input"
+                          [title]="extra.label"
+                          [value]="current(extra.field)"
+                          (change)="setField(extra.field, val($event))"
+                        >
+                          @for (o of extraOptions(extra); track o.value) {
+                            <option [value]="o.value" [selected]="o.value === current(extra.field)">
+                              {{ o.label }}
+                            </option>
+                          }
+                        </select>
+                      </label>
+                    }
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="actions">
+          <generic-button variant="secondary" size="sm" type="button" (click)="randomize()">
+            Sorprendeme
+          </generic-button>
+          <generic-button variant="ghost" size="sm" type="button" (click)="reset()">
+            Restablecer
+          </generic-button>
+        </div>
+      </section>
+    </div>
   `,
   styles: `
     :host {
       display: block;
     }
-    .panel-wrap {
-      display: flex;
-      min-height: 74vh;
-      max-height: calc(100vh - 10rem);
-    }
-    .panel-wrap .preview-frame {
-      min-height: 0;
-    }
+
     .panel-grid {
       display: grid;
-      min-height: 0;
-      flex: 1;
+      gap: 1.5rem;
+      align-items: stretch;
+      max-width: 64rem;
+      margin: 3rem auto 0;
     }
-    .panel-controls {
-      min-height: 0;
-      padding: 1.25rem;
-      overflow-y: auto;
-    }
-    .panel-fields {
-      display: grid;
-      gap: 1rem;
-    }
-    .field {
+
+    .stage {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      border-radius: var(--radius-card, 12px);
+      background: var(--bg-surface-alt);
     }
-    .field-label {
-      font-size: 8px;
-    }
-    .field-label-block {
-      display: block;
-      margin-bottom: 0.25rem;
-    }
-    .field-input {
+
+    .stage-frame {
+      flex: 1;
       width: 100%;
-      min-width: 0;
-      padding: 0.375rem 0.625rem;
-      border-radius: 0.25rem;
-      font-size: 0.875rem;
+      min-height: 24rem;
+      border: 0;
+      border-radius: var(--radius-control, 8px);
+      background: #161328;
     }
-    .swatch-row {
+
+    .stage-note {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--text-muted);
+    }
+
+    .controls {
+      display: grid;
+      gap: 1.75rem;
+    }
+
+    .group {
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .group[hidden] {
+      display: none;
+    }
+
+    .tabs {
       display: flex;
-      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .tab {
+      padding: 0.625rem 1rem;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      font: inherit;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tab:hover {
+      color: var(--text-primary);
+    }
+
+    .tab[aria-selected='true'] {
+      color: var(--text-primary);
+      font-weight: 700;
+      border-bottom-color: var(--accent-primary);
+    }
+
+    .group-rows {
+      display: grid;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 8rem minmax(0, 1fr) 11rem;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      padding: 0.875rem 0;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .row-label {
+      font-size: var(--fs-small);
+      color: var(--text-secondary);
+    }
+
+    .stepper {
+      display: flex;
       align-items: center;
       gap: 0.375rem;
     }
-    .swatch {
-      width: 1.75rem;
-      height: 1.75rem;
-      border: 2px solid var(--border-subtle);
-      border-radius: 0.25rem;
+
+    .step {
+      display: grid;
+      flex: none;
+      place-items: center;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control, 6px);
+      background: transparent;
+      color: var(--text-primary);
       cursor: pointer;
     }
-    .swatch-on {
+
+    .step:hover {
       border-color: var(--accent-primary);
     }
-    .swatch-picker {
-      width: 1.75rem;
-      height: 1.75rem;
-      cursor: pointer;
+
+    .step svg {
+      width: 1rem;
+      height: 1rem;
+      fill: none;
+      stroke: currentcolor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .preview {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      padding: 1rem;
-      border-top: 2px solid var(--border-subtle);
-      background: var(--bg-surface-alt);
-    }
-    .preview-label {
-      margin-bottom: 0.5rem;
-      font-size: 8px;
-      opacity: 0.7;
-    }
-    .preview-frame {
+
+    .field-input {
       flex: 1;
       width: 100%;
-      min-height: 480px;
-      border: 1px solid var(--border-subtle);
-      border-radius: 0.75rem;
+      min-width: 0;
+      height: 2.5rem;
+      padding: 0 0.625rem;
+      border-radius: var(--radius-control, 6px);
+      font-size: 0.875rem;
     }
-    .preview-note {
+
+    .extra {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 0.75rem;
       margin-top: 0.5rem;
-      font-size: 0.75rem;
-      opacity: 0.6;
     }
-    @media (min-width: 640px) {
-      .panel-fields {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    .dot {
+      flex: none;
+      width: 1.25rem;
+      height: 1.25rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 50%;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (width <= 40rem) {
+      .row {
+        grid-template-columns: minmax(0, 1fr);
       }
     }
-    @media (min-width: 768px) {
+
+    @media (width >= 56rem) {
       .panel-grid {
-        grid-template-columns: minmax(0, 1fr) 340px;
-      }
-      .preview {
-        border-top: 0;
-        border-left: 2px solid var(--border-subtle);
+        grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
       }
     }
   `,
 })
 export class AvatarPanelComponent implements OnDestroy {
   readonly closed = output<void>();
-  /** True → renders the editor embedded in the page instead of inside a modal. */
-  readonly inline = input(false);
 
   private readonly avatarModular = inject(AvatarModularService);
   private readonly sanitizer = inject(DomSanitizer);
   private timer = 0;
 
-  protected readonly archetypes = ARCHETYPE_OPTIONS;
-  protected readonly heads = HEAD_OPTIONS;
-  protected readonly hairstyles = HAIR_OPTIONS;
-  protected readonly beards = BEARD_OPTIONS;
-  protected readonly torsos = TORSO_OPTIONS;
-  protected readonly pants = PANTS_OPTIONS;
-  protected readonly shoes = SHOES_OPTIONS;
-  protected readonly backs = BACK_OPTIONS;
-  protected readonly headItems = HEAD_ITEM_OPTIONS;
-  protected readonly pets = PET_OPTIONS;
-  protected readonly handRight = HAND_RIGHT_OPTIONS;
-  protected readonly handLeft = HAND_LEFT_OPTIONS;
-  protected readonly hairColors = HAIR_COLORS;
-  protected readonly shoesColors = SHOES_COLORS;
-  protected readonly backpackColors = BACKPACK_COLORS;
-  protected readonly starColors: AvatarOption[] = STAR_COLORS;
+  protected readonly groups = GROUPS;
+  protected readonly tab = signal(GROUPS[0].id);
 
   protected readonly config = signal<AvatarModularConfig>(
     this.avatarModular.read() ?? sanitizeConfigModular({}),
@@ -538,11 +519,68 @@ export class AvatarPanelComponent implements OnDestroy {
     return (e.target as HTMLSelectElement | HTMLInputElement | null)?.value ?? '';
   }
 
-  protected set<K extends keyof AvatarModularConfig>(
-    field: K,
-    value: AvatarModularConfig[K],
-  ): void {
+  protected current(field: ConfigField): string {
+    return String(this.config()[field]);
+  }
+
+  /** Options of an extra select, plus the current value when it is not in the palette. */
+  protected isHex(value: string): boolean {
+    return value.startsWith('#');
+  }
+
+  protected extraOptions(extra: RowExtra): readonly AvatarOption[] {
+    const current = this.current(extra.field);
+    return extra.options.some(o => o.value === current)
+      ? extra.options
+      : [...extra.options, { value: current, label: 'Personalizado' }];
+  }
+
+  /** Sets one config field (the controls are generic, so the value type is checked by the data). */
+  protected setField(field: ConfigField, value: string): void {
     this.saveYPreview({ ...this.config(), [field]: value });
+  }
+
+  protected change(row: Row, value: string): void {
+    if (row.apply === 'archetype') this.archetype(value);
+    else if (row.apply === 'head') this.head(value);
+    else this.setField(row.field, value);
+  }
+
+  /** Moves to the previous / next option of a row, wrapping around. */
+  protected step(row: Row, direction: 1 | -1): void {
+    const { options } = row;
+    const index = options.findIndex(o => o.value === this.current(row.field));
+    const next = options[(index + direction + options.length) % options.length];
+    this.change(row, next.value);
+  }
+
+  /** Picks a random option for every piece and colour, then saves once. */
+  protected randomize(): void {
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)];
+    const rows = GROUPS.flatMap(group => group.rows);
+    // Archetype and head rewrite other pieces, so they go first and the rest overrides them.
+    const ordered = [
+      ...rows.filter(row => row.apply === 'archetype'),
+      ...rows.filter(row => row.apply === 'head'),
+      ...rows.filter(row => !row.apply),
+    ];
+    let next = this.config();
+    for (const row of ordered) {
+      const value = pick(row.options).value;
+      if (row.apply === 'archetype') next = this.avatarModular.applyArchetype(next, value);
+      else if (row.apply === 'head') next = this.avatarModular.applyHead(next, value);
+      else next = { ...next, [row.field]: value };
+      for (const extra of row.extras ?? []) {
+        if (!extra.when || extra.when(next))
+          next = { ...next, [extra.field]: pick(extra.options).value };
+      }
+    }
+    this.saveYPreview(next);
+  }
+
+  /** Back to the default character. */
+  protected reset(): void {
+    this.saveYPreview(sanitizeConfigModular({}));
   }
 
   /** Archetype: propagates to head, torso, pants, shoes, hair and beard (same as the city). */

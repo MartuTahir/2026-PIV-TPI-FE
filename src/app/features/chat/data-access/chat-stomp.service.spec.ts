@@ -110,7 +110,35 @@ describe('ChatStompService', () => {
       ).handleIncomingRawData(incomingRaw);
 
       const result = await payloadPromise;
-      expect(result).toEqual(mockPayload);
+      expect(result).toEqual({
+        messageId: 'm-1',
+        deliveryStatus: 'BLOCKED',
+        displayMessage: 'Tu mensaje fue bloqueado',
+      });
+    });
+
+    it('writes a camelCase send body as snake_case JSON', () => {
+      service.status.set('CONNECTED');
+      const sent: string[] = [];
+      (
+        service as unknown as {
+          socket: { readyState: number; send: (frame: string) => void; close: () => void };
+        }
+      ).socket = {
+        readyState: WebSocket.OPEN,
+        send: (frame: string): void => {
+          sent.push(frame);
+        },
+        close: (): void => undefined,
+      };
+
+      service.send('/app/channels/room-1/send', {
+        content: 'hola',
+        clientMessageId: 'client-1',
+      });
+
+      expect(sent[0]).toContain('destination:/app/channels/room-1/send');
+      expect(sent[0]).toContain('{"content":"hola","client_message_id":"client-1"}');
     });
 
     it('returns raw text if incoming message body is not valid JSON', async () => {

@@ -9,109 +9,113 @@ import {
 } from '@angular/core';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import {
-  INGESTION_EVENTS_LIMIT,
-  SourceIngestionStats,
-} from '../../data-access/ingestion-event.model';
+import { SourceIngestionStats } from '../../data-access/ingestion-event.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { FreshnessHeaderBadgeComponent } from '../../ui/freshness-header-badge/freshness-header-badge.component';
 import { IngestionEventsTableComponent } from '../../ui/ingestion-events-table/ingestion-events-table.component';
-import { IngestionSummaryPanelComponent } from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
-
-const ALL_SOURCES_OPTION: GenericSegmentedOption = { value: '', label: 'Todos' };
+import {
+  describeAge,
+  describeFreshness,
+  IngestionSummaryPanelComponent,
+} from '../../ui/ingestion-summary-panel/ingestion-summary-panel.component';
 
 /** How often the freshness is reloaded while the page stays open. */
 export const FRESHNESS_REFRESH_MS = 60_000;
 
 /**
- * Ingestion monitor (S7, HU08/HU10): an overall freshness badge in the
- * header, per-source counters with their own freshness and the latest
- * ingested events, filterable by source team. Each block loads and fails
- * independently.
+ * Ingestion monitor (S7, HU08/HU10) in two views: first one card per source with
+ * its freshness and counters; opening a card shows that source's latest events.
+ * Each block loads and fails independently.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
   standalone: true,
   imports: [
-    GenericSpinner,
-    GenericCallout,
+    GenericBadge,
     GenericButton,
-    GenericSegmented,
+    GenericCallout,
+    GenericSpinner,
     GenericTitle,
-    FreshnessHeaderBadgeComponent,
     IngestionSummaryPanelComponent,
     IngestionEventsTableComponent,
   ],
   template: `
     <section class="ingestion-monitor-page">
-      <header>
-        <div class="title-row">
-          <generic-title [level]="2">Monitor de datos</generic-title>
-          @if (hasFreshness()) {
-            <app-freshness-header-badge [stats]="sourceStats()" [refreshFailed]="refreshFailed()" />
+      <!-- The tab above already names the screen: the title stays for screen readers only. -->
+      <generic-title class="visually-hidden" [level]="2">Monitor de datos</generic-title>
+
+      @if (refreshFailed()) {
+        <generic-callout tone="warning" title="Sin actualizar">
+          <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
+          <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
+            Reintentar
+          </generic-button>
+        </generic-callout>
+      }
+
+      @if (selectedSourceTeam(); as team) {
+        <!-- Detail view: the events of one source, with its state repeated as context. -->
+        <div class="view-head">
+          <generic-button variant="ghost" size="sm" (click)="closeSource()">← Temas</generic-button>
+          <h3>{{ team }}</h3>
+          @if (selectedStats(); as stats) {
+            <generic-badge [tone]="freshnessOf(stats).tone" size="sm">
+              {{ freshnessOf(stats).label }}
+            </generic-badge>
+            <span class="view-age">{{ ageOf(stats) }}</span>
           }
           <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
             Actualizar
           </generic-button>
         </div>
-        <p class="context">
-          Eventos que consume el backoffice: se descartan los repetidos por eventId, los que fallan
-          van al Dead Letter Topic y cada tema tiene una frescura esperada (PAR-23).
-        </p>
-      </header>
 
-      <h3 class="visually-hidden">Resumen por tema</h3>
-      @if (hasFreshness()) {
-        @if (refreshFailed()) {
-          <generic-callout tone="warning" title="Sin actualizar">
-            <p>No se pudo actualizar la frescura; se muestran los últimos datos recibidos.</p>
+        @if (eventsResource.isLoading()) {
+          <generic-spinner label="Cargando eventos de ingesta..." />
+        } @else if (eventsResource.error()) {
+          <generic-callout tone="danger" title="Error">
+            <p>No se pudieron cargar los eventos de ingesta.</p>
+            <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
+              Reintentar
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <app-ingestion-events-table [events]="events()" />
+        }
+      } @else {
+        <!-- Overview: only the state of each source; the events are one click away. -->
+        <div class="view-head">
+          <h3>Temas</h3>
+          <generic-button class="refresh" variant="ghost" size="sm" (click)="refresh()">
+            Actualizar
+          </generic-button>
+        </div>
+
+        @if (hasFreshness()) {
+          <app-ingestion-summary-panel
+            [stats]="sourceStats()"
+            (sourceSelect)="openSource($event)"
+          />
+        } @else if (freshnessResource.isLoading()) {
+          <generic-spinner label="Cargando frescura por tema..." />
+        } @else if (freshnessResource.error()) {
+          <generic-callout tone="danger" title="Error">
+            <p>No se pudo cargar la frescura por tema.</p>
             <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
               Reintentar
             </generic-button>
           </generic-callout>
+        } @else {
+          <app-ingestion-summary-panel
+            [stats]="sourceStats()"
+            (sourceSelect)="openSource($event)"
+          />
         }
-        <app-ingestion-summary-panel [stats]="sourceStats()" />
-      } @else if (freshnessResource.isLoading()) {
-        <generic-spinner label="Cargando frescura por tema..." />
-      } @else if (freshnessResource.error()) {
-        <generic-callout tone="danger" title="Error">
-          <p>No se pudo cargar la frescura por tema.</p>
-          <generic-button variant="ghost" size="sm" (click)="freshnessResource.reload()">
-            Reintentar
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <app-ingestion-summary-panel [stats]="sourceStats()" />
-      }
-
-      <div class="events-header">
-        <h3>Últimos {{ eventsLimit }} eventos</h3>
-        <generic-segmented
-          label="Filtrar por tema"
-          [options]="sourceOptions()"
-          [value]="selectedSourceTeam()"
-          (valueChange)="selectedSourceTeam.set($event)"
-        />
-      </div>
-      @if (eventsResource.isLoading()) {
-        <generic-spinner label="Cargando eventos de ingesta..." />
-      } @else if (eventsResource.error()) {
-        <generic-callout tone="danger" title="Error">
-          <p>No se pudieron cargar los eventos de ingesta.</p>
-          <generic-button variant="ghost" size="sm" (click)="eventsResource.reload()">
-            Reintentar
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <app-ingestion-events-table [events]="events()" />
       }
     </section>
   `,
@@ -121,33 +125,33 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         display: block;
       }
 
-      /* minmax(0, 1fr) keeps wide content (the events table) scrolling inside
-         its own box instead of widening the page on narrow screens. */
+      /* minmax(0, 1fr) keeps the events table scrolling inside its own box. */
       .ingestion-monitor-page {
         display: grid;
         grid-template-columns: minmax(0, 1fr);
-        gap: 1.5rem;
-        padding: 1.5rem;
+        gap: 1rem;
       }
 
-      .title-row {
+      .view-head {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 0.75rem;
+        min-height: 2.5rem;
       }
 
-      .title-row h2 {
+      .view-head h3 {
         margin: 0;
+        font-size: 1.125rem;
+      }
+
+      .view-age {
+        font-size: 0.875rem;
+        color: var(--tpi-text-secondary);
       }
 
       .refresh {
         margin-left: auto;
-      }
-
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary);
       }
 
       .visually-hidden {
@@ -158,14 +162,6 @@ export const FRESHNESS_REFRESH_MS = 60_000;
         clip: rect(0 0 0 0);
         white-space: nowrap;
       }
-
-      .events-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 1rem;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -174,8 +170,7 @@ export class IngestionMonitorPageComponent {
   private readonly service = inject(IngestionMonitorService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly eventsLimit = INGESTION_EVENTS_LIMIT;
-  /** Source team used to filter the events table; empty means every source. */
+  /** Source whose events are open; empty shows the overview of every source. */
   readonly selectedSourceTeam = signal('');
 
   readonly freshnessResource = this.service.freshnessResource();
@@ -205,16 +200,28 @@ export class IngestionMonitorPageComponent {
   readonly events = computed(() =>
     this.eventsResource.hasValue() ? this.eventsResource.value() : [],
   );
-  readonly sourceOptions = computed<GenericSegmentedOption[]>(() => [
-    ALL_SOURCES_OPTION,
-    ...this.sourceStats().map(stats => ({ value: stats.sourceTeam, label: stats.sourceTeam })),
-  ]);
+  /** Stats of the open source, for the detail header. */
+  readonly selectedStats = computed(() =>
+    this.sourceStats().find(stats => stats.sourceTeam === this.selectedSourceTeam()),
+  );
+
+  protected readonly freshnessOf = describeFreshness;
+  protected readonly ageOf = (stats: SourceIngestionStats): string =>
+    describeAge(stats.minutesSinceLastEvent);
 
   constructor() {
     // The backend computes "minutes since the last event" when it answers, so
     // a page left open would show an old freshness without a periodic reload.
     const timer = setInterval(() => this.freshnessResource.reload(), FRESHNESS_REFRESH_MS);
     this.destroyRef.onDestroy(() => clearInterval(timer));
+  }
+
+  openSource(sourceTeam: string): void {
+    this.selectedSourceTeam.set(sourceTeam);
+  }
+
+  closeSource(): void {
+    this.selectedSourceTeam.set('');
   }
 
   /** Reloads the freshness and the latest events on demand. */

@@ -1,0 +1,146 @@
+import { AccountingItem, CourseAccounting } from './accounting.models';
+
+const ANGULAR_ITEMS = {
+  scroll: { id: 'ang-1', scope: 'ALL', quantity: 1, name: 'Pergamino de pistas', icon: 'scroll' },
+  star: {
+    id: 'ang-2',
+    scope: 'ALL',
+    quantity: 2,
+    name: 'Estrella de bonus',
+    icon: 'star',
+    remainingUses: 2,
+    maxCharges: 2,
+  },
+  clock: {
+    id: 'ang-3',
+    scope: 'THEORETICAL_ONLY',
+    quantity: 1,
+    name: 'Reloj de prórroga',
+    icon: 'clock',
+  },
+  medal: { id: 'ang-5', scope: 'ALL', quantity: 1, name: 'Medalla de oratoria', icon: 'medal' },
+  book: {
+    id: 'ang-6',
+    scope: 'THEORETICAL_ONLY',
+    quantity: 1,
+    name: 'Libro de Signals',
+    icon: 'pdf',
+    description: 'Material extra',
+  },
+  chest: { id: 'ang-7', scope: 'NO_EXAMS', quantity: 1, name: 'Cofre sorpresa', icon: 'chest' },
+  shield: {
+    id: 'ang-9',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Escudo',
+    icon: 'lock',
+    kind: 'SHIELD',
+    effect: 'ABSORB_FAILURE',
+    remainingUses: 1,
+    maxCharges: 2,
+  },
+  checklist: {
+    id: 'ang-10',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 1,
+    name: 'Checklist',
+    icon: 'check',
+  },
+  toolbox: {
+    id: 'ang-11',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 2,
+    name: 'Caja de herramientas',
+    icon: 'folder',
+  },
+} satisfies Record<string, AccountingItem>;
+
+const NODE_ITEMS = {
+  shield: {
+    id: 'node-1',
+    scope: 'ALL',
+    quantity: 1,
+    name: 'Escudo de entrega',
+    icon: 'lock',
+    remainingUses: 1,
+    maxCharges: 2,
+  },
+  fire: {
+    id: 'node-2',
+    scope: 'PRACTICAL_ONLY',
+    quantity: 2,
+    name: 'Racha de fuego',
+    icon: 'fire',
+  },
+  search: {
+    id: 'node-3',
+    scope: 'THEORETICAL_ONLY',
+    quantity: 1,
+    name: 'Lupa de depuración',
+    icon: 'search',
+  },
+} satisfies Record<string, AccountingItem>;
+
+const QA_ITEMS = {
+  check: { id: 'qa-1', scope: 'PRACTICAL_ONLY', quantity: 1, name: 'Check doble', icon: 'check' },
+  bell: { id: 'qa-2', scope: 'UNSPECIFIED', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
+} satisfies Record<string, AccountingItem>;
+
+/**
+ * Test data only: the app never falls back to it. Three courses with items in every state:
+ * `unlockedItems` are `AVAILABLE`, `equippedItems` `EQUIPPED` and `reservedItems`
+ * `RESERVED` by a challenge in progress.
+ */
+export const COURSES_FIXTURE: CourseAccounting[] = [
+  {
+    courseId: 'course-angular-advanced',
+    courseName: 'Angular Avanzado',
+    level: 8,
+    coins: 450,
+    lives: 4,
+    maxLives: 5,
+    totalXp: 4540,
+    currentXp: 340,
+    levelXp: 700,
+    backpack: { tone: 'red', emblemText: 'A' },
+    unlockedItems: [
+      ANGULAR_ITEMS.star,
+      ANGULAR_ITEMS.book,
+      ANGULAR_ITEMS.chest,
+      ANGULAR_ITEMS.checklist,
+      ANGULAR_ITEMS.toolbox,
+    ],
+    equippedItems: [ANGULAR_ITEMS.scroll, ANGULAR_ITEMS.clock, ANGULAR_ITEMS.medal],
+    reservedItems: [ANGULAR_ITEMS.shield],
+  },
+  {
+    courseId: 'course-node-api',
+    courseName: 'Node API',
+    level: 6,
+    coins: 820,
+    lives: 3,
+    maxLives: 5,
+    totalXp: 3510,
+    currentXp: 510,
+    levelXp: 600,
+    backpack: { tone: 'green', emblemText: 'JS' },
+    unlockedItems: [NODE_ITEMS.fire, NODE_ITEMS.search],
+    equippedItems: [NODE_ITEMS.shield],
+    reservedItems: [],
+  },
+  {
+    courseId: 'course-testing-qa',
+    courseName: 'Testing QA',
+    level: 5,
+    coins: 350,
+    lives: 5,
+    maxLives: 5,
+    totalXp: 2120,
+    currentXp: 120,
+    levelXp: 500,
+    backpack: { tone: 'cyan', emblemIcon: 'check' },
+    unlockedItems: [],
+    equippedItems: [QA_ITEMS.check, QA_ITEMS.bell],
+    reservedItems: [],
+  },
+];

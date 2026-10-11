@@ -59,11 +59,7 @@ import { SectionsService } from '../../data-access/sections.service';
                 [attr.aria-label]="visibility().ariaLabel"
               >
                 <span class="badge-content">
-                  <generic-icon
-                    [name]="visibility().icon"
-                    [size]="14"
-                    [label]="visibility().label"
-                  />
+                  <generic-icon [name]="visibility().icon" [size]="14" />
                   <span>{{ visibility().label }}</span>
                 </span>
               </generic-badge>

@@ -13,40 +13,6 @@ export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
   // the shell's wildcard child would otherwise capture their paths.
   {
-    path: 'users',
-    loadComponent: () =>
-      import('./pages/users-list-page/users-list-page.component').then(
-        m => m.UsersListPageComponent,
-      ),
-  },
-  {
-    path: 'users/new',
-    canMatch: [permissionGuard('createUsers')],
-    loadComponent: () =>
-      import('./pages/user-create-page/user-create-page.component').then(
-        m => m.UserCreatePageComponent,
-      ),
-  },
-  {
-    path: 'users/:id/role',
-    loadComponent: () =>
-      import('./pages/user-role-page/user-role-page.component').then(m => m.UserRolePageComponent),
-  },
-  {
-    path: 'users/:id/delete',
-    loadComponent: () =>
-      import('./pages/user-delete-page/user-delete-page.component').then(
-        m => m.UserDeletePageComponent,
-      ),
-  },
-  {
-    path: 'whitelist',
-    loadComponent: () =>
-      import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
-        m => m.WhitelistAdminPageComponent,
-      ),
-  },
-  {
     path: 'settings',
     canMatch: [permissionGuard('editGlobalConfig')],
     loadComponent: () =>
@@ -93,15 +59,6 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component').then(
             m => m.ParameterCatalogPageComponent,
-          ),
-      },
-      // 03-admin-accounts, ADMIN-only (/admin/users belongs to the user management screens above)
-      {
-        path: 'admins',
-        canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component').then(
-            m => m.AdminAccountsPageComponent,
           ),
       },
       // 11-admin-audit (ADMIN-only, as GET /backoffice/audit)
@@ -215,9 +172,43 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Alertas' },
       },
+      // Account screens live inside the shell so the Backoffice navigation stays visible
+      {
+        path: 'users',
+        loadComponent: () =>
+          import('./pages/users-list-page/users-list-page.component').then(
+            m => m.UsersListPageComponent,
+          ),
+      },
+      {
+        path: 'users/new',
+        canMatch: [permissionGuard('createUsers')],
+        loadComponent: () =>
+          import('./pages/user-create-page/user-create-page.component').then(
+            m => m.UserCreatePageComponent,
+          ),
+      },
+      {
+        path: 'users/:id/role',
+        loadComponent: () =>
+          import('./pages/user-role-page/user-role-page.component').then(
+            m => m.UserRolePageComponent,
+          ),
+      },
+      {
+        path: 'whitelist',
+        loadComponent: () =>
+          import('./pages/whitelist-admin-page/whitelist-admin-page.component').then(
+            m => m.WhitelistAdminPageComponent,
+          ),
+      },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
       { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      // Accounts live on the single users list now; /admin/admins is a legacy deep link
+      { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
+      // Deleting a user happens in a modal on the list now
+      { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
       { path: '**', redirectTo: '', pathMatch: 'full' },
     ],

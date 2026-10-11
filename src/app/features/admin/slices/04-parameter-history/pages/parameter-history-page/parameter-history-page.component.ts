@@ -1,20 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericSpinner,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
+import { buildHistoryUserMap, withHistoryAuthors } from '../../data-access/parameter-history.view';
+import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/parameter-history-list.component';
 
 /**
  * Change history of a single parameter (Slice 04, HU01). The `key` route
@@ -25,15 +24,13 @@ import { ParameterHistoryService } from '../../data-access/parameter-history.ser
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    DatePipe,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericSpinner,
     GenericTitle,
-    ParameterValueComponent,
+    ParameterHistoryListComponent,
   ],
   templateUrl: './parameter-history-page.component.html',
   styleUrl: './parameter-history-page.component.css',
@@ -46,13 +43,20 @@ export class ParameterHistoryPageComponent {
   readonly key = input('');
 
   readonly historyResource = this.historyService.historyResource(() => this.key());
+  /** Users directory, to show who loaded each version instead of their id. */
+  readonly usersResource = this.historyService.usersDirectoryResource();
 
   readonly historyEntries = computed<ParameterHistoryEntry[]>(
     () => this.historyResource.value() ?? [],
   );
   /** Newest version first; the first one is the value in force. */
-  readonly versions = computed<ParameterHistoryEntry[]>(() =>
-    [...this.historyEntries()].sort((a, b) => b.version - a.version),
+  private readonly userMap = computed(() =>
+    buildHistoryUserMap(this.usersResource.hasValue() ? (this.usersResource.value() ?? []) : []),
+  );
+
+  /** Newest version first with its author resolved; the first one is the value in force. */
+  readonly versions = computed(() =>
+    withHistoryAuthors(this.historyEntries(), this.userMap(), this.usersResource.isLoading()),
   );
 
   readonly subtitle = computed(() => {

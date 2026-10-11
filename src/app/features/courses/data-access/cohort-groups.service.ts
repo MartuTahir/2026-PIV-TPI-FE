@@ -13,7 +13,8 @@ import {
   CreateCohortGroupRequest,
 } from './cohort-groups.models';
 
-const PARTICIPANTS_PAGE_SIZE = 100;
+/** Participants requested per page; the groups page hands it to the pager. */
+export const PARTICIPANTS_PAGE_SIZE = 100;
 
 /** Data-access boundary for group administration inside a course cohort. */
 @Injectable({ providedIn: 'root' })
@@ -25,6 +26,28 @@ export class CohortGroupsService {
     return this.httpService.resource<CohortGroup[]>(() => {
       const id = cohortId();
       return id ? `/course/course-cohorts/${encodeURIComponent(id)}/groups` : undefined;
+    });
+  }
+
+  /** Lists one role of the cohort. Professors and students both come from this endpoint. */
+  listByRole(
+    cohortId: () => string | undefined,
+    role: () => 'STUDENT' | 'PROFESSOR' | 'TEACHER',
+    search: () => string,
+  ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    return this.httpService.resource<CohortParticipantPageResponse>(() => {
+      const id = cohortId();
+      if (!id) return undefined;
+
+      const params = new URLSearchParams({
+        role: role(),
+        page: '0',
+        size: PARTICIPANTS_PAGE_SIZE.toString(),
+      });
+      const query = search().trim();
+      if (query) params.set('search', query);
+
+      return `/course/course-cohorts/${encodeURIComponent(id)}/participants?${params.toString()}`;
     });
   }
 

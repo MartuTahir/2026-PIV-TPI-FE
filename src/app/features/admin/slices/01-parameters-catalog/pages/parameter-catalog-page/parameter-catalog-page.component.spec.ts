@@ -2,11 +2,11 @@ import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { Router } from '@angular/router';
 
 import { Observable, of, Subject } from 'rxjs';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 
 import {
@@ -14,9 +14,13 @@ import {
   UpdateParameterPayload,
 } from '../../../02-parameter-mutation/data-access/parameter-mutation.models';
 import { ParameterMutationService } from '../../../02-parameter-mutation/data-access/parameter-mutation.service';
+import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import { ParameterEditModalComponent } from '../../../02-parameter-mutation/ui/parameter-edit-modal/parameter-edit-modal.component';
 import { EXTERNAL_PARAMETERS, GlobalParameter } from '../../data-access/global-parameter.model';
 import { ParametersService } from '../../data-access/parameters.service';
+import { ParameterHistoryEntry } from '../../../04-parameter-history/data-access/parameter-history.model';
+import { AdminUser } from '../../../../data-access/admin-users.model';
+import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import { matchesQuery, ParameterCatalogPageComponent } from './parameter-catalog-page.component';
 
 interface FakeResource<T> {
@@ -60,6 +64,25 @@ const apiParameters: GlobalParameter[] = [
   { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' },
 ];
 
+const historyEntries: ParameterHistoryEntry[] = [
+  {
+    version: 1,
+    value: 8,
+    previousValue: null,
+    reason: 'Valor inicial',
+    changedBy: 'SYSTEM',
+    changedAt: '2026-09-01T10:00:00Z',
+  },
+  {
+    version: 2,
+    value: 10,
+    previousValue: 8,
+    reason: 'Ajuste por calibración',
+    changedBy: 'usr-admin-1',
+    changedAt: '2026-09-26T10:00:00Z',
+  },
+];
+
 describe('matchesQuery', () => {
   it('should not fail when the parameter has no name nor description', () => {
     const bare: GlobalParameter = { key: 'PAR-19', value: 5, version: 2, status: 'CANDIDATE' };
@@ -75,7 +98,12 @@ describe('ParameterCatalogPageComponent', () => {
   let role: ReturnType<typeof signal<string | undefined>>;
   let updateCalls: { key: string; payload: UpdateParameterPayload; idempotencyKey?: string }[];
   let updateResult: Observable<ParameterToEdit>;
-  let navigate: ReturnType<typeof vi.fn>;
+  let historyResource: FakeResource<ParameterHistoryEntry[]>;
+  let historyKeyAsked: () => string;
+  let exportService: {
+    exportToJson: ReturnType<typeof vi.fn>;
+    exportToCsv: ReturnType<typeof vi.fn>;
+  };
 
   async function createFixture(
     state: { value?: GlobalParameter[]; isLoading?: boolean; error?: unknown } = {
@@ -83,9 +111,12 @@ describe('ParameterCatalogPageComponent', () => {
     },
   ): Promise<void> {
     resource = stubResource(state);
+    historyResource = stubResource<ParameterHistoryEntry[]>({ value: historyEntries });
     await TestBed.configureTestingModule({
       imports: [ParameterCatalogPageComponent],
       providers: [
+        provideSpanishI18n(),
+        { provide: ExportService, useValue: exportService },
         {
           provide: ParametersService,
           useValue: {
@@ -109,10 +140,28 @@ describe('ParameterCatalogPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: string) => role() === 'admin' && capability === 'editGlobalConfig',
+            can: (capability: string): boolean =>
+              role() === 'admin' && capability === 'editGlobalConfig',
           },
         },
-        { provide: Router, useValue: { navigate } },
+        {
+          provide: ParameterHistoryService,
+          useValue: {
+            historyResource: (
+              key: () => string,
+            ): HttpResourceRef<ParameterHistoryEntry[] | undefined> => {
+              historyKeyAsked = key;
+              return historyResource as unknown as HttpResourceRef<
+                ParameterHistoryEntry[] | undefined
+              >;
+            },
+            usersDirectoryResource: (): HttpResourceRef<AdminUser[] | undefined> =>
+              ({
+                ...stubResource<AdminUser[]>({ value: [] }),
+                hasValue: (): boolean => true,
+              }) as unknown as HttpResourceRef<AdminUser[] | undefined>,
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ParameterCatalogPageComponent);
@@ -123,7 +172,7 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
-    navigate = vi.fn();
+    exportService = { exportToJson: vi.fn(), exportToCsv: vi.fn() };
   });
 
   function element(): HTMLElement {
@@ -132,7 +181,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   function rowKeys(): string[] {
     return Array.from(
-      element().querySelectorAll('.param-key-tag'),
+      element().querySelectorAll('.param-key'),
       tag => tag.textContent?.trim() ?? '',
     );
   }
@@ -140,13 +189,22 @@ describe('ParameterCatalogPageComponent', () => {
   function rowOf(key: string): HTMLElement | null {
     return (
       Array.from(element().querySelectorAll<HTMLElement>('tr')).find(
-        candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === key,
+        candidate => candidate.querySelector('.param-key')?.textContent?.trim() === key,
       ) ?? null
     );
   }
 
-  function editButtonOf(key: string): HTMLElement | null {
-    return rowOf(key)?.querySelector<HTMLElement>('generic-button') ?? null;
+  function actionsMenuOf(key: string): HTMLElement | null {
+    return rowOf(key)?.querySelector<HTMLElement>('app-row-actions-menu') ?? null;
+  }
+
+  /** Opens the three-dots menu of a row and picks one of its actions. */
+  function pickAction(key: string, label: string): void {
+    actionsMenuOf(key)?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    fixture.detectChanges();
+    Array.from(element().querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
   }
 
   function modal(): ParameterEditModalComponent | null {
@@ -166,9 +224,9 @@ describe('ParameterCatalogPageComponent', () => {
     await createFixture();
 
     const row = Array.from(element().querySelectorAll('tr')).find(
-      candidate => candidate.querySelector('.param-key-tag')?.textContent?.trim() === 'PAR-19',
+      candidate => candidate.querySelector('.param-key')?.textContent?.trim() === 'PAR-19',
     );
-    expect(row?.querySelector('.param-title')?.textContent?.trim()).toBe('PAR-19');
+    expect(row?.querySelector('.param-title span')?.textContent?.trim()).toBe('PAR-19');
     expect(row?.querySelector('.param-desc')).toBeNull();
   });
 
@@ -188,6 +246,18 @@ describe('ParameterCatalogPageComponent', () => {
     fixture.detectChanges();
 
     expect(rowKeys()).toEqual(['PAR-19']);
+  });
+
+  it('should reset table page to 1 when selecting a different tab', async () => {
+    await createFixture();
+
+    const table = fixture.componentInstance.tableRef();
+    table?.page.set(3);
+
+    fixture.componentInstance.selectTab('CANDIDATE');
+    fixture.detectChanges();
+
+    expect(table?.page()).toBe(1);
   });
 
   it('should show a spinner while the registry loads', async () => {
@@ -225,6 +295,48 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowOf('PAR-01')?.querySelector('app-parameter-value')?.textContent?.trim()).toBe(
       '10 XP',
     );
+  });
+
+  it('should mark only the candidate parameters with a badge', async () => {
+    await createFixture();
+
+    expect(rowOf('PAR-19')?.querySelector('generic-badge')?.textContent?.trim()).toBe('Candidato');
+    expect(rowOf('PAR-01')?.querySelector('generic-badge')).toBeNull();
+    expect(element().querySelector('generic-table')?.textContent).not.toContain('Confirmado');
+  });
+
+  it('should mark the row of the parameter being edited', async () => {
+    await createFixture();
+
+    pickAction('PAR-01', 'Editar');
+    fixture.detectChanges();
+
+    expect(rowOf('PAR-01')?.querySelector('.param-key')?.classList).toContain('is-editing');
+    expect(rowOf('PAR-19')?.querySelector('.param-key')?.classList).not.toContain('is-editing');
+
+    modal()?.cancelled.emit();
+    fixture.detectChanges();
+
+    expect(element().querySelector('.is-editing')).toBeNull();
+  });
+
+  it('should give the three-dots menu an accessible name with the key', async () => {
+    await createFixture();
+
+    expect(actionsMenuOf('PAR-01')?.querySelector('button.kebab')?.getAttribute('aria-label')).toBe(
+      'Acciones de PAR-01',
+    );
+  });
+
+  it('should list Editar and Historial in the menu of a row', async () => {
+    await createFixture();
+
+    actionsMenuOf('PAR-01')?.querySelector<HTMLButtonElement>('button.kebab')?.click();
+    fixture.detectChanges();
+
+    expect(
+      Array.from(element().querySelectorAll('[role="menuitem"]'), item => item.textContent?.trim()),
+    ).toEqual(['Editar', 'Historial']);
   });
 
   it('should show an object value as labelled values instead of JSON', async () => {
@@ -288,7 +400,7 @@ describe('ParameterCatalogPageComponent', () => {
     expect(fixture.componentInstance.isReadOnly()).toBe(true);
     expect(rowKeys()).toContain('PAR-01');
 
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
     expect(modal()).toBeNull();
@@ -298,7 +410,7 @@ describe('ParameterCatalogPageComponent', () => {
     role.set('professor');
     await createFixture();
 
-    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
+    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.disabled).toBe(true);
   });
 
   it('should not be read-only for an ADMIN (05-N3)', async () => {
@@ -306,13 +418,13 @@ describe('ParameterCatalogPageComponent', () => {
     await createFixture();
 
     expect(fixture.componentInstance.isReadOnly()).toBe(false);
-    expect(editButtonOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
+    expect(actionsMenuOf('PAR-01')?.querySelector('button')?.disabled).toBe(false);
   });
 
   it('should open the modal with the current value of the parameter', async () => {
     await createFixture();
 
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
     expect(modal()?.parameter()).toEqual({ key: 'PAR-01', value: 10, version: 1 });
@@ -333,7 +445,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('should close the modal when it emits cancelled', async () => {
     await createFixture();
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
 
     modal()?.cancelled.emit();
@@ -344,7 +456,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('should save through the mutation service, reload the catalog and close the modal', async () => {
     await createFixture();
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
     const payload: UpdateParameterPayload = { value: 12, reason: 'Ajuste por calibración' };
 
@@ -361,7 +473,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('should reuse the same Idempotency-Key when the admin retries in the same modal', async () => {
     await createFixture();
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
     const failure = new Subject<ParameterToEdit>();
     updateResult = failure;
@@ -377,7 +489,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('should keep the modal open with the backend message when the save fails', async () => {
     await createFixture();
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
     const failure = new Subject<ParameterToEdit>();
     updateResult = failure;
@@ -394,7 +506,7 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('should explain a 403 when saving', async () => {
     await createFixture();
-    editButtonOf('PAR-01')?.click();
+    pickAction('PAR-01', 'Editar');
     fixture.detectChanges();
     const failure = new Subject<ParameterToEdit>();
     updateResult = failure;
@@ -406,11 +518,143 @@ describe('ParameterCatalogPageComponent', () => {
     expect(modal()?.requestError()).toBe('No tenés permisos para modificar parámetros.');
   });
 
-  it('should navigate to the history of a parameter', async () => {
-    await createFixture();
+  describe('history in the side panel', () => {
+    function historyPanel(): HTMLElement | null {
+      return element().querySelector('app-parameter-history-panel');
+    }
 
-    fixture.componentInstance.viewHistory('PAR-01');
+    it('should open the history of a row in the side panel without navigating', async () => {
+      await createFixture();
 
-    expect(navigate).toHaveBeenCalledWith(['/admin/parameters', 'PAR-01', 'history']);
+      pickAction('PAR-01', 'Historial');
+      fixture.detectChanges();
+
+      expect(historyPanel()).not.toBeNull();
+      expect(historyKeyAsked()).toBe('PAR-01');
+      expect(element().querySelector('aside')?.getAttribute('aria-label')).toBe(
+        'Historial de parámetro',
+      );
+    });
+
+    it('should list the versions newest first', async () => {
+      await createFixture();
+
+      pickAction('PAR-01', 'Historial');
+      fixture.detectChanges();
+
+      const badges = Array.from(historyPanel()?.querySelectorAll('generic-badge') ?? [], badge =>
+        badge.textContent?.trim(),
+      );
+      expect(badges).toEqual(['v2', 'v1']);
+    });
+
+    it('should close the edit form when the history opens, and the history when editing starts', async () => {
+      await createFixture();
+      pickAction('PAR-01', 'Editar');
+      fixture.detectChanges();
+      expect(modal()).not.toBeNull();
+
+      pickAction('PAR-01', 'Historial');
+      fixture.detectChanges();
+      expect(modal()).toBeNull();
+      expect(historyPanel()).not.toBeNull();
+
+      pickAction('PAR-01', 'Editar');
+      fixture.detectChanges();
+      expect(historyPanel()).toBeNull();
+      expect(modal()).not.toBeNull();
+    });
+
+    it('should mark the row whose history is open', async () => {
+      await createFixture();
+
+      pickAction('PAR-01', 'Historial');
+      fixture.detectChanges();
+
+      expect(rowOf('PAR-01')?.querySelector('.param-key')?.classList).toContain('is-editing');
+    });
+
+    it('should close with the close button', async () => {
+      await createFixture();
+      pickAction('PAR-01', 'Historial');
+      fixture.detectChanges();
+
+      historyPanel()
+        ?.querySelector<HTMLButtonElement>('button[aria-label="Cerrar historial"]')
+        ?.click();
+      fixture.detectChanges();
+
+      expect(historyPanel()).toBeNull();
+      expect(element().querySelector('.is-editing')).toBeNull();
+    });
+
+    it('should not open while a change is being saved', async () => {
+      await createFixture();
+      fixture.componentInstance.saving.set(true);
+
+      fixture.componentInstance.viewHistory('PAR-01');
+      fixture.detectChanges();
+
+      expect(historyPanel()).toBeNull();
+    });
+  });
+
+  describe('export', () => {
+    function pickFormat(label: string): void {
+      element().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+      fixture.detectChanges();
+      Array.from(
+        element().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'),
+      )
+        .find(item => item.textContent?.trim() === label)
+        ?.click();
+      fixture.detectChanges();
+    }
+
+    it('offers to export the catalog from the header, with the formats it can download', async () => {
+      await createFixture();
+
+      const trigger = element().querySelector('.page-head generic-dropdown');
+      expect(trigger?.textContent).toContain('Exportar');
+    });
+
+    it('downloads the real parameters as JSON, without the static references', async () => {
+      await createFixture();
+
+      pickFormat('JSON');
+
+      expect(exportService.exportToJson).toHaveBeenCalledWith(
+        [
+          { key: 'PAR-01', name: 'Intentos diarios', value: 10, version: 1 },
+          { key: 'PAR-19', name: '', value: 5, version: 2 },
+        ],
+        expect.stringMatching(/^parametros-globales-\d{4}-\d{2}-\d{2}$/),
+      );
+    });
+
+    it('downloads the real parameters as CSV with readable headers', async () => {
+      await createFixture();
+
+      pickFormat('CSV');
+
+      expect(exportService.exportToCsv).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.stringMatching(/^parametros-globales-/),
+        [
+          { key: 'key', header: 'Clave' },
+          { key: 'name', header: 'Nombre' },
+          { key: 'value', header: 'Valor' },
+          { key: 'version', header: 'Versión' },
+        ],
+      );
+    });
+
+    it('offers nothing to export while there is no data', async () => {
+      await createFixture({ value: [] });
+
+      expect(element().querySelector('.page-head generic-dropdown')).toBeNull();
+      fixture.componentInstance.exportCatalog('json');
+      expect(exportService.exportToJson).not.toHaveBeenCalled();
+    });
   });
 });

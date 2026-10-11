@@ -7,6 +7,7 @@ import { InMemoryRoadmapAdapter } from './in-memory-roadmap.adapter';
 import { CONTENT_LINK_FAILED, NewActivity, Roadmap } from './roadmap.models';
 import { COURSE_SEED_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 const OTHER_COURSE = '22222222-2222-2222-2222-222222222222';
 
@@ -399,6 +400,34 @@ describe('RoadmapStore', () => {
     expect(node?.available).toBe(false);
   });
 
+  it('level() loads the backend level of the open course (HU-38)', () => {
+    const level = {
+      level: 2,
+      totalXp: 600,
+      currentLevelXp: 500,
+      nextLevelXp: 1200,
+      xpToNextLevel: 600,
+      maxLevel: false,
+    };
+    const spy = vi.spyOn(port, 'getMyLevel').mockReturnValue(of(level));
+
+    expect(store.level()).toBeUndefined(); // nothing is fetched before a screen opens a course
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(spy).toHaveBeenCalledWith(OTHER_COURSE);
+    expect(store.level()).toEqual(level);
+  });
+
+  it('level() stays empty when the backend refuses it (teacher, or student not enrolled)', () => {
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => ({ status: 403 })));
+
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+
+    expect(store.level()).toBeUndefined();
+  });
+
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
     vi.spyOn(port, 'getProgress').mockReturnValue(
       of({
@@ -419,6 +448,27 @@ describe('RoadmapStore', () => {
     TestBed.tick();
 
     expect([...store.completedNodeIds()]).toEqual(['read-content', 'approved-challenge']);
+  });
+
+  it('refetches progress when the signed-in student changes', () => {
+    const getProgress = vi
+      .spyOn(port, 'getProgress')
+      .mockImplementation((studentId, courseCohortId) =>
+        of({ studentId, courseCohortId, xpTotal: 0, currentLives: 3, nodes: [] }),
+      );
+    // The in-memory getMyLevel reads progress itself; keep it out of the getProgress calls.
+    vi.spyOn(port, 'getMyLevel').mockReturnValue(throwError(() => new Error('not under test')));
+    const auth = TestBed.inject(AuthService);
+    const user = { email: '', firstName: '', lastName: '', role: 'student' };
+
+    auth.currentUser.set({ ...user, id: 'student-a' });
+    store.open(OTHER_COURSE);
+    TestBed.tick();
+    auth.currentUser.set({ ...user, id: 'student-b' });
+    TestBed.tick();
+
+    expect(getProgress).toHaveBeenLastCalledWith('student-b', OTHER_COURSE);
+    expect(store.progress()?.studentId).toBe('student-b');
   });
 
   describe('materials of Courses (T-04.3)', () => {

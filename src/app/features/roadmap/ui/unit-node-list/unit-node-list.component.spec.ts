@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Router, provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
@@ -68,13 +68,41 @@ describe('UnitNodeListComponent', () => {
     expect(el.querySelectorAll('ul > li').length).toBe(3);
   });
 
-  it('links every enabled or completed node to its chest in the unit world', () => {
+  it('links every enabled or completed node to its place in the unit world', () => {
     const links = [...render([read, pending, locked('n-3', 'no_lives')]).querySelectorAll('a')];
 
     expect(links.map(a => a.getAttribute('href'))).toEqual([
       '/roadmap/play/course-1/u1?node=n-1',
       '/roadmap/play/course-1/u1?node=n-2',
     ]);
+  });
+
+  it('keeps the query params already in the URL, like a ?biome= preview', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?biome=space');
+    const links = [...render([read]).querySelectorAll('a')];
+
+    expect(links.map(a => a.getAttribute('href'))).toEqual([
+      '/roadmap/play/course-1/u1?biome=space&node=n-1',
+    ]);
+  });
+
+  it('tells the page every tap of a node, also a repeated one', () => {
+    // The router would navigate to an unknown route here: only the event matters
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(UnitNodeListComponent);
+    fixture.componentRef.setInput('nodes', [read, pending]);
+    fixture.componentRef.setInput('courseCohortId', 'course-1');
+    fixture.componentRef.setInput('sectionId', 'u1');
+    fixture.detectChanges();
+    const picked: string[] = [];
+    fixture.componentInstance.picked.subscribe(id => picked.push(id));
+
+    const [first, second] = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
+    first.click();
+    first.click();
+    second.click();
+
+    expect(picked).toEqual(['n-1', 'n-1', 'n-2']);
   });
 
   it('shows non-content nodes with their type and written status', () => {

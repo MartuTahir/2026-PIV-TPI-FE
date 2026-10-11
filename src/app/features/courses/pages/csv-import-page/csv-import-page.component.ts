@@ -1,13 +1,18 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
+import {
+  buildRosterTemplateCsv,
+  CsvImportResult,
+  CSV_TEMPLATE_FILE_NAME,
+} from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
@@ -51,19 +56,19 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
 
       <app-csv-import-panel
         [submitting]="isBusy() || isReadOnly()"
+        [addingEmail]="isAddingEmail()"
         [errorMessage]="errorMessage()"
         [successMessage]="successMessage()"
+        [successTitle]="successTitle()"
         (downloadTemplate)="downloadTemplate()"
         (uploadFile)="submitRoster($event)"
+        (addEmail)="addSingleEmail($event)"
       />
 
       @if (importResult(); as result) {
-        <app-csv-import-summary
-          [result]="result"
-          [open]="isSummaryOpen()"
-          (openChange)="isSummaryOpen.set($event)"
-          (closed)="closeSummary()"
-        />
+        @if (isSummaryOpen()) {
+          <app-csv-import-summary [result]="result" (closed)="closeSummary()" />
+        }
       }
     </section>
   `,
@@ -80,9 +85,9 @@ import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-impor
       max-width: 56rem;
       margin: 0 auto;
       padding: 2rem 2.25rem;
-      background: var(--surface-card, #232220);
-      border: 2px solid var(--border-panel, #5c5549);
-      box-shadow: 0 16px 36px var(--shadow-modal, rgba(0, 0, 0, 0.45));
+      background: var(--tpi-surface);
+      border: 2px solid var(--tpi-border);
+      box-shadow: var(--tpi-shadow-modal);
     }
 
     .pixel {
@@ -157,6 +162,7 @@ export class CsvImportPageComponent {
   private readonly router = inject(Router);
   private readonly persistBlob = inject(BLOB_SAVER);
   private readonly cohortFacade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort identifier resolved from route parameter. */
   readonly cohortId = input<string>();
@@ -167,49 +173,40 @@ export class CsvImportPageComponent {
   /** True while a download or an upload request is in flight. */
   readonly isBusy = signal(false);
 
+  /** True while the single-email addition request is in flight. */
+  readonly isAddingEmail = signal(false);
+
   /** Error message shown when the download or the import fails. */
   readonly errorMessage = signal('');
 
   /** Success message shown after a completed import. */
   readonly successMessage = signal('');
 
-  /** Last import result, used to feed the summary modal. */
+  /** Title of the success callout: the import one, or the single-email one. */
+  private readonly successTitleKey = signal('csvImport.importedTitle');
+  readonly successTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(this.successTitleKey());
+  });
+
+  /** Last import result, used to feed the summary panel. */
   readonly importResult = signal<CsvImportResult | null>(null);
 
-  /** Whether the import summary modal is visible. */
+  /** Whether the import summary panel is visible. */
   readonly isSummaryOpen = signal(false);
 
   private get effectiveCohortId(): string {
     return this.cohortId() ?? this.cohortFacade.cohort()?.id ?? '';
   }
 
+  /**
+   * Saves the one-column template built in the browser. The legacy
+   * four-column file from the backend keeps being accepted on upload.
+   */
   downloadTemplate(): void {
-    const id = this.effectiveCohortId;
-    if (!id) {
-      this.errorMessage.set('No se encontró el identificador de la cohorte.');
-      return;
-    }
-
     this.errorMessage.set('');
     this.successMessage.set('');
-    this.isBusy.set(true);
-
-    this.service
-      .downloadTemplate(id)
-      .pipe(finalize(() => this.isBusy.set(false)))
-      .subscribe({
-        next: blob =>
-          this.persistBlob(blob, id ? `plantilla-padron-${id}.csv` : CSV_TEMPLATE_FILE_NAME),
-        error: (error: unknown) => {
-          if (error instanceof ApiError) {
-            this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error) {
-            this.errorMessage.set(error.message || 'No se pudo descargar la plantilla.');
-          } else {
-            this.errorMessage.set('No se pudo descargar la plantilla.');
-          }
-        },
-      });
+    this.persistBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
   }
 
   submitRoster(file: File): void {
@@ -234,25 +231,73 @@ export class CsvImportPageComponent {
         next: result => {
           this.importResult.set(result);
           this.isSummaryOpen.set(true);
+          this.successTitleKey.set('csvImport.importedTitle');
           this.successMessage.set(
-            `Se procesaron ${result.processedCount} filas (${result.addedCount} agregadas).`,
+            this.i18n.t('csvImport.processed', {
+              processed: result.processedCount,
+              added: result.addedCount,
+            }),
           );
         },
         error: (error: unknown) => {
           if (error instanceof ApiError) {
             this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error) {
-            this.errorMessage.set(error.message || 'No se pudo enviar el padrón.');
+          } else if (error instanceof Error && error.message) {
+            this.errorMessage.set(error.message);
           } else {
-            this.errorMessage.set('No se pudo enviar el padrón.');
+            this.errorMessage.set(this.i18n.t('csvImport.importFailed'));
           }
         },
       });
   }
 
-  /** Hides the import summary modal. */
+  /** Hides the import summary panel. */
   closeSummary(): void {
     this.isSummaryOpen.set(false);
+  }
+
+  /** Adds one email to the roster; an already present email is reported as duplicate. */
+  addSingleEmail(email: string): void {
+    const id = this.effectiveCohortId;
+    if (!id) {
+      this.errorMessage.set('No se encontró el identificador de la cohorte.');
+      return;
+    }
+    if (this.isReadOnly()) {
+      this.errorMessage.set('No tenés permisos de edición para agregar alumnos en esta cohorte.');
+      return;
+    }
+
+    this.errorMessage.set('');
+    this.successMessage.set('');
+    this.isAddingEmail.set(true);
+
+    this.service
+      .addRosterEntry(id, email)
+      .pipe(finalize(() => this.isAddingEmail.set(false)))
+      .subscribe({
+        next: () => {
+          // An active cohort sends the invitation right away; a draft keeps it until activation.
+          if (this.cohortFacade.cohort()?.status === 'ACTIVE') {
+            this.successTitleKey.set('csvImport.invitedTitle');
+            this.successMessage.set(this.i18n.t('csvImport.invitedMessage', { email }));
+          } else {
+            this.successTitleKey.set('csvImport.addedTitle');
+            this.successMessage.set(this.i18n.t('csvImport.addedMessage', { email }));
+          }
+        },
+        error: (error: unknown) => {
+          if (error instanceof ApiError && error.slug === 'duplicate-roster-entry') {
+            this.errorMessage.set(this.i18n.t('csvImport.duplicateEntry'));
+            return;
+          }
+          if (error instanceof ApiError) {
+            this.errorMessage.set(error.problem.detail || error.problem.title);
+          } else {
+            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
+          }
+        },
+      });
   }
 
   /** Closes the import window navigating back to the cohort roster or course list. */

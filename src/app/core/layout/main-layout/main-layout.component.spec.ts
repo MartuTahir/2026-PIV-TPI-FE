@@ -11,7 +11,7 @@ import { AuthService } from '../../auth/auth.service';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { TokenStoreService } from '../../services/token-store.service';
-import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { MainLayoutComponent } from './main-layout.component';
 
 @Component({ standalone: true, template: '<p>page</p>' })
@@ -54,7 +54,14 @@ describe('MainLayoutComponent', () => {
             logout,
           },
         },
-        { provide: TokenStoreService, useValue: { roles: signal<Role[]>([role]) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: signal<Role[]>([role]),
+            hasAnyRole: (allowed: Role[]): boolean => allowed.includes(role),
+            isAdmin: (): boolean => role === 'ADMIN',
+          },
+        },
       ],
     });
     router = TestBed.inject(Router);
@@ -104,6 +111,24 @@ describe('MainLayoutComponent', () => {
       link.getAttribute('href'),
     );
     expect(links).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary.map(item => item.path));
+  });
+
+  it('gives a GESTOR only the Backoffice groups they may open', () => {
+    create('GESTOR');
+
+    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(['/admin', '/admin/users']);
+  });
+
+  it('gives an ADMIN the overview and every Backoffice group', () => {
+    create('ADMIN');
+
+    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
+      link.getAttribute('href'),
+    );
+    expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
   });
 
   it('signs out and goes to the login page', () => {

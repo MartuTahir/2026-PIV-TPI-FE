@@ -1,46 +1,77 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { conversationKindLabel, Conversation } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
-import type { ChatRoom } from '../../data-access/chat.models';
 
-/** Lists chat rooms from `GET /api/chat/rooms`. */
+/** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    RouterLink,
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    GenericBadge,
+  ],
   template: `
     <section class="rooms">
       <header class="rooms__header">
-        <h2 class="rooms__title">Chat</h2>
-        <p class="rooms__lead">
-          Salas disponibles. El historial de mensajes todavía no está en el backend.
-        </p>
+        <div class="rooms__header-main">
+          <div>
+            <h2 class="rooms__title">Chat</h2>
+            <p class="rooms__lead">
+              Salas que ya podés ver, incluidas las conversaciones 1 a 1. Si el curso está inactivo,
+              la fila sigue y no se puede escribir.
+            </p>
+          </div>
+          @if (isProfessorOrAdmin()) {
+            <generic-button variant="secondary" size="sm" type="button" routerLink="/chat/appeals">
+              Bandeja de Apelaciones
+            </generic-button>
+          }
+        </div>
       </header>
 
-      @if (roomsResource.isLoading()) {
+      @if (conversations.isLoading()) {
         <generic-spinner label="Cargando salas" />
-      } @else if (roomsResource.error()) {
+      } @else if (conversations.error()) {
         <generic-callout tone="red" title="Error">
           <p>No se pudieron cargar las salas.</p>
-          <generic-button variant="ghost" size="sm" type="button" (click)="roomsResource.reload()">
+          <generic-button variant="ghost" size="sm" type="button" (click)="conversations.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
-      } @else if ((roomsResource.value()?.length ?? 0) === 0) {
+      } @else if (visibleRooms().length === 0) {
         <generic-empty-state
           title="Sin salas"
-          description="Cuando el servicio de chat publique salas, van a aparecer acá."
+          description="Cuando se abra una conversación con un compañero, un profesor o el equipo, va a aparecer acá."
         />
       } @else {
         <ul class="rooms__list">
-          @for (room of roomsResource.value() ?? []; track room.id) {
+          @for (room of visibleRooms(); track room.id) {
             <li>
-              <button type="button" class="rooms__item" (click)="open(room)">
-                <strong>{{ room.name }}</strong>
-              </button>
+              <a
+                class="rooms__item"
+                [routerLink]="roomRoute(room)"
+                [attr.aria-label]="'Abrir sala ' + conversationKindLabel(room.kind)"
+              >
+                <strong>{{ conversationKindLabel(room.kind) }}</strong>
+                <generic-badge [tone]="room.canWrite ? 'success' : 'gold'" size="sm">
+                  {{ room.canWrite ? 'Abierta' : 'Solo lectura' }}
+                </generic-badge>
+              </a>
             </li>
           }
         </ul>
@@ -57,6 +88,13 @@ import type { ChatRoom } from '../../data-access/chat.models';
       display: grid;
       gap: 1rem;
       max-width: 40rem;
+    }
+
+    .rooms__header-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
     }
 
     .rooms__title,
@@ -77,7 +115,10 @@ import type { ChatRoom } from '../../data-access/chat.models';
     }
 
     .rooms__item {
-      display: grid;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
       width: 100%;
       padding: 1rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -85,6 +126,7 @@ import type { ChatRoom } from '../../data-access/chat.models';
       background: var(--tpi-surface, #fff);
       color: var(--tpi-text, #1a1a2e);
       text-align: left;
+      text-decoration: none;
       cursor: pointer;
     }
   `,
@@ -92,11 +134,21 @@ import type { ChatRoom } from '../../data-access/chat.models';
 })
 export class ChannelListPageComponent {
   private readonly chat = inject(ChatService);
-  private readonly router = inject(Router);
+  private readonly tokenStore = inject(TokenStoreService);
 
-  readonly roomsResource = this.chat.rooms;
+  readonly conversations = this.chat.conversations;
+  readonly conversationKindLabel = conversationKindLabel;
+  readonly visibleRooms = computed(() =>
+    (this.conversations.value() ?? []).filter(room => room.access !== 'HIDDEN'),
+  );
 
-  open(room: ChatRoom): void {
-    void this.router.navigate(['/chat', room.id]);
+  readonly isProfessorOrAdmin = computed(() => {
+    const roles = this.tokenStore.roles();
+    return roles.includes('PROFESSOR') || roles.includes('ADMIN');
+  });
+
+  /** A student-teacher room opens the institutional view; the rest, the generic one. */
+  roomRoute(room: Conversation): string[] {
+    return room.kind === 'STUDENT_TEACHER' ? ['/chat/direct', room.id] : ['/chat', room.id];
   }
 }

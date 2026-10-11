@@ -30,7 +30,10 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
         {
           provide: ChallengesService,
           useValue: {
-            getChallengeById: (_id: string): Observable<{ retries: number }> => of({ retries: 2 }),
+            getChallengeVersions: (_id: string): Observable<{ retries: number }[]> =>
+              of([{ retries: 2 }]),
+            getOwnChallenges: (): Observable<{ content: { id: string; retries: number }[] }> =>
+              of({ content: [] }),
           },
         },
         {
@@ -362,9 +365,9 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
     const fixture = await create(COURSE_SEED_ID);
     const component = fixture.componentInstance;
     const challenges = TestBed.inject(ChallengesService) as unknown as {
-      getChallengeById: (id: string) => ReturnType<ChallengesService['getChallengeById']>;
+      getChallengeVersions: (id: string) => ReturnType<ChallengesService['getChallengeVersions']>;
     };
-    vi.spyOn(challenges, 'getChallengeById').mockReturnValue(
+    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
       throwError(() => new Error('motor down')),
     );
     const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
@@ -375,6 +378,30 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
 
     expect(component.editing()?.nodeId).toBe(node.id);
     expect(component.retriesFromMotor()).toBeNull();
+  });
+
+  it('reads the retries from the catalogue when the version history is not owned', async () => {
+    const fixture = await create(COURSE_SEED_ID);
+    const component = fixture.componentInstance;
+    const challenges = TestBed.inject(ChallengesService) as unknown as {
+      getChallengeVersions: (id: string) => ReturnType<ChallengesService['getChallengeVersions']>;
+      getOwnChallenges: () => ReturnType<ChallengesService['getOwnChallenges']>;
+    };
+    vi.spyOn(challenges, 'getChallengeVersions').mockReturnValue(
+      throwError(() => new Error('403 forbidden')),
+    );
+    const section = component.store.sections().find(s => s.activities.some(a => a.challengeId));
+    const node = section?.activities.find(a => a.challengeId);
+    if (!section || !node) throw new Error('seed has no node with challengeId to test against');
+    vi.spyOn(challenges, 'getOwnChallenges').mockReturnValue(
+      of({
+        content: [{ id: node.challengeId, retries: 4 }],
+      }) as unknown as ReturnType<ChallengesService['getOwnChallenges']>,
+    );
+
+    component.editNode(section.id, node);
+
+    expect(component.retriesFromMotor()).toBe(4);
   });
 
   describe('read-only sections with editable nodes (HU-37, T-37.5)', () => {

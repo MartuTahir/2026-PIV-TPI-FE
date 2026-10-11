@@ -3,12 +3,14 @@ import { Injectable, inject } from '@angular/core';
 import { catchError, map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { mapBlobProblem } from '../../../core/http/blob-problem';
 
 import {
   CourseBaseResponse,
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CohortGitConfigResponse } from './cohort-git.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
@@ -31,6 +33,13 @@ import {
   COHORT_ROSTER_EXPORT_ENDPOINT,
   CohortRosterPageResponse,
 } from './roster.models';
+import {
+  InvitationRosterPageResponse,
+  InvitationStatus,
+  InvitationSummary,
+  ResendInvitationsResponse,
+  SendInvitationsResponse,
+} from './cohort-invitations.models';
 
 /**
  * Example data-access service for the Courses feature.
@@ -73,7 +82,9 @@ export class CoursesService {
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
         : {}),
+      ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
+      ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),
     };
     return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
@@ -100,10 +111,24 @@ export class CoursesService {
     );
   }
 
-  /** Activates a draft Course Cohort after backend readiness validations succeed. */
-  activateCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+  /**
+   * Activates a draft Course Cohort after backend readiness validations succeed.
+   * When `aiEnabled` is omitted the cohort keeps its current AI setting.
+   */
+  activateCourseCohort(cohortId: string, aiEnabled?: boolean): Observable<CourseCohortResponse> {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
+      aiEnabled === undefined ? {} : { aiEnabled },
+    );
+  }
+
+  /**
+   * Archives an active Course Cohort. Rejected with 409 (reason in `code`) while
+   * something academic is pending, or 503 when Motor de Desafíos is unavailable.
+   */
+  archiveCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, Record<string, never>>(
+      `/course/course-cohorts/${cohortId}/archive`,
       {},
     );
   }
@@ -111,6 +136,11 @@ export class CoursesService {
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
     return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+  }
+
+  /** Retrieves the safe Git configuration of a Course Cohort. */
+  getCohortGitConfig(cohortId: string): Observable<CohortGitConfigResponse> {
+    return this.httpService.get<CohortGitConfigResponse>(`/course/course-cohorts/${cohortId}/git`);
   }
 
   /**
@@ -374,6 +404,14 @@ export class CoursesService {
     );
   }
 
+  /** Withdraws an active, validated enrollment, with a mandatory reason (audited). */
+  withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/withdraw`,
+      { reason },
+    );
+  }
+
   /**
    * Updates the configurable data of a course cohort (display name, description,
    * color and dates). Only the fields present in the payload change.
@@ -387,6 +425,94 @@ export class CoursesService {
     return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
       payload,
+    );
+  }
+
+  /**
+   * Declarative query resource for the roster annotated with the invitation
+   * state, optionally filtered by `invitationStatus` (the students endpoint).
+   *
+   * The filter keeps its camelCase name on purpose: query parameters are not
+   * converted by `caseConverterInterceptor`, and Courses keeps them camelCase
+   * (its snake_case migration renamed HTTP bodies only).
+   */
+  getCohortInvitationRosterResource(
+    cohortId: () => string | null | undefined,
+    search: () => string,
+    page: () => number,
+    size: () => number,
+    status: () => InvitationStatus | 'ALL' | null | undefined,
+  ): HttpResourceRef<InvitationRosterPageResponse | undefined> {
+    return this.httpService.resource<InvitationRosterPageResponse>(() => {
+      const id = cohortId();
+      if (!id) {
+        return '';
+      }
+      const params = new URLSearchParams();
+      params.set('page', page().toString());
+      params.set('size', size().toString());
+      const query = search().trim();
+      if (query) {
+        params.set('search', query);
+      }
+      const invitationStatus = status();
+      if (invitationStatus && invitationStatus !== 'ALL') {
+        params.set('invitationStatus', invitationStatus);
+      }
+      return `${COHORT_ROSTER_ENDPOINT.replace('{cohortId}', encodeURIComponent(id))}?${params.toString()}`;
+    });
+  }
+
+  /** Counters of every invitation status for one cohort. */
+  getInvitationSummaryResource(
+    cohortId: () => string | null | undefined,
+  ): HttpResourceRef<InvitationSummary | undefined> {
+    return this.httpService.resource<InvitationSummary>(() => {
+      const id = cohortId();
+      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/invitations/summary` : '';
+    });
+  }
+
+  /** Asks Courses to invite every entry nobody invited yet. */
+  sendPendingInvitations(cohortId: string): Observable<SendInvitationsResponse> {
+    return this.httpService.post<SendInvitationsResponse, Record<string, never>>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/send`,
+      {},
+    );
+  }
+
+  /** Invites the given entries again, rotating their links. */
+  resendInvitations(
+    cohortId: string,
+    rosterEntryIds: string[],
+  ): Observable<ResendInvitationsResponse> {
+    return this.httpService.post<ResendInvitationsResponse, { rosterEntryIds: string[] }>(
+      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/resend`,
+      { rosterEntryIds },
+    );
+  }
+
+  /**
+   * Downloads the "did not reach the student" report as a CSV. Until
+   * Notificaciones reports real bounces, FAILED and BOUNCED mean "not
+   * delivered".
+   */
+  exportInvitationReportCsv(
+    cohortId: string,
+    statuses: readonly InvitationStatus[] = ['FAILED', 'BOUNCED'],
+  ): Observable<Blob> {
+    if (!cohortId) {
+      return throwError(() => new Error('Falta el identificador de la cohorte.'));
+    }
+    const params = new URLSearchParams();
+    if (statuses.length > 0) {
+      params.set('status', statuses.join(','));
+    }
+    const query = params.toString();
+    return mapBlobProblem(
+      this.httpService.getBlob(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
+      ),
     );
   }
 }

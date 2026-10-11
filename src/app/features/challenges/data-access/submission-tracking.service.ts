@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import { inject, Injectable, ResourceRef } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -17,12 +18,14 @@ import {
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
-import { Challenge } from '../types/challenge-response';
+import { ChallengeCatalog, ChallengeVersion } from '../types/challenge-response';
 import {
   TrackingAttempt,
+  TrackingChallenge,
   TrackingContext,
   TrackingSnapshot,
   trackingStudentIds,
@@ -44,8 +47,10 @@ type AttemptHistoryItem = Pick<TrackingAttempt, 'attemptId' | 'status'> &
       | 'submittedAt'
       | 'completedAt'
       | 'score'
+      | 'effectiveScore'
       | 'verdict'
       | 'closureReason'
+      | 'late'
     >
   >;
 
@@ -67,7 +72,7 @@ export class SubmissionTrackingService {
     const challengePath = this.challenges + '/' + encodeURIComponent(context.challengeId);
     const cohortPath = '/course/course-cohorts/' + encodeURIComponent(context.cohortId);
     return forkJoin({
-      challenge: this.http.get<Challenge>(challengePath),
+      challenge: this.challengeHeader(challengePath),
       cohort: this.http.get<CourseCohortDetail>(cohortPath),
       // Names are a nicety: a failing roster degrades to "name unavailable" instead of no screen.
       roster: this.allPages<RosterStudent>(
@@ -88,6 +93,30 @@ export class SubmissionTrackingService {
         roster: roster ?? [],
         rosterUnavailable: roster === null,
         ...students,
+      })),
+    );
+  }
+
+  /**
+   * Header data of the tracked challenge. The identity lookup never carries the
+   * title, so it is read from the owned version history; a professor who is not
+   * the author cannot read that history, the header degrades to no title and the
+   * refusal stays out of the global toast, since this screen already absorbs it.
+   */
+  private challengeHeader(challengePath: string): Observable<TrackingChallenge> {
+    return forkJoin({
+      catalog: this.http.get<ChallengeCatalog>(challengePath),
+      versions: this.http
+        .get<ChallengeVersion[]>(challengePath + '/versiones', {
+          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        })
+        .pipe(catchError(() => of(null))),
+    }).pipe(
+      map(({ catalog, versions }) => ({
+        id: catalog.id,
+        title: versions?.[0]?.title ?? null,
+        currentVersion: catalog.currentVersion,
+        type: catalog.type,
       })),
     );
   }
@@ -134,8 +163,10 @@ export class SubmissionTrackingService {
                 submittedAt: item.submittedAt ?? null,
                 completedAt: item.completedAt ?? null,
                 score: item.score ?? null,
+                effectiveScore: item.effectiveScore ?? null,
                 verdict: item.verdict ?? null,
                 closureReason: item.closureReason ?? null,
+                late: item.late ?? false,
               })),
             )
             .sort(
@@ -157,6 +188,19 @@ export class SubmissionTrackingService {
         encodeURIComponent(attemptId) +
         '/anulacion',
       { reason: reason.trim() },
+    );
+  }
+
+  /** Records a professor's manual grade for a submitted or pending-manual attempt. */
+  grade(context: TrackingContext, attemptId: string, score: number): Observable<void> {
+    return this.http.post<void>(
+      this.challenges +
+        '/' +
+        encodeURIComponent(context.challengeId) +
+        '/intentos/' +
+        encodeURIComponent(attemptId) +
+        '/calificacion',
+      { score },
     );
   }
 

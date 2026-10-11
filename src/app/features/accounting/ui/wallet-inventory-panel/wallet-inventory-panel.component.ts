@@ -9,15 +9,15 @@ import {
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
-import { countSlots, getAvailableItems } from '../../data-access/accounting-stock';
-import { AVAILABLE_SECTIONS, CHALLENGE_TYPE_META } from '../../data-access/accounting.models';
+import { countUnits, groupByScope } from '../../data-access/accounting-stock';
+import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 
 /**
- * Compact inventory of one course for the wallet view: equipped slots per
- * challenge type, the available items, a legend and a detail line for the
- * item the student picked. Dragging lives in the full inventory tab.
+ * Compact inventory of one course for the wallet view: the equipped items by scope, how
+ * many a challenge in progress reserved, the available items, a legend and a detail line
+ * for the item the student picked.
  */
 @Component({
   selector: 'app-wallet-inventory-panel',
@@ -32,23 +32,28 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
       <div class="block">
         <p class="subhead">
           <span>Equipados</span>
-          <span class="muted">{{ equippedCount() }} de {{ totalSlots() }} ranuras</span>
+          <span class="muted">{{ equippedCount() }} ítems</span>
         </p>
-        @for (group of course().equippedItems; track group.challengeType) {
+        @for (group of equippedByScope(); track group.section.scope) {
           <div class="equipped">
             <generic-badge
-              [tone]="meta[group.challengeType].tone"
-              [appearance]="meta[group.challengeType].appearance"
+              [tone]="group.section.tone"
+              [appearance]="group.section.appearance"
               size="sm"
             >
-              {{ meta[group.challengeType].label }}
+              {{ group.section.label }}
             </generic-badge>
             <div class="slots">
-              @for (slot of group.slots; track $index) {
-                <app-accounting-item-slot [item]="slot" size="sm" />
+              @for (item of group.items; track item.id) {
+                <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
               }
             </div>
           </div>
+        } @empty {
+          <p class="muted">Todavía no equipaste ítems.</p>
+        }
+        @if (reservedCount() > 0) {
+          <p class="muted reserved">{{ reservedCount() }} en uso en un desafío</p>
         }
       </div>
 
@@ -69,20 +74,16 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
                   [attr.aria-label]="item.name"
                   (click)="pickedId.set(item.id)"
                 >
-                  <app-accounting-item-slot
-                    [item]="item"
-                    [quantity]="item.availableQuantity"
-                    size="sm"
-                  />
+                  <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
                 </button>
               </li>
             }
           </ul>
         } @else {
-          <p class="muted">Todavía no desbloqueaste ítems en este curso.</p>
+          <p class="muted">No tenés ítems disponibles en este curso.</p>
         }
         <ul class="legend" aria-label="Referencias">
-          @for (section of sections; track section.type) {
+          @for (section of sections; track section.scope) {
             <li>
               <generic-badge [tone]="section.tone" [appearance]="section.appearance" size="sm">
                 {{ section.label }}
@@ -97,13 +98,13 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
           <b>{{ item.name }}</b>
           {{ item.description ?? '' }}
         } @else {
-          Tocá un ítem para ver qué hace y en qué desafíos se equipa.
+          Tocá un ítem para ver qué hace y en qué desafíos aplica.
         }
       </p>
 
       <footer class="actions">
         <generic-button variant="secondary" (click)="market.emit()">Mercado</generic-button>
-        <generic-button variant="gold" (click)="manage.emit()">Equipar ítems</generic-button>
+        <generic-button variant="gold" (click)="manage.emit()">Ver inventario</generic-button>
       </footer>
     </section>
   `,
@@ -113,13 +114,13 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
 export class WalletInventoryPanelComponent {
   readonly course = input.required<CourseAccounting>();
 
-  /** Emitted by "Equipar ítems": the page opens the full inventory tab. */
+  /** Emitted by "Ver inventario": the page opens the full inventory tab. */
   readonly manage = output<void>();
   /** Emitted by "Mercado": the page opens the market of this course. */
   readonly market = output<void>();
 
-  protected readonly meta = CHALLENGE_TYPE_META;
-  protected readonly sections = AVAILABLE_SECTIONS;
+  /** Legend of the scopes; the unknown one is never offered as a reference. */
+  protected readonly sections = ITEM_SCOPE_SECTIONS.filter(s => s.scope !== 'UNSPECIFIED');
   /** A computed so the reset below only follows the id, not every refresh of the course object. */
   private readonly courseId = computed(() => this.course().courseId);
 
@@ -129,18 +130,20 @@ export class WalletInventoryPanelComponent {
     computation: () => null,
   });
 
-  protected readonly available = computed(() => getAvailableItems(this.course()));
+  protected readonly available = computed(() => this.course().unlockedItems);
 
   /** The picked item if it is still available in the course stock. */
   protected readonly selected = computed<AccountingItem | null>(
     () => this.available().find(item => item.id === this.pickedId()) ?? null,
   );
 
-  protected readonly totalItems = computed(() =>
-    this.course().unlockedItems.reduce((total, item) => total + item.quantity, 0),
-  );
+  /** Every unit the student owns in the course, in any state but consumed. */
+  protected readonly totalItems = computed(() => {
+    const { unlockedItems, equippedItems, reservedItems } = this.course();
+    return countUnits(unlockedItems) + countUnits(equippedItems) + countUnits(reservedItems);
+  });
 
-  private readonly slots = computed(() => countSlots(this.course()));
-  protected readonly totalSlots = computed(() => this.slots().total);
-  protected readonly equippedCount = computed(() => this.slots().equipped);
+  protected readonly equippedByScope = computed(() => groupByScope(this.course().equippedItems));
+  protected readonly equippedCount = computed(() => countUnits(this.course().equippedItems));
+  protected readonly reservedCount = computed(() => countUnits(this.course().reservedItems));
 }

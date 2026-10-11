@@ -121,7 +121,7 @@ const MAX_QUESTION_LENGTH = 1000;
         height: 100%;
         min-height: 32rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
         overflow: hidden;
       }
@@ -175,8 +175,8 @@ const MAX_QUESTION_LENGTH = 1000;
         gap: 0.5rem;
         margin-top: 0.75rem;
         padding: 0.5rem 0.875rem;
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface-muted, #f3f4f6);
+        border-radius: var(--tpi-radius-md);
+        background: var(--tpi-surface-alt);
         color: var(--tpi-text-secondary, #4b5563);
         font-size: 0.8125rem;
       }
@@ -191,7 +191,7 @@ const MAX_QUESTION_LENGTH = 1000;
         width: 0.375rem;
         height: 0.375rem;
         border-radius: 50%;
-        background-color: var(--tpi-accent-gold, #f59e0b);
+        background-color: var(--tpi-warning);
         animation: tutor-bounce 1.4s infinite ease-in-out both;
       }
 
@@ -233,7 +233,7 @@ const MAX_QUESTION_LENGTH = 1000;
         gap: 0.75rem;
         padding: 1rem;
         border-top: 1px solid var(--tpi-border, #e5e7eb);
-        background: var(--tpi-surface-muted, #f3f4f6);
+        background: var(--tpi-surface-alt);
       }
 
       .tutor-panel__actions {

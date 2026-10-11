@@ -17,6 +17,7 @@ export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   Snow: { icon: '❄️', label: 'Nieve' },
   Nether: { icon: '🌋', label: 'Lava' },
   Space: { icon: '🚀', label: 'Espacio' },
+  Cyberpunk: { icon: '🌃', label: 'Cyberpunk' },
 };
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
@@ -83,3 +84,18 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   not_enrolled: 'No estás inscripto en este curso',
   unknown: 'No disponible por ahora',
 };
+
+/**
+ * Spanish names of the material types Courses reports today (T-42.3). The type is an opaque text
+ * (it can be any other), so an unknown one is shown as Courses sent it instead of being rejected.
+ */
+const MATERIAL_TYPE_LABEL: Record<string, string> = {
+  FILE: 'Archivo',
+  LINK: 'Enlace',
+  GITHUB_REPO: 'Repositorio de GitHub',
+  QUIZ: 'Cuestionario',
+};
+
+export function materialTypeLabel(type: string): string {
+  return MATERIAL_TYPE_LABEL[type] ?? type;
+}

@@ -8,7 +8,17 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  disabled,
+  FieldTree,
+  form,
+  FormField,
+  FormRoot,
+  required,
+  validate,
+} from '@angular/forms/signals';
+import { ActivatedRoute } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import {
   GenericButton,
@@ -23,16 +33,75 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { DiscoveredModel } from '../../../09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { CreateLlmModelRequest, LlmFunction, LlmModel } from '../../data-access/llm-model.models';
 import { LlmModelsService } from '../../data-access/llm-models.service';
 import { LlmModelStatusBadgeComponent } from '../../ui/llm-model-status-badge/llm-model-status-badge.component';
 import { LlmModelSwitchModalComponent } from '../../ui/llm-model-switch-modal/llm-model-switch-modal.component';
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { requiredText } from '../../../../utils/signal-form-rules';
 
 /**
  * Highest max tokens per call accepted by the backend (DeployModelRequestDto).
  */
 export const MAX_TOKENS_PER_CALL = 100_000;
+
+/**
+ * Max tokens a new model starts with, never above the ceiling of the picked model.
+ */
+const DEFAULT_MAX_TOKENS = 800;
+
+/**
+ * Values of the registration form. The numbers stay as the text typed, because
+ * `generic-input` edits text; `submit` turns them into numbers.
+ */
+export interface ModelRegistrationForm {
+  credentialId: string;
+  modelName: string;
+  modelVersion: string;
+  function: LlmFunction;
+  temperature: string;
+  maxTokens: string;
+}
+
+/**
+ * Registration form with its defaults: evaluator, temperature 0.2 and 800 max tokens.
+ */
+export const EMPTY_MODEL_REGISTRATION: ModelRegistrationForm = {
+  credentialId: '',
+  modelName: '',
+  modelVersion: '',
+  function: 'EVALUATOR',
+  temperature: '0.2',
+  maxTokens: String(DEFAULT_MAX_TOKENS),
+};
+
+/** A plain decimal as typed in the form: digits with an optional fraction (".5" too), nothing else. */
+const DECIMAL_TEXT = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+/** A plain whole number as typed in the form. */
+const INTEGER_TEXT = /^\d+$/;
+
+/**
+ * Whether a typed text is a plain number inside a closed range. `Number()` alone is too
+ * permissive: it reads "   " as 0 and accepts "1e2" or "0x10", so the text must look like a
+ * decimal (or a whole number) before its value is checked.
+ *
+ * @param text text typed in the field.
+ * @param min lowest value accepted.
+ * @param max highest value accepted.
+ * @param integer whether the number must be whole.
+ * @returns true when the text is a number inside the range.
+ */
+function isNumberWithin(text: string, min: number, max: number, integer = false): boolean {
+  const trimmed = text.trim();
+  if (!(integer ? INTEGER_TEXT : DECIMAL_TEXT).test(trimmed)) {
+    return false;
+  }
+  const value = Number(trimmed);
+  return value >= min && value <= max;
+}
 
 /**
  * Container page of the LLM models slice: registration form, catalog with status
@@ -42,7 +111,9 @@ export const MAX_TOKENS_PER_CALL = 100_000;
   selector: 'app-llm-models-page',
   standalone: true,
   imports: [
-    ReactiveFormsModule,
+    OverlayFocusDirective,
+    FormField,
+    FormRoot,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -62,8 +133,11 @@ export const MAX_TOKENS_PER_CALL = 100_000;
 export class LlmModelsPageComponent {
   private readonly service = inject(LlmModelsService);
   private readonly providersService = inject(LlmProvidersService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
+
+  /** In-flight discovery, cancelled when another credential is picked. */
+  private discoverySubscription?: Subscription;
 
   /**
    * Full model catalog, loaded from the Backoffice facade.
@@ -105,9 +179,88 @@ export class LlmModelsPageComponent {
   });
 
   /**
-   * Set once the admin tried to submit an invalid form, so the fields show their error text.
+   * Models discovered through the chosen credential, offered in the model picker.
    */
-  readonly submitAttempted = signal(false);
+  readonly discoveredModels = signal<DiscoveredModel[]>([]);
+
+  /**
+   * Whether the models of the chosen credential are being discovered.
+   */
+  readonly isDiscovering = signal(false);
+
+  /**
+   * Whether the discovery of the chosen credential's models failed.
+   */
+  readonly discoverFailed = signal(false);
+
+  /**
+   * Model picked from the discovery; drives the read-only name/version and the token cap.
+   */
+  readonly selectedModel = signal<DiscoveredModel | null>(null);
+
+  /**
+   * Discovered models as options of the model select.
+   */
+  readonly modelOptions = computed<GenericSelectOption[]>(() =>
+    this.discoveredModels().map(model => ({
+      value: model.modelId,
+      label: model.description ? `${model.displayName} — ${model.description}` : model.displayName,
+    })),
+  );
+
+  /**
+   * Hint under the model select: what to do when there is nothing to pick yet.
+   */
+  readonly modelHint = computed(() => {
+    if (this.isDiscovering()) {
+      return 'Descubriendo los modelos de la credencial…';
+    }
+    if (this.discoverFailed()) {
+      return 'No se pudieron descubrir los modelos de la credencial.';
+    }
+    if (this.form.credentialId().value() === '') {
+      return 'Elegí primero una credencial para descubrir sus modelos.';
+    }
+    return this.discoveredModels().length === 0
+      ? 'La credencial no devolvió modelos.'
+      : 'Elegí un modelo para completar el nombre y la versión.';
+  });
+
+  /**
+   * Highest max tokens the picked model accepts, never above the backend ceiling.
+   */
+  readonly maxTokensLimit = computed(() => {
+    const reported = this.selectedModel()?.maxOutputTokens;
+    return reported && reported > 0 ? Math.min(reported, MAX_TOKENS_PER_CALL) : MAX_TOKENS_PER_CALL;
+  });
+
+  /**
+   * True once a model is picked: the name is its id and cannot be edited.
+   */
+  readonly modelNameLocked = computed(() => this.selectedModel() !== null);
+
+  /**
+   * Error text of each field, shown next to it once it was touched (a failed submit touches
+   * every field). The max-tokens one names the ceiling the picked model imposes.
+   */
+  readonly credentialError = computed(() =>
+    this.fieldError(this.form.credentialId, 'Elegí una credencial.'),
+  );
+  readonly modelNameError = computed(() =>
+    this.fieldError(this.form.modelName, 'Ingresá el nombre del modelo.'),
+  );
+  readonly modelVersionError = computed(() =>
+    this.fieldError(this.form.modelVersion, 'Ingresá la versión del modelo.'),
+  );
+  readonly temperatureError = computed(() =>
+    this.fieldError(this.form.temperature, 'La temperatura va de 0 a 2.'),
+  );
+  readonly maxTokensError = computed(() =>
+    this.fieldError(
+      this.form.maxTokens,
+      `El máximo de tokens es un número entero de 1 a ${this.maxTokensLimit()}.`,
+    ),
+  );
 
   /**
    * Available LLM functions.
@@ -183,15 +336,32 @@ export class LlmModelsPageComponent {
   readonly retiringModelId = signal<string | null>(null);
 
   /**
-   * Registration form.
+   * Values of the registration form, the single source of truth of its fields.
    */
-  readonly form = this.formBuilder.group({
-    credentialId: ['', Validators.required],
-    modelName: ['', Validators.required],
-    modelVersion: ['', Validators.required],
-    function: ['EVALUATOR' as LlmFunction, Validators.required],
-    temperature: [0.2, [Validators.required, Validators.min(0), Validators.max(2)]],
-    maxTokens: [800, [Validators.required, Validators.min(1), Validators.max(MAX_TOKENS_PER_CALL)]],
+  readonly registration = signal<ModelRegistrationForm>({ ...EMPTY_MODEL_REGISTRATION });
+
+  /**
+   * Registration form. The max-tokens rule reads the ceiling of the picked model, so
+   * picking another model re-validates the field without touching its validators.
+   */
+  readonly form = form(this.registration, path => {
+    required(path.credentialId);
+    requiredText(path.modelName);
+    // T07 deploys the model by id: once a model is picked, its name cannot be edited.
+    disabled(path.modelName, () => this.modelNameLocked());
+    requiredText(path.modelVersion);
+    required(path.function);
+    // An empty number is left to `required`, so the field shows a single error.
+    required(path.temperature);
+    validate(path.temperature, ({ value }) =>
+      value() === '' || isNumberWithin(value(), 0, 2) ? null : { kind: 'temperatureRange' },
+    );
+    required(path.maxTokens);
+    validate(path.maxTokens, ({ value }) =>
+      value() === '' || isNumberWithin(value(), 1, this.maxTokensLimit(), true)
+        ? null
+        : { kind: 'maxTokensRange' },
+    );
   });
 
   /**
@@ -206,11 +376,38 @@ export class LlmModelsPageComponent {
     return list.filter(model => model.function === filter);
   });
 
+  /**
+   * Indicates whether the model catalog is completely empty (no models registered yet).
+   */
+  readonly isCatalogEmpty = computed(() => {
+    const list = this.models.value();
+    return Array.isArray(list) && list.length === 0;
+  });
+
   constructor() {
     this.providersService
       .loadCredentials()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({ error: () => this.credentialsLoadFailed.set(true) });
+      .subscribe({
+        error: () => this.credentialsLoadFailed.set(true),
+        next: () => this.applyPreselection(),
+      });
+  }
+
+  /**
+   * Applies the credential and model preselected by FX-08 (`?credentialId=&modelId=`).
+   */
+  private applyPreselection(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const credentialId = params.get('credentialId');
+    const known =
+      credentialId !== null &&
+      this.activeCredentials().some(credential => credential.id === credentialId);
+    if (!known || credentialId === null) {
+      return;
+    }
+    this.form.credentialId().value.set(credentialId);
+    this.discoverCredentialModels(credentialId, params.get('modelId'));
   }
 
   /**
@@ -224,49 +421,120 @@ export class LlmModelsPageComponent {
   }
 
   /**
-   * Error text of a field once a submit failed; empty while the field is valid.
+   * Error text of a field once it was touched (a failed submit touches every field);
+   * empty while the field is valid.
    *
-   * @param name form control to check.
+   * @param field field of the registration form.
    * @param message text to show when it is invalid.
    * @returns the message, or an empty text.
    */
-  fieldError(
-    name: 'credentialId' | 'modelName' | 'modelVersion' | 'temperature' | 'maxTokens',
-    message: string,
-  ): string {
-    return this.submitAttempted() && this.form.controls[name].invalid ? message : '';
+  private fieldError(field: FieldTree<string>, message: string): string {
+    const state = field();
+    return state.touched() && state.invalid() ? message : '';
   }
 
   /**
-   * Text of a numeric control for its input; empty when it holds no number.
+   * Credential picked: discovers its models so the admin can choose one. The select is
+   * bound by hand, not with `formField`, because picking a credential also resets the model.
    *
-   * @param value value of the control.
-   * @returns the text to show.
+   * @param credentialId id of the credential picked.
    */
-  numberText(value: number | null): string {
-    return value === null || Number.isNaN(value) ? '' : String(value);
-  }
-
-  /**
-   * Stores the function picked in the select.
-   *
-   * @param value value reported by the select.
-   */
-  onFunctionChange(value: string): void {
-    const known = this.functions.find(fn => fn === value);
-    if (known) {
-      this.form.controls.function.setValue(known);
+  onCredentialChange(credentialId: string): void {
+    this.form.credentialId().value.set(credentialId);
+    this.form.modelName().value.set('');
+    this.form.modelVersion().value.set('');
+    this.selectedModel.set(null);
+    this.discoveredModels.set([]);
+    this.discoverFailed.set(false);
+    if (credentialId !== '') {
+      this.discoverCredentialModels(credentialId);
     }
   }
 
   /**
-   * Stores what was typed in a numeric field; an empty field leaves the control without a value.
+   * Model picked from the discovery: fills the read-only name and caps the tokens. Going back
+   * to "Elegí un modelo" clears the pick, so the name is editable again and the cap is lifted.
    *
-   * @param name numeric control to update.
-   * @param value text typed in the field.
+   * @param modelId id of the model picked, or empty when the pick is cleared.
    */
-  onNumberChange(name: 'temperature' | 'maxTokens', value: string): void {
-    this.form.controls[name].setValue(value.trim() === '' ? null : Number(value));
+  onModelChange(modelId: string): void {
+    const model = this.discoveredModels().find(candidate => candidate.modelId === modelId);
+    if (model) {
+      this.applyModel(model);
+      return;
+    }
+    if (this.selectedModel() !== null) {
+      this.selectedModel.set(null);
+      this.form.modelName().value.set('');
+    }
+  }
+
+  /**
+   * Discovers the models of a credential, optionally picking one when it arrives.
+   *
+   * @param credentialId id of the credential.
+   * @param preselectedModelId model to pick once discovered (from FX-08), or null.
+   */
+  private discoverCredentialModels(
+    credentialId: string,
+    preselectedModelId: string | null = null,
+  ): void {
+    // A slower answer from a previously picked credential must not win: cancel it.
+    this.discoverySubscription?.unsubscribe();
+    this.discoveredModels.set([]);
+    this.selectedModel.set(null);
+    this.discoverFailed.set(false);
+    this.isDiscovering.set(true);
+    this.discoverySubscription = this.providersService
+      .discoverModels(credentialId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: models => {
+          this.isDiscovering.set(false);
+          this.discoveredModels.set(models);
+          const preselected = preselectedModelId
+            ? models.find(model => model.modelId === preselectedModelId)
+            : undefined;
+          if (preselected) {
+            this.applyModel(preselected);
+          }
+        },
+        error: () => {
+          this.isDiscovering.set(false);
+          this.discoverFailed.set(true);
+        },
+      });
+  }
+
+  /**
+   * Picks a model: the name becomes read-only (its id is what T07 deploys) and
+   * the token cap follows the model.
+   *
+   * @param model the model picked.
+   */
+  private applyModel(model: DiscoveredModel): void {
+    this.selectedModel.set(model);
+    // T07 deploys the model by id (contract v3 `{ model_id }`): the visible name is only a label.
+    this.form.modelName().value.set(model.modelId);
+    // The max-tokens rule already follows the new ceiling; only a value out of it is replaced.
+    const limit = this.maxTokensLimit();
+    const typed = this.form.maxTokens().value();
+    const current = Number(typed);
+    if (typed.trim() === '' || Number.isNaN(current) || current > limit) {
+      this.form.maxTokens().value.set(String(Math.min(DEFAULT_MAX_TOKENS, limit)));
+    }
+  }
+
+  /**
+   * Clears the model picker back to its initial state, so the form is ready for
+   * another registration (a previous picked model left it locked and capped).
+   */
+  private resetModelPicker(): void {
+    this.discoverySubscription?.unsubscribe();
+    this.selectedModel.set(null);
+    this.discoveredModels.set([]);
+    this.discoverFailed.set(false);
+    this.isDiscovering.set(false);
   }
 
   /**
@@ -284,20 +552,22 @@ export class LlmModelsPageComponent {
       return;
     }
     this.clearAlerts();
-    if (this.form.invalid) {
-      this.submitAttempted.set(true);
+    if (this.form().invalid()) {
+      this.form().markAsTouched();
       this.errorMessage.set(
-        `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (1 a ${MAX_TOKENS_PER_CALL}).`,
+        `Completá la credencial, el nombre y la versión del modelo, la temperatura (0 a 2) y el máximo de tokens (entero de 1 a ${this.maxTokensLimit()}).`,
       );
       return;
     }
+    // Surrounding spaces of the typed texts never reach the backend.
+    const values = this.registration();
     const request: CreateLlmModelRequest = {
-      credentialId: this.form.value.credentialId ?? '',
-      modelName: this.form.value.modelName ?? '',
-      modelVersion: this.form.value.modelVersion ?? '',
-      function: this.form.value.function ?? 'EVALUATOR',
-      temperature: Number(this.form.value.temperature),
-      maxTokens: Number(this.form.value.maxTokens),
+      credentialId: values.credentialId,
+      modelName: values.modelName.trim(),
+      modelVersion: values.modelVersion.trim(),
+      function: values.function,
+      temperature: Number(values.temperature.trim()),
+      maxTokens: Number(values.maxTokens.trim()),
     };
     this.isSubmitting.set(true);
     this.service
@@ -309,14 +579,9 @@ export class LlmModelsPageComponent {
           this.successMessage.set(
             `Modelo ${created.modelName} registrado: queda en revisión hasta que se apruebe.`,
           );
-          this.form.reset({
-            credentialId: '',
-            modelName: '',
-            modelVersion: '',
-            function: 'EVALUATOR',
-            temperature: 0.2,
-            maxTokens: 800,
-          });
+          // Back to the defaults, with the errors hidden again until the next submit.
+          this.form().reset({ ...EMPTY_MODEL_REGISTRATION });
+          this.resetModelPicker();
           this.models.reload();
         },
         error: error => {

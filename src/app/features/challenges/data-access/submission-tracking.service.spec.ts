@@ -29,7 +29,15 @@ describe('SubmissionTrackingService', () => {
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
   function flushContext(): void {
-    http.expectOne(root).flush({ id: 'challenge-1', title: 'Real challenge' });
+    http.expectOne(root).flush({
+      id: 'challenge-1',
+      status: 'PUBLISHED',
+      current_version: 2,
+      type: 'PRACTICAL',
+    });
+    http
+      .expectOne(root + '/versiones')
+      .flush([{ id: 'version-2', version_number: 2, title: 'Real challenge' }]);
     http.expectOne(courses).flush({ id: 'cohort-1' });
   }
   function flushPage(suffix: string, content: unknown[]): void {
@@ -61,7 +69,15 @@ describe('SubmissionTrackingService', () => {
       });
     }
     http.expectOne(history('s1')).flush([
-      { attempt_id: 'a1', attempt_number: 1, status: 'COMPLETED', score: 0, verdict: 'FAILED' },
+      {
+        attempt_id: 'a1',
+        attempt_number: 1,
+        status: 'COMPLETED',
+        score: 8,
+        effective_score: 6.4,
+        verdict: 'FAILED',
+        late: true,
+      },
       { attempt_id: 'a2', attempt_number: 2, status: 'STARTED', started_at: '2026-10-04T10:00:00' },
     ]);
     http.expectOne(history('s2')).flush([]);
@@ -70,10 +86,18 @@ describe('SubmissionTrackingService', () => {
     http.expectNone(history('s3'));
     expect(result?.enrollments).toHaveLength(3);
     expect(result?.roster).toHaveLength(3);
+    expect(result?.challenge.title).toBe('Real challenge');
     expect(result?.failedStudentIds).toEqual([]);
     expect(result?.attempts).toEqual([
       expect.objectContaining({ attemptId: 'a2', studentId: 's1', courseId: 'cohort-1' }),
-      expect.objectContaining({ attemptId: 'a1', studentId: 's1', score: 0, verdict: 'FAILED' }),
+      expect.objectContaining({
+        attemptId: 'a1',
+        studentId: 's1',
+        score: 8,
+        effectiveScore: 6.4,
+        late: true,
+        verdict: 'FAILED',
+      }),
     ]);
   });
   it('resolves a cohort with no students without a fabricated fallback', () => {
@@ -138,6 +162,13 @@ describe('SubmissionTrackingService', () => {
     expect(request.request.body).toEqual({ reason: 'Teacher decision' });
     request.flush({ status: 'FAILED', closure_reason: 'CANCELLED' });
   });
+  it('uses the engine manual grading endpoint with the score', () => {
+    service.grade(context, 'attempt-1', 85.5).subscribe();
+    const request = http.expectOne(root + '/intentos/attempt-1/calificacion');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ score: 85.5 });
+    request.flush(null);
+  });
   it('does not query without context and cancels outstanding requests when context changes', () => {
     const selected = signal<TrackingContext | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.resource(selected));
@@ -146,7 +177,8 @@ describe('SubmissionTrackingService', () => {
     selected.set(context);
     TestBed.tick();
     const pending = http.match(() => true);
-    expect(pending.length).toBe(4);
+    // Catalogue, version history, cohort, roster and enrollments.
+    expect(pending.length).toBe(5);
     selected.set(undefined);
     TestBed.tick();
     expect(pending.every(request => request.cancelled)).toBe(true);

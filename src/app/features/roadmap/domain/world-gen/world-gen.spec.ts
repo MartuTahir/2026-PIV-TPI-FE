@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Section } from './world-types';
 import type { WorldLayout } from './world-gen';
 import {
+  CEMETERY_LANDMARKS,
+  CEMETERY_LIGHTS,
   SPACE_LANDMARKS,
   biomeOf,
   colorFor,
@@ -488,6 +490,45 @@ describe('world-gen v2 (world per section)', () => {
     for (const v of wL1.volcanoes) expect(rset.has(`${v.q},${v.r}`)).toBe(true);
   });
 
+  it('cyberpunk: deterministic, only kit GLBs on buildings/decor, floating decks, no volcanoes', () => {
+    expect(biomeOf({ biome: 'cyberpunk' })).toBe('cyberpunk');
+    const w1 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    const w2 = genSectionWorld(section({ biome: 'cyberpunk' }), 'a1');
+    expect(w1).toEqual(w2);
+    expect(w1.biome).toBe('cyberpunk');
+    const kit = [
+      w1.castle,
+      ...w1.modules,
+      ...w1.attachments,
+      ...w1.decor.filter(d => !d.model.startsWith('proc:')),
+      ...w1.ridge,
+    ];
+    expect(kit.every(p => p.model.includes('/decoration/cyberpunk/'))).toBe(true);
+    expect(w1.ridge.every(p => p.model.includes('/platform-'))).toBe(true);
+    expect(w1.volcanoes).toEqual([]);
+    // Challenge towers are platforms, each with at least 3 robots around/on it
+    const towers = w1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(towers.every(m => m.model.includes('/platform-'))).toBe(true);
+    const robots = w1.decor.filter(d => d.model.includes('/robot-'));
+    expect(robots.length).toBeGreaterThanOrEqual(towers.length * 2);
+    expect(robots.filter(d => d.y !== undefined).length).toBe(towers.length);
+  });
+
+  it('cyberpunk: same layout as meadow for the same seed (only the models change, HU-55)', () => {
+    const where = (w: WorldLayout): unknown => ({
+      tiles: w.tiles.map(t => [t.q, t.r]),
+      roads: w.roads.map(t => [t.q, t.r]),
+      modules: w.modules.map(m => [m.moduleId, m.q, m.r]),
+      attachments: w.attachments.map(x => [x.attachmentId, x.q, x.r]),
+      castle: [w.castle.q, w.castle.r],
+    });
+    for (const seed of ['a1', 'b2', 'c3']) {
+      const meadow = genSectionWorld(section({ biome: 'meadow' }), seed);
+      const cyber = genSectionWorld(section({ biome: 'cyberpunk' }), seed);
+      expect(where(cyber)).toEqual(where(meadow));
+    }
+  });
+
   it('desert bones: 2+ proc:huesos in desert, nothing in meadow', () => {
     const wD = genSectionWorld(section({ biome: 'desert' }), 'a1');
     expect(wD.decor.filter(d => d.model === 'proc:huesos').length).toBeGreaterThanOrEqual(2);
@@ -523,6 +564,41 @@ describe('world-gen v2 (world per section)', () => {
     expect(wS1.modules.map(m => [m.q, m.r])).toEqual(wP.modules.map(m => [m.q, m.r]));
     expect(wS1.roads.map(r => [r.q, r.r, r.model])).toEqual(wP.roads.map(r => [r.q, r.r, r.model]));
     expect(wP.decor.some(d => d.model.includes('/decoration/space/'))).toBe(false);
+  });
+
+  it('cemetery: deterministic graveyard biome, no green, only graveyard kit decor, same layout as meadow', () => {
+    expect(biomeOf({ biome: 'cemetery' })).toBe('cemetery');
+    const wC1 = genSectionWorld(section({ biome: 'cemetery' }), 'a1');
+    const wC2 = genSectionWorld(section({ biome: 'cemetery' }), 'a1');
+    expect(wC1).toEqual(wC2);
+    expect(wC1.biome).toBe('cemetery');
+    // Bare mountains on the ring, and every prop from the graveyard kit (no trees, grass or tents)
+    expect(wC1.ridge.every(m => /mountain_[ABC]\.gltf$/.test(m.model))).toBe(true);
+    const decor = wC1.decor.map(d => d.model);
+    expect(decor.length).toBeGreaterThan(0);
+    expect(decor.every(m => m.includes('/decoration/cemetery/'))).toBe(true);
+    // A monument and a lit prop always show up (the engine hangs its flickering lights on those)
+    expect(CEMETERY_LANDMARKS.some(l => decor.includes(l))).toBe(true);
+    expect(CEMETERY_LIGHTS.some(l => decor.includes(l))).toBe(true);
+    // Assets must be lowercase .glb (an uppercase path 404s silently and leaves an empty tile)
+    const fileNames = decor.map(m => m.split('/').at(-1)!);
+    expect(fileNames.every(f => f === f.toLowerCase() && f.endsWith('.glb'))).toBe(true);
+    // The layout does not change with the biome: same ground, water, roads and buildings as meadow
+    const wP = genSectionWorld(section(), 'a1');
+    const at = (ts: { q: number; r: number }[]): number[][] => ts.map(t => [t.q, t.r]);
+    expect(at(wC1.tiles)).toEqual(at(wP.tiles));
+    expect(at(wC1.waters)).toEqual(at(wP.waters));
+    expect(at(wC1.islets)).toEqual(at(wP.islets));
+    expect(at(wC1.ridge)).toEqual(at(wP.ridge));
+    expect(wC1.roads).toEqual(wP.roads);
+    expect(wC1.modules).toEqual(wP.modules);
+    expect(wC1.attachments).toEqual(wP.attachments);
+    expect(wC1.castle).toEqual(wP.castle);
+    expect([wC1.spawn, wC1.boundR]).toEqual([wP.spawn, wP.boundR]);
+    // Only the librarian: keepers and annexes by character stay on the moon
+    expect(wC1.annexesByNpc).toBe(false);
+    expect(wC1.npcs.map(n => n.role)).toEqual(['librarian']);
+    expect(wP.decor.some(d => d.model.includes('/decoration/cemetery/'))).toBe(false);
   });
 
   it('space NPCs: a keeper per challenge plus the librarian, each by its own stretch', () => {
@@ -618,7 +694,7 @@ describe('world-gen v2 (world per section)', () => {
     const theory = section({
       modules: section().modules.map(m => ({ ...m, challenge: 'theoretical' as const })),
     });
-    for (const biome of ['meadow', 'desert', 'snow', 'lava'] as const) {
+    for (const biome of ['meadow', 'desert', 'snow', 'lava', 'cemetery'] as const) {
       const w = genSectionWorld({ ...theory, biome }, 'a1');
       // Chests stay and no keeper shows up: the librarian is the only character
       expect(w.annexesByNpc).toBe(false);
@@ -641,6 +717,7 @@ describe('world-gen v2 (world per section)', () => {
   it('isWorldBiome narrows only the known world biomes', () => {
     expect(isWorldBiome('space')).toBe(true);
     expect(isWorldBiome('lava')).toBe(true);
+    expect(isWorldBiome('cemetery')).toBe(true);
     expect(isWorldBiome('Space')).toBe(false);
     expect(isWorldBiome('moon')).toBe(false);
     expect(isWorldBiome(null)).toBe(false);

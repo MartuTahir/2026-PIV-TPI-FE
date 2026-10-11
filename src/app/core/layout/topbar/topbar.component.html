@@ -2,7 +2,33 @@
   <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">TUP</a>
 
   <div class="actions">
+    @if (hasChat()) {
+      <a
+        genericIconButton
+        [routerLink]="chat.path"
+        [attr.aria-label]="chat.labelKey | t"
+        [title]="chat.labelKey | t"
+      >
+        <svg class="tpi-icon" aria-hidden="true" focusable="false">
+          <use href="#nav-chat" />
+        </svg>
+      </a>
+    }
+
     <app-notification-bell />
+
+    <button
+      genericIconButton
+      type="button"
+      [attr.aria-label]="
+        (theme() === 'dark' ? 'navbar.account.themeToLight' : 'navbar.account.themeToDark') | t
+      "
+      (click)="toggleTheme()"
+    >
+      <svg class="tpi-icon" aria-hidden="true" focusable="false">
+        <use [attr.href]="theme() === 'dark' ? '#nav-sun' : '#nav-moon'" />
+      </svg>
+    </button>
 
     <div class="account" #account>
       <button
@@ -87,16 +113,6 @@
                 [options]="appearanceOptions()"
                 [value]="appearance()"
                 (valueChange)="setAppearance($event)"
-              />
-            </div>
-            <div class="pref-row">
-              <span class="pref-label" aria-hidden="true">{{ 'auth.stage.theme' | t }}</span>
-              <generic-segmented
-                size="sm"
-                [label]="'auth.stage.theme' | t"
-                [options]="themeOptions()"
-                [value]="theme()"
-                (valueChange)="setTheme($event)"
               />
             </div>
             <div class="pref-row">

@@ -12,11 +12,16 @@ import {
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  providerAccountTakenMessage,
+  providerAlreadyLinkedMessage,
+} from '../../../onboarding/data-access/git-link-errors';
+import {
   GitLinkProvider,
   GitLinkReturn,
   GitLinkService,
   GitProviderLinkView,
 } from '../../../onboarding/data-access/git-link.service';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 interface ProviderRow {
   id: GitLinkProvider;
@@ -36,6 +41,7 @@ const PROVIDERS: ProviderRow[] = [
   selector: 'app-linked-providers',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     NgTemplateOutlet,
     GenericCard,
     GenericButton,
@@ -157,8 +163,8 @@ export class LinkedProvidersComponent {
     const label = PROVIDERS.find(row => row.id === provider)?.label ?? provider;
     if (!(error instanceof ApiError)) return 'No pudimos completar la acción. Probá de nuevo.';
     if (error.slug === 'provider-not-supported') return `${label} no está disponible ahora.`;
-    if (error.slug === 'provider-already-linked')
-      return `Ya tenés una cuenta de ${label} vinculada.`;
+    if (error.slug === 'provider-already-linked') return providerAlreadyLinkedMessage(label);
+    if (error.slug === 'provider-account-taken') return providerAccountTakenMessage(label);
     return 'No pudimos completar la acción. Probá de nuevo.';
   }
 }

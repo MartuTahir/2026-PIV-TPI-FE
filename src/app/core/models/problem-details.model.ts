@@ -7,11 +7,14 @@ export interface ProblemDetails {
   instance: string;
   requestId: string;
   retryAfterSeconds?: number;
+  /** Role the account already has. Present on `already-registered-other-role`. */
+  currentRole?: string;
 }
 
 /** The stable discriminator suffix of `type` (after the last `/`). */
 export type ErrorTypeSlug =
   | 'validation'
+  | 'duplicate-roster-entry'
   | 'whitelist-request-expired'
   | 'invalid-code'
   | 'invalid-link'
@@ -27,13 +30,40 @@ export type ErrorTypeSlug =
   | 'invalid-audience'
   | 'route-not-found'
   | 'duplicate-email'
+  | 'already-registered'
+  | 'already-registered-other-role'
   | 'last-admin'
   | 'invalid-transition'
   | 'too-many-attempts'
+  | 'duplicate-legajo'
+  | 'invalid-invitation'
+  | 'invitation-locked'
+  | 'course-unavailable'
   | 'service-unavailable'
+  | 'validation-failed'
+  | 'edit-conflict'
+  | 'invalid-state-transition'
+  | 'incomplete-challenge'
+  | 'challenge-not-found'
+  | 'challenge-unavailable'
+  | 'challenge-version-unavailable'
+  | 'course-not-assigned'
+  | 'student-not-eligible'
+  | 'practical-content-not-ready'
+  | 'theoretical-content-not-ready'
+  | 'resource-not-found'
+  | 'attempt-not-found'
+  | 'attempt-already-closed'
+  | 'attempt-result-conflict'
+  | 'attempt-ownership-forbidden'
+  | 'attempts-exhausted'
+  | 'attempt-cooldown-active'
+  | 'attempt-type-not-allowed'
+  | 'active-attempt-exists'
   | 'provider-not-supported'
   | 'invalid-link-state'
   | 'link-user-mismatch'
+  | 'github-email-mismatch'
   | 'provider-already-linked'
   | 'provider-account-taken'
   | 'provider-not-linked'
@@ -79,16 +109,48 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'invalid-audience': 'No tenés acceso a esta sección.',
   'route-not-found': 'No encontramos lo que buscabas.',
   'duplicate-email': 'Ya existe una cuenta con ese email.',
+  'already-registered': 'Ese correo ya está registrado.',
+  'already-registered-other-role':
+    'Ese correo ya está registrado con otro rol. Si querés que tenga otro rol, podés manejarlo desde el panel de administración de usuarios.',
   'last-admin': 'Tiene que quedar al menos un administrador.',
   'invalid-transition': 'Ese cambio no está permitido en el estado actual.',
   'too-many-attempts': 'Demasiados intentos. Esperá un momento y probá de nuevo.',
+  'duplicate-roster-entry': 'Ese mail ya está en el padrón de la cohorte.',
+  'duplicate-legajo': 'Ya existe una cuenta con ese legajo. Revisá el número ingresado.',
+  'invalid-invitation': 'La invitación no es válida o ya venció. Pedí un enlace nuevo.',
+  'invitation-locked':
+    'Se agotaron los intentos. Pedí una invitación nueva para volver a intentar.',
+  'course-unavailable':
+    'El servicio de cursos no está disponible. Esperá un momento y volvé a intentar: no se consume ningún intento.',
+  'edit-conflict': 'Otro cambio modificó el desafío. Recargá la página y volvé a intentar.',
+  'validation-failed': 'Revisá los datos ingresados.',
+  'invalid-state-transition': 'Ese cambio de estado no está permitido.',
+  'incomplete-challenge': 'El desafío todavía no tiene el contenido confirmado.',
+  'challenge-not-found': 'No encontramos el desafío.',
+  'challenge-unavailable': 'El desafío no está disponible para rendir.',
+  'challenge-version-unavailable': 'El desafío no tiene una versión disponible.',
+  'course-not-assigned': 'El desafío no está asignado a este curso.',
+  'student-not-eligible': 'Todavía no cumplís los requisitos para rendir este desafío.',
+  'practical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
+  'theoretical-content-not-ready': 'El contenido del desafío todavía no está confirmado.',
+  'resource-not-found': 'No encontramos lo que buscabas.',
+  'attempt-not-found': 'No encontramos el intento.',
+  'attempt-already-closed': 'El intento ya está cerrado.',
+  'attempt-result-conflict': 'El intento ya tiene un resultado registrado.',
+  'attempt-ownership-forbidden': 'Ese intento no te pertenece.',
+  'attempts-exhausted': 'No te quedan intentos disponibles para este desafío.',
+  'attempt-cooldown-active': 'Todavía no podés abrir otro intento. Esperá unos minutos.',
+  'attempt-type-not-allowed': 'Este desafío no admite ese tipo de intento.',
+  'active-attempt-exists': 'Ya tenés un intento pendiente de corrección en este desafío.',
   'service-unavailable':
     'El servicio no está disponible en este momento. Probá de nuevo en unos minutos.',
   'provider-not-supported': 'Ese proveedor no está soportado.',
   'invalid-link-state': 'La vinculación expiró. Empezá de nuevo.',
   'link-user-mismatch': 'La cuenta vinculada no coincide con tu usuario.',
-  'provider-already-linked': 'Ya tenés una cuenta vinculada con ese proveedor.',
-  'provider-account-taken': 'Esa cuenta ya está vinculada a otro usuario.',
+  'github-email-mismatch':
+    'El mail de tu GitHub no coincide con el de tu cuenta. Cambiá tu mail de GitHub y reintentá.',
+  'provider-already-linked': 'Ya tenés una cuenta de ese proveedor vinculada a esta cuenta.',
+  'provider-account-taken': 'Ese proveedor ya está usado por otra cuenta.',
   'provider-not-linked': 'No tenés una cuenta vinculada con ese proveedor.',
   'provider-unavailable': 'El proveedor no responde. Probá de nuevo más tarde.',
 };

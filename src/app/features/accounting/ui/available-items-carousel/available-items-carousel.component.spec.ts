@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AVAILABLE_SECTIONS, AvailableAccountingItem } from '../../data-access/accounting.models';
+import { AccountingItem, ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import {
   AvailableItemsCarouselComponent,
   CAROUSEL_ITEMS_PER_PAGE,
@@ -11,17 +11,16 @@ describe('AvailableItemsCarouselComponent', () => {
   let component: AvailableItemsCarouselComponent;
   let host: HTMLElement;
 
-  const items = (count: number): AvailableAccountingItem[] =>
+  const items = (count: number): AccountingItem[] =>
     Array.from({ length: count }, (_, index) => ({
       id: `i${index}`,
-      type: 'general',
+      scope: 'ALL',
       name: `Item ${index}`,
       icon: 'star',
       quantity: 1,
-      availableQuantity: 1,
     }));
 
-  const render = (list: AvailableAccountingItem[]): void => {
+  const render = (list: AccountingItem[]): void => {
     fixture.componentRef.setInput('items', list);
     fixture.detectChanges();
   };
@@ -34,22 +33,24 @@ describe('AvailableItemsCarouselComponent', () => {
     fixture = TestBed.createComponent(AvailableItemsCarouselComponent);
     component = fixture.componentInstance;
     host = fixture.nativeElement as HTMLElement;
-    fixture.componentRef.setInput('section', AVAILABLE_SECTIONS[0]);
+    fixture.componentRef.setInput('section', ITEM_SCOPE_SECTIONS[0]);
   });
 
   it('renders the section badge and its description inside the card', () => {
     render(items(1));
 
-    expect(host.querySelector('generic-card generic-badge')?.textContent?.trim()).toBe('Generales');
+    expect(host.querySelector('generic-card generic-badge')?.textContent?.trim()).toBe(
+      'Todos los desafíos',
+    );
     expect(host.querySelector('.description')?.textContent).toContain(
-      'Se pueden equipar en cualquier categoría',
+      'Sirven en cualquier desafío',
     );
   });
 
   it('shows one page of items and moves one item per arrow', () => {
     render(items(CAROUSEL_ITEMS_PER_PAGE + 2));
 
-    expect(host.querySelectorAll('.draggable').length).toBe(CAROUSEL_ITEMS_PER_PAGE);
+    expect(host.querySelectorAll('.item').length).toBe(CAROUSEL_ITEMS_PER_PAGE);
     expect(component.canGoBack()).toBe(false);
     expect(component.canGoForward()).toBe(true);
 

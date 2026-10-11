@@ -3,8 +3,9 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
-import { TeacherPanelService } from './teacher-panel.service';
+import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -20,11 +21,22 @@ class HttpGenericServiceStub {
 describe('TeacherPanelService', () => {
   let httpService: HttpGenericServiceStub;
   let service: TeacherPanelService;
+  const canListOwnCohorts = signal(true);
 
   beforeEach(() => {
     httpService = new HttpGenericServiceStub();
+    canListOwnCohorts.set(true);
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean =>
+              capability === 'listOwnCohorts' && canListOwnCohorts(),
+          },
+        },
+      ],
     });
     service = TestBed.inject(TeacherPanelService);
   });
@@ -134,5 +146,29 @@ describe('TeacherPanelService', () => {
 
     // THEN
     expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
+  });
+
+  it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
+    // GIVEN: a PROFESSOR, GESTOR or STUDENT
+    canListOwnCohorts.set(true);
+
+    // WHEN
+    service.myCoursesResource();
+
+    // THEN: one page big enough for anyone, with no status filter
+    expect(httpService.capturedRequestFns[0]()).toBe(
+      `/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`,
+    );
+  });
+
+  it('myCoursesResource_admin_requestsNothing', () => {
+    // GIVEN: an ADMIN, whom T02 answers with a 403 that would end up as a toast
+    canListOwnCohorts.set(false);
+
+    // WHEN
+    service.myCoursesResource();
+
+    // THEN: the resource stays idle
+    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 });

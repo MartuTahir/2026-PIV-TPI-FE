@@ -4,6 +4,7 @@ import { CanMatchFn, Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
+import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
 import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
 import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
 import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
@@ -18,6 +19,7 @@ import {
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
+import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -52,6 +54,7 @@ export const MARKETPLACE_ROUTES: Routes = [
   },
   { path: 'course/:courseId', component: CatalogPageComponent },
   { path: 'course/:courseId/offers/:offerId', component: OfferDetailPageComponent },
+  { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
   { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
   {
     path: 'course/:courseId/auctions',
@@ -88,4 +91,5 @@ export const MARKETPLACE_ROUTES: Routes = [
   { path: 'manage/:courseId', component: CatalogManagePageComponent },
   { path: 'manage/:courseId/publish', component: PublishOfferPageComponent },
   { path: 'manage/:courseId/edit/:offerId', component: EditOfferPageComponent },
+  { path: 'manage/:courseId/sales', component: SalesSummaryPageComponent },
 ];

@@ -83,7 +83,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
       :host {
         display: grid;
         gap: 1.25rem;
-        padding: 1.5rem;
+        min-width: 0;
       }
     `,
   ],
@@ -95,6 +95,9 @@ export class OfferDetailPageComponent {
   /** Offer id, bound from the `:offerId` route parameter. */
   readonly offerId = input<string>();
 
+  /** Alias used by `/courses/:courseId/trades/:tradeItemId` notification deep links. */
+  readonly tradeItemId = input<string>();
+
   /** Course of the offer, bound from `course/:courseId/offers/:offerId`; shows the hub header. */
   readonly courseId = input<string>();
 
@@ -104,7 +107,9 @@ export class OfferDetailPageComponent {
 
   protected readonly showInventory = this.context.canSeeOwnInventory;
 
-  protected readonly offerResource = this.service.detail(() => this.offerId());
+  protected readonly selectedOfferId = computed(() => this.offerId() ?? this.tradeItemId());
+
+  protected readonly offerResource = this.service.detail(() => this.selectedOfferId());
 
   protected readonly storefrontLink = computed(() => {
     const courseId = this.courseId();

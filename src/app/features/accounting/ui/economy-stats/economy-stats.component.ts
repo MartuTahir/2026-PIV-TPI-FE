@@ -62,24 +62,34 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             XP
           </span>
         </header>
-        <p class="value">
-          {{ currentXp() }}
-          <span class="of">/ {{ levelXp() }}</span>
-        </p>
-        <div
-          class="bar"
-          role="progressbar"
-          aria-label="XP del nivel"
-          [attr.aria-valuenow]="course().currentXp"
-          aria-valuemin="0"
-          [attr.aria-valuemax]="course().levelXp"
-        >
-          <span [style.width.%]="xpPercent()"></span>
-        </div>
-        <p class="note">
-          Nivel {{ course().level }} · faltan {{ missingXp() }} XP para el
-          {{ course().level + 1 }}
-        </p>
+        @if (course().xpUnavailable) {
+          <p class="value">-</p>
+          <p class="note">XP no disponible por ahora.</p>
+        } @else {
+          <p class="value">
+            {{ currentXp() }}
+            <span class="of">/ {{ levelXp() }}</span>
+          </p>
+          <div
+            class="bar"
+            role="progressbar"
+            aria-label="XP del nivel"
+            [attr.aria-valuenow]="course().currentXp"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="course().levelXp"
+          >
+            <span [style.width.%]="xpPercent()"></span>
+          </div>
+          <p class="note">
+            <!-- The last level of the curve has no next one: its bar is drawn full. -->
+            @if (course().currentXp < course().levelXp) {
+              Nivel {{ course().level }} · faltan {{ missingXp() }} XP para el
+              {{ course().level + 1 }}
+            } @else {
+              Nivel {{ course().level }} · nivel máximo
+            }
+          </p>
+        }
       </article>
     </section>
   `,

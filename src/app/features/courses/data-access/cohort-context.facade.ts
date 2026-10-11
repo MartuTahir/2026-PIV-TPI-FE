@@ -136,6 +136,7 @@ export class CohortContextFacade {
             startDate: updated.startDate,
             endDate: updated.endDate,
             settings: updated.settings,
+            aiEnabled: updated.aiEnabled,
           }
         : current,
     );

@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyStatsComponent } from './economy-stats.component';
 
 describe('EconomyStatsComponent', () => {
   let fixture: ComponentFixture<EconomyStatsComponent>;
   let host: HTMLElement;
-  const [course] = USER_ACCOUNTING_MOCK.courses;
+  const [course] = COURSES_FIXTURE;
 
   const item = (
     id: string,
@@ -20,7 +20,7 @@ describe('EconomyStatsComponent', () => {
     name: id,
     icon,
     kind,
-    type: 'general',
+    scope: 'ALL',
     quantity,
   });
   const show = (value: CourseAccounting): void => {
@@ -41,6 +41,21 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('450');
     expect(text()).toContain('340 / 700');
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
+  });
+
+  it('says the last level is the maximum instead of pointing to a next one', () => {
+    show({ ...course, level: 10, currentXp: 1000, levelXp: 1000 });
+
+    expect(text()).toContain('Nivel 10 · nivel máximo');
+    expect(text()).not.toContain('para el 11');
+  });
+
+  it('says the XP is unavailable instead of showing a level it does not know', () => {
+    show({ ...course, xpUnavailable: true });
+
+    expect(text()).toContain('XP no disponible');
+    expect(text()).not.toContain('Nivel');
+    expect(host.querySelector('[role="progressbar"]')).toBeNull();
   });
 
   it('counts life potions by their kind, not by the icon they are drawn with', () => {
