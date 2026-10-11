@@ -214,6 +214,31 @@ describe('InvitationPageComponent', () => {
     expect(service.peekCalls).toBe(0);
   });
 
+  it('drops the classified invitation when a different token arrives in the fragment', () => {
+    window.history.replaceState(null, '', '/invitation#token=tokenB');
+    service = new InvitationServiceStub();
+    auth = new AuthServiceStub();
+    TestBed.configureTestingModule({
+      imports: [InvitationPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: InvitationService, useValue: service },
+        { provide: AuthService, useValue: auth },
+      ],
+    });
+    const flow = TestBed.inject(InvitationFlowState);
+    flow.setToken('tokenA');
+    flow.setPeek(peekResponse('NEW', 'REGISTER'));
+
+    const fixture = TestBed.createComponent(InvitationPageComponent);
+    fixture.detectChanges();
+
+    expect(flow.token()).toBe('tokenB');
+    expect(flow.peek()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Programación IV');
+  });
+
   it('warns before the actions when another account is logged in', () => {
     const { fixture, host } = setup('#token=abc123');
     auth.currentUser.set({ email: 'otro@frc.utn.edu.ar' });
@@ -226,6 +251,7 @@ describe('InvitationPageComponent', () => {
     expect(host.textContent).toContain('ana@frc.utn.edu.ar');
     expect(buttonByText(host, 'Cerrar sesión y continuar')).toBeDefined();
     expect(buttonByText(host, 'Crear mi cuenta')).toBeDefined();
+    expect(buttonByText(host, 'Crear mi cuenta')?.disabled).toBe(true);
   });
 
   it('does not warn when the session email matches the invitation (normalized)', () => {

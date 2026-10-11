@@ -34,7 +34,13 @@
           </generic-button>
         </div>
       }
-      <generic-button variant="primary" size="lg" class="submit" (click)="continueToNextStep()">
+      <generic-button
+        variant="primary"
+        size="lg"
+        class="submit"
+        [disabled]="hasOtherSession()"
+        (click)="continueToNextStep()"
+      >
         {{ continueLabel() }}
       </generic-button>
     }

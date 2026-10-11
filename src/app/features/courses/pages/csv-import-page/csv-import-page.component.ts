@@ -17,8 +17,6 @@ import { CsvImportService } from '../../data-access/csv-import.service';
 import { CsvImportPanelComponent } from '../../ui/csv-import-panel/csv-import-panel.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 
-/** Title of the success callout after a CSV import. */
-
 /**
  * Container page for the CSV roster import workflow: downloads the template
  * and sends the completed CSV file to the backend for a specific cohort.
@@ -288,8 +286,6 @@ export class CsvImportPageComponent {
           }
           if (error instanceof ApiError) {
             this.errorMessage.set(error.problem.detail || error.problem.title);
-          } else if (error instanceof Error) {
-            this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
           } else {
             this.errorMessage.set(this.i18n.t('csvImport.addFailed'));
           }

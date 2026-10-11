@@ -96,6 +96,9 @@ export class InvitationPageComponent {
   constructor() {
     const fromFragment = consumeInvitationToken();
     if (fromFragment) {
+      if (fromFragment !== this.flow.token()) {
+        this.flow.setPeek(null);
+      }
       this.flow.setToken(fromFragment);
     }
     if (!this.flow.token()) {

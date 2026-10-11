@@ -200,6 +200,12 @@ export class InvitationVerifyPageComponent implements OnInit, OnDestroy {
       },
       error: (error: unknown) => {
         this.resending.set(false);
+        if (
+          error instanceof ApiError &&
+          (error.slug === 'invalid-invitation' || error.slug === 'invitation-locked')
+        ) {
+          this.fatal.set(true);
+        }
         this.errorMessage.set(
           invitationErrorMessage(error, this.i18n.t('invitation.verify.resendFailed')),
         );

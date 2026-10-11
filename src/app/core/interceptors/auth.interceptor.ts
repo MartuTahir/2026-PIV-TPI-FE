@@ -24,6 +24,7 @@ const INLINE_HANDLED = new Set([
   'invalid-transition',
   'too-many-attempts',
   'duplicate-legajo',
+  'duplicate-roster-entry',
   'invalid-invitation',
   'invitation-locked',
   'course-unavailable',
