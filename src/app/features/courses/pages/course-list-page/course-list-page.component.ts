@@ -249,17 +249,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
-      background-color: var(--bg-app);
-      min-height: 100vh;
       color: var(--tpi-text);
     }
 
     .course-page {
       display: grid;
       gap: 1.75rem;
-      max-width: 78rem;
-      margin: 0 auto;
     }
 
     .page-header {

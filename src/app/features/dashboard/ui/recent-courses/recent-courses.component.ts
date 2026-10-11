@@ -28,7 +28,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
   template: `
     <section class="recent" aria-labelledby="recent-courses-heading">
       <div class="recent-head">
-        <generic-title [level]="2" id="recent-courses-heading">Mis cursos activos</generic-title>
+        <generic-title [level]="3" id="recent-courses-heading">Mis cursos activos</generic-title>
         <div class="recent-nav">
           <generic-button
             variant="ghost"

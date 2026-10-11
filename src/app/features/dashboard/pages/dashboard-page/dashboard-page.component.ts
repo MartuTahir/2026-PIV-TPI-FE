@@ -91,22 +91,21 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
     }
 
     .home {
       display: grid;
-      gap: 2rem;
-      max-width: 78rem;
-      margin: 0 auto;
+      gap: 1.5rem;
     }
 
     .home-head {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 1.5rem;
       flex-wrap: wrap;
+      padding-bottom: 0.75rem;
+      border-bottom: var(--border-width) solid var(--tpi-border);
     }
 
     .home-titles {
