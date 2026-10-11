@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /** Which action the banner forwards: the in-world shop entrance or the Market screen. */
 export type MarketAccessMode = 'enter-shop' | 'open-market';
 
@@ -15,24 +17,24 @@ export type MarketAccessMode = 'enter-shop' | 'open-market';
  */
 @Component({
   selector: 'app-market-access',
-  imports: [GenericBadge, GenericButton],
+  imports: [GenericBadge, GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="market-access" aria-live="polite" [class.reduced-motion]="reducedMotion">
       <span class="market-access-icon" aria-hidden="true">🏪</span>
       <div>
         <div class="market-access-head">
-          <h2 class="market-access-title title-font">Mercado</h2>
-          <generic-badge tone="gold" size="sm">ABIERTO</generic-badge>
+          <h2 class="market-access-title title-font">{{ 'market.title' | t }}</h2>
+          <generic-badge tone="gold" size="sm">{{ 'market.open' | t }}</generic-badge>
         </div>
         <p class="market-access-hint">
-          Pulsa
+          {{ 'market.pressAction' | t }}
           <kbd class="market-access-key">E</kbd>
-          o pulsa para {{ mode() === 'enter-shop' ? 'entrar al Mercado' : 'abrir el Mercado' }}
+          {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
         </p>
       </div>
       <generic-button variant="gold" size="sm" class="market-access-cta" (click)="onActivate()">
-        {{ mode() === 'enter-shop' ? 'Entrar a la tienda 🏪' : 'Ir al Mercado 🏪' }}
+        {{ mode() === 'enter-shop' ? ('market.enterCta' | t) : ('market.openCta' | t) }}
       </generic-button>
     </aside>
   `,

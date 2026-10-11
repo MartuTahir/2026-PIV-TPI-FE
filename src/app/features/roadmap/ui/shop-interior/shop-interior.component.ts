@@ -13,6 +13,7 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { AudioService } from '../../engine/audio.service';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -29,14 +30,14 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
  */
 @Component({
   selector: 'app-shop-interior',
-  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule],
+  imports: [GenericBadge, GenericButton, MarketAccessComponent, A11yModule, TPipe],
   template: `
     <div
       #shopBox
       class="shop rm-dark"
       role="dialog"
       aria-modal="true"
-      aria-label="Bazar del Calabozo"
+      [attr.aria-label]="'shop.title' | t"
       tabindex="-1"
       cdkTrapFocus
       [class.shop-reduced]="reducedMotion"
@@ -48,15 +49,17 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
       <header class="shop-top">
         <div class="shop-keys">
           <span class="shop-keys-icon" aria-hidden="true">🎮</span>
-          <span class="shop-keys-text">WASD / Flechas: Moverte</span>
+          <span class="shop-keys-text">{{ 'shop.moveHint' | t }}</span>
           @if (nearCounter()) {
-            <generic-badge class="pulse" tone="gold" size="sm">JUNTO AL MOSTRADOR</generic-badge>
+            <generic-badge class="pulse" tone="gold" size="sm">
+              {{ 'shop.nearCounter' | t }}
+            </generic-badge>
           }
         </div>
 
         <div class="shop-sign">
           <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
-          <h1 class="shop-sign-title title-font">Bazar del Calabozo</h1>
+          <h1 class="shop-sign-title title-font">{{ 'shop.title' | t }}</h1>
           <span class="shop-sign-icon" aria-hidden="true">⚔️</span>
         </div>
 
@@ -65,9 +68,9 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
             variant="secondary"
             size="sm"
             (click)="startExit()"
-            title="Salir del bazar"
+            [attr.title]="'shop.closeTitle' | t"
           >
-            ✕ SALIR
+            ✕ {{ 'shop.exit' | t }}
             <kbd class="shop-kbd">ESC</kbd>
           </generic-button>
         </div>
@@ -80,7 +83,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
             <h2 class="veil-title title-font">{{ transitionText() }}</h2>
-            <p class="veil-note">El bazar del mercader medieval te aguarda</p>
+            <p class="veil-note">{{ 'shop.waitNote' | t }}</p>
           </div>
         </div>
       }
@@ -304,6 +307,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   private readonly shop3d = inject(DungeonShop3dService);
   private readonly audio = inject(AudioService);
   private readonly avatarModular = inject(AvatarModularService);
+  private readonly i18n = inject(I18nPort);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('shopCanvas');
   private readonly shopBoxRef = viewChild.required<ElementRef<HTMLElement>>('shopBox');
@@ -317,7 +321,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   readonly transitioning = signal(true);
   readonly transitionOpaque = signal(true);
-  readonly transitionText = signal('Entrando al Bazar del Calabozo...');
+  readonly transitionText = signal(this.i18n.t('shop.entering'));
 
   ngAfterViewInit(): void {
     this.shopBoxRef().nativeElement.focus();
@@ -361,7 +365,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   }
 
   startExit(): void {
-    this.transitionText.set('Saliendo del bazar...');
+    this.transitionText.set(this.i18n.t('shop.leaving'));
     this.transitioning.set(true);
     setTimeout(() => {
       this.transitionOpaque.set(true);
