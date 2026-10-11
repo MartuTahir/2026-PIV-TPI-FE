@@ -10,6 +10,28 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  CALCULATED_DISTRACTOR_DEFAULT,
+  CALCULATED_DISTRACTOR_MAX,
+  CALCULATED_DISTRACTOR_MIN,
+  CALCULATED_MAX_FORMULA_LENGTH,
+  CALCULATED_MAX_VARIABLES,
+  CALCULATED_RESERVED_NAMES,
+  CALCULATED_VARIABLE_TYPE_LABELS,
+  CALCULATED_VARIABLE_TYPES,
+  CalculatedCriterion,
+  CalculatedPayload,
+  CalculatedVariable,
+  CalculatedVariableType,
+  CLOZE_BLANK,
+  CLOZE_BLANK_TYPE_LABELS,
+  CLOZE_BLANK_TYPES,
+  CLOZE_TOTAL_POINTS,
+  ClozeBlankKey,
+  ClozeBlankPayload,
+  ClozeBlankType,
+  ClozeCriterion,
+  ClozePayload,
+  countClozeBlanks,
   FieldErrors,
   MatchingPair,
   MissingWordCriterion,
@@ -34,7 +56,211 @@ export const EDITABLE_THEORY_ITEM_TYPES: readonly TheoryItemType[] = [
   'NUMERIC',
   'MISSING_WORD',
   'OPEN_ANSWER',
+  'CLOZE',
+  'CALCULATED',
+  'CALCULATED_SIMPLE',
+  'CALCULATED_MULTIPLE_CHOICE',
 ];
+
+/** The calculated types (HU38): they share one set of fields, with differences by type. */
+const CALCULATED_TYPES: readonly TheoryItemType[] = [
+  'CALCULATED',
+  'CALCULATED_SIMPLE',
+  'CALCULATED_MULTIPLE_CHOICE',
+];
+
+/** A variable name the formula can read: a letter or underscore, then letters, digits or underscores. */
+const VARIABLE_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+/** An identifier of a formula, as the service reads them. */
+const FORMULA_IDENTIFIER = /\b[a-zA-Z_][a-zA-Z0-9_]*\b/g;
+
+/** A `{name}` marker of a statement, where the value of a variable goes. */
+const STATEMENT_MARKER = /\{([^{}]*)\}/g;
+
+/**
+ * One variable of a calculated question as the form holds it. The numbers
+ * stay text until they are sent, so a half-typed "-" is not rejected while
+ * the professor types it.
+ */
+export interface CalculatedVariableDraft {
+  name: string;
+  /** Lowest value the variable takes, as typed. */
+  min: string;
+  /** Highest value the variable takes, as typed. */
+  max: string;
+  type: CalculatedVariableType;
+}
+
+/**
+ * A variable with no values yet: an integer from 1 to 10.
+ * @returns a new draft
+ */
+export const newCalculatedVariable = (): CalculatedVariableDraft => ({
+  name: '',
+  min: '1',
+  max: '10',
+  type: 'INTEGER',
+});
+
+/**
+ * The draft of one variable from what the item stores.
+ * @param variable the variable as saved
+ * @returns the draft the form starts from
+ */
+const calculatedVariableDraftFrom = (
+  variable: Partial<CalculatedVariable>,
+): CalculatedVariableDraft => ({
+  name: variable.name ?? '',
+  min: String(variable.min ?? 0),
+  max: String(variable.max ?? 0),
+  type: variable.type ?? 'DECIMAL',
+});
+
+/**
+ * Whether a number has at most two decimals, which is what a decimal variable can take as a bound.
+ * @param value the number
+ * @returns true when rounding to two decimals keeps it
+ */
+const hasAtMostTwoDecimals = (value: number): boolean => Number(value.toFixed(2)) === value;
+
+/**
+ * What is wrong with one variable of a calculated question, naming its position.
+ * @param variable the variable as typed
+ * @param n        its position, one-based
+ * @param names    the names of all the variables, trimmed, in order
+ * @returns one message per problem
+ */
+const calculatedVariableProblems = (
+  variable: CalculatedVariableDraft,
+  n: number,
+  names: readonly string[],
+): string[] => {
+  const found: string[] = [];
+  const name = variable.name.trim();
+  if (!VARIABLE_NAME.test(name)) {
+    found.push(
+      `La variable ${n} tiene que tener un nombre válido: letras, números o guion bajo, sin empezar por número.`,
+    );
+  } else if (CALCULATED_RESERVED_NAMES.includes(name)) {
+    found.push(`La variable ${n} usa un nombre reservado de la fórmula (${name}).`);
+  } else if (names.indexOf(name) !== n - 1) {
+    found.push(`La variable ${n} repite el nombre ${name}.`);
+  }
+  const min = parseNumber(variable.min);
+  const max = parseNumber(variable.max);
+  if (min === null || max === null) {
+    found.push(`Los límites de la variable ${n} tienen que ser números.`);
+  } else if (min >= max) {
+    found.push(`La variable ${n} tiene que tener un mínimo menor que su máximo.`);
+  } else if (variable.type === 'INTEGER' && !(Number.isInteger(min) && Number.isInteger(max))) {
+    found.push(`La variable ${n} es entera: sus límites tienen que ser enteros.`);
+  } else if (
+    variable.type === 'DECIMAL' &&
+    !(hasAtMostTwoDecimals(min) && hasAtMostTwoDecimals(max))
+  ) {
+    found.push(`La variable ${n} es decimal: sus límites admiten hasta 2 decimales.`);
+  }
+  return found;
+};
+
+/**
+ * One blank of a `CLOZE` question as the form holds it. Every subtype keeps
+ * its own fields, so switching the subtype does not lose what was typed. The
+ * numbers stay text until they are sent, so a half-typed "-" is not rejected
+ * while the professor types it.
+ */
+export interface ClozeBlankDraft {
+  type: ClozeBlankType;
+  /** Points of the blank, as typed: a whole number above 0. */
+  points: string;
+  /** Multiple choice: the options the student picks from. */
+  options: string[];
+  /** Multiple choice: the index of the correct option. */
+  correctIndex: number;
+  /** True/false: the correct value. */
+  correctValue: boolean;
+  /** Short answer: the accepted answers, at least one with text. */
+  answers: string[];
+  /** Numeric: the expected value, as typed. */
+  expectedValue: string;
+  /** Numeric: how far from the expected value still counts, as typed. */
+  tolerance: string;
+}
+
+/**
+ * A blank with no values yet: a multiple choice of two empty options.
+ * @returns a new draft
+ */
+export const newClozeBlank = (): ClozeBlankDraft => ({
+  type: 'MULTIPLE_CHOICE',
+  points: '',
+  options: ['', ''],
+  correctIndex: 0,
+  correctValue: true,
+  answers: [''],
+  expectedValue: '0',
+  tolerance: '0',
+});
+
+/**
+ * Reads a number the form holds as text.
+ * @param text the value as typed
+ * @returns the number, or null when it is blank or not a number
+ */
+const parseNumber = (text: string): number | null =>
+  text.trim() === '' || !Number.isFinite(Number(text)) ? null : Number(text);
+
+/**
+ * The draft of one blank from what the item stores: its payload (the options
+ * the student sees) and its key (the subtype, the points and the answer).
+ * @param payloadBlank the blank of the payload, if the item has it
+ * @param keyBlank     the blank of the criterion, if the item has it
+ * @returns the draft the form starts from
+ */
+const clozeDraftFrom = (
+  payloadBlank: { payload?: ClozeBlankPayload } | undefined,
+  keyBlank: ClozeBlankKey | undefined,
+): ClozeBlankDraft => {
+  const draft = newClozeBlank();
+  const options = payloadBlank?.payload?.options;
+  if (Array.isArray(options) && options.length > 0) {
+    draft.options = [...options];
+  }
+  if (!keyBlank) {
+    return draft;
+  }
+  draft.type = keyBlank.type;
+  draft.points = String(keyBlank.points);
+  switch (keyBlank.type) {
+    case 'MULTIPLE_CHOICE':
+      draft.correctIndex = keyBlank.criterion?.correctIndex ?? 0;
+      break;
+    case 'TRUE_FALSE':
+      draft.correctValue = keyBlank.criterion?.correctValue ?? true;
+      break;
+    case 'SHORT_ANSWER':
+      if (keyBlank.criterion?.answers?.length) {
+        draft.answers = [...keyBlank.criterion.answers];
+      }
+      break;
+    case 'NUMERIC':
+      draft.expectedValue = String(keyBlank.criterion?.expectedValue ?? 0);
+      draft.tolerance = String(keyBlank.criterion?.tolerance ?? 0);
+      break;
+  }
+  return draft;
+};
+
+/**
+ * Makes the blanks match the `___` of the text: the first ones are kept, the
+ * new ones start blank and the extra ones go.
+ * @param rows  the blanks the form holds
+ * @param count how many `___` the text has
+ * @returns one draft per blank
+ */
+const resizeClozeBlanks = (rows: ClozeBlankDraft[], count: number): ClozeBlankDraft[] =>
+  Array.from({ length: count }, (_, i) => rows[i] ?? newClozeBlank());
 
 /**
  * Tells whether the form can author a question type.
@@ -71,6 +297,49 @@ const blankMessages = (values: string[], singular: string, plural: string): stri
   return blank.length === 1
     ? [`${singular} ${blank[0]} está ${feminine ? 'vacía' : 'vacío'}.`]
     : [`${plural} ${joinPositions(blank)} están ${feminine ? 'vacías' : 'vacíos'}.`];
+};
+
+/**
+ * What is missing or wrong in one blank of a `CLOZE` question, each message
+ * naming the blank.
+ * @param blank the blank as typed
+ * @param n     the blank's position, one-based
+ * @returns one message per problem
+ */
+const clozeBlankProblems = (blank: ClozeBlankDraft, n: number): string[] => {
+  const found: string[] = [];
+  const points = parseNumber(blank.points);
+  if (points === null || !Number.isInteger(points) || points <= 0) {
+    found.push(`El hueco ${n} tiene que valer un número entero de puntos, mayor que 0.`);
+  }
+  switch (blank.type) {
+    case 'MULTIPLE_CHOICE':
+      if (blank.options.length < 2) {
+        found.push(`El hueco ${n} necesita al menos 2 opciones.`);
+      }
+      found.push(
+        ...blankMessages(blank.options, 'La opción', 'Las opciones').map(m => `Hueco ${n}: ${m}`),
+      );
+      break;
+    case 'SHORT_ANSWER':
+      if (blank.answers.every(answer => answer.trim() === '')) {
+        found.push(`El hueco ${n} necesita al menos una respuesta aceptada.`);
+      }
+      break;
+    case 'NUMERIC': {
+      if (parseNumber(blank.expectedValue) === null) {
+        found.push(`El valor esperado del hueco ${n} tiene que ser un número.`);
+      }
+      const tolerance = parseNumber(blank.tolerance);
+      if (tolerance === null || tolerance < 0) {
+        found.push(`La tolerancia del hueco ${n} tiene que ser un número mayor o igual que 0.`);
+      }
+      break;
+    }
+    case 'TRUE_FALSE':
+      break;
+  }
+  return found;
 };
 
 /**
@@ -147,6 +416,12 @@ interface FormSeed {
   numTolerance: string;
   openInstructions: string;
   openRubric: string;
+  clozeText: string;
+  clozeBlanks: ClozeBlankDraft[];
+  calcVariables: CalculatedVariableDraft[];
+  calcFormula: string;
+  calcTolerance: string;
+  calcDistractors: string;
   mwText: string;
   mwGaps: MissingWordGapDraft[];
 }
@@ -174,6 +449,12 @@ const BLANK_SEED: FormSeed = {
   numTolerance: '0',
   openInstructions: '',
   openRubric: '',
+  clozeText: '',
+  clozeBlanks: [],
+  calcVariables: [newCalculatedVariable()],
+  calcFormula: '',
+  calcTolerance: '0',
+  calcDistractors: String(CALCULATED_DISTRACTOR_DEFAULT),
   mwText: '',
   mwGaps: [{ options: ['', ''], correctIndex: 0 }],
 };
@@ -282,6 +563,31 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       const criterion = item.criterion as OpenAnswerCriterion | null;
       seed.openInstructions = payload?.instructions ?? '';
       seed.openRubric = criterion?.rubric ?? '';
+      break;
+    }
+    case 'CLOZE': {
+      const payload = item.payload as Partial<ClozePayload> | null;
+      const criterion = item.criterion as Partial<ClozeCriterion> | null;
+      const payloadBlanks = payload?.blanks ?? [];
+      const keyBlanks = criterion?.blanks ?? [];
+      seed.clozeText = payload?.text ?? '';
+      // Both lists are read in full: a mismatch with the text is shown, not hidden.
+      seed.clozeBlanks = Array.from(
+        { length: Math.max(payloadBlanks.length, keyBlanks.length) },
+        (_, i) => clozeDraftFrom(payloadBlanks[i], keyBlanks[i]),
+      );
+      break;
+    }
+    case 'CALCULATED':
+    case 'CALCULATED_SIMPLE':
+    case 'CALCULATED_MULTIPLE_CHOICE': {
+      const payload = item.payload as Partial<CalculatedPayload> | null;
+      const criterion = item.criterion as Partial<CalculatedCriterion> | null;
+      const variables = (payload?.variables ?? []).map(calculatedVariableDraftFrom);
+      seed.calcVariables = variables.length > 0 ? variables : [newCalculatedVariable()];
+      seed.calcFormula = criterion?.formula ?? '';
+      seed.calcTolerance = String(criterion?.tolerance ?? 0);
+      seed.calcDistractors = String(criterion?.distractorCount ?? CALCULATED_DISTRACTOR_DEFAULT);
       break;
     }
   }
@@ -397,6 +703,115 @@ export class TheoryItemFormComponent {
   /** The professor's grading guide. Optional, and the student never sees it. */
   readonly openRubric = linkedSignal(() => this.seed().openRubric);
 
+  // 6. CLOZE (HU40): one text with a `___` per blank, each blank with its own subtype and points
+  /** The text, with one `___` per blank. */
+  readonly clozeText = linkedSignal(() => this.seed().clozeText);
+  /** One draft per `___` of the text, in order. */
+  readonly clozeBlanks = linkedSignal(() => this.seed().clozeBlanks);
+  /** Options of the subtype select of each blank. */
+  readonly clozeBlankTypeOptions: GenericSelectOption[] = CLOZE_BLANK_TYPES.map(type => ({
+    value: type,
+    label: CLOZE_BLANK_TYPE_LABELS[type],
+  }));
+  /** The points the blanks have to add up to. */
+  readonly clozeTotalPoints = CLOZE_TOTAL_POINTS;
+  /** The points of all the blanks; one with no valid number adds nothing. */
+  readonly clozePointsSum = computed(() =>
+    this.clozeBlanks().reduce((acc, blank) => acc + (parseNumber(blank.points) ?? 0), 0),
+  );
+
+  // 7. CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables, a formula over them
+  /** The variables, in order. */
+  readonly calcVariables = linkedSignal(() => this.seed().calcVariables);
+  /** The formula, written with the names of the variables. */
+  readonly calcFormula = linkedSignal(() => this.seed().calcFormula);
+  /** How far from the result the student's number can be, as typed. */
+  readonly calcTolerance = linkedSignal(() => this.seed().calcTolerance);
+  /** How many wrong options a multiple choice generates, as typed. */
+  readonly calcDistractors = linkedSignal(() => this.seed().calcDistractors);
+  /** Whether the question is one of the calculated types. */
+  readonly isCalculatedType = computed(() => CALCULATED_TYPES.includes(this.type()));
+  /** Whether the question is a `CALCULATED_SIMPLE`: one variable, a linear formula. */
+  readonly isCalculatedSimple = computed(() => this.type() === 'CALCULATED_SIMPLE');
+  /** Whether the question is a `CALCULATED_MULTIPLE_CHOICE`: it has distractors, not a tolerance. */
+  readonly isCalculatedMultipleChoice = computed(
+    () => this.type() === 'CALCULATED_MULTIPLE_CHOICE',
+  );
+  /** Options of the type select of each variable. */
+  readonly calcVariableTypeOptions: GenericSelectOption[] = CALCULATED_VARIABLE_TYPES.map(type => ({
+    value: type,
+    label: CALCULATED_VARIABLE_TYPE_LABELS[type],
+  }));
+  /** The most variables a question takes. */
+  readonly calcMaxVariables = CALCULATED_MAX_VARIABLES;
+  /** The fewest and the most distractors, for the help text. */
+  readonly calcDistractorRange = { min: CALCULATED_DISTRACTOR_MIN, max: CALCULATED_DISTRACTOR_MAX };
+
+  /**
+   * What is still missing or wrong in a calculated question: its variables,
+   * the formula against them, the `{name}` markers of the statement, and the
+   * tolerance or the distractors. The service checks the rest, such as a
+   * formula that divides by zero or a simple one that is not linear.
+   */
+  readonly calculatedProblems = computed((): string[] => {
+    const found: string[] = [];
+    const rows = this.calcVariables();
+    const names = rows.map(row => row.name.trim());
+    if (this.isCalculatedSimple() && rows.length !== 1) {
+      found.push('La calculada simple tiene una sola variable.');
+    } else if (rows.length === 0) {
+      found.push('Falta declarar al menos una variable.');
+    }
+    if (rows.length > CALCULATED_MAX_VARIABLES) {
+      found.push(`Puede tener como máximo ${CALCULATED_MAX_VARIABLES} variables.`);
+    }
+    rows.forEach((row, i) => found.push(...calculatedVariableProblems(row, i + 1, names)));
+
+    const declared = names.filter(name => VARIABLE_NAME.test(name));
+    const formula = this.calcFormula().trim();
+    if (formula === '') {
+      found.push('Falta la fórmula.');
+    } else {
+      if (formula.length > CALCULATED_MAX_FORMULA_LENGTH) {
+        found.push(
+          `La fórmula es demasiado larga (máximo ${CALCULATED_MAX_FORMULA_LENGTH} caracteres).`,
+        );
+      }
+      const used: string[] = formula.match(FORMULA_IDENTIFIER) ?? [];
+      [...new Set(used)]
+        .filter(id => !declared.includes(id) && !CALCULATED_RESERVED_NAMES.includes(id))
+        .forEach(id => found.push(`La fórmula usa «${id}», que no es una variable declarada.`));
+      [...new Set(declared)]
+        .filter(name => !used.includes(name))
+        .forEach(name => found.push(`La variable «${name}» no se usa en la fórmula.`));
+    }
+
+    const markers = [...this.statement().matchAll(STATEMENT_MARKER)].map(m => m[1].trim());
+    [...new Set(markers)]
+      .filter(name => !declared.includes(name))
+      .forEach(name => found.push(`El enunciado usa {${name}}, que no es una variable declarada.`));
+
+    if (this.isCalculatedMultipleChoice()) {
+      const count = parseNumber(this.calcDistractors());
+      if (
+        count === null ||
+        !Number.isInteger(count) ||
+        count < CALCULATED_DISTRACTOR_MIN ||
+        count > CALCULATED_DISTRACTOR_MAX
+      ) {
+        found.push(
+          `La cantidad de distractores tiene que ser un número entero de ${CALCULATED_DISTRACTOR_MIN} a ${CALCULATED_DISTRACTOR_MAX}.`,
+        );
+      }
+    } else {
+      const tolerance = parseNumber(this.calcTolerance());
+      if (tolerance === null || tolerance < 0) {
+        found.push('La tolerancia tiene que ser un número mayor o igual que 0.');
+      }
+    }
+    return found;
+  });
+
   // 6. SHORT_ANSWER
   readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
 
@@ -499,6 +914,41 @@ export class TheoryItemFormComponent {
           found.push('Falta la consigna.');
         }
         break;
+      case 'CLOZE':
+        found.push(...this.clozeProblems());
+        break;
+      case 'CALCULATED':
+      case 'CALCULATED_SIMPLE':
+      case 'CALCULATED_MULTIPLE_CHOICE':
+        found.push(...this.calculatedProblems());
+        break;
+    }
+    return found;
+  });
+
+  /**
+   * What is still missing or wrong in a `CLOZE` question: its text, the number
+   * of blanks against its `___`, each blank and the points, which have to add
+   * up to {@link CLOZE_TOTAL_POINTS}.
+   */
+  readonly clozeProblems = computed((): string[] => {
+    const found: string[] = [];
+    const text = this.clozeText();
+    const count = countClozeBlanks(text);
+    const rows = this.clozeBlanks();
+    if (text.trim() === '') {
+      found.push('Falta el texto con los huecos.');
+    } else if (count === 0) {
+      found.push(`El texto no tiene huecos: escribí ${CLOZE_BLANK} donde va cada hueco.`);
+    } else if (rows.length !== count) {
+      found.push(
+        `El texto tiene ${count} ${CLOZE_BLANK} y hay ${rows.length} huecos configurados: revisá el texto.`,
+      );
+    }
+    rows.forEach((blank, i) => found.push(...clozeBlankProblems(blank, i + 1)));
+    const sum = this.clozePointsSum();
+    if (rows.length > 0 && sum !== CLOZE_TOTAL_POINTS) {
+      found.push(`Los huecos suman ${sum} puntos y tienen que sumar ${CLOZE_TOTAL_POINTS}.`);
     }
     return found;
   });
@@ -726,6 +1176,171 @@ export class TheoryItemFormComponent {
     });
   }
 
+  // --- Handlers for CLOZE (HU40) ---
+  /**
+   * Sets the text and makes one blank per `___` in it, keeping the blanks
+   * the professor already set for the first ones.
+   * @param text the text as typed
+   */
+  setClozeText(text: string): void {
+    this.clozeText.set(text);
+    this.clozeBlanks.update(rows => resizeClozeBlanks(rows, countClozeBlanks(text)));
+  }
+
+  /**
+   * Changes some fields of one blank, keeping the rest.
+   * @param index the blank, zero-based
+   * @param patch the fields that change
+   */
+  updateClozeBlank(index: number, patch: Partial<ClozeBlankDraft>): void {
+    this.editClozeBlank(index, row => ({ ...row, ...patch }));
+  }
+
+  /** Splits the points among the blanks, the first ones taking what is left over. */
+  splitClozePointsEvenly(): void {
+    const count = this.clozeBlanks().length;
+    if (count === 0) {
+      return;
+    }
+    const shares = splitHundred(
+      Array.from({ length: count }, () => 0),
+      Array.from({ length: count }, (_, i) => i),
+    );
+    this.clozeBlanks.update(rows => rows.map((row, i) => ({ ...row, points: String(shares[i]) })));
+  }
+
+  /**
+   * Adds an option to a multiple-choice blank.
+   * @param index the blank, zero-based
+   */
+  addClozeOption(index: number): void {
+    this.editClozeBlank(index, row => ({ ...row, options: [...row.options, ''] }));
+  }
+
+  /**
+   * Removes an option of a multiple-choice blank, keeping the correct one.
+   * @param index  the blank, zero-based
+   * @param option the option, zero-based
+   */
+  removeClozeOption(index: number, option: number): void {
+    this.editClozeBlank(index, row => ({
+      ...row,
+      options: row.options.filter((_, i) => i !== option),
+      correctIndex:
+        row.correctIndex > option
+          ? row.correctIndex - 1
+          : Math.min(row.correctIndex, row.options.length - 2),
+    }));
+  }
+
+  /**
+   * Changes the text of one option of a multiple-choice blank.
+   * @param index  the blank, zero-based
+   * @param option the option, zero-based
+   * @param value  the text as typed
+   */
+  updateClozeOption(index: number, option: number, value: string): void {
+    this.editClozeBlank(index, row => ({
+      ...row,
+      options: row.options.map((text, i) => (i === option ? value : text)),
+    }));
+  }
+
+  /**
+   * Marks the correct option of a multiple-choice blank.
+   * @param index  the blank, zero-based
+   * @param option the correct option, zero-based
+   */
+  setClozeCorrectOption(index: number, option: number): void {
+    this.updateClozeBlank(index, { correctIndex: option });
+  }
+
+  /**
+   * Adds an accepted answer to a short-answer blank.
+   * @param index the blank, zero-based
+   */
+  addClozeAnswer(index: number): void {
+    this.editClozeBlank(index, row => ({ ...row, answers: [...row.answers, ''] }));
+  }
+
+  /**
+   * Removes an accepted answer of a short-answer blank.
+   * @param index  the blank, zero-based
+   * @param answer the answer, zero-based
+   */
+  removeClozeAnswer(index: number, answer: number): void {
+    this.editClozeBlank(index, row => ({
+      ...row,
+      answers: row.answers.filter((_, i) => i !== answer),
+    }));
+  }
+
+  /**
+   * Changes one accepted answer of a short-answer blank.
+   * @param index  the blank, zero-based
+   * @param answer the answer, zero-based
+   * @param value  the text as typed
+   */
+  updateClozeAnswer(index: number, answer: number, value: string): void {
+    this.editClozeBlank(index, row => ({
+      ...row,
+      answers: row.answers.map((text, i) => (i === answer ? value : text)),
+    }));
+  }
+
+  /**
+   * The backend message about one blank (its field names it, e.g.
+   * `payload.blanks[1].options`).
+   * @param index the blank, zero-based
+   * @returns the message, or '' when the blank has none
+   */
+  getClozeBlankError(index: number): string {
+    const marker = `blanks[${index}].`;
+    const field = Object.keys(this.fieldErrors()).find(key => key.includes(marker));
+    return field ? (this.fieldErrors()[field] ?? '') : '';
+  }
+
+  // --- Handlers for CALCULATED (HU38) ---
+  /** Adds a variable, up to {@link calcMaxVariables}. */
+  addCalcVariable(): void {
+    this.calcVariables.update(rows =>
+      rows.length < CALCULATED_MAX_VARIABLES ? [...rows, newCalculatedVariable()] : rows,
+    );
+  }
+
+  /**
+   * Removes a variable, keeping at least one.
+   * @param index the variable, zero-based
+   */
+  removeCalcVariable(index: number): void {
+    this.calcVariables.update(rows =>
+      rows.length > 1 ? rows.filter((_, i) => i !== index) : rows,
+    );
+  }
+
+  /**
+   * Changes some fields of one variable, keeping the rest.
+   * @param index the variable, zero-based
+   * @param patch the fields that change
+   */
+  updateCalcVariable(index: number, patch: Partial<CalculatedVariableDraft>): void {
+    this.calcVariables.update(rows =>
+      rows.map((row, i) => (i === index ? { ...row, ...patch } : row)),
+    );
+  }
+
+  /**
+   * The backend message about one variable (its field names it, e.g.
+   * `payload.variables[1].name`).
+   * @param index the variable, zero-based
+   * @returns the message, or '' when the variable has none
+   */
+  getCalcVariableError(index: number): string {
+    const marker = `variables[${index}]`;
+    const field = Object.keys(this.fieldErrors()).find(key => key.includes(marker));
+    return field ? (this.fieldErrors()[field] ?? '') : '';
+  }
+
   // --- Handlers for SHORT_ANSWER ---
   addSaAnswer(): void {
     this.saAnswers.update(answers => [...answers, '']);
@@ -803,10 +1418,18 @@ export class TheoryItemFormComponent {
    * @returns the message to show, or null when the question can be sent
    */
   validationError(): string | null {
-    if (this.type() !== 'MULTIPLE_CHOICE') {
-      return null;
+    switch (this.type()) {
+      case 'MULTIPLE_CHOICE':
+        return this.scoringProblems().join(' ') || null;
+      case 'CLOZE':
+        return this.clozeProblems().join(' ') || null;
+      case 'CALCULATED':
+      case 'CALCULATED_SIMPLE':
+      case 'CALCULATED_MULTIPLE_CHOICE':
+        return this.calculatedProblems().join(' ') || null;
+      default:
+        return null;
     }
-    return this.scoringProblems().join(' ') || null;
   }
 
   /**
@@ -893,6 +1516,39 @@ export class TheoryItemFormComponent {
         criterion = rubric ? ({ rubric } satisfies OpenAnswerCriterion) : undefined;
         break;
       }
+      case 'CALCULATED':
+      case 'CALCULATED_SIMPLE':
+        // The tolerance is the key of a free answer: how far the student's number can be.
+        payload = this.calculatedPayload();
+        criterion = {
+          formula: this.calcFormula().trim(),
+          tolerance: Number(this.calcTolerance()),
+        } satisfies CalculatedCriterion;
+        break;
+      case 'CALCULATED_MULTIPLE_CHOICE':
+        // No tolerance: the options are the result and the distractors the service draws.
+        payload = this.calculatedPayload();
+        criterion = {
+          formula: this.calcFormula().trim(),
+          distractorCount: Number(this.calcDistractors()),
+        } satisfies CalculatedCriterion;
+        break;
+      case 'CLOZE': {
+        const rows = this.clozeBlanks();
+        payload = {
+          text: this.clozeText().trim(),
+          blanks: rows.map(blank => ({ payload: this.clozePayloadOf(blank) })),
+        };
+        criterion = {
+          totalPoints: CLOZE_TOTAL_POINTS,
+          blanks: rows.map(blank => ({
+            type: blank.type,
+            points: Number(blank.points),
+            criterion: this.clozeKeyOf(blank),
+          })),
+        };
+        break;
+      }
     }
 
     return {
@@ -901,6 +1557,62 @@ export class TheoryItemFormComponent {
       payload,
       ...(criterion === undefined ? {} : { criterion }),
     };
+  }
+
+  /**
+   * The payload of a calculated question: its variables. The formula is not
+   * here; it is the key, in the criterion.
+   */
+  private calculatedPayload(): CalculatedPayload {
+    return {
+      variables: this.calcVariables().map(row => ({
+        name: row.name.trim(),
+        min: Number(row.min),
+        max: Number(row.max),
+        type: row.type,
+      })),
+    };
+  }
+
+  /**
+   * The payload a blank shows the student: its options, for a multiple choice.
+   * @param blank the blank as typed
+   */
+  private clozePayloadOf(blank: ClozeBlankDraft): ClozeBlankPayload {
+    return blank.type === 'MULTIPLE_CHOICE'
+      ? { options: blank.options.map(option => option.trim()) }
+      : {};
+  }
+
+  /**
+   * The key of a blank for its subtype: the answer the corrector compares with.
+   * @param blank the blank as typed
+   */
+  private clozeKeyOf(blank: ClozeBlankDraft): ClozeBlankKey['criterion'] {
+    switch (blank.type) {
+      case 'MULTIPLE_CHOICE':
+        return { correctIndex: blank.correctIndex };
+      case 'TRUE_FALSE':
+        return { correctValue: blank.correctValue };
+      case 'SHORT_ANSWER':
+        return {
+          answers: blank.answers.map(answer => answer.trim()).filter(answer => answer !== ''),
+        };
+      case 'NUMERIC':
+        return {
+          expectedValue: Number(blank.expectedValue),
+          tolerance: Number(blank.tolerance),
+        };
+    }
+  }
+
+  /**
+   * Applies an edit to one blank, replacing only that blank.
+   * @param index the blank, zero-based
+   * @param edit  returns the blank after the change
+   */
+  private editClozeBlank(index: number, edit: (row: ClozeBlankDraft) => ClozeBlankDraft): void {
+    this.clozeBlanks.update(rows => rows.map((row, i) => (i === index ? edit(row) : row)));
   }
 
   /** The zero-based correct options of the chosen mode, in order. */

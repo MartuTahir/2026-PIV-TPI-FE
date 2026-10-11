@@ -1,3 +1,4 @@
+import { PresentationMode } from './content-catalog.models';
 import { GradeScale } from './grade-scale';
 
 /**
@@ -33,6 +34,12 @@ export interface StudentContent {
   contentId: string;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
+  /** HU74: how to show the attempt. Missing from an older backend, which means `CLASSIC`. */
+  presentationMode?: PresentationMode;
+  /** HU74: `FORWARD_ONLY` means each answer is fixed once passed; absent means `FREE`. */
+  navigation?: 'FREE' | 'FORWARD_ONLY';
+  /** HU74: the shape of the arcade level; absent means `WALKWAY`. */
+  levelKind?: 'WALKWAY' | 'TOWER';
   /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
   gradeScale?: GradeScale;
 }

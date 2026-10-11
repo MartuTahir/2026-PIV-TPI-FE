@@ -290,6 +290,62 @@
   padding-top: 0.5rem;
 }
 
+/* CLOZE (HU40): one card per blank, with its subtype, its points and its key */
+.cloze-blank-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px dashed var(--tpi-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.cloze-blank-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cloze-blank-title {
+  font-weight: 600;
+  align-self: center;
+}
+
+.cloze-blank-type {
+  flex: 1 1 12rem;
+}
+
+.cloze-blank-points {
+  flex: 0 1 7rem;
+}
+
+.cloze-numeric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cloze-numeric-row > * {
+  flex: 1 1 10rem;
+}
+
+/* CALCULATED (HU38): one row per variable, its name, its range and its kind */
+.calc-variable-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.calc-variable-row > * {
+  flex: 1 1 8rem;
+}
+
+.calc-variable-row > generic-button {
+  flex: 0 0 auto;
+}
+
 .numeric-fields-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

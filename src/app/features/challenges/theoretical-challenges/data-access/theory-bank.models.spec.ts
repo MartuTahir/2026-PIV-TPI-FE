@@ -2,7 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 import { describe, expect, it } from 'vitest';
 
-import { ERROR_TRANSLATIONS, parseBackendError } from './theory-bank.models';
+import {
+  countClozeBlanks,
+  ERROR_TRANSLATIONS,
+  parseBackendError,
+  splitClozeText,
+} from './theory-bank.models';
 
 /**
  * Validation keys the theoretical-challenge service returns for the four
@@ -78,6 +83,42 @@ const BACKEND_KEYS_OF_EDITABLE_TYPES = [
   'item.payload.option_ids.blank',
   'item.payload.option_ids.too_long',
   'item.payload.option_ids.duplicated',
+  'item.payload.cloze.text_required',
+  'item.payload.cloze.blanks_mismatch',
+  'item.criterion.cloze.blanks_required',
+  'item.criterion.cloze.unsupported_subtype',
+  'item.criterion.cloze.total_points_required',
+  'item.criterion.cloze.points_required',
+  'item.criterion.cloze.points_must_be_positive',
+  'item.criterion.cloze.points_sum_mismatch',
+  'item.payload.calculated.must_be_object',
+  'item.payload.calculated.formula_must_be_in_criterion',
+  'item.payload.calculated.variables_required',
+  'item.payload.calculated.too_many_variables',
+  'item.payload.calculated.variable_duplicated',
+  'item.payload.calculated.variable_must_be_object',
+  'item.payload.calculated.variable_name_invalid',
+  'item.payload.calculated.variable_name_reserved',
+  'item.payload.calculated.variable_type_required',
+  'item.payload.calculated.variable_type_invalid',
+  'item.payload.calculated.variable_range_invalid',
+  'item.payload.calculated.variable_range_too_large',
+  'item.payload.calculated.variable_range_not_integer',
+  'item.payload.calculated.variable_range_too_precise',
+  'item.payload.calculated.unused_variable_declared',
+  'item.criterion.calculated.must_be_object',
+  'item.criterion.calculated.formula_required',
+  'item.criterion.calculated.formula_too_long',
+  'item.criterion.calculated.formula_invalid',
+  'item.criterion.calculated.undeclared_variable_in_formula',
+  'item.criterion.calculated.formula_not_finite_in_range',
+  'item.criterion.calculated.tolerance_required',
+  'item.criterion.calculated.tolerance_negative',
+  'item.criterion.calculated.tolerance_positive_required',
+  'item.payload.calculated_simple.single_variable_only',
+  'item.criterion.calculated_simple.formula_not_linear',
+  'item.criterion.calculated_multiple_choice.distractor_count_invalid',
+  'item.criterion.calculated_multiple_choice.distractors_not_distinct',
   // HU52: the 409s of editing a question of a wizard quiz.
   'content.wizard.multiple_choice_only',
   'content.wizard.min_options',
@@ -203,6 +244,54 @@ describe('parseBackendError', () => {
     expect(parseBackendError(undefined)).toEqual({
       fieldErrors: {},
       generalError: 'Ocurrió un error inesperado al procesar la solicitud',
+    });
+  });
+});
+
+describe('CLOZE text', () => {
+  it('counts one blank for each ___ and splits the text around them', () => {
+    expect(countClozeBlanks('Java corre sobre la ___ y lo creó ___.')).toBe(2);
+    expect(splitClozeText('Java corre sobre la ___ y lo creó ___.')).toEqual([
+      'Java corre sobre la ',
+      ' y lo creó ',
+      '.',
+    ]);
+  });
+
+  it('has no blank in a text without ___', () => {
+    expect(countClozeBlanks('Sin huecos')).toBe(0);
+    expect(splitClozeText('Sin huecos')).toEqual(['Sin huecos']);
+  });
+});
+
+describe('parseBackendError of a CLOZE blank', () => {
+  it('names the blank field, with its index, as a field error', () => {
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        status: 400,
+        message: 'payload.blanks[1].options: item.payload.multiple_choice.options_min_size',
+      },
+    });
+
+    expect(parseBackendError(error)).toEqual({
+      fieldErrors: { 'payload.blanks[1].options': 'Debe ingresar al menos 2 opciones' },
+    });
+  });
+
+  it('translates the calculated question errors next to the field that holds them (HU38)', () => {
+    const { fieldErrors } = parseBackendError({
+      error: {
+        message:
+          'payload.variables[1].name: item.payload.calculated.variable_name_invalid; ' +
+          'criterion.formula: item.criterion.calculated.formula_invalid',
+      },
+    });
+
+    expect(fieldErrors).toEqual({
+      'payload.variables[1].name':
+        'El nombre de la variable no es válido: letras, números o guion bajo, sin empezar por número',
+      'criterion.formula': 'La fórmula no es válida: revisá los operadores y los paréntesis',
     });
   });
 });
