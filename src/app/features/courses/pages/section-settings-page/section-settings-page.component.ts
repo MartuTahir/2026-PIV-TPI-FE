@@ -3,9 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -160,7 +160,7 @@ function contentErrorMessage(error: unknown): string {
             <h2>Restricciones de acceso</h2>
             <p>Definí las condiciones que debe cumplir el estudiante para acceder a la sección.</p>
           </div>
-          <generic-button variant="cyan" size="sm" (click)="openRestrictions()">
+          <generic-button variant="primary" size="sm" (click)="openRestrictions()">
             <generic-icon name="lock" [size]="14" />
             Añadir restricción
           </generic-button>
@@ -304,7 +304,7 @@ export class SectionSettingsPageComponent {
   );
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = this.resource.value;
-  readonly isResourcesTabActive = signal(false);
+  readonly isResourcesTabActive = linkedSignal(() => this.initialTab() === 'resources');
   readonly contentResource = this.contentService.listSectionContents(
     () => (this.isResourcesTabActive() ? this.section()?.courseCohortId : undefined),
     () => (this.isResourcesTabActive() ? this.sectionId() : undefined),
@@ -384,9 +384,6 @@ export class SectionSettingsPageComponent {
       : '';
   });
 
-  constructor() {
-    effect(() => this.isResourcesTabActive.set(this.initialTab() === 'resources'));
-  }
   readonly restrictionLoadError = computed(() => {
     const error = this.restrictionResource.error();
     return error instanceof HttpErrorResponse

@@ -90,6 +90,21 @@ describe('SectionSettingsEditorComponent', () => {
     ).toBeTruthy();
   });
 
+  it('does not emit a tab change while synchronizing the input tab', () => {
+    const changed = vi.fn<(tab: 'settings' | 'resources') => void>();
+    fixture.componentInstance.activeTabChanged.subscribe(changed);
+
+    fixture.componentRef.setInput('initialTab', 'resources');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeTab()).toBe('resources');
+    expect(changed).not.toHaveBeenCalled();
+
+    fixture.componentInstance.setActiveTab('settings');
+
+    expect(changed).toHaveBeenCalledWith('settings');
+  });
+
   it('keeps collapsedByDefault false when collapsing is disabled', () => {
     const component = fixture.componentInstance;
     component.collapsedByDefault.set(true);

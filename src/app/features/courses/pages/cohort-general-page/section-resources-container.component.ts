@@ -17,7 +17,7 @@ import { SectionResourceListComponent } from '../../ui/section-resource-list/sec
   template: `
     @if (fileOpenError()) {
       <div class="resource-error">
-        <generic-callout tone="red" title="No se pudo abrir el archivo">
+        <generic-callout tone="danger" title="No se pudo abrir el archivo">
           <p>{{ fileOpenError() }}</p>
         </generic-callout>
       </div>

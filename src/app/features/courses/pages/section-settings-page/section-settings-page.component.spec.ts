@@ -230,6 +230,17 @@ describe('SectionSettingsPageComponent', () => {
     );
   });
 
+  it('synchronizes the resources state from the route tab without an effect', () => {
+    fixture.componentRef.setInput('tab', 'resources');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isResourcesTabActive()).toBe(true);
+
+    fixture.componentInstance.setResourcesTabActive('settings');
+
+    expect(fixture.componentInstance.isResourcesTabActive()).toBe(false);
+  });
+
   it('uses the current revision and returns to General when settings are saved', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);

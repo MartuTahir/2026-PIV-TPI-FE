@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
@@ -212,7 +219,7 @@ export interface TinyMceEditorConfig {
             >
               Cancelar
             </generic-button>
-            <generic-button type="submit" variant="magenta" [disabled]="saving()">
+            <generic-button type="submit" variant="primary" [disabled]="saving()">
               {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
             </generic-button>
           </div>
@@ -344,18 +351,26 @@ export class SectionSettingsEditorComponent {
   readonly contentDeleteRequested = output<string>();
   readonly activeTabChanged = output<'settings' | 'resources'>();
 
-  readonly title = signal('');
-  readonly description = signal('');
-  readonly isVisible = signal(false);
+  readonly title = linkedSignal(() => this.section().title);
+  readonly description = linkedSignal(() => this.section().description ?? '');
+  readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
-  readonly displayStyle = signal<SectionDisplayStyle>('CARD');
-  readonly accentColor = signal('#00E5FF');
-  readonly icon = signal('book');
-  readonly collapsedByDefault = signal(false);
-  readonly collapsible = signal(true);
-  readonly showDescription = signal(true);
-  readonly showActivityCount = signal(true);
-  readonly activeTab = signal<'settings' | 'resources'>('settings');
+  readonly displayStyle = linkedSignal<SectionDisplayStyle>(
+    () => this.section().settings.presentation.displayStyle,
+  );
+  readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
+  readonly icon = linkedSignal(() => this.section().settings.presentation.icon);
+  readonly collapsedByDefault = linkedSignal(
+    () => this.section().settings.presentation.collapsedByDefault,
+  );
+  readonly collapsible = linkedSignal(() => this.section().settings.presentation.collapsible);
+  readonly showDescription = linkedSignal(
+    () => this.section().settings.presentation.showDescription,
+  );
+  readonly showActivityCount = linkedSignal(
+    () => this.section().settings.presentation.showActivityCount,
+  );
+  readonly activeTab = linkedSignal(() => this.initialTab());
 
   readonly editorTabs: GenericTabItem[] = [
     { id: 'settings', label: 'Configuración' },
@@ -428,24 +443,6 @@ export class SectionSettingsEditorComponent {
       'table, th, td { border-color: #4a4e57; } th { background: #24262b; } ' +
       'hr { border-color: #34373d; }',
   };
-
-  constructor() {
-    effect(() => {
-      const section = this.section();
-      const settings = section.settings;
-      this.title.set(section.title);
-      this.description.set(section.description ?? '');
-      this.isVisible.set(section.isVisible);
-      this.displayStyle.set(settings.presentation.displayStyle);
-      this.accentColor.set(settings.presentation.accentColor);
-      this.icon.set(settings.presentation.icon);
-      this.collapsedByDefault.set(settings.presentation.collapsedByDefault);
-      this.collapsible.set(settings.presentation.collapsible);
-      this.showDescription.set(settings.presentation.showDescription);
-      this.showActivityCount.set(settings.presentation.showActivityCount);
-    });
-    effect(() => this.setActiveTab(this.initialTab()));
-  }
 
   setDescription(value: string): void {
     this.description.set(value);
