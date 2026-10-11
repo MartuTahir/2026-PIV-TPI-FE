@@ -377,8 +377,20 @@ app.post('/api/users/public/invitations/avatar-upload', (req, res) => {
   });
 });
 
+// The presigned url is cross-origin (it points at the mock port), so the browser
+// sends a preflight before the PUT and needs CORS headers on both.
+app.options('/mock-storage/*splat', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': req.get('Origin') ?? '*',
+    'Access-Control-Allow-Methods': 'PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  });
+  res.status(204).end();
+});
+
 // PUT mock-storage: swallows the presigned upload bytes.
 app.put('/mock-storage/*splat', (req, res) => {
+  res.set('Access-Control-Allow-Origin', req.get('Origin') ?? '*');
   req.on('data', () => undefined);
   req.on('end', () => res.status(200).end());
 });

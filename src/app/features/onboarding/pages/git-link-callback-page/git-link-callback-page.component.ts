@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
+import { retry } from 'rxjs';
+
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -132,10 +134,15 @@ export class GitLinkCallbackPageComponent {
    * already cleared first_login.
    */
   private refreshAndLeaveOnboarding(): void {
-    this.authService.refresh().subscribe({
-      next: () => this.leaveOnboarding(),
-      error: () => void this.router.navigateByUrl('/onboarding'),
-    });
+    // One quick retry: a transient failure must not leave the claims stale after the
+    // link already closed the gate on the backend.
+    this.authService
+      .refresh()
+      .pipe(retry({ count: 1, delay: 1000 }))
+      .subscribe({
+        next: () => this.leaveOnboarding(),
+        error: () => void this.router.navigateByUrl('/onboarding'),
+      });
   }
 
   private leaveOnboarding(): void {

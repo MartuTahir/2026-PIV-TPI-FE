@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { catchError, map, Observable, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { mapBlobProblem } from '../../../core/http/blob-problem';
 
 import {
   CourseBaseResponse,
@@ -508,8 +509,10 @@ export class CoursesService {
       params.set('status', statuses.join(','));
     }
     const query = params.toString();
-    return this.httpService.getBlob(
-      `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
+    return mapBlobProblem(
+      this.httpService.getBlob(
+        `/course/course-cohorts/${encodeURIComponent(cohortId)}/invitations/report/csv${query ? `?${query}` : ''}`,
+      ),
     );
   }
 }
