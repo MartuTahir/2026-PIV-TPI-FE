@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { EditorComponent, TINYMCE_SCRIPT_SRC } from '@tinymce/tinymce-angular';
@@ -14,15 +21,18 @@ import {
   GenericSwitch,
   GenericTabItem,
   GenericTabs,
-  GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { CourseContent } from '../../data-access/course-content.models';
 import {
-  SectionContentFormat,
   SectionDisplayStyle,
   SectionResponse,
   SectionSettingsRequest,
 } from '../../data-access/section.models';
+import {
+  ExternalContentFormValue,
+  SectionResourcesEditorComponent,
+} from '../section-resources-editor/section-resources-editor.component';
 
 /** Complete editable value coordinated and persisted by the container page. */
 export interface SectionEditorValue {
@@ -66,7 +76,7 @@ export interface TinyMceEditorConfig {
     GenericSelect,
     GenericSwitch,
     GenericTabs,
-    GenericTextarea,
+    SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
   ],
@@ -74,171 +84,147 @@ export interface TinyMceEditorConfig {
   template: `
     <section class="settings-editor" aria-label="Configuración de la sección">
       <nav class="editor-navigation" aria-label="Configuración de la sección">
-        <generic-tabs [tabs]="editorTabs" activeId="settings" />
+        <generic-tabs
+          [tabs]="editorTabs"
+          [activeId]="activeTab()"
+          (activeIdChange)="setActiveTab($event)"
+        />
         <generic-dropdown label="Más" [items]="moreItems" align="right" />
       </nav>
 
-      <form class="editor-form" (submit)="submit($event)" novalidate>
-        @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo guardar la sección">
-            <p>{{ requestError() }}</p>
-          </generic-callout>
-        }
+      @if (activeTab() === 'resources') {
+        <app-section-resources-editor
+          [contents]="contents()"
+          [loading]="contentsLoading()"
+          [uploading]="uploadingContent()"
+          [requestError]="contentRequestError()"
+          (fileSelected)="fileSelected.emit($event)"
+          (externalSubmitted)="externalSubmitted.emit($event)"
+          (deleteRequested)="contentDeleteRequested.emit($event)"
+        />
+      } @else {
+        <form class="editor-form" (submit)="submit($event)" novalidate>
+          @if (requestError()) {
+            <generic-callout tone="red" title="No se pudo guardar la sección">
+              <p>{{ requestError() }}</p>
+            </generic-callout>
+          }
 
-        <details class="settings-group" open>
-          <summary class="group-heading">
-            <div>
-              <h3 id="identity-title">Identificación</h3>
-              <p>Información principal que se muestra en el contenido del curso.</p>
-            </div>
-            <span class="group-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="group-content">
-            <generic-input
-              label="Título"
-              [value]="title()"
-              [error]="titleError()"
-              [disabled]="saving()"
-              (valueChange)="title.set($event)"
-            />
-            <generic-textarea
-              label="Resumen corto"
-              placeholder="Una breve introducción a la sección"
-              [rows]="3"
-              [showCount]="true"
-              [maxLength]="1000"
-              [disabled]="saving()"
-              [value]="description()"
-              (valueChange)="description.set($event)"
-            />
-            <generic-switch
-              label="Visible para estudiantes"
-              [disabled]="saving()"
-              [checked]="isVisible()"
-              (checkedChange)="isVisible.set($event)"
-            />
-          </div>
-        </details>
-
-        <details class="settings-group">
-          <summary class="group-heading">
-            <div>
-              <h3 id="content-title">Contenido</h3>
-              <p>Texto principal enriquecido de la sección.</p>
-            </div>
-            <span class="group-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="group-content">
-            <generic-select
-              label="Formato"
-              [options]="contentFormatOptions"
-              [value]="contentFormat()"
-              [disabled]="saving()"
-              (valueChange)="setContentFormat($event)"
-            />
-            @if (contentFormat() === 'HTML') {
+          <details class="settings-group" open>
+            <summary class="group-heading">
+              <div>
+                <h3 id="identity-title">Identificación</h3>
+                <p>Información principal que se muestra en el contenido del curso.</p>
+              </div>
+              <span class="group-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="group-content">
+              <generic-input
+                label="Título"
+                [value]="title()"
+                [error]="titleError()"
+                [disabled]="saving()"
+                (valueChange)="title.set($event)"
+              />
+              <label class="rich-text-label" for="section-description-editor">Descripción</label>
               <editor
-                id="section-content-editor"
+                id="section-description-editor"
                 licenseKey="gpl"
                 [disabled]="saving()"
                 [init]="editorConfig"
-                [ngModel]="contentHtml()"
+                [ngModel]="description()"
                 [ngModelOptions]="{ standalone: true }"
-                (ngModelChange)="contentHtml.set($event)"
+                (ngModelChange)="setDescription($event)"
               />
               <p class="field-help">
                 Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
-                código. Los archivos y las imágenes se habilitarán cuando exista el servicio de
-                recursos.
+                código.
               </p>
-            } @else {
-              <generic-textarea
-                label="Texto de la sección"
-                [rows]="10"
-                [maxLength]="100000"
+              <generic-switch
+                label="Visible para estudiantes"
                 [disabled]="saving()"
-                [value]="contentHtml()"
-                (valueChange)="contentHtml.set($event)"
+                [checked]="isVisible()"
+                (checkedChange)="isVisible.set($event)"
               />
-            }
-          </div>
-        </details>
+            </div>
+          </details>
 
-        <details class="settings-group">
-          <summary class="group-heading">
-            <div>
-              <h3 id="presentation-title">Presentación</h3>
-              <p>Aspecto y comportamiento del bloque dentro del curso.</p>
+          <details class="settings-group">
+            <summary class="group-heading">
+              <div>
+                <h3 id="presentation-title">Presentación</h3>
+                <p>Aspecto y comportamiento del bloque dentro del curso.</p>
+              </div>
+              <span class="group-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="group-content">
+              <div class="settings-grid">
+                <generic-select
+                  label="Diseño"
+                  [options]="displayOptions"
+                  [value]="displayStyle()"
+                  [disabled]="saving()"
+                  (valueChange)="setDisplayStyle($event)"
+                />
+                <generic-input
+                  label="Color de la sección"
+                  type="color"
+                  [value]="accentColor()"
+                  [disabled]="saving()"
+                  (valueChange)="accentColor.set($event)"
+                />
+                <generic-input
+                  label="Ícono"
+                  placeholder="book"
+                  [value]="icon()"
+                  [disabled]="saving()"
+                  (valueChange)="icon.set($event)"
+                />
+              </div>
+              <div class="switch-grid">
+                <generic-switch
+                  label="Permitir plegar la sección"
+                  [disabled]="saving()"
+                  [checked]="collapsible()"
+                  (checkedChange)="setCollapsible($event)"
+                />
+                <generic-switch
+                  label="Iniciar plegada"
+                  [disabled]="saving() || !collapsible()"
+                  [checked]="collapsedByDefault()"
+                  (checkedChange)="collapsedByDefault.set($event)"
+                />
+                <generic-switch
+                  label="Mostrar resumen"
+                  [disabled]="saving()"
+                  [checked]="showDescription()"
+                  (checkedChange)="showDescription.set($event)"
+                />
+                <generic-switch
+                  label="Mostrar cantidad de actividades"
+                  [disabled]="saving()"
+                  [checked]="showActivityCount()"
+                  (checkedChange)="showActivityCount.set($event)"
+                />
+              </div>
             </div>
-            <span class="group-chevron" aria-hidden="true">⌄</span>
-          </summary>
-          <div class="group-content">
-            <div class="settings-grid">
-              <generic-select
-                label="Diseño"
-                [options]="displayOptions"
-                [value]="displayStyle()"
-                [disabled]="saving()"
-                (valueChange)="setDisplayStyle($event)"
-              />
-              <generic-input
-                label="Color de la sección"
-                type="color"
-                [value]="accentColor()"
-                [disabled]="saving()"
-                (valueChange)="accentColor.set($event)"
-              />
-              <generic-input
-                label="Ícono"
-                placeholder="book"
-                [value]="icon()"
-                [disabled]="saving()"
-                (valueChange)="icon.set($event)"
-              />
-            </div>
-            <div class="switch-grid">
-              <generic-switch
-                label="Permitir plegar la sección"
-                [disabled]="saving()"
-                [checked]="collapsible()"
-                (checkedChange)="setCollapsible($event)"
-              />
-              <generic-switch
-                label="Iniciar plegada"
-                [disabled]="saving() || !collapsible()"
-                [checked]="collapsedByDefault()"
-                (checkedChange)="collapsedByDefault.set($event)"
-              />
-              <generic-switch
-                label="Mostrar resumen"
-                [disabled]="saving()"
-                [checked]="showDescription()"
-                (checkedChange)="showDescription.set($event)"
-              />
-              <generic-switch
-                label="Mostrar cantidad de actividades"
-                [disabled]="saving()"
-                [checked]="showActivityCount()"
-                (checkedChange)="showActivityCount.set($event)"
-              />
-            </div>
-          </div>
-        </details>
+          </details>
 
-        <div class="actions">
-          <generic-button
-            type="button"
-            variant="ghost"
-            [disabled]="saving()"
-            (click)="cancelled.emit()"
-          >
-            Cancelar
-          </generic-button>
-          <generic-button type="submit" variant="magenta" [disabled]="saving()">
-            {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
-          </generic-button>
-        </div>
-      </form>
+          <div class="actions">
+            <generic-button
+              type="button"
+              variant="ghost"
+              [disabled]="saving()"
+              (click)="cancelled.emit()"
+            >
+              Cancelar
+            </generic-button>
+            <generic-button type="submit" variant="primary" [disabled]="saving()">
+              {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
+            </generic-button>
+          </div>
+        </form>
+      }
     </section>
   `,
   styles: `
@@ -267,6 +253,13 @@ export interface TinyMceEditorConfig {
     .group-heading p,
     .field-help {
       margin: 0;
+    }
+    .rich-text-label {
+      display: block;
+      margin-bottom: -0.5rem;
+      color: var(--tpi-text);
+      font-size: 0.85rem;
+      font-weight: 600;
     }
     .settings-group {
       border: 1px solid var(--tpi-border);
@@ -346,26 +339,42 @@ export class SectionSettingsEditorComponent {
   readonly section = input.required<SectionResponse>();
   readonly saving = input(false);
   readonly requestError = input('');
+  readonly contents = input<readonly CourseContent[]>([]);
+  readonly contentsLoading = input(false);
+  readonly uploadingContent = input(false);
+  readonly contentRequestError = input('');
+  readonly initialTab = input<'settings' | 'resources'>('settings');
   readonly saved = output<SectionEditorValue>();
   readonly cancelled = output<void>();
+  readonly fileSelected = output<File>();
+  readonly externalSubmitted = output<ExternalContentFormValue>();
+  readonly contentDeleteRequested = output<string>();
+  readonly activeTabChanged = output<'settings' | 'resources'>();
 
-  readonly title = signal('');
-  readonly description = signal('');
-  readonly isVisible = signal(false);
+  readonly title = linkedSignal(() => this.section().title);
+  readonly description = linkedSignal(() => this.section().description ?? '');
+  readonly isVisible = linkedSignal(() => this.section().isVisible);
   readonly titleError = signal('');
-  readonly contentFormat = signal<SectionContentFormat>('HTML');
-  readonly contentHtml = signal('');
-  readonly displayStyle = signal<SectionDisplayStyle>('CARD');
-  readonly accentColor = signal('#00E5FF');
-  readonly icon = signal('book');
-  readonly collapsedByDefault = signal(false);
-  readonly collapsible = signal(true);
-  readonly showDescription = signal(true);
-  readonly showActivityCount = signal(true);
+  readonly displayStyle = linkedSignal<SectionDisplayStyle>(
+    () => this.section().settings.presentation.displayStyle,
+  );
+  readonly accentColor = linkedSignal(() => this.section().settings.presentation.accentColor);
+  readonly icon = linkedSignal(() => this.section().settings.presentation.icon);
+  readonly collapsedByDefault = linkedSignal(
+    () => this.section().settings.presentation.collapsedByDefault,
+  );
+  readonly collapsible = linkedSignal(() => this.section().settings.presentation.collapsible);
+  readonly showDescription = linkedSignal(
+    () => this.section().settings.presentation.showDescription,
+  );
+  readonly showActivityCount = linkedSignal(
+    () => this.section().settings.presentation.showActivityCount,
+  );
+  readonly activeTab = linkedSignal(() => this.initialTab());
 
   readonly editorTabs: GenericTabItem[] = [
     { id: 'settings', label: 'Configuración' },
-    { id: 'resources', label: 'Subir recursos', icon: 'upload', disabled: true },
+    { id: 'resources', label: 'Subir recursos', icon: 'upload' },
   ];
   readonly moreItems: GenericMenuItem[] = [
     { id: 'permissions', label: 'Permisos', disabled: true },
@@ -375,10 +384,6 @@ export class SectionSettingsEditorComponent {
     { id: 'learning-plans', label: 'Plantillas de plan de aprendizaje', disabled: true },
     { id: 'competencies', label: 'Marcos de competencias', disabled: true },
     { id: 'content-bank', label: 'Banco de contenidos', disabled: true },
-  ];
-  readonly contentFormatOptions: GenericSelectOption[] = [
-    { value: 'HTML', label: 'HTML enriquecido' },
-    { value: 'PLAIN_TEXT', label: 'Texto plano' },
   ];
   readonly displayOptions: GenericSelectOption[] = [
     { value: 'CARD', label: 'Tarjeta' },
@@ -429,7 +434,7 @@ export class SectionSettingsEditorComponent {
     branding: false,
     content_style:
       'html { background: #121316; } ' +
-      'body { background: #121316; color: #f4f4f5; font-family: Inter, system-ui, sans-serif; ' +
+      'body { background: #121316; color: #f4f4f5; font-family: var(--font-body, system-ui, sans-serif); ' +
       'font-size: 16px; line-height: 1.6; min-height: 100%; padding: 12px; } ' +
       'a { color: #00e5ff; } ' +
       'blockquote { border-left: 3px solid #00e5ff; color: #c5c7ce; margin-left: 0; padding-left: 16px; } ' +
@@ -439,27 +444,15 @@ export class SectionSettingsEditorComponent {
       'hr { border-color: #34373d; }',
   };
 
-  constructor() {
-    effect(() => {
-      const section = this.section();
-      const settings = section.settings;
-      this.title.set(section.title);
-      this.description.set(section.description ?? '');
-      this.isVisible.set(section.isVisible);
-      this.contentFormat.set(settings.content.format);
-      this.contentHtml.set(settings.content.html);
-      this.displayStyle.set(settings.presentation.displayStyle);
-      this.accentColor.set(settings.presentation.accentColor);
-      this.icon.set(settings.presentation.icon);
-      this.collapsedByDefault.set(settings.presentation.collapsedByDefault);
-      this.collapsible.set(settings.presentation.collapsible);
-      this.showDescription.set(settings.presentation.showDescription);
-      this.showActivityCount.set(settings.presentation.showActivityCount);
-    });
+  setDescription(value: string): void {
+    this.description.set(value);
   }
 
-  setContentFormat(value: string): void {
-    if (value === 'HTML' || value === 'PLAIN_TEXT') this.contentFormat.set(value);
+  setActiveTab(value: string): void {
+    if (value === 'settings' || value === 'resources') {
+      this.activeTab.set(value);
+      this.activeTabChanged.emit(value);
+    }
   }
 
   setDisplayStyle(value: string): void {
@@ -492,7 +485,7 @@ export class SectionSettingsEditorComponent {
   private currentSettings(): SectionSettingsRequest {
     return {
       schemaVersion: 1,
-      content: { format: this.contentFormat(), html: this.contentHtml() },
+      content: { format: 'HTML', html: this.description() },
       presentation: {
         displayStyle: this.displayStyle(),
         accentColor: this.accentColor(),

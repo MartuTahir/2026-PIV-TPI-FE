@@ -31,9 +31,9 @@ describe('StudentCourseCardComponent', () => {
   });
 
   it('renders the grid card by default without invented gamified data', () => {
-    expect(element().querySelector('app-course-card')).not.toBeNull();
+    expect(element().querySelector('.grid-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).not.toContain('1/3/2026');
+    expect(element().textContent).toContain('1/3/2026 – 30/6/2026');
     expect(element().textContent).toContain('Continuar cursada');
     expect(element().querySelector('generic-progress')).toBeNull();
   });
@@ -43,7 +43,7 @@ describe('StudentCourseCardComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
-    expect(element().querySelector('app-course-card')).toBeNull();
+    expect(element().querySelector('.grid-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
     expect(element().querySelectorAll('button').length).toBe(2);
   });
@@ -52,7 +52,7 @@ describe('StudentCourseCardComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('.enter')!.click();
+    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="primary"]')!.click();
 
     expect(opened).toEqual(['cohort-1']);
   });
@@ -63,9 +63,23 @@ describe('StudentCourseCardComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('.row-action generic-button')!.click();
+    element().querySelector<HTMLElement>('.row-action generic-button[variant="primary"]')!.click();
 
     expect(opened).toEqual(['cohort-1']);
+  });
+
+  it('emits the cohort id when clicking chat from list and grid', () => {
+    const chats: string[] = [];
+    fixture.componentInstance.chatOpened.subscribe(id => chats.push(id));
+
+    element().querySelector<HTMLElement>('.grid-foot generic-button[variant="secondary"]')!.click();
+    expect(chats).toEqual(['cohort-1']);
+
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    element().querySelector<HTMLElement>('.row-action generic-button[variant="secondary"]')!.click();
+    expect(chats).toEqual(['cohort-1', 'cohort-1']);
   });
 
   it('renders gamification HUD, professors team, sections and description when available', () => {

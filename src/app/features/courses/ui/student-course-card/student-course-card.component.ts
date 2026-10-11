@@ -173,6 +173,15 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             >
               {{ enterLabel() }}
             </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [ariaLabel]="'Chat del curso: ' + course().name"
+              (click)="chatOpened.emit(course().id)"
+            >
+              Chat
+            </generic-button>
           </div>
         </article>
       </generic-card>
@@ -350,6 +359,15 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
+            </generic-button>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              [ariaLabel]="'Chat del curso: ' + course().name"
+              (click)="chatOpened.emit(course().id)"
+            >
+              Chat
             </generic-button>
           </div>
         </footer>
@@ -534,7 +552,9 @@ const NUMBER = new Intl.NumberFormat('es-AR');
       .card-footer .actions,
       .grid-foot {
         display: flex;
+        align-items: center;
         justify-content: flex-end;
+        gap: 0.5rem;
       }
 
       /* Gamification HUD */

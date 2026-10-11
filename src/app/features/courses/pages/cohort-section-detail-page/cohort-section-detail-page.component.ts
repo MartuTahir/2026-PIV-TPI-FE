@@ -1,33 +1,37 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { finalize } from 'rxjs';
+
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericEmptyState,
+  GenericDropdown,
   GenericIcon,
+  GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
-  CourseContent,
-  contentIconName,
-  contentTypeLabel,
-  externalHost,
-  formatFileSize,
-} from '../../data-access/course-content.models';
-import { CourseContentService } from '../../data-access/course-content.service';
-import { VisibilityConfig, visibilityConfig } from '../../data-access/section.models';
+  CreateSectionRequest,
+  SectionResponse,
+  visibilityConfig,
+} from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
+import {
+  SectionFormModalComponent,
+  SectionFormValue,
+} from '../../ui/section-form-modal/section-form-modal.component';
 
 /**
  * Container page showing the detail and materials of a single cohort section.
  *
- * Consumes GET /course-sections/{id} and GET /course-sections/{id}/contents to render:
+ * Consumes GET /course-sections/{id} and sections list to render:
  * - Section header, title, badges, order, and rich content
- * - Downloadable files, links, and external videos
+ * - Subsections and activities / resources
  * - Navigation back to course general view and cross-jump to 3D Roadmap
  */
 @Component({
@@ -37,9 +41,11 @@ import { SectionsService } from '../../data-access/sections.service';
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericEmptyState,
+    GenericDropdown,
     GenericIcon,
     GenericSpinner,
+    SectionFormModalComponent,
+    SectionResourcesContainerComponent,
   ],
   template: `
     <section class="detail-page">
@@ -81,13 +87,7 @@ import { SectionsService } from '../../data-access/sections.service';
           <article class="section-detail">
             <header class="detail-header">
               <div class="header-main">
-                <span class="order-index" aria-hidden="true">#{{ current.orderIndex + 1 }}</span>
                 <h1 class="detail-title">{{ current.title }}</h1>
-                @if (current.activeActivityCount !== undefined) {
-                  <span class="activities-count">
-                    ({{ current.activeActivityCount }} actividades)
-                  </span>
-                }
               </div>
               <generic-badge
                 [tone]="visibility().tone"
@@ -102,90 +102,57 @@ import { SectionsService } from '../../data-access/sections.service';
               </generic-badge>
             </header>
 
-            @if (current.description) {
-              <div class="section-desc-block">
-                <p class="section-desc-text">{{ current.description }}</p>
-              </div>
-            }
-
-            @if (current.settings.content.html) {
-              <div class="section-html-block">
-                <h3 class="block-title">Contenido de la clase</h3>
-                @if (current.settings.content.format === 'HTML') {
-                  <div class="rich-content" [innerHTML]="current.settings.content.html"></div>
-                } @else {
-                  <p class="plain-content">{{ current.settings.content.html }}</p>
-                }
-              </div>
-            }
-
-            <!-- Materials & Content List -->
-            <section class="materials-section" aria-labelledby="materials-title">
-              <div class="materials-header">
-                <h3 id="materials-title" class="block-title">
-                  <generic-icon name="folder" [size]="18" />
-                  <span>Materiales y recursos de la sección</span>
-                </h3>
-              </div>
-
-              @if (downloadError()) {
-                <generic-callout tone="red" title="Error al abrir el recurso">
-                  <p>{{ downloadError() }}</p>
-                </generic-callout>
-              }
-
-              @if (contentsResource.isLoading()) {
-                <div class="loading-materials">
-                  <generic-spinner label="Cargando materiales..." />
-                </div>
-              } @else if (materials().length === 0) {
-                <generic-empty-state
-                  title="Sin materiales adjuntos"
-                  description="Esta sección no tiene archivos o enlaces asociados actualmente."
-                />
-              } @else {
-                <div class="materials-list">
-                  @for (item of materials(); track item.id) {
-                    <div class="material-card">
-                      <div class="material-icon-wrap">
-                        <generic-icon [name]="getIconName(item)" [size]="20" />
-                      </div>
-                      <div class="material-info">
-                        <span class="material-title">{{ item.title }}</span>
-                        <div class="material-meta">
-                          <span class="material-badge">{{ getTypeLabel(item.type) }}</span>
-                          @if (item.type === 'FILE' && item.size) {
-                            <span class="material-size">{{ formatSize(item.size) }}</span>
-                          }
-                          @if (
-                            (item.type === 'LINK' || item.type === 'VIDEO_EXTERNAL') &&
-                            item.externalUrl
-                          ) {
-                            <span class="material-host">{{ getHost(item.externalUrl) }}</span>
-                          }
-                        </div>
-                      </div>
-                      <div class="material-action">
-                        <generic-button
-                          variant="secondary"
-                          size="sm"
-                          [disabled]="openingContentId() === item.id"
-                          (click)="openContent(item)"
-                        >
-                          <span class="btn-content">
-                            <generic-icon
-                              [name]="item.type === 'FILE' ? 'folder' : 'link'"
-                              [size]="14"
-                            />
-                            <span>{{ item.type === 'FILE' ? 'Descargar' : 'Abrir' }}</span>
-                          </span>
-                        </generic-button>
-                      </div>
-                    </div>
+            <div
+              class="section-description"
+              [innerHTML]="
+                current.description || current.settings.content.html || 'Sin descripción.'
+              "
+            ></div>
+            <app-section-resources-container
+              [courseCohortId]="current.courseCohortId"
+              [courseSectionId]="current.id"
+            />
+            @if (subsections().length > 0) {
+              <section class="subsections" aria-labelledby="subsections-title">
+                <h2 id="subsections-title">Subsecciones</h2>
+                <div class="subsection-list">
+                  @for (subsection of subsections(); track subsection.id) {
+                    <article class="subsection-card">
+                      <header class="subsection-header">
+                        <span class="subsection-chevron" aria-hidden="true">⌄</span>
+                        <h3>{{ subsection.title }}</h3>
+                      </header>
+                      @if (subsection.description) {
+                        <div
+                          class="subsection-description"
+                          [innerHTML]="subsection.description"
+                        ></div>
+                      }
+                      <app-section-resources-container
+                        [courseCohortId]="subsection.courseCohortId"
+                        [courseSectionId]="subsection.id"
+                      />
+                      @if (canWrite()) {
+                        <generic-dropdown
+                          label="+ Añadir una actividad o recurso"
+                          [items]="contentActionItems(false)"
+                          (itemSelect)="handleContentAction(subsection, $event)"
+                        />
+                      }
+                    </article>
                   }
                 </div>
-              }
-            </section>
+              </section>
+            }
+            @if (canWrite()) {
+              <div class="content-actions">
+                <generic-dropdown
+                  label="+ Añadir contenido"
+                  [items]="contentActionItems(true)"
+                  (itemSelect)="handleContentAction(current, $event)"
+                />
+              </div>
+            }
           </article>
         } @else {
           <generic-callout tone="gold" title="Sección no disponible">
@@ -194,6 +161,16 @@ import { SectionsService } from '../../data-access/sections.service';
         }
       </main>
     </section>
+    @if (isCreateSubsectionOpen()) {
+      <app-section-form-modal
+        mode="create"
+        entityKind="subsection"
+        [submitting]="isCreatingSubsection()"
+        [requestError]="subsectionCreateError()"
+        (submitted)="createSubsection($event)"
+        (cancelled)="closeCreateSubsection()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -236,10 +213,10 @@ import { SectionsService } from '../../data-access/sections.service';
 
     .section-detail {
       display: grid;
-      gap: 1.5rem;
-      padding: 1.75rem;
-      background: var(--tpi-surface);
-      border: 1px solid var(--tpi-border);
+      gap: 1.25rem;
+      padding: 1.5rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
       border-radius: 12px;
     }
 
@@ -248,8 +225,7 @@ import { SectionsService } from '../../data-access/sections.service';
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--tpi-border);
+      padding-bottom: 0;
     }
 
     .header-main {
@@ -259,18 +235,10 @@ import { SectionsService } from '../../data-access/sections.service';
       min-width: 0;
     }
 
-    .order-index {
-      font-family: monospace;
-      color: var(--tpi-secondary);
-      font-weight: 700;
-      font-size: 1.1rem;
-    }
-
     .detail-title {
       margin: 0;
-      font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+      font-size: 1.5rem;
       font-weight: 700;
-      color: var(--tpi-text);
       overflow-wrap: anywhere;
     }
 
@@ -280,180 +248,172 @@ import { SectionsService } from '../../data-access/sections.service';
       gap: 0.35rem;
     }
 
-    .section-desc-block {
-      background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-surface));
-      border-left: 4px solid var(--tpi-secondary);
-      padding: 1rem 1.25rem;
-      border-radius: 6px;
+    .subsections {
+      display: grid;
+      gap: 0.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-subtle);
     }
 
-    .section-desc-text {
+    .subsections h2 {
       margin: 0;
-      color: var(--tpi-text);
-      line-height: 1.5;
+      font-size: 1rem;
     }
 
-    .block-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin: 0 0 0.75rem;
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: var(--tpi-text);
-    }
-
-    .section-html-block {
-      padding: 1.25rem;
-      background: var(--tpi-bg);
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-    }
-
-    .rich-content,
-    .plain-content {
-      margin: 0;
-      color: var(--tpi-text);
+    .section-description,
+    .subsection-description {
+      color: var(--text-primary);
       line-height: 1.6;
     }
 
-    .plain-content {
-      white-space: pre-wrap;
+    .section-description {
+      padding: 0.5rem 0 1rem;
+      border-bottom: 1px solid var(--border-subtle);
     }
 
-    .materials-section {
+    .subsection-list {
       display: grid;
       gap: 1rem;
-      padding-top: 0.5rem;
     }
 
-    .materials-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .loading-materials {
-      display: flex;
-      justify-content: center;
-      padding: 2rem;
-    }
-
-    .materials-list {
+    .subsection-card {
       display: grid;
-      gap: 0.75rem;
-    }
-
-    .material-card {
-      display: flex;
-      align-items: center;
       gap: 1rem;
-      padding: 0.85rem 1.15rem;
-      background: var(--tpi-bg);
-      border: 1px solid var(--tpi-border);
-      border-radius: 8px;
-      transition: border-color 0.15s ease;
+      padding: 1rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      background: var(--bg-surface);
     }
 
-    .material-card:hover {
-      border-color: var(--tpi-primary);
-    }
-
-    .material-icon-wrap {
+    .subsection-header {
       display: flex;
       align-items: center;
+      gap: 0.6rem;
+    }
+
+    .subsection-header h3 {
+      flex: 1;
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .content-actions {
+      display: flex;
       justify-content: center;
-      width: 2.5rem;
-      height: 2.5rem;
-      background: color-mix(in srgb, var(--tpi-secondary) 12%, transparent);
-      color: var(--tpi-secondary);
-      border-radius: 8px;
-      flex-shrink: 0;
+      padding-top: 0.25rem;
     }
 
-    .material-info {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      flex-grow: 1;
-      min-width: 0;
-    }
-
-    .material-title {
-      font-weight: 600;
-      font-size: 0.95rem;
-      color: var(--tpi-text);
-      overflow-wrap: anywhere;
-    }
-
-    .material-meta {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.78rem;
-      color: var(--tpi-text-secondary);
-      flex-wrap: wrap;
-    }
-
-    .material-badge {
-      display: inline-block;
-      padding: 0.1rem 0.4rem;
-      background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
-      border-radius: 4px;
-      font-weight: 500;
-      text-transform: uppercase;
-      font-size: 0.7rem;
-      letter-spacing: 0.04em;
-    }
-
-    .material-action {
-      flex-shrink: 0;
-    }
-
-    @media (max-width: 40rem) {
-      .material-card {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 0.75rem;
-      }
-      .material-action {
-        width: 100%;
-      }
-      .material-action generic-button {
-        width: 100%;
-      }
+    .subsection-chevron {
+      display: grid;
+      place-items: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      color: var(--text-primary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSectionDetailPageComponent {
   private readonly service = inject(SectionsService);
-  private readonly contentService = inject(CourseContentService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
 
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
+  readonly canWrite = this.facade.canWrite;
 
   private readonly resource = this.service.getSectionById(() => this.sectionId());
-  readonly contentsResource = this.contentService.listSectionContents(() => this.sectionId());
+  private readonly sectionsResource = this.service.listCohortSections(
+    () => this.section()?.courseCohortId,
+    () => 0,
+    () => 50,
+  );
 
   readonly section = this.resource.value;
   readonly isLoading = this.resource.isLoading;
   readonly error = this.resource.error;
+  readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
+  readonly subsections = computed<readonly SectionResponse[]>(() => {
+    const parentId = this.section()?.id;
+    if (!parentId || this.sectionsResource.error()) return [];
+    return (this.sectionsResource.value()?.content ?? [])
+      .filter(section => section.parentSectionId === parentId)
+      .sort((left, right) => left.orderIndex - right.orderIndex);
+  });
+  readonly isCreateSubsectionOpen = signal(false);
+  readonly isCreatingSubsection = signal(false);
+  readonly subsectionCreateError = signal('');
 
-  readonly materials = computed<CourseContent[]>(() => this.contentsResource.value() ?? []);
+  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
+    return [
+      { id: 'add-resource', label: 'Actividad o recurso' },
+      ...(canAddSubsection ? [{ id: 'add-subsection', label: 'Subsección' }] : []),
+    ];
+  }
 
-  readonly openingContentId = signal<string | null>(null);
-  readonly downloadError = signal<string>('');
+  handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'add-resource') {
+      this.openResourceUpload(section);
+      return;
+    }
+    if (item.id === 'add-subsection' && !section.parentSectionId) {
+      this.openCreateSubsection();
+    }
+  }
 
-  readonly visibility = computed<VisibilityConfig>(() =>
-    visibilityConfig(this.section()?.isVisible ?? false),
-  );
+  openCreateSubsection(): void {
+    if (!this.canWrite() || !this.section()) return;
+    this.subsectionCreateError.set('');
+    this.isCreateSubsectionOpen.set(true);
+  }
+
+  closeCreateSubsection(): void {
+    if (!this.isCreatingSubsection()) this.isCreateSubsectionOpen.set(false);
+  }
+
+  createSubsection(value: SectionFormValue): void {
+    const parent = this.section();
+    if (!parent || this.isCreatingSubsection()) return;
+    const payload: CreateSectionRequest = {
+      title: value.title,
+      description: value.description,
+      isVisible: value.isVisible,
+      parentSectionId: parent.id,
+    };
+    this.isCreatingSubsection.set(true);
+    this.subsectionCreateError.set('');
+    this.service
+      .createSection(parent.courseCohortId, payload)
+      .pipe(finalize(() => this.isCreatingSubsection.set(false)))
+      .subscribe({
+        next: () => {
+          this.isCreateSubsectionOpen.set(false);
+          this.sectionsResource.reload();
+        },
+        error: () =>
+          this.subsectionCreateError.set('No se pudo crear la subsección. Intentá nuevamente.'),
+      });
+  }
+
+  openResourceUpload(section: SectionResponse): void {
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
+      { queryParams: { tab: 'resources' } },
+    );
+  }
+
+  openInRoadmap(): void {
+    const sec = this.section();
+    const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
+    if (cohortId && sec) {
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+    }
+  }
 
   reload(): void {
     this.resource.reload();
-    this.contentsResource.reload();
   }
 
   goBack(): void {
@@ -463,58 +423,5 @@ export class CohortSectionDetailPageComponent {
     } else {
       void this.router.navigate(['/courses']);
     }
-  }
-
-  openInRoadmap(): void {
-    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
-    const secId = this.sectionId();
-    if (cohortId && secId) {
-      void this.router.navigate(['/roadmap/play', cohortId, secId]);
-    } else if (cohortId) {
-      void this.router.navigate(['/roadmap/play', cohortId]);
-    }
-  }
-
-  openContent(item: CourseContent): void {
-    this.downloadError.set('');
-    if (item.type === 'LINK' || item.type === 'VIDEO_EXTERNAL') {
-      const url = item.externalUrl?.trim();
-      if (url && /^https?:\/\//i.test(url)) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      }
-      return;
-    }
-
-    if (item.type === 'FILE') {
-      this.openingContentId.set(item.id);
-      this.contentService.getDownloadUrl(item.id, false).subscribe({
-        next: download => {
-          this.openingContentId.set(null);
-          if (download.url) {
-            window.open(download.url, '_blank', 'noopener,noreferrer');
-          }
-        },
-        error: () => {
-          this.openingContentId.set(null);
-          this.downloadError.set('No se pudo generar el enlace de descarga del archivo.');
-        },
-      });
-    }
-  }
-
-  getIconName(item: CourseContent): 'pdf' | 'video' | 'link' | 'folder' {
-    return contentIconName(item);
-  }
-
-  getTypeLabel(type: CourseContent['type']): string {
-    return contentTypeLabel(type);
-  }
-
-  formatSize(bytes: number): string {
-    return formatFileSize(bytes);
-  }
-
-  getHost(url: string): string {
-    return externalHost(url);
   }
 }
