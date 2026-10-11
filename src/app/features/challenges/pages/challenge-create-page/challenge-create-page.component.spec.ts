@@ -47,6 +47,9 @@ describe('ChallengeCreatePageComponent', () => {
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     navigate.mockClear();
+    vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
+      // No-op for tests: jsdom does not implement window.scrollTo
+    });
 
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
@@ -104,6 +107,15 @@ describe('ChallengeCreatePageComponent', () => {
     component.onSubmit();
     expect(serviceStub.lastPayload?.dueDate).toBe('2030-01-01T12:00');
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
+  });
+
+  it('elevates scroll to show sections when toggling advanced mode on', async () => {
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
+      // Spy on scroll behavior in jsdom
+    });
+    component.toggleAdvancedMode(true);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(scrollToSpy).toHaveBeenCalled();
   });
 
   it('switches to basic tab and focuses an invalid description', async () => {

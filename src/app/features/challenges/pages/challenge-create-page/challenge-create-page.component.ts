@@ -282,6 +282,7 @@ export class ChallengeCreatePageComponent {
     }
     if (checked) {
       this.isAdvancedMode.set(true);
+      this.scrollToSections();
     } else {
       if (this.hasCustomSettings()) {
         this.showResetModal.set(true);
@@ -289,6 +290,39 @@ export class ChallengeCreatePageComponent {
         this.isAdvancedMode.set(false);
         this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
       }
+    }
+  }
+
+  /**
+   * Smoothly scrolls to the top of the form/page so the user can immediately
+   * see the tabs and newly revealed advanced configuration sections.
+   */
+  private scrollToSections(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const scroll = (): void => {
+      const prefersReducedMotion =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior });
+      }
+
+      if (typeof this.host.nativeElement?.scrollIntoView === 'function') {
+        this.host.nativeElement.scrollIntoView({
+          behavior,
+          block: 'start',
+        });
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(scroll);
+    } else {
+      scroll();
     }
   }
 

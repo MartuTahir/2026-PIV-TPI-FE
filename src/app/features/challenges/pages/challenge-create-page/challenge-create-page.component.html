@@ -46,7 +46,8 @@
         [maxLength]="100"
         [showCount]="true"
       />
-      <div class="form-row">
+
+      <div class="form-grid">
         <generic-select
           [label]="'challengeForm.fields.type' | t"
           [required]="true"
@@ -63,8 +64,7 @@
           [error]="difficultyError()"
           [disabled]="submitting()"
         />
-      </div>
-      <div class="form-row">
+
         <generic-input
           type="text"
           inputmode="numeric"
@@ -85,20 +85,23 @@
           [error]="approvalThresholdError()"
           [disabled]="submitting()"
         />
+
+        <generic-input
+          type="datetime-local"
+          [label]="'challengeForm.fields.deadline' | t"
+          [(value)]="deadline"
+          [disabled]="submitting()"
+        />
+        <div class="mandatory-switch-cell">
+          <generic-switch
+            [label]="'challengeForm.fields.mandatory' | t"
+            [hint]="'challengeForm.fields.mandatoryHint' | t"
+            [checked]="mandatory()"
+            (checkedChange)="mandatory.set($event)"
+            [disabled]="submitting()"
+          />
+        </div>
       </div>
-      <generic-input
-        type="datetime-local"
-        [label]="'challengeForm.fields.deadline' | t"
-        [(value)]="deadline"
-        [disabled]="submitting()"
-      />
-      <generic-switch
-        [label]="'challengeForm.fields.mandatory' | t"
-        [hint]="'challengeForm.fields.mandatoryHint' | t"
-        [checked]="mandatory()"
-        (checkedChange)="mandatory.set($event)"
-        [disabled]="submitting()"
-      />
 
       <div class="advanced-toggle-block">
         <generic-switch
