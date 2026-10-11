@@ -265,7 +265,8 @@ export interface BackendErrorApi {
 
 /**
  * Spanish text of each validation key the theoretical-challenge service returns
- * for the editable question types (`ItemRequestDto` and its payload validators).
+ * for the editable question types (`ItemRequestDto` and its payload validators), and
+ * of the 409s an edit can get (HU48, and HU52 for a question of a wizard quiz).
  * Each dot-separated code segment is snake_case; the interceptor does not convert message text.
  */
 export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
@@ -357,6 +358,20 @@ export const ERROR_TRANSLATIONS: Readonly<Record<string, string>> = {
   'item.payload.option_ids.blank': 'Hay una opción sin identificador',
   'item.payload.option_ids.too_long': 'Un identificador de opción es demasiado largo',
   'item.payload.option_ids.duplicated': 'Hay identificadores de opción repetidos',
+  // HU52 (CI-68): editing a question of a wizard quiz (HU78). The rules are the ones of the
+  // composition, and option C: a question an open attempt already confirmed keeps its key.
+  'content.wizard.multiple_choice_only':
+    'La pregunta está en un cuestionario del mago y tiene que seguir siendo de opción múltiple',
+  'content.wizard.min_options':
+    'La pregunta está en un cuestionario del mago y necesita al menos 4 opciones',
+  'content.wizard.single_correct':
+    'La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial',
+  'content.wizard.penalty_not_allowed':
+    'La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos',
+  'content.wizard.attempts_in_progress':
+    'Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: ' +
+    'no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el ' +
+    'desafío para usar la pregunta arreglada',
 };
 
 /**

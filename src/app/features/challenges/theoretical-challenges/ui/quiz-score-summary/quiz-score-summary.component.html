@@ -1,14 +1,36 @@
 <section class="score-section" aria-labelledby="quiz-score-title">
   <div class="score-copy">
     <h2 id="quiz-score-title">{{ 'myQuiz.score.title' | t }}</h2>
-    <strong>{{ totalLabel() }} / {{ fullScoreLabel() }}</strong>
+    <div class="score-indicator">
+      <strong class="score-total">{{ totalLabel() }}</strong>
+      <span class="score-slash">/</span>
+      @if (gradeScaleOptions().length > 0) {
+        <label class="scale-picker" [attr.aria-label]="'myQuiz.information.scale' | t">
+          <select
+            class="scale-select"
+            [value]="gradeScaleValue()"
+            (change)="scaleChange.emit($any($event.target).value)"
+          >
+            @for (option of gradeScaleOptions(); track option.value) {
+              <option [value]="option.value" [disabled]="option.disabled">
+                {{ option.label }}
+              </option>
+            }
+          </select>
+        </label>
+      } @else {
+        <strong class="score-full">{{ fullScoreLabel() }}</strong>
+      }
+    </div>
   </div>
+
   <generic-progress
     [value]="total()"
     [max]="fullScore()"
     [tone]="tone()"
     [label]="'myQuiz.score.progressLabel' | t"
   />
+
   <div class="score-actions">
     <generic-button
       variant="quiet"
@@ -20,15 +42,14 @@
     </generic-button>
     <generic-button
       variant="secondary"
+      size="sm"
       [disabled]="!canSave() || submitting()"
       (click)="save.emit()"
     >
       {{ (submitting() ? 'myQuiz.actions.saving' : 'myQuiz.actions.save') | t }}
     </generic-button>
   </div>
-  <p class="score-status" role="status" aria-live="polite">
-    {{ disabledReason() ?? ('myQuiz.score.complete' | t) }}
-  </p>
+
   @if (submitError(); as errorMessage) {
     <generic-callout tone="danger" [title]="'myQuiz.save.errorTitle' | t">
       <p>{{ errorMessage }}</p>

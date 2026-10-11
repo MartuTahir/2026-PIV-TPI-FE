@@ -1326,6 +1326,7 @@
       "distribute": "Distribute evenly",
       "save": "Save quiz",
       "saving": "Saving…",
+      "readyQuestion": "Done",
       "retry": "Retry"
     },
     "inline": {
@@ -1361,6 +1362,16 @@
       "title": "Total score",
       "progressLabel": "Score assigned to the quiz",
       "complete": "The quiz is ready to save."
+    },
+    "navigator": {
+      "title": "Question index",
+      "empty": "No questions added yet.",
+      "ready": "ready",
+      "pending": "pending",
+      "showPendingOnly": "Pending only",
+      "showAll": "Show all",
+      "jumpTo": "Go to question {{number}}",
+      "noPoints": "No points"
     },
     "bank": {
       "title": "Add from bank",
