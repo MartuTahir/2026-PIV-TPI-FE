@@ -497,7 +497,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
               ? '🧟'
               : this.biome() === 'cyberpunk'
                 ? '🌃'
-                : '🌿',
+                : this.biome() === 'cemetery'
+                  ? '🪦'
+                  : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
