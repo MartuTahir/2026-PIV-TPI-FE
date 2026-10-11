@@ -105,6 +105,21 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       </fieldset>
 
       <fieldset class="group">
+        <legend>Integración Git</legend>
+
+        <generic-input
+          label="Organización de GitHub"
+          placeholder="Ej. utn-frc-piv-2026"
+          [disabled]="locked()"
+          [(value)]="gitOrganization"
+        />
+        <p class="hint">
+          Organización de GitHub vinculada para los repositorios de desafíos prácticos de la
+          cohorte.
+        </p>
+      </fieldset>
+
+      <fieldset class="group">
         <legend>Cursada</legend>
 
         <generic-select
@@ -342,6 +357,7 @@ export class CohortSettingsFormComponent {
     () => this.settings().visibility || 'PRIVATE',
   );
   readonly tags = linkedSignal(() => this.settings().tags.join(', '));
+  readonly gitOrganization = linkedSignal(() => this.settings().gitOrganization);
   readonly modality = linkedSignal<string>(() => this.settings().modality);
   readonly startDate = linkedSignal(() => this.initialStartDate());
   readonly endDate = linkedSignal(() => this.initialEndDate());
@@ -494,6 +510,7 @@ export class CohortSettingsFormComponent {
     visibility: this.visibility(),
     invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
     registrationAlertDays: this.parsedRegistrationAlertDays(),
+    gitOrganization: this.gitOrganization().trim(),
   }));
 
   /** Fields that differ from the saved configuration, ready to send to the backend. */
@@ -528,6 +545,10 @@ export class CohortSettingsFormComponent {
     const changes: UpdateCohortConfigurationRequest = {};
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
+    if (this.gitOrganization().trim() !== (saved.gitOrganization || '')) {
+      changes.organization = this.gitOrganization().trim() || undefined;
+      changes.gitOrganization = this.gitOrganization().trim() || undefined;
+    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -565,6 +586,7 @@ export class CohortSettingsFormComponent {
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);
     this.tags.set((saved.tags || []).join(', '));
+    this.gitOrganization.set(saved.gitOrganization);
     this.modality.set(saved.modality);
     this.startDate.set(this.initialStartDate());
     this.endDate.set(this.initialEndDate());

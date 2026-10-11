@@ -58,7 +58,7 @@ const FATAL_SLUGS = new Set(['invalid-invitation', 'invitation-locked']);
         </generic-button>
       } @else {
         <generic-button
-          variant="cyan"
+          variant="primary"
           size="lg"
           class="submit"
           [disabled]="!code().trim() || loading()"

@@ -52,7 +52,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
       <div class="actions">
         <generic-button
           type="button"
-          variant="cyan"
+          variant="primary"
           [disabled]="code().length !== 6 || loading() || fatal()"
           (click)="submit()"
         >

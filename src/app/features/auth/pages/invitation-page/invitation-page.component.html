@@ -31,7 +31,7 @@
           </generic-button>
         </div>
       }
-      <generic-button variant="cyan" size="lg" class="submit" (click)="continueToNextStep()">
+      <generic-button variant="primary" size="lg" class="submit" (click)="continueToNextStep()">
         {{ continueLabel() }}
       </generic-button>
     }
@@ -53,7 +53,7 @@
         </p>
       </div>
       <generic-button
-        variant="cyan"
+        variant="primary"
         size="lg"
         class="submit"
         [disabled]="status() === 'loading'"

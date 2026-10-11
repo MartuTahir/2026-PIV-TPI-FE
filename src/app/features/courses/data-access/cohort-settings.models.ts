@@ -55,6 +55,7 @@ export interface CohortSettings {
   invitationLinkTtlHours: number | null;
   /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
   registrationAlertDays: number | null;
+  gitOrganization: string;
 }
 
 /**
@@ -73,6 +74,8 @@ export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
   aiEnabled?: boolean;
+  organization?: string;
+  gitOrganization?: string;
   settings?: CohortSettingsChanges;
 }
 
@@ -116,7 +119,7 @@ const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: keyof CohortSettings): string => {
+  const text = (key: string): string => {
     const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
@@ -140,6 +143,11 @@ export function readCohortSettings(
     const value = settings?.[key];
     return typeof value === 'number' && Number.isInteger(value) ? value : null;
   };
+  const gitOrganization =
+    text('gitOrganization') ||
+    text('organization') ||
+    text('githubOrganization') ||
+    text('git_organization');
   return {
     displayName: text('displayName'),
     description: text('description'),
@@ -158,6 +166,7 @@ export function readCohortSettings(
     visibility,
     invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
     registrationAlertDays: integerOrNull('registrationAlertDays'),
+    gitOrganization,
   };
 }
 

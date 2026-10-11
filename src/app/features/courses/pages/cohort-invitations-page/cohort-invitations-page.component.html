@@ -20,7 +20,7 @@
       @if (canWrite()) {
         <generic-button
           type="button"
-          variant="cyan"
+          variant="primary"
           size="sm"
           [disabled]="isLoadingActions()"
           (click)="openSendConfirmation()"
@@ -220,7 +220,7 @@
       >
         Cancelar
       </generic-button>
-      <generic-button variant="cyan" [disabled]="isLoadingActions()" (click)="sendPending()">
+      <generic-button variant="primary" [disabled]="isLoadingActions()" (click)="sendPending()">
         {{ isLoadingActions() ? 'Enviando...' : 'Confirmar envío' }}
       </generic-button>
     </div>

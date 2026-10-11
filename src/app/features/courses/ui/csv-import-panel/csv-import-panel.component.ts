@@ -55,7 +55,7 @@ export function isInstitutionalEmail(value: string): boolean {
           <span class="control-label" id="template-download-label">Plantilla</span>
           <generic-button
             type="button"
-            variant="cyan"
+            variant="primary"
             [disabled]="submitting()"
             aria-labelledby="template-download-label"
             (click)="requestDownload()"
@@ -91,7 +91,7 @@ export function isInstitutionalEmail(value: string): boolean {
           />
           <generic-button
             type="button"
-            variant="cyan"
+            variant="primary"
             [disabled]="submitting() || addingEmail()"
             (click)="submitSingleEmail()"
           >
@@ -143,7 +143,7 @@ export function isInstitutionalEmail(value: string): boolean {
 
           <generic-button
             type="button"
-            variant="cyan"
+            variant="primary"
             [disabled]="submitting()"
             (click)="submitFile()"
           >

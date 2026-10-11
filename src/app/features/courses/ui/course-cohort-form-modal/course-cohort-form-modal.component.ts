@@ -186,6 +186,13 @@ export interface ProfessorOption {
                 }
               </div>
 
+              <generic-input
+                label="Organización de GitHub (opcional)"
+                placeholder="Ej. utn-frc-piv-2026"
+                [disabled]="submitting()"
+                [(value)]="gitOrganization"
+              />
+
               <!-- Opciones de Herencia / Clonación -->
               <div class="card-box clone">
                 <h4 class="clone-options-title">¿Qué querés copiar de la cohorte origen?</h4>
@@ -430,6 +437,14 @@ export interface ProfessorOption {
                 placeholder="Ej. turno-noche, react, utn"
                 [disabled]="submitting()"
                 [(value)]="tags"
+              />
+
+              <!-- Integración GitHub -->
+              <generic-input
+                label="Organización de GitHub (opcional)"
+                placeholder="Ej. utn-frc-piv-2026"
+                [disabled]="submitting()"
+                [(value)]="gitOrganization"
               />
 
               <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
@@ -685,6 +700,12 @@ export interface ProfessorOption {
                       <span class="summary-key">Hereda:</span>
                       <span class="summary-val">{{ inheritedItemsSummary() }}</span>
                     </div>
+                    @if (gitOrganization().trim()) {
+                      <div class="flex-between summary-row">
+                        <span class="summary-key">GitHub:</span>
+                        <span class="summary-val">{{ gitOrganization() }}</span>
+                      </div>
+                    }
                   </div>
                 </div>
               </div>
@@ -844,6 +865,12 @@ export interface ProfessorOption {
                   <div class="flex-between summary-row">
                     <span class="summary-key">Color:</span>
                     <span class="summary-val" [style.color]="color()">{{ color() }}</span>
+                  </div>
+                }
+                @if (gitOrganization().trim()) {
+                  <div class="flex-between summary-row">
+                    <span class="summary-key">GitHub:</span>
+                    <span class="summary-val">{{ gitOrganization() }}</span>
                   </div>
                 }
               </div>
@@ -1239,6 +1266,7 @@ export class CourseCohortFormModalComponent {
   readonly color = signal('');
   readonly tags = signal('');
   readonly visibility = signal<'PUBLIC' | 'PRIVATE'>('PRIVATE');
+  readonly gitOrganization = signal('');
 
   // Paso 1: Período y Modalidad
   readonly startDate = signal('');
@@ -1476,6 +1504,7 @@ export class CourseCohortFormModalComponent {
         this.maxStudents.set(s.maxStudents?.toString() ?? '');
         this.tags.set(s.tags.join(', '));
         this.visibility.set(s.visibility);
+        this.gitOrganization.set(s.gitOrganization);
       } else {
         const initialId = this.initialCourseBaseId();
         if (initialId) {
@@ -1747,6 +1776,7 @@ export class CourseCohortFormModalComponent {
         assigned.length > 0
           ? assigned.map(p => ({ professorId: p.id, role: 'PROFESSOR' as const }))
           : undefined;
+      const gitOrg = this.gitOrganization().trim() || undefined;
 
       this.cloneSubmitted.emit({
         originCohortId: this.selectedOriginCohortId(),
@@ -1754,6 +1784,7 @@ export class CourseCohortFormModalComponent {
           startDate: this.startDate().trim(),
           endDate: this.endDate().trim(),
           name: this.cohortName().trim(),
+          ...(gitOrg ? { organization: gitOrg, gitOrganization: gitOrg } : {}),
           inheritSettings: this.inheritSettings(),
           inheritModality: this.inheritModality(),
           inheritSchedule: this.inheritSchedule(),
@@ -1798,6 +1829,7 @@ export class CourseCohortFormModalComponent {
     const colorVal = this.color() || undefined;
     const visVal = this.visibility() || undefined;
     const dispNameVal = this.displayName().trim() || undefined;
+    const gitOrg = this.gitOrganization().trim() || undefined;
     const tagsList = this.tags()
       .split(',')
       .map(t => t.trim())
@@ -1812,6 +1844,7 @@ export class CourseCohortFormModalComponent {
       ...(colorVal ? { color: colorVal } : {}),
       ...(visVal ? { visibility: visVal } : {}),
       ...(tagsList.length > 0 ? { tags: tagsList } : {}),
+      ...(gitOrg ? { gitOrganization: gitOrg } : {}),
       ...(startT ? { startTime: startT } : {}),
       ...(endT ? { endTime: endT } : {}),
       ...(classroomVal ? { classroom: classroomVal } : {}),
@@ -1824,6 +1857,7 @@ export class CourseCohortFormModalComponent {
       courseBaseId: this.courseBaseId(),
       startDate: this.startDate().trim(),
       endDate: this.endDate().trim(),
+      ...(gitOrg ? { organization: gitOrg } : {}),
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
       settings: settingsPayload,

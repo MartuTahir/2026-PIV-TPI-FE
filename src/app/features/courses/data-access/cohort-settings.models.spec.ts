@@ -15,6 +15,7 @@ const EMPTY_SETTINGS: CohortSettings = {
   visibility: 'PRIVATE',
   invitationLinkTtlHours: null,
   registrationAlertDays: null,
+  gitOrganization: '',
 };
 
 describe('cohort settings helpers', () => {
@@ -35,6 +36,7 @@ describe('cohort settings helpers', () => {
         visibility: 'PUBLIC',
         invitationLinkTtlHours: 168,
         registrationAlertDays: 7,
+        gitOrganization: 'utn-frc-piv-2026',
       }),
     ).toEqual({
       displayName: 'Comisión 1',
@@ -51,6 +53,7 @@ describe('cohort settings helpers', () => {
       visibility: 'PUBLIC',
       invitationLinkTtlHours: 168,
       registrationAlertDays: 7,
+      gitOrganization: 'utn-frc-piv-2026',
     });
   });
 
