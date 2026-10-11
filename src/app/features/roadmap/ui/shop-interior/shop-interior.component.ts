@@ -14,7 +14,7 @@ import {
 import { A11yModule } from '@angular/cdk/a11y';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { TPipe } from '../../../../core/i18n';
 
 import { AudioService } from '../../engine/audio.service';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
@@ -84,7 +84,7 @@ import { MarketAccessComponent } from '../market-access/market-access.component'
         <div class="veil" [class.veil-on]="transitionOpaque()">
           <div class="veil-body">
             <span class="veil-icon" aria-hidden="true">🗝️</span>
-            <h2 class="veil-title title-font">{{ transitionText() }}</h2>
+            <h2 class="veil-title title-font">{{ 'shop.' + transitionPhase() | t }}</h2>
             <p class="veil-note">{{ 'shop.waitNote' | t }}</p>
           </div>
         </div>
@@ -309,7 +309,6 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   private readonly shop3d = inject(DungeonShop3dService);
   private readonly audio = inject(AudioService);
   private readonly avatarModular = inject(AvatarModularService);
-  private readonly i18n = inject(I18nPort);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('shopCanvas');
   private readonly shopBoxRef = viewChild.required<ElementRef<HTMLElement>>('shopBox');
@@ -323,7 +322,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
 
   readonly transitioning = signal(true);
   readonly transitionOpaque = signal(true);
-  readonly transitionText = signal(this.i18n.t('shop.entering'));
+  readonly transitionPhase = signal<'entering' | 'leaving'>('entering');
 
   ngAfterViewInit(): void {
     this.shopBoxRef().nativeElement.focus();
@@ -367,7 +366,7 @@ export class ShopInteriorComponent implements AfterViewInit, OnDestroy {
   }
 
   startExit(): void {
-    this.transitionText.set(this.i18n.t('shop.leaving'));
+    this.transitionPhase.set('leaving');
     this.transitioning.set(true);
     setTimeout(() => {
       this.transitionOpaque.set(true);
