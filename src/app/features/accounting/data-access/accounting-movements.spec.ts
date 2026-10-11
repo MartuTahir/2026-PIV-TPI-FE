@@ -11,6 +11,7 @@ import {
   summarizeMovements,
   toWalletMovements,
 } from './accounting-movements';
+import { SPANISH_DAYS, translateEs } from './accounting.fixtures';
 
 const coin = (
   id: string,
@@ -49,6 +50,7 @@ describe('accounting movements', () => {
       coin('b', -500, '2026-10-05T18:00:00', 'Poción'),
     ],
     [life('c', -1, '2026-10-06T09:00:00')],
+    translateEs,
   );
 
   it('merges both ledgers newest first', () => {
@@ -73,7 +75,7 @@ describe('accounting movements', () => {
   });
 
   it('groups by day naming yesterday', () => {
-    const groups = groupMovementsByDay(movements, new Date('2026-10-08T12:00:00'));
+    const groups = groupMovementsByDay(movements, SPANISH_DAYS, new Date('2026-10-08T12:00:00'));
     expect(groups).toHaveLength(3);
     expect(groups[0].label).toBe('Ayer');
   });
@@ -82,12 +84,13 @@ describe('accounting movements', () => {
 describe('summarizeMovements with reversals', () => {
   const at = '2026-10-07T10:00:00';
   const summary = (...coins: BackendCoinsMovement[]): ReturnType<typeof summarizeMovements> =>
-    summarizeMovements(toWalletMovements(coins, []));
+    summarizeMovements(toWalletMovements(coins, [], translateEs));
 
   it('marks reversals so they can be told apart from plain credits', () => {
     const [refund, credit] = toWalletMovements(
       [coin('r', 300, at, null, 'COINS_REVERSAL'), coin('a', 20, at)],
       [],
+      translateEs,
     );
 
     expect(refund.reversal).toBe(true);

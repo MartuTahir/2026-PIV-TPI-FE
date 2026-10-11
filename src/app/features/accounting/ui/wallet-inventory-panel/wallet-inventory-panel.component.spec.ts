@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { WalletInventoryPanelComponent } from './wallet-inventory-panel.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('WalletInventoryPanelComponent', () => {
   let fixture: ComponentFixture<WalletInventoryPanelComponent>;
@@ -22,6 +23,7 @@ describe('WalletInventoryPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [WalletInventoryPanelComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(WalletInventoryPanelComponent);

@@ -6,18 +6,18 @@
   />
 
   <header class="page-header">
-    <generic-title [level]="1">Economía</generic-title>
+    <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
     <generic-subtitle>
       @if (isInventory()) {
-        Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.
+        {{ 'accounting.page.inventorySubtitle' | t }}
       } @else {
-        Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.
+        {{ 'accounting.page.walletSubtitle' | t }}
       }
     </generic-subtitle>
   </header>
 
   @if (enrollments.isLoading()) {
-    <generic-spinner label="Cargando tus cursos..." />
+    <generic-spinner [label]="'accounting.page.loadingCourses' | t" />
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="enrollments.reload()" />
   } @else if (selected(); as current) {
@@ -38,9 +38,21 @@
       <app-accounting-load-error [error]="failure" (retry)="accounting.reload()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
+        <app-equip-summary
+          [summary]="equipSummary.value()"
+          [loading]="equipSummary.isLoading()"
+          [error]="equipSummaryError()"
+          (retry)="equipSummary.reload()"
+        />
         <app-economy-inventory [course]="loaded" />
       } @else {
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <app-pending-purchases
+          [purchases]="pendingPurchases.value()"
+          [loading]="pendingPurchases.isLoading()"
+          [error]="pendingPurchasesError()"
+          (retry)="pendingPurchases.reload()"
+        />
         <div class="wallet">
           <app-wallet-movements
             [movements]="movements()"
@@ -59,12 +71,12 @@
         </div>
       }
     } @else {
-      <generic-spinner label="Cargando tu economía..." />
+      <generic-spinner [label]="'accounting.page.loadingEconomy' | t" />
     }
   } @else {
     <generic-empty-state
-      title="Sin cursos"
-      description="Cuando te matricules en un curso vas a ver acá su economía."
+      [title]="'accounting.page.noCoursesTitle' | t"
+      [description]="'accounting.page.noCoursesDescription' | t"
     />
   }
 </section>

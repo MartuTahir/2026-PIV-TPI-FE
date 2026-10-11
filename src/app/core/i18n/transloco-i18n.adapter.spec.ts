@@ -53,6 +53,14 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     expect(home()).toBe('Home');
   });
 
+  it('exposes the locale of the active language for numbers and dates', async () => {
+    expect(i18n.locale()).toBe('es-AR');
+
+    await i18n.setLang('en');
+
+    expect(i18n.locale()).toBe('en');
+  });
+
   it('falls back to the default language for keys missing in the active one', async () => {
     await i18n.setLang('en');
     expect(i18n.t('only_es')).toBe('Solo en español');
