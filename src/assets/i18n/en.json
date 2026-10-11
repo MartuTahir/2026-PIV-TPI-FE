@@ -1677,6 +1677,7 @@
     "emptyTitle": "This group has no students",
     "emptyDescription": "When students are assigned to the group, their progress will show up here.",
     "summary": "{{ count }} students in {{ group }}",
+    "tableLabel": "Progress of the students of {{ group }}",
     "unknownStudent": "Student {{ id }}",
     "nodes": "{{ completed }} of {{ total }} nodes",
     "noNodes": "No nodes available",

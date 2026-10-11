@@ -1677,6 +1677,7 @@
     "emptyTitle": "Esta comisión no tiene alumnos",
     "emptyDescription": "Cuando se asignen alumnos a la comisión, su avance va a aparecer acá.",
     "summary": "{{ count }} alumnos en {{ group }}",
+    "tableLabel": "Avance de los alumnos de {{ group }}",
     "unknownStudent": "Estudiante {{ id }}",
     "nodes": "{{ completed }} de {{ total }} nodos",
     "noNodes": "Sin nodos disponibles",
