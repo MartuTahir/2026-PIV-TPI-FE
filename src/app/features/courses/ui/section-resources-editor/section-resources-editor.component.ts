@@ -146,7 +146,7 @@ export interface ExternalContentFormValue {
                   <span>{{ contentTypeLabel(content.type) }} · {{ content.status }}</span>
                 </div>
                 <div class="resource-actions">
-                  @if (content.external_url; as url) {
+                  @if (content.externalUrl; as url) {
                     <a [href]="url" target="_blank" rel="noopener noreferrer">
                       Abrir
                       <span class="sr-only">{{ content.title }}</span>

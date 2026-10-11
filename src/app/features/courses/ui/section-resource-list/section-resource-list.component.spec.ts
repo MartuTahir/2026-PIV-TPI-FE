@@ -5,16 +5,16 @@ import { SectionResourceListComponent } from './section-resource-list.component'
 
 const BASE: CourseContent = {
   id: 'content-1',
-  course_cohort_id: 'cohort-1',
-  course_section_id: 'section-1',
+  courseCohortId: 'cohort-1',
+  courseSectionId: 'section-1',
   type: 'FILE',
   title: 'Guía.pdf',
-  external_url: null,
-  file_name: 'guia.pdf',
-  content_type: 'application/pdf',
+  externalUrl: null,
+  fileName: 'guia.pdf',
+  contentType: 'application/pdf',
   size: 2048,
   status: 'READY',
-  created_datetime: '2026-10-10T12:00:00Z',
+  createdDatetime: '2026-10-10T12:00:00Z',
 };
 
 describe('SectionResourceListComponent', () => {
@@ -35,14 +35,14 @@ describe('SectionResourceListComponent', () => {
         id: 'link-1',
         type: 'LINK',
         title: 'Bibliografía',
-        external_url: 'https://example.test',
+        externalUrl: 'https://example.test',
       },
       {
         ...BASE,
         id: 'video-1',
         type: 'VIDEO_EXTERNAL',
         title: 'Clase grabada',
-        external_url: 'https://video.test',
+        externalUrl: 'https://video.test',
       },
     ]);
     fixture.detectChanges();

@@ -70,7 +70,7 @@ export class SectionResourcesContainerComponent {
     this.fileOpenError.set('');
     this.openingContentId.set(content.id);
     this.contentService
-      .getDownloadUrl(content.id)
+      .getDownloadUrl(content.id, true)
       .pipe(finalize(() => this.openingContentId.set(null)))
       .subscribe({
         next: download => popup.location.replace(download.url),

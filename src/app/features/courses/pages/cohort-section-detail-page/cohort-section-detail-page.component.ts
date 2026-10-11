@@ -4,15 +4,21 @@ import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDropdown,
+  GenericIcon,
   GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CreateSectionRequest, SectionResponse } from '../../data-access/section.models';
+import {
+  CreateSectionRequest,
+  SectionResponse,
+  visibilityConfig,
+} from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
 import {
@@ -30,9 +36,11 @@ import {
   selector: 'app-cohort-section-detail-page',
   standalone: true,
   imports: [
+    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericDropdown,
+    GenericIcon,
     GenericSpinner,
     SectionFormModalComponent,
     SectionResourcesContainerComponent,
@@ -293,6 +301,7 @@ export class CohortSectionDetailPageComponent {
   readonly section = this.resource.value;
   readonly isLoading = this.resource.isLoading;
   readonly error = this.resource.error;
+  readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
   readonly subsections = computed<readonly SectionResponse[]>(() => {
     const parentId = this.section()?.id;
     if (!parentId || this.sectionsResource.error()) return [];

@@ -35,7 +35,7 @@ import { CourseContent } from '../../data-access/course-content.models';
                   >
                     {{ content.title }}
                   </generic-button>
-                } @else if (content.external_url; as url) {
+                } @else if (content.externalUrl; as url) {
                   <a
                     class="resource-title-link"
                     [href]="url"
@@ -143,7 +143,7 @@ export class SectionResourceListComponent {
   protected iconName(content: CourseContent): 'pdf' | 'folder' | 'link' | 'video' {
     if (content.type === 'LINK') return 'link';
     if (content.type === 'VIDEO_EXTERNAL') return 'video';
-    return content.content_type === 'application/pdf' ? 'pdf' : 'folder';
+    return content.contentType === 'application/pdf' ? 'pdf' : 'folder';
   }
 
   protected resourceDetails(content: CourseContent): string {

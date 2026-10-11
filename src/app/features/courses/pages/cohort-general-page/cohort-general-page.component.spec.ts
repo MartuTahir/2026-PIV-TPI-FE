@@ -11,7 +11,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
-import { CourseContent, CourseContentDownloadUrl } from '../../data-access/course-content.models';
+import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
@@ -109,16 +109,16 @@ class SectionsServiceStub {
 class CourseContentServiceStub {
   readonly content: CourseContent = {
     id: 'pdf-1',
-    course_cohort_id: 'cohort-200',
-    course_section_id: '11111111-1111-4111-8111-111111111111',
+    courseCohortId: 'cohort-200',
+    courseSectionId: '11111111-1111-4111-8111-111111111111',
     type: 'FILE',
     title: 'Apunte de Unidad 1.pdf',
-    external_url: null,
-    file_name: 'apunte-unidad-1.pdf',
-    content_type: 'application/pdf',
+    externalUrl: null,
+    fileName: 'apunte-unidad-1.pdf',
+    contentType: 'application/pdf',
     size: 4096,
     status: 'READY',
-    created_datetime: '2026-10-10T12:00:00Z',
+    createdDatetime: '2026-10-10T12:00:00Z',
   };
   readonly contentsValue = signal<CourseContent[] | undefined>([this.content]);
   readonly contentsResource = {
@@ -132,10 +132,12 @@ class CourseContentServiceStub {
     (_courseCohortId: () => string | undefined, _courseSectionId: () => string | undefined) =>
       this.contentsResource,
   );
-  getDownloadUrl = vi.fn<(_contentId: string) => Observable<CourseContentDownloadUrl>>(() =>
+  getDownloadUrl = vi.fn<
+    (_contentId: string, _inline: boolean) => Observable<CourseContentDownload>
+  >(() =>
     of({
       url: 'https://storage.test/signed-pdf',
-      expires_at: '2026-10-10T12:30:00Z',
+      expiresAt: '2026-10-10T12:30:00Z',
     }),
   );
 }
@@ -269,7 +271,7 @@ describe('CohortGeneralPageComponent', () => {
 
     host.querySelector<HTMLButtonElement>('app-section-resource-list button')?.click();
 
-    expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1');
+    expect(contentService.getDownloadUrl).toHaveBeenCalledWith('pdf-1', true);
     expect(replace).toHaveBeenCalledWith('https://storage.test/signed-pdf');
     expect(popup.opener).toBeNull();
   });
