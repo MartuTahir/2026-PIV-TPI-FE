@@ -71,6 +71,12 @@ export const MIN_SENDING_MS = 700;
 /** How long the green tick stays before the result comes up by itself. */
 export const SENT_MS = 1600;
 
+/**
+ * How long the green tick stays in the arcade before the tour back starts by itself: long enough
+ * for the student to press "Ver resultado", since the tour is what comes next (HU74).
+ */
+export const ARCADE_SENT_MS = 10_000;
+
 /** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
 export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
 
@@ -213,7 +219,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
               [pet]="pets.pet()"
               [disabled]="!canAnswer()"
               [submitted]="submitted()"
-              [outcomes]="outcomes()"
+              [outcomes]="walkwayOutcomes()"
               [gradeLabel]="gradeLabel()"
               [navigation]="view()?.navigation ?? 'FREE'"
               [lockedQuestions]="lockedQuestions()"
@@ -504,6 +510,12 @@ export class AttemptPageComponent {
     }
     return outcomes;
   });
+
+  /**
+   * The outcomes the walkway gets: none while the delivery dialog is up. They start its tour
+   * back, and the tour must wait until the dialog goes away by itself or with "Ver resultado".
+   */
+  readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
 
   /** Whether the professor chose the arcade mode for this content (HU74). */
   readonly arcadeContent = computed(() => this.view()?.presentationMode === 'ARCADE');
@@ -909,15 +921,17 @@ export class AttemptPageComponent {
   /**
    * The delivery arrived: the plane keeps flying a moment if it was too fast to see, then the
    * green tick shows, and then the result. Under reduced motion there is no wait before the tick.
+   * Before the arcade's tour back the tick stays longer, so "Ver resultado" can be pressed.
    */
   private finishSending(): void {
     const wait = this.prefersReducedMotion()
       ? 0
       : Math.max(0, MIN_SENDING_MS - (Date.now() - this.sendingSince));
+    const sentMs = this.arcadeTourNext() ? ARCADE_SENT_MS : SENT_MS;
     clearTimeout(this.phaseTimer);
     this.phaseTimer = setTimeout(() => {
       this.delivery.set('sent');
-      this.phaseTimer = setTimeout(() => this.showResultNow(), SENT_MS);
+      this.phaseTimer = setTimeout(() => this.showResultNow(), sentMs);
     }, wait);
   }
 
@@ -927,8 +941,12 @@ export class AttemptPageComponent {
    */
   showResultNow(): void {
     clearTimeout(this.phaseTimer);
-    const arcadeTour = this.arcade() && this.result()?.status === 'GRADED';
-    this.delivery.set(arcadeTour ? 'idle' : 'result');
+    this.delivery.set(this.arcadeTourNext() ? 'idle' : 'result');
+  }
+
+  /** Whether the walkway's tour back comes after the green tick: the arcade, with a grade. */
+  private arcadeTourNext(): boolean {
+    return this.arcade() && this.result()?.status === 'GRADED';
   }
 
   private load(attemptId: string): void {
