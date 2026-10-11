@@ -46,7 +46,7 @@ import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplac
 /** `localStorage` key of the cards/list preference of this screen (list-views skill). */
 export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
 
-/** Page size of the marketplace catalog; the engine accepts up to 50. */
+/** Page size of the marketplace catalog; the engine accepts up to 100. */
 export const MARKETPLACE_PAGE_SIZE = 12;
 
 /** Search debounce, so typing a title does not send one request per keystroke. */
@@ -112,15 +112,13 @@ export class ChallengeMarketplacePageComponent {
 
   /** Last page that loaded, so a refresh never blanks the list or the pager. */
   readonly snapshot = signal<MarketplacePage | undefined>(undefined);
-  readonly items = computed(() => this.snapshot()?.items ?? []);
+  readonly items = computed(() => this.snapshot()?.content ?? []);
   readonly hasFilters = computed(() => this.appliedTitle() !== '' || this.difficulty() !== 'ALL');
 
   readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.items().map(item => ({ id: item.challengeId })),
+    this.items().map(item => ({ id: item.id })),
   );
-  private readonly itemMap = computed(
-    () => new Map(this.items().map(item => [item.challengeId, item])),
-  );
+  private readonly itemMap = computed(() => new Map(this.items().map(item => [item.id, item])));
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return ['challenge', 'author', 'sharedAt', 'version'].map(key => ({

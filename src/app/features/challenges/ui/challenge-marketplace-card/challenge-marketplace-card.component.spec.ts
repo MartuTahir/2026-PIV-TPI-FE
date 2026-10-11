@@ -7,13 +7,14 @@ import { MarketplaceChallenge } from '../../types/challenge-marketplace';
 import { ChallengeMarketplaceCardComponent } from './challenge-marketplace-card.component';
 
 const challenge: MarketplaceChallenge = {
-  challengeId: 'challenge-1',
-  sharingId: 'sharing-1',
+  id: 'challenge-1',
   title: 'Recursión básica',
   difficulty: 'MEDIUM',
+  type: 'THEORETICAL',
   authorId: 'teacher-1',
+  sourceVersion: 3,
+  sharingId: 'sharing-1',
   sharedAt: '2026-10-11T15:00:00Z',
-  sharedVersion: 3,
 };
 
 describe('ChallengeMarketplaceCardComponent', () => {
@@ -55,6 +56,13 @@ describe('ChallengeMarketplaceCardComponent', () => {
     const headingId = article.getAttribute('aria-labelledby')!;
     expect(headingId).toBe('marketplace-card-challenge-1');
     expect(root.querySelector('#' + headingId)?.textContent).toContain('Recursión básica');
+  });
+
+  it('shows the practical type badge for a practical challenge', () => {
+    fixture.componentRef.setInput('challenge', { ...challenge, type: 'PRACTICAL' });
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-badge')?.textContent?.trim()).toBe('Práctico');
   });
 
   it('uses the heading level the page asks for', () => {

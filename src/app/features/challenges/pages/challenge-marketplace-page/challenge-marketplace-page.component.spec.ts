@@ -26,13 +26,14 @@ type WireItem = Record<string, string | number>;
 /** Test-only wire item (snake_case, as the engine sends it). */
 function wireItem(id: string, title: string, difficulty = 'MEDIUM'): WireItem {
   return {
-    challenge_id: id,
-    sharing_id: 'sharing-' + id,
+    id,
     title,
     difficulty,
+    type: 'THEORETICAL',
     author_id: 'teacher-' + id,
+    source_version: 2,
+    sharing_id: 'sharing-' + id,
     shared_at: '2026-10-11T15:00:00Z',
-    shared_version: 2,
   };
 }
 
@@ -80,10 +81,10 @@ describe('ChallengeMarketplacePageComponent', () => {
     total = items.length,
   ): Promise<void> {
     request().flush({
-      items,
+      content: items,
       page,
       size: MARKETPLACE_PAGE_SIZE,
-      total_items: total,
+      total_elements: total,
       total_pages: Math.ceil(total / MARKETPLACE_PAGE_SIZE),
     });
     await fixture.whenStable();
@@ -238,7 +239,7 @@ describe('ChallengeMarketplacePageComponent', () => {
         'MEDIUM',
         'ADVANCED',
       ]);
-      request().flush({ items: [] });
+      request().flush({ content: [] });
     });
   });
 
@@ -328,7 +329,7 @@ describe('ChallengeMarketplacePageComponent', () => {
   it('formats the publication date in the active language and tolerates bad values', () => {
     expect(component.sharedAtText('2026-10-11T15:00:00Z')).toMatch(/\d{2}\/10\/2026/);
     expect(component.sharedAtText('not-a-date')).toBe('—');
-    request().flush({ items: [] });
+    request().flush({ content: [] });
   });
 
   it('goes back to the challenge catalog from the breadcrumb', () => {
@@ -336,6 +337,6 @@ describe('ChallengeMarketplacePageComponent', () => {
     component.onBreadcrumbClick({ id: 'catalog', label: 'Catálogo de desafíos' });
 
     expect(navigate).toHaveBeenCalledWith(['/challenges']);
-    request().flush({ items: [] });
+    request().flush({ content: [] });
   });
 });

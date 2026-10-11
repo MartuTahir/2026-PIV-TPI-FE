@@ -18,20 +18,21 @@ const endpoint = '/api/engine-challenge/challenges/marketplace';
 
 /** Wire body exactly as the engine sends it (snake_case). */
 const wirePage = {
-  items: [
+  content: [
     {
-      challenge_id: 'challenge-1',
-      sharing_id: 'sharing-1',
+      id: 'challenge-1',
       title: 'Recursión básica',
       difficulty: 'MEDIUM',
+      type: 'THEORETICAL',
       author_id: 'teacher-1',
+      source_version: 3,
+      sharing_id: 'sharing-1',
       shared_at: '2026-10-11T15:00:00Z',
-      shared_version: 3,
     },
   ],
   page: 0,
   size: 12,
-  total_items: 1,
+  total_elements: 1,
   total_pages: 1,
 };
 
@@ -69,16 +70,17 @@ describe('ChallengeMarketplaceService', () => {
     await TestBed.inject(ApplicationRef).whenStable();
 
     const page = resource.value();
-    expect(page?.totalItems).toBe(1);
+    expect(page?.totalElements).toBe(1);
     expect(page?.totalPages).toBe(1);
-    expect(page?.items[0]).toEqual({
-      challengeId: 'challenge-1',
-      sharingId: 'sharing-1',
+    expect(page?.content[0]).toEqual({
+      id: 'challenge-1',
       title: 'Recursión básica',
       difficulty: 'MEDIUM',
+      type: 'THEORETICAL',
       authorId: 'teacher-1',
+      sourceVersion: 3,
+      sharingId: 'sharing-1',
       sharedAt: '2026-10-11T15:00:00Z',
-      sharedVersion: 3,
     });
   });
 
@@ -90,30 +92,30 @@ describe('ChallengeMarketplaceService', () => {
     expect(params.keys().sort()).toEqual(['page', 'size']);
   });
 
-  it('sends title, difficulty and author_id in the wire names the engine expects', () => {
+  it('sends title, difficulty and author in the names the engine expects', () => {
     filters.set({
       page: 2,
       size: 12,
       title: '  recursión ',
       difficulty: 'ADVANCED',
-      authorId: ' teacher-1 ',
+      author: ' teacher-1 ',
     });
     const params = pending().request.params;
 
     expect(params.get('page')).toBe('2');
     expect(params.get('title')).toBe('recursión');
     expect(params.get('difficulty')).toBe('ADVANCED');
-    expect(params.get('author_id')).toBe('teacher-1');
-    expect(params.has('authorId')).toBe(false);
+    expect(params.get('author')).toBe('teacher-1');
+    expect(params.has('author_id')).toBe(false);
   });
 
   it('omits blank filters and the ALL difficulty', () => {
-    filters.set({ page: 0, size: 12, title: '   ', difficulty: 'ALL', authorId: '' });
+    filters.set({ page: 0, size: 12, title: '   ', difficulty: 'ALL', author: '' });
     const params = pending().request.params;
 
     expect(params.has('title')).toBe(false);
     expect(params.has('difficulty')).toBe(false);
-    expect(params.has('author_id')).toBe(false);
+    expect(params.has('author')).toBe(false);
   });
 
   it('keeps the page size inside the range the engine accepts', () => {
@@ -121,7 +123,7 @@ describe('ChallengeMarketplaceService', () => {
     const params = pending().request.params;
 
     expect(params.get('page')).toBe('0');
-    expect(params.get('size')).toBe('50');
+    expect(params.get('size')).toBe('100');
   });
 
   it('raises a size below one to one', () => {

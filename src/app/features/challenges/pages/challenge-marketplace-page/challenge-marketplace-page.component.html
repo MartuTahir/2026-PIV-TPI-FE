@@ -53,7 +53,7 @@
       @if (resource.isLoading()) {
         {{ 'challengeMarketplace.loading' | t }}
       } @else if (snapshot(); as response) {
-        {{ 'challengeMarketplace.results' | t: { count: response.totalItems } }}
+        {{ 'challengeMarketplace.results' | t: { count: response.totalElements } }}
       }
     </div>
 
@@ -81,7 +81,7 @@
       @if (items().length) {
         @if (viewMode() === 'cards') {
           <ul class="cards" [attr.aria-label]="'challengeMarketplace.listLabel' | t">
-            @for (item of items(); track item.challengeId) {
+            @for (item of items(); track item.id) {
               <li>
                 <app-challenge-marketplace-card
                   [challenge]="item"
@@ -120,7 +120,7 @@
                 <time [attr.datetime]="item.sharedAt">{{ sharedAtText(item.sharedAt) }}</time>
               </ng-template>
               <ng-template genericTableCell="version" let-value>
-                {{ itemFor(value).sharedVersion }}
+                {{ itemFor(value).sourceVersion }}
               </ng-template>
             </generic-table>
           </div>
@@ -151,14 +151,14 @@
           </div>
         }
       }
-      @if (response.totalItems > 0 && response.items.length > 0) {
+      @if (response.totalElements > 0 && response.content.length > 0) {
         <div class="pagination">
           <generic-pagination
             [page]="response.page"
             (pageChange)="changePage($event)"
             [pageSize]="response.size"
             [pageSizeOptions]="[]"
-            [total]="response.totalItems"
+            [total]="response.totalElements"
             [noun]="'challengeMarketplace.noun' | t"
             [showingLabel]="'challengeMarketplace.showing' | t"
             [ofLabel]="'challengeMarketplace.of' | t"

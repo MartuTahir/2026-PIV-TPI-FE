@@ -1,14 +1,14 @@
 <generic-card padding="md">
-  <article class="card" [attr.aria-labelledby]="'marketplace-card-' + challenge().challengeId">
+  <article class="card" [attr.aria-labelledby]="'marketplace-card-' + challenge().id">
     <generic-title
       class="title"
-      [id]="'marketplace-card-' + challenge().challengeId"
+      [id]="'marketplace-card-' + challenge().id"
       [level]="headingLevel()"
     >
       {{ challenge().title }}
     </generic-title>
     <div class="badges">
-      <generic-badge tone="secondary">{{ 'challengeMarketplace.theoretical' | t }}</generic-badge>
+      <generic-badge tone="secondary">{{ typeKey() | t }}</generic-badge>
       <generic-badge appearance="outline">{{ difficultyLabel() }}</generic-badge>
     </div>
     <dl class="meta">
@@ -24,7 +24,7 @@
       </div>
       <div>
         <dt>{{ 'challengeMarketplace.version' | t }}</dt>
-        <dd>{{ challenge().sharedVersion }}</dd>
+        <dd>{{ challenge().sourceVersion }}</dd>
       </div>
     </dl>
   </article>

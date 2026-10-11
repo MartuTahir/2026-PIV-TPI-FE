@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
@@ -26,4 +26,10 @@ export class ChallengeMarketplaceCardComponent {
   readonly sharedAtText = input.required<string>();
   /** Heading level inside the page outline; cards sit under the page `h1` and list `h2`. */
   readonly headingLevel = input<2 | 3>(3);
+  /** Translation key of the challenge type badge. */
+  readonly typeKey = computed(() =>
+    this.challenge().type === 'PRACTICAL'
+      ? 'challengeMarketplace.practical'
+      : 'challengeMarketplace.theoretical',
+  );
 }

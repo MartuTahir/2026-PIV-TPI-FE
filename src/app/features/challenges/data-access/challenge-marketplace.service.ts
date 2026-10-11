@@ -31,10 +31,7 @@ export class ChallengeMarketplaceService {
     });
   }
 
-  /**
-   * Serializes the filters into query parameters. Query parameters are not touched by the
-   * case-converter interceptor, so the wire names are written in snake_case here.
-   */
+  /** Serializes the filters into the query parameter names the engine expects. */
   private buildParams(filters: MarketplaceFilters): HttpParams {
     let params = new HttpParams()
       .set('page', Math.max(0, Math.trunc(filters.page)))
@@ -46,9 +43,9 @@ export class ChallengeMarketplaceService {
     if (filters.difficulty && filters.difficulty !== 'ALL') {
       params = params.set('difficulty', filters.difficulty);
     }
-    const authorId = filters.authorId?.trim();
-    if (authorId) {
-      params = params.set('author_id', authorId);
+    const author = filters.author?.trim();
+    if (author) {
+      params = params.set('author', author);
     }
     return params;
   }
