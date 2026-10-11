@@ -366,8 +366,15 @@ export class SectionSettingsPageComponent {
   });
   readonly availablePrerequisiteSections = computed<readonly CourseSectionItem[]>(() => {
     const currentSectionId = this.sectionId();
+    const currentSection = this.section();
+    const parentId = currentSection?.parentSectionId ?? currentSectionId;
     return (this.sectionListResource.value()?.content ?? []).filter(
-      candidate => candidate.isActive && candidate.id !== currentSectionId,
+      candidate =>
+        candidate.isActive &&
+        candidate.id !== currentSectionId &&
+        candidate.parentSectionId === parentId &&
+        (currentSection?.parentSectionId == null ||
+          candidate.orderIndex < (currentSection?.orderIndex ?? Number.MAX_SAFE_INTEGER)),
     );
   });
   readonly sectionListError = computed(() => {

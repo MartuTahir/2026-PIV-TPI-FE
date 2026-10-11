@@ -115,7 +115,27 @@ class SectionRestrictionsServiceStub {
           id: '7aa28d82-c436-48e1-8181-c530ec214f89',
           courseCohortId: SECTION.courseCohortId,
           title: 'Unidad previa',
+          parentSectionId: SECTION.id,
           orderIndex: 1,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 1,
+        },
+        {
+          id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: SECTION.courseCohortId,
+          title: 'Subsección siguiente',
+          parentSectionId: SECTION.id,
+          orderIndex: 2,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 1,
+        },
+        {
+          id: '8aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: SECTION.courseCohortId,
+          title: 'Otra unidad raíz',
+          orderIndex: 2,
           isVisible: true,
           isActive: true,
           activeActivityCount: 1,
@@ -290,7 +310,7 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.querySelector('app-section-restriction-editor')).toBeTruthy();
     expect(
       fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
-    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
+    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89', '9aa28d82-c436-48e1-8181-c530ec214f89']);
     expect(fixture.componentInstance.availableCohortGroups().map(group => group.id)).toEqual([
       '11111111-1111-4111-8111-111111111111',
     ]);
@@ -336,6 +356,23 @@ describe('SectionSettingsPageComponent', () => {
     expect(prerequisiteField?.querySelector('select')?.value).toBe(
       '7aa28d82-c436-48e1-8181-c530ec214f89',
     );
+  });
+
+  it('shows only previous sibling subsections when configuring a subsection', () => {
+    const currentSubsection: SectionResponse = {
+      ...SECTION,
+      id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+      title: 'Subsección siguiente',
+      parentSectionId: SECTION.id,
+      orderIndex: 2,
+    };
+    service.value.set(currentSubsection);
+    fixture.componentRef.setInput('sectionId', currentSubsection.id);
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
+    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
   });
 
   const apiErrors: readonly { status: number; code: string; message: string }[] = [

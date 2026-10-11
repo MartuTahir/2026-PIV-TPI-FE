@@ -378,7 +378,40 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                       </generic-badge>
                                     </div>
                                     @if (subsection.description) {
-                                      <p>{{ subsection.description }}</p>
+                                      <div [innerHTML]="subsection.description"></div>
+                                    }
+                                    @if (
+                                      canViewRestrictions() &&
+                                      restrictionSummaries(subsection).length > 0
+                                    ) {
+                                      <section
+                                        class="section-restrictions"
+                                        [attr.aria-label]="'Restricciones de ' + subsection.title"
+                                      >
+                                        <span class="restriction-heading">
+                                          <generic-icon
+                                            name="lock"
+                                            [size]="16"
+                                            label="Restricciones"
+                                          />
+                                          Restricciones de acceso
+                                        </span>
+                                        <ul>
+                                          @for (
+                                            summary of restrictionSummaries(subsection);
+                                            track summary
+                                          ) {
+                                            <li>
+                                              <generic-icon
+                                                name="lock"
+                                                [size]="14"
+                                                label="Bloqueada"
+                                              />
+                                              <span>{{ summary }}</span>
+                                            </li>
+                                          }
+                                        </ul>
+                                      </section>
                                     }
                                   </div>
                                   @if (canWrite()) {
@@ -649,8 +682,9 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .section-title {
       color: var(--tpi-text);
-      font-size: 1rem;
+      font-size: clamp(1.35rem, 1.2rem + 0.45vw, 1.6rem);
       font-weight: 700;
+      line-height: 1.2;
     }
     .section-description,
     .section-content {
@@ -732,7 +766,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     }
     .subsection-heading h5 {
       color: var(--tpi-text);
-      font-size: 0.95rem;
+      font-size: 1.3rem;
+      line-height: 1.25;
     }
     .subsection-copy p {
       margin-top: 0.25rem;
@@ -912,7 +947,10 @@ export class CohortGeneralPageComponent {
     });
 
     effect(onCleanup => {
-      const sections = this.sections();
+      // Restrictions can belong to root sections or to their subsections.
+      // The API returns both levels in the flat section collection, so load
+      // the configuration for every loaded section instead of roots only.
+      const sections = this.allSections();
       const canViewRestrictions = this.canViewRestrictions();
       this.restrictionConfigurations.set({});
 
@@ -956,7 +994,7 @@ export class CohortGeneralPageComponent {
 
     if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
       const sectionName =
-        this.sections().find(section => section.id === condition.requiredSectionId)?.title ??
+        this.allSections().find(section => section.id === condition.requiredSectionId)?.title ??
         'la sección indicada';
       return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
     }

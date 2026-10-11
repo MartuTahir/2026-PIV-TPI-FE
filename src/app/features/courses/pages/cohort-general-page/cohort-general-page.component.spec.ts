@@ -159,7 +159,7 @@ class SectionRestrictionsServiceStub {
     conditions: [],
   };
 
-  getRestrictions = vi.fn(() => of(this.configuration));
+  getRestrictions = vi.fn((_sectionId: string) => of(this.configuration));
 }
 
 describe('CohortGeneralPageComponent', () => {
@@ -284,6 +284,38 @@ describe('CohortGeneralPageComponent', () => {
     expect(restrictionText).toContain('10/10/2026');
     expect(restrictionText).toContain('20/10/2026');
     expect(restrictionText).toContain('Unidad 1');
+  });
+
+  it('loads and renders restrictions configured on subsections', () => {
+    const subsection: SectionResponse = {
+      ...sectionsService.section,
+      id: 'subsection-1',
+      title: 'Material teórico',
+      parentSectionId: sectionsService.section.id,
+      orderIndex: 1,
+    };
+    sectionsService.sectionItems.set([sectionsService.section, subsection]);
+    restrictionsService.getRestrictions.mockImplementation(sectionId => {
+      const configuration: SectionRestrictionConfiguration =
+        sectionId === subsection.id
+          ? {
+              operator: 'ALL',
+              onUnmet: 'LOCKED',
+              conditions: [{ type: 'DATE', from: '2026-10-10', until: '2026-10-20' }],
+            }
+          : { operator: 'ALL', onUnmet: 'LOCKED', conditions: [] };
+      return of(configuration);
+    });
+
+    fixture.destroy();
+    fixture = TestBed.createComponent(CohortGeneralPageComponent);
+    fixture.detectChanges();
+
+    expect(restrictionsService.getRestrictions).toHaveBeenCalledWith(subsection.id);
+    const subsectionCard = (fixture.nativeElement as HTMLElement).querySelector('.subsection-card');
+    expect(subsectionCard?.querySelector('.section-restrictions')?.textContent).toContain(
+      '10/10/2026',
+    );
   });
 
   it('keeps the section description visible while its details are collapsed', () => {
