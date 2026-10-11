@@ -61,7 +61,8 @@ function setup(overrides?: { runs?: ResourceState<unknown> }): SetupResult {
       {
         provide: CalibrationRunsService,
         useValue: {
-          runsResource: () => runsResource as unknown as HttpResourceRef<unknown>,
+          runsResource: (): HttpResourceRef<unknown> =>
+            runsResource as unknown as HttpResourceRef<unknown>,
           startRun: startMock,
           getRun: getRunMock,
         },

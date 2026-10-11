@@ -229,7 +229,7 @@ type ChannelState = 'idle' | 'success' | 'error';
       border-color: var(--tpi-primary);
     }
     .dropzone:focus-within {
-      outline: 3px solid var(--focus-glow);
+      outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
     }
     .dropzone input.sr-only {

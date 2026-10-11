@@ -1,0 +1,85 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { AdminUsersService } from '../../data-access/admin-users.service';
+import { UserDeleteDialogComponent } from './user-delete-dialog.component';
+
+/** Form fields in order: the account's email first, then the admin's password. */
+const EMAIL = 0;
+const PASSWORD = 1;
+
+describe('UserDeleteDialogComponent', () => {
+  let fixture: ComponentFixture<UserDeleteDialogComponent>;
+  const deleteUser = vi.fn(() => of(undefined));
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const footerButton = (label: string): HTMLButtonElement =>
+    Array.from(host().querySelectorAll<HTMLButtonElement>('.actions button')).find(button =>
+      button.textContent?.includes(label),
+    )!;
+  const type = (index: number, value: string): void => {
+    const field = host().querySelectorAll<HTMLInputElement>('form input')[index];
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => {
+    deleteUser.mockClear();
+    TestBed.configureTestingModule({
+      imports: [UserDeleteDialogComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: { me: () => of({ email: 'admin@utn.edu.ar' }), login: () => of({}) },
+        },
+        { provide: AdminUsersService, useValue: { deleteUser } },
+        { provide: ToastService, useValue: { success: vi.fn() } },
+      ],
+    });
+    fixture = TestBed.createComponent(UserDeleteDialogComponent);
+    fixture.componentRef.setInput('user', {
+      id: 'u-1',
+      email: 'roman@frc.utn.edu.ar',
+      name: 'Román Pérez',
+    });
+    fixture.detectChanges();
+  });
+
+  it('asks for the code only once the typed email matches the account', () => {
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'admin1@frc.utn.edu.ar');
+    expect(footerButton('Enviar código').disabled).toBe(true);
+
+    type(EMAIL, 'Roman@frc.utn.edu.ar ');
+    expect(footerButton('Enviar código').disabled).toBe(false);
+
+    footerButton('Enviar código').click();
+    fixture.detectChanges();
+    expect(host().textContent).toContain('Confirmá con tu código');
+    expect(footerButton('Eliminar definitivamente').disabled).toBe(true);
+  });
+
+  it('deletes the account with the code and tells the list', () => {
+    const deleted = vi.fn();
+    fixture.componentInstance.deleted.subscribe(deleted);
+    type(PASSWORD, 'secret');
+    type(EMAIL, 'roman@frc.utn.edu.ar');
+    footerButton('Enviar código').click();
+    fixture.detectChanges();
+
+    (fixture.componentInstance as unknown as { code: { set(v: string): void } }).code.set('123456');
+    fixture.detectChanges();
+    footerButton('Eliminar definitivamente').click();
+
+    expect(deleteUser).toHaveBeenCalledWith('u-1', {
+      password: 'secret',
+      twoFactorCode: '123456',
+      usernameConfirmation: 'roman@frc.utn.edu.ar',
+    });
+    expect(deleted).toHaveBeenCalled();
+  });
+});

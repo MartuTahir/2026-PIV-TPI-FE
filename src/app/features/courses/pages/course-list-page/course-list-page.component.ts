@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injector,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -14,6 +21,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
@@ -88,6 +96,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
+            (chatOpened)="openCourseChat($event)"
           />
         }
       </section>
@@ -249,17 +258,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
-      background-color: var(--bg-app);
-      min-height: 100vh;
       color: var(--tpi-text);
     }
 
     .course-page {
       display: grid;
       gap: 1.75rem;
-      max-width: 78rem;
-      margin: 0 auto;
     }
 
     .page-header {
@@ -352,6 +356,7 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly appearance = inject(AppearanceService);
+  private readonly injector = inject(Injector);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -366,7 +371,11 @@ export class CourseListPageComponent {
    * from the same `/me` response the facade already loads. The gamified
    * extras (progress, level, lives, pending) have no contract yet.
    */
-  readonly studentCourses = computed(() => this.facade.cohorts().map(toStudentCourse));
+  readonly studentCourses = computed(() => {
+    // Read lazily: the accounting only loads for students, who are the only ones that get here.
+    const stats = this.injector.get(CourseStatsService).statsByCourse();
+    return this.facade.cohorts().map(c => toStudentCourse(c, stats.get(c.id) ?? null));
+  });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
   readonly enterLabel = computed(() =>
@@ -445,6 +454,11 @@ export class CourseListPageComponent {
   /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
   openStudentCourse(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
+  }
+
+  /** Opens the people of this course the student can talk to. */
+  openCourseChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
   }
 
   /** Navigates to the cohort detail overview page. */

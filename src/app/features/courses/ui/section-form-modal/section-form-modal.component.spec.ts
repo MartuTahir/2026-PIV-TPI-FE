@@ -32,6 +32,15 @@ describe('SectionFormModalComponent', () => {
     expect(component.isVisible()).toBe(false);
   });
 
+  it('adapts the create copy for a subsection', () => {
+    fixture.componentRef.setInput('entityKind', 'subsection');
+    fixture.detectChanges();
+
+    expect(component.modalTitle()).toBe('Nueva subsección');
+    expect(component.modalSubtitle()).toContain('dentro de la sección seleccionada');
+    expect(component.submitLabel()).toBe('Crear subsección');
+  });
+
   it('requires a non-empty trimmed title', () => {
     component.title.set('   ');
     const emitted = submit();

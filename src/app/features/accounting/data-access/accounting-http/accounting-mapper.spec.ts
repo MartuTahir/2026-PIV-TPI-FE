@@ -1,18 +1,28 @@
-import { CourseAccounting } from '../accounting.models';
-import { applyAccountingData, backendItemsToAccountingItems } from './accounting-mapper';
+import { CourseRef } from '../accounting.models';
+import {
+  backendItemsToAccountingItems,
+  itemsByStatus,
+  toCourseAccounting,
+  toEquipSummary,
+  toPendingPurchases,
+} from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
 const instance = (
   id: string,
-  itemType: string,
-  itemName: string,
-  status: BackendInventoryItem['status'] = 'AVAILABLE',
+  overrides: Partial<BackendInventoryItem> = {},
 ): BackendInventoryItem => ({
   itemInstanceId: id,
-  itemName,
-  itemType,
-  status,
+  catalogItemId: 'cat-shield',
+  itemName: 'Escudo',
+  itemType: 'SHIELD',
+  itemEffect: 'ABSORB_FAILURE',
+  applicableChallengeScope: 'ALL',
+  status: 'AVAILABLE',
   createdDatetime: '2026-09-26T00:00:00Z',
+  maxCharges: 2,
+  remainingUses: 2,
+  ...overrides,
 });
 
 const ACCOUNT: BackendAccountState = {
@@ -26,86 +36,160 @@ const ACCOUNT: BackendAccountState = {
   isActive: true,
 };
 
-const COURSE: CourseAccounting = {
+const COURSE: CourseRef = {
   courseId: 'c-1',
   courseName: 'Course',
-  level: 1,
-  coins: 999,
-  lives: 5,
-  maxLives: 5,
-  totalXp: 0,
-  currentXp: 0,
-  levelXp: 100,
-  challengeTypes: ['practical'],
   backpack: { tone: 'red' },
-  equippedItems: [
-    {
-      challengeType: 'practical',
-      slots: [{ id: 'mock', name: 'Mock', icon: 'star', type: 'general', quantity: 1 }, null, null],
-    },
-  ],
-  unlockedItems: [{ id: 'mock', name: 'Mock', icon: 'star', type: 'general', quantity: 1 }],
 };
 
 describe('backendItemsToAccountingItems', () => {
-  it('groups instances by type and name, counting owned units', () => {
-    const items = backendItemsToAccountingItems([
-      instance('i-1', 'SHIELD', 'Escudo'),
-      instance('i-2', 'SHIELD', 'Escudo', 'EQUIPPED'),
-      instance('i-3', 'LIFE', 'Poción'),
-    ]);
+  it('groups units of the same catalog item, with their scope, effect and charges', () => {
+    const items = backendItemsToAccountingItems([instance('i-1'), instance('i-2')]);
 
     expect(items).toEqual([
       {
-        id: 'SHIELD:Escudo',
+        id: 'cat-shield:2',
         name: 'Escudo',
         icon: 'lock',
         kind: 'SHIELD',
-        type: 'general',
+        effect: 'ABSORB_FAILURE',
+        scope: 'ALL',
         quantity: 2,
+        maxCharges: 2,
+        remainingUses: 2,
         instanceIds: ['i-1', 'i-2'],
-      },
-      {
-        id: 'LIFE:Poción',
-        name: 'Poción',
-        icon: 'heart',
-        kind: 'LIFE',
-        type: 'general',
-        quantity: 1,
-        instanceIds: ['i-3'],
       },
     ]);
   });
 
-  it('drops consumed instances and falls back to a default icon for unknown types', () => {
+  it('keeps apart units of the same item with different charges left', () => {
     const items = backendItemsToAccountingItems([
-      instance('i-1', 'SHIELD', 'Escudo', 'CONSUMED'),
-      instance('i-2', 'MYSTERY', 'Misterio'),
+      instance('i-1'),
+      instance('i-2', { remainingUses: 1 }),
     ]);
 
-    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio', 'scroll']]);
+    expect(items.map(i => [i.remainingUses, i.quantity])).toEqual([
+      [2, 1],
+      [1, 1],
+    ]);
+  });
+
+  it('marks an item without a known scope instead of guessing one', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', { applicableChallengeScope: null }),
+    ]);
+
+    expect(item.scope).toBe('UNSPECIFIED');
+  });
+
+  it('groups by type and name when the catalog id is missing, with a default icon', () => {
+    const items = backendItemsToAccountingItems([
+      instance('i-1', { catalogItemId: undefined, itemType: 'MYSTERY', itemName: 'Misterio' }),
+    ]);
+
+    expect(items.map(i => [i.id, i.icon])).toEqual([['MYSTERY:Misterio:2', 'scroll']]);
   });
 });
 
-describe('applyAccountingData', () => {
-  it('keeps the course untouched when nothing was available', () => {
-    expect(applyAccountingData(COURSE, null, null)).toBe(COURSE);
+describe('itemsByStatus', () => {
+  it('splits the inventory by state and leaves consumed units out', () => {
+    const split = itemsByStatus([
+      instance('a'),
+      instance('e', { status: 'EQUIPPED' }),
+      instance('r', { status: 'RESERVED' }),
+      instance('c', { status: 'CONSUMED', remainingUses: 0 }),
+    ]);
+
+    expect(split.available.flatMap(i => i.instanceIds)).toEqual(['a']);
+    expect(split.equipped.flatMap(i => i.instanceIds)).toEqual(['e']);
+    expect(split.reserved.flatMap(i => i.instanceIds)).toEqual(['r']);
   });
+});
 
-  it('overlays balance, lives and max lives from the account state', () => {
-    const course = applyAccountingData(COURSE, ACCOUNT, null);
+describe('toCourseAccounting', () => {
+  it('takes balance, lives and max lives from the account state', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
 
+    expect(course.courseId).toBe('c-1');
+    expect(course.courseName).toBe('Course');
+    expect(course.backpack).toEqual({ tone: 'red' });
     expect(course.coins).toBe(120);
     expect(course.lives).toBe(2);
     expect(course.maxLives).toBe(4);
-    expect(course.unlockedItems).toBe(COURSE.unlockedItems);
   });
 
-  it('replaces the inventory and frees every slot when items are available', () => {
-    const course = applyAccountingData(COURSE, null, [instance('i-1', 'LOOT_CHEST', 'Cofre')]);
+  it('derives the level from the Roadmap XP', () => {
+    const course = toCourseAccounting(COURSE, ACCOUNT, [], 1250);
 
-    expect(course.coins).toBe(999);
-    expect(course.unlockedItems.map(i => i.id)).toEqual(['LOOT_CHEST:Cofre']);
-    expect(course.equippedItems[0].slots).toEqual([null, null, null]);
+    expect(course.totalXp).toBe(1250);
+    expect(course.level).toBe(3);
+    expect(course.xpUnavailable).toBeUndefined();
+  });
+
+  it('marks the XP as unavailable when Roadmap did not answer', () => {
+    expect(toCourseAccounting(COURSE, ACCOUNT, [], null).xpUnavailable).toBe(true);
+  });
+
+  it('places each item by its state', () => {
+    const course = toCourseAccounting(
+      COURSE,
+      ACCOUNT,
+      [instance('a'), instance('e', { status: 'EQUIPPED' }), instance('r', { status: 'RESERVED' })],
+      0,
+    );
+
+    expect(course.unlockedItems.map(i => i.instanceIds)).toEqual([['a']]);
+    expect(course.equippedItems.map(i => i.instanceIds)).toEqual([['e']]);
+    expect(course.reservedItems.map(i => i.instanceIds)).toEqual([['r']]);
+  });
+});
+
+describe('toEquipSummary', () => {
+  it('keeps the lives and only the equipped and reserved items', () => {
+    const { createdDatetime: _, ...base } = instance('x');
+    const summary = toEquipSummary({
+      currentLives: 3,
+      reservedLives: 1,
+      availableBalance: 70,
+      items: [
+        { ...base, itemInstanceId: 'e', status: 'EQUIPPED' },
+        { ...base, itemInstanceId: 'r', status: 'RESERVED' },
+        { ...base, itemInstanceId: 'a', status: 'AVAILABLE' },
+      ],
+    });
+
+    expect(summary.currentLives).toBe(3);
+    expect(summary.reservedLives).toBe(1);
+    expect(summary.equipped.flatMap(i => i.instanceIds)).toEqual(['e']);
+    expect(summary.reserved.flatMap(i => i.instanceIds)).toEqual(['r']);
+  });
+});
+
+describe('toPendingPurchases', () => {
+  it('maps every PENDING hold, soonest expiration first', () => {
+    const purchases = toPendingPurchases({
+      activeHolds: [
+        {
+          holdId: 'late',
+          orderId: 'o-2',
+          orderType: 'AUCTION_BID',
+          amount: 300,
+          expiresAt: '2026-10-13T10:00:00Z',
+        },
+        {
+          holdId: 'soon',
+          orderId: 'o-1',
+          orderType: 'DIRECT_PURCHASE',
+          amount: 1200,
+          expiresAt: '2026-10-12T15:30:00Z',
+        },
+      ],
+    });
+
+    expect(purchases.map(p => [p.holdId, p.kind, p.amount])).toEqual([
+      ['soon', 'DIRECT_PURCHASE', 1200],
+      ['late', 'AUCTION_BID', 300],
+    ]);
+    expect(purchases[0].expiresAt.toISOString()).toBe('2026-10-12T15:30:00.000Z');
   });
 });

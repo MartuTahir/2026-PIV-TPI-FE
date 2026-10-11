@@ -5,18 +5,23 @@
 .report-builder-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.5rem;
-  padding: 1.5rem;
+  gap: 1rem;
 }
 
-.page-head {
+.view-tabs {
+  display: block;
+}
+
+.builder-view,
+.export-view {
   display: grid;
-  gap: 0.25rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
 }
 
-.context {
-  margin: 0;
-  color: var(--tpi-text-secondary);
+.builder-view[hidden],
+.export-view[hidden] {
+  display: none;
 }
 
 /* Read by screen readers, invisible on screen. */

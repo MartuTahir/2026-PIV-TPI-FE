@@ -179,24 +179,13 @@ describe('ReportExportPanelComponent', () => {
   });
 
   describe('format, spinner and ready notice (#299)', () => {
-    function formatRadio(format: string): HTMLInputElement {
-      const radio = host().querySelector<HTMLInputElement>(
-        `input[name="export-format"][value="${format}"]`,
-      );
-      if (!radio) {
-        throw new Error(`No ${format} format option`);
-      }
-      return radio;
-    }
-
     function readyNotice(): HTMLElement | null {
       return host().querySelector('.ready-notice');
     }
 
-    it('offers CSV selected and PDF disabled, saying the server only generates CSV', () => {
-      expect(formatRadio('CSV').checked).toBe(true);
-      expect(formatRadio('PDF').disabled).toBe(true);
-      expect(host().textContent).toContain('el servidor por ahora solo genera CSV');
+    it('offers only CSV, the format the server generates, and does not ask to pick one', () => {
+      expect(host().querySelector('input[name="export-format"]')).toBeNull();
+      expect(host().textContent).not.toContain('PDF');
       expect(button('Generar CSV')).toBeDefined();
     });
 

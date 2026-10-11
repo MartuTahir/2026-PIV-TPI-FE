@@ -4,8 +4,10 @@ import { CSV_MAX_SIZE_BYTES } from '../../data-access/csv-import.models';
 import {
   CsvImportPanelComponent,
   isCsvFile,
+  isInstitutionalEmail,
   isWithinSizeLimit,
 } from './csv-import-panel.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function csvFile(name = 'padron.csv'): File {
   return new File(['nombre,email\n'], name, { type: 'text/csv' });
@@ -24,6 +26,14 @@ describe('CsvImportPanel validators', () => {
     expect(isWithinSizeLimit(csvFile())).toBe(true);
     expect(isWithinSizeLimit(tooBig)).toBe(false);
   });
+
+  it('isInstitutionalEmail accepts a basic address shape', () => {
+    expect(isInstitutionalEmail('ana@frc.utn.edu.ar')).toBe(true);
+    expect(isInstitutionalEmail('ana.perez+p4@frc.utn.edu.ar')).toBe(true);
+    expect(isInstitutionalEmail('ana')).toBe(false);
+    expect(isInstitutionalEmail('ana@frc')).toBe(false);
+    expect(isInstitutionalEmail('')).toBe(false);
+  });
 });
 
 describe('CsvImportPanelComponent', () => {
@@ -33,6 +43,7 @@ describe('CsvImportPanelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CsvImportPanelComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CsvImportPanelComponent);
     fixture.detectChanges();
@@ -156,5 +167,64 @@ describe('CsvImportPanelComponent', () => {
     const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Backend caído');
     expect(text).toContain('Se importaron 2 estudiantes');
+  });
+
+  describe('single email entry', () => {
+    it('emits the trimmed email when it is valid', () => {
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.onSingleEmailChange('  ana@frc.utn.edu.ar  ');
+      component.submitSingleEmail();
+
+      expect(emitted).toBe('ana@frc.utn.edu.ar');
+      expect(component.singleEmailError()).toBe('');
+    });
+
+    it('rejects an empty or malformed email without emitting', () => {
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.submitSingleEmail();
+      expect(component.singleEmailError()).toBe('Ingresá el email institucional.');
+
+      component.onSingleEmailChange('ana');
+      component.submitSingleEmail();
+      expect(component.singleEmailError()).toBe('Ingresá un email válido.');
+      expect(emitted).toBeUndefined();
+    });
+
+    it('clears the local error as soon as the user types again', () => {
+      component.submitSingleEmail();
+      component.onSingleEmailChange('a');
+
+      expect(component.singleEmailError()).toBe('');
+    });
+
+    it('does not emit while the addition or an upload is in flight', () => {
+      fixture.componentRef.setInput('addingEmail', true);
+      let emitted: string | undefined;
+      component.addEmail.subscribe(email => (emitted = email));
+
+      component.onSingleEmailChange('ana@frc.utn.edu.ar');
+      component.submitSingleEmail();
+
+      expect(emitted).toBeUndefined();
+    });
+
+    it('renders the single-entry form and its template hint', () => {
+      const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('Alta de un mail suelto');
+      expect(text).toContain('institutional_email');
+    });
+
+    it('describes the one-column template and the legacy four-column one', () => {
+      const text: string = (fixture.debugElement.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('plantilla nueva solo necesita la columna');
+      expect(text).toContain('el backend también acepta la planilla anterior de cuatro columnas');
+      expect(text).toContain('student_number,institutional_email,first_name,last_name');
+    });
   });
 });

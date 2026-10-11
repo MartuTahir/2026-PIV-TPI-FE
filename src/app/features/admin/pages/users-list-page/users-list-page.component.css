@@ -1,110 +1,269 @@
-.page {
-  max-width: 64rem;
-  margin: 0 auto;
-}
-
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+.toolbar {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 @media (width >= 640px) {
-  .header {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+  .toolbar {
+    grid-template-columns: 13rem 13rem auto 1fr auto;
+    align-items: end;
+  }
+
+  .toolbar-search {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar-new {
+    grid-column: 5;
   }
 }
 
-.lead {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
+@media (width >= 900px) {
+  .toolbar {
+    grid-template-columns: minmax(16rem, 28rem) 13rem 13rem auto 1fr auto;
+  }
+
+  .toolbar-search {
+    grid-column: auto;
+  }
+
+  .toolbar-new {
+    grid-column: 6;
+  }
 }
 
-.search {
-  width: 100%;
-  max-width: 24rem;
-  margin-bottom: 1.5rem;
-}
-
-.loading {
+/* Always rendered, so the grid does not shift when the clear button appears. */
+.toolbar-clear {
   display: flex;
-  justify-content: center;
-  padding: 4rem 0;
+  align-items: center;
+  min-height: 2.375rem;
 }
 
-.error-card {
-  text-align: center;
+/* "Nuevo usuario" hugs the glow to the button: the host is rounded like the button inside, and the
+   shadow fades in gently instead of popping on (same glow as the search field on hover). */
+.toolbar-new {
+  border-radius: var(--radius-control, 0.375rem);
+  transition: box-shadow 0.2s ease;
 }
 
+.toolbar-new:hover {
+  box-shadow: 0 0 0 3px var(--focus-glow, rgb(2 132 199 / 45%));
+}
+
+/* Table and side panel side by side and equally tall: the panel's content is absolutely
+   positioned, so the table alone sets the row height and the panel stretches to match it.
+   Keep the default `stretch` here; `flex-start` collapses the panel to its 20rem floor. */
+.users-layout {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.layout-main {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The panel takes the table's height and scrolls inside: its content never makes the row
+   taller. The floor covers short neighbours such as an empty state. */
+.side-panel-area {
+  position: relative;
+  flex: 0 0 26rem;
+  max-width: 100%;
+  min-height: 20rem;
+  animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.side-panel-area > * {
+  position: absolute;
+  inset: 0;
+}
+
+@keyframes panel-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side-panel-area {
+    animation: none;
+  }
+}
+
+@media (width <= 1024px) {
+  .users-layout {
+    flex-direction: column;
+  }
+
+  .side-panel-area {
+    flex-basis: auto;
+    min-height: 0;
+  }
+
+  .side-panel-area > * {
+    position: static;
+  }
+}
+
+/* Tints the row whose role is open in the side panel. */
+tbody tr.is-editing {
+  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+}
+
+/* Rows have a fixed height and the card always holds a full page (header + 8 rows), so the
+   pagination below never moves up on a short last page or a narrow filter. */
 .table-card {
-  overflow: hidden;
+  --row-height: 3.5rem;
+
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: calc(9 * var(--row-height) + 0.5rem);
 }
 
-.table-scroll {
-  overflow-x: auto;
+.table-card tr {
+  height: var(--row-height);
 }
 
-table {
-  width: 100%;
+/* Summary left, page numbers centred in the remaining width. */
+.pager-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.pager-summary {
+  margin: 0;
   font-size: 0.875rem;
-  border-collapse: collapse;
-}
-
-th {
-  text-align: left;
-  padding: 0.75rem 1.25rem;
-  font-weight: 600;
   color: var(--tpi-text-secondary, #666);
-  background: var(--tpi-bg, #efe6d4);
+  font-variant-numeric: tabular-nums;
 }
 
-.actions-col {
-  text-align: right;
-}
-
-td {
-  padding: 0.75rem 1.25rem;
-  border-top: 1px solid var(--tpi-border, #ddd);
-}
-
-td.primary {
+.pager-summary b {
   color: var(--tpi-text, #1a1a2e);
 }
 
-td.muted {
-  color: var(--tpi-text-secondary, #666);
+.pager {
+  grid-column: 2;
+  justify-self: center;
+  display: block;
 }
 
-td.actions {
-  text-align: right;
+/* The results just flow: list first, pagination right below it. */
+.results {
+  display: flex;
+  flex-direction: column;
+}
+
+.results .pager-row {
+  margin-top: 0.75rem;
+}
+
+/* Every column but the user takes only what it needs; the user column gets the rest. */
+.col-fit {
+  width: 1%;
   white-space: nowrap;
 }
 
-.action-link {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--tpi-primary, #0056b3);
-  margin-right: 0.75rem;
+.num {
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
 }
 
-.action-link:last-child {
-  margin-right: 0;
+/* Sortable headers use the kit's markup (th.tpi-sortable-th + chevron), as GenericTable does,
+   so every sorted table in the Backoffice looks the same. The kit scopes these two rules to its
+   own table component, so the page repeats them. */
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
 
-.action-link:hover {
+.tpi-sort-icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+}
+
+.user-link {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 0.375rem;
+}
+
+.user-link:hover,
+.user-link:focus-visible {
   text-decoration: underline;
 }
 
-.action-link-danger {
-  color: var(--tpi-danger, #b42318);
+.user-link:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
 }
 
-.empty {
-  text-align: center;
-  padding: 2.5rem 0;
+.actions {
+  text-align: right;
+}
+
+.user-name {
+  font-weight: 600;
+  color: var(--tpi-text, #1a1a2e);
+  white-space: nowrap;
+}
+
+.email {
+  display: block;
+  max-width: 20rem;
+  overflow: hidden;
   color: var(--tpi-text-secondary, #666);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (width < 640px) {
+  .pager-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pager-summary {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .pager {
+    flex-shrink: 0;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

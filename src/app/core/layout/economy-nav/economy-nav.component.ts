@@ -20,13 +20,6 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         [queryParams]="params()"
         [attr.aria-current]="current() === 'wallet' ? 'page' : null"
       >
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v10" />
-          <path
-            d="M15 9.5c-.6-.9-1.7-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.3 0-2.4-.6-3-1.5"
-          />
-        </svg>
         Billetera
       </a>
       <a
@@ -34,11 +27,6 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         routerLink="/marketplace"
         [attr.aria-current]="current() === 'market' ? 'page' : null"
       >
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-          <path d="M3 6h18" />
-          <path d="M16 10a4 4 0 0 1-8 0" />
-        </svg>
         Mercado
       </a>
       <a
@@ -47,13 +35,6 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
         [queryParams]="params()"
         [attr.aria-current]="current() === 'inventory' ? 'page' : null"
       >
-        <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
-          <path d="M8 10h8" />
-          <path d="M8 18h8" />
-          <path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6" />
-          <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
-        </svg>
         Inventario
       </a>
     </nav>
@@ -61,17 +42,6 @@ export type EconomySection = 'wallet' | 'market' | 'inventory';
   styles: `
     :host {
       display: block;
-    }
-
-    .tab-icon {
-      flex: none;
-      width: 1rem;
-      height: 1rem;
-      fill: none;
-      stroke: currentcolor;
-      stroke-width: 2;
-      stroke-linecap: round;
-      stroke-linejoin: round;
     }
 
     .tpi-tabs {

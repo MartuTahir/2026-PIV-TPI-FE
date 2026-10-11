@@ -1,38 +1,31 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { vi } from 'vitest';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
-import type {
-  CourseAccounting,
-  EquipItemRequest,
-  EquippedSlotRef,
-} from '../../data-access/accounting.models';
-import { getAvailableItems } from '../../data-access/accounting-stock';
-import { EquippedItemsGroupComponent } from '../equipped-items-group/equipped-items-group.component';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
+import type { CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyInventoryComponent } from './economy-inventory.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
   let host: HTMLElement;
-  const [course] = USER_ACCOUNTING_MOCK.courses;
+  const [course] = COURSES_FIXTURE;
 
   const show = (value: CourseAccounting): void => {
     fixture.componentRef.setInput('course', value);
     fixture.detectChanges();
   };
   const text = (): string => (host.textContent ?? '').replace(/\s+/g, ' ');
-  const tiles = (): string[] =>
-    Array.from(host.querySelectorAll('.draggable .tile')).map(
+  const labels = (selector: string): string[] =>
+    Array.from(host.querySelectorAll(`${selector} .tile`)).map(
       tile => tile.getAttribute('aria-label') ?? '',
     );
-  const group = (index: number): { triggerEventHandler: (name: string, event: unknown) => void } =>
-    fixture.debugElement.queryAll(By.directive(EquippedItemsGroupComponent))[index];
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
@@ -40,13 +33,48 @@ describe('EconomyInventoryComponent', () => {
     show(course);
   });
 
-  it('names the backpack after the course and counts the occupied slots', () => {
+  it('names the backpack after the course and counts the equipped units', () => {
     expect(text()).toContain('Maleta de Angular Avanzado');
-    expect(text()).toContain('5 de 9 ranuras ocupadas');
+    expect(text()).toContain('3 ítems equipados');
+  });
+
+  it('shows the equipped items grouped by scope', () => {
+    const groups = Array.from(host.querySelectorAll('.equipped')).map(group => ({
+      scope: group.querySelector('generic-badge')?.textContent?.trim(),
+      items: Array.from(group.querySelectorAll('.tile')).map(t => t.getAttribute('aria-label')),
+    }));
+
+    expect(groups).toEqual([
+      { scope: 'Todos los desafíos', items: ['Pergamino de pistas', 'Medalla de oratoria'] },
+      { scope: 'Teóricos', items: ['Reloj de prórroga'] },
+    ]);
+  });
+
+  it('shows the items a challenge in progress reserved, apart from the rest', () => {
+    expect(text()).toContain('En uso en un desafío');
+    expect(labels('.reserved')).toEqual(['Escudo · 1/2 usos']);
+  });
+
+  it('hides the reserved block when nothing is reserved', () => {
+    show({ ...course, reservedItems: [] });
+
+    expect(host.querySelector('.reserved')).toBeNull();
+  });
+
+  it('says so when nothing is equipped', () => {
+    show({ ...course, equippedItems: [] });
+
+    expect(text()).toContain('Todavía no equipaste ítems en este curso.');
+  });
+
+  it('is read only: no drag and drop and no unequip button', () => {
+    expect(host.querySelector('[cdkdrag], .cdk-drag, .cdk-drop-list')).toBeNull();
+    expect(host.querySelector('.remove-btn')).toBeNull();
+    expect(text()).toContain('todavía no está disponible');
   });
 
   it('narrows the available items with the search', () => {
-    const all = tiles();
+    const all = labels('.catalog');
     expect(all.length).toBeGreaterThan(1);
 
     fixture.debugElement
@@ -54,38 +82,29 @@ describe('EconomyInventoryComponent', () => {
       .triggerEventHandler('valueChange', 'cofre');
     fixture.detectChanges();
 
-    const narrowed = tiles();
-    expect(narrowed.length).toBeGreaterThan(0);
-    expect(narrowed.length).toBeLessThan(all.length);
-    expect(narrowed.every(label => label.includes('Cofre'))).toBe(true);
+    expect(labels('.catalog')).toEqual(['Cofre sorpresa']);
   });
 
-  it('says so when the student has not unlocked any item yet', () => {
+  it('only adds a carousel for items without a scope when there are some', () => {
+    const badges = (): string[] =>
+      Array.from(host.querySelectorAll('app-available-items-carousel generic-badge')).map(
+        b => b.textContent?.trim() ?? '',
+      );
+    expect(badges()).not.toContain('Sin alcance');
+
+    show({
+      ...course,
+      unlockedItems: [
+        { id: 'x', name: 'Misterio', icon: 'scroll', scope: 'UNSPECIFIED', quantity: 1 },
+      ],
+    });
+
+    expect(badges()).toContain('Sin alcance');
+  });
+
+  it('says so when the student has no available item', () => {
     show({ ...course, unlockedItems: [] });
 
-    expect(text()).toContain('Todavía no desbloqueaste ítems en este curso.');
-  });
-
-  it('asks to equip the item dropped on a slot of a challenge type', () => {
-    const equip = vi.fn<(request: EquipItemRequest) => void>();
-    fixture.componentInstance.equip.subscribe(equip);
-    const item = getAvailableItems(course)[0];
-
-    group(0).triggerEventHandler('itemDropped', { slotIndex: 2, item });
-
-    expect(equip.mock.calls).toEqual([
-      [{ courseId: course.courseId, challengeType: 'practical', slotIndex: 2, itemId: item.id }],
-    ]);
-  });
-
-  it('asks to unequip a slot of a challenge type', () => {
-    const unequip = vi.fn<(ref: EquippedSlotRef) => void>();
-    fixture.componentInstance.unequip.subscribe(unequip);
-
-    group(1).triggerEventHandler('unequip', 0);
-
-    expect(unequip.mock.calls).toEqual([
-      [{ courseId: course.courseId, challengeType: 'theoretical', slotIndex: 0 }],
-    ]);
+    expect(text()).toContain('No tenés ítems disponibles en este curso.');
   });
 });

@@ -1,0 +1,159 @@
+import { Alert } from '../../14-alerts/data-access/alerts.models';
+import { SourceIngestionStats } from '../../06-ingestion-monitor/data-access/ingestion-event.model';
+
+import { AttentionInput, MAX_ATTENTION_ITEMS, agoOf, buildAttentionItems } from './attention';
+
+/** Echoes the key and its params, so a spec asserts on what was asked for, not on the copy. */
+const t = (key: string, params?: Record<string, string | number>): string =>
+  params ? `${key} ${JSON.stringify(params)}` : key;
+
+const NOW = Date.parse('2026-10-09T12:00:00Z');
+
+const alert = (id: string, minutesAgo: number, courseId: string | null = 'C-1'): Alert => ({
+  id,
+  thresholdId: 't',
+  indicator: 'FAILURE_RATE',
+  courseId,
+  currentValue: 31,
+  status: 'ACTIVE',
+  triggeredAt: new Date(NOW - minutesAgo * 60_000).toISOString(),
+  resolvedAt: null,
+  details: null,
+});
+
+const source = (name: string, stale: boolean, minutes: number | null): SourceIngestionStats => ({
+  sourceTeam: name,
+  lastEventAt: null,
+  eventsProcessed: 0,
+  duplicatesDiscarded: 0,
+  deadLettered: 0,
+  stale,
+  minutesSinceLastEvent: minutes,
+  thresholdMinutes: 30,
+});
+
+const input = (overrides: Partial<AttentionInput> = {}): AttentionInput => ({
+  alerts: [],
+  sources: [],
+  highRiskStudents: 0,
+  riskCourseId: null,
+  ...overrides,
+});
+
+describe('buildAttentionItems', () => {
+  it('returns an empty queue when nothing needs attention', () => {
+    expect(buildAttentionItems(input(), t, NOW)).toEqual({ items: [], total: 0, hidden: 0 });
+  });
+
+  it('ignores the sources that are fresh', () => {
+    const queue = buildAttentionItems(input({ sources: [source('T02', false, 5)] }), t, NOW);
+
+    expect(queue.total).toBe(0);
+  });
+
+  it('lists an alert, a stale source and the students at risk, with the route of each', () => {
+    const queue = buildAttentionItems(
+      input({
+        alerts: [alert('a1', 60)],
+        sources: [source('T03', true, 47)],
+        highRiskStudents: 6,
+        riskCourseId: 'C-1',
+      }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items.map(item => [item.kind, item.route])).toEqual([
+      ['alert', '/admin/alerts'],
+      ['risk', '/admin/reports/teacher/C-1'],
+      ['stale', '/admin/ingestion'],
+    ]);
+  });
+
+  it('puts what is already wrong before what is about to be, whatever the age', () => {
+    const queue = buildAttentionItems(
+      input({ alerts: [alert('new', 1)], sources: [source('T03', true, 600)] }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items.map(item => item.severity)).toEqual(['danger', 'warning']);
+  });
+
+  it('puts the oldest alert first', () => {
+    const queue = buildAttentionItems(
+      input({ alerts: [alert('recent', 5), alert('old', 500), alert('mid', 90)] }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items.map(item => item.id)).toEqual(['alert-old', 'alert-mid', 'alert-recent']);
+  });
+
+  it('puts the source that has been silent the longest first, and one that never sent first of all', () => {
+    const queue = buildAttentionItems(
+      input({
+        sources: [source('T02', true, 45), source('T05', true, null), source('T03', true, 300)],
+      }),
+      t,
+      NOW,
+    );
+
+    expect(queue.items.map(item => item.id)).toEqual(['stale-T05', 'stale-T03', 'stale-T02']);
+  });
+
+  it('uses the singular for a single student at risk, and no item for none', () => {
+    const one = buildAttentionItems(input({ highRiskStudents: 1, riskCourseId: 'C-1' }), t, NOW);
+    const none = buildAttentionItems(input({ highRiskStudents: 0, riskCourseId: 'C-1' }), t, NOW);
+
+    expect(one.items[0].title).toContain('risk.titleOne');
+    expect(none.items).toEqual([]);
+  });
+
+  it('sends to the teacher panel without a course when none is selected', () => {
+    const queue = buildAttentionItems(input({ highRiskStudents: 2 }), t, NOW);
+
+    expect(queue.items[0].route).toBe('/admin/reports/teacher');
+  });
+
+  it('words an alert of the whole platform apart from one of a course', () => {
+    const queue = buildAttentionItems(
+      input({ alerts: [alert('c', 5, 'C-9'), alert('p', 10, null)] }),
+      t,
+      NOW,
+    );
+    const details = Object.fromEntries(queue.items.map(item => [item.id, item.detail]));
+
+    expect(details['alert-c']).toContain('detailCourse');
+    expect(details['alert-p']).toContain('detailPlatform');
+  });
+
+  it('keeps the most urgent items and counts the rest', () => {
+    const alerts = Array.from({ length: MAX_ATTENTION_ITEMS + 3 }, (_, i) => alert(`a${i}`, i + 1));
+
+    const queue = buildAttentionItems(input({ alerts }), t, NOW);
+
+    expect(queue.items.length).toBe(MAX_ATTENTION_ITEMS);
+    expect(queue.total).toBe(MAX_ATTENTION_ITEMS + 3);
+    expect(queue.hidden).toBe(3);
+  });
+});
+
+describe('agoOf', () => {
+  const CASES: readonly (readonly [number, 'minutes' | 'hours' | 'days', number])[] = [
+    [0, 'minutes', 0],
+    [47, 'minutes', 47],
+    [59.4, 'minutes', 59],
+    [60, 'hours', 1],
+    [180, 'hours', 3],
+    [1_440, 'days', 1],
+    [4_320, 'days', 3],
+    [-5, 'minutes', 0],
+  ];
+
+  for (const [minutes, unit, count] of CASES) {
+    it(`agoOf_${minutes}_minutes_returns_${count}_${unit}`, () => {
+      expect(agoOf(minutes)).toEqual({ unit, count });
+    });
+  }
+});

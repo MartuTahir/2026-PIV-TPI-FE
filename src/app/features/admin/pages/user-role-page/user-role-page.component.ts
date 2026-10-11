@@ -1,5 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
 import { Role } from '../../../../core/models/auth.model';
 import { AdminUsersService } from '../../data-access/admin-users.service';
@@ -11,7 +22,15 @@ import { GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-user-role-page',
   standalone: true,
-  imports: [RouterLink, RoleLabelPipe, GenericCard, GenericButton, GenericTitle],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    SidePanelComponent,
+    RoleLabelPipe,
+    GenericCard,
+    GenericButton,
+    GenericTitle,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './user-role-page.component.html',
   styleUrl: './user-role-page.component.css',
@@ -23,8 +42,20 @@ export class UserRolePageComponent {
   private readonly router = inject(Router);
 
   readonly id = input.required<string>();
+  /** Renders as a side panel next to a table and emits `saved` instead of navigating. */
+  readonly embedded = input(false);
+  /** Preselected; saving it again is blocked because nothing would change. */
+  readonly currentRole = input<Role>();
+  /** Shown under the panel title so the admin sees whose role is changing. */
+  readonly userName = input<string>();
+  readonly saved = output<Role>();
+  readonly cancelled = output();
+
   protected readonly allRoles = computed(() => this.permissions.assignableRoles());
-  protected readonly selectedRole = signal<Role | null>(null);
+  protected readonly selectedRole = linkedSignal<Role | null>(() => this.currentRole() ?? null);
+  protected readonly unchanged = computed(
+    () => this.selectedRole() === null || this.selectedRole() === this.currentRole(),
+  );
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
@@ -77,7 +108,11 @@ export class UserRolePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Rol actualizado');
-        void this.router.navigateByUrl('/admin/users');
+        if (this.embedded()) {
+          this.saved.emit(role);
+        } else {
+          void this.router.navigateByUrl('/admin/users');
+        }
       },
       error: (error: unknown) => {
         this.loading.set(false);

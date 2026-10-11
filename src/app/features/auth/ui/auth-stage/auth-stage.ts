@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -9,7 +11,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import {
   AppearanceName,
@@ -34,6 +38,7 @@ import { AuthStageController } from './auth-stage.controller';
   standalone: true,
   imports: [RouterOutlet, GenericSegmented, AuthMascot, TPipe],
   providers: [AuthStageController],
+  host: { '(mousedown)': 'onMouseDown($event)', '(click)': 'onClick($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auth-stage.html',
   styleUrl: './auth-stage.css',
@@ -44,11 +49,25 @@ export class AuthStage {
   private readonly appearanceService = inject(AppearanceService);
   private readonly i18n = inject(I18nPort);
 
-  private readonly mascot = viewChild.required(AuthMascot);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Login steps keep the mascot. The staff invitation uses the same card without it. */
+  protected readonly showMascot = computed(
+    () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
+  );
+
+  private readonly mascot = viewChild(AuthMascot);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
-  /** True while a password field (with its value hidden) has the focus. */
-  private readonly passwordFocused = signal(false);
+  /** True while a revealed password (or its show/hide button) has the focus. */
+  private readonly coveringEyes = signal(false);
+  private readonly injector = inject(Injector);
 
   protected readonly theme = this.themeService.theme;
   protected readonly appearance = this.appearanceService.appearance;
@@ -56,7 +75,7 @@ export class AuthStage {
   protected readonly mood = computed<AuthMascotMood>(() => {
     const reaction = this.controller.reaction();
     if (reaction !== 'none') return reaction;
-    return this.passwordFocused() ? 'shy' : 'idle';
+    return this.coveringEyes() ? 'shy' : 'idle';
   });
 
   protected readonly themeOptions = computed<GenericSegmentedOption[]>(() => {
@@ -95,23 +114,36 @@ export class AuthStage {
 
   protected onFocusIn(event: FocusEvent): void {
     const field = event.target;
-    if (!(field instanceof HTMLInputElement)) return;
-    const isHiddenPassword = field.type === 'password';
-    this.passwordFocused.set(isHiddenPassword);
-    if (!isHiddenPassword) this.mascot().lookAtField(field);
+    this.syncCover(field);
+    if (!(field instanceof HTMLInputElement) || isPasswordField(field)) return;
+    this.mascot()?.lookAtField(field);
   }
 
   protected onFocusOut(event: FocusEvent): void {
-    if (event.target instanceof HTMLInputElement && event.target.type === 'password') {
-      this.passwordFocused.set(false);
-    }
+    this.syncCover(event.relatedTarget);
   }
 
   protected onInput(event: Event): void {
     const field = event.target;
-    if (field instanceof HTMLInputElement && field.type !== 'password') {
-      this.mascot().lookAtField(field);
+    if (field instanceof HTMLInputElement && !isPasswordField(field)) {
+      this.mascot()?.lookAtField(field);
     }
+  }
+
+  /** The show/hide button must not take the focus away from the field on mouse down. */
+  protected onMouseDown(event: MouseEvent): void {
+    if (event.target instanceof Element && revealToggle(event.target)) event.preventDefault();
+  }
+
+  /** The toggle flips the field's type on the next render; read the result then. */
+  protected onClick(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !revealToggle(event.target)) return;
+    afterNextRender(() => this.syncCover(document.activeElement), { injector: this.injector });
+  }
+
+  /** The mascot covers its eyes only while a revealed password holds the focus. */
+  private syncCover(focused: EventTarget | null): void {
+    this.coveringEyes.set(focused instanceof Element && isRevealedPasswordFocus(focused));
   }
 
   private focusFirstField(): void {
@@ -119,4 +151,26 @@ export class AuthStage {
       .nativeElement.querySelector<HTMLElement>('input:not([readonly]):not([disabled])')
       ?.focus({ preventScroll: true });
   }
+}
+
+/** The show/hide button of a revealable `generic-input`, or null. */
+function revealToggle(element: Element): HTMLButtonElement | null {
+  const button = element.closest<HTMLButtonElement>('button[aria-pressed]');
+  return button?.closest('generic-input') ? button : null;
+}
+
+/** A password field, whether its value is hidden or revealed. */
+function isPasswordField(input: HTMLInputElement): boolean {
+  return (
+    input.type === 'password' ||
+    !!input.closest('generic-input')?.querySelector('button[aria-pressed]')
+  );
+}
+
+/** True for the input or the toggle button of a revealable field whose value is showing. */
+function isRevealedPasswordFocus(element: Element): boolean {
+  const toggle = revealToggle(element);
+  if (toggle) return toggle.getAttribute('aria-pressed') === 'true';
+  if (!(element instanceof HTMLInputElement) || !isPasswordField(element)) return false;
+  return element.type === 'text';
 }

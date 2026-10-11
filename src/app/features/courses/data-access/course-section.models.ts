@@ -4,6 +4,7 @@ export interface CourseSectionItem {
   courseCohortId: string;
   title: string;
   description?: string;
+  parentSectionId?: string | null;
   orderIndex: number;
   isVisible: boolean;
   isActive: boolean;

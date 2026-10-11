@@ -68,6 +68,34 @@ describe('LoginPageComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('has no sign-up link', () => {
+    create();
+
+    expect(host.querySelector('a[href="/register"]')).toBeNull();
+  });
+
+  it('reveals and hides the password with the eye button', () => {
+    create();
+    const input = host.querySelectorAll<HTMLInputElement>('input')[1];
+    const eye = host.querySelector<HTMLButtonElement>('button.reveal')!;
+
+    expect(input.type).toBe('password');
+    expect(eye.type).toBe('button');
+    expect(eye.getAttribute('aria-label')).toBe('Mostrar contraseña');
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
+
+    eye.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('text');
+    expect(eye.getAttribute('aria-label')).toBe('Ocultar contraseña');
+    expect(eye.getAttribute('aria-pressed')).toBe('true');
+
+    eye.click();
+    fixture.detectChanges();
+    expect(input.type).toBe('password');
+    expect(eye.getAttribute('aria-label')).toBe('Mostrar contraseña');
+  });
+
   it('shows no banner without a reason', () => {
     create();
 

@@ -4,6 +4,7 @@ import {
   CohortSettings,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -24,6 +25,9 @@ describe('CohortSettingsFormComponent', () => {
     maxStudents: 40,
     tags: ['frontend', 'angular'],
     visibility: 'PUBLIC',
+    invitationLinkTtlHours: 168,
+    registrationAlertDays: 7,
+    gitOrganization: 'utn-frc-piv-2026',
   };
 
   function render(
@@ -45,6 +49,7 @@ describe('CohortSettingsFormComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsFormComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortSettingsFormComponent);
     component = fixture.componentInstance;
@@ -178,6 +183,72 @@ describe('CohortSettingsFormComponent', () => {
     ]);
   });
 
+  it('shows the default invitation lifetime and alert days when the cohort stores none', () => {
+    render({
+      settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
+    });
+
+    expect(component.invitationLinkTtlHours()).toBe('168');
+    expect(component.registrationAlertDays()).toBe('7');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('keeps the invitation defaults out of the payload when only other settings change', () => {
+    render({
+      settings: { ...savedSettings, invitationLinkTtlHours: null, registrationAlertDays: null },
+    });
+    component.description.set('Nueva descripción');
+
+    submit();
+
+    expect(emitted).toEqual([{ settings: { description: 'Nueva descripción' } }]);
+  });
+
+  it('emits the invitation lifetime and alert days when they change', () => {
+    render();
+    component.invitationLinkTtlHours.set('720');
+    component.registrationAlertDays.set('10');
+
+    submit();
+
+    expect(emitted).toEqual([
+      { settings: { invitationLinkTtlHours: 720, registrationAlertDays: 10 } },
+    ]);
+  });
+
+  it('blocks an invitation lifetime out of the 1-720 range', () => {
+    render();
+    component.invitationLinkTtlHours.set('800');
+
+    submit();
+
+    expect(component.invitationLinkTtlError()).toBe('Ingresá un número entero entre 1 y 720.');
+    expect(emitted).toEqual([]);
+    expect(component.submitHint()).toBe('Revisá los campos marcados antes de guardar.');
+  });
+
+  it('blocks alert days out of the 1-60 range', () => {
+    render();
+    component.registrationAlertDays.set('90');
+
+    submit();
+
+    expect(component.registrationAlertDaysError()).toBe('Ingresá un número entero entre 1 y 60.');
+    expect(emitted).toEqual([]);
+  });
+
+  it('discards the invitation fields back to the stored values', () => {
+    render();
+    component.invitationLinkTtlHours.set('24');
+    component.registrationAlertDays.set('30');
+
+    component.discard();
+
+    expect(component.invitationLinkTtlHours()).toBe('168');
+    expect(component.registrationAlertDays()).toBe('7');
+    expect(component.hasChanges()).toBe(false);
+  });
+
   it('blocks an enrollment period that closes before it opens', () => {
     render();
     component.enrollmentDeadline.set('2026-02-15');
@@ -273,5 +344,19 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.colorOptions().some(option => option.label.startsWith('Personalizado'))).toBe(
       false,
     );
+  });
+
+  it('edits and emits changes for gitOrganization', () => {
+    render();
+    component.gitOrganization.set('utn-frc-piv-nuevo');
+    submit();
+
+    expect(emitted).toEqual([
+      {
+        organization: 'utn-frc-piv-nuevo',
+        gitOrganization: 'utn-frc-piv-nuevo',
+        settings: { gitOrganization: 'utn-frc-piv-nuevo' },
+      },
+    ]);
   });
 });
