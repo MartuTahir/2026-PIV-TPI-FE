@@ -397,6 +397,48 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.copyState()?.copyChallengeId).toBe('draft-2');
     });
 
+    it('keeps polling the same operation after a transient poll error', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+
+      http.expectOne(req => req.url === copyEndpointOf('c1')).flush(wireOperation('c1', 'PENDING'));
+
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      http
+        .expectOne(req => req.url.includes('/copy-operations/op-1'))
+        .flush(null, { status: 500, statusText: 'Server Error' });
+      expect(component.copyState()?.phase).toBe('pending');
+
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      http
+        .expectOne(req => req.url.includes('/copy-operations/op-1'))
+        .flush(wireOperation('c1', 'COMPLETED', { challenge_id: 'draft-3' }));
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('completed');
+      expect(component.copyState()?.copyChallengeId).toBe('draft-3');
+    });
+
+    it('replays the same key when the POST response is lost', async () => {
+      await respond();
+      vi.useFakeTimers();
+      copyButton().click();
+
+      const first = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      const firstKey = first.request.headers.get('Idempotency-Key');
+      first.flush(null, { status: 0, statusText: '' });
+      expect(component.copyState()?.phase).toBe('requesting');
+
+      vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      const second = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      expect(second.request.headers.get('Idempotency-Key')).toBe(firstKey);
+      second.flush(wireOperation('c1', 'PENDING'));
+      fixture.detectChanges();
+
+      expect(component.copyState()?.phase).toBe('pending');
+    });
+
     it('shows the sanitized conflict when the engine rejects the key', async () => {
       await respond();
       copyButton().click();

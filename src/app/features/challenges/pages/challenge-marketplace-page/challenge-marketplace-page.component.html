@@ -156,7 +156,9 @@
               </ng-template>
               <ng-template genericTableCell="actions" let-value>
                 @let item = itemFor(value);
-                @if (phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending') {
+                @let copying =
+                  phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending';
+                @if (copying) {
                   <generic-spinner
                     size="sm"
                     [label]="
@@ -166,18 +168,18 @@
                       ) | t
                     "
                   />
-                } @else {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    (click)="copyChallenge(item)"
-                    [attr.aria-label]="
-                      ('challengeMarketplace.copy.ariaLabel' | t) + ': ' + item.title
-                    "
-                  >
-                    {{ 'challengeMarketplace.copy.button' | t }}
-                  </generic-button>
                 }
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [attr.aria-disabled]="copying || null"
+                  (click)="copyChallenge(item)"
+                  [attr.aria-label]="
+                    ('challengeMarketplace.copy.ariaLabel' | t) + ': ' + item.title
+                  "
+                >
+                  {{ 'challengeMarketplace.copy.button' | t }}
+                </generic-button>
               </ng-template>
             </generic-table>
           </div>

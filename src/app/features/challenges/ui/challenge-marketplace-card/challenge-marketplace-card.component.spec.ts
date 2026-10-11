@@ -92,11 +92,16 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(emitted).toBe(1);
   });
 
-  it('replaces the button with a labelled spinner while the copy runs', () => {
+  it('keeps the copy button focusable while showing the progress spinner', () => {
+    const host = root.querySelector<HTMLElement>('generic-button')!;
+    const button = host.querySelector<HTMLElement>('button')!;
+    button.focus();
     fixture.componentRef.setInput('copyPhase', 'requesting');
     fixture.detectChanges();
 
-    expect(root.querySelector('generic-button')).toBeNull();
+    // The focused button stays in the DOM so keyboard users never lose their place.
+    expect(document.activeElement).toBe(button);
+    expect(host.getAttribute('aria-disabled')).toBe('true');
     const spinner = root.querySelector('generic-spinner')!;
     expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Solicitando la copia…');
   });
@@ -107,5 +112,15 @@ describe('ChallengeMarketplaceCardComponent', () => {
 
     const spinner = root.querySelector('generic-spinner')!;
     expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Copia en curso…');
+  });
+
+  it('clears the busy state when the copy finishes', () => {
+    fixture.componentRef.setInput('copyPhase', 'requesting');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('copyPhase', 'idle');
+    fixture.detectChanges();
+
+    expect(root.querySelector('generic-button')!.getAttribute('aria-disabled')).toBeNull();
+    expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

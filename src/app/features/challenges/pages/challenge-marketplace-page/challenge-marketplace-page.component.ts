@@ -274,15 +274,41 @@ export class ChallengeMarketplacePageComponent {
       return;
     }
     clearTimeout(this.copyTimer);
-    const idempotencyKey = crypto.randomUUID();
     this.copyState.set({ challengeId: item.id, phase: 'requesting' });
+    this.sendCopyRequest(item.id, item.sharingId, crypto.randomUUID());
+  }
+
+  /**
+   * Sends one logical attempt. An ambiguous outcome (timeout, network drop or 5xx)
+   * must not start a new attempt: the same key is replayed, so the engine returns
+   * the very same operation instead of creating a second one. Only a definitive
+   * rejection ends the attempt and lets the professor start a fresh one.
+   */
+  private sendCopyRequest(challengeId: string, sharingId: string, idempotencyKey: string): void {
     this.copyService
-      .requestCopy(item.id, item.sharingId, idempotencyKey)
+      .requestCopy(challengeId, sharingId, idempotencyKey)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: operation => this.applyOperation(item.id, operation),
-        error: (error: unknown) => this.failCopy(item.id, error),
+        next: operation => this.applyOperation(challengeId, operation),
+        error: (error: unknown) => {
+          if (isTransientCopyError(error)) {
+            this.schedulePostRetry(challengeId, sharingId, idempotencyKey);
+          } else {
+            this.failCopy(challengeId, error);
+          }
+        },
       });
+  }
+
+  /** Replays the same key after the pause; the engine recovers the same operation. */
+  private schedulePostRetry(challengeId: string, sharingId: string, idempotencyKey: string): void {
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      if (this.copyState()?.phase !== 'requesting') {
+        return;
+      }
+      this.sendCopyRequest(challengeId, sharingId, idempotencyKey);
+    }, MARKETPLACE_COPY_POLL_MS);
   }
 
   /** Moves the flow to the state the engine reported, polling while pending. */
@@ -328,19 +354,30 @@ export class ChallengeMarketplacePageComponent {
               this.applyOperation(current.challengeId, operation);
             }
           },
-          error: (error: unknown) => this.failCopy(operationId, error, true),
+          error: (error: unknown) => {
+            // A transient failure must not end the attempt: the operation keeps
+            // running on the engine, so the same one is queried again.
+            const current = this.copyState();
+            if (current?.phase !== 'pending') {
+              return;
+            }
+            if (isTransientCopyError(error)) {
+              this.schedulePoll(operationId);
+            } else {
+              this.failCopy(current.challengeId, error);
+            }
+          },
         });
     }, MARKETPLACE_COPY_POLL_MS);
   }
 
   /** Ends the flow with the sanitized problem+json code, or `http_<status>`. */
-  private failCopy(scopeId: string, error: unknown, operationScope = false): void {
+  private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
     let errorCode = 'COPY_FAILED';
     if (error instanceof HttpErrorResponse) {
       errorCode = readProblemCode(error.error) ?? `http_${error.status}`;
     }
-    const challengeId = operationScope ? (this.copyState()?.challengeId ?? scopeId) : scopeId;
     this.copyState.set({ challengeId, phase: 'failed', errorCode });
   }
 
@@ -393,6 +430,15 @@ function readViewMode(): ViewMode {
   } catch {
     return 'cards';
   }
+}
+
+/**
+ * Whether a copy error left the outcome unknown (timeout, network drop or 5xx).
+ * Definitive 4xx rejections are the only ones that end the logical attempt.
+ */
+function isTransientCopyError(error: unknown): boolean {
+  // Status 0 is a dropped connection or timeout: the outcome is still unknown.
+  return !(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500;
 }
 
 /** Reads the stable `code` member of a problem+json body without trusting its shape. */

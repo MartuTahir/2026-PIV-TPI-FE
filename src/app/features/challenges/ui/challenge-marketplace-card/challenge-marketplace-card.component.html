@@ -38,16 +38,16 @@
             ) | t
           "
         />
-      } @else {
-        <generic-button
-          variant="secondary"
-          size="sm"
-          (click)="copyRequested.emit()"
-          [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
-        >
-          {{ 'challengeMarketplace.copy.button' | t }}
-        </generic-button>
       }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [attr.aria-disabled]="copying() || null"
+        (click)="copyRequested.emit()"
+        [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
+      >
+        {{ 'challengeMarketplace.copy.button' | t }}
+      </generic-button>
     </div>
   </article>
 </generic-card>
