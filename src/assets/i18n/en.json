@@ -1722,6 +1722,67 @@
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     }
   },
+  "salesSummary": {
+    "open": "Sales summary",
+    "title": "Sales summary",
+    "subtitle": "Coins spent and orders for the course in the chosen period.",
+    "back": "Back to management",
+    "loading": "Loading sales summary...",
+    "period": {
+      "legend": "Period",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear period",
+      "invalid": "The “From” date cannot be later than the “To” date."
+    },
+    "error": {
+      "title": "We could not load the sales summary",
+      "fallback": "We could not load the course sales summary.",
+      "retry": "Retry"
+    },
+    "stats": {
+      "totalCoinsSpent": "Coins spent",
+      "confirmedOrders": "Confirmed orders",
+      "failedOrders": "Failed orders"
+    },
+    "offers": {
+      "title": "Sales by offer",
+      "offer": "Offer",
+      "unitsSold": "Units sold",
+      "coinsSpent": "Coins spent",
+      "empty": "There were no sales in this period.",
+      "noMatch": "No offers match your search.",
+      "search": {
+        "label": "Search offers",
+        "placeholder": "Search by offer name",
+        "clear": "Clear search"
+      },
+      "pager": {
+        "noun": "offers",
+        "nav": "Pagination of",
+        "showing": "Showing",
+        "of": "of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "unnamed": "Unnamed offer (#{{ id }})"
+    },
+    "failures": {
+      "title": "Failed orders by reason",
+      "reason": "Reason",
+      "count": "Orders",
+      "empty": "There were no failed orders in this period.",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "Insufficient funds",
+        "ITEM_PROVISION_FAILED": "The item could not be delivered",
+        "HOLD_NOT_SETTLED": "The coin hold could not be settled",
+        "EXPIRED": "The order expired",
+        "REJECTED": "The coin hold was rejected"
+      }
+    },
+    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
+  },
   "marketplace": {
     "purchases": {
       "title": "My purchases",

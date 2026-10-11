@@ -1722,6 +1722,67 @@
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
     }
   },
+  "salesSummary": {
+    "open": "Resumen de ventas",
+    "title": "Resumen de ventas",
+    "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
+    "back": "Volver a la gestión",
+    "loading": "Cargando resumen de ventas...",
+    "period": {
+      "legend": "Período",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Quitar período",
+      "invalid": "La fecha “Desde” no puede ser posterior a “Hasta”."
+    },
+    "error": {
+      "title": "No pudimos cargar el resumen de ventas",
+      "fallback": "No pudimos cargar el resumen de ventas del curso.",
+      "retry": "Reintentar"
+    },
+    "stats": {
+      "totalCoinsSpent": "Monedas gastadas",
+      "confirmedOrders": "Pedidos confirmados",
+      "failedOrders": "Pedidos fallidos"
+    },
+    "offers": {
+      "title": "Ventas por oferta",
+      "offer": "Oferta",
+      "unitsSold": "Unidades vendidas",
+      "coinsSpent": "Monedas gastadas",
+      "empty": "No hubo ventas en este período.",
+      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
+      "search": {
+        "label": "Buscar oferta",
+        "placeholder": "Buscá por nombre de oferta",
+        "clear": "Borrar búsqueda"
+      },
+      "pager": {
+        "noun": "ofertas",
+        "nav": "Paginación de",
+        "showing": "Mostrando",
+        "of": "de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "unnamed": "Oferta sin nombre (#{{ id }})"
+    },
+    "failures": {
+      "title": "Pedidos fallidos por motivo",
+      "reason": "Motivo",
+      "count": "Pedidos",
+      "empty": "No hubo pedidos fallidos en este período.",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "Saldo insuficiente",
+        "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
+        "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
+        "EXPIRED": "El pedido venció",
+        "REJECTED": "La reserva de monedas fue rechazada"
+      }
+    },
+    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
+  },
   "marketplace": {
     "purchases": {
       "title": "Mis compras",
