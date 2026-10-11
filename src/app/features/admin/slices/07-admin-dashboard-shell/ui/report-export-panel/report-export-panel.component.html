@@ -53,18 +53,17 @@
       (valueChange)="onCourseInput($event)"
     />
 
-    <div class="format-field">
-      <generic-radio-group
-        name="export-format"
-        label="Formato"
-        [options]="formatOptions"
-        [value]="selectedFormat()"
-        (valueChange)="onFormatChange($event)"
-      />
-      <small id="format-hint" class="format-hint">
-        PDF todavía no: el servidor por ahora solo genera CSV.
-      </small>
-    </div>
+    @if (formatOptions.length > 1) {
+      <div class="format-field">
+        <generic-radio-group
+          name="export-format"
+          label="Formato"
+          [options]="formatOptions"
+          [value]="selectedFormat()"
+          (valueChange)="onFormatChange($event)"
+        />
+      </div>
+    }
 
     <generic-button type="submit" variant="primary" size="md" [disabled]="submitting()">
       <span class="submit-content">

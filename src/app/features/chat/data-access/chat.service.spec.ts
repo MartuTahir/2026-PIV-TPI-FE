@@ -103,6 +103,21 @@ describe('ChatService', () => {
     expect(request.context).toBeUndefined();
   });
 
+  it('queries the course group channel by courseId', () => {
+    service.courseChannel(() => 'course-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/courses/course-1/channel');
+    expect(request.context).toBeUndefined();
+  });
+
+  it('leaves the course channel idle without a courseId', () => {
+    service.courseChannel(() => undefined);
+    const request = httpStub.capturedRequestFns.at(-1)?.();
+
+    expect(request).toBeUndefined();
+  });
+
   it('posts the directory and opens one offered conversation in camelCase', () => {
     const directoryRequest: DirectoryRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },

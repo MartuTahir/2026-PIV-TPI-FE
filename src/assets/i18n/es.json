@@ -831,10 +831,7 @@
       "profile": "Perfil",
       "economy": "Economía",
       "community": "Comunidad",
-      "gamification": "Gamificación",
-      "backoffice": "Backoffice",
-      "access": "Accesos",
-      "users": "Usuarios"
+      "gamification": "Gamificación"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -1521,6 +1518,230 @@
       "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
+    },
+    "courseChannel": {
+      "title": "Canal del curso",
+      "statusActive": "Activo",
+      "statusDraft": "Borrador",
+      "statusReadOnly": "Solo lectura",
+      "loading": "Cargando canal",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar el canal.",
+      "retry": "Reintentar",
+      "emptyTitle": "Sin mensajes",
+      "emptyDescription": "Todavía no hay mensajes en este canal.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyNotice": "El curso está archivado: podés consultar el historial pero no enviar mensajes.",
+      "sendError": "No se pudo enviar el mensaje.",
+      "inputLabel": "Mensaje",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar",
+      "sending": "Enviando…",
+      "roleProfessor": "Docente",
+      "roleProfessorAria": "Mensaje enviado por el docente",
+      "roleStudent": "Alumno",
+      "roleStudentAria": "Mensaje enviado por un alumno",
+      "draftUnavailableTitle": "Canal no disponible",
+      "draftUnavailableDescription": "El canal todavía no está publicado."
+    },
+    "teacherDirect": {
+      "title": "Contactar alumnos",
+      "lead": "Elegí un curso para ver sus alumnos y abrir un chat directo.",
+      "cohortsLabel": "Cursos del docente",
+      "statusActive": "Activo",
+      "statusArchived": "Archivado",
+      "statusDraft": "Borrador",
+      "searchLabel": "Buscar alumno",
+      "searchPlaceholder": "Nombre o legajo",
+      "loadingStudents": "Cargando alumnos",
+      "noCohortsTitle": "Sin cursos",
+      "noCohortsDescription": "Cuando tengas cursos asignados, van a aparecer acá.",
+      "noStudentsTitle": "Sin alumnos",
+      "noStudentsDescription": "No hay alumnos que coincidan con la búsqueda.",
+      "openChat": "Abrir chat",
+      "openError": "No se pudo abrir el chat.",
+      "institutionalLabel": "Mensaje Institucional Docente",
+      "institutionalAria": "Mensaje institucional enviado por el docente",
+      "conversationTitle": "Conversación con el docente",
+      "loadingConversation": "Cargando conversación",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar la conversación.",
+      "retry": "Reintentar",
+      "emptyTitle": "Sin mensajes",
+      "emptyDescription": "Todavía no hay mensajes en esta conversación.",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyNotice": "No podés enviar mensajes en esta conversación.",
+      "sendError": "No se pudo enviar el mensaje.",
+      "inputLabel": "Mensaje",
+      "placeholder": "Escribí un mensaje…",
+      "send": "Enviar"
+    }
+  },
+  "admin": {
+    "backoffice": {
+      "title": "Backoffice",
+      "nav": {
+        "home": "Resumen",
+        "location": "Ubicación en el Backoffice"
+      },
+      "groups": {
+        "accounts": "Cuentas",
+        "config": "Configuración",
+        "ai": "IA",
+        "monitoring": "Monitoreo",
+        "reports": "Reportes y auditoría"
+      },
+      "sections": {
+        "users": "Usuarios",
+        "whitelist": "Solicitudes de acceso",
+        "parameters": "Parámetros",
+        "providers": "Proveedores LLM",
+        "models": "Modelos LLM",
+        "calibration": "Calibración",
+        "alerts": "Alertas y umbrales",
+        "ingestion": "Monitor de datos",
+        "teacherPanel": "Panel docente",
+        "kpis": "KPIs de encuestas",
+        "reportBuilder": "Constructor de reportes",
+        "audit": "Auditoría"
+      },
+      "screens": {
+        "parameterHistory": "Historial de {{ name }}",
+        "goldenSetRuns": "Corridas de calibración",
+        "goldenSetCases": "Casos del golden set",
+        "course": "Curso {{ name }}",
+        "userCreate": "Nuevo administrador",
+        "userRole": "Cambiar rol"
+      },
+      "parameters": {
+        "export": "Exportar"
+      },
+      "home": {
+        "title": "Resumen",
+        "greeting": "¡Bienvenido, {{ name }}!",
+        "lede": {
+          "none": "Todo en orden",
+          "one": "1 cosa necesita tu atención",
+          "many": "{{ count }} cosas necesitan tu atención"
+        },
+        "updatedAt": "Actualizado {{ time }}",
+        "refresh": "Actualizar datos",
+        "course": {
+          "label": "Curso",
+          "none": "Sin cursos",
+          "noneHint": "Todavía no hay cursos con alertas o encuestas para elegir.",
+          "search": "Buscar curso…",
+          "noResults": "Ningún curso coincide",
+          "option": "Curso {{ name }}"
+        },
+        "stats": {
+          "label": "Estado de la plataforma",
+          "alerts": {
+            "label": "Alertas abiertas",
+            "none": "Ninguna alerta activa"
+          },
+          "risk": {
+            "label": "Alumnos en riesgo alto",
+            "of": "de {{ total }}",
+            "hint": "Curso {{ course }}",
+            "noCourse": "Sin curso elegido"
+          },
+          "csat": {
+            "label": "Satisfacción",
+            "hint": "{{ count }} respuestas",
+            "insufficient": "Muestra insuficiente"
+          },
+          "data": {
+            "label": "Datos al día",
+            "of": "de {{ total }} fuentes",
+            "ok": "Todas envían eventos",
+            "stale": "{{ count }} sin eventos a tiempo"
+          }
+        },
+        "attention": {
+          "title": "Para atender",
+          "sub": "Ordenado por urgencia",
+          "allClear": "Todo en orden. No hay nada que atender.",
+          "more": "Ver {{ count }} más",
+          "severity": {
+            "danger": "Urgente",
+            "warning": "Atención"
+          },
+          "alert": {
+            "title": "{{ indicator }} fuera del umbral",
+            "detailCourse": "Curso {{ course }} · valor {{ value }} · {{ when }}",
+            "detailPlatform": "Toda la plataforma · valor {{ value }} · {{ when }}",
+            "action": "Ver alerta"
+          },
+          "risk": {
+            "titleOne": "1 alumno en riesgo alto",
+            "titleMany": "{{ count }} alumnos en riesgo alto",
+            "detail": "Curso {{ course }}",
+            "action": "Ver alumnos"
+          },
+          "stale": {
+            "title": "{{ source }} no envía eventos",
+            "detail": "Último evento {{ when }} · límite {{ threshold }} min",
+            "detailNever": "Nunca envió eventos · límite {{ threshold }} min",
+            "action": "Revisar fuente"
+          }
+        },
+        "ago": {
+          "minutes": "hace {{ count }} min",
+          "hours": "hace {{ count }} h",
+          "days": "hace {{ count }} d"
+        },
+        "indicators": {
+          "FAILURE_RATE": "Tasa de reprobación",
+          "INACTIVITY_DAYS": "Días de inactividad",
+          "HIGH_RISK_STUDENTS_RATE": "Alumnos en alto riesgo",
+          "DROPOUT_RATE": "Tasa de abandono",
+          "CSAT_SATISFACTION": "CSAT: Satisfacción",
+          "CSAT_DETRACTORS": "CSAT: Detractores"
+        },
+        "changes": {
+          "title": "Últimos cambios",
+          "link": "Ver auditoría",
+          "empty": "Todavía no hay cambios registrados."
+        },
+        "riskChart": {
+          "title": "Riesgo del curso",
+          "high": "Alto",
+          "medium": "Medio",
+          "low": "Bajo",
+          "link": "Ver panel docente",
+          "emptyTitle": "Sin cursos con datos",
+          "emptyDescription": "Todavía no hay cursos con encuestas ni alertas para mostrar."
+        },
+        "csatChart": {
+          "title": "Satisfacción por curso",
+          "caption": "Respuestas de 4 y 5 estrellas",
+          "link": "Ver encuestas",
+          "emptyTitle": "Sin respuestas suficientes",
+          "emptyDescription": "Ningún curso tiene todavía una muestra suficiente de respuestas."
+        },
+        "freshness": {
+          "title": "Frescura de datos",
+          "sub": "Minutos sin eventos",
+          "link": "Ver monitor de datos",
+          "late": "Atrasada",
+          "ok": "Al día",
+          "minutes": "{{ count }} min",
+          "never": "Sin eventos",
+          "emptyTitle": "Sin fuentes registradas",
+          "emptyDescription": "Todavía ninguna fuente envió eventos."
+        },
+        "state": {
+          "loading": "Cargando datos",
+          "error": "No se pudieron cargar estos datos.",
+          "retry": "Reintentar"
+        },
+        "manager": {
+          "lead": "Desde acá gestionás las cuentas de la plataforma.",
+          "navLabel": "Accesos rápidos",
+          "none": "Tu rol no tiene secciones del Backoffice disponibles."
+        }
+      }
     }
   },
   "csvImport": {

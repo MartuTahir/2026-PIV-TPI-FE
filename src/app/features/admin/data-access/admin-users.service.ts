@@ -39,7 +39,7 @@ export class AdminUsersService {
     return this.http.post<WhitelistRequest>(API.whitelistRequests, body);
   }
 
-  /** ADMIN direct add — POST /api/users/whitelist (DEC-29). */
+  /** ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). */
   addEmailToWhitelist(body: AddEmailRequest): Observable<{ id: string }> {
     return this.http.post<{ id: string }>(API.whitelist, body);
   }
@@ -49,12 +49,12 @@ export class AdminUsersService {
     return this.http.get<WhitelistPageResponse>(API.whitelist, { params: { page, size } });
   }
 
-  /** ADMIN remove from whitelist — DELETE /api/users/whitelist/{id}. */
+  /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */
   removeWhitelistEntry(id: string): Observable<void> {
     return this.http.delete<void>(`${API.whitelist}/${id}`);
   }
 
-  /** ADMIN review queue — GET /api/users/whitelist/requests (DEC-29). */
+  /** ADMIN/GESTOR review queue — GET /api/users/whitelist/requests (DEC-29). */
   listWhitelistRequests(): Observable<WhitelistRequest[]> {
     return this.http.get<WhitelistRequest[]>(API.whitelistRequests);
   }

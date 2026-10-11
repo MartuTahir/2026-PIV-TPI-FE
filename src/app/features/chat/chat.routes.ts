@@ -2,8 +2,12 @@ import { Routes } from '@angular/router';
 
 import { ChannelListPageComponent } from './pages/channel-list-page/channel-list-page.component';
 import { ChannelPageComponent } from './pages/channel-page/channel-page.component';
+import { CourseChannelPageComponent } from './pages/course-channel-page/course-channel-page.component';
+import { DirectConversationPageComponent } from './pages/direct-conversation-page/direct-conversation-page.component';
 import { ProfessorAppealsInboxComponent } from './pages/professor-appeals-inbox/professor-appeals-inbox.component';
+import { TeacherDirectPageComponent } from './pages/teacher-direct-page/teacher-direct-page.component';
 import { professorAppealGuard } from './data-access/professor-appeal.guard';
+import { teacherDirectGuard } from './data-access/teacher-direct.guard';
 
 /**
  * Routes for the Chat & Social feature (G11).
@@ -22,5 +26,12 @@ export const CHAT_ROUTES: Routes = [
     component: ProfessorAppealsInboxComponent,
     canActivate: [professorAppealGuard],
   },
+  { path: 'courses/:courseId', component: CourseChannelPageComponent },
+  {
+    path: 'teacher',
+    component: TeacherDirectPageComponent,
+    canActivate: [teacherDirectGuard],
+  },
+  { path: 'direct/:conversationId', component: DirectConversationPageComponent },
   { path: ':channelId', component: ChannelPageComponent },
 ];
