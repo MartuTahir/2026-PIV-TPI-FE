@@ -757,6 +757,23 @@ describe('LlmModelsPageComponent', () => {
       expect(host().textContent).not.toContain('Elegí una credencial.');
     });
 
+    it('submit_formRootOnTheForm_preventsTheNativeSubmitAndRegistersOnce', () => {
+      // GIVEN a valid form
+      setForm(VALID_FORM);
+      fixture.detectChanges();
+      const formElement = host().querySelector<HTMLFormElement>('form.create-form');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+
+      // WHEN the browser submits it
+      formElement?.dispatchEvent(event);
+
+      // THEN FormRoot keeps the page and the browser validation out, and the handler runs once
+      expect(event.defaultPrevented).toBe(true);
+      expect(formElement?.hasAttribute('novalidate')).toBe(true);
+      expect(createMock).toHaveBeenCalledTimes(1);
+      expect(createMock).toHaveBeenCalledWith(VALID_FORM);
+    });
+
     it('registers through the real controls and the submit button, then shows the success banner', () => {
       fill('.create-form generic-select select', VALID_FORM.credentialId);
       fill(

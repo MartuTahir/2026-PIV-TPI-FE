@@ -1002,6 +1002,27 @@ describe('LlmProvidersPageComponent', () => {
       fixture.detectChanges();
     }
 
+    it('submit_formRootOnTheForm_preventsTheNativeSubmitAndPostsOnce', () => {
+      // GIVEN a valid credential typed in the real inputs
+      flushInitialRequests();
+      fillCredentialForm();
+      const formElement = host().querySelector<HTMLFormElement>('form.credential-form');
+      const event = new Event('submit', { bubbles: true, cancelable: true });
+
+      // WHEN the browser submits the form
+      formElement?.dispatchEvent(event);
+      fixture.detectChanges();
+
+      // THEN FormRoot keeps the page and the browser validation out, and one POST goes out
+      expect(event.defaultPrevented).toBe(true);
+      expect(formElement?.hasAttribute('novalidate')).toBe(true);
+      httpTesting.expectOne('/api' + LLM_CREDENTIALS_ENDPOINT).flush({
+        credential_id: 'cred-011',
+        display_name: 'Google Production API',
+        status: 'ACTIVE',
+      });
+    });
+
     it('registers through the real inputs and Guardar credencial, then clears the API key field', () => {
       flushInitialRequests();
 
