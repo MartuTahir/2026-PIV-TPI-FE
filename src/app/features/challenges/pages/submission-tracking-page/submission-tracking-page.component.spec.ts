@@ -47,7 +47,13 @@ const data: TrackingSnapshot = {
     },
   ],
   roster: [
-    { studentNumber: '001', firstName: 'Test', lastName: 'Student', institutionalEmail: '' },
+    {
+      studentNumber: '001',
+      firstName: 'Test',
+      lastName: 'Student',
+      institutionalEmail: '',
+      status: 'ENROLLED',
+    },
   ],
   attempts: [
     {

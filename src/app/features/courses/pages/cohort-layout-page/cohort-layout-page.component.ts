@@ -57,7 +57,14 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
-            @if (isReadOnly()) {
+            @if (isArchived()) {
+              <generic-callout tone="neutral" title="Cohorte archivada">
+                <p>
+                  Esta cohorte está archivada: podés consultar su información, pero ya no se puede
+                  modificar.
+                </p>
+              </generic-callout>
+            } @else if (isReadOnly()) {
               <generic-callout tone="neutral" title="Acceso de solo lectura">
                 <p>
                   Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
@@ -127,6 +134,7 @@ export class CohortLayoutPageComponent {
   readonly canWrite = this.facade.canWrite;
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
+  readonly isArchived = this.facade.isArchived;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
 

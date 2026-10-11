@@ -19,6 +19,7 @@ export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   Space: { icon: '🚀', label: 'Espacio' },
   Zombie: { icon: '🧟', label: 'Zombie' },
   Cyberpunk: { icon: '🌃', label: 'Cyberpunk' },
+  Cemetery: { icon: '🪦', label: 'Cementerio' },
 };
 
 export const DIFFICULTY_LABEL: Record<Difficulty, string> = {

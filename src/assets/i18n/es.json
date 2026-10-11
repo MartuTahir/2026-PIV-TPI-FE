@@ -23,6 +23,8 @@
     "publishTitle": "Publicar desafío",
     "publishTab": "Publicar",
     "publishError": "No se pudo publicar el desafío",
+    "notifyError": "Desafío publicado, pero no se notificó a los alumnos",
+    "retryNotification": "Reintentar notificación",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "fields": {
@@ -67,6 +69,7 @@
       "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
       "publishContext": "No se pudo determinar el desafío o el docente autenticado.",
       "publishRoster": "La comisión elegida no tiene alumnos validados para notificar.",
+      "publishNotify": "El desafío quedó publicado, pero falló la notificación a los alumnos.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",

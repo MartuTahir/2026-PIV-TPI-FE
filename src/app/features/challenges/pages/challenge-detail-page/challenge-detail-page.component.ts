@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { EMPTY, map, switchMap } from 'rxjs';
+import { EMPTY, Observable, map, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -45,7 +45,7 @@ import {
   CHALLENGE_SETTINGS_DEFAULTS,
   resolveChallengeSettings,
 } from '../../types/challenge-settings';
-import { PublishDesafioRequest } from '../../types/desafio-publish.model';
+import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
 import {
   ChallengePublishMessageComponent,
   ChallengePublishMessagePayload,
@@ -200,22 +200,53 @@ export class ChallengeDetailPageComponent {
 
   readonly publishing = signal(false);
   readonly publishError = signal<string | null>(null);
+  readonly notifyError = signal<string | null>(null);
   readonly publishSuccessMessage = signal<string | null>(null);
 
-  /** Only shown for a still-unpublished challenge, to avoid accidental re-notification. */
-  readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
+  /**
+   * Payload kept when the status flip succeeded but the notification failed, so
+   * the retry re-notifies instead of publishing an already published challenge.
+   */
+  readonly pendingNotification = signal<{ id: string; request: PublishDesafioRequest } | null>(
+    null,
+  );
+
+  /** Only shown for a still-unpublished challenge, or while a failed notification awaits retry. */
+  readonly showPublishSection = computed(
+    () => this.resolvedChallenge()?.status === 'DRAFT' || this.pendingNotification() !== null,
+  );
 
   readonly canPublish = computed(
     () => !!this.selectedCohortId() && !!this.dueDate() && !this.publishing(),
   );
 
+  /** A retry needs no inputs: it reuses the payload of the challenge it already published. */
+  readonly canTriggerPublish = computed(
+    () => this.pendingNotification() !== null || this.canPublish(),
+  );
+
+  readonly publishButtonLabelKey = computed(() => {
+    if (this.publishing()) {
+      return 'challengeForm.publishing';
+    }
+    return this.pendingNotification()
+      ? 'challengeForm.retryNotification'
+      : 'challengeForm.publishTitle';
+  });
+
   /**
    * Publishes the challenge: pages through the chosen cohort's validated,
-   * active enrollments to build the student list, fires the notification with
-   * whatever message was staged (or the backend's own fallback), and on
-   * success flips the challenge's status to `PUBLISHED`.
+   * active enrollments to build the student list, flips the challenge's status
+   * to `PUBLISHED`, and only then fires the notification with whatever message
+   * was staged (or the backend's own fallback). Publishing first keeps a
+   * notification failure from leaving a draft challenge behind.
    */
   onPublishChallenge(): void {
+    const pending = this.pendingNotification();
+    if (pending) {
+      this.runPublish(this.notifyStudents(pending.id, pending.request));
+      return;
+    }
     if (!this.canPublish()) {
       return;
     }
@@ -231,13 +262,8 @@ export class ChallengeDetailPageComponent {
     const dueDateIso = new Date(this.dueDate()).toISOString();
     const sanitizedText = this.stagedMessage()?.sanitizedText;
 
-    this.publishing.set(true);
-    this.publishError.set(null);
-    this.publishSuccessMessage.set(null);
-
-    this.desafioPublishService
-      .getValidatedActiveStudentIds(cohortId)
-      .pipe(
+    this.runPublish(
+      this.desafioPublishService.getValidatedActiveStudentIds(cohortId).pipe(
         switchMap(studentUserIds => {
           if (studentUserIds.length === 0) {
             this.publishError.set(this.i18n.t('challengeForm.errors.publishRoster'));
@@ -251,29 +277,59 @@ export class ChallengeDetailPageComponent {
             ...(sanitizedText ? { customNotificationText: sanitizedText } : {}),
             studentUserIds,
           };
-          return this.desafioPublishService.publish(id, request);
+          return this.service
+            .updateChallengeStatus(id, 'PUBLISHED')
+            .pipe(map(() => ({ id, request })));
         }),
-        switchMap(publishResponse =>
-          this.service.updateChallengeStatus(id, 'PUBLISHED').pipe(map(() => publishResponse)),
-        ),
-      )
-      .subscribe({
-        next: publishResponse => {
-          this.publishing.set(false);
-          this.publishSuccessMessage.set(
-            this.i18n.t('challengeForm.publishSuccess', { count: publishResponse.notifiedCount }),
+        switchMap(({ id: publishedId, request }) => this.notifyStudents(publishedId, request)),
+      ),
+    );
+  }
+
+  /** Runs a publish flow, reporting the failure next to the step that failed. */
+  private runPublish(flow: Observable<PublishDesafioResponse>): void {
+    this.publishing.set(true);
+    this.publishError.set(null);
+    this.notifyError.set(null);
+    this.publishSuccessMessage.set(null);
+
+    flow.subscribe({
+      next: publishResponse => {
+        this.publishing.set(false);
+        this.pendingNotification.set(null);
+        this.publishSuccessMessage.set(
+          this.i18n.t('challengeForm.publishSuccess', { count: publishResponse.notifiedCount }),
+        );
+        this.versionsResource.reload();
+        this.catalogResource.reload();
+      },
+      error: (err: unknown) => {
+        this.publishing.set(false);
+        if (this.pendingNotification()) {
+          this.notifyError.set(
+            challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publishNotify')),
           );
-          this.versionsResource.reload();
-          this.catalogResource.reload();
-        },
-        error: (err: unknown) => {
-          this.publishing.set(false);
-          this.publishError.set(this.extractPublishErrorDetail(err));
-        },
-        complete: () => {
-          this.publishing.set(false);
-        },
-      });
+          return;
+        }
+        this.publishError.set(this.extractPublishErrorDetail(err));
+      },
+      complete: () => {
+        this.publishing.set(false);
+      },
+    });
+  }
+
+  /**
+   * Notifies the cohort of a challenge that is already published, keeping the
+   * payload on failure so the retry does not publish the challenge twice.
+   */
+  private notifyStudents(
+    id: string,
+    request: PublishDesafioRequest,
+  ): Observable<PublishDesafioResponse> {
+    return this.desafioPublishService
+      .publish(id, request)
+      .pipe(tap({ error: () => this.pendingNotification.set({ id, request }) }));
   }
 
   /** Extracts a user-facing message from the interceptor's ApiError. */
