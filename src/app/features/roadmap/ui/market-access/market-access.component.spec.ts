@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MarketAccessComponent } from './market-access.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 @Component({
   standalone: true,
@@ -51,6 +52,7 @@ describe('MarketAccessComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [WorldEntranceHost, ShopInteriorHost],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
   });
 

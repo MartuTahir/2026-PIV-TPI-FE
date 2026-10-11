@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ShopInteriorComponent } from './shop-interior.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AudioService } from '../../engine/audio.service';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
@@ -48,6 +49,7 @@ describe('ShopInteriorComponent', () => {
         { provide: DungeonShop3dService, useValue: shop3d },
         { provide: AudioService, useValue: audio },
         { provide: AvatarModularService, useValue: avatarModular },
+        provideSpanishI18n(),
       ],
     }).compileComponents();
   });
