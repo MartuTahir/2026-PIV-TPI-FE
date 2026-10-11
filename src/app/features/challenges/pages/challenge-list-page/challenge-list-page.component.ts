@@ -132,6 +132,21 @@ export class ChallengeListPageComponent {
       }
     });
 
+    // Clears selection when the selected challenge is no longer part of the visible catalog.
+    effect(() => {
+      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
+        return;
+      }
+      const id = this.selectedChallengeId();
+      if (!id) {
+        return;
+      }
+      const exists = this.filteredChallenges().some(c => c.id === id);
+      if (!exists) {
+        this.selectedChallengeId.set(null);
+      }
+    });
+
     // The side panel is as tall as the table itself. Sinks whenever tableArea renders.
     effect(onCleanup => {
       const area = this.tableArea()?.nativeElement;

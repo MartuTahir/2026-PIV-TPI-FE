@@ -107,7 +107,7 @@
         <generic-switch
           [label]="'challengeForm.advancedSettings.switchLabel' | t"
           [hint]="'challengeForm.advancedSettings.switchHint' | t"
-          [checked]="advancedSwitchChecked()"
+          [checked]="isAdvancedMode() && !showResetModal()"
           (checkedChange)="toggleAdvancedMode($event)"
           [disabled]="submitting()"
         />

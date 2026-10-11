@@ -314,40 +314,44 @@ describe('ChallengeCreatePageComponent', () => {
   });
 
   it('prompts confirmation when turning off advanced mode with modified settings', () => {
+    const switchChecked = (): boolean => component.isAdvancedMode() && !component.showResetModal();
+
     component.toggleAdvancedMode(true);
-    expect(component.advancedSwitchChecked()).toBe(true);
+    expect(switchChecked()).toBe(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 500 });
     expect(component.hasCustomSettings()).toBe(true);
 
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(true);
     expect(component.isAdvancedMode()).toBe(true);
-    expect(component.advancedSwitchChecked()).toBe(false);
+    expect(switchChecked()).toBe(false);
 
     component.cancelResetModal();
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(true);
-    expect(component.advancedSwitchChecked()).toBe(true);
+    expect(switchChecked()).toBe(true);
     expect(component.settings().maxScore).toBe(500);
 
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(true);
-    expect(component.advancedSwitchChecked()).toBe(false);
+    expect(switchChecked()).toBe(false);
 
     component.confirmResetToStandard();
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(false);
-    expect(component.advancedSwitchChecked()).toBe(false);
+    expect(switchChecked()).toBe(false);
     expect(component.settings().maxScore).toBe(100);
   });
 
   it('turns off advanced mode without modal when settings were not modified', () => {
+    const switchChecked = (): boolean => component.isAdvancedMode() && !component.showResetModal();
+
     component.toggleAdvancedMode(true);
     expect(component.hasCustomSettings()).toBe(false);
 
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(false);
-    expect(component.advancedSwitchChecked()).toBe(false);
+    expect(switchChecked()).toBe(false);
   });
 });

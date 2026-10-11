@@ -22,7 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge, ChallengeVersion } from '../../types/challenge-response';
-import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -124,15 +124,11 @@ export class ChallengeSidePanelComponent {
   }
 
   formatDate(value: string | null | undefined): string {
-    if (!value) return this.i18n.t('teacherCatalog.unavailableDate');
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return this.i18n.t('teacherCatalog.unavailableDate');
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
+    return formatChallengeDate(
+      value,
+      this.i18n.t('teacherCatalog.unavailableDate'),
+      this.i18n.t('teacherCatalog.unavailableDate'),
+      this.i18n.lang(),
+    );
   }
 }

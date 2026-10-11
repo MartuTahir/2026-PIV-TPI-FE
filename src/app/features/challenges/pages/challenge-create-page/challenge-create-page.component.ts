@@ -70,7 +70,6 @@ export class ChallengeCreatePageComponent {
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
-  readonly advancedSwitchChecked = signal(false);
   readonly showResetModal = signal(false);
 
   /** Form field signals */
@@ -268,7 +267,6 @@ export class ChallengeCreatePageComponent {
     if (!this.submitting()) {
       if (isChallengeSettingsSection(id)) {
         this.isAdvancedMode.set(true);
-        this.advancedSwitchChecked.set(true);
       }
       this.activeTab.set(id);
     }
@@ -282,7 +280,6 @@ export class ChallengeCreatePageComponent {
     if (this.submitting()) {
       return;
     }
-    this.advancedSwitchChecked.set(checked);
     if (checked) {
       this.isAdvancedMode.set(true);
       this.scrollToSections();
@@ -335,7 +332,6 @@ export class ChallengeCreatePageComponent {
   confirmResetToStandard(): void {
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
     this.isAdvancedMode.set(false);
-    this.advancedSwitchChecked.set(false);
     this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
     this.showResetModal.set(false);
   }
@@ -345,7 +341,6 @@ export class ChallengeCreatePageComponent {
    */
   cancelResetModal(): void {
     this.showResetModal.set(false);
-    this.advancedSwitchChecked.set(true);
   }
 
   /**

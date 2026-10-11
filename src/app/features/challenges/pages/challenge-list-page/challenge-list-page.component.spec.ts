@@ -287,4 +287,27 @@ describe('ChallengeListPageComponent', () => {
     page.openCreatePage();
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
+
+  it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
+    value.set({
+      content: [createdChallenge],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    fixture.componentInstance.openDrawerDetails(createdChallenge);
+    expect(fixture.componentInstance.selectedChallengeId()).toBe('challenge-1');
+    expect(fixture.componentInstance.selectedChallenge()).not.toBeNull();
+
+    // Filter by THEORETICAL when createdChallenge is PRACTICAL
+    fixture.componentInstance.setType('THEORETICAL');
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.selectedChallengeId()).toBeNull();
+    expect(fixture.componentInstance.selectedChallenge()).toBeNull();
+  });
 });

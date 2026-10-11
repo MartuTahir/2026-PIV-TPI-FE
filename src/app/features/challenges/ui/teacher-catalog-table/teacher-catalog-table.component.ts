@@ -15,7 +15,7 @@ import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/ro
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { canManageChallenge } from '../../utils/challenge-authoring.util';
+import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
 
 /**
  * Presentational table displaying the teacher's challenges catalog.
@@ -152,15 +152,11 @@ export class TeacherCatalogTableComponent {
   }
 
   formatDate(value: string | null | undefined): string {
-    if (!value) return this.i18n.t('teacherCatalog.noDueDate');
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return this.i18n.t('teacherCatalog.unavailableDate');
-    return new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(date);
+    return formatChallengeDate(
+      value,
+      this.i18n.t('teacherCatalog.noDueDate'),
+      this.i18n.t('teacherCatalog.unavailableDate'),
+      this.i18n.lang(),
+    );
   }
 }
