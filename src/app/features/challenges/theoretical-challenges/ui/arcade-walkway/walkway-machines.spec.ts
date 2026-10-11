@@ -9,7 +9,7 @@ import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calcu
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { sceneArt, SceneArt } from './arcade-scenes';
-import { ArcadeWalkwayComponent, WalkwayNavigation } from './arcade-walkway.component';
+import { ArcadeWalkwayComponent, TALK_RANGE, WalkwayNavigation } from './arcade-walkway.component';
 import { stationOf } from './walkway-stations';
 
 /** The meadow without the extras, as the walkway's own tests play on. */
@@ -466,6 +466,9 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
     const host = render(cloze, 'FREE', {
       41: { blanks: [{ index: 0, response: { selectedIndex: 1 } }] },
     });
+    walkway.playerX.set(walkway.npcX(0) - TALK_RANGE / 2);
+    fixture.detectChanges();
+    walkway.interact();
     walkway.playerX.set(walkway.spotX(0, 0));
     fixture.detectChanges();
 

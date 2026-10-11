@@ -719,17 +719,29 @@ export class ArcadeWalkwayComponent {
     return gapOfSpot(near && this.stations()[near.question]?.spots[near.spot]);
   });
 
-  /** The question whose spots the player is among, for the sign over the scene. */
-  readonly sign = computed<(Station & { index: number; question: StudentQuestion }) | null>(() => {
+  /** The station whose spots the player is among, from 0, or -1 when they are away from all. */
+  private readonly stationInReach = computed(() => {
     const x = this.playerX();
-    const index = this.stations().findIndex(
+    return this.stations().findIndex(
       (station, i) =>
         station !== null &&
         x >= this.npcX(i) - TALK_RANGE &&
         x <= this.spotX(i, station.spots.length - 1) + this.spotGap() / 2,
     );
-    const station = this.stations()[index];
-    return index === -1 || !station
+  });
+
+  /**
+   * The question the student asked about by talking to its character (E), from 0, or null. Its
+   * sign shows only then: coming near the doors shows nothing, so the question is never twice
+   * on screen. It closes when the player walks away from the station.
+   */
+  readonly signIndex = signal<number | null>(null);
+
+  /** The question of the sign over the scene: the one the student talked to, while in reach. */
+  readonly sign = computed<(Station & { index: number; question: StudentQuestion }) | null>(() => {
+    const index = this.signIndex();
+    const station = index === null ? null : this.stations()[index];
+    return index === null || !station || index !== this.stationInReach()
       ? null
       : { ...station, index, question: this.questions()[index] };
   });
@@ -865,6 +877,13 @@ export class ArcadeWalkwayComponent {
       clearTimeout(this.sentTimer);
       this.stopWalking();
       this.stopTour();
+    });
+    // Walking away from the station of an open sign closes it.
+    effect(() => {
+      const open = this.signIndex();
+      if (open !== null && open !== this.stationInReach()) {
+        untracked(() => this.signIndex.set(null));
+      }
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
@@ -1138,6 +1157,11 @@ export class ArcadeWalkwayComponent {
       }
       return;
     }
+    if (event.key === 'Escape' && this.signIndex() !== null) {
+      event.preventDefault();
+      this.closeSign();
+      return;
+    }
     if (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key)) {
       event.preventDefault();
       this.direction.set(LEFT_KEYS.has(event.key) ? -1 : 1);
@@ -1232,7 +1256,32 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (near !== null && !this.isLocked(near)) {
-      this.openDialog(near);
+      this.talkOrShowSign(near);
+    }
+  }
+
+  /**
+   * Puts the sign away with Escape. As closing the dialog does, it counts the character as talked
+   * to, so in `FORWARD_ONLY` a question can be left without an answer.
+   */
+  closeSign(): void {
+    const index = this.signIndex();
+    if (index !== null) {
+      this.signIndex.set(null);
+      this.markVisited(index);
+    }
+  }
+
+  /**
+   * Talking to a character with a station shows its question on the sign, and the student answers
+   * on the doors, the bridge or the machine. A question with no station keeps the dialog.
+   * @param index the question, from 0
+   */
+  private talkOrShowSign(index: number): void {
+    if (this.stations()[index]) {
+      this.signIndex.set(index);
+    } else {
+      this.openDialog(index);
     }
   }
 

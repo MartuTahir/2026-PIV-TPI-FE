@@ -524,15 +524,61 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.npcX(3)).toBe(walkway.npcX(2) + NPC_SPACING);
     });
 
-    it('shows the question on a sign while the player is among its doors', () => {
+    it('shows nothing about the question when the player only comes near its doors (4.5)', () => {
       const host = renderDoors();
-      expect(host.querySelector('.question-sign')).toBeNull();
 
       standAtDoor(1, 2);
 
+      expect(host.querySelector('.question-sign')).toBeNull();
+      expect(host.querySelector('.dialog')).toBeNull();
+      expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+    });
+
+    it('shows the question on a sign, with no dialog, after talking to its character (4.5)', () => {
+      const host = renderDoors();
+
+      standAt(1);
+      walkway.interact();
+      fixture.detectChanges();
+      standAtDoor(1, 2);
+
+      expect(host.querySelector('.dialog')).toBeNull();
       expect(host.querySelector('.question-sign')?.textContent).toContain('¿Qué puerto?');
       expect(host.querySelector('.question-sign')?.textContent).toContain('443');
       expect(walkway.promptLabel()).toBe('Entrar por C (E)');
+    });
+
+    it('puts the sign away with Escape, and when the player walks away from the station (4.5)', () => {
+      const host = renderDoors();
+      standAt(1);
+      walkway.interact();
+      fixture.detectChanges();
+      expect(host.querySelector('.question-sign')).not.toBeNull();
+
+      walkway.onKeyDown(key('Escape'));
+      fixture.detectChanges();
+      expect(host.querySelector('.question-sign')).toBeNull();
+
+      standAt(1);
+      walkway.interact();
+      fixture.detectChanges();
+      expect(host.querySelector('.question-sign')).not.toBeNull();
+      walkway.playerX.set(walkway.npcX(0) - 1000);
+      fixture.detectChanges();
+      expect(host.querySelector('.question-sign')).toBeNull();
+      standAt(1);
+      expect(host.querySelector('.question-sign')).toBeNull();
+    });
+
+    it('keeps the dialog for the character of a question with no station (4.5)', () => {
+      const host = renderDoors();
+
+      standAt(2);
+      walkway.interact();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.dialog')).not.toBeNull();
+      expect(host.querySelector('.question-sign')).toBeNull();
     });
 
     it('answers with the door the player goes through, in the shape of the dialog', () => {
@@ -563,13 +609,23 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.textContent).not.toMatch(/correct|incorrect/i);
     });
 
-    it('still opens the dialog when talking to the character', () => {
+    it('still opens the dialog when talking to a character with no doors (4.5)', () => {
+      renderDoors();
+      standAt(2);
+
+      walkway.onKeyDown(key('e'));
+
+      expect(walkway.openIndex()).toBe(2);
+    });
+
+    it('opens no dialog for a character with doors: its sign shows instead (4.5)', () => {
       renderDoors();
       standAt(1);
 
       walkway.onKeyDown(key('e'));
 
-      expect(walkway.openIndex()).toBe(1);
+      expect(walkway.openIndex()).toBeNull();
+      expect(walkway.signIndex()).toBe(1);
     });
 
     it('in FORWARD_ONLY lets the player reach every door, and not change it after', () => {
@@ -708,6 +764,9 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelectorAll('.plank').length).toBe(5);
       expect(host.querySelectorAll('.bridge .hole:not(.filled)').length).toBe(2);
+      standAt(0);
+      walkway.interact();
+      fixture.detectChanges();
       standAtSpot(1);
       expect(host.querySelector('.question-sign')?.textContent).toContain('No existe:');
       expect(host.querySelector('.sign-gap.near')?.textContent).toContain('1: ___');
@@ -887,6 +946,8 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelectorAll('.scroll').length).toBe(4);
       expect(host.querySelector('.altar')).not.toBeNull();
+      standAt(0);
+      walkway.interact();
       walkway.playerX.set(walkway.spotX(0, 3));
       fixture.detectChanges();
       expect(walkway.promptLabel()).toBe('Juntar «editar» como n.º 1 (E)');
@@ -987,6 +1048,9 @@ describe('ArcadeWalkwayComponent', () => {
 
       expect(host.querySelectorAll('.crate').length).toBe(2);
       expect(host.querySelectorAll('.pedestal').length).toBe(3);
+      standAt(0);
+      walkway.interact();
+      fixture.detectChanges();
       walkway.playerX.set(walkway.spotX(0, 3));
       fixture.detectChanges();
       expect(host.querySelector('.question-sign')?.textContent).toContain('Agrupa');
