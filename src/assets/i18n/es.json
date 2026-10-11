@@ -401,6 +401,7 @@
     "details": "Más información",
     "detailsTab": "Detalles",
     "sidePanelSection": "Sección del panel",
+    "sidePanelAria": "Detalles del desafío",
     "viewDetails": "Ver detalle",
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",

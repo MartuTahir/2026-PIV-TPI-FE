@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -30,6 +29,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -70,23 +70,33 @@ export class ChallengeListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly permissionsService = inject(PermissionsService);
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
   readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
   readonly isAdmin = this.tokenStore.isAdmin;
+  readonly canViewHistory = computed(
+    () => this.permissionsService.can('authorChallenges') || this.isAdmin(),
+  );
 
   readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
   readonly material = signal('ALL');
   readonly filtersOpen = signal(false);
 
-  readonly selectedChallenge = signal<Challenge | null>(null);
+  readonly selectedChallengeId = signal<string | null>(null);
+  readonly selectedChallenge = computed(() => {
+    const id = this.selectedChallengeId();
+    if (!id) return null;
+    return this.filteredChallenges().find(c => c.id === id) ?? null;
+  });
   readonly activeDrawerTab = signal<'details' | 'history'>('details');
-  readonly selectedChallengeId = computed(() => this.selectedChallenge()?.id ?? null);
 
-  readonly versionsResource = this.service.getChallengeVersionsResource(
-    () => this.selectedChallengeId() ?? undefined,
+  readonly versionsResource = this.service.getChallengeVersionsResource(() =>
+    this.activeDrawerTab() === 'history' ? (this.selectedChallengeId() ?? undefined) : undefined,
+  );
+  readonly versionsList = computed(() =>
+    this.versionsResource.error() ? undefined : this.versionsResource.value(),
   );
 
   readonly selectedDeleteChallenge = signal<Challenge | null>(null);
@@ -112,6 +122,9 @@ export class ChallengeListPageComponent {
 
   constructor() {
     effect(() => {
+      if (this.itemsResource.isLoading() || this.itemsResource.error()) {
+        return;
+      }
       const current = this.itemsResource.value();
       const page = this.activeFilters().page;
       if (current && current.totalPages > 0 && page >= current.totalPages) {
@@ -120,7 +133,7 @@ export class ChallengeListPageComponent {
     });
 
     // The side panel is as tall as the table itself. Sinks whenever tableArea renders.
-    effect(() => {
+    effect(onCleanup => {
       const area = this.tableArea()?.nativeElement;
       if (!area || typeof ResizeObserver === 'undefined') {
         return;
@@ -140,7 +153,7 @@ export class ChallengeListPageComponent {
       const observer = new ResizeObserver(sync);
       observer.observe(area);
       sync();
-      this.destroyRef.onDestroy(() => observer.disconnect());
+      onCleanup(() => observer.disconnect());
     });
   }
 
@@ -239,17 +252,20 @@ export class ChallengeListPageComponent {
   }
 
   openDrawerDetails(challenge: Challenge): void {
-    this.selectedChallenge.set(challenge);
+    this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
   }
 
   openDrawerHistory(challenge: Challenge): void {
-    this.selectedChallenge.set(challenge);
+    if (!this.canViewHistory()) {
+      return;
+    }
+    this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('history');
   }
 
   closeDrawer(): void {
-    this.selectedChallenge.set(null);
+    this.selectedChallengeId.set(null);
   }
 
   openDetail(challenge: Challenge): void {
@@ -366,10 +382,5 @@ export class ChallengeListPageComponent {
     }
 
     this.itemsResource.reload();
-  }
-
-  /** Opens the contextual history in the side drawer. */
-  onHistoryRequested(selectedChallenge: Challenge): void {
-    this.openDrawerHistory(selectedChallenge);
   }
 }

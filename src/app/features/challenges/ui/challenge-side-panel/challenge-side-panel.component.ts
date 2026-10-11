@@ -22,6 +22,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import { canManageChallenge } from '../../utils/challenge-authoring.util';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -55,6 +56,7 @@ export class ChallengeSidePanelComponent {
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
+  readonly canViewHistory = input(false);
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);
@@ -69,10 +71,13 @@ export class ChallengeSidePanelComponent {
 
   readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: 'details', label: this.i18n.t('teacherCatalog.detailsTab') || 'Detalles' },
-      { value: 'history', label: this.i18n.t('teacherCatalog.history') || 'Historial' },
+    const options: GenericSegmentedOption[] = [
+      { value: 'details', label: this.i18n.t('teacherCatalog.detailsTab') },
     ];
+    if (this.canViewHistory()) {
+      options.push({ value: 'history', label: this.i18n.t('teacherCatalog.history') });
+    }
+    return options;
   });
 
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {
@@ -96,13 +101,13 @@ export class ChallengeSidePanelComponent {
   }
 
   setTab(tab: string): void {
-    if (tab === 'details' || tab === 'history') {
+    if (tab === 'details' || (tab === 'history' && this.canViewHistory())) {
       this.activeTab.set(tab);
     }
   }
 
   canManage(item: Challenge): boolean {
-    return this.isAdmin() || (!!this.currentUserId() && item.authorId === this.currentUserId());
+    return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
   versionSummary(version: ChallengeVersion): string {

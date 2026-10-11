@@ -8,6 +8,8 @@ import { vi } from 'vitest';
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
@@ -88,6 +90,14 @@ describe('ChallengeListPageComponent', () => {
         },
         provideSpanishI18n(),
         { provide: Router, useValue: { navigate } },
+        {
+          provide: TokenStoreService,
+          useValue: { role: signal('PROFESSOR'), isAdmin: signal(false) },
+        },
+        {
+          provide: PermissionsService,
+          useValue: { can: (): boolean => true },
+        },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
@@ -114,6 +124,7 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('opens and closes the side drawer in details mode', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 1, totalPages: 1 });
     expect(page.selectedChallenge()).toBeNull();
 
     page.openDrawerDetails(createdChallenge);
@@ -125,7 +136,8 @@ describe('ChallengeListPageComponent', () => {
   });
 
   it('opens the side drawer in history mode when history is requested', () => {
-    page.onHistoryRequested(createdChallenge);
+    value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 1, totalPages: 1 });
+    page.openDrawerHistory(createdChallenge);
     expect(page.selectedChallenge()).toEqual(createdChallenge);
     expect(page.activeDrawerTab()).toBe('history');
   });

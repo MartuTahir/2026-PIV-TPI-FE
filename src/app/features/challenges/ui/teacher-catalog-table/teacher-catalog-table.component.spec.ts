@@ -37,6 +37,7 @@ describe('TeacherCatalogTableComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenges', [draft]);
     fixture.componentRef.setInput('currentUserId', 'teacher-1');
+    fixture.componentRef.setInput('canViewHistory', true);
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -140,5 +141,13 @@ describe('TeacherCatalogTableComponent', () => {
 
     const adminActions = component.rowActionsFor(draft);
     expect(adminActions.map(i => i.id)).toContain('edit');
+  });
+
+  it('omits history action from row actions when canViewHistory is false', async () => {
+    fixture.componentRef.setInput('canViewHistory', false);
+    await fixture.whenStable();
+
+    const actions = component.rowActionsFor(draft);
+    expect(actions.some(a => a.id === 'history')).toBe(false);
   });
 });

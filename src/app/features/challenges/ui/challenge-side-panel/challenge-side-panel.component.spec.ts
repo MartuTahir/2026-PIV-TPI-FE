@@ -65,6 +65,7 @@ describe('ChallengeSidePanelComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', mockChallenge);
     fixture.componentRef.setInput('currentUserId', 'user-1');
+    fixture.componentRef.setInput('canViewHistory', true);
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -182,5 +183,16 @@ describe('ChallengeSidePanelComponent', () => {
     retryBtn?.click();
 
     expect(retried).toBe(true);
+  });
+
+  it('hides history tab and does not allow switching to history when canViewHistory is false', async () => {
+    fixture.componentRef.setInput('canViewHistory', false);
+    await fixture.whenStable();
+
+    expect(component.tabOptions().some(opt => opt.value === 'history')).toBe(false);
+    expect(element.textContent).not.toContain('Historial');
+
+    component.setTab('history');
+    expect(component.activeTab()).toBe('details');
   });
 });

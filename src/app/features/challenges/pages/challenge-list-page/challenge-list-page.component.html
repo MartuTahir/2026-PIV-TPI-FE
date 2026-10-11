@@ -130,6 +130,7 @@
               [selectedChallengeId]="selectedChallengeId()"
               [currentUserId]="currentUserId()"
               [isAdmin]="isAdmin()"
+              [canViewHistory]="canViewHistory()"
               (selectChallenge)="openDrawerDetails($event)"
               (openHistory)="openDrawerHistory($event)"
               (edit)="openDetail($event)"
@@ -140,13 +141,14 @@
           </div>
 
           @if (selectedChallenge(); as item) {
-            <aside class="side-panel-area" aria-label="Detalles del desafío">
+            <aside class="side-panel-area" [attr.aria-label]="'teacherCatalog.sidePanelAria' | t">
               <app-challenge-side-panel
                 [challenge]="item"
                 [(activeTab)]="activeDrawerTab"
                 [currentUserId]="currentUserId()"
                 [isAdmin]="isAdmin()"
-                [versions]="versionsResource.value()"
+                [canViewHistory]="canViewHistory()"
+                [versions]="versionsList()"
                 [versionsLoading]="versionsResource.isLoading()"
                 [versionsError]="versionsResource.error() ? ('challengeHistory.error' | t) : null"
                 (closed)="closeDrawer()"

@@ -111,14 +111,16 @@
                 </generic-button>
               }
 
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [block]="true"
-                (click)="activeTab.set('history')"
-              >
-                {{ 'teacherCatalog.history' | t }}
-              </generic-button>
+              @if (canViewHistory()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [block]="true"
+                  (click)="activeTab.set('history')"
+                >
+                  {{ 'teacherCatalog.history' | t }}
+                </generic-button>
+              }
 
               @if (challenge().status !== 'ARCHIVED') {
                 <generic-button

@@ -70,6 +70,7 @@ export class ChallengeCreatePageComponent {
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
   readonly isAdvancedMode = signal(false);
+  readonly advancedSwitchChecked = signal(false);
   readonly showResetModal = signal(false);
 
   /** Form field signals */
@@ -267,6 +268,7 @@ export class ChallengeCreatePageComponent {
     if (!this.submitting()) {
       if (isChallengeSettingsSection(id)) {
         this.isAdvancedMode.set(true);
+        this.advancedSwitchChecked.set(true);
       }
       this.activeTab.set(id);
     }
@@ -280,6 +282,7 @@ export class ChallengeCreatePageComponent {
     if (this.submitting()) {
       return;
     }
+    this.advancedSwitchChecked.set(checked);
     if (checked) {
       this.isAdvancedMode.set(true);
       this.scrollToSections();
@@ -332,6 +335,7 @@ export class ChallengeCreatePageComponent {
   confirmResetToStandard(): void {
     this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
     this.isAdvancedMode.set(false);
+    this.advancedSwitchChecked.set(false);
     this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
     this.showResetModal.set(false);
   }
@@ -341,6 +345,7 @@ export class ChallengeCreatePageComponent {
    */
   cancelResetModal(): void {
     this.showResetModal.set(false);
+    this.advancedSwitchChecked.set(true);
   }
 
   /**
@@ -349,33 +354,14 @@ export class ChallengeCreatePageComponent {
   hasCustomSettings(): boolean {
     const current = this.settings();
     const defaults = CHALLENGE_SETTINGS_DEFAULTS;
-    return (
-      current.opensAt !== defaults.opensAt ||
-      current.closesAt !== defaults.closesAt ||
-      current.latePolicy !== defaults.latePolicy ||
-      current.latePenaltyPercent !== defaults.latePenaltyPercent ||
-      current.timeLimitMinutes !== defaults.timeLimitMinutes ||
-      current.onTimeLimit !== defaults.onTimeLimit ||
-      current.cooldownMinutes !== defaults.cooldownMinutes ||
-      current.gradingMode !== defaults.gradingMode ||
-      current.maxScore !== defaults.maxScore ||
-      current.thresholdInclusive !== defaults.thresholdInclusive ||
-      current.scoreRounding !== defaults.scoreRounding ||
-      current.countedAttempt !== defaults.countedAttempt ||
-      current.retryPenaltyPercent !== defaults.retryPenaltyPercent ||
-      current.coins !== defaults.coins ||
-      current.xpMultiplier !== defaults.xpMultiplier ||
-      current.qualityVariationEnabled !== defaults.qualityVariationEnabled ||
-      current.aiAdjustmentEnabled !== defaults.aiAdjustmentEnabled ||
-      current.itemsAllowed !== defaults.itemsAllowed ||
-      !this.areEffectsEqual(current.allowedItemEffects, defaults.allowedItemEffects) ||
-      current.maxItemsPerAttempt !== defaults.maxItemsPerAttempt ||
-      current.lifeAtStakePolicy !== defaults.lifeAtStakePolicy ||
-      current.recoveryAllowed !== defaults.recoveryAllowed ||
-      current.llmAllowed !== defaults.llmAllowed ||
-      current.visibleBeforeOpen !== defaults.visibleBeforeOpen ||
-      current.resultsVisibility !== defaults.resultsVisibility
-    );
+    return (Object.keys(defaults) as (keyof ChallengeSettings)[]).some(key => {
+      const curVal = current[key];
+      const defVal = defaults[key];
+      if (Array.isArray(curVal) && Array.isArray(defVal)) {
+        return !this.areEffectsEqual(curVal, defVal);
+      }
+      return curVal !== defVal;
+    });
   }
 
   private areEffectsEqual(a: readonly string[], b: readonly string[]): boolean {

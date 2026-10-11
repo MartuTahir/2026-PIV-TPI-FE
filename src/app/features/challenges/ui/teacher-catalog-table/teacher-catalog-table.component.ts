@@ -15,6 +15,7 @@ import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/ro
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
+import { canManageChallenge } from '../../utils/challenge-authoring.util';
 
 /**
  * Presentational table displaying the teacher's challenges catalog.
@@ -45,6 +46,7 @@ export class TeacherCatalogTableComponent {
   /** Authenticated user; the engine only accepts authoring actions from the author or an admin. */
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
+  readonly canViewHistory = input(false);
 
   readonly selectChallenge = output<Challenge>();
   readonly openHistory = output<Challenge>();
@@ -75,14 +77,16 @@ export class TeacherCatalogTableComponent {
   }
 
   canManage(item: Challenge): boolean {
-    return this.isAdmin() || (!!this.currentUserId() && item.authorId === this.currentUserId());
+    return canManageChallenge(item, this.currentUserId(), this.isAdmin());
   }
 
   rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
-      { id: 'history', label: this.i18n.t('teacherCatalog.history') },
     ];
+    if (this.canViewHistory()) {
+      actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
+    }
 
     if (this.canManage(item)) {
       if (item.status === 'DRAFT') {

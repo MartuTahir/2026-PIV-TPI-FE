@@ -315,24 +315,29 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('prompts confirmation when turning off advanced mode with modified settings', () => {
     component.toggleAdvancedMode(true);
+    expect(component.advancedSwitchChecked()).toBe(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 500 });
     expect(component.hasCustomSettings()).toBe(true);
 
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(true);
     expect(component.isAdvancedMode()).toBe(true);
+    expect(component.advancedSwitchChecked()).toBe(false);
 
     component.cancelResetModal();
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(true);
+    expect(component.advancedSwitchChecked()).toBe(true);
     expect(component.settings().maxScore).toBe(500);
 
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(true);
+    expect(component.advancedSwitchChecked()).toBe(false);
 
     component.confirmResetToStandard();
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(false);
+    expect(component.advancedSwitchChecked()).toBe(false);
     expect(component.settings().maxScore).toBe(100);
   });
 
@@ -343,5 +348,6 @@ describe('ChallengeCreatePageComponent', () => {
     component.toggleAdvancedMode(false);
     expect(component.showResetModal()).toBe(false);
     expect(component.isAdvancedMode()).toBe(false);
+    expect(component.advancedSwitchChecked()).toBe(false);
   });
 });
