@@ -35,7 +35,7 @@ const line = (text: string, label: string | null = null): ReviewAnswerLine => ({
  * @returns the outcome; a question without points yet is `pending`
  */
 export const reviewOutcomeOf = (item: AttemptResultItem | undefined): ReviewOutcome => {
-  if (!item || item.pointsObtained === null) {
+  if (item?.pointsObtained == null) {
     return 'pending';
   }
   if (item.pointsObtained < 0) {
@@ -65,7 +65,10 @@ const matchingLines = (payload: MatchingPayload | null, response: unknown): Revi
     pairs.map(pair => [String(responseField(pair, 'left')), String(responseField(pair, 'right'))]),
   );
   const lefts = payload?.left ?? [...chosen.keys()];
-  return lefts.flatMap(left => (chosen.has(left) ? [line(chosen.get(left) as string, left)] : []));
+  return lefts.flatMap(left => {
+    const right = chosen.get(left);
+    return right === undefined ? [] : [line(right, left)];
+  });
 };
 
 /**

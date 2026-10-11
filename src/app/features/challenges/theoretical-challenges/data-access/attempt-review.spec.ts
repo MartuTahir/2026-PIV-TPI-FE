@@ -1,5 +1,5 @@
 import { buildAttemptReview, describeResponse, reviewOutcomeOf } from './attempt-review';
-import { AttemptResult, StudentContent } from './student-attempt.models';
+import { AttemptResult, AttemptResultItem, StudentContent } from './student-attempt.models';
 
 /** Echoes the key and params, so the specs do not depend on the dictionary. */
 const t = (key: string, params?: Record<string, string | number>): string =>
@@ -19,7 +19,7 @@ const result = (over: Partial<AttemptResult> = {}): AttemptResult => ({
 describe('attempt review', () => {
   describe('reviewOutcomeOf', () => {
     it('tells every state of a question', () => {
-      const item = (obtained: number | null) => ({
+      const item = (obtained: number | null): AttemptResultItem => ({
         itemVersionId: 1,
         pointsObtained: obtained,
         pointsPossible: 50,

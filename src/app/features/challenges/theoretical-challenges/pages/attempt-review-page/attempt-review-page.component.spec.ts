@@ -150,7 +150,7 @@ describe('AttemptReviewPageComponent', () => {
     render();
 
     expect(text()).toContain('Todavía no entregaste este intento');
-    expect(fixture.nativeElement.querySelectorAll('li.question').length).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
   });
 
   it('shows a load error without the list', () => {
@@ -159,7 +159,7 @@ describe('AttemptReviewPageComponent', () => {
 
     expect(text()).toContain('No pudimos abrir tus respuestas');
     expect(text()).toContain('no respondió');
-    expect(fixture.nativeElement.querySelectorAll('li.question').length).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('li.question').length).toBe(0);
   });
 
   it('tells the student that the attempt is not theirs on 403, and that it does not exist on 404', () => {
