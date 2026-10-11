@@ -24,6 +24,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { FreshnessHeaderBadgeComponent } from '../../../06-ingestion-monitor/ui/freshness-header-badge/freshness-header-badge.component';
 import {
   RiskFilter,
@@ -43,6 +44,8 @@ import {
   STUDENT_TABLE_COLUMNS,
   describePanelFailure,
   riskFilterItems,
+  rowStudentIds,
+  sameIds,
   toCourseOptions,
   toRiskFilter,
   toStudentRows,
@@ -59,8 +62,8 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
  * Smart page of the teacher panel (HU12). The course comes from the `courseId` route parameter
  * (`withComponentInputBinding`), so asking for another course reloads the panel without leaving
  * the page. It lists the students of the course most urgent first, filtered by risk level, with
- * their name and email taken from the users directory, and shows how fresh the data behind them
- * is. A professor outside the course gets a 403 and no data.
+ * their name and email looked up in users-service for the students on screen, and shows how fresh
+ * the data behind them is. A professor outside the course gets a 403 and no data.
  */
 @Component({
   selector: 'app-teacher-panel-page',
@@ -79,6 +82,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentDetailComponent,
   ],
+  providers: [UserLookupService],
   templateUrl: './teacher-panel-page.component.html',
   styleUrl: './teacher-panel-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +90,7 @@ import { TeacherPanelStudentDetailComponent } from '../../ui/student-detail/stud
 export class TeacherPanelPageComponent {
   private readonly router = inject(Router);
   private readonly teacherPanel = inject(TeacherPanelService);
+  private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
 
   /** Course from the `reports/teacher/:courseId` route; absent on `reports/teacher`. */
@@ -125,22 +130,8 @@ export class TeacherPanelPageComponent {
     return error ? describePanelFailure(error) : null;
   });
 
-  /**
-   * True once a course is asked for. It is a computed on purpose: it only changes when it flips,
-   * so moving from one course to another does not make the directory resource ask again.
-   */
-  private readonly hasCourse = computed(() => this.course() !== undefined);
-
-  /** Users directory, for the names and emails of the ids of the panel; read once a course is asked for. */
-  readonly directoryResource = this.teacherPanel.directoryResource(() => this.hasCourse());
-
-  /** Who each student is; empty while the directory loads or when it could not be read. */
-  readonly identities = computed(() =>
-    toIdentityMap(this.directoryResource.hasValue() ? (this.directoryResource.value() ?? []) : []),
-  );
-
-  /** True when the directory failed: the panel still works, but shows ids instead of names. */
-  readonly directoryUnavailable = computed(() => Boolean(this.directoryResource.error()));
+  /** Who each student is, for the accounts looked up so far; a student not in it is shown by id. */
+  readonly identities = computed(() => toIdentityMap(this.userLookup.users()));
 
   /** Risk filter; asking for another course starts again from everyone. */
   readonly filter = linkedSignal<string | undefined, RiskFilter>({
@@ -196,6 +187,33 @@ export class TeacherPanelPageComponent {
   private readonly table = viewChild(GenericTable);
 
   /**
+   * Ids of the students on the page of the table on screen (ten at most). The rows of the table are
+   * rebuilt every time a name arrives, but the ids on the page are the same: comparing them by
+   * content keeps whatever reads this signal from running again for each answered lookup.
+   */
+  private readonly visibleStudentIds = computed(
+    () => rowStudentIds(this.table()?.pageRows() ?? []),
+    { equal: sameIds },
+  );
+
+  /**
+   * True when the accounts of the students on screen could not be read (e.g. users-service is
+   * down): the panel still works, but shows ids instead of names. It looks at the visible page
+   * only, so a page that failed warns and can be retried even when another page resolved before.
+   * It waits for every lookup to answer, so it does not flash while some are in flight, and a
+   * student users-service does not know (404) only falls back to its own id, with no warning.
+   */
+  readonly directoryUnavailable = computed(() => {
+    if (this.userLookup.pending()) {
+      return false;
+    }
+    const ids = this.visibleStudentIds();
+    const users = this.userLookup.users();
+    const failed = this.userLookup.failed();
+    return ids.some(id => failed.has(id)) && !ids.some(id => users.has(id));
+  });
+
+  /**
    * The kit table keeps its own page number and never resets it when its rows change. After a new
    * filter or course it would show a page that no longer exists, empty, with no pager to come back
    * from. It starts again at the first page only for those, never because the rows were rebuilt (a
@@ -206,6 +224,17 @@ export class TeacherPanelPageComponent {
     this.trendFilter();
     this.course();
     this.table()?.go(1);
+  });
+
+  /**
+   * Asks users-service only for the students on the page of the table on screen (ten at most), one
+   * id each, instead of the whole users directory; the open detail is always one of them. The
+   * lookup skips the ids it already asked for, so going back to a page, a filter or a refresh sends
+   * nothing again. It depends on the ids of the page only, not on its rows, so a name that arrives
+   * does not run it again. It is optional: a student that cannot be read keeps its id.
+   */
+  private readonly lookUpVisibleStudents = effect(() => {
+    this.userLookup.request(this.visibleStudentIds());
   });
 
   /** True while the panel is read again with the previous one still on screen. */
@@ -269,8 +298,12 @@ export class TeacherPanelPageComponent {
     this.selectedStudentId.set(null);
   }
 
-  /** Reads the panel again: asking for the course already on screen does not navigate anywhere. */
+  /**
+   * Reads the panel again: asking for the course already on screen does not navigate anywhere. The
+   * names already resolved are kept; only the lookups that failed are tried again.
+   */
   refresh(): void {
     this.panelResource.reload();
+    this.userLookup.retryFailed();
   }
 }

@@ -27,7 +27,11 @@ import {
   REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
-import { validateParameterValue } from '../../data-access/parameter-value.validator';
+import {
+  BASE_DIFFICULTIES,
+  MIN_LEVEL_CURVE_COUNT,
+  validateParameterValue,
+} from '../../data-access/parameter-value.validator';
 
 /** Parameters whose set of options the admin can grow with the + button. */
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
@@ -136,9 +140,25 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
               <div class="object-fields-grid">
                 @for (field of objectFields(); track field.key) {
                   <div class="field-group">
-                    <label class="field-label" [htmlFor]="'field-' + field.key">
-                      {{ field.label }}
-                    </label>
+                    <div class="field-label-row">
+                      <label class="field-label" [htmlFor]="'field-' + field.key">
+                        {{ field.label }}
+                      </label>
+                      @if (canDeleteField(field.key)) {
+                        <button
+                          genericIconButton
+                          size="sm"
+                          type="button"
+                          [attr.aria-label]="'Quitar ' + field.label"
+                          [disabled]="submitting() || isDeleteDisabled(field.key)"
+                          (click)="removeExistingField(field.key)"
+                        >
+                          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      }
+                    </div>
                     <div class="input-with-unit">
                       @if (prefixLabel()) {
                         <span class="prefix-badge">{{ prefixLabel() }}</span>
@@ -158,6 +178,12 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   </div>
                 }
               </div>
+
+              @if (isLevelCurve() && totalLevelsCount() <= minLevelCount) {
+                <div class="field-hint level-curve-hint">
+                  La curva debe tener al menos 10 niveles.
+                </div>
+              }
 
               @if (canAddOptions()) {
                 @for (row of extraRows(); track row.id) {
@@ -199,7 +225,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       size="sm"
                       type="button"
                       [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
-                      [disabled]="submitting()"
+                      [disabled]="submitting() || (isLevelCurve() && isDeleteLevelsDisabled())"
                       (click)="removeOption(row.id)"
                     >
                       <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -398,6 +424,20 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-weight: 600;
       color: var(--text-primary, #e4e2dc);
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .level-curve-hint {
+      font-size: 0.8rem;
+      color: var(--tpi-text-secondary, #8f918e);
+      font-family: var(--font-arcade), sans-serif;
+      margin-top: 0.25rem;
     }
 
     .object-fields-grid {
@@ -610,6 +650,19 @@ export class ParameterEditModalComponent {
     return typeof draft === 'string' ? draft : '';
   });
 
+  readonly isLevelCurve = computed(() => this.parameter().key === LEVEL_CURVE_KEY);
+  readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+
+  readonly totalLevelsCount = computed(() => {
+    const draft = this.draftValue();
+    const existingCount = isRecord(draft) ? Object.keys(draft).length : 0;
+    return existingCount + this.extras().length;
+  });
+
+  readonly isDeleteLevelsDisabled = computed(
+    () => this.isLevelCurve() && this.totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
+  );
+
   /** Fields of an object parameter, in the order of its label dictionary (jsonb reorders keys). */
   readonly objectFields = computed(() => {
     const draft = this.draftValue();
@@ -618,18 +671,75 @@ export class ParameterEditModalComponent {
     }
     const display = this.parameterDisplay();
     const entryLabels = display.entryLabels ?? {};
-    return orderKeys(Object.keys(draft), display).map(key => ({
+    let keys = Object.keys(draft);
+    if (this.isLevelCurve()) {
+      keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
+    } else {
+      keys = orderKeys(keys, display);
+    }
+    return keys.map(key => ({
       key,
       label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
       value: draft[key],
     }));
   });
 
+  canDeleteField(key: string): boolean {
+    if (!this.canAddOptions()) {
+      return false;
+    }
+    if (this.isLevelCurve()) {
+      return true;
+    }
+    const base = BASE_DIFFICULTIES.get(this.parameter().key);
+    if (base?.some(b => b.toLowerCase() === key.toLowerCase())) {
+      return false;
+    }
+    return true;
+  }
+
+  isDeleteDisabled(_key?: string): boolean {
+    if (this.isLevelCurve()) {
+      return this.isDeleteLevelsDisabled();
+    }
+    return false;
+  }
+
+  removeExistingField(key: string): void {
+    const draft = this.draftValue();
+    if (!isRecord(draft)) return;
+
+    if (this.isLevelCurve()) {
+      if (this.isDeleteLevelsDisabled()) return;
+
+      const sortedEntries = Object.entries(draft)
+        .map(([k, val]) => ({ key: k, num: levelNumber(k), val }))
+        .sort((a, b) => a.num - b.num);
+
+      const remaining = sortedEntries.filter(e => e.key !== key);
+
+      const renumbered: Record<string, unknown> = {};
+      remaining.forEach((e, idx) => {
+        renumbered[`level_${idx + 1}`] = e.val;
+      });
+
+      this.draftValue.set(renumbered);
+    } else {
+      if (!this.canDeleteField(key)) return;
+      const copy = { ...draft };
+      delete copy[key];
+      this.draftValue.set(copy);
+    }
+  }
+
   addOption(): void {
     this.extras.update(list => [...list, { id: this.nextExtraId++, name: '', value: undefined }]);
   }
 
   removeOption(id: number): void {
+    if (this.isLevelCurve() && this.isDeleteLevelsDisabled()) {
+      return;
+    }
     this.extras.update(list => list.filter(extra => extra.id !== id));
   }
 
@@ -701,9 +811,14 @@ export class ParameterEditModalComponent {
   readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
 
   /** Saving unlocks once the reason is long enough; the value is checked on submit. */
-  readonly canSubmit = computed(
-    () => !this.submitting() && this.reason().trim().length >= REASON_MIN_LENGTH,
-  );
+  readonly canSubmit = computed(() => {
+    if (this.submitting()) return false;
+    if (this.reason().trim().length < REASON_MIN_LENGTH) return false;
+    if (this.isLevelCurve() && this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT) {
+      return false;
+    }
+    return true;
+  });
 
   readonly reasonError = computed(() => {
     if (!this.hasSubmitted()) return '';

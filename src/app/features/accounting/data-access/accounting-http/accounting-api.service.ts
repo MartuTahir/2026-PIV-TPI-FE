@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ACCOUNTING_ENDPOINTS } from './accounting-endpoints';
 import {
   BackendAccountState,
+  BackendActiveCoinHolds,
   BackendCoinsMovement,
   BackendEquipSummary,
   BackendHistoryPage,
@@ -86,6 +87,13 @@ export class AccountingApiService {
     courseId: () => string | undefined,
   ): HttpResourceRef<BackendInventory | undefined> {
     return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myItems(id));
+  }
+
+  /** Signal-based query of the own coins reserved by Market orders in progress. */
+  myCoinHoldsResource(
+    courseId: () => string | undefined,
+  ): HttpResourceRef<BackendActiveCoinHolds | undefined> {
+    return this.query(courseId, id => ACCOUNTING_ENDPOINTS.myCoinHolds(id));
   }
 
   /** Signal-based query of the own coins movements, newest first. */

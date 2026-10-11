@@ -161,6 +161,11 @@
               <p>{{ publishError() }}</p>
             </generic-callout>
           }
+          @if (notifyError()) {
+            <generic-callout tone="warning" [title]="'challengeForm.notifyError' | t" role="alert">
+              <p>{{ notifyError() }}</p>
+            </generic-callout>
+          }
           @if (publishSuccessMessage()) {
             <generic-callout tone="success" [title]="'challengeForm.published' | t" role="status">
               <p>{{ publishSuccessMessage() }}</p>
@@ -192,10 +197,10 @@
           }
           <generic-button
             variant="primary"
-            [disabled]="!canPublish()"
+            [disabled]="!canTriggerPublish()"
             (click)="onPublishChallenge()"
           >
-            {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
+            {{ publishButtonLabelKey() | t }}
           </generic-button>
         </section>
       }

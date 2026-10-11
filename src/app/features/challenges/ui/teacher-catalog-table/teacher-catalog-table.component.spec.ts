@@ -219,6 +219,74 @@ for (const mode of ['cards', 'list'] as const) {
       expect(element.textContent).toContain('Editar');
     });
 
+    describe('marketplace sharing', () => {
+      const theoretical: Challenge = { ...draft, id: 'theory-1', type: 'THEORETICAL' };
+
+      async function showDetails(item: Challenge): Promise<void> {
+        fixture.componentRef.setInput('challenges', [item]);
+        fixture.componentInstance.selectedId.set(item.id);
+        await fixture.whenStable();
+      }
+
+      function labels(): (string | undefined)[] {
+        return Array.from(
+          element.querySelectorAll<HTMLButtonElement>('.actions generic-button button'),
+        ).map(button => button.textContent?.trim());
+      }
+
+      it('offers to share a theoretical challenge that is not shared', async () => {
+        await showDetails(theoretical);
+        const handler = vi.fn();
+        fixture.componentInstance.share.subscribe(handler);
+
+        click('Compartir en el marketplace');
+
+        expect(handler).toHaveBeenCalledWith(theoretical);
+        expect(labels()).not.toContain('Retirar del marketplace');
+        expect(element.querySelector('.shared-badge')).toBeNull();
+      });
+
+      it('offers to withdraw and marks a shared challenge', async () => {
+        const shared = { ...theoretical, sharingId: 'sharing-1', sharedAt: '2026-10-11T15:00:00Z' };
+        await showDetails(shared);
+        const handler = vi.fn();
+        fixture.componentInstance.unshare.subscribe(handler);
+
+        click('Retirar del marketplace');
+
+        expect(handler).toHaveBeenCalledWith(shared);
+        expect(labels()).not.toContain('Compartir en el marketplace');
+        expect(element.querySelector('.shared-badge')?.textContent).toContain(
+          'Compartido en el marketplace',
+        );
+      });
+
+      it('does not offer sharing for practical or archived challenges', async () => {
+        await showDetails(draft);
+        expect(labels()).not.toContain('Compartir en el marketplace');
+
+        await showDetails({ ...theoretical, status: 'ARCHIVED' });
+        expect(labels()).not.toContain('Compartir en el marketplace');
+      });
+
+      it('does not offer sharing to another professor', async () => {
+        fixture.componentRef.setInput('currentUserId', 'teacher-2');
+        await showDetails(theoretical);
+
+        expect(labels()).not.toContain('Compartir en el marketplace');
+      });
+
+      it('disables the button while its request is in flight', async () => {
+        fixture.componentRef.setInput('sharingBusyId', theoretical.id);
+        await showDetails(theoretical);
+
+        const button = Array.from(
+          element.querySelectorAll<HTMLButtonElement>('.actions generic-button button'),
+        ).find(item => item.textContent?.trim() === 'Compartir en el marketplace');
+        expect(button?.disabled).toBe(true);
+      });
+    });
+
     it('keeps archived challenges read-only with history available and escapes server text', async () => {
       fixture.componentRef.setInput('challenges', [
         {

@@ -32,6 +32,9 @@
   <generic-input
     type="password"
     autocomplete="current-password"
+    [revealable]="true"
+    [revealLabel]="'auth.login.showPassword' | t"
+    [hideLabel]="'auth.login.hidePassword' | t"
     [label]="'auth.login.password' | t"
     [required]="true"
     [value]="form.controls.password.value"
@@ -63,8 +66,3 @@
 </form>
 
 <app-google-login />
-
-<p class="foot">
-  {{ 'auth.login.noAccount' | t }}
-  <a class="link" routerLink="/register">{{ 'auth.login.register' | t }}</a>
-</p>
