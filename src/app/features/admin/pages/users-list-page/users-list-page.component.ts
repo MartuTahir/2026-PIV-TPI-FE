@@ -1,32 +1,145 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { catchError, of } from 'rxjs';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
-  GenericCard,
-  GenericInput,
-  GenericSpinner,
+  GenericCallout,
+  GenericEmptyState,
+  GenericMenuItem,
+  GenericPagination,
+  GenericSearchField,
+  GenericSkeleton,
   GenericTitle,
+  Tone,
 } from '@2026-p4-fe/ui';
 
+import { API } from '../../../../core/config/api.config';
+import { I18nPort } from '../../../../core/i18n';
+import { AccountStatus, Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { RoleLabelPipe } from '../../../../core/utils/role-label.pipe';
-import { AdminUsersService } from '../../data-access/admin-users.service';
+import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/row-actions-menu.component';
+import { AdminUser } from '../../data-access/admin-users.model';
+import { MultiSelectDropdownComponent } from '../../ui/multi-select-dropdown/multi-select-dropdown.component';
+import { UserCreatePageComponent } from '../user-create-page/user-create-page.component';
+import {
+  UserDeleteDialogComponent,
+  UserDeleteTarget,
+} from '../user-delete-dialog/user-delete-dialog.component';
+import { UserRolePageComponent } from '../user-role-page/user-role-page.component';
 
+const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
+/** Fixed page size: the paginator lets the ADMIN flip pages but not change the row count.
+ *  8 rows fit the screen next to the toolbar without scrolling, so the pagination below the
+ *  list stays visible in the viewport. */
+const DEFAULT_PAGE_SIZE = 8;
+const SKELETON_ROWS: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+
+type SortKey = 'name' | 'email' | 'createdAt' | 'role' | 'status';
+type SortDir = 'asc' | 'desc';
+
+/** Newest accounts first; textual columns read naturally from A to Z. */
+const DEFAULT_SORT: SortKey = 'createdAt';
+const DEFAULT_DIR: Record<SortKey, SortDir> = {
+  name: 'asc',
+  email: 'asc',
+  createdAt: 'desc',
+  role: 'asc',
+  status: 'asc',
+};
+
+/** Canonical filter order makes the ascending sort match the options a user sees. */
+const ROLE_RANK: Record<Role, number> = { STUDENT: 0, PROFESSOR: 1, GESTOR: 2, ADMIN: 3 };
+const STATUS_ORDER: readonly AccountStatus[] = [
+  'ACTIVE',
+  'PENDING_EMAIL',
+  'PENDING_COURSE',
+  'DEACTIVATED',
+];
+
+interface StatusMeta {
+  label: string;
+  tone: Tone;
+  appearance: 'soft' | 'outline';
+}
+
+/** Only the states that need attention carry warm colour; the normal state is green. */
+const STATUS_META: Record<string, StatusMeta> = {
+  ACTIVE: { label: 'Activo', tone: 'success', appearance: 'soft' },
+  PENDING_EMAIL: { label: 'Pendiente de email', tone: 'gold', appearance: 'soft' },
+  PENDING_COURSE: { label: 'Pendiente de curso', tone: 'gold', appearance: 'soft' },
+  DEACTIVATED: { label: 'Desactivado', tone: 'neutral', appearance: 'outline' },
+};
+
+const PROFILE_ITEM: GenericMenuItem = { id: 'profile', label: 'Ver perfil' };
+
+/** Constant arrays: a new one per change detection pass would re-render the dropdown every time. */
+const VIEW_MENU: GenericMenuItem[] = [PROFILE_ITEM];
+const EDIT_MENU: GenericMenuItem[] = [
+  PROFILE_ITEM,
+  { id: 'role', label: 'Cambiar rol' },
+  { id: 'delete', label: 'Eliminar', danger: true },
+];
+
+/** Query params that `updateParams` may write; `null` removes the param from the URL. */
+type ParamsPatch = Partial<
+  Record<'q' | 'role' | 'status' | 'page' | 'sort' | 'dir', string | null>
+>;
+
+/** Splits a comma-joined query param into its allowed values, dropping unknown entries. */
+function toValueList(raw: string | undefined, allowed: readonly string[]): string[] {
+  return (raw ?? '').split(',').filter(value => value !== '' && allowed.includes(value));
+}
+
+/** Splits and validates the role filter against the platform roles. */
+function roleValues(raw: string | undefined): string[] {
+  return toValueList(raw, ROLES);
+}
+
+/** Splits and validates the status filter against the known account statuses. */
+function statusValues(raw: string | undefined): string[] {
+  return toValueList(raw, STATUS_ORDER);
+}
+
+/**
+ * Users directory of the Backoffice. Lists every platform account with its role and status,
+ * lets the ADMIN filter by role and status (multi-select) and sort by user, email, creation
+ * date, role or status. Pagination is fixed at 8 rows: the pager lets the ADMIN flip pages
+ * but not change how many rows it shows.
+ */
 @Component({
   selector: 'app-users-list-page',
   standalone: true,
   imports: [
+    DatePipe,
+    NgTemplateOutlet,
     RouterLink,
     RoleLabelPipe,
-    GenericSpinner,
+    MultiSelectDropdownComponent,
+    GenericAvatar,
     GenericBadge,
     GenericButton,
-    GenericCard,
-    GenericInput,
+    GenericCallout,
+    RowActionsMenuComponent,
+    UserDeleteDialogComponent,
+    UserRolePageComponent,
+    UserCreatePageComponent,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSearchField,
+    GenericSkeleton,
     GenericTitle,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,21 +147,233 @@ import { AdminUsersService } from '../../data-access/admin-users.service';
   styleUrl: './users-list-page.component.css',
 })
 export class UsersListPageComponent {
-  private readonly adminService = inject(AdminUsersService);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
   protected readonly perms = inject(PermissionsService);
-  protected readonly search = signal('');
-  protected readonly users = toSignal(
-    this.adminService.listUsers().pipe(catchError(() => of(null))),
-    {
-      initialValue: undefined,
-    },
+
+  // Filter state lives in the URL (bound by `withComponentInputBinding`), so it survives
+  // navigating to a profile and back.
+  readonly q = input<string>();
+  readonly role = input<string>();
+  readonly status = input<string>();
+  readonly page = input<string>();
+  readonly sort = input<string>();
+  readonly dir = input<string>();
+
+  protected readonly users = httpResource<AdminUser[]>(() => API.users);
+  /** User whose role is being changed in the side panel; `null` hides the panel. */
+  protected readonly roleUser = signal<AdminUser | null>(null);
+  /** The new-admin form is open in the side panel; it replaces a role panel and vice versa. */
+  protected readonly creating = signal(false);
+  /** Account being deleted in the confirmation modal; `null` hides it. */
+  protected readonly deleteTarget = signal<UserDeleteTarget | null>(null);
+
+  protected readonly skeletonRows = SKELETON_ROWS;
+  protected readonly pageSize = DEFAULT_PAGE_SIZE;
+  protected readonly statusOptions = STATUS_ORDER.map(status => ({
+    value: status,
+    label: STATUS_META[status].label,
+  }));
+
+  protected readonly roleOptions = computed(() => {
+    this.i18n.lang();
+    return ROLES.map(value => ({ value, label: this.i18n.t(`navbar.roles.${value}`) }));
+  });
+
+  /**
+   * Text of the search box while the user types. Binding the field straight to the URL would
+   * rewrite it with the previous value on every keystroke (the query param updates asynchronously),
+   * which drops the caret. This local mirror updates immediately and follows the URL externally.
+   */
+  protected readonly searchText = linkedSignal(() => this.q() ?? '');
+  protected readonly roleFilter = computed(() => roleValues(this.role()));
+  protected readonly statusFilter = computed(() => statusValues(this.status()));
+  protected readonly hasFilters = computed(
+    () => !!(this.searchText() || this.roleFilter().length || this.statusFilter().length),
   );
 
-  protected readonly filtered = computed(() => {
-    const list = this.users();
-    if (!list) return list;
-    const q = this.search().trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(u => `${u.firstNames} ${u.lastNames} ${u.email}`.toLowerCase().includes(q));
+  protected readonly sortKey = computed<SortKey>(() => {
+    const requested = this.sort();
+    return requested === 'name' ||
+      requested === 'email' ||
+      requested === 'role' ||
+      requested === 'status'
+      ? requested
+      : DEFAULT_SORT;
   });
+
+  protected readonly sortDir = computed<SortDir>(() => {
+    const dir = this.dir();
+    return dir === 'asc' || dir === 'desc' ? dir : DEFAULT_DIR[this.sortKey()];
+  });
+
+  protected readonly filtered = computed<AdminUser[]>(() => {
+    const list = this.users.value() ?? [];
+    const q = this.searchText().trim().toLowerCase();
+    const roles = this.roleFilter();
+    const statuses = this.statusFilter();
+    return list.filter(
+      u =>
+        (roles.length === 0 || roles.includes(u.role)) &&
+        (statuses.length === 0 || statuses.includes(u.accountStatus)) &&
+        (!q || `${u.firstNames} ${u.lastNames} ${u.email}`.toLowerCase().includes(q)),
+    );
+  });
+
+  /** A sorted copy; a missing value goes last in both directions. */
+  protected readonly sorted = computed<AdminUser[]>(() => {
+    const factor = this.sortDir() === 'asc' ? 1 : -1;
+    const key = this.sortKey();
+
+    const byName = (a: AdminUser, b: AdminUser): number =>
+      factor *
+      `${a.firstNames} ${a.lastNames}`.localeCompare(`${b.firstNames} ${b.lastNames}`, 'es', {
+        sensitivity: 'base',
+      });
+
+    const byEmail = (a: AdminUser, b: AdminUser): number =>
+      factor * a.email.localeCompare(b.email, 'es', { sensitivity: 'base' });
+
+    const byTime = (a: AdminUser, b: AdminUser): number => {
+      const time = (u: AdminUser): number => (u.createdAt ? Date.parse(u.createdAt) : NaN);
+      const ta = time(a);
+      const tb = time(b);
+      if (Number.isNaN(ta) || Number.isNaN(tb)) {
+        return Number.isNaN(ta) === Number.isNaN(tb) ? 0 : Number.isNaN(ta) ? 1 : -1;
+      }
+      return factor * (ta - tb);
+    };
+
+    const byRole = (a: AdminUser, b: AdminUser): number =>
+      factor *
+      ((ROLE_RANK[a.role] ?? Number.MAX_SAFE_INTEGER) -
+        (ROLE_RANK[b.role] ?? Number.MAX_SAFE_INTEGER));
+
+    const byStatus = (a: AdminUser, b: AdminUser): number => {
+      const rank = (u: AdminUser): number => {
+        const index = STATUS_ORDER.indexOf(u.accountStatus);
+        return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+      };
+      return factor * (rank(a) - rank(b));
+    };
+
+    const comparators: Record<SortKey, (a: AdminUser, b: AdminUser) => number> = {
+      name: byName,
+      email: byEmail,
+      createdAt: byTime,
+      role: byRole,
+      status: byStatus,
+    };
+    return [...this.filtered()].sort(comparators[key]);
+  });
+
+  /** Zero-based; clamped so a stale `?page=` never lands past the last page. */
+  protected readonly pageIndex = computed(() => {
+    const requested = Math.max(0, (Number(this.page()) || 1) - 1);
+    const last = Math.max(0, Math.ceil(this.filtered().length / DEFAULT_PAGE_SIZE) - 1);
+    return Math.min(requested, last);
+  });
+
+  /** First and last row number of the current page, for the "Mostrando 1–10 de 33" line. */
+  protected readonly rangeFrom = computed(() => this.pageIndex() * DEFAULT_PAGE_SIZE + 1);
+  protected readonly rangeTo = computed(() =>
+    Math.min((this.pageIndex() + 1) * DEFAULT_PAGE_SIZE, this.filtered().length),
+  );
+
+  protected readonly pageRows = computed(() => {
+    const start = this.pageIndex() * DEFAULT_PAGE_SIZE;
+    return this.sorted().slice(start, start + DEFAULT_PAGE_SIZE);
+  });
+
+  /** The pagination stays visible with any result set, so its position never changes. */
+  protected readonly showPager = computed(() => this.filtered().length > 0);
+
+  protected statusMeta(status: AccountStatus): StatusMeta {
+    return STATUS_META[status] ?? { label: status, tone: 'neutral', appearance: 'outline' };
+  }
+
+  /** Everyone can open a profile; changing a role or deleting needs the right over that account. */
+  protected menuFor(user: AdminUser): GenericMenuItem[] {
+    return this.perms.canEditUser(user) ? EDIT_MENU : VIEW_MENU;
+  }
+
+  protected ariaSort(key: SortKey): 'ascending' | 'descending' | null {
+    if (this.sortKey() !== key) return null;
+    return this.sortDir() === 'asc' ? 'ascending' : 'descending';
+  }
+
+  protected toggleSort(key: SortKey): void {
+    const dir =
+      this.sortKey() === key ? (this.sortDir() === 'asc' ? 'desc' : 'asc') : DEFAULT_DIR[key];
+    this.updateParams({
+      sort: key === DEFAULT_SORT ? null : key,
+      dir: dir === DEFAULT_DIR[key] ? null : dir,
+      page: null,
+    });
+  }
+
+  protected setQuery(q: string): void {
+    this.searchText.set(q);
+    this.updateParams({ q: q || null, page: null });
+  }
+
+  protected setRole(roles: string[]): void {
+    this.updateParams({ role: roles.length ? roles.join(',') : null, page: null });
+  }
+
+  protected setStatus(statuses: string[]): void {
+    this.updateParams({ status: statuses.length ? statuses.join(',') : null, page: null });
+  }
+
+  protected setPage(index: number): void {
+    this.updateParams({ page: index > 0 ? String(index + 1) : null });
+  }
+
+  protected clearFilters(): void {
+    this.searchText.set('');
+    this.updateParams({ q: null, role: null, status: null, page: null });
+  }
+
+  protected onAction(user: AdminUser, item: GenericMenuItem): void {
+    if (item.id === 'profile') {
+      void this.router.navigate(['/profile/public', user.id]);
+    } else if (item.id === 'role') {
+      this.creating.set(false);
+      this.roleUser.set(user);
+    } else if (item.id === 'delete') {
+      this.deleteTarget.set({
+        id: user.id,
+        email: user.email,
+        name: `${user.firstNames} ${user.lastNames}`,
+      });
+    }
+  }
+
+  protected openCreate(): void {
+    this.roleUser.set(null);
+    this.creating.set(true);
+  }
+
+  protected onUserCreated(): void {
+    this.creating.set(false);
+    this.users.reload();
+  }
+
+  protected onUserDeleted(): void {
+    this.deleteTarget.set(null);
+    this.users.reload();
+  }
+
+  protected onRoleSaved(): void {
+    this.roleUser.set(null);
+    this.users.reload();
+  }
+
+  private updateParams(patch: ParamsPatch): void {
+    void this.router.navigate([], {
+      queryParams: patch,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
 }

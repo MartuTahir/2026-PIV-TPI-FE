@@ -1,17 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PublicProfile } from '../../../../core/models/auth.model';
+import { AdminUser } from '../../../admin/data-access/admin-users.model';
+import { AdminUsersService } from '../../../admin/data-access/admin-users.service';
 import { ProfileService } from '../../data-access/profile.service';
 import { PublicProfilePageComponent } from './public-profile-page.component';
 
-/**
- * GET /users/profile/{id} scopes email/legajo/accountStatus to the caller's
- * role server-side (Task #3485): PROFESSOR/GESTOR get the public shape,
- * ADMIN additionally gets the three extra fields as non-null. This page
- * has no role logic of its own — it renders whatever the backend sent —
- * so what is under test is that BOTH shapes render correctly.
- */
 describe('PublicProfilePageComponent', () => {
   let fixture: ComponentFixture<PublicProfilePageComponent>;
   let compiled: HTMLElement;
@@ -36,18 +33,37 @@ describe('PublicProfilePageComponent', () => {
     email: 'beto@frc.utn.edu.ar',
     legajo: '12345',
     accountStatus: 'ACTIVE',
+    role: 'ADMIN',
+    description: 'Docente apasionado de Programación IV.',
+    country: 'AR',
+    city: 'Córdoba',
+    timeZone: 'America/Argentina/Cordoba',
+    emailVisibleToCourse: true,
+    firstAccessAt: '2026-10-04T20:22:00Z',
+    lastAccessAt: '2026-10-09T00:19:00Z',
   };
 
-  function setUp(profile: PublicProfile): void {
+  function setUp(profile: PublicProfile, adminUsers: AdminUser[] = []): void {
     class ProfileServiceStub {
       getPublicProfile(_id: string): Observable<PublicProfile> {
         return of(profile);
       }
     }
 
+    class AdminUsersServiceStub {
+      listUsers(): Observable<AdminUser[]> {
+        return of(adminUsers);
+      }
+    }
+
     TestBed.configureTestingModule({
       imports: [PublicProfilePageComponent],
-      providers: [{ provide: ProfileService, useClass: ProfileServiceStub }],
+      providers: [
+        provideRouter([]),
+        { provide: ProfileService, useClass: ProfileServiceStub },
+        { provide: AdminUsersService, useClass: AdminUsersServiceStub },
+        provideSpanishI18n(),
+      ],
     });
 
     fixture = TestBed.createComponent(PublicProfilePageComponent);
@@ -70,7 +86,20 @@ describe('PublicProfilePageComponent', () => {
 
     expect(compiled.textContent).toContain('beto@frc.utn.edu.ar');
     expect(compiled.textContent).toContain('12345');
-    expect(compiled.textContent).toContain('ACTIVE');
+    expect(compiled.textContent).toContain('Cuenta activa');
     expect(compiled.querySelector('.hint')).toBeFalsy();
+  });
+
+  it('displays description, role badge, details grid, breadcrumb and activity timestamps when available', () => {
+    setUp(adminViewOfProfile);
+
+    expect(compiled.querySelector('generic-breadcrumb')).toBeTruthy();
+    expect(compiled.textContent).toContain('Usuarios');
+    expect(compiled.textContent).toContain('Docente apasionado de Programación IV.');
+    expect(compiled.textContent).toContain('Datos del perfil');
+    expect(compiled.textContent).toContain('Argentina');
+    expect(compiled.textContent).toContain('Córdoba');
+    expect(compiled.textContent).toContain('America/Argentina/Cordoba');
+    expect(compiled.textContent).toContain('Actividad de la cuenta');
   });
 });

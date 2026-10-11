@@ -1,4 +1,4 @@
-import { enrollmentToCourseAccounting } from './course-enrollment-mapper';
+import { enrollmentToCourseRef } from './course-enrollment-mapper';
 import { BackendCourseEnrollment } from './course-enrollments-api.service';
 
 const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnrollment => ({
@@ -13,28 +13,17 @@ const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnro
   enrolledDatetime: '2026-09-27T21:49:41.804Z',
 });
 
-describe('enrollmentToCourseAccounting', () => {
-  it('uses the cohort id and course name, with empty accounting', () => {
-    const course = enrollmentToCourseAccounting(enrollment('c-1', 'msi'), 0);
-
-    expect(course.courseId).toBe('c-1');
-    expect(course.courseName).toBe('msi');
-    expect(course.coins).toBe(0);
-    expect(course.unlockedItems).toEqual([]);
-    expect(course.challengeTypes).toEqual(['practical', 'theoretical', 'llm']);
-    expect(course.equippedItems.map(g => g.slots)).toEqual([
-      [null, null, null],
-      [null, null, null],
-      [null, null, null],
-    ]);
+describe('enrollmentToCourseRef', () => {
+  it('uses the cohort id and course name, without any accounting value', () => {
+    expect(enrollmentToCourseRef(enrollment('c-1', 'msi'), 0)).toEqual({
+      courseId: 'c-1',
+      courseName: 'msi',
+      backpack: { tone: 'red', emblemText: 'MS' },
+    });
   });
 
-  it('derives the backpack from the course name and its position', () => {
-    expect(enrollmentToCourseAccounting(enrollment('c-1', 'msi'), 0).backpack).toEqual({
-      tone: 'red',
-      emblemText: 'MS',
-    });
-    expect(enrollmentToCourseAccounting(enrollment('c-6', 'Java'), 5).backpack.tone).toBe('red');
-    expect(enrollmentToCourseAccounting(enrollment('c-2', 'Java'), 1).backpack.tone).toBe('green');
+  it('picks the backpack color by position', () => {
+    expect(enrollmentToCourseRef(enrollment('c-6', 'Java'), 5).backpack.tone).toBe('red');
+    expect(enrollmentToCourseRef(enrollment('c-2', 'Java'), 1).backpack.tone).toBe('green');
   });
 });

@@ -659,9 +659,15 @@ describe('LlmProvidersPageComponent', () => {
       expect(element().querySelector('.loading-card generic-spinner')).not.toBeNull();
       const tableButtons = Array.from(
         element().querySelectorAll<HTMLButtonElement>(
-          'app-llm-provider-credentials-table generic-button button',
+          'app-llm-provider-credentials-table button.kebab',
         ),
-      );
+      ).flatMap(kebab => {
+        kebab.click();
+        fixture.detectChanges();
+        return Array.from(
+          kebab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [],
+        );
+      });
       expect(tableButtons.length).toBeGreaterThan(0);
       expect(tableButtons.every(b => b.disabled)).toBe(true);
 
@@ -876,10 +882,18 @@ describe('LlmProvidersPageComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    /** A button of the screen, or an entry of a row's three-dots menu (opened the first time). */
     function button(label: string, scope: ParentNode = host()): HTMLButtonElement {
-      const found = Array.from(
-        scope.querySelectorAll<HTMLButtonElement>('generic-button button'),
-      ).find(candidate => (candidate.textContent ?? '').includes(label));
+      const withLabel = (selector: string): HTMLButtonElement | undefined =>
+        Array.from(scope.querySelectorAll<HTMLButtonElement>(selector)).find(candidate =>
+          (candidate.textContent ?? '').includes(label),
+        );
+      let found = withLabel('generic-button button');
+      if (!found && scope.querySelector('[role="menuitem"]') === null) {
+        scope.querySelector<HTMLButtonElement>('button.kebab')?.click();
+        fixture.detectChanges();
+      }
+      found ??= withLabel('[role="menuitem"]');
       if (!found) {
         throw new Error(`No button "${label}"`);
       }

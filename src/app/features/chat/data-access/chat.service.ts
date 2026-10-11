@@ -10,6 +10,7 @@ import {
   ChatMessageDto,
   ChatRoom,
   Conversation,
+  CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
   SendChatMessageRequest,
@@ -37,6 +38,20 @@ export class ChatService {
   readonly conversations = this.http.resource<Conversation[]>(() => ({
     url: `${CHAT_API}/conversations`,
   }));
+
+  /**
+   * The single group channel of a course, with its state and members.
+   * The backend hides a DRAFT channel from students.
+   */
+  courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
+    return this.http.resource<CourseChannel>(() => {
+      const id = courseId();
+      if (!id) {
+        return undefined;
+      }
+      return { url: `${CHAT_API}/courses/${id}/channel` };
+    });
+  }
 
   /**
    * Newest-first history of one channel the caller belongs to.

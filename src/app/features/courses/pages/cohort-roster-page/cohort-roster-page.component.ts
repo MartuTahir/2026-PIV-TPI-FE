@@ -15,6 +15,7 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericInput,
+  GenericPagination,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -39,6 +40,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
     GenericCallout,
     GenericEmptyState,
     GenericInput,
+    GenericPagination,
     GenericSpinner,
     RosterTableComponent,
   ],
@@ -125,32 +127,15 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           <app-roster-table [students]="students()" />
 
           @if (totalPages() > 1) {
-            <nav class="pagination-bar" aria-label="Paginación del padrón">
-              <span class="pagination-info">
-                Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }}
-                alumnos)
-              </span>
-              <div class="pagination-buttons">
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() === 0"
-                  aria-label="Página anterior"
-                  (click)="prevPage()"
-                >
-                  Anterior
-                </generic-button>
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="page() >= totalPages() - 1"
-                  aria-label="Página siguiente"
-                  (click)="nextPage()"
-                >
-                  Siguiente
-                </generic-button>
-              </div>
-            </nav>
+            <generic-pagination
+              class="pagination"
+              [page]="page()"
+              (pageChange)="goToPage($event)"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[]"
+              [total]="totalElements()"
+              noun="alumnos"
+            />
           }
         }
       </main>
@@ -237,20 +222,9 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       margin-top: 0.75rem;
     }
 
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 1.5rem;
+    .pagination {
+      display: block;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--border-subtle, #c4b396);
-      font-size: 0.875rem;
-      color: var(--text-muted, #3a342c);
-    }
-
-    .pagination-buttons {
-      display: flex;
-      gap: 0.5rem;
     }
 
     .header-actions {
@@ -264,11 +238,6 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
       .page-header {
         align-items: stretch;
         flex-direction: column;
-      }
-
-      .pagination-bar {
-        flex-direction: column;
-        gap: 0.75rem;
       }
     }
   `,
@@ -314,6 +283,7 @@ export class CohortRosterPageComponent {
   readonly page = this.facade.page;
   readonly totalPages = this.facade.totalPages;
   readonly totalElements = this.facade.totalElements;
+  readonly pageSize = this.facade.pageSize;
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly isEmpty = this.facade.isEmpty;
@@ -337,12 +307,8 @@ export class CohortRosterPageComponent {
     this.facade.setSearch(term);
   }
 
-  nextPage(): void {
-    this.facade.nextPage();
-  }
-
-  prevPage(): void {
-    this.facade.prevPage();
+  goToPage(page: number): void {
+    this.facade.goToPage(page);
   }
 
   reloadRoster(): void {

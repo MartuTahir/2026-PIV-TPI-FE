@@ -9,12 +9,19 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { GenericButton, GenericCallout, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericPagination,
+  GenericSkeleton,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { ExportService } from '../../../07-admin-dashboard-shell/services/export.service';
 import {
   AuditExport,
   AuditExportFormat,
+  AUDIT_PAGE_SIZE,
   AuditFilters,
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
@@ -45,9 +52,10 @@ export function auditExportFileName(today: Date = new Date()): string {
   selector: 'app-admin-audit-page',
   standalone: true,
   imports: [
-    GenericSpinner,
+    GenericSkeleton,
     GenericCallout,
     GenericButton,
+    GenericPagination,
     GenericTitle,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
@@ -63,15 +71,10 @@ export class AdminAuditPageComponent {
   private readonly locale = inject(LOCALE_ID);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7];
   readonly appliedFilters = signal<AuditFilters>(EMPTY_AUDIT_FILTERS);
   readonly offset = signal(0);
-  /**
-   * Offsets of the pages already visited, newest last. "Anterior" pops the
-   * last one instead of subtracting the page size, so it goes back to the
-   * exact page the ADMIN saw even if the backend's `nextOffset` does not
-   * advance by the page size.
-   */
-  private readonly visitedOffsets = signal<readonly number[]>([]);
+  readonly pageSize = AUDIT_PAGE_SIZE;
 
   readonly auditResource = this.service.auditResource(() => ({
     filters: this.appliedFilters(),
@@ -87,15 +90,21 @@ export class AdminAuditPageComponent {
     return error ? describeAuditError(error) : null;
   });
 
-  /** "N registros", with the filters note once the ADMIN has narrowed the history. */
-  readonly resultLabel = computed(() => {
-    const count = this.total() ?? this.entries().length;
-    const filtered = Object.values(this.appliedFilters()).some(value => value !== '');
-    return `${count} ${count === 1 ? 'registro' : 'registros'}${filtered ? ' con estos filtros' : ''}`;
-  });
+  /** Zero-based page of the library paginator, derived from the offset on screen. */
+  readonly pageIndex = computed(() => Math.floor(this.offset() / AUDIT_PAGE_SIZE));
 
-  readonly hasPrevious = computed(() => this.visitedOffsets().length > 0);
-  readonly hasNext = computed(() => this.nextOffset() !== null);
+  /**
+   * Records the paginator counts. Without a backend total it knows only what was read so far,
+   * plus one more page while the backend still reports a `nextOffset`.
+   */
+  readonly pagerTotal = computed(() => {
+    const total = this.total();
+    if (total !== null) {
+      return total;
+    }
+    const seen = this.offset() + this.entries().length;
+    return this.nextOffset() === null ? seen : seen + AUDIT_PAGE_SIZE;
+  });
 
   readonly rangeLabel = computed(() => {
     const count = this.entries().length;
@@ -128,25 +137,12 @@ export class AdminAuditPageComponent {
     this.exportNotice.set(null);
     this.exportFailure.set(null);
     this.appliedFilters.set(filters);
-    this.visitedOffsets.set([]);
     this.offset.set(0);
   }
 
-  nextPage(): void {
-    const next = this.nextOffset();
-    if (next !== null) {
-      this.visitedOffsets.update(visited => [...visited, this.offset()]);
-      this.offset.set(next);
-    }
-  }
-
-  previousPage(): void {
-    const visited = this.visitedOffsets();
-    if (visited.length === 0) {
-      return;
-    }
-    this.visitedOffsets.set(visited.slice(0, -1));
-    this.offset.set(visited[visited.length - 1]);
+  /** Jumps to a page of the paginator: the backend pages by offset, one page size per step. */
+  goToPage(index: number): void {
+    this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
   }
 
   retry(): void {

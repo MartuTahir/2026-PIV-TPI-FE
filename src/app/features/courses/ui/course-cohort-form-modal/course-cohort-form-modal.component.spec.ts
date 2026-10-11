@@ -273,4 +273,36 @@ describe('CourseCohortFormModalComponent', () => {
       },
     });
   });
+
+  it('includes gitOrganization in payload when creating a cohort', () => {
+    let payload: CreateCourseCohortRequest | undefined;
+    component.submitted.subscribe(value => (payload = value));
+
+    component.selectCourseBase(MOCK_COURSE_BASES[0]);
+    component.gitOrganization.set('utn-frc-piv-2026');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(payload?.organization).toBe('utn-frc-piv-2026');
+    expect(payload?.settings?.['gitOrganization']).toBe('utn-frc-piv-2026');
+  });
+
+  it('includes gitOrganization in payload when cloning a cohort', () => {
+    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    component.cloneSubmitted.subscribe(value => (clonePayload = value));
+
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('2026 - Programación IV Comisión Clonada');
+    component.gitOrganization.set('utn-frc-piv-2026-cloned');
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(clonePayload?.payload.organization).toBe('utn-frc-piv-2026-cloned');
+    expect(clonePayload?.payload.gitOrganization).toBe('utn-frc-piv-2026-cloned');
+  });
 });

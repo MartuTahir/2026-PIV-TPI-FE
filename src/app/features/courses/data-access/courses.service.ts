@@ -9,6 +9,7 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CohortGitConfigResponse } from './cohort-git.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
@@ -73,6 +74,7 @@ export class CoursesService {
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
         : {}),
+      ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
       ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),
     };
@@ -126,6 +128,11 @@ export class CoursesService {
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
     return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+  }
+
+  /** Retrieves the safe Git configuration of a Course Cohort. */
+  getCohortGitConfig(cohortId: string): Observable<CohortGitConfigResponse> {
+    return this.httpService.get<CohortGitConfigResponse>(`/course/course-cohorts/${cohortId}/git`);
   }
 
   /**

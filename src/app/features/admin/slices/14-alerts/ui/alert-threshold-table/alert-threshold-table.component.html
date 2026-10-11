@@ -33,15 +33,13 @@
       }
     </ng-template>
 
+    <!-- Same three-dots menu as the users list: the row actions take one narrow column. -->
     <ng-template genericTableCell="actions" let-row>
-      <div class="actions-group">
-        <generic-button variant="ghost" size="sm" (click)="onEdit(row.index)">
-          Editar
-        </generic-button>
-        <generic-button variant="quiet" size="sm" (click)="onDelete(row.index)">
-          Eliminar
-        </generic-button>
-      </div>
+      <app-row-actions-menu
+        [label]="'Acciones para ' + row.name"
+        [items]="rowActions"
+        (itemSelect)="onAction(row.index, $event)"
+      />
     </ng-template>
   </generic-table>
 }

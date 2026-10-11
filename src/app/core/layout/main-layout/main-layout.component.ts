@@ -13,10 +13,11 @@ import { filter, skip } from 'rxjs';
 
 import { AuthService } from '../../auth/auth.service';
 import { TPipe } from '../../i18n';
+import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BottomNavComponent } from '../bottom-nav/bottom-nav.component';
 import { NavIconSpriteComponent } from '../nav-icon-sprite/nav-icon-sprite.component';
-import { NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
+import { backofficeNavigation, NAVIGATION_BY_ROLE, primaryRole } from '../navigation/navigation';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -126,12 +127,17 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 export class MainLayoutComponent {
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
 
-  protected readonly navigation = computed(
-    () => NAVIGATION_BY_ROLE[primaryRole(this.tokenStore.roles())],
-  );
+  /** The Backoffice roles get the groups they may open; the others, their fixed navigation. */
+  protected readonly navigation = computed(() => {
+    const role = primaryRole(this.tokenStore.roles());
+    return role === 'ADMIN' || role === 'GESTOR'
+      ? backofficeNavigation(capability => this.permissions.can(capability))
+      : NAVIGATION_BY_ROLE[role];
+  });
 
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();
