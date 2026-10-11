@@ -7,6 +7,7 @@ import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Roadmap, Section } from '../../data-access/roadmap/roadmap.models';
+import { ChallengePoolDataPort } from '../../data-access/challenge-pool/challenge-pool-data.port';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
@@ -27,6 +28,7 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: ChallengePoolDataPort, useValue: { listChallengePool: () => of([]) } },
         {
           provide: ChallengesService,
           useValue: {
