@@ -1837,6 +1837,15 @@
       "insufficient": "No te alcanzan las monedas. No se te cobró nada."
     }
   },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Desempate por insignias",
+      "lostLives": "Desempate por vidas perdidas",
+      "completedExercises": "Desempate por ejercicios",
+      "shared": "Puesto compartido",
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
+    }
+  },
   "chat": {
     "channel": {
       "backToRooms": "Volver a salas",
