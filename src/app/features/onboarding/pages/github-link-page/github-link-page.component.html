@@ -1,55 +1,69 @@
-<div class="onboarding-step">
-  <generic-title [level]="1">¡Bienvenido!</generic-title>
-  <p class="subtitle">Un par de pasos antes de arrancar</p>
-
-  <div
-    class="progress"
-    role="progressbar"
-    [attr.aria-valuenow]="shownStep() + 1"
-    [attr.aria-valuemax]="progressDots.length"
-  >
-    @for (dot of progressDots; track dot) {
-      <span class="dot" [class.active]="dot <= shownStep()"></span>
-    }
+@if (phase() === 'checking' || phase() === 'entering') {
+  <div class="working">
+    <generic-spinner size="md" [label]="loadingLabel()" />
+    <p role="status">{{ loadingLabel() }}</p>
   </div>
+} @else {
+  <div class="onboarding-step">
+    <generic-title [level]="1">¡Bienvenido!</generic-title>
+    <p class="subtitle">Un par de pasos antes de arrancar</p>
 
-  @if (phase() === 'tour') {
-    <div class="tour-card">
-      <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
-      <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
-      <p>{{ steps[stepIndex()].body }}</p>
+    <div
+      class="progress"
+      role="progressbar"
+      [attr.aria-valuenow]="shownStep() + 1"
+      [attr.aria-valuemax]="progressDots.length"
+    >
+      @for (dot of progressDots; track dot) {
+        <span class="dot" [class.active]="dot <= shownStep()"></span>
+      }
     </div>
 
-    @if (errorMessage()) {
-      <div class="alert alert-danger">{{ errorMessage() }}</div>
-    }
+    @if (phase() === 'tour') {
+      <div class="tour-card">
+        <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
+        <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
+        <p>{{ steps[stepIndex()].body }}</p>
+      </div>
 
-    <generic-button variant="cyan" size="md" class="submit" [disabled]="loading()" (click)="next()">
-      {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
-    </generic-button>
-  } @else {
-    <div class="tour-card">
-      <generic-title [level]="2">Vinculá un proveedor</generic-title>
-      <p>Vinculá al menos un proveedor para continuar.</p>
-    </div>
+      @if (errorMessage()) {
+        <div class="alert alert-danger">{{ errorMessage() }}</div>
+      }
 
-    <app-linked-providers
-      returnTo="onboarding"
-      [framed]="false"
-      (unavailable)="markUnavailable($event)"
-    />
-
-    @if (providersUnavailable()) {
-      <p class="subtitle">Los proveedores no están disponibles ahora. Podés entrar igual.</p>
       <generic-button
         variant="cyan"
         size="md"
         class="submit"
         [disabled]="loading()"
-        (click)="finishWithoutProviders()"
+        (click)="next()"
       >
-        Terminar e ingresar
+        {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
       </generic-button>
+    } @else {
+      <div class="tour-card">
+        <generic-title [level]="2">Vinculá un proveedor</generic-title>
+        <p>Vinculá al menos un proveedor para continuar.</p>
+      </div>
+
+      <app-linked-providers
+        returnTo="onboarding"
+        [framed]="false"
+        (linked)="enter()"
+        (unavailable)="markUnavailable($event)"
+      />
+
+      @if (providersUnavailable()) {
+        <p class="subtitle">Los proveedores no están disponibles ahora. Podés entrar igual.</p>
+        <generic-button
+          variant="cyan"
+          size="md"
+          class="submit"
+          [disabled]="loading()"
+          (click)="enter()"
+        >
+          Terminar e ingresar
+        </generic-button>
+      }
     }
-  }
-</div>
+  </div>
+}

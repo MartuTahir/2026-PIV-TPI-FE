@@ -1,14 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { WalletInventoryPanelComponent } from './wallet-inventory-panel.component';
 
 describe('WalletInventoryPanelComponent', () => {
   let fixture: ComponentFixture<WalletInventoryPanelComponent>;
   let host: HTMLElement;
-  const [first, second] = USER_ACCOUNTING_MOCK.courses;
+  const [first, second] = COURSES_FIXTURE;
 
   const showCourse = (course: CourseAccounting): void => {
     fixture.componentRef.setInput('course', course);
@@ -38,7 +38,7 @@ describe('WalletInventoryPanelComponent', () => {
     expect(detail()).not.toContain('Tocá un ítem');
   });
 
-  it('keeps the picked item while the same course refreshes (e.g. after equipping)', () => {
+  it('keeps the picked item while the same course refreshes (e.g. after a reload)', () => {
     pickFirstItem();
 
     showCourse({ ...first });
@@ -57,7 +57,7 @@ describe('WalletInventoryPanelComponent', () => {
         ?.click();
 
     press('Mercado');
-    press('Equipar ítems');
+    press('Ver inventario');
 
     expect(market).toHaveBeenCalledTimes(1);
     expect(manage).toHaveBeenCalledTimes(1);
@@ -81,5 +81,19 @@ describe('WalletInventoryPanelComponent', () => {
 
     expect(host.querySelector('button.pick.selected')).toBeNull();
     expect(detail()).toContain('Tocá un ítem');
+  });
+
+  it('shows the equipped items by scope and how many are reserved', () => {
+    const badges = Array.from(host.querySelectorAll('.equipped generic-badge')).map(b =>
+      b.textContent?.trim(),
+    );
+
+    expect(badges).toEqual(['Todos los desafíos', 'Teóricos']);
+    expect(host.querySelector('.reserved')?.textContent).toContain('1 en uso en un desafío');
+  });
+
+  it('counts every owned unit, in any state', () => {
+    // Angular Avanzado: 7 available, 3 equipped, 1 reserved.
+    expect(host.querySelector('.count')?.textContent).toContain('11 ítems');
   });
 });

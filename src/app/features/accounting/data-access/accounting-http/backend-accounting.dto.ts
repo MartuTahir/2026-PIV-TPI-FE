@@ -17,6 +17,9 @@ export interface BackendAccountState {
   isActive: boolean;
 }
 
+/** Challenges an item applies to (`ApplicableChallengeScope`). */
+export type BackendChallengeScope = 'NO_EXAMS' | 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
+
 /** Lifecycle of one item instance (`ItemStatus`). */
 export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUMED';
 
@@ -30,6 +33,17 @@ export interface BackendInventoryItem {
   itemType: string;
   status: BackendItemStatus;
   createdDatetime: string;
+  // Sent by Accounting since tpi-accounting#173; optional so readers written before stay valid.
+  /** Id of the item in the Mercado catalog. */
+  catalogItemId?: string;
+  /** What the item does, e.g. `ABSORB_FAILURE`; open catalog value. */
+  itemEffect?: string | null;
+  /** Challenges the item applies to; `null` when Accounting does not know it. */
+  applicableChallengeScope?: BackendChallengeScope | null;
+  /** Uses each instance was created with. */
+  maxCharges?: number;
+  /** Uses left before the instance is consumed. */
+  remainingUses?: number;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */

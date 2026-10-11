@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { defer, Observable, of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -34,11 +34,11 @@ describe('GitLinkCallbackPageComponent', () => {
   let start: ReturnType<typeof vi.fn>;
   let callback: ReturnType<typeof vi.fn>;
   let onboardingPending = false;
-  let refresh: () => Observable<{ expiresIn: number }>;
+  let patchOnboardingClaims: ReturnType<typeof vi.fn>;
   let returnTo: 'onboarding' | 'profile' = 'profile';
 
   beforeEach(() => {
-    refresh = (): Observable<{ expiresIn: number }> => of({ expiresIn: 60 });
+    patchOnboardingClaims = vi.fn();
     returnTo = 'profile';
     onboardingPending = false;
   });
@@ -71,7 +71,10 @@ describe('GitLinkCallbackPageComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { refresh: (): Observable<{ expiresIn: number }> => refresh() },
+          useValue: {
+            refresh: (): Observable<{ expiresIn: number }> => of({ expiresIn: 60 }),
+            patchOnboardingClaims,
+          },
         },
         {
           provide: TokenStoreService,
@@ -144,28 +147,6 @@ describe('GitLinkCallbackPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/profile');
   });
 
-  it('retries a failed refresh once before leaving the onboarding link step', () => {
-    vi.useFakeTimers();
-    try {
-      returnTo = 'onboarding';
-      onboardingPending = false;
-      let calls = 0;
-      refresh = (): Observable<{ expiresIn: number }> =>
-        defer(() =>
-          ++calls === 1 ? throwError(() => new Error('offline')) : of({ expiresIn: 60 }),
-        );
-      create();
-      expect(navigate).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(1000);
-
-      expect(calls).toBe(2);
-      expect(navigate).toHaveBeenCalledWith('/dashboard');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it('goes home after an onboarding link when the backend already closed it', () => {
     onboardingPending = false;
     returnTo = 'onboarding';
@@ -176,17 +157,6 @@ describe('GitLinkCallbackPageComponent', () => {
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
     expect(rememberNotice).not.toHaveBeenCalled();
-  });
-
-  it('returns to the onboarding step when the tour is still pending', () => {
-    onboardingPending = true;
-    returnTo = 'onboarding';
-    callback = vi.fn((): Observable<{ provider: string; username: string }> =>
-      of({ provider: 'GITHUB', username: 'ada' }),
-    );
-    create('abc.GITHUB');
-
-    expect(navigate).toHaveBeenCalledWith('/onboarding');
   });
 
   it('shows the mismatch message with the masked emails and a retry button', () => {

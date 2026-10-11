@@ -1,4 +1,4 @@
-import { readInvitationToken, urlWithoutFragment } from './invitation-token';
+import { readInvitationToken, urlWithoutFragment } from './student-invitation-token';
 
 describe('invitation-token', () => {
   describe('readInvitationToken', () => {

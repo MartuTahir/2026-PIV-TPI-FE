@@ -9,7 +9,7 @@ import { InvitationFlowState } from '../../data-access/invitation-flow-state.ser
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationKind, invitationRouteForNextStep } from '../../data-access/invitation.models';
 import { InvitationService } from '../../data-access/invitation.service';
-import { consumeInvitationToken } from '../../data-access/invitation-token';
+import { consumeInvitationToken } from '../../data-access/student-invitation-token';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
 
 type Status = 'idle' | 'loading' | 'ready' | 'error';

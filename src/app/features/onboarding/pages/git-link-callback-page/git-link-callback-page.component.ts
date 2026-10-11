@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { retry } from 'rxjs';
-
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -98,7 +96,10 @@ export class GitLinkCallbackPageComponent {
       next: () => {
         const backTo = this.returnTo();
         if (backTo === 'onboarding') {
-          this.refreshAndLeaveOnboarding();
+          this.authService.refresh().subscribe({
+            next: () => this.finishOnboarding(),
+            error: () => this.finishOnboarding(),
+          });
           return;
         }
         this.gitLinks.rememberNotice({
@@ -128,31 +129,6 @@ export class GitLinkCallbackPageComponent {
     });
   }
 
-  /**
-   * A successful callback is not proof that onboarding closed: the tour may
-   * still be missing. Refresh /me and leave for home only when the backend
-   * already cleared first_login.
-   */
-  private refreshAndLeaveOnboarding(): void {
-    // One quick retry: a transient failure must not leave the claims stale after the
-    // link already closed the gate on the backend.
-    this.authService
-      .refresh()
-      .pipe(retry({ count: 1, delay: 1000 }))
-      .subscribe({
-        next: () => this.leaveOnboarding(),
-        error: () => void this.router.navigateByUrl('/onboarding'),
-      });
-  }
-
-  private leaveOnboarding(): void {
-    if (this.tokenStore.onboardingPending()) {
-      void this.router.navigateByUrl('/onboarding');
-      return;
-    }
-    void this.router.navigateByUrl('/dashboard');
-  }
-
   /** Restarts the OAuth flow after a mismatch, with a fresh single-use code. */
   protected retry(): void {
     if (this.retrying()) return;
@@ -174,6 +150,12 @@ export class GitLinkCallbackPageComponent {
   /** Overridable seam so specs never navigate the jsdom window. */
   protected redirectTo(url: string): void {
     window.location.assign(url);
+  }
+
+  /** Refresh writes claims from /me and would put the gate back if it ran last. */
+  private finishOnboarding(): void {
+    this.authService.patchOnboardingClaims();
+    void this.router.navigateByUrl('/dashboard');
   }
 
   private fail(message: string): void {

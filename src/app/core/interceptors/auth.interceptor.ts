@@ -20,6 +20,8 @@ const INLINE_HANDLED = new Set([
   'invalid-credentials',
   'invalid-link',
   'duplicate-email',
+  'already-registered',
+  'already-registered-other-role',
   'last-admin',
   'invalid-transition',
   'too-many-attempts',
