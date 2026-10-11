@@ -1,0 +1,83 @@
+import '@angular/compiler';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized by test runner
+}
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { CourseChannelMessage } from '../channel-message-item/channel-message-item.component';
+import { DirectConversationViewComponent } from './direct-conversation-view.component';
+
+describe('DirectConversationViewComponent', () => {
+  let fixture: ComponentFixture<DirectConversationViewComponent>;
+
+  const teacherMessage: CourseChannelMessage = {
+    id: '1',
+    text: 'Quedó cargada la nota',
+    from: 'them',
+    authorRole: 'PROFESSOR',
+    status: 'DELIVERED',
+  };
+
+  beforeEach(async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [DirectConversationViewComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(DirectConversationViewComponent);
+    fixture.componentRef.setInput('messages', [teacherMessage]);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the institutional badge in the header and on each teacher message', () => {
+    fixture.componentRef.setInput('institutional', true);
+    fixture.detectChanges();
+
+    const badges = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-institutional-message-badge',
+    );
+    expect(badges.length).toBe(2);
+  });
+
+  it('omits the institutional badge when the conversation is not institutional', () => {
+    fixture.detectChanges();
+
+    const badges = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      'app-institutional-message-badge',
+    );
+    expect(badges.length).toBe(0);
+  });
+
+  it('disables the composer while the conversation is read-only', () => {
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector<HTMLInputElement>('input')?.disabled).toBe(true);
+    expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  });
+
+  it('emits the trimmed draft on submit', () => {
+    fixture.detectChanges();
+    const emitted = vi.fn();
+    fixture.componentInstance.send.subscribe(emitted);
+    fixture.componentInstance.draft.set('  hola  ');
+
+    fixture.componentInstance.submit();
+
+    expect(emitted).toHaveBeenCalledWith('hola');
+    expect(fixture.componentInstance.draft()).toBe('');
+  });
+});

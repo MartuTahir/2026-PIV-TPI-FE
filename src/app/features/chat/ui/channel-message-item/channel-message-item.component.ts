@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 import { TPipe } from '../../../../core/i18n';
+import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 /** One line of a course channel, already resolved for the view. */
 export interface CourseChannelMessage {
@@ -22,13 +23,20 @@ export interface CourseChannelMessage {
 @Component({
   selector: 'app-channel-message-item',
   standalone: true,
-  imports: [TPipe],
+  imports: [TPipe, InstitutionalMessageBadgeComponent],
   template: `
     <article class="message" [class.message--me]="message().from === 'me'">
-      @if (roleLabelKey()) {
-        <span class="message__role" [attr.aria-label]="roleAriaKey() | t">
-          {{ roleLabelKey() | t }}
-        </span>
+      @if (roleLabelKey() || showInstitutional()) {
+        <div class="message__meta">
+          @if (roleLabelKey()) {
+            <span class="message__role" [attr.aria-label]="roleAriaKey() | t">
+              {{ roleLabelKey() | t }}
+            </span>
+          }
+          @if (showInstitutional()) {
+            <app-institutional-message-badge />
+          }
+        </div>
       }
       <p class="message__text">{{ message().text }}</p>
       @if (message().status === 'SENDING') {
@@ -56,6 +64,13 @@ export interface CourseChannelMessage {
       margin-left: auto;
     }
 
+    .message__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
     .message__role {
       width: fit-content;
       padding: 0.125rem 0.5rem;
@@ -80,9 +95,17 @@ export interface CourseChannelMessage {
 })
 export class ChannelMessageItemComponent {
   readonly message = input.required<CourseChannelMessage>();
+  /** When true, teacher messages also carry the institutional badge (HU3/4). */
+  readonly institutional = input(false);
 
   readonly roleLabelKey = computed(() => this.roleKeys().label);
   readonly roleAriaKey = computed(() => this.roleKeys().aria);
+  readonly showInstitutional = computed(() => this.institutional() && this.isTeacher());
+
+  private readonly isTeacher = computed(() => {
+    const role = this.message().authorRole;
+    return role === 'PROFESSOR' || role === 'TEACHER';
+  });
 
   private readonly roleKeys = computed<{ label: string; aria: string }>(() => {
     const role = this.message().authorRole;
