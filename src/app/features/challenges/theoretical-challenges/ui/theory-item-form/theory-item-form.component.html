@@ -653,4 +653,321 @@
       />
     </fieldset>
   }
+
+  <!-- 6. CLOZE (HU40): one text, and a card per `___` with its own subtype and points -->
+  @case ('CLOZE') {
+    <fieldset class="form-section">
+      <legend class="section-legend">Texto con huecos</legend>
+      <p class="section-desc">
+        Escribí ___ donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos;
+        los puntos de todos los huecos tienen que sumar {{ clozeTotalPoints }}.
+      </p>
+
+      @if (getFieldError('payload.text') || getFieldError('payload')) {
+        <div class="field-error-banner">
+          {{ getFieldError('payload.text') || getFieldError('payload') }}
+        </div>
+      }
+
+      <generic-textarea
+        placeholder="Por ejemplo: Java corre sobre la ___ y lo creó ___."
+        [rows]="3"
+        [value]="clozeText()"
+        (valueChange)="setClozeText($event)"
+      />
+
+      @if (
+        getFieldError('payload.blanks') ||
+        getFieldError('criterion.blanks') ||
+        getFieldError('criterion.total_points') ||
+        getFieldError('criterion')
+      ) {
+        <div class="field-error-banner">
+          {{
+            getFieldError('payload.blanks') ||
+              getFieldError('criterion.blanks') ||
+              getFieldError('criterion.total_points') ||
+              getFieldError('criterion')
+          }}
+        </div>
+      }
+
+      <div class="weights-summary">
+        @if (clozePointsSum() === clozeTotalPoints) {
+          <generic-badge tone="green" appearance="solid" size="md">
+            ✓ Los huecos suman {{ clozeTotalPoints }} puntos
+          </generic-badge>
+        } @else {
+          <generic-badge tone="red" appearance="solid" size="md">
+            ⚠️ Los huecos suman {{ clozePointsSum() }} de {{ clozeTotalPoints }} puntos
+          </generic-badge>
+        }
+        @if (clozeBlanks().length > 0) {
+          <generic-button variant="ghost" size="sm" (click)="splitClozePointsEvenly()">
+            Repartir equitativamente
+          </generic-button>
+        }
+      </div>
+
+      @for (blank of clozeBlanks(); track $index; let b = $index) {
+        <div class="cloze-blank-card">
+          <div class="cloze-blank-header">
+            <span class="item-badge">{{ b + 1 }}</span>
+            <span class="cloze-blank-title">Hueco {{ b + 1 }}</span>
+            <div class="cloze-blank-type">
+              <generic-select
+                label="Tipo de respuesta"
+                [options]="clozeBlankTypeOptions"
+                [value]="blank.type"
+                (valueChange)="updateClozeBlank(b, { type: $any($event) })"
+              />
+            </div>
+            <div class="cloze-blank-points">
+              <generic-input
+                label="Puntos"
+                placeholder="0"
+                [value]="blank.points"
+                (valueChange)="updateClozeBlank(b, { points: $event })"
+              />
+            </div>
+          </div>
+
+          @if (getClozeBlankError(b)) {
+            <div class="field-error-banner">{{ getClozeBlankError(b) }}</div>
+          }
+
+          @switch (blank.type) {
+            @case ('MULTIPLE_CHOICE') {
+              <div class="options-list">
+                @for (opt of blank.options; track $index; let j = $index) {
+                  <div class="option-row" [class.is-correct]="blank.correctIndex === j">
+                    <button
+                      type="button"
+                      class="correct-selector-btn"
+                      [class.selected]="blank.correctIndex === j"
+                      (click)="setClozeCorrectOption(b, j)"
+                      title="Marcar como opción correcta"
+                    >
+                      @if (blank.correctIndex === j) {
+                        ✓ Correcta
+                      } @else {
+                        Marcar correcta
+                      }
+                    </button>
+                    <div class="option-input-wrapper">
+                      <generic-input
+                        [placeholder]="'Texto de la opción ' + (j + 1)"
+                        [value]="opt"
+                        (valueChange)="updateClozeOption(b, j, $event)"
+                      />
+                    </div>
+                    @if (blank.options.length > 2) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        (click)="removeClozeOption(b, j)"
+                        title="Eliminar opción"
+                      >
+                        ✕
+                      </generic-button>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="section-actions">
+                <generic-button variant="cyan" size="sm" (click)="addClozeOption(b)">
+                  + Agregar Opción
+                </generic-button>
+              </div>
+            }
+            @case ('TRUE_FALSE') {
+              <div class="tf-selector-group" role="group" aria-label="Respuesta correcta del hueco">
+                <generic-button
+                  size="sm"
+                  title="Verdadero"
+                  [variant]="blank.correctValue ? 'green' : 'ghost'"
+                  (click)="updateClozeBlank(b, { correctValue: true })"
+                >
+                  V
+                </generic-button>
+                <generic-button
+                  size="sm"
+                  title="Falso"
+                  [variant]="blank.correctValue ? 'ghost' : 'magenta'"
+                  (click)="updateClozeBlank(b, { correctValue: false })"
+                >
+                  F
+                </generic-button>
+              </div>
+            }
+            @case ('SHORT_ANSWER') {
+              <p class="section-desc">
+                Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.
+              </p>
+              <div class="ordering-list">
+                @for (answer of blank.answers; track $index; let j = $index) {
+                  <div class="ordering-item-row">
+                    <div class="ordering-input">
+                      <generic-input
+                        [placeholder]="'Respuesta aceptada ' + (j + 1)"
+                        [value]="answer"
+                        (valueChange)="updateClozeAnswer(b, j, $event)"
+                      />
+                    </div>
+                    @if (blank.answers.length > 1) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        (click)="removeClozeAnswer(b, j)"
+                        title="Eliminar respuesta"
+                      >
+                        ✕
+                      </generic-button>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="section-actions">
+                <generic-button variant="cyan" size="sm" (click)="addClozeAnswer(b)">
+                  + Agregar respuesta aceptada
+                </generic-button>
+              </div>
+            }
+            @case ('NUMERIC') {
+              <div class="cloze-numeric-row">
+                <generic-input
+                  label="Valor esperado"
+                  placeholder="0"
+                  [value]="blank.expectedValue"
+                  (valueChange)="updateClozeBlank(b, { expectedValue: $event })"
+                />
+                <generic-input
+                  label="Tolerancia (±)"
+                  placeholder="0"
+                  [value]="blank.tolerance"
+                  (valueChange)="updateClozeBlank(b, { tolerance: $event })"
+                />
+              </div>
+            }
+          }
+        </div>
+      }
+    </fieldset>
+  }
+}
+
+<!-- CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables and a formula over them -->
+@if (isCalculatedType()) {
+  <fieldset class="form-section">
+    <legend class="section-legend">Variables</legend>
+    <p class="section-desc">
+      Cada vez que alguien responde, el sistema sortea un valor para cada variable entre su mínimo y
+      su máximo. En el enunciado escribí el nombre de la variable entre llaves, por ejemplo
+      &#123;b&#125;, donde va su valor.
+    </p>
+
+    @if (getFieldError('payload.variables') || getFieldError('payload')) {
+      <div class="field-error-banner">
+        {{ getFieldError('payload.variables') || getFieldError('payload') }}
+      </div>
+    }
+
+    @for (variable of calcVariables(); track $index; let v = $index) {
+      <div class="calc-variable-row">
+        <generic-input
+          label="Nombre"
+          placeholder="b"
+          [value]="variable.name"
+          (valueChange)="updateCalcVariable(v, { name: $event })"
+          [error]="getCalcVariableError(v)"
+        />
+        <generic-input
+          label="Mínimo"
+          placeholder="1"
+          [value]="variable.min"
+          (valueChange)="updateCalcVariable(v, { min: $event })"
+        />
+        <generic-input
+          label="Máximo"
+          placeholder="10"
+          [value]="variable.max"
+          (valueChange)="updateCalcVariable(v, { max: $event })"
+        />
+        <generic-select
+          label="Tipo"
+          [options]="calcVariableTypeOptions"
+          [value]="variable.type"
+          (valueChange)="updateCalcVariable(v, { type: $any($event) })"
+        />
+        @if (calcVariables().length > 1) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            (click)="removeCalcVariable(v)"
+            title="Eliminar variable"
+          >
+            ✕
+          </generic-button>
+        }
+      </div>
+    }
+
+    @if (!isCalculatedSimple() && calcVariables().length < calcMaxVariables) {
+      <div class="section-actions">
+        <generic-button variant="cyan" size="sm" (click)="addCalcVariable()">
+          + Agregar variable
+        </generic-button>
+      </div>
+    }
+  </fieldset>
+
+  <fieldset class="form-section">
+    <legend class="section-legend">
+      Fórmula y {{ isCalculatedMultipleChoice() ? 'distractores' : 'tolerancia' }}
+    </legend>
+    <p class="section-desc">
+      Usá los nombres de las variables: b * h. Sirven los operadores + - * / ^ %, los paréntesis y
+      funciones como sqrt(x).
+    </p>
+
+    @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
+      <div class="field-error-banner">{{ getFieldError('criterion') }}</div>
+    }
+
+    <generic-input
+      label="Fórmula"
+      placeholder="b * h"
+      [value]="calcFormula()"
+      (valueChange)="calcFormula.set($event)"
+      [error]="getFieldError('criterion.formula')"
+    />
+
+    @if (isCalculatedMultipleChoice()) {
+      <generic-input
+        label="Cantidad de distractores"
+        type="number"
+        placeholder="3"
+        [value]="calcDistractors()"
+        (valueChange)="calcDistractors.set($event)"
+        [error]="getFieldError('criterion.distractor_count')"
+      />
+      <p class="section-desc">
+        Opciones falsas que se arman además de la correcta, de {{ calcDistractorRange.min }} a
+        {{ calcDistractorRange.max }}. El alumno ve las opciones ya calculadas, con dos decimales.
+      </p>
+    } @else {
+      <generic-input
+        label="Tolerancia (±)"
+        type="number"
+        placeholder="0"
+        [value]="calcTolerance()"
+        (valueChange)="calcTolerance.set($event)"
+        [error]="getFieldError('criterion.tolerance')"
+      />
+      <p class="section-desc">
+        Cuánto puede alejarse la respuesta del alumno del resultado correcto. Si el resultado puede
+        tener decimales, la tolerancia tiene que ser mayor que 0.
+      </p>
+    }
+  </fieldset>
 }

@@ -10,8 +10,15 @@ import { ComposedContent } from './content-catalog.models';
 import { ContentCatalogService } from './content-catalog.service';
 import { ManualCorrectionService } from './manual-correction.service';
 import { AttemptResult, DraftSaved, StudentContent } from './student-attempt.models';
+import { TeacherContentViewService } from './teacher-content-view.service';
 import { StudentAttemptService } from './student-attempt.service';
-import { parseBackendError, TheoryItem } from './theory-bank.models';
+import {
+  FORWARD_ONLY_KEY,
+  WIZARD_ARCADE_KEY,
+  hasBackendProblem,
+  parseBackendError,
+  TheoryItem,
+} from './theory-bank.models';
 import { TheoryBankService } from './theory-bank.service';
 
 /**
@@ -134,6 +141,9 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
       challenge_id: '9f1c',
       items: [{ item_version_id: 7, order: 1, points: 100 }],
       grade_scale: 10,
+      presentation_mode: 'CLASSIC',
+      navigation: 'FREE',
+      level_kind: 'WALKWAY',
     });
     req.flush({
       content_id: 'c-1',
@@ -344,5 +354,172 @@ describe('theoretical-challenge wire contract (snake_case)', () => {
     const { fieldErrors } = parseBackendError(error);
     expect(Object.keys(fieldErrors)).toEqual(['criterion.correct_index']);
     expect(fieldErrors['criterion.correct_index']).toBe('Debe marcar la opción correcta');
+  });
+
+  // Riesgo: las claves de un JSON libre (payload, criterion, response) no son parte del contrato
+  // fijo, y el interceptor las pasa a camelCase al leer, igual que a cualquier otra clave. Una clave
+  // escrita con guion bajo (`my_key`) vuelve como `myKey`: quien guarde datos en esa forma tiene que
+  // leerlos en camelCase. Este test fija el comportamiento real para que un cambio sea deliberado;
+  // no se cambia el interceptor global por esto.
+  it('camelizes a snake_case key inside a free JSON payload when reading it', () => {
+    let view: StudentContent | undefined;
+    TestBed.inject(StudentAttemptService)
+      .view('a-1')
+      .subscribe(content => (view = content));
+
+    controller.expectOne('/api/theoretical-challenge/attempts/a-1/student-view').flush({
+      content_id: 'c-1',
+      grade_scale: 100,
+      questions: [
+        {
+          item_version_id: 7,
+          statement: '¿2 + 2?',
+          type: 'MULTIPLE_CHOICE',
+          points: 100,
+          payload: { my_key: 1 },
+        },
+      ],
+      draft: {
+        answers: [],
+        saved_at: '2026-10-04T12:00:00Z',
+      },
+    });
+
+    expect(view?.questions[0].payload).toEqual({ myKey: 1 });
+  });
+
+  // HU74: the three fields of the arcade travel on every view of the content, and the key of
+  // each CLOZE blank's subtype (never its answer key) reaches the student.
+  it('reads presentation_mode, navigation and level_kind of the student view (HU74)', () => {
+    let view: StudentContent | undefined;
+    TestBed.inject(StudentAttemptService)
+      .view('a-1')
+      .subscribe(content => (view = content));
+
+    controller.expectOne('/api/theoretical-challenge/attempts/a-1/student-view').flush({
+      content_id: 'c-1',
+      grade_scale: 100,
+      quiz_mode: 'STANDARD',
+      presentation_mode: 'ARCADE',
+      navigation: 'FORWARD_ONLY',
+      level_kind: 'WALKWAY',
+      questions: [
+        {
+          item_version_id: 9,
+          statement: 'Completá ___ y ___',
+          type: 'CLOZE',
+          points: 100,
+          payload: {
+            text: 'Completá ___ y ___',
+            blanks: [
+              { type: 'TRUE_FALSE', payload: {} },
+              { type: 'MULTIPLE_CHOICE', payload: { options: ['a', 'b'] } },
+            ],
+          },
+        },
+      ],
+      draft: null,
+    });
+
+    expect(view?.presentationMode).toBe('ARCADE');
+    expect(view?.navigation).toBe('FORWARD_ONLY');
+    expect(view?.levelKind).toBe('WALKWAY');
+    expect(view?.questions[0].payload).toEqual({
+      text: 'Completá ___ y ___',
+      blanks: [
+        { type: 'TRUE_FALSE', payload: {} },
+        { type: 'MULTIPLE_CHOICE', payload: { options: ['a', 'b'] } },
+      ],
+    });
+  });
+
+  it('saves a CLOZE answer as blanks with index and response in snake_case (HU74)', () => {
+    TestBed.inject(StudentAttemptService)
+      .saveDraft('a-1', [
+        {
+          itemVersionId: 9,
+          response: {
+            blanks: [
+              { index: 0, response: { value: true } },
+              { index: 1, response: { selectedIndex: 1 } },
+            ],
+          },
+        },
+      ])
+      .subscribe();
+
+    const req = controller.expectOne(
+      r => r.method === 'PUT' && r.url === '/api/theoretical-challenge/attempts/a-1/draft',
+    );
+    expect(req.request.body).toEqual({
+      answers: [
+        {
+          item_version_id: 9,
+          response: {
+            blanks: [
+              { index: 0, response: { value: true } },
+              { index: 1, response: { selected_index: 1 } },
+            ],
+          },
+        },
+      ],
+    });
+    req.flush({ saved_at: '2026-10-04T12:00:00Z' });
+  });
+
+  it('reads the three fields of the arcade in the teacher view (HU74)', async () => {
+    const teacherView = TestBed.inject(TeacherContentViewService);
+    teacherView.view('c-1');
+    TestBed.tick();
+
+    controller.expectOne('/api/theoretical-challenge/contents/c-1/teacher-view').flush({
+      content_id: 'c-1',
+      grade_scale: 10,
+      quiz_mode: 'STANDARD',
+      presentation_mode: 'ARCADE',
+      navigation: 'FORWARD_ONLY',
+      level_kind: 'TOWER',
+      questions: [],
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    const teacher = teacherView.content.value();
+    expect(teacher?.presentationMode).toBe('ARCADE');
+    expect(teacher?.navigation).toBe('FORWARD_ONLY');
+    expect(teacher?.levelKind).toBe('TOWER');
+  });
+
+  it('reads the 409 of FORWARD_ONLY by its field and key (HU74)', () => {
+    let error: unknown;
+    TestBed.inject(StudentAttemptService)
+      .saveDraft('a-1', [])
+      .subscribe({ error: (e: unknown) => (error = e) });
+
+    controller
+      .expectOne('/api/theoretical-challenge/attempts/a-1/draft')
+      .flush(
+        { status: 409, error: 'Conflict', message: 'answers: attempt.navigation.forward_only' },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+    expect(hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)).toBe(true);
+  });
+
+  it('reads the 422 of a wizard quiz composed in the arcade mode by its field and key (HU74)', () => {
+    let error: unknown;
+    TestBed.inject(ContentCatalogService)
+      .compose('9f1c', [{ itemVersionId: 7, order: 1, points: 100 }], 100, 'ARCADE')
+      .subscribe({ error: (e: unknown) => (error = e) });
+
+    controller.expectOne('/api/theoretical-challenge/contents').flush(
+      {
+        status: 422,
+        error: 'Unprocessable Entity',
+        message: 'presentation_mode: content.wizard.arcade_not_allowed',
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+
+    expect(hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)).toBe(true);
   });
 });

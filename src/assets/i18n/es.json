@@ -1430,7 +1430,24 @@
       "genericError": "No se pudo guardar el cuestionario.",
       "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
       "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
-      "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
+      "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
+      "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico."
+    },
+    "mode": {
+      "title": "Modo de juego y navegación",
+      "description": "Elegí cómo lo ve el alumno y si puede volver a preguntas anteriores.",
+      "navigation": "Navegación",
+      "navigationFree": "Libre",
+      "navigationForward": "Solo avanzar",
+      "navigationFreeHint": "Puede volver a preguntas anteriores y cambiar sus respuestas.",
+      "navigationForwardHint": "Cada respuesta queda fija al pasar a la siguiente pregunta.",
+      "level": "Forma del nivel",
+      "walkway": "Pasarela",
+      "towerSoon": "Torre (Próximamente)",
+      "sceneTitle": "Escenario",
+      "sceneDescription": "El escenario lo pone el mundo del roadmap donde está el desafío.",
+      "openAnswersTitle": "Respuestas abiertas",
+      "openAnswersDescription": "Tiene respuestas abiertas: el alumno las escribe en el atril, pero va a ver su nota recién cuando las corrijas."
     }
   },
   "marketplace": {
@@ -1534,6 +1551,42 @@
       "errorTooLong": "El motivo puede tener hasta 500 caracteres.",
       "errorConflict": "Ya existe una revisión pendiente para este mensaje.",
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
+    }
+  },
+  "theoretical": {
+    "attempt": {
+      "errors": {
+        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar."
+      }
+    },
+    "arcade": {
+      "walkway": {
+        "touchLeft": "Caminar a la izquierda",
+        "touchRight": "Caminar a la derecha",
+        "touchUp": "Subir por la escalera",
+        "touchDown": "Bajar por la escalera",
+        "scene": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Caminá con las flechas o con A y D, y hablá con E. Subí y bajá escaleras con las flechas ↑ y ↓.",
+        "character": "Personaje {{number}}",
+        "question": "Pregunta {{number}}",
+        "speed": "Velocidad del personaje: {{speed}}. Cambiar"
+      },
+      "calculator": {
+        "label": "Calculadora",
+        "answer": "Respuesta numérica",
+
+        "signChange": "Cambiar signo",
+        "clear": "Limpiar",
+        "backspace": "Borrar",
+        "confirm": "Confirmar"
+      },
+      "typewriter": {
+        "label": "Máquina de escribir",
+        "answer": "Respuesta corta"
+      },
+      "parchment": {
+        "label": "Pergamino del escriba",
+        "seal": "Sellar respuesta"
+      }
     }
   }
 }
