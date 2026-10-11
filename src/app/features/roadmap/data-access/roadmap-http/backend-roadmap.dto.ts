@@ -1,11 +1,12 @@
 /**
  * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
- * camelCase as the backend speaks it. Front-only fields (description, difficulty,
- * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold) have no
- * counterpart here on purpose — see tech-debt D4.
+ * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome)
+ * are owned by the backend since T-41.2; only `allowedRetries` stays front-local
+ * (retries belong to the Motor, P-23) — see tech-debt D4.
  */
 
 import type { PrerequisiteMode } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 
 /** Node types as the backend names them (plan §3). */
 export type BackendNodeType =
@@ -16,7 +17,7 @@ export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 
 /** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
 /** Visual biome of a section (RF-CUR-04): closed catalog of the backend's `Biome` enum. */
-export type BackendBiome = 'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE';
+export type BackendBiome = 'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE' | 'ZOMBIE' | 'CYBERPUNK';
 
 export type BackendIconKey =
   | 'GENERIC_STAR'
@@ -27,6 +28,12 @@ export type BackendIconKey =
   | 'GENERIC_MEDAL'
   | 'GENERIC_KEY'
   | 'GENERIC_SKULL';
+
+/** Difficulty as the backend stores it (T-41.2; XP is computed by the Motor). */
+export type BackendDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+
+/** External material type as the backend stores it (T-41.2, lowercase wire). */
+export type BackendResourceType = 'pdf' | 'video' | 'ppt';
 
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
@@ -45,6 +52,14 @@ export interface BackendNodeResponse {
   iconKey?: BackendIconKey;
   /** Courses material linked to a content node (HU-04); null or absent means none. */
   contentId?: string | null;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  /** Visual biome key for the 3D world; absent means the front default. */
+  biome?: Biome;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -89,6 +104,13 @@ export interface BackendNodeRequest {
   mandatory: boolean;
   livesPolicy?: BackendLivesPolicy;
   iconKey?: BackendIconKey;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
 }
 
 /** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
@@ -100,6 +122,13 @@ export interface BackendNodePatch {
   mandatory?: boolean;
   livesPolicy?: BackendLivesPolicy;
   iconKey?: BackendIconKey;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */

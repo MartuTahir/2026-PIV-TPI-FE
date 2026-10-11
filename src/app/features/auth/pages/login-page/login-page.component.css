@@ -38,12 +38,6 @@
   text-decoration-thickness: 2px;
 }
 
-.foot {
-  text-align: center;
-  font-size: var(--fs-small);
-  color: var(--text-muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .step {
     animation: none;

@@ -85,6 +85,9 @@
                           | t
                       }}
                     } @else if (pendingRequests() === 0) {
+                      <generic-badge tone="secondary" size="sm">
+                        <span class="tpi-num">0</span>
+                      </generic-badge>
                       {{ 'profile.admin.noPending' | t }}
                     }
                   </span>
@@ -112,30 +115,9 @@
               [errorMessage]="detailsError()"
               (editRequested)="startEditingDetails()"
               (cancelled)="cancelEditingDetails()"
+              (historyRequested)="requestHistory()"
               (saved)="saveDetails($event)"
             />
-          }
-
-          @if (firstAccess() || lastAccess()) {
-            <generic-card>
-              <section class="panel" aria-labelledby="profile-activity-title">
-                <h2 id="profile-activity-title">{{ 'profile.activity.title' | t }}</h2>
-                <dl class="activity">
-                  @if (lastAccess(); as last) {
-                    <div class="activity-item">
-                      <dt>{{ 'profile.activity.last' | t }}</dt>
-                      <dd>{{ last }}</dd>
-                    </div>
-                  }
-                  @if (firstAccess(); as first) {
-                    <div class="activity-item">
-                      <dt>{{ 'profile.activity.first' | t }}</dt>
-                      <dd>{{ first }}</dd>
-                    </div>
-                  }
-                </dl>
-              </section>
-            </generic-card>
           }
 
           <app-linked-providers />
@@ -174,17 +156,13 @@
                 </div>
               </div>
 
-              @if (appearance() === 'sober') {
-                <p class="hint">{{ 'profile.appearance.accentSober' | t }}</p>
-              } @else {
-                <app-accent-picker
-                  [value]="accent()"
-                  [theme]="theme()"
-                  (previewColor)="previewAccent($event)"
-                  (saveColor)="saveAccent($event)"
-                  (resetColor)="resetAccent()"
-                />
-              }
+              <app-accent-picker
+                [value]="accent()"
+                [theme]="theme()"
+                (previewColor)="previewAccent($event)"
+                (saveColor)="saveAccent($event)"
+                (resetColor)="resetAccent()"
+              />
             </section>
           </generic-card>
         }
@@ -202,8 +180,7 @@
               <section class="panel" aria-labelledby="profile-password-title">
                 <h2 id="profile-password-title">{{ 'profile.security.title' | t }}</h2>
                 <p class="lead">{{ 'profile.security.lead' | t }}</p>
-                <div class="row">
-                  <strong class="who">{{ 'profile.security.password' | t }}</strong>
+                <div class="row end">
                   <generic-button
                     variant="primary"
                     size="sm"
@@ -218,13 +195,54 @@
             <app-secondary-email-panel />
           </div>
 
+          <!-- Opt-in/out of the staff access request notifications. -->
+          <generic-card>
+            <section class="panel" aria-labelledby="profile-notifications-title">
+              <h2 id="profile-notifications-title">
+                {{ 'profile.notificationPreferences.title' | t }}
+              </h2>
+              <p class="lead">{{ 'profile.notificationPreferences.lead' | t }}</p>
+              <div [attr.aria-busy]="notificationPreferencesLoading()">
+                <generic-switch
+                  [label]="'profile.notificationPreferences.requested' | t"
+                  [hint]="'profile.notificationPreferences.requestedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_REQUESTED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REQUESTED', $event)"
+                />
+                <generic-switch
+                  [label]="'profile.notificationPreferences.approved' | t"
+                  [hint]="'profile.notificationPreferences.approvedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_APPROVED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_APPROVED', $event)"
+                />
+                <generic-switch
+                  [label]="'profile.notificationPreferences.rejected' | t"
+                  [hint]="'profile.notificationPreferences.rejectedHint' | t"
+                  [checked]="notificationPreferences().STAFF_ACCESS_REJECTED"
+                  [disabled]="
+                    notificationPreferencesLoading() || notificationPreferenceSaving() !== null
+                  "
+                  (checkedChange)="changeNotificationPreference('STAFF_ACCESS_REJECTED', $event)"
+                />
+              </div>
+              @if (notificationPreferencesError()) {
+                <p role="alert">{{ notificationPreferencesError() }}</p>
+              }
+            </section>
+          </generic-card>
+
           <div class="security-row">
             <generic-card>
               <section class="panel" aria-labelledby="profile-sessions-title">
                 <h2 id="profile-sessions-title">{{ 'profile.security.sessionsTitle' | t }}</h2>
                 <p class="lead">{{ 'profile.security.sessionsLead' | t }}</p>
-                <div class="row">
-                  <strong class="who">{{ 'profile.security.sessions' | t }}</strong>
+                <div class="row end">
                   <generic-button
                     variant="primary"
                     size="sm"
@@ -235,9 +253,9 @@
                 </div>
               </section>
             </generic-card>
-
-            <app-access-history-panel />
           </div>
+
+          <app-access-history-panel #historyPanel [(open)]="historyPanelOpen" />
 
           <div class="security-row">
             <generic-card>

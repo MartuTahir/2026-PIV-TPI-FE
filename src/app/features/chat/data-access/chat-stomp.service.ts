@@ -9,7 +9,7 @@ const NULL_BYTE = '\x00';
 /** Line break standard in STOMP frames. */
 const LINE_FEED = '\n';
 /** Default STOMP WebSocket endpoint path relative to the current host. */
-const DEFAULT_WS_PATH = '/api/chat/ws';
+const DEFAULT_WS_PATH = '/api/notifications/chat/ws';
 /** Reconnection delay in milliseconds with linear backoff cap. */
 const RECONNECT_INTERVAL_MS = 3000;
 /** Max reconnect attempts before transitioning to terminal ERROR state. */
@@ -62,10 +62,10 @@ export class ChatStompService {
   }
 
   /**
-   * Establishes a STOMP session over WebSocket to `/api/chat/ws`.
+   * Establishes a STOMP session over WebSocket to `/api/notifications/chat/ws`.
    * If already connected or connecting, this call is idempotent.
    *
-   * @param customPath Optional relative or absolute WebSocket URL. Defaults to `/api/chat/ws`.
+   * @param customPath Optional relative or absolute WebSocket URL. Defaults to `/api/notifications/chat/ws`.
    */
   connect(customPath: string = DEFAULT_WS_PATH): void {
     if (

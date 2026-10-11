@@ -191,6 +191,19 @@ export class SubmissionTrackingService {
     );
   }
 
+  /** Records a professor's manual grade for a submitted or pending-manual attempt. */
+  grade(context: TrackingContext, attemptId: string, score: number): Observable<void> {
+    return this.http.post<void>(
+      this.challenges +
+        '/' +
+        encodeURIComponent(context.challengeId) +
+        '/intentos/' +
+        encodeURIComponent(attemptId) +
+        '/calificacion',
+      { score },
+    );
+  }
+
   private allPages<T>(endpoint: string): Observable<T[]> {
     const page = (index: number): Observable<CoursePage<T>> =>
       this.http.get<CoursePage<T>>(endpoint, { params: { page: index, size: 100 } }).pipe(

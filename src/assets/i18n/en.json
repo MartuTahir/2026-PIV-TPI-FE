@@ -391,6 +391,18 @@
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
+    "shared": "Shared in the marketplace",
+    "share": "Share in the marketplace",
+    "shareNamed": "Share {{ title }} in the marketplace",
+    "unshare": "Withdraw from the marketplace",
+    "unshareNamed": "Withdraw {{ title }} from the marketplace",
+    "sharing": {
+      "shared": "\"{{ title }}\" is now shared in the professors' marketplace.",
+      "withdrawn": "\"{{ title }}\" was withdrawn from the professors' marketplace.",
+      "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
+      "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
+      "error": "The marketplace failed while processing \"{{ title }}\". Please try again."
+    },
     "removeNamed": "Delete {{ title }}",
     "columns": {
       "title": "Title",
@@ -599,6 +611,62 @@
     "types": {
       "THEORETICAL": "Theoretical",
       "PRACTICAL": "Practical"
+    },
+    "difficulties": {
+      "BASIC": "Basic",
+      "MEDIUM": "Intermediate",
+      "ADVANCED": "Advanced"
+    }
+  },
+  "challengeMarketplace": {
+    "title": "Challenge marketplace",
+    "catalog": "Challenge catalog",
+    "breadcrumb": "Marketplace",
+    "navigation": "Marketplace navigation",
+    "description": "Theoretical challenges shared by other professors. The newest appear first.",
+    "filters": "Marketplace filters",
+    "search": "Search by title",
+    "searchPlaceholder": "E.g. recursion",
+    "clearSearch": "Clear search",
+    "difficulty": "Difficulty",
+    "allDifficulties": "All difficulties",
+    "authorNote": "The author is shown by identifier until the professor's name is available.",
+    "loading": "Loading shared challenges…",
+    "results": "{{ count }} shared challenges",
+    "errorTitle": "We couldn't load the marketplace",
+    "loadError": "Something went wrong while fetching the shared challenges. Try again.",
+    "forbidden": "Only professors can see the challenge marketplace.",
+    "retry": "Retry",
+    "listLabel": "Shared challenges",
+    "unavailable": "Unavailable",
+    "theoretical": "Theoretical",
+    "practical": "Practical",
+    "author": "Author",
+    "sharedAt": "Published",
+    "version": "Version",
+    "empty": "No shared challenges yet",
+    "emptyDetail": "When a professor publishes a theoretical challenge to the marketplace, it shows up here.",
+    "noMatches": "No challenge matches the filters",
+    "noMatchesDetail": "Try another title or difficulty.",
+    "clearFilters": "Clear filters",
+    "firstPage": "Back to the first page",
+    "noun": "challenges",
+    "showing": "Showing",
+    "of": "of",
+    "pagination": "Marketplace pagination",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "page": "Page",
+    "view": {
+      "label": "View",
+      "cards": "Cards",
+      "list": "List"
+    },
+    "columns": {
+      "challenge": "Challenge",
+      "author": "Author",
+      "sharedAt": "Published",
+      "version": "Version"
     },
     "difficulties": {
       "BASIC": "Basic",
@@ -831,10 +899,7 @@
       "profile": "Profile",
       "economy": "Economy",
       "community": "Community",
-      "gamification": "Gamification",
-      "backoffice": "Back office",
-      "access": "Access",
-      "users": "Users"
+      "gamification": "Gamification"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -851,6 +916,8 @@
       "experience": "Experience",
       "sober": "Sober",
       "customizePalette": "Customize palette in My Profile →",
+      "themeToLight": "Switch to light theme",
+      "themeToDark": "Switch to dark theme",
       "signOut": "Sign out"
     },
     "roles": {
@@ -876,11 +943,11 @@
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
       "forgot": "I forgot my password",
       "submit": "Sign in",
       "submitting": "Signing in…",
-      "noAccount": "No account yet?",
-      "register": "Sign up",
       "errors": {
         "emailInvalid": "Enter a valid email.",
         "passwordRequired": "The password is missing.",
@@ -923,6 +990,54 @@
         "text": "Taking you to your dashboard."
       }
     },
+    "staffInvitation": {
+      "title": "Activate your access",
+      "subtitle": "Complete your details to continue.",
+      "loading": "Validating invitation…",
+      "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
+      "registerTitle": "Invitation for {{ role }}",
+      "expires": "The link expires on {{ date }}.",
+      "email": "Invited email:",
+      "firstNames": "First name",
+      "lastNames": "Last name",
+      "password": "Password",
+      "confirmPassword": "Repeat password",
+      "acceptTerms": "I accept the current terms and conditions.",
+      "continue": "Continue",
+      "existingAccount": "Already have an account?",
+      "signIn": "Sign in normally",
+      "errors": {
+        "title": "We couldn't validate the invitation",
+        "invalid": "The invitation link is invalid or expired.",
+        "firstNames": "Enter your first name.",
+        "lastNames": "Enter your last name.",
+        "password": "Use at least 12 characters with uppercase, lowercase, and a number.",
+        "confirmPassword": "Repeat the password.",
+        "passwordMismatch": "The passwords do not match.",
+        "acceptTerms": "You must accept the terms.",
+        "termsUnavailable": "We couldn't load the current terms. Reload the page.",
+        "validation": "Check the details you entered."
+      },
+      "otp": {
+        "title": "Verify your email",
+        "description": "Enter the code we sent to your institutional email.",
+        "code": "Verification code",
+        "codeError": "Enter the code you received.",
+        "verify": "Verify",
+        "resend": "Resend code",
+        "resendGeneric": "If the invitation is still valid, you'll receive a new code."
+      },
+      "existing": {
+        "title": "You already have an account",
+        "description": "Sign in with your email to continue.",
+        "action": "Sign in"
+      },
+      "login": {
+        "title": "Your email is verified",
+        "description": "Sign in with your account and complete the usual verification to continue.",
+        "action": "Go to the portal"
+      }
+    },
     "passwordReset": {
       "email": "Institutional email",
       "noPrimaryAccess": "I don't have access to my primary email, send it to the backup",
@@ -953,6 +1068,205 @@
       "missing": "The link has no valid token.",
       "backToPlatform": "Back to the platform",
       "login": "Sign in"
+    }
+  },
+  "admin": {
+    "whitelist": {
+      "inviteLabel": "Invite by email",
+      "inviteHint": "The person will receive a link to complete registration.",
+      "invite": "Invite",
+      "inviting": "Sending…",
+      "invitationColumn": "Invitation",
+      "entriesTable": "Whitelisted emails",
+      "noActiveInvitation": "No active invitation",
+      "resendInvitation": "Resend link",
+      "invitationCreated": "The invitation was created. The person will receive a link to continue.",
+      "resendGeneric": "If the invitation is still available, a new link will be sent.",
+      "errors": {
+        "roleDenied": "You don't have permission to grant that role.",
+        "invitationCreate": "We couldn't create the invitation for that email.",
+        "institutional": "The email has to be an institutional address.",
+        "duplicate": "That email is already enabled or already has an account.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "validation": "Check the email address you entered.",
+        "resend": "We couldn't resend the invitation."
+      },
+      "invitationStates": {
+        "ISSUED": "Sent",
+        "REGISTERING": "Registration in progress",
+        "OTP_PENDING": "Awaiting verification",
+        "VERIFIED": "Verified",
+        "SUPERSEDED": "Completed",
+        "REVOKED": "Revoked",
+        "EXPIRED": "Expired",
+        "LOCKED": "Locked"
+      }
+    },
+    "backoffice": {
+      "title": "Backoffice",
+      "nav": {
+        "home": "Overview",
+        "location": "Location in the Backoffice"
+      },
+      "groups": {
+        "accounts": "Accounts",
+        "config": "Configuration",
+        "ai": "AI",
+        "monitoring": "Monitoring",
+        "reports": "Reports and audit"
+      },
+      "sections": {
+        "users": "Users",
+        "whitelist": "Access requests",
+        "parameters": "Parameters",
+        "providers": "LLM providers",
+        "models": "LLM models",
+        "calibration": "Calibration",
+        "alerts": "Alerts and thresholds",
+        "ingestion": "Data monitor",
+        "teacherPanel": "Teacher panel",
+        "kpis": "Survey KPIs",
+        "reportBuilder": "Report builder",
+        "audit": "Audit"
+      },
+      "screens": {
+        "parameterHistory": "History of {{ name }}",
+        "goldenSetRuns": "Calibration runs",
+        "goldenSetCases": "Golden set cases",
+        "course": "Course {{ name }}",
+        "userCreate": "New administrator",
+        "userRole": "Change role"
+      },
+      "parameters": {
+        "export": "Export"
+      },
+      "home": {
+        "title": "Overview",
+        "greeting": "Welcome, {{ name }}!",
+        "lede": {
+          "none": "All good",
+          "one": "1 thing needs your attention",
+          "many": "{{ count }} things need your attention"
+        },
+        "updatedAt": "Updated {{ time }}",
+        "refresh": "Refresh data",
+        "course": {
+          "label": "Course",
+          "none": "No courses",
+          "noneHint": "There are no courses with alerts or surveys to pick yet.",
+          "search": "Search course…",
+          "noResults": "No course matches",
+          "option": "Course {{ name }}"
+        },
+        "stats": {
+          "label": "Platform status",
+          "alerts": {
+            "label": "Open alerts",
+            "none": "No active alerts"
+          },
+          "risk": {
+            "label": "High-risk students",
+            "of": "of {{ total }}",
+            "hint": "Course {{ course }}",
+            "noCourse": "No course selected"
+          },
+          "csat": {
+            "label": "Satisfaction",
+            "hint": "{{ count }} responses",
+            "insufficient": "Not enough responses"
+          },
+          "data": {
+            "label": "Data up to date",
+            "of": "of {{ total }} sources",
+            "ok": "All of them are sending events",
+            "stale": "{{ count }} not sending on time"
+          }
+        },
+        "attention": {
+          "title": "Needs attention",
+          "sub": "Sorted by urgency",
+          "allClear": "All good. Nothing needs attention.",
+          "more": "View {{ count }} more",
+          "severity": {
+            "danger": "Urgent",
+            "warning": "Warning"
+          },
+          "alert": {
+            "title": "{{ indicator }} beyond threshold",
+            "detailCourse": "Course {{ course }} · value {{ value }} · {{ when }}",
+            "detailPlatform": "Whole platform · value {{ value }} · {{ when }}",
+            "action": "View alert"
+          },
+          "risk": {
+            "titleOne": "1 high-risk student",
+            "titleMany": "{{ count }} high-risk students",
+            "detail": "Course {{ course }}",
+            "action": "View students"
+          },
+          "stale": {
+            "title": "{{ source }} is not sending events",
+            "detail": "Last event {{ when }} · limit {{ threshold }} min",
+            "detailNever": "Never sent events · limit {{ threshold }} min",
+            "action": "Check source"
+          }
+        },
+        "ago": {
+          "minutes": "{{ count }} min ago",
+          "hours": "{{ count }} h ago",
+          "days": "{{ count }} d ago"
+        },
+        "indicators": {
+          "FAILURE_RATE": "Failure rate",
+          "INACTIVITY_DAYS": "Days of inactivity",
+          "HIGH_RISK_STUDENTS_RATE": "High-risk students",
+          "DROPOUT_RATE": "Dropout rate",
+          "CSAT_SATISFACTION": "CSAT: Satisfaction",
+          "CSAT_DETRACTORS": "CSAT: Detractors"
+        },
+        "changes": {
+          "title": "Latest changes",
+          "link": "View audit",
+          "empty": "No changes recorded yet."
+        },
+        "riskChart": {
+          "title": "Course risk",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low",
+          "link": "View teacher panel",
+          "emptyTitle": "No courses with data",
+          "emptyDescription": "There are no courses with surveys or alerts to show yet."
+        },
+        "csatChart": {
+          "title": "Satisfaction by course",
+          "caption": "4 and 5 star responses",
+          "link": "View surveys",
+          "emptyTitle": "Not enough responses",
+          "emptyDescription": "No course has a large enough sample of responses yet."
+        },
+        "freshness": {
+          "title": "Data freshness",
+          "sub": "Minutes without events",
+          "link": "View data monitor",
+          "late": "Late",
+          "ok": "Up to date",
+          "minutes": "{{ count }} min",
+          "never": "No events",
+          "emptyTitle": "No sources registered",
+          "emptyDescription": "No source has sent events yet."
+        },
+        "state": {
+          "loading": "Loading data",
+          "error": "This data could not be loaded.",
+          "retry": "Try again"
+        },
+        "manager": {
+          "lead": "From here you manage the accounts of the platform.",
+          "navLabel": "Quick links",
+          "none": "Your role has no Backoffice sections available."
+        }
+      }
     }
   },
   "profile": {
@@ -1057,6 +1371,7 @@
       "errorTitle": "We couldn't load your courses",
       "errorDescription": "Try again in a few seconds.",
       "enter": "Open",
+      "enterCourse": "Open {{ course }}",
       "columns": {
         "course": "Course",
         "period": "Term"
@@ -1082,17 +1397,34 @@
       "noun": "students",
       "showing": "Showing",
       "of": "of",
-      "perPage": "Per page",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "columns": {
         "student": "Student",
         "email": "Email",
         "legajo": "File no."
-      }
+      },
+      "perPage": "Per page"
     },
     "professor": {
       "title": "Access for your team",
       "lead": "Ask to enable the email of colleagues or teaching assistants before they sign up.",
       "action": "Request access"
+    },
+    "whitelistRequest": {
+      "sent": "We sent the request. An administrator or manager will review it.",
+      "sentTitle": "Request sent",
+      "errorTitle": "The request could not be sent",
+      "dismiss": "Got it",
+      "errors": {
+        "validation": "Check the email address you entered.",
+        "accessDenied": "You don't have permission to send this request.",
+        "duplicate": "There is already a pending request for that email.",
+        "alreadyRegistered": "That email is already registered.",
+        "alreadyRegisteredOtherRole": "That email is already registered as {{ role }}. To give them another role, manage it from the user administration panel.",
+        "institutional": "The email has to be an institutional address.",
+        "generic": "We couldn't send the request. Try again."
+      }
     },
     "admin": {
       "title": "Platform access",
@@ -1140,8 +1472,7 @@
       "reset": "Reset",
       "save": "Save",
       "saved": "Colour saved: {{ hex }}",
-      "resetDone": "Colour reset to the theme default",
-      "accentSober": "The Fabio style uses its own palette, so the accent colour can only be customised in the Arcade style."
+      "resetDone": "Colour reset to the theme default"
     },
     "security": {
       "title": "Account security",
@@ -1154,6 +1485,21 @@
       "manageSessions": "Manage sessions",
       "mustChangeTitle": "Update your password",
       "mustChange": "Please update your password to secure your account before your next sign-in."
+    },
+    "notificationPreferences": {
+      "title": "Access request notifications",
+      "lead": "Choose which request updates you want to receive.",
+      "requested": "Pending access requests",
+      "requestedHint": "Notify me when a new request needs review.",
+      "approved": "Approved requests",
+      "approvedHint": "Notify me when a request I submitted is approved.",
+      "rejected": "Rejected requests",
+      "rejectedHint": "Notify me when a request I submitted is rejected.",
+      "errors": {
+        "invalid": "The preference couldn't be saved. Check the option and try again.",
+        "load": "We couldn't load notification preferences.",
+        "save": "We couldn't save notification preferences. Try again."
+      }
     },
     "sessions": {
       "back": "Back to profile",
@@ -1171,8 +1517,6 @@
       "close": "Close",
       "location": "Location",
       "locationUnavailable": "Location unavailable",
-      "ip": "IP",
-      "unavailable": "Unavailable",
       "startedAt": "Started",
       "lastUsedAt": "Last used",
       "noData": "No data",
@@ -1252,10 +1596,13 @@
     "activity": {
       "title": "Account activity",
       "last": "Last access",
+      "memberSince": "Member since",
+      "viewHistory": "View access history →",
       "first": "First access"
     },
     "accessHistory": {
       "title": "Access history",
+      "summary": "Who signed in to your account, when and from where.",
       "lead": "The sign-ins to your account, newest first. If you see one you don't recognise, change your password.",
       "retention": "We keep your history for {{ days }} days; older sign-ins are deleted.",
       "retentionOne": "We keep your history for {{ days }} day; older sign-ins are deleted.",
@@ -1266,6 +1613,9 @@
       "empty": "No sign-ins recorded yet.",
       "unknownPlace": "Unknown location",
       "unknownDate": "Unknown date",
+      "unknownDevice": "Unknown",
+      "pageSizeOption": "{{ size }} per page",
+      "pageSizeButton": "Show {{ size }}",
       "noun": "sign-ins",
       "showing": "Showing",
       "of": "of",
@@ -1276,21 +1626,63 @@
       "columns": {
         "when": "Date and time",
         "place": "Location",
-        "ip": "IP address"
+        "device": "Device"
       }
     },
     "details": {
+      "title": "Profile details",
+      "subtitle": "Optional information about you that you can fill in and change.",
+      "edit": "Edit details",
+      "country": "Country",
+      "countryPlaceholder": "Choose a country",
+      "city": "City",
+      "timeZone": "Time zone",
+      "timeZonePlaceholder": "Choose a time zone",
+      "localTime": "it is now {{ time }}",
+      "notSet": "Not specified",
+      "emailVisible": "Show my email to course members",
+      "yes": "Yes",
+      "no": "No",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "saveErrorTitle": "We could not save your changes",
       "errors": {
+        "maxLength": "Maximum {{ max }} characters.",
+        "html": "HTML code is not allowed.",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }
     }
+  },
+  "onboarding": {
+    "loading": "Loading…",
+    "entering": "Entering the portal…"
   },
   "levelHud": {
     "level": "Level",
     "max": "Max level",
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
+  },
+  "shop": {
+    "title": "Dungeon Bazaar",
+    "closeTitle": "Leave the bazaar",
+    "exit": "EXIT",
+    "moveHint": "WASD / Arrows: Move",
+    "nearCounter": "AT THE COUNTER",
+    "entering": "Entering the Dungeon Bazaar...",
+    "leaving": "Leaving the bazaar...",
+    "waitNote": "The medieval merchant's bazaar awaits you"
+  },
+  "market": {
+    "title": "Market",
+    "open": "OPEN",
+    "pressAction": "Press",
+    "enterShop": "or tap to enter the Market",
+    "openMarket": "or tap to open the Market",
+    "enterCta": "Enter the shop 🏪",
+    "openCta": "Go to the Market 🏪"
   },
   "myQuiz": {
     "back": "Challenge catalog",
@@ -1421,6 +1813,67 @@
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     }
   },
+  "salesSummary": {
+    "open": "Sales summary",
+    "title": "Sales summary",
+    "subtitle": "Coins spent and orders for the course in the chosen period.",
+    "back": "Back to management",
+    "loading": "Loading sales summary...",
+    "period": {
+      "legend": "Period",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear period",
+      "invalid": "The “From” date cannot be later than the “To” date."
+    },
+    "error": {
+      "title": "We could not load the sales summary",
+      "fallback": "We could not load the course sales summary.",
+      "retry": "Retry"
+    },
+    "stats": {
+      "totalCoinsSpent": "Coins spent",
+      "confirmedOrders": "Confirmed orders",
+      "failedOrders": "Failed orders"
+    },
+    "offers": {
+      "title": "Sales by offer",
+      "offer": "Offer",
+      "unitsSold": "Units sold",
+      "coinsSpent": "Coins spent",
+      "empty": "There were no sales in this period.",
+      "noMatch": "No offers match your search.",
+      "search": {
+        "label": "Search offers",
+        "placeholder": "Search by offer name",
+        "clear": "Clear search"
+      },
+      "pager": {
+        "noun": "offers",
+        "nav": "Pagination of",
+        "showing": "Showing",
+        "of": "of",
+        "previous": "Previous page",
+        "next": "Next page",
+        "page": "Page"
+      },
+      "unnamed": "Unnamed offer (#{{ id }})"
+    },
+    "failures": {
+      "title": "Failed orders by reason",
+      "reason": "Reason",
+      "count": "Orders",
+      "empty": "There were no failed orders in this period.",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "Insufficient funds",
+        "ITEM_PROVISION_FAILED": "The item could not be delivered",
+        "HOLD_NOT_SETTLED": "The coin hold could not be settled",
+        "EXPIRED": "The order expired",
+        "REJECTED": "The coin hold was rejected"
+      }
+    },
+    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list."
+  },
   "marketplace": {
     "purchases": {
       "title": "My purchases",
@@ -1469,6 +1922,15 @@
       "uncreditedTitle": "We could not deliver your item",
       "uncreditedDetail": "Coins were deducted but the item could not be credited. Contact your teacher. Do not buy the same item again.",
       "insufficient": "You do not have enough coins. You were not charged."
+    }
+  },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Tie broken by badges",
+      "lostLives": "Tie broken by lost lives",
+      "completedExercises": "Tie broken by exercises",
+      "shared": "Shared position",
+      "legend": "With the same XP, the position is set by more badges, fewer lost lives and more completed exercises, in that order."
     }
   },
   "chat": {
@@ -1522,6 +1984,485 @@
       "errorTooLong": "The reason can be up to 500 characters.",
       "errorConflict": "A pending review already exists for this message.",
       "errorGeneric": "Could not send the request. Try again."
+    },
+    "courseChannel": {
+      "title": "Course channel",
+      "statusActive": "Active",
+      "statusDraft": "Draft",
+      "statusReadOnly": "Read only",
+      "loading": "Loading channel",
+      "errorTitle": "Error",
+      "loadError": "Could not load the channel.",
+      "retry": "Retry",
+      "emptyTitle": "No messages",
+      "emptyDescription": "There are no messages in this channel yet.",
+      "readOnlyTitle": "Read only",
+      "readOnlyNotice": "The course is archived: you can read the history but cannot send messages.",
+      "sendError": "Could not send the message.",
+      "inputLabel": "Message",
+      "placeholder": "Type a message…",
+      "send": "Send",
+      "sending": "Sending…",
+      "roleProfessor": "Professor",
+      "roleProfessorAria": "Message sent by the professor",
+      "roleStudent": "Student",
+      "roleStudentAria": "Message sent by a student",
+      "draftUnavailableTitle": "Channel unavailable",
+      "draftUnavailableDescription": "The channel is not published yet."
+    },
+    "teacherDirect": {
+      "title": "Contact students",
+      "lead": "Pick a course to see its students and open a direct chat.",
+      "cohortsLabel": "Teacher courses",
+      "statusActive": "Active",
+      "statusArchived": "Archived",
+      "statusDraft": "Draft",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Name or student number",
+      "loadingStudents": "Loading students",
+      "noCohortsTitle": "No courses",
+      "noCohortsDescription": "When you have courses assigned, they will appear here.",
+      "noStudentsTitle": "No students",
+      "noStudentsDescription": "No students match the search.",
+      "openChat": "Open chat",
+      "openError": "Could not open the chat.",
+      "institutionalLabel": "Institutional Teacher Message",
+      "institutionalAria": "Institutional message sent by the teacher",
+      "conversationTitle": "Conversation with the teacher",
+      "loadingConversation": "Loading conversation",
+      "errorTitle": "Error",
+      "loadError": "Could not load the conversation.",
+      "retry": "Retry",
+      "emptyTitle": "No messages",
+      "emptyDescription": "There are no messages in this conversation yet.",
+      "readOnlyTitle": "Read only",
+      "readOnlyNotice": "You cannot send messages in this conversation.",
+      "sendError": "Could not send the message.",
+      "inputLabel": "Message",
+      "placeholder": "Type a message…",
+      "send": "Send"
+    },
+    "adminSupport": {
+      "title": "Chat support",
+      "lead": "Search a user, write the reason and open a support conversation.",
+      "searchLabel": "Search user",
+      "searchPlaceholder": "Name, email or student number",
+      "loadingDirectory": "Loading users",
+      "noUsersTitle": "No users",
+      "noUsersDescription": "No users match the search.",
+      "errorTitle": "Error",
+      "loadError": "Could not load the user directory.",
+      "retry": "Retry",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "E.g.: verify an incident with your submission",
+      "reasonHint": "Up to 100 characters. Required to open the support chat.",
+      "openSupport": "Open support",
+      "openError": "Could not open the support conversation.",
+      "bannerLabel": "Official Support / Administration message",
+      "bannerMessage": "This message comes from the platform administration."
+    }
+  },
+  "invitation": {
+    "page": {
+      "title": "You've been invited to a cohort",
+      "invitationFor": "Invitation for {{ email }}",
+      "otherSession": {
+        "prefix": "You are signed in as",
+        "middle": "; this invitation is for",
+        "suffix": "."
+      },
+      "loggingOut": "Signing out…",
+      "logoutAndContinue": "Sign out and continue",
+      "goToLogin": "Go to sign in",
+      "intro": "You received an invitation to enroll in a cohort. Select the button to view it; viewing it does not use it.",
+      "loading": "Checking…",
+      "continue": "Continue with my invitation",
+      "invalidLink": "The link does not have a valid invitation token.",
+      "peekFailed": "We couldn't read the invitation. Please try again in a few minutes.",
+      "kind": {
+        "new": "You don't have an account on the platform yet. Fill in your details and upload a photo to create one and enroll.",
+        "existing": "You already have an account on the platform. Enter the cohort code to enroll.",
+        "resume": "You didn't finish registering. Pick up where you left off to enroll.",
+        "newAction": "Create my account",
+        "existingAction": "I already have an account, continue",
+        "resumeAction": "Continue my registration"
+      }
+    },
+    "register": {
+      "title": "Create your account",
+      "courseSubtitle": "Invitation to {{ courseName }}",
+      "subtitle": "Fill in your details to join",
+      "email": "Institutional email",
+      "emailHint": "This is the email address that received the invitation and cannot be changed.",
+      "firstNames": "First names",
+      "firstNamesRequired": "Enter your first name.",
+      "lastNames": "Last names",
+      "lastNamesRequired": "Enter your last name.",
+      "studentNumber": "Student number",
+      "studentNumberRequired": "Enter your student number.",
+      "password": "Password",
+      "passwordRequirements": "The password does not meet the requirements below.",
+      "passwordHint": "At least 12 characters, with an uppercase letter, a lowercase letter, and a number.",
+      "confirmPassword": "Confirm password",
+      "passwordMismatch": "The passwords do not match.",
+      "photoLegend": "Profile photo (optional)",
+      "choosePhoto": "Choose photo",
+      "uploadingPhoto": "Uploading…",
+      "removePhoto": "Remove",
+      "photoHint": "JPG, PNG, or WebP, up to 5 MB.",
+      "invalidPhotoType": "Choose a JPG, PNG, or WebP image.",
+      "photoTooLarge": "The image cannot be larger than 5 MB.",
+      "photoUploadFailed": "We couldn't upload the photo. Please try again.",
+      "acceptTerms": "I accept the Terms and Conditions",
+      "termsRequired": "You must accept the terms and conditions.",
+      "viewTerms": "View terms",
+      "termsVersion": "(version {{ version }})",
+      "termsLoadFailed": "We couldn't load the terms. Reload the page.",
+      "currentTermsLoadFailed": "We couldn't load the current terms and conditions. Reload the page.",
+      "creatingAccount": "Creating account",
+      "createAccount": "Create my account",
+      "submitFailed": "We couldn't complete the registration. Please try again."
+    },
+    "verify": {
+      "title": "Check your email",
+      "subtitleWithEmail": "We sent a six-digit code to {{ email }}",
+      "subtitle": "We sent a six-digit code",
+      "code": "Verification code",
+      "verifying": "Verifying...",
+      "verify": "Verify code",
+      "resending": "Resending...",
+      "resendIn": "Resend in {{ seconds }} s",
+      "resend": "Resend code",
+      "goToLogin": "Go to sign in",
+      "tooManyAttempts": "Too many attempts. Wait {{ seconds }} seconds and try again.",
+      "verifyFailed": "We couldn't verify the code. Please try again.",
+      "resent": "We sent you a new code. Check your email.",
+      "resendFailed": "We couldn't resend the code. Please try again."
+    },
+    "redeem": {
+      "title": "Join the cohort",
+      "courseSubtitle": "Cohort {{ courseName }}",
+      "subtitle": "Enter the cohort code",
+      "code": "Cohort code",
+      "codePlaceholder": "E.g. PIV-2026",
+      "codeHint": "Your professor can share it with you. If you don't have it, ask them for it.",
+      "goToLogin": "Go to sign in",
+      "joining": "Joining...",
+      "join": "Join the cohort",
+      "submitFailed": "We couldn't join the cohort. Please try again.",
+      "sessionFailed": "Your code was redeemed, but we could not sign you in. Try again.",
+      "retrySession": "Retry sign-in"
+    }
+  },
+  "cohort": {
+    "invitations": {
+      "title": "Invitations",
+      "subtitle": "Track roster invitations: who has received one, who has registered, and who has not enrolled yet.",
+      "exporting": "Exporting...",
+      "export": "Export undelivered",
+      "exportFileName": "undelivered-invitations-{{ cohortId }}.csv",
+      "sendToNotInvited": "Invite those not yet invited",
+      "refresh": "Refresh",
+      "summary": {
+        "label": "Invitation summary",
+        "people": "people in the cohort roster",
+        "expired": "{{ count }} expired links without enrollment.",
+        "unfinished": "{{ count }} have not finished after {{ days }} days."
+      },
+      "search": "Search",
+      "searchPlaceholder": "Student number or institutional email",
+      "status": {
+        "label": "Invitation status",
+        "all": "All statuses",
+        "notInvited": "Not invited",
+        "pendingSend": "Pending send",
+        "queued": "Queued",
+        "sent": "Sent",
+        "notDelivered": "Undelivered",
+        "registered": "Registered",
+        "enrolled": "Enrolled",
+        "locked": "Locked",
+        "skipped": "Skipped"
+      },
+      "loading": "Loading invitations",
+      "loadingDescription": "Loading the cohort invitations...",
+      "loadFailed": "The invitations could not be loaded",
+      "retry": "Try again",
+      "empty": {
+        "filteredTitle": "No results for this filter",
+        "title": "No invitations in the roster",
+        "filteredDescription": "Try another status or clear the search.",
+        "description": "Load the roster and activate the cohort to send invitations."
+      },
+      "goToRoster": "Go to roster",
+      "columns": {
+        "studentNumber": "Student number",
+        "name": "Name",
+        "email": "Institutional email",
+        "sent": "Sent",
+        "status": "Status",
+        "kind": "Type",
+        "reason": "Reason",
+        "attempts": "Attempts",
+        "actions": "Actions"
+      },
+      "resendFor": "Resend invitation to {{ email }}",
+      "resend": "Resend",
+      "pagination": {
+        "label": "Invitation pagination",
+        "info": "Page {{ page }} of {{ totalPages }} ({{ count }} records)",
+        "previous": "Previous page",
+        "next": "Next page"
+      },
+      "confirm": {
+        "title": "Send invitations",
+        "subtitle": "Everyone on the roster who has not received an invitation yet will be invited.",
+        "close": "Close confirmation",
+        "message": "Do you want to send this cohort's pending invitations? Sending is asynchronous, so you can track the status from this panel.",
+        "cancel": "Cancel",
+        "sending": "Sending...",
+        "submit": "Confirm send"
+      },
+      "sent": {
+        "unconfirmed": "Send not confirmed"
+      },
+      "kind": {
+        "new": "New account",
+        "existing": "Existing account",
+        "resume": "Registration pending"
+      },
+      "errors": {
+        "loadFailed": "The cohort invitations could not be retrieved."
+      },
+      "actions": {
+        "sendSuccessTitle": "Invitations sent",
+        "sendSuccess": "Invitations were requested for {{ count }} people who did not have one yet.",
+        "sendFailedTitle": "Could not send invitations",
+        "sendFailed": "We couldn't send the invitations. Please try again.",
+        "resendSuccessTitle": "Invitation resent",
+        "resendSuccess": "A new link was created and sent to {{ email }}.",
+        "cannotResend": "This invitation cannot be resent.",
+        "resendRejectedTitle": "Not resent",
+        "resendFailedTitle": "Could not resend",
+        "resendFailed": "We couldn't resend the invitation. Please try again.",
+        "exportFailedTitle": "Could not export",
+        "exportFailed": "We couldn't generate the undelivered CSV."
+      }
+    },
+    "settings": {
+      "invitations": {
+        "legend": "Invitations",
+        "linkTtl": "Link validity (hours)",
+        "alertDays": "Days before notifying the professor",
+        "hint": "The invitation link expires after {{ linkTtl }} hours (between {{ minLinkTtl }} and {{ maxLinkTtl }}; default {{ defaultLinkTtl }}). The professor is notified after {{ alertDays }} days without completion (between {{ minAlertDays }} and {{ maxAlertDays }}; default {{ defaultAlertDays }}).",
+        "linkTtlError": "Enter an integer between {{ min }} and {{ max }}.",
+        "alertDaysError": "Enter an integer between {{ min }} and {{ max }}."
+      }
+    }
+  },
+  "csvImport": {
+    "addedTitle": "Student added",
+    "addedMessage": "We added {{ email }} to the roster. The invitation is sent when you activate the cohort.",
+    "invitedTitle": "Student invited",
+    "invitedMessage": "We sent the invitation to {{ email }}. You can follow its status under Invitations.",
+    "importedTitle": "Roster imported",
+    "duplicateEntry": "That email is already in the cohort roster.",
+    "addFailed": "The email could not be added to the roster.",
+    "intro": {
+      "newTemplate": "The new template only needs the column",
+      "legacyTemplate": "; the backend also accepts the previous four-column sheet (",
+      "legacyTemplateSuffix": ") if you already have it filled out."
+    },
+    "singleEmail": {
+      "title": "Add one email",
+      "label": "Institutional email",
+      "placeholder": "student@frc.utn.edu.ar",
+      "adding": "Adding...",
+      "add": "Add to roster",
+      "hint": "Adds one row to the roster. If the cohort is active, the invitation is sent right away; in a draft, it waits until activation.",
+      "required": "Enter the institutional email.",
+      "invalid": "Enter a valid email."
+    },
+    "processed": "{{ processed }} rows were processed ({{ added }} added).",
+    "importFailed": "The roster could not be submitted."
+  },
+  "accounting": {
+    "page": {
+      "title": "Economy",
+      "walletSubtitle": "Your lives, coins, XP and items in each course, with the detail of every movement.",
+      "inventorySubtitle": "Your items in each course: equipped, in use by a challenge in progress and available.",
+      "wallet": "Wallet",
+      "inventory": "Inventory",
+      "loadingCourses": "Loading your courses...",
+      "loadingEconomy": "Loading your economy...",
+      "noCoursesTitle": "No courses",
+      "noCoursesDescription": "Once you enroll in a course, its economy shows up here."
+    },
+    "errors": {
+      "no-account": {
+        "title": "You have no account in this course yet",
+        "description": "It is created once Courses confirms your enrollment. Try again in a while."
+      },
+      "forbidden": {
+        "title": "You cannot see this economy",
+        "description": "This section is only for the students of the course."
+      },
+      "unavailable": {
+        "title": "The service is not available",
+        "description": "We could not reach the server. Try again in a few seconds."
+      },
+      "unknown": {
+        "title": "We could not load your economy",
+        "description": "Something unexpected happened. Try again in a few seconds."
+      },
+      "retry": "Retry",
+      "reference": "Reference code:"
+    },
+    "scopes": {
+      "ALL": {
+        "label": "All challenges",
+        "description": "Work in any challenge"
+      },
+      "PRACTICAL_ONLY": {
+        "label": "Practical",
+        "description": "Only in practical challenges"
+      },
+      "THEORETICAL_ONLY": {
+        "label": "Theoretical",
+        "description": "Only in theoretical challenges"
+      },
+      "NO_EXAMS": {
+        "label": "No exams",
+        "description": "In any challenge that is not an exam"
+      },
+      "UNSPECIFIED": {
+        "label": "No scope",
+        "description": "Accounting does not report which challenges it applies to"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Available",
+      "EQUIPPED": "Equipped",
+      "RESERVED": "In use by a challenge",
+      "CONSUMED": "Consumed"
+    },
+    "stats": {
+      "ariaLabel": "Course summary",
+      "lives": "Lives",
+      "coins": "Coins",
+      "xp": "XP",
+      "filterMovements": "Filter movements",
+      "xpBar": "Level XP",
+      "xpUnavailable": "XP not available right now.",
+      "levelProgress": "Level {{ level }} · {{ missing }} XP to level {{ next }}",
+      "levelMax": "Level {{ level }} · top level"
+    },
+    "inventory": {
+      "backpackOf": "{{ course }} backpack",
+      "equippedOne": "{{ count }} item equipped",
+      "equippedOther": "{{ count }} items equipped",
+      "nothingEquipped": "You have not equipped any item in this course yet.",
+      "reservedTitle": "In use by a challenge",
+      "reservedHint": "They stay reserved until the challenge ends.",
+      "readOnly": "Equipping and unequipping items from here is not available yet.",
+      "search": "Search an item",
+      "noAvailable": "You have no available items in this course."
+    },
+    "carousel": {
+      "previous": "Previous {{ section }}",
+      "next": "Next {{ section }}",
+      "empty": "No available items"
+    },
+    "slot": {
+      "empty": "Empty slot",
+      "uses": "{{ charges }} uses"
+    },
+    "backpack": {
+      "label": "Course backpack"
+    },
+    "panel": {
+      "title": "Inventory",
+      "items": "{{ count }} items",
+      "equipped": "Equipped",
+      "nothingEquipped": "You have not equipped any item yet.",
+      "reserved": "{{ count }} in use by a challenge",
+      "available": "Available",
+      "availableKinds": "{{ count }} kinds",
+      "noAvailable": "You have no available items in this course.",
+      "legend": "Legend",
+      "detailHint": "Tap an item to see what it does and which challenges it applies to.",
+      "market": "Market",
+      "viewInventory": "View inventory"
+    },
+    "summary": {
+      "title": "Equipment summary",
+      "lives": "Lives",
+      "livesAtStake": "({{ count }} at stake in a challenge)",
+      "equipped": "Equipped",
+      "reserved": "In use by a challenge",
+      "byScope": "Equipped by scope",
+      "loading": "Loading the summary..."
+    },
+    "movements": {
+      "title": "Movements",
+      "resource": "Resource",
+      "resources": {
+        "all": "All",
+        "coins": "Coins",
+        "lives": "Lives"
+      },
+      "searchLabel": "Challenge or class",
+      "searchPlaceholder": "Search by name",
+      "period": "Period",
+      "periods": {
+        "1": "Last month",
+        "3": "Last 3 months",
+        "12": "Last year"
+      },
+      "inPeriod": "In this period:",
+      "coinsUnit": "coins",
+      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "loading": "Loading movements...",
+      "loadErrorTitle": "We could not load your movements",
+      "loadErrorDescription": "Try again in a few seconds.",
+      "emptyTitle": "No movements",
+      "emptyDescription": "There are no movements with these filters in the chosen period.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "units": {
+        "coinOne": "coin",
+        "coinOther": "coins",
+        "lifeOne": "life",
+        "lifeOther": "lives"
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Challenge",
+          "DIRECT_PURCHASE_DEBIT": "Market · Purchase",
+          "AUCTION_WIN_DEBIT": "Market · Auction",
+          "COINS_REVERSAL": "Reversal"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Starting lives",
+          "CHALLENGE_DEDUCT": "Challenge",
+          "CHALLENGE_RECOVERY_CREDIT": "Recovery",
+          "LIFE_PURCHASE_CREDIT": "Market · Purchase",
+          "LIFE_REVERSAL": "Reversal"
+        }
+      }
+    },
+    "purchases": {
+      "title": "Purchases in progress",
+      "total": "{{ amount }} coins reserved",
+      "empty": "You have no purchases in progress.",
+      "loading": "Loading your purchases in progress...",
+      "expires": "The reservation expires on {{ when }}",
+      "coins": "{{ amount }} coins",
+      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Market purchase",
+        "AUCTION_BID": "Auction bid"
+      }
     }
   }
 }

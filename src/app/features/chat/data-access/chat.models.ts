@@ -5,7 +5,7 @@
  */
 
 /**
- * Channel returned by `GET /api/chat/channels`.
+ * Channel returned by `GET /api/notifications/chat/channels`.
  * The HTTP interceptor turns the snake_case wire into these camelCase fields.
  */
 export interface ChatRoom {
@@ -22,8 +22,11 @@ export type ConversationKind =
 /** Who may read or write a room. */
 export type RoomAccess = 'OPEN' | 'CLOSED' | 'HIDDEN';
 
-/** Role a person has inside one room. */
-export type ParticipantRole = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'AGENT';
+/**
+ * Role the chat service accepts on directory and open.
+ * The wire values match `X-User-Roles`: PROFESSOR, STUDENT, ADMIN, GESTOR.
+ */
+export type ParticipantRole = 'STUDENT' | 'PROFESSOR' | 'ADMIN' | 'GESTOR';
 
 /** What an archive keeps. The interceptor reads the snake_case wire. */
 export interface ArchiveFlags {
@@ -32,7 +35,7 @@ export interface ArchiveFlags {
   readonly pendingModerationKept: boolean;
 }
 
-/** One room returned by `GET /api/chat/conversations`. */
+/** One room returned by `GET /api/notifications/chat/conversations`. */
 export interface Conversation {
   readonly id: string;
   readonly kind: ConversationKind;
@@ -57,7 +60,7 @@ export interface DirectoryCourse {
   readonly teacherIds: readonly string[];
 }
 
-/** `POST /api/chat/directory`. Chat does not own users, so the caller supplies them. */
+/** `POST /api/notifications/chat/directory`. Chat does not own users, so the caller supplies them. */
 export interface DirectoryRequest {
   readonly actor: DirectoryPerson;
   readonly people: readonly DirectoryPerson[];
@@ -72,10 +75,15 @@ export interface ConversationOffer {
   readonly access: RoomAccess;
 }
 
-/** `POST /api/chat/conversations`. Opens the room for one offer. */
+/**
+ * `POST /api/notifications/chat/conversations`.
+ * Opens the room for one peer. `course` is null for an admin talking to anyone.
+ */
 export interface OpenConversationRequest {
   readonly actor: DirectoryPerson;
-  readonly offer: ConversationOffer;
+  readonly peer: DirectoryPerson;
+  readonly course: DirectoryCourse | null;
+  readonly reason?: string | null;
 }
 
 /** Spanish label for a room kind. */
@@ -94,7 +102,7 @@ export function conversationKindLabel(kind: ConversationKind): string {
   }
 }
 
-/** One stored line from `GET /api/chat/channels/{channelId}/messages`. */
+/** One stored line from `GET /api/notifications/chat/channels/{channelId}/messages`. */
 export interface ChannelMessage {
   readonly id: string;
   readonly authorId: string;
@@ -118,8 +126,32 @@ export interface ChatLiveMessage {
   readonly createdAt: string;
 }
 
+/** Lifecycle of a channel, as the backend reports it for a course group. */
+export type CourseChannelStatus = 'DRAFT' | 'ACTIVE' | 'READ_ONLY';
+
+/** Kind of channel the chat service exposes. */
+export type ChannelType = 'COURSE_GROUP' | 'STUDENT_DIRECT' | 'TEACHER_DIRECT' | 'SUPPORT';
+
+/** One member of a course channel with the role they hold inside it. */
+export interface CourseChannelMember {
+  readonly userId: string;
+  readonly role: string;
+}
+
 /**
- * Legacy HTTP payload returned by `POST /api/chat/messages`.
+ * `GET /api/notifications/chat/courses/{courseId}/channel`.
+ * The case converter turns the snake_case wire into these camelCase fields.
+ */
+export interface CourseChannel {
+  readonly id: string;
+  readonly courseId: string;
+  readonly type: ChannelType;
+  readonly status: CourseChannelStatus;
+  readonly members: readonly CourseChannelMember[];
+}
+
+/**
+ * Legacy HTTP payload returned by `POST /api/notifications/chat/messages`.
  * Kept for backward compatibility with existing REST endpoints.
  */
 export interface ChatMessageDto {
@@ -136,7 +168,7 @@ export interface ChatMessageDto {
 /** Lifecycle status for a blocked-message appeal. */
 export type ChatAppealStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-/** Request payload for `POST /api/chat/messages/{messageId}/appeals`. */
+/** Request payload for `POST /api/notifications/chat/messages/{messageId}/appeals`. */
 export interface ChatAppealSubmissionRequest {
   readonly appealReason: string;
 }

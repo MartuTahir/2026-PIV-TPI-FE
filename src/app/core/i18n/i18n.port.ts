@@ -1,6 +1,6 @@
-import { Signal } from '@angular/core';
+import { Signal, computed } from '@angular/core';
 
-import { I18nParams, LangCode } from './i18n.models';
+import { HTML_LANG, I18nParams, LangCode } from './i18n.models';
 
 /**
  * Translation layer contract. The rest of the app depends on this class only;
@@ -13,6 +13,12 @@ export abstract class I18nPort {
 
   /** Languages that can be selected. */
   abstract readonly availableLangs: readonly LangCode[];
+
+  /**
+   * Locale of the active language (`es-AR`, `en`), to format numbers and dates with
+   * `formatNumber`, `formatDate` or `Intl` so they follow the language the user picked.
+   */
+  readonly locale: Signal<string> = computed(() => HTML_LANG[this.lang()]);
 
   /**
    * Loads the dictionary for `lang` and, once ready, makes it the active

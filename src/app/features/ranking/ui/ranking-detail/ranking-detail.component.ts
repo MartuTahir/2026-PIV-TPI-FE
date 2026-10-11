@@ -9,6 +9,7 @@ import {
   GenericBadgeShowcase,
   GenericButton,
   GenericEmptyState,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -26,6 +27,7 @@ import { insigniaArtOf } from '../../../roadmap/ui/badge-icons/insignia-art';
 import { LivesComponent } from '../../../roadmap/ui/lives/lives.component';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpBarMaskTransform } from './xp-bar';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -44,6 +46,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
 @Component({
   selector: 'app-ranking-detail',
   imports: [
+    GenericTooltip,
     GenericBadgeShowcase,
     GenericButton,
     GenericEmptyState,
@@ -67,9 +70,11 @@ function isIdentified(f: DetailRow): f is RankingRow {
             >
               {{ f.name }} {{ f.lastName }}
             </div>
-            <div class="console-font rk-neon-primary" style="font-size:1rem">
-              Legajo {{ f.fileNumber }}
-            </div>
+            @if (f.fileNumber) {
+              <div class="console-font rk-neon-primary" style="font-size:1rem">
+                Legajo {{ f.fileNumber }}
+              </div>
+            }
           } @else {
             <div
               class="console-font"
@@ -89,7 +94,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
       <div style="display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:0.5rem">
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
           <span class="rk-stat__label">NIVEL ACTUAL</span>
-          <span class="rk-stat__value rk-neon-primary">{{ pad(row().nodeLevel) }}</span>
+          <span class="rk-stat__value rk-neon-primary">{{ level() }}</span>
         </div>
         <div class="rk-stat">
           <div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -101,7 +106,15 @@ function isIdentified(f: DetailRow): f is RankingRow {
           </span>
         </div>
         <div class="rk-stat" style="align-items:center;justify-content:center;text-align:center">
-          <span class="rk-stat__label">PERCENTIL</span>
+          <generic-tooltip #pctlTip [text]="percentileHelp" position="bottom">
+            <span
+              class="rk-stat__label"
+              tabindex="0"
+              [attr.aria-describedby]="pctlTip.visible() ? pctlTip.tooltipId : null"
+            >
+              PERCENTIL
+            </span>
+          </generic-tooltip>
           <span class="rk-stat__value rk-neon-accent">P{{ row().percentile }}</span>
         </div>
       </div>
@@ -112,12 +125,19 @@ function isIdentified(f: DetailRow): f is RankingRow {
           <span class="rk-coin" aria-hidden="true"></span>
           <span class="rk-stat__label">MONEDAS</span>
           <span class="title-font tabular" style="margin-left:auto;font-size:0.8rem">
-            {{ row().coins }}
+            {{ row().coins ?? '—' }}
           </span>
         </div>
         <div class="rk-stat" style="flex-direction:row;align-items:center;gap:0.6rem">
           <span class="rk-stat__label">VIDAS</span>
-          <span style="margin-left:auto"><app-lives [current]="row().lives" [size]="20" /></span>
+          <span style="margin-left:auto">
+            @let lives = row().lives;
+            @if (lives !== null) {
+              <app-lives [current]="lives" [size]="20" />
+            } @else {
+              <span class="dim-50 tabular" style="font-size:0.7rem">—</span>
+            }
+          </span>
         </div>
         <div class="rk-stat" style="flex-direction:row;align-items:center;gap:0.6rem">
           <span class="rk-stat__label">RACHA</span>
@@ -146,7 +166,7 @@ function isIdentified(f: DetailRow): f is RankingRow {
             </div>
             <div class="rk-stat">
               <span class="rk-stat__label">VIDAS PERD.</span>
-              <span class="rk-stat__value tabular">{{ f.lostLives }}</span>
+              <span class="rk-stat__value tabular">{{ f.lostLives ?? '—' }}</span>
             </div>
             <div class="rk-stat">
               <span class="rk-stat__label">EJERCICIOS</span>
@@ -423,6 +443,8 @@ function isIdentified(f: DetailRow): f is RankingRow {
   `,
 })
 export class RankingDetailComponent {
+  protected readonly percentileHelp = PERCENTILE_HELP;
+
   readonly row = input.required<DetailRow>();
 
   readonly total = input<number>(0);
@@ -550,6 +572,12 @@ export class RankingDetailComponent {
     const f = this.identified();
     return f ? inRiskRegularity(f) : false;
   });
+
+  /** Level of the row, or a dash when the source did not bring it. */
+  protected level(): string {
+    const level = this.row().nodeLevel;
+    return level === null ? '—' : this.pad(level);
+  }
 
   protected pad(n: number): string {
     return String(n).padStart(2, '0');

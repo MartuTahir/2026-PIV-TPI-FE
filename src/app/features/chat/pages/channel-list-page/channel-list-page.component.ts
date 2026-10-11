@@ -10,10 +10,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { conversationKindLabel } from '../../data-access/chat.models';
+import { conversationKindLabel, Conversation } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 
-/** Lists the rooms `GET /api/chat/conversations` still shows to the signed-in user. */
+/** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
@@ -64,7 +64,7 @@ import { ChatService } from '../../data-access/chat.service';
             <li>
               <a
                 class="rooms__item"
-                [routerLink]="['/chat', room.id]"
+                [routerLink]="roomRoute(room)"
                 [attr.aria-label]="'Abrir sala ' + conversationKindLabel(room.kind)"
               >
                 <strong>{{ conversationKindLabel(room.kind) }}</strong>
@@ -146,4 +146,9 @@ export class ChannelListPageComponent {
     const roles = this.tokenStore.roles();
     return roles.includes('PROFESSOR') || roles.includes('ADMIN');
   });
+
+  /** A student-teacher room opens the institutional view; the rest, the generic one. */
+  roomRoute(room: Conversation): string[] {
+    return room.kind === 'STUDENT_TEACHER' ? ['/chat/direct', room.id] : ['/chat', room.id];
+  }
 }

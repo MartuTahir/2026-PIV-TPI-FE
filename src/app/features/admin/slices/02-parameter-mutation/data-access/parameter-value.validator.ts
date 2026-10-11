@@ -27,8 +27,25 @@ const POSITIVE_INTEGER_KEYS: ReadonlySet<string> = new Set([
   'PAR-18',
 ]);
 const LEVEL_CURVE_KEYS: ReadonlySet<string> = new Set(['PAR-09']);
-const MAP_STRUCTURE_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-14']);
+const DIFFICULTY_XP_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02']);
+const MAP_STRUCTURE_KEYS: ReadonlySet<string> = new Set(['PAR-14']);
 const NON_BLANK_STRING_KEYS: ReadonlySet<string> = new Set(['PAR-15']);
+
+/** Base difficulties required by the backend and consumer microservices. */
+export const BASE_DIFFICULTIES: ReadonlyMap<string, readonly string[]> = new Map([
+  ['PAR-01', ['easy', 'medium', 'hard']],
+  ['PAR-02', ['low', 'medium', 'high']],
+]);
+
+export const MIN_LEVEL_CURVE_COUNT = 10;
+export const MAX_LEVEL_CURVE_COUNT = 200;
+export const MAX_LEVEL_XP = 1_000_000;
+
+export const MAX_DIFFICULTIES = 10;
+export const MAX_DIFFICULTY_XP = 10_000;
+
+/** Valid name pattern: starts with a letter, max 32 chars of letters, digits or underscores. Supports unicode letters. */
+const DIFFICULTY_NAME_PATTERN = /^[\p{L}][\p{L}0-9_]{0,31}$/u;
 
 /** Inclusive integer ranges of the candidate parameters (hours, count and minutes). */
 const INTEGER_RANGES: ReadonlyMap<string, { min: number; max: number }> = new Map([
@@ -60,6 +77,9 @@ export function validateParameterValue(key: string, value: unknown): string {
   }
   if (LEVEL_CURVE_KEYS.has(key)) {
     return validateLevelCurve(key, value);
+  }
+  if (DIFFICULTY_XP_KEYS.has(key)) {
+    return validateDifficultyXp(key, value);
   }
   if (MAP_STRUCTURE_KEYS.has(key)) {
     return validateMapStructure(key, value);
@@ -110,16 +130,123 @@ function validateNonBlankString(key: string, value: unknown): string {
     : `El valor para ${key} debe ser un texto no vacío.`;
 }
 
+function validateDifficultyXp(key: string, value: unknown): string {
+  if (!isPlainObject(value)) {
+    return `El formato del valor para ${key} debe ser un objeto JSON o mapa válido.`;
+  }
+  const entries = Object.entries(value);
+  if (entries.length === 0) {
+    return `La estructura del valor para ${key} no puede estar vacía.`;
+  }
+  if (entries.length > MAX_DIFFICULTIES) {
+    return `El valor para ${key} permite como máximo ${MAX_DIFFICULTIES} dificultades.`;
+  }
+
+  const baseDiffs = BASE_DIFFICULTIES.get(key) ?? [];
+  const existingKeysLower = new Set(entries.map(([k]) => k.toLowerCase()));
+  for (const base of baseDiffs) {
+    if (!existingKeysLower.has(base.toLowerCase())) {
+      return `El valor para ${key} debe incluir las dificultades base: ${baseDiffs.join(', ')}.`;
+    }
+  }
+
+  const seenXp = new Set<number>();
+  for (const [diffKey, diffVal] of entries) {
+    if (!DIFFICULTY_NAME_PATTERN.test(diffKey)) {
+      return `El nombre de dificultad "${diffKey}" para ${key} debe comenzar con una letra y usar solo letras, números o guiones bajos (máximo 32 caracteres).`;
+    }
+    if (
+      typeof diffVal !== 'number' ||
+      !Number.isInteger(diffVal) ||
+      diffVal < 0 ||
+      diffVal > MAX_DIFFICULTY_XP
+    ) {
+      return `El XP de cada dificultad para ${key} debe ser un número entero entre 0 y 10.000.`;
+    }
+    if (seenXp.has(diffVal)) {
+      return `Los valores de XP para ${key} deben ser distintos para cada dificultad.`;
+    }
+    seenXp.add(diffVal);
+  }
+
+  // Check that base difficulties have growing XP
+  for (let i = 1; i < baseDiffs.length; i++) {
+    const prevKey = Object.keys(value).find(
+      k => k.toLowerCase() === baseDiffs[i - 1].toLowerCase(),
+    );
+    const currKey = Object.keys(value).find(k => k.toLowerCase() === baseDiffs[i].toLowerCase());
+    if (prevKey && currKey) {
+      const prevXp = value[prevKey];
+      const currXp = value[currKey];
+      if (typeof prevXp === 'number' && typeof currXp === 'number' && currXp <= prevXp) {
+        return `El XP de las dificultades base para ${key} debe ser estrictamente creciente (${baseDiffs.join(' < ')}).`;
+      }
+    }
+  }
+
+  return '';
+}
+
 function validateLevelCurve(key: string, value: unknown): string {
+  let xpList: number[];
+
   if (Array.isArray(value)) {
-    return value.length === 0 ? `La curva de niveles (${key}) no puede estar vacía.` : '';
+    if (value.length === 0) {
+      return `La curva de niveles (${key}) no puede estar vacía.`;
+    }
+    xpList = [];
+    const arrayValue: readonly unknown[] = value;
+    for (const item of arrayValue) {
+      let xp: unknown = item;
+      if (isPlainObject(item) && 'xp' in item) {
+        xp = item['xp'];
+      }
+      if (typeof xp !== 'number' || !Number.isInteger(xp) || xp < 0 || xp > MAX_LEVEL_XP) {
+        return `El XP de cada nivel en ${key} debe ser un número entero entre 0 y 1.000.000.`;
+      }
+      xpList.push(xp);
+    }
+  } else if (isPlainObject(value)) {
+    const entries = Object.entries(value);
+    if (entries.length === 0) {
+      return `La curva de niveles (${key}) no puede estar vacía.`;
+    }
+
+    const indexedEntries: { levelNum: number; xp: number }[] = [];
+    for (const [lvlKey, lvlVal] of entries) {
+      const numMatch = /(\d+)$/.exec(lvlKey);
+      const levelNum = numMatch ? Number(numMatch[1]) : 0;
+      if (
+        typeof lvlVal !== 'number' ||
+        !Number.isInteger(lvlVal) ||
+        lvlVal < 0 ||
+        lvlVal > MAX_LEVEL_XP
+      ) {
+        return `El XP de cada nivel en ${key} debe ser un número entero entre 0 y 1.000.000.`;
+      }
+      indexedEntries.push({ levelNum, xp: lvlVal });
+    }
+
+    indexedEntries.sort((a, b) => a.levelNum - b.levelNum);
+    xpList = indexedEntries.map(e => e.xp);
+  } else {
+    return `El formato para la curva de niveles (${key}) debe ser un array o mapa de niveles.`;
   }
-  if (isPlainObject(value)) {
-    return Object.keys(value).length === 0
-      ? `La curva de niveles (${key}) no puede estar vacía.`
-      : '';
+
+  if (xpList.length < MIN_LEVEL_CURVE_COUNT) {
+    return `La curva de niveles (${key}) debe tener al menos ${MIN_LEVEL_CURVE_COUNT} niveles.`;
   }
-  return `El formato para la curva de niveles (${key}) debe ser un array o mapa de niveles.`;
+  if (xpList.length > MAX_LEVEL_CURVE_COUNT) {
+    return `La curva de niveles (${key}) permite como máximo ${MAX_LEVEL_CURVE_COUNT} niveles.`;
+  }
+
+  for (let i = 1; i < xpList.length; i++) {
+    if (xpList[i] <= xpList[i - 1]) {
+      return `El XP de la curva de niveles (${key}) debe ser estrictamente creciente de un nivel al siguiente.`;
+    }
+  }
+
+  return '';
 }
 
 function validateMapStructure(key: string, value: unknown): string {

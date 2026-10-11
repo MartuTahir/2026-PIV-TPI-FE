@@ -63,7 +63,7 @@ describe('ChatService', () => {
   it('queries GET /chat/channels and leaves casing to the interceptor', () => {
     const request = httpStub.capturedRequestFns[0]() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/channels');
+    expect(request.url).toBe('/notifications/chat/channels');
     expect(request.context).toBeUndefined();
     expect(request.headers).toBeUndefined();
   });
@@ -71,7 +71,7 @@ describe('ChatService', () => {
   it('lists 1:1 conversations without a user header', () => {
     const request = httpStub.capturedRequestFns[1]() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/conversations');
+    expect(request.url).toBe('/notifications/chat/conversations');
     expect(request.params).toBeUndefined();
     expect(request.headers).toBeUndefined();
     expect(request.context).toBeUndefined();
@@ -82,7 +82,7 @@ describe('ChatService', () => {
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
 
     expect(history).toBeTruthy();
-    expect(request.url).toBe('/chat/channels/room-1/messages');
+    expect(request.url).toBe('/notifications/chat/channels/room-1/messages');
     expect(request.context).toBeUndefined();
   });
 
@@ -90,7 +90,7 @@ describe('ChatService', () => {
     service.presence(() => 'room-1');
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/channels/room-1/presence');
+    expect(request.url).toBe('/notifications/chat/channels/room-1/presence');
     expect(request.context).toBeUndefined();
   });
 
@@ -98,15 +98,30 @@ describe('ChatService', () => {
     service.access(() => 'room-1');
     const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
 
-    expect(request.url).toBe('/chat/conversations/room-1/access');
+    expect(request.url).toBe('/notifications/chat/conversations/room-1/access');
     expect(request.headers).toBeUndefined();
     expect(request.context).toBeUndefined();
+  });
+
+  it('queries the course group channel by courseId', () => {
+    service.courseChannel(() => 'course-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/courses/course-1/channel');
+    expect(request.context).toBeUndefined();
+  });
+
+  it('leaves the course channel idle without a courseId', () => {
+    service.courseChannel(() => undefined);
+    const request = httpStub.capturedRequestFns.at(-1)?.();
+
+    expect(request).toBeUndefined();
   });
 
   it('posts the directory and opens one offered conversation in camelCase', () => {
     const directoryRequest: DirectoryRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      people: [{ id: 'teacher-1', role: 'TEACHER' }],
+      people: [{ id: 'teacher-1', role: 'PROFESSOR' }],
       courses: [
         {
           id: 'course-1',
@@ -118,21 +133,17 @@ describe('ChatService', () => {
     };
     const openRequest: OpenConversationRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      offer: {
-        kind: 'STUDENT_TEACHER',
-        courseId: 'course-1',
-        peerId: 'teacher-1',
-        access: 'OPEN',
-      },
+      peer: { id: 'teacher-1', role: 'PROFESSOR' },
+      course: directoryRequest.courses[0],
     };
 
     service.directory(directoryRequest).subscribe();
-    expect(httpStub.postEndpoint).toBe('/chat/directory');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/directory');
     expect(httpStub.postBody).toEqual(directoryRequest);
     expect(httpStub.postOptions).toBeUndefined();
 
     service.openConversation(openRequest).subscribe();
-    expect(httpStub.postEndpoint).toBe('/chat/conversations');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/conversations');
     expect(httpStub.postBody).toEqual(openRequest);
     expect(httpStub.postOptions).toBeUndefined();
   });
@@ -146,7 +157,7 @@ describe('ChatService', () => {
         result = response;
       });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages');
     expect(httpStub.postBody).toEqual({
       roomId: 'room-1',
       authorId: 'user-1',
@@ -171,7 +182,7 @@ describe('ChatService', () => {
       result = response;
     });
 
-    expect(httpStub.postEndpoint).toBe('/chat/messages/server-msg-1/appeals');
+    expect(httpStub.postEndpoint).toBe('/notifications/chat/messages/server-msg-1/appeals');
     expect(httpStub.postBody).toEqual({ appealReason: 'Quiero que revisen este bloqueo.' });
     expect(httpStub.postOptions).toBeUndefined();
     expect(result).toEqual(httpStub.postResult);
@@ -201,7 +212,7 @@ describe('ChatService wire contract', () => {
         result = response;
       });
 
-    const request = http.expectOne('/api/chat/messages');
+    const request = http.expectOne('/api/notifications/chat/messages');
     expect(request.request.body).toEqual({
       room_id: 'room-1',
       author_id: 'user-1',

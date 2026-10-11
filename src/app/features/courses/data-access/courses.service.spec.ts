@@ -148,6 +148,24 @@ describe('CoursesService', () => {
     expect(httpService.postOptions).toBeUndefined();
   });
 
+  it('sends the AI choice when creating a Course Cohort', () => {
+    service
+      .createCourseCohort({
+        courseBaseId: 'course-1',
+        startDate: '2026-04-01',
+        endDate: '2026-07-31',
+        aiEnabled: false,
+      })
+      .subscribe();
+
+    expect(httpService.postBody).toEqual({
+      courseBaseId: 'course-1',
+      startDate: '2026-04-01',
+      endDate: '2026-07-31',
+      aiEnabled: false,
+    });
+  });
+
   it('posts to regenerate invitation code endpoint', () => {
     service.regenerateInvitationCode('cohort-uuid-123').subscribe();
 
@@ -159,6 +177,13 @@ describe('CoursesService', () => {
 
     expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
     expect(httpService.patchBody).toEqual({});
+  });
+
+  it('sends the AI choice when activating a cohort', () => {
+    service.activateCourseCohort('cohort-uuid-123', false).subscribe();
+
+    expect(httpService.patchEndpoint).toBe('/course/course-cohorts/cohort-uuid-123/activate');
+    expect(httpService.patchBody).toEqual({ aiEnabled: false });
   });
 
   it('posts to the archive endpoint of the cohort', () => {
@@ -437,10 +462,94 @@ describe('CoursesService', () => {
     expect(httpService.postBody).toEqual({ reason: 'Fuera de padrón' });
   });
 
+  it('builds the invitation roster resource with search and status filter', () => {
+    service.getCohortInvitationRosterResource(
+      () => 'cohort-101',
+      () => ' ana ',
+      () => 1,
+      () => 20,
+      () => 'FAILED',
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-101/students?page=1&size=20&search=ana&invitationStatus=FAILED',
+    );
+  });
+
+  it('omits the invitation status when the filter is ALL or empty', () => {
+    service.getCohortInvitationRosterResource(
+      () => 'cohort-101',
+      () => '',
+      () => 0,
+      () => 20,
+      () => 'ALL',
+    );
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-101/students?page=0&size=20',
+    );
+  });
+
+  it('skips the invitation roster request without a cohort id', () => {
+    service.getCohortInvitationRosterResource(
+      () => null,
+      () => '',
+      () => 0,
+      () => 20,
+      () => 'ALL',
+    );
+
+    expect(httpService.resourceEndpoint).toBe('');
+  });
+
+  it('builds the invitation summary resource', () => {
+    service.getInvitationSummaryResource(() => 'cohort-101');
+
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-101/invitations/summary',
+    );
+  });
+
+  it('posts the resend invitation ids for the interceptor to convert', () => {
+    service.resendInvitations('cohort-1', ['entry-1']).subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/resend');
+    expect(httpService.postBody).toEqual({ rosterEntryIds: ['entry-1'] });
+  });
+
+  it('posts the bulk send of the entries nobody invited yet', () => {
+    service.sendPendingInvitations('cohort-1').subscribe();
+
+    expect(httpService.postEndpoint).toBe('/course/course-cohorts/cohort-1/invitations/send');
+    expect(httpService.postBody).toEqual({});
+  });
+
+  it('downloads the not-delivered report with the default status filter', () => {
+    service.exportInvitationReportCsv('cohort-1').subscribe();
+
+    expect(httpService.getEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/invitations/report/csv?status=FAILED%2CBOUNCED',
+    );
+  });
+
+  it('rejects the report export when the cohort id is missing', () => {
+    service.exportInvitationReportCsv('').subscribe({
+      error: (error: Error) => expect(error.message).toBe('Falta el identificador de la cohorte.'),
+    });
+
+    expect(httpService.getEndpoint).toBe('');
+  });
+
   it('posts the mandatory reason when withdrawing an enrollment', () => {
     service.withdrawEnrollment('enroll-3', 'Abandono de la cursada').subscribe();
 
     expect(httpService.postEndpoint).toBe('/course/enrollments/enroll-3/withdraw');
     expect(httpService.postBody).toEqual({ reason: 'Abandono de la cursada' });
+  });
+
+  it('queries the safe Git configuration of a cohort', () => {
+    service.getCohortGitConfig('cohort-git-1').subscribe();
+
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/cohort-git-1/git');
   });
 });

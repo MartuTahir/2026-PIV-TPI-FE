@@ -18,7 +18,8 @@ const PAGE_0 = {
     {
       logged_in_at: '2026-10-07T12:00:00Z',
       ip_address: '190.1.2.3',
-      user_agent: 'Mozilla/5.0',
+      user_agent:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       country: 'AR',
       city: 'Rosario',
     },
@@ -71,16 +72,18 @@ describe('AccessHistoryPanelComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('lists the first page with place and IP, and "unknown" when it could not be located', async () => {
+  it('lists the first page with place and device, and "unknown" when it could not be located or parsed', async () => {
     await settle();
     http.expectOne(URL_PAGE_0).flush(PAGE_0);
     await settle();
 
     const text = host().textContent ?? '';
     expect(text).toContain('Rosario, AR');
-    expect(text).toContain('190.1.2.3');
-    expect(text).toContain('10.0.0.1');
+    expect(text).toContain('Chrome · Windows');
+    expect(text).toContain('profile.accessHistory.unknownDevice');
     expect(text).toContain('profile.accessHistory.unknownPlace');
+    expect(text).not.toContain('190.1.2.3');
+    expect(text).not.toContain('10.0.0.1');
   });
 
   it('asks for the next page from a keyboard-reachable button', async () => {
@@ -112,7 +115,7 @@ describe('AccessHistoryPanelComponent', () => {
 
     // The request is still pending: the button that had the focus must not be replaced.
     expect(host().querySelector('button[aria-label="profile.accessHistory.next"]')).not.toBeNull();
-    expect(host().textContent).toContain('190.1.2.3');
+    expect(host().textContent).toContain('Rosario, AR');
     http.expectOne(URL_PAGE_1).flush({ ...PAGE_0, page: 1 });
   });
 
@@ -126,7 +129,7 @@ describe('AccessHistoryPanelComponent', () => {
 
     http.expectOne(URL_PAGE_0).flush(PAGE_0);
     await settle();
-    expect(host().textContent).toContain('190.1.2.3');
+    expect(host().textContent).toContain('Rosario, AR');
   });
 
   it('shows the retention the backend reports, also when the history is empty', async () => {
@@ -194,7 +197,7 @@ describe('AccessHistoryPanelComponent', () => {
 
       http.expectOne(URL_PAGE_0).flush(SHRUNK);
       await settle();
-      expect(host().textContent).toContain('190.1.2.3');
+      expect(host().textContent).toContain('Rosario, AR');
       expect(host().textContent).not.toContain('profile.accessHistory.errorTitle');
     });
 
@@ -206,7 +209,7 @@ describe('AccessHistoryPanelComponent', () => {
 
       http.expectOne(URL_PAGE_0).flush(SHRUNK);
       await settle();
-      expect(host().textContent).toContain('190.1.2.3');
+      expect(host().textContent).toContain('Rosario, AR');
     });
 
     it('shows the error, without looping, when the first page itself is rejected', async () => {
@@ -356,7 +359,17 @@ describe('AccessHistoryPanelComponent', () => {
       await openWith(withoutRetention);
 
       expect(host().textContent).not.toContain('Kept');
-      expect(host().textContent).toContain('190.1.2.3');
+      expect(host().textContent).toContain('Rosario, AR');
+    });
+
+    it('displays the parsed device and does not render IP addresses', async () => {
+      await openWith(PAGE_0);
+
+      const text = host().textContent ?? '';
+      expect(text).toContain('Chrome · Windows');
+      expect(text).toContain('profile.accessHistory.unknownDevice');
+      expect(text).not.toContain('190.1.2.3');
+      expect(text).not.toContain('10.0.0.1');
     });
 
     it('uses the shared empty state, announced politely, when there are no logins', async () => {

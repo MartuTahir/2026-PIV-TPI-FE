@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AdminUsersService } from '../../data-access/admin-users.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { SidePanelComponent } from '../../../../core/ui/side-panel/side-panel.component';
 import { GenericButton, GenericCard, GenericInput, GenericTitle } from '@2026-p4-fe/ui';
 
 /** RF-ROL-03 - this form only creates ADMIN accounts. PROFESSOR and STUDENT
@@ -12,7 +14,9 @@ import { GenericButton, GenericCard, GenericInput, GenericTitle } from '@2026-p4
   selector: 'app-user-create-page',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     ReactiveFormsModule,
+    SidePanelComponent,
     RouterLink,
     GenericButton,
     GenericCard,
@@ -28,6 +32,11 @@ export class UserCreatePageComponent {
   private readonly adminService = inject(AdminUsersService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+
+  /** Renders as a side panel next to the users table and emits `created` instead of navigating. */
+  readonly embedded = input(false);
+  readonly created = output();
+  readonly cancelled = output();
 
   protected readonly form = this.fb.nonNullable.group({
     firstNames: ['', Validators.required],
@@ -52,7 +61,11 @@ export class UserCreatePageComponent {
       next: () => {
         this.loading.set(false);
         this.toast.success('Administrador creado', `${firstNames} ${lastNames} fue dado de alta.`);
-        void this.router.navigateByUrl('/admin/users');
+        if (this.embedded()) {
+          this.created.emit();
+        } else {
+          void this.router.navigateByUrl('/admin/users');
+        }
       },
       error: (error: unknown) => {
         this.loading.set(false);

@@ -23,6 +23,7 @@ import {
   ReportConfig,
   ReportDimension,
   ReportMetric,
+  MetricAvailability,
   ReportMetricInfo,
   ReportTemplate,
   RiskLevel,
@@ -30,6 +31,8 @@ import {
 import {
   DIMENSION_LABELS,
   METRIC_LABELS,
+  METRIC_SOURCE_NAMES,
+  NOT_PROVIDED_REASONS,
   RISK_LEVEL_LABELS,
   TEMPLATE_NAME_REQUIRED_MESSAGE,
   TemplateSaveRequest,
@@ -41,9 +44,16 @@ import {
   validateReportConfig,
 } from '../../data-access/report-config.validation';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { todayIsoDate } from '../../../../utils/date-range.util';
 
 /** Message shown when a non-ADMIN leaves the course empty (only ADMIN reads the whole platform). */
 export const COURSE_REQUIRED_MESSAGE = 'Indicá el curso del reporte.';
+
+/** Message shown on a date field when the picked day is in the future. */
+export const FUTURE_DATE_MESSAGE = 'No podés elegir una fecha futura.';
+
+/** Message shown on the start field when it is later than the end date. */
+export const START_AFTER_END_MESSAGE = 'La fecha de inicio no puede ser posterior a la de fin.';
 
 /** Sections of the definition; only the active one is shown, to keep the form short. */
 export type FilterTab = 'metrics' | 'groupBy' | 'risk';
@@ -57,48 +67,57 @@ interface Choice<T extends string> {
   label: string;
   /** True when the option cannot be picked today. */
   disabled?: boolean;
-  /** Why it cannot be picked, shown under the label. */
+  /** Why it cannot be picked; unavailable metrics are grouped under it. */
   description?: string;
+  /** Catalog availability; it orders the groups of unavailable metrics. */
+  availability?: MetricAvailability;
 }
 
-/** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
-const INTERNAL_TEAM_CODE_PATTERN = /\b(?:tema\s*\d{1,2}|t\d{1,2})\b/gi;
-
-/**
- * Sanitizes backend notes so internal team codes (e.g., T02, T2, Tema 2) are replaced with user-friendly terms.
- *
- * @param note Raw note from the backend.
- * @returns Sanitized note safe for UI display.
- */
-export function sanitizeMetricNote(note: string): string {
-  const trimmed = note.trim();
-  if (trimmed === '') {
-    return '';
-  }
-  return trimmed
-    .replace(INTERNAL_TEAM_CODE_PATTERN, (_match, offset: number) =>
-      offset === 0 ? 'La fuente de datos' : 'la fuente de datos',
-    )
-    .trim();
+/** Unavailable metrics that share one reason. */
+interface UnavailableGroup {
+  reason: string;
+  choices: Choice<ReportMetric>[];
 }
 
+/** Order of the groups of unavailable metrics: the ones that are coming first. */
+const UNAVAILABLE_ORDER: readonly MetricAvailability[] = ['AWAITING_CONTRACT', 'NOT_PROVIDED'];
+
+/** Reason of a metric whose availability this screen does not know yet. */
+export const UNKNOWN_AVAILABILITY_REASON = 'Todavía no está disponible.';
+
 /**
- * Why a metric of the catalog cannot be used yet; the backend note wins when it sends one.
+ * Why a metric of the catalog cannot be used yet, in the words of the screen. The backend
+ * note is not shown: it is an English caveat that names internal theme codes, so the reason
+ * is built from the availability and the source of the metric.
  *
  * @param info catalog entry
  * @returns the reason, or an empty string for an available metric
  */
 export function metricUnavailableReason(info: ReportMetricInfo): string {
-  if (info.availability === 'AVAILABLE') {
-    return '';
+  // An own key only: a code like "toString" must not resolve to a prototype member.
+  const source = Object.hasOwn(METRIC_SOURCE_NAMES, info.sourceTeam)
+    ? METRIC_SOURCE_NAMES[info.sourceTeam]
+    : undefined;
+  switch (info.availability) {
+    case 'AVAILABLE':
+      return '';
+    case 'AWAITING_CONTRACT':
+      return source
+        ? `Se habilita cuando se complete la integración con el módulo de ${source}.`
+        : 'Se habilita cuando se complete la integración con su fuente de datos.';
+    case 'NOT_PROVIDED':
+      return (
+        NOT_PROVIDED_REASONS[info.metric] ??
+        (source
+          ? `El módulo de ${source} no informa este dato.`
+          : 'Su fuente de datos no informa este dato.')
+      );
+    default: {
+      // A new availability fails the build here; at runtime it still gets a neutral reason.
+      const _unexpected: never = info.availability;
+      return UNKNOWN_AVAILABILITY_REASON;
+    }
   }
-  const sanitized = info.note ? sanitizeMetricNote(info.note) : '';
-  if (sanitized.length > 0) {
-    return sanitized;
-  }
-  return info.availability === 'AWAITING_CONTRACT'
-    ? 'Próximamente disponible (integración en curso).'
-    : 'Dato no suministrado por la fuente actual.';
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -179,6 +198,9 @@ export class ReportConfigFormComponent {
   readonly from = linkedSignal(() => this.preset()?.from ?? '');
   readonly to = linkedSignal(() => this.preset()?.to ?? '');
 
+  /** Local today (`yyyy-MM-dd`): caps the pickers; refreshed when a date field takes focus. */
+  readonly today = signal(todayIsoDate());
+
   /** Errors are shown only after the first attempt; loading a template starts over. */
   readonly attempted = linkedSignal(() => {
     this.preset();
@@ -216,6 +238,7 @@ export class ReportConfigFormComponent {
       label: METRIC_LABELS[info.metric] ?? info.metric,
       disabled: info.availability !== 'AVAILABLE',
       description: metricUnavailableReason(info),
+      availability: info.availability,
     })),
   );
 
@@ -228,6 +251,28 @@ export class ReportConfigFormComponent {
   readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metricChoices().filter(choice => choice.disabled),
   );
+
+  /**
+   * Unavailable metrics grouped by their reason, so each reason shows once as the heading
+   * of its metrics: the ones awaiting an integration first, each group in catalog order.
+   */
+  readonly unavailableMetricGroups = computed<UnavailableGroup[]>(() => {
+    const rank = (choice: Choice<ReportMetric>): number => {
+      const position = UNAVAILABLE_ORDER.indexOf(choice.availability ?? 'AVAILABLE');
+      return position === -1 ? UNAVAILABLE_ORDER.length : position;
+    };
+    const groups = new Map<string, UnavailableGroup>();
+    for (const choice of [...this.unavailableMetricChoices()].sort((a, b) => rank(a) - rank(b))) {
+      const reason = choice.description ?? '';
+      const group = groups.get(reason);
+      if (group) {
+        group.choices.push(choice);
+      } else {
+        groups.set(reason, { reason, choices: [choice] });
+      }
+    }
+    return [...groups.values()];
+  });
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
     value: dimension,
@@ -300,6 +345,16 @@ export class ReportConfigFormComponent {
     () => this.attempted() && this.configErrors().includes('PERIOD_TOO_LONG'),
   );
 
+  /** Live error of the start field: a future day, or a start later than the end. */
+  readonly fromError = computed(() =>
+    this.fieldError(this.from(), this.to(), START_AFTER_END_MESSAGE, false),
+  );
+
+  /** Live error of the end field: a future day, or an end earlier than the start. */
+  readonly toError = computed(() =>
+    this.fieldError(this.to(), this.from(), REPORT_CONFIG_ERROR_MESSAGES.PERIOD_REVERSED, true),
+  );
+
   /** True once the grouping error is on screen, to tie it to the "group by" choices. */
   readonly riskLevelRequired = computed(
     () => this.attempted() && this.configErrors().includes('RISK_LEVEL_REQUIRED'),
@@ -310,6 +365,36 @@ export class ReportConfigFormComponent {
     if (tab.id === 'metrics' || tab.id === 'groupBy' || tab.id === 'risk') {
       this.activeTab.set(tab.id);
     }
+  }
+
+  /** Reads the value of a native date control that fired an input event. */
+  readDate(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  /** Refreshes the today cap, so a form left open across midnight keeps working. */
+  refreshToday(): void {
+    this.today.set(todayIsoDate());
+  }
+
+  /** Live error of a period field: a future day wins over an inverted pair. */
+  private fieldError(
+    value: string,
+    other: string,
+    reversedMessage: string,
+    isEnd: boolean,
+  ): string {
+    if (value === '') {
+      return '';
+    }
+    if (value > todayIsoDate()) {
+      return FUTURE_DATE_MESSAGE;
+    }
+    if (other === '') {
+      return '';
+    }
+    const inverted = isEnd ? value < other : value > other;
+    return inverted ? reversedMessage : '';
   }
 
   toggleMetric(metric: ReportMetric, checked: boolean): void {

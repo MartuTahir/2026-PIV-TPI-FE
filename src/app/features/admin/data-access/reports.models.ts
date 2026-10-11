@@ -35,6 +35,7 @@ export type ReportDimension = 'WEEK' | 'CHALLENGE' | 'RISK_LEVEL' | 'COURSE';
 export type ReportMetric =
   | 'ACTIVE_STUDENTS'
   | 'WEEKLY_ACTIVITY'
+  | 'RESOLUTION_PACE'
   | 'APPROVAL_RATE'
   | 'FAILURE_RATE'
   | 'AVG_RESOLUTION_TIME'
@@ -58,7 +59,7 @@ export interface ReportMetricInfo {
   /** Theme that supplies the data, e.g. "T03" ("T12" is this Backoffice). */
   sourceTeam: string;
   availability: MetricAvailability;
-  /** Caveat the user should know, or null. */
+  /** Caveat of the backend, or null. It is English and may name theme codes: the builder does not show it. */
   note: string | null;
 }
 

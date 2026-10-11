@@ -13,6 +13,7 @@ import {
   CreateChallengeRequest,
   StartAttemptRequest,
   StartAttemptResponse,
+  ScheduleChallengePublicationRequest,
   UpdateChallengeRequest,
   UpdateChallengeStatusRequest,
 } from '../types/challenge-response';
@@ -136,6 +137,12 @@ export class ChallengesService {
   updateChallengeStatus(id: string, status: ChallengeStatus): Observable<Challenge> {
     const payload: UpdateChallengeStatusRequest = { status };
     return this.httpService.patch<Challenge>(`${this.endpoint}/${id}/estado`, payload);
+  }
+
+  /** Schedules or cancels the publication of a draft challenge. */
+  schedulePublication(id: string, scheduledPublicationAt: string | null): Observable<Challenge> {
+    const payload: ScheduleChallengePublicationRequest = { scheduledPublicationAt };
+    return this.httpService.put<Challenge>(`${this.endpoint}/${id}/publication-schedule`, payload);
   }
 
   /**

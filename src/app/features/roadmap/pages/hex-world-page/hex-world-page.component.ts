@@ -62,6 +62,10 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
+import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
 import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
@@ -102,6 +106,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   imports: [
     RouterLink,
     MarketAccessComponent,
+    ShopInteriorComponent,
     NpcDialogueComponent,
     GenericButton,
     GenericSpinner,
@@ -112,6 +117,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
     UnitNodeListComponent,
     LevelHudComponent,
     Icon3dComponent,
+    InventoryHudComponent,
   ],
   providers: [World3dService],
   templateUrl: './hex-world-page.component.html',
@@ -122,6 +128,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Backend-resolved level of the student in this course (HU-38); empty when not available. */
   protected readonly level = this.store.level;
   private port = inject(RoadmapDataPort);
+  private inventoryPort = inject(InventoryDataPort);
   private visits = inject(VisitService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -267,6 +274,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (holder) this.world3d.highlightNpc(holder.moduleId);
   }
   readonly reading = signal<AttachmentMarker | null>(null);
+  readonly inShop = signal(false);
+
+  /** Element that opened the shop (market banner or the E key), to return focus on close. */
+  private shopOpener: HTMLElement | null = null;
 
   /**
    * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
@@ -374,6 +385,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     stream: ({ params }) => loadUnitContent(this.port, params.courseCohortId, params.sectionId),
   });
 
+  /**
+   * T-40.3: the student's lives and items inside the hexagonal world, read once when the
+   * page knows its course and re-read only when the student asks for it.
+   *
+   * `auth.roles()` is the role of the session itself, not `RoadmapRoleService.role()`,
+   * which follows the teacher preview: a teacher previewing the student view still must not
+   * call an endpoint that answers 403 for them and would then read as "not enrolled".
+   */
+  protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
+
+  protected readonly inventory = rxResource({
+    params: () => (this.isStudentSession() && this.aid() ? { courseId: this.aid() } : undefined),
+    stream: ({ params }) => this.inventoryPort.getInventory(params.courseId),
+  });
+
+  /** Copy for the failure the HUD shows; the world keeps running either way. */
+  protected readonly inventoryError = computed(() => {
+    const error: unknown = this.inventory.error();
+    return error === undefined ? undefined : inventoryErrorCopyOf(error);
+  });
+
+  /**
+   * Reading of the resource, or `undefined` while it failed. `value()` throws when the
+   * resource is in error state, so every template read goes through here instead.
+   */
+  protected readonly inventoryView = computed(() =>
+    this.inventory.error() ? undefined : this.inventory.value(),
+  );
+
+  /** The panel is closed on entry so the world is not covered. */
+  protected readonly inventoryOpen = signal(false);
+
+  /** Refs used to move the focus back to the toggle without ever pulling it into the world. */
+  protected readonly inventoryPanel = viewChild<ElementRef<HTMLElement>>('inventoryPanel');
+  // `read` is required: a template ref on a component host resolves to the instance, not the node.
+  protected readonly inventoryToggle = viewChild('inventoryToggle', { read: ElementRef });
+
   private readonly unitNodes = computed(() =>
     this.unitContent.hasValue() ? this.unitContent.value().nodes : [],
   );
@@ -445,7 +493,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           ? '🌋'
           : this.biome() === 'space'
             ? '🚀'
-            : '🌿',
+            : this.biome() === 'zombie'
+              ? '🧟'
+              : this.biome() === 'cyberpunk'
+                ? '🌃'
+                : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
@@ -616,32 +668,63 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
     // Enter on a link or a button belongs to that control (a node of the unit list), not to the market.
     const onControl = tag === 'A' || tag === 'BUTTON';
-    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here
+    // While talking the dialogue box owns the keyboard: only Esc (leave) is handled here.
     if (this.talk()) {
       if (e.key === 'Escape') this.closeTalk();
+      return;
+    }
+    // Escape closes the topmost layer first: talk, then the inventory panel,
+    // then the shop. Guarded by state (not `return` unconditionally) so a
+    // closed layer falls through to the next one instead of swallowing the key.
+    if (e.key === 'Escape' && this.inventoryOpen()) {
+      this.closeInventory();
+      e.preventDefault();
       return;
     }
     if (
       (e.key === 'e' || e.key === 'E') &&
       this.nearNpc() &&
+      !this.inShop() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
       this.openTalk();
-    } else if (e.key === 'v' || e.key === 'V') {
+    } else if ((e.key === 'v' || e.key === 'V') && !this.inShop()) {
       this.toggleView();
-    } else if (e.key === 'x' || e.key === 'X') {
+    } else if ((e.key === 'x' || e.key === 'X') && !this.inShop()) {
       this.toggleEffects();
     } else if (
       (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      !this.inShop() &&
       this.nearMarket() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
-      this.goToMarket();
+      this.enterShop();
+    } else if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
     }
+  }
+
+  /** Closes the inventory panel, returning the focus to its button only if the panel had it. */
+  protected closeInventory(): void {
+    const hadFocus = this.inventoryPanel()?.nativeElement.contains(document.activeElement) ?? false;
+    this.inventoryOpen.set(false);
+    if (hadFocus) this.focusInventoryToggle();
+  }
+
+  /**
+   * The toggle is a `generic-button`, so the element that can actually take the focus is the
+   * native button it wraps. The world keeps the focus in every other case.
+   */
+  private focusInventoryToggle(): void {
+    const host = this.inventoryToggle()?.nativeElement as HTMLElement | undefined;
+    if (!host) return;
+    if (host.tagName === 'BUTTON') host.focus();
+    else host.querySelector('button')?.focus();
   }
 
   towerIds(): string[] {
@@ -983,6 +1066,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.world3d.finishReading();
     void this.router.navigate([MARKET_ROUTE]);
+  }
+
+  /** T-40.7: opens the 3D shop interior in front of the student (from the world, outside the shop). */
+  enterShop(): void {
+    this.audio.playClick();
+    this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.inShop.set(true);
+  }
+
+  /** T-40.7: closes the 3D shop interior and hands control back to the world. */
+  closeShop(): void {
+    this.inShop.set(false);
+    const opener = this.shopOpener;
+    this.shopOpener = null;
+    if (opener && document.body.contains(opener)) opener.focus();
   }
 
   private handleDeletedSection(): void {

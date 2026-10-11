@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { Type, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { Observable, Subject, delayWhen, map, of, throwError } from 'rxjs';
@@ -10,17 +10,59 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
+import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
+import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { COURSE_SEED_ID, roadmapSeed } from '../../data-access/mocks/seed';
 import type { NodeDetail, NodeMaterial } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
+import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
+import { InventoryApiError } from '../../data-access/inventory/inventory-error';
+import type { InventoryView } from '../../data-access/inventory/inventory.models';
+import { inventorySeed } from '../../data-access/mocks/inventory.seed';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+/**
+ * Port for the specs that exercise the world and not the inventory: it answers with a seeded
+ * student reading so the resource settles and the world renders exactly as it did before
+ * T-40.3 added it to the page.
+ */
+class NoopInventoryPort extends InventoryDataPort {
+  getInventory(): Observable<InventoryView> {
+    return of(inventorySeed(COURSE_SEED_ID, 'student-1'));
+  }
+}
+
+/**
+ * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
+ * copies the engine's own camera cycle, and the reading calls, because opening the Market
+ * finishes the reading in progress.
+ */
+function worldStub(): Record<string, ReturnType<typeof vi.fn>> {
+  return {
+    init: vi.fn().mockResolvedValue(undefined),
+    applyTheme: vi.fn(),
+    setEffectsEnabled: vi.fn(),
+    refreshVisibility: vi.fn(),
+    toggleView: vi.fn().mockReturnValue('third' as const),
+    startReading: vi.fn(),
+    finishReading: vi.fn(),
+    destroy: vi.fn(),
+    dispose: vi.fn(),
+  };
+}
 
 /** Lets the page finish finding its section, which waits for the data port. */
 async function settle(): Promise<void> {
   await new Promise(resolve => setTimeout(resolve, 0));
+}
+
+/** Root element of a rendered page. */
+function html(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
 }
 
 describe('PlayComponent', () => {
@@ -46,6 +88,7 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ActivatedRoute,
@@ -93,6 +136,7 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -153,6 +197,7 @@ describe('PlayComponent', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -276,6 +321,7 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ActivatedRoute,
@@ -324,6 +370,7 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ActivatedRoute,
@@ -376,6 +423,7 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ActivatedRoute,
@@ -423,6 +471,7 @@ describe('PlayComponent', () => {
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
+        { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         {
           provide: ActivatedRoute,
@@ -481,6 +530,7 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: adapter },
           {
             provide: ActivatedRoute,
@@ -802,6 +852,7 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: ActivatedRoute,
@@ -1006,6 +1057,7 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: ActivatedRoute,
@@ -1035,6 +1087,21 @@ describe('PlayComponent', () => {
                   finishReading: vi.fn(),
                   destroy: vi.fn(),
                   dispose: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .overrideComponent(ShopInteriorComponent, {
+          set: {
+            providers: [
+              {
+                provide: DungeonShop3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  resize: vi.fn(),
+                  destroy: vi.fn(),
+                  triggerVendorReaction: vi.fn(),
                 },
               },
             ],
@@ -1073,7 +1140,7 @@ describe('PlayComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it('opens the Market screen when the student walks up to the market', async () => {
+    it('opens the 3D shop interior when the student walks up to the market (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -1085,8 +1152,13 @@ describe('PlayComponent', () => {
       expect(html.querySelector('app-market-access')).toBeTruthy();
 
       cta!.click();
+      await settle();
+      fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('leaves no simulated purchase anywhere in the world (criterion of T-40.4)', async () => {
@@ -1103,11 +1175,12 @@ describe('PlayComponent', () => {
       expect(page['coins']).toBeUndefined();
       expect(page['owned']).toBeUndefined();
       expect(page['shop']).toBeUndefined();
-      expect(page['inShop']).toBeUndefined();
+      expect(page['inShop']).toBeDefined();
+      expect((page['inShop'] as () => boolean)()).toBe(false);
       expect(page['buy']).toBeUndefined();
     });
 
-    it('reaches the Market with the E key while standing next to the market', async () => {
+    it('opens the 3D shop interior with the E key while standing next to the market (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -1115,11 +1188,122 @@ describe('PlayComponent', () => {
       await walkUpToMarket(fixture);
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('reaches the Market with Enter when nothing else has the focus', async () => {
+    it('ignores V and X while the shop owns the screen (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+      await walkUpToMarket(fixture);
+
+      const cta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.market-access-cta',
+      );
+      cta!.click();
+      await settle();
+      fixture.detectChanges();
+      expect(page.inShop()).toBe(true);
+
+      const before = page.view();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
+      fixture.detectChanges();
+
+      expect(page.view()).toBe(before);
+      expect(page.inShop()).toBe(true);
+    });
+
+    it('does not open talk with E while the shop owns the screen (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const page = fixture.componentInstance;
+      await walkUpToMarket(fixture);
+      page.nearNpc.set({
+        moduleId: 'u1-a2',
+        character: { name: 'Keeper', emoji: '🧙' },
+      } as unknown as NpcSpot);
+
+      const cta = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '.market-access-cta',
+      );
+      cta!.click();
+      await settle();
+      fixture.detectChanges();
+      expect(page.inShop()).toBe(true);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-npc-dialogue')).toBeNull();
+      expect(page.inShop()).toBe(true);
+    });
+
+    it('does not fire goToMarket with the E key while the shop interior is open (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('closes the 3D shop interior with the Escape key (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await walkUpToMarket(fixture);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-shop-interior')).toBeNull();
+      expect(fixture.componentInstance.inShop()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('does nothing with the Escape key when the shop interior is not open (T-40.7)', async () => {
+      const fixture = await openSection('u1');
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      await settle();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await settle();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-shop-interior')).toBeNull();
+      expect(fixture.componentInstance.inShop()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the shop interior with Enter when nothing else has the focus (T-40.7)', async () => {
       const fixture = await openSection('u1');
       const router = TestBed.inject(Router);
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -1127,8 +1311,13 @@ describe('PlayComponent', () => {
       await walkUpToMarket(fixture);
 
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      fixture.detectChanges();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace']);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-shop-interior'),
+      ).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('leaves Enter to a focused link instead of hijacking it for the Market (HU-14, T-14.3)', async () => {
@@ -1178,6 +1367,7 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useValue: adapter },
           {
             provide: ActivatedRoute,
@@ -1277,6 +1467,7 @@ describe('PlayComponent', () => {
         imports: [HexWorldPageComponent],
         providers: [
           provideRouter([]),
+          { provide: InventoryDataPort, useValue: new NoopInventoryPort() },
           { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
           {
             provide: ActivatedRoute,
@@ -1337,6 +1528,438 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
 
       expect(pillOf(fixture)?.textContent?.trim()).toBe('📖 1 de 1');
+    });
+  });
+
+  describe('inventory panel (T-40.3)', () => {
+    /** Records every call so a test can prove when the port was and was not touched. */
+    class SpyInventoryPort extends InventoryDataPort {
+      calls: string[] = [];
+      response: Observable<InventoryView> = of(seedView());
+
+      getInventory(courseId: string): Observable<InventoryView> {
+        this.calls.push(courseId);
+        return this.response;
+      }
+    }
+
+    function seedView(over: Partial<InventoryView> = {}): InventoryView {
+      return { ...inventorySeed(COURSE_SEED_ID, 'student-1'), ...over };
+    }
+
+    async function openWorld(
+      role: string,
+      port: SpyInventoryPort,
+      sectionId = 'u1',
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          { provide: InventoryDataPort, useValue: port },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role }),
+              roles: computed(() => role),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? sectionId : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [{ provide: World3dService, useValue: worldStub() }],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    /**
+     * Host of the inventory toggle. `aria-expanded` is bound on the host, and the one on the
+     * "Ver en lista" toggle cannot be told apart by attribute alone, so the inventory toggle is
+     * located through the panel it controls.
+     */
+    function toggleHost(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement {
+      const host = html(fixture).querySelector<HTMLElement>(
+        'generic-button[aria-controls="inventory-panel"]',
+      );
+      expect(host).toBeTruthy();
+      return host!;
+    }
+
+    /** The native button inside the toggle, which is what actually holds the focus. */
+    function toggleOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
+      const button = toggleHost(fixture).querySelector('button');
+      expect(button).toBeTruthy();
+      return button!;
+    }
+
+    async function openPanel(
+      fixture: ComponentFixture<HexWorldPageComponent>,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      toggleOf(fixture).click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function text(fixture: ComponentFixture<HexWorldPageComponent>): string {
+      return html(fixture).textContent ?? '';
+    }
+
+    function retryOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement | null {
+      return (
+        Array.from(html(fixture).querySelectorAll('button')).find(b =>
+          b.textContent?.includes('Reintentar'),
+        ) ?? null
+      );
+    }
+
+    it('reads the inventory once on entry for a student session', async () => {
+      const port = new SpyInventoryPort();
+      await openWorld('student', port);
+
+      expect(port.calls).toEqual([COURSE_SEED_ID]);
+    });
+
+    it('renders the HUD with the student’s lives and items', async () => {
+      const port = new SpyInventoryPort();
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
+      expect(text(fixture)).toContain('MI INVENTARIO');
+      expect(text(fixture)).toContain('3 de 3 vidas');
+    });
+
+    it('shows the empty state when the student owns nothing', async () => {
+      const port = new SpyInventoryPort();
+      port.response = of(seedView({ items: [] }));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      expect(html(fixture).querySelector('generic-empty-state')).toBeTruthy();
+      expect(text(fixture)).toContain('Todavía no tenés ítems');
+    });
+
+    it('marks the bar as out of date and shows the notice when the reading is stale', async () => {
+      const port = new SpyInventoryPort();
+      port.response = of(seedView({ stale: true, notice: 'Accounting no respondió' }));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      // The mark is text in the toggle, not only a colour.
+      expect(toggleOf(fixture).textContent).toContain('desactualizado');
+      expect(text(fixture)).toContain('Datos desactualizados');
+      expect(text(fixture)).toContain('Accounting no respondió');
+    });
+
+    it('offers no retry on 403, because retrying cannot enrol the student', async () => {
+      const port = new SpyInventoryPort();
+      port.response = throwError(() => new InventoryApiError('no inscripto', 403, 'not-enrolled'));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      expect(text(fixture)).toContain('No estás inscripto en este curso');
+      expect(retryOf(fixture)).toBeNull();
+    });
+
+    it('offers a retry on 503 and re-reads when it is pressed', async () => {
+      const port = new SpyInventoryPort();
+      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      expect(text(fixture)).toContain('Inventario no disponible');
+      const retry = retryOf(fixture);
+      expect(retry).toBeTruthy();
+
+      port.response = of(seedView());
+      retry!.click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(port.calls.length).toBe(2);
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
+    });
+
+    it('never calls the port and never renders the button for a teacher session', async () => {
+      const port = new SpyInventoryPort();
+      const fixture = await openWorld('teacher', port);
+
+      expect(port.calls).toEqual([]);
+      expect(
+        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
+      ).toBeNull();
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
+    });
+
+    it('never calls the port for an admin session either', async () => {
+      const port = new SpyInventoryPort();
+      const fixture = await openWorld('admin', port);
+
+      expect(port.calls).toEqual([]);
+      expect(
+        html(fixture).querySelector('generic-button[aria-controls="inventory-panel"]'),
+      ).toBeNull();
+    });
+
+    it('keeps the world alive when the inventory fails', async () => {
+      const port = new SpyInventoryPort();
+      port.response = throwError(() => new Error('boom'));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      // The world resolved its section and still renders its canvas and its bar.
+      expect(fixture.componentInstance.missing()).toBe(false);
+      expect(html(fixture).querySelector('canvas.hex-canvas')).toBeTruthy();
+      expect(html(fixture).querySelector('.hex-hud')).toBeTruthy();
+      expect(fixture.componentInstance.title()).toContain('Fundamentos');
+      // And the failure stays inside the panel instead of taking the page over.
+      expect(html(fixture).querySelector('.hex-overlay-error')).toBeNull();
+      expect(text(fixture)).toContain('No se pudo cargar el inventario');
+    });
+
+    it('starts closed and toggles the panel, keeping aria-expanded in step', async () => {
+      const port = new SpyInventoryPort();
+      const fixture = await openWorld('student', port);
+
+      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
+
+      await openPanel(fixture);
+      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('true');
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeTruthy();
+
+      toggleOf(fixture).click();
+      fixture.detectChanges();
+      expect(toggleHost(fixture).getAttribute('aria-expanded')).toBe('false');
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
+    });
+
+    it('closes the panel with Escape and hands the focus back to its toggle', async () => {
+      const port = new SpyInventoryPort();
+      port.response = throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      // Focus is inside the panel, on the retry button.
+      const retry = retryOf(fixture);
+      expect(retry).toBeTruthy();
+      retry!.focus();
+      expect(document.activeElement).toBe(retry);
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
+      // Focus goes back to the toggle, never into the canvas.
+      expect(document.activeElement).toBe(toggleOf(fixture));
+      expect(document.activeElement).not.toBe(html(fixture).querySelector('canvas'));
+    });
+
+    it('leaves the focus untouched on Escape when the panel does not own it', async () => {
+      const port = new SpyInventoryPort();
+      const fixture = await openWorld('student', port);
+      await openPanel(fixture);
+
+      // Focus is still on the toggle itself, outside the panel.
+      const toggle = toggleOf(fixture);
+      toggle.focus();
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+
+      expect(html(fixture).querySelector('app-inventory-hud')).toBeNull();
+      expect(document.activeElement).toBe(toggle);
+    });
+  });
+
+  describe('inventory panel and Market shortcuts (T-40.3)', () => {
+    /** Always fails, so the panel shows the retry button that has to keep the shortcuts sane. */
+    class SpyInventoryPort extends InventoryDataPort {
+      calls: string[] = [];
+
+      getInventory(): Observable<InventoryView> {
+        this.calls.push(COURSE_SEED_ID);
+        return throwError(() => new InventoryApiError('sin inventario', 503, 'unavailable'));
+      }
+    }
+
+    async function openAtMarket(
+      port: SpyInventoryPort,
+    ): Promise<ComponentFixture<HexWorldPageComponent>> {
+      await TestBed.configureTestingModule({
+        imports: [HexWorldPageComponent],
+        providers: [
+          provideRouter([]),
+          { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+          { provide: InventoryDataPort, useValue: port },
+          {
+            provide: AuthService,
+            useValue: {
+              currentUser: signal({ id: 'student-1', role: 'student' }),
+              roles: computed(() => 'student'),
+            },
+          },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParamMap: { get: (): string | null => null },
+                paramMap: {
+                  get: (key: string): string | null =>
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+                },
+              },
+            },
+          },
+        ],
+      })
+        .overrideComponent(HexWorldPageComponent, {
+          set: {
+            providers: [
+              { provide: World3dService, useValue: worldStub() },
+              {
+                provide: DungeonShop3dService,
+                useValue: {
+                  init: vi.fn().mockResolvedValue(undefined),
+                  resize: vi.fn(),
+                  destroy: vi.fn(),
+                  triggerVendorReaction: vi.fn(),
+                },
+              },
+            ],
+          },
+        })
+        .compileComponents();
+      const fixture = TestBed.createComponent(HexWorldPageComponent);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      // Standing on the market tile is the precondition of the E/Enter shortcut.
+      fixture.componentInstance.nearMarket.set({
+        q: 0,
+        r: 0,
+        model: 'market',
+        ox: 0,
+        oz: 0,
+        rotY: 0,
+        sectionId: 'u1',
+        moduleId: 'u1-market',
+        title: 'Mercado',
+      });
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    /** Native button of the inventory toggle, the one that can hold the focus. */
+    function toggleButton(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
+      const host = html(fixture).querySelector<HTMLElement>(
+        'generic-button[aria-controls="inventory-panel"]',
+      );
+      expect(host).toBeTruthy();
+      const button = host!.querySelector('button');
+      expect(button).toBeTruthy();
+      return button!;
+    }
+
+    /** Native button of the Market call to action. */
+    function marketCta(fixture: ComponentFixture<HexWorldPageComponent>): HTMLButtonElement {
+      const cta = html(fixture).querySelector<HTMLElement>('.market-access-cta');
+      expect(cta).toBeTruthy();
+      const button = cta!.querySelector('button');
+      expect(button).toBeTruthy();
+      return button!;
+    }
+
+    it('does not reach the Market when Enter is pressed on the inventory retry', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      toggleButton(fixture).click();
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      const retry = Array.from(html(fixture).querySelectorAll('button')).find(b =>
+        b.textContent?.includes('Reintentar'),
+      );
+      expect(retry).toBeTruthy();
+
+      // Enter on a focused button is the browser's own activation, so the page must not also
+      // read it as "walk into the Market".
+      retry!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps V and X working while a button holds the focus', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const page = fixture.componentInstance as unknown as { view(): string };
+      const before = page.view();
+
+      const toggle = toggleButton(fixture);
+      toggle.focus();
+
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
+      toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+      fixture.detectChanges();
+
+      // The page copies the engine's camera cycle, so 'third' is what V puts on screen.
+      expect(page.view()).toBe('third');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(before).toBe('free');
+    });
+
+    it('opens the shop interior with Enter on the CTA button instead of navigating (T-40.7)', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      const cta = marketCta(fixture);
+      // Enter fires the native click, which opens the in-world shop (no navigation).
+      cta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      cta.click();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the shop interior with a click instead of navigating (T-40.7)', async () => {
+      const fixture = await openAtMarket(new SpyInventoryPort());
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      marketCta(fixture).click();
+      await settle();
+      fixture.detectChanges();
+
+      expect(html(fixture).querySelector('app-shop-interior')).toBeTruthy();
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 });

@@ -2,13 +2,14 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import {
   GenericBadge,
-  GenericButton,
+  GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
 import { DiscoveredModel, ProviderCredentialSummary } from '../../data-access/llm-provider.models';
 
 const COLUMNS: GenericTableColumn[] = [
@@ -16,7 +17,7 @@ const COLUMNS: GenericTableColumn[] = [
   { key: 'masked', header: 'Clave' },
   { key: 'active', header: 'Estado' },
   { key: 'models', header: 'Modelos' },
-  { key: 'actions', header: 'Acciones' },
+  { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
 ];
 
 /**
@@ -26,7 +27,7 @@ const COLUMNS: GenericTableColumn[] = [
 @Component({
   selector: 'app-llm-provider-credentials-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericTable, GenericTableCell],
+  imports: [GenericBadge, GenericTable, GenericTableCell, RowActionsMenuComponent],
   templateUrl: './llm-provider-credentials-table.component.html',
   styleUrl: './llm-provider-credentials-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,6 +82,25 @@ export class LlmProviderCredentialsTableComponent {
       return;
     }
     this.discoverModels.emit(String(credentialId));
+  }
+
+  /** Actions of a row: discovery needs an active credential; disabling only applies to active ones. */
+  menuFor(row: GenericTableRow): GenericMenuItem[] {
+    const items: GenericMenuItem[] = [
+      { id: 'discover', label: 'Descubrir modelos', disabled: this.busy() || !row['active'] },
+    ];
+    if (row['active']) {
+      items.push({ id: 'disable', label: 'Desactivar', disabled: this.busy() });
+    }
+    return items;
+  }
+
+  onAction(credentialId: unknown, action: string): void {
+    if (action === 'discover') {
+      this.onDiscover(credentialId);
+    } else if (action === 'disable') {
+      this.onDisable(credentialId);
+    }
   }
 
   chips(models: unknown): string[] {

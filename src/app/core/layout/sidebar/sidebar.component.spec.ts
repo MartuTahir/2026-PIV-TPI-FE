@@ -39,10 +39,10 @@ describe('SidebarComponent', () => {
   });
 
   it('renders the primary and secondary items of the role', () => {
-    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.PROFESSOR);
     fixture.detectChanges();
 
-    const { primary, secondary } = NAVIGATION_BY_ROLE.STUDENT;
+    const { primary, secondary } = NAVIGATION_BY_ROLE.PROFESSOR;
     expect(railLinks()).toHaveLength(primary.length + secondary.length);
   });
 
@@ -64,7 +64,7 @@ describe('SidebarComponent', () => {
     expect(host().querySelector('a.brand')?.getAttribute('href')).toBe('/admin');
   });
 
-  it('marks the backoffice on its subpages but not on a sibling item route', async () => {
+  it('marks the group of the current screen and the overview only on its own screens', async () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
     const current = (href: string): string | null =>
       host().querySelector(`a.tpi-rail-item[href="${href}"]`)!.getAttribute('aria-current');
@@ -73,13 +73,14 @@ describe('SidebarComponent', () => {
     await router.navigateByUrl('/admin/audit');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(current('/admin')).toBe('page');
-    expect(current('/admin/whitelist')).toBeNull();
+    expect(current('/admin/reports/builder')).toBe('page');
+    expect(current('/admin')).toBeNull();
+    expect(current('/admin/users')).toBeNull();
 
     await router.navigateByUrl('/admin/whitelist');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(current('/admin')).toBeNull();
-    expect(current('/admin/whitelist')).toBe('page');
+    expect(current('/admin/users')).toBe('page');
+    expect(current('/admin/reports/builder')).toBeNull();
   });
 });

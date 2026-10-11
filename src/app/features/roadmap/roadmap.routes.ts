@@ -95,6 +95,14 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.BadgesCatalogPageComponent,
           ),
       },
+      // Student inventory and equip (HU-35, T-35.4).
+      {
+        path: 'student/inventory',
+        loadComponent: () =>
+          import('./pages/my-inventory-page/my-inventory-page.component').then(
+            m => m.MyInventoryPageComponent,
+          ),
+      },
       { path: '**', redirectTo: homeOfCurrentRole },
     ],
   },

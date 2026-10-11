@@ -142,6 +142,7 @@ export class CohortContextFacade {
             startDate: updated.startDate,
             endDate: updated.endDate,
             settings: updated.settings,
+            aiEnabled: updated.aiEnabled,
           }
         : current,
     );
@@ -169,7 +170,7 @@ export class CohortContextFacade {
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || this.isRegeneratingCode()) {
+    if (!cohortId || !this.canWrite() || this.isRegeneratingCode()) {
       return;
     }
 

@@ -37,6 +37,44 @@
   font-size: 0.875rem;
 }
 
+.equipped {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.equipped generic-badge {
+  flex: none;
+  min-width: 7rem;
+}
+
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reserved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border: 1px dashed var(--border-subtle);
+}
+
+.reserved .slots {
+  opacity: 0.6;
+}
+
+.subhead {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .hint {
   margin: 0;
   padding: 1rem;

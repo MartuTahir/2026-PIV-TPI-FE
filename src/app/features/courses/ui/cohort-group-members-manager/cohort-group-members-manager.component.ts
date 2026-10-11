@@ -15,6 +15,7 @@ import {
   GenericCheckbox,
   GenericEmptyState,
   GenericInput,
+  GenericPagination,
   GenericSelect,
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
@@ -49,6 +50,7 @@ export interface MoveParticipantsRequest {
     GenericCheckbox,
     GenericEmptyState,
     GenericInput,
+    GenericPagination,
     GenericSelect,
     FormsModule,
   ],
@@ -173,29 +175,17 @@ export interface MoveParticipantsRequest {
       </div>
 
       @if (totalPages() > 1) {
-        <footer class="pagination">
-          <span>
-            Página {{ page() + 1 }} de {{ totalPages() }} · {{ totalElements() }} estudiantes
-          </span>
-          <div>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="page() === 0 || busy()"
-              (click)="previousPage.emit()"
-            >
-              Anterior
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="page() >= totalPages() - 1 || busy()"
-              (click)="nextPage.emit()"
-            >
-              Siguiente
-            </generic-button>
-          </div>
-        </footer>
+        <!-- A disabled fieldset disables the pager buttons while a membership change is in flight. -->
+        <fieldset class="pagination" [disabled]="busy()">
+          <generic-pagination
+            [page]="page()"
+            (pageChange)="pageChange.emit($event)"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="[]"
+            [total]="totalElements()"
+            noun="estudiantes"
+          />
+        </fieldset>
       }
     </section>
   `,
@@ -211,9 +201,7 @@ export interface MoveParticipantsRequest {
 
     .manager-header,
     .search-row,
-    .panel-heading,
-    .pagination,
-    .pagination div {
+    .panel-heading {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -288,8 +276,7 @@ export interface MoveParticipantsRequest {
       font-size: 0.95rem;
     }
 
-    .panel-heading span,
-    .pagination {
+    .panel-heading span {
       color: var(--tpi-text-secondary);
       font-size: 0.8rem;
     }
@@ -300,14 +287,16 @@ export interface MoveParticipantsRequest {
     }
 
     .pagination {
-      padding-top: 1rem;
+      min-width: 0;
+      margin: 0;
+      padding: 1rem 0 0;
+      border: 0;
       border-top: 1px solid var(--tpi-border);
     }
 
     @media (max-width: 52rem) {
       .manager-header,
-      .search-row,
-      .pagination {
+      .search-row {
         align-items: stretch;
         flex-direction: column;
       }
@@ -338,6 +327,7 @@ export class CohortGroupMembersManagerComponent {
   readonly participants = input.required<CohortParticipant[]>();
   readonly search = input('');
   readonly page = input(0);
+  readonly pageSize = input(10);
   readonly totalPages = input(0);
   readonly totalElements = input(0);
   readonly canWrite = input(false);
@@ -348,8 +338,8 @@ export class CohortGroupMembersManagerComponent {
   readonly addParticipants = output<readonly string[]>();
   readonly removeParticipants = output<readonly string[]>();
   readonly moveParticipants = output<MoveParticipantsRequest>();
-  readonly previousPage = output<void>();
-  readonly nextPage = output<void>();
+  /** Emits the zero-based index of the page the user picked. */
+  readonly pageChange = output<number>();
 
   readonly searchDraft = signal('');
   readonly selectedMemberIds = signal<ReadonlySet<string>>(new Set());
