@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+import { DEV_ATTEMPT_LINKS, DEV_GATE } from '../../data-access/dev-attempts';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ContentPage, ContentSummary } from '../../data-access/content-catalog.models';
 import { MyQuizzesPageComponent, DEV_CHALLENGE_ID } from './my-quizzes-page.component';
@@ -29,6 +30,8 @@ describe('MyQuizzesPageComponent', () => {
     fixture.detectChanges();
     return { fixture, component: fixture.componentInstance };
   };
+
+  afterEach(() => vi.restoreAllMocks());
 
   beforeEach(() => {
     pageValue.set(undefined);
@@ -76,9 +79,9 @@ describe('MyQuizzesPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
-    expect(emptyState?.getAttribute('title')).toBe('Todavia no armaste ningun cuestionario');
+    expect(emptyState?.getAttribute('title')).toBe('Todavía no armaste ningún cuestionario');
     expect(emptyState?.getAttribute('description')).toBe(
-      'Elegi preguntas de tu banco y arma tu primer cuestionario.',
+      'Elegí preguntas de tu banco y armá tu primer cuestionario.',
     );
   });
 
@@ -120,6 +123,22 @@ describe('MyQuizzesPageComponent', () => {
 
     expect(devAttemptLink).toBeTruthy();
     expect(devAttemptLink?.getAttribute('href')).toBe('/challenges/theoretical/attempts/dev');
+  });
+
+  it('offers every test attempt in development mode', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('.dev-attempt-link').length).toBe(DEV_ATTEMPT_LINKS.length);
+  });
+
+  it('offers no test attempt outside of development mode (PR #408)', () => {
+    vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('.dev-attempt-link')).toBeNull();
+    expect(root.textContent).not.toContain('Probar arcade');
   });
 
   it('renders quiz list table when items exist', () => {

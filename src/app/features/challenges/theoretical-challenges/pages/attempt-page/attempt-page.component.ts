@@ -3,14 +3,20 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { Observable, forkJoin, of, switchMap, tap } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { Observable, defer, finalize, forkJoin, from, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -21,7 +27,17 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { gradeScaleOf } from '../../data-access/grade-scale';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { unansweredCount } from '../../data-access/answer-completeness';
+import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
+import {
+  DevAttemptsData,
+  isDevAttempt,
+  loadDevAttempts,
+  loadedDevAttempts,
+} from '../../data-access/dev-attempts';
+import { DEV_GATE } from '../../data-access/dev-attempts';
+import { FORWARD_ONLY_KEY, hasBackendProblem } from '../../data-access/theory-bank.models';
 import {
   AttemptResult,
   DraftSaved,
@@ -29,14 +45,34 @@ import {
   StudentContent,
 } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  ChallengeWorldService,
+  DEFAULT_WORLD,
+  RoadmapWorld,
+} from '../../data-access/roadmap-world';
+import { PET_KINDS, StudentPetService } from '../../data-access/student-pet';
+import { petArt } from '../../ui/arcade-walkway/pet-art';
+import { ToggleSwitchComponent } from '../../ui/toggle-switch/toggle-switch.component';
+import { ArcadeWalkwayComponent } from '../../ui/arcade-walkway/arcade-walkway.component';
+import { ARCADE_SCENES, sceneArt } from '../../ui/arcade-walkway/arcade-scenes';
+import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
-import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
+import { AttemptResultDialogComponent } from '../../ui/attempt-delivery/attempt-result-dialog.component';
+import { SubmitConfirmDialogComponent } from '../../ui/attempt-delivery/submit-confirm-dialog.component';
+import { SubmitSentDialogComponent } from '../../ui/attempt-delivery/submit-sent-dialog.component';
+import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 
 /** How long the page waits after the last change before autosaving (HU61). */
 export const AUTOSAVE_DELAY_MS = 1000;
 
-/** Test attempt ID used to preview and interact with solving without engine (HU70 #3473). */
-export const DEV_ATTEMPT_ID = 'dev';
+/** How long the "on its way" animation stays at least, so it can be seen even when the request is fast. */
+export const MIN_SENDING_MS = 700;
+
+/** How long the green tick stays before the result comes up by itself. */
+export const SENT_MS = 1600;
+
+/** Where the delivery stands: nothing going on, asking, on its way, done, or showing the result. */
+export type DeliveryStep = 'idle' | 'confirm' | 'sending' | 'sent' | 'result';
 
 /** Where the draft stands, for the status badge. */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -50,6 +86,45 @@ type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 const messageOf = (error: HttpErrorResponse, fallback: string): string =>
   (error.error as { message?: string } | null)?.message ?? fallback;
 
+/** The mode the student switched to inside the attempt: CLASSIC, or null for the content's own (HU74). */
+type ModeOverride = 'CLASSIC' | null;
+
+/** The session key where the student's mode for one attempt is kept. */
+const modeKey = (attemptId: string): string => `tc.attempt-mode.${attemptId}`;
+
+/**
+ * Reads the mode the student chose in this attempt. Without storage (private window, blocked
+ * site data) it is null: the content's own mode.
+ * @param attemptId the attempt
+ * @returns `CLASSIC` when the student left the arcade in this attempt, else null
+ */
+const storedMode = (attemptId: string): ModeOverride => {
+  try {
+    return sessionStorage.getItem(modeKey(attemptId)) === 'CLASSIC' ? 'CLASSIC' : null;
+  } catch {
+    // Sin storage el modo queda solo en memoria: al recargar vuelve el del contenido.
+    return null;
+  }
+};
+
+/**
+ * Keeps the mode the student chose in this attempt, so a reload stays on it. Without storage
+ * the choice only lasts while the page is open.
+ * @param attemptId the attempt
+ * @param mode      `CLASSIC`, or null to forget it
+ */
+const storeMode = (attemptId: string, mode: ModeOverride): void => {
+  try {
+    if (mode) {
+      sessionStorage.setItem(modeKey(attemptId), mode);
+    } else {
+      sessionStorage.removeItem(modeKey(attemptId));
+    }
+  } catch {
+    // Sin storage no se guarda nada: ver storedMode.
+  }
+};
+
 /**
  * The student solves a theoretical challenge (HU61) and sees the result (HU62).
  *
@@ -62,25 +137,59 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
 @Component({
   selector: 'app-attempt-page',
   imports: [
+    ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptResultDialogComponent,
+    AttemptStepperComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
     GenericSpinner,
     GenericSubtitle,
     GenericTitle,
-    TheoryQuestionAnswerComponent,
+    SubmitConfirmDialogComponent,
+    SubmitSentDialogComponent,
+    ToggleSwitchComponent,
+    TPipe,
   ],
+  host: { '[class.arcade]': 'arcade()' },
   template: `
-    <section class="attempt-page">
-      <header class="attempt-header">
-        <div>
-          <generic-title [level]="2">Desafio teorico</generic-title>
-          <generic-subtitle>
-            Respondé las preguntas; se guarda solo mientras avanzás.
-          </generic-subtitle>
-        </div>
-        @if (canAnswer() && view()) {
+    <section class="attempt-page" [class.wide]="arcade()">
+      @if (arcade()) {
+        <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
+        <h1 class="visually-hidden">{{ 'theoretical.attempt.header.title' | t }}</h1>
+      }
+      <header class="attempt-header" [class.toolbar]="arcade()">
+        @if (!arcade()) {
+          <div class="titles">
+            <generic-title [level]="1">{{ 'theoretical.attempt.header.title' | t }}</generic-title>
+            <generic-subtitle>{{ 'theoretical.attempt.header.subtitle' | t }}</generic-subtitle>
+            @if (forward()) {
+              <generic-subtitle>
+                {{ 'theoretical.attempt.header.forwardOnly' | t }}
+              </generic-subtitle>
+            }
+          </div>
+        }
+        @if (arcadeContent() && !submitted()) {
+          <!-- HU74: the student can leave the arcade for the classic view, and come back, while answering. -->
+          <app-toggle-switch
+            class="mode-switch"
+            [label]="'theoretical.attempt.modeSwitch.label' | t"
+            [checked]="!arcade()"
+            (checkedChange)="switchMode($event ? 'CLASSIC' : 'ARCADE')"
+          />
+        }
+        @if (dev() && arcade()) {
+          <!-- Development only: go through every pet, and the scene's character, to compare them. -->
+          <generic-button variant="ghost" (click)="nextPet()">
+            Jugador: {{ petLabel() }} (cambiar)
+          </generic-button>
+          <generic-button variant="ghost" (click)="nextWorld()">
+            Escenario: {{ worldLabel() }} (cambiar)
+          </generic-button>
+        }
+        @if (showSaveBadge()) {
           <generic-badge [tone]="saveTone()" appearance="outline">{{ saveLabel() }}</generic-badge>
         }
       </header>
@@ -92,56 +201,125 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
           <p>{{ message }}</p>
         </generic-callout>
       } @else {
-        @if (result(); as attempt) {
-          <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
-        }
-
-        @for (
-          question of view()?.questions ?? [];
-          track question.itemVersionId;
-          let position = $index
-        ) {
-          <app-theory-question-answer
-            [index]="position + 1"
-            [statement]="question.statement"
-            [type]="question.type"
-            [payload]="question.payload"
-            [points]="question.points"
-            [gradeScale]="gradeScale()"
-            [disabled]="!canAnswer()"
-            [response]="answers()[question.itemVersionId]"
-            (responseChange)="answer(question.itemVersionId, $event)"
-          />
-        }
-
-        @if (!submitted()) {
-          <footer class="attempt-footer">
-            @if (submitError(); as message) {
-              <generic-callout tone="red" title="No se pudo entregar">
-                <p>{{ message }}</p>
-              </generic-callout>
+        @if (arcade()) {
+          <!-- HU74: the walkway's door asks to confirm itself, so "Sí" submits right away.
+               Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
+          @for (run of [run()]; track run) {
+            <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
+            <app-arcade-walkway
+              [questions]="view()?.questions ?? []"
+              [world]="worlds.world()"
+              [answers]="answers()"
+              [pet]="pets.pet()"
+              [disabled]="!canAnswer()"
+              [submitted]="submitted()"
+              [outcomes]="outcomes()"
+              [gradeLabel]="gradeLabel()"
+              [navigation]="view()?.navigation ?? 'FREE'"
+              [lockedQuestions]="lockedQuestions()"
+              (answer)="answer($event.itemVersionId, $event.response)"
+              (committed)="fixAt($event)"
+              (exit)="submit()"
+              (detail)="openResult()"
+            />
+          }
+          <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
+          @if (arcadeDetail(); as attempt) {
+            <div #detail class="attempt-detail" tabindex="-1">
+              <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
+              @if (dev()) {
+                <generic-button variant="ghost" (click)="restart()">
+                  Jugar de nuevo (dev)
+                </generic-button>
+              }
+            </div>
+          }
+        } @else {
+          @if (delivery() === 'idle') {
+            @if (result(); as attempt) {
+              @if (attempt.status !== 'OPEN') {
+                <div #detail class="attempt-detail" tabindex="-1">
+                  <app-attempt-result
+                    [result]="attempt"
+                    [questions]="view()?.questions ?? []"
+                    [detail]="showDetail()"
+                  />
+                  @if (attempt.submitted && !showDetail()) {
+                    <div class="detail-actions">
+                      <generic-button variant="ghost" (click)="openResult()">
+                        {{ 'theoretical.attempt.result.title' | t }}
+                      </generic-button>
+                      <generic-button variant="primary" (click)="openReview()">
+                        {{ 'theoretical.attempt.result.viewAnswers' | t }}
+                      </generic-button>
+                    </div>
+                  }
+                  @if (dev() && attempt.submitted) {
+                    <generic-button variant="ghost" (click)="restart()">
+                      Jugar de nuevo (dev)
+                    </generic-button>
+                  }
+                </div>
+              }
             }
-            @if (confirming()) {
-              <p>{{ confirmMessage() }}</p>
-              <div class="footer-actions">
-                <generic-button
-                  variant="ghost"
-                  [disabled]="submitting()"
-                  (click)="confirming.set(false)"
-                >
-                  Seguir respondiendo
-                </generic-button>
-                <generic-button variant="green" [disabled]="submitting()" (click)="submit()">
-                  {{ submitting() ? 'Entregando...' : 'Confirmar entrega' }}
-                </generic-button>
+          }
+          @if (currentQuestion(); as question) {
+            @if (!submitted() || delivery() !== 'idle') {
+              <!-- One question at a time, in the middle of the screen, whatever the navigation is. -->
+              <div class="stage">
+                <app-attempt-stepper
+                  [question]="question"
+                  [position]="currentIndex() + 1"
+                  [total]="view()?.questions?.length ?? 1"
+                  [response]="answers()[question.itemVersionId]"
+                  [gradeScale]="gradeScale()"
+                  [disabled]="!canAnswer() || isFixed(question.itemVersionId)"
+                  [canGoBack]="canGoBack()"
+                  (responseChange)="answer(question.itemVersionId, $event)"
+                  (back)="back()"
+                  (next)="next()"
+                  (deliver)="askToSubmit()"
+                />
               </div>
-            } @else {
-              <generic-button variant="magenta" (click)="confirming.set(true)">
-                Entregar
-              </generic-button>
             }
-          </footer>
+          }
         }
+
+        <footer class="attempt-footer">
+          @if (saveError(); as message) {
+            <generic-callout tone="red" title="No se pudo guardar">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+          @if (submitError(); as message) {
+            <generic-callout tone="red" title="No se pudo entregar">
+              <p>{{ message }}</p>
+            </generic-callout>
+          }
+        </footer>
+      }
+
+      <!-- Delivery: confirm, on its way, done, and the result. The arcade uses the same ones. -->
+      <app-submit-confirm-dialog
+        [open]="delivery() === 'confirm'"
+        [unanswered]="unanswered()"
+        [note]="lateNote()"
+        [busy]="submitting()"
+        (cancelled)="cancelSubmit()"
+        (confirmed)="submit()"
+      />
+      <app-submit-sent-dialog
+        [open]="delivery() === 'sending' || delivery() === 'sent'"
+        [phase]="delivery() === 'sent' ? 'sent' : 'sending'"
+        (skip)="showResultNow()"
+      />
+      @if (result(); as attempt) {
+        <app-attempt-result-dialog
+          [open]="delivery() === 'result'"
+          [result]="attempt"
+          (closed)="closeResult()"
+          (viewAnswers)="openReview()"
+        />
       }
     </section>
   `,
@@ -152,17 +330,69 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
         padding: 1.5rem;
       }
 
+      /*
+       * HU74: the arcade scene takes the whole width: its edges are the sidebar and the top bar, so
+       * the page cancels the padding of the shell's content area and the scene loses its own frame.
+       */
+      :host(.arcade) {
+        margin: -22px -32px -32px;
+        padding: 0;
+        --walk-frame: 0px;
+        --walk-chrome: 8rem;
+      }
+
+      @media (width <= 820px) {
+        :host(.arcade) {
+          margin: -18px -16px 0;
+        }
+      }
+
       .attempt-page {
         display: grid;
         gap: 1.25rem;
         max-width: 56rem;
+        margin-inline: auto;
       }
 
+      .attempt-page.wide {
+        max-width: none;
+        gap: 0;
+      }
+
+      /* At 200% zoom the header wraps instead of cutting anything off the right edge. */
       .attempt-header {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: flex-start;
-        gap: 1rem;
+        gap: 0.75rem 1rem;
+      }
+
+      .titles {
+        min-width: 0;
+      }
+
+      /* The arcade's header is a slim bar over the scene: the switch and the save status, on the left. */
+      .attempt-header.toolbar {
+        justify-content: flex-start;
+        align-items: center;
+        padding: 0.4rem 1rem;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      /* The classic attempt: one question, in the middle of the screen. */
+      .stage {
+        display: grid;
+        place-items: center;
+        min-height: 55vh;
       }
 
       .attempt-footer {
@@ -171,9 +401,24 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
         justify-items: start;
       }
 
-      .footer-actions {
+      .attempt-footer:empty {
+        display: none;
+      }
+
+      .attempt-detail {
+        display: grid;
+        gap: 1rem;
+        outline: none;
+      }
+
+      .attempt-page.wide .attempt-detail {
+        padding: 1.5rem;
+      }
+
+      .detail-actions {
         display: flex;
-        gap: 0.5rem;
+        flex-wrap: wrap;
+        gap: 0.75rem;
       }
     `,
   ],
@@ -181,6 +426,12 @@ const messageOf = (error: HttpErrorResponse, fallback: string): string =>
 })
 export class AttemptPageComponent {
   private readonly attempts = inject(StudentAttemptService);
+
+  /** The student's pet, which plays them in the arcade modes (roadmap, spike). */
+  protected readonly pets = inject(StudentPetService);
+
+  /** The challenge's roadmap world, which gives the arcade scene (roadmap, spike). */
+  protected readonly worlds = inject(ChallengeWorldService);
 
   /** The attempt the engine opened, bound from `/attempts/:attemptId`. */
   readonly attemptId = input.required<string>();
@@ -198,9 +449,136 @@ export class AttemptPageComponent {
   readonly loadError = signal<string | null>(null);
   readonly saveState = signal<SaveState>('idle');
   readonly savedAt = signal<string | null>(null);
-  readonly confirming = signal(false);
+  /** Where the delivery stands (confirmation, animation, result); the arcade shares it. */
+  readonly delivery = signal<DeliveryStep>('idle');
   readonly submitting = signal(false);
   readonly submitError = signal<string | null>(null);
+  readonly saveError = signal<string | null>(null);
+
+  /**
+   * Questions whose answer is fixed, by question version. Only used in `FORWARD_ONLY`: the draft
+   * sends these answers and no others, and the back refuses to change them. A saved answer was
+   * fixed already, so a reload rebuilds this from the draft.
+   */
+  readonly committed = signal<ReadonlySet<number>>(new Set());
+
+  /** The mode the student switched to in this attempt; null keeps the content's own (HU74). */
+  readonly modeOverride = signal<ModeOverride>(null);
+
+  /** Whether this is a local test attempt, graded in the front. */
+  readonly dev = computed(() => isDevAttempt(this.attemptId()));
+
+  /** The question the student is on in the classic view of a free navigation, from 0. */
+  readonly freeStep = signal(0);
+
+  /** Bumped by "Jugar de nuevo", to start the walkway over. */
+  readonly run = signal(0);
+
+  /**
+   * Whether the detail per question shows: when the student asked for it ("Ver mis respuestas"),
+   * and from the start in an attempt that was already submitted when the page opened.
+   */
+  readonly showDetail = signal(false);
+
+  /** The detail below the walkway, which the page scrolls to when it opens. */
+  private readonly detailBox = viewChild<ElementRef<HTMLElement>>('detail');
+
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** How each question went, once graded: the marks of the walkway's characters. */
+  readonly outcomes = computed<Record<number, QuestionOutcome> | null>(() => {
+    const result = this.result();
+    if (result?.status !== 'GRADED') {
+      return null;
+    }
+    const outcomes: Record<number, QuestionOutcome> = {};
+    for (const item of result.items) {
+      // GRADED has every item graded; the null only comes while a teacher reviews (HU33).
+      const obtained = item.pointsObtained ?? 0;
+      outcomes[item.itemVersionId] =
+        obtained >= item.pointsPossible ? 'correct' : obtained > 0 ? 'partial' : 'incorrect';
+    }
+    return outcomes;
+  });
+
+  /** Whether the professor chose the arcade mode for this content (HU74). */
+  readonly arcadeContent = computed(() => this.view()?.presentationMode === 'ARCADE');
+
+  /** Whether the walkway is shown: the content's arcade mode, unless the student left it (HU74). */
+  readonly arcade = computed(() => this.arcadeContent() && this.modeOverride() !== 'CLASSIC');
+
+  /** Whether the answers are fixed once the student moves past them (HU74). */
+  readonly forward = computed(() => this.view()?.navigation === 'FORWARD_ONLY');
+
+  /**
+   * The index of the question the student is on in the classic `FORWARD_ONLY` list: the first one
+   * not fixed yet, or the last one when all are.
+   */
+  readonly forwardStep = computed(() => {
+    const questions = this.view()?.questions ?? [];
+    const first = questions.findIndex(question => !this.committed().has(question.itemVersionId));
+    return first === -1 ? Math.max(questions.length - 1, 0) : first;
+  });
+
+  /**
+   * The indexes, on the walkway, of the questions already fixed. The walkway is created again when
+   * the student comes back from the list or reloads, so it gets them to keep those characters locked.
+   */
+  readonly lockedQuestions = computed<ReadonlySet<number>>(() => {
+    const questions = this.view()?.questions ?? [];
+    return new Set(
+      questions.flatMap((question, index) =>
+        this.committed().has(question.itemVersionId) ? [index] : [],
+      ),
+    );
+  });
+
+  /**
+   * The question on screen in the classic view, from 0. Always one: in `FORWARD_ONLY` the first one
+   * not fixed yet, otherwise the one the student moved to with "Continuar" and "Volver".
+   */
+  readonly currentIndex = computed(() => {
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    const index = this.forward() ? this.forwardStep() : this.freeStep();
+    return Math.min(Math.max(index, 0), last);
+  });
+
+  /** The question on screen in the classic view, or undefined while nothing is loaded. */
+  readonly currentQuestion = computed(() => this.view()?.questions[this.currentIndex()]);
+
+  /** Whether "Volver" shows: free navigation only, and not on the first question (HU74). */
+  readonly canGoBack = computed(() => !this.forward() && this.currentIndex() > 0);
+
+  /** How many questions have no whole answer, for the warning before delivering. */
+  readonly unanswered = computed(() =>
+    unansweredCount(this.view()?.questions ?? [], this.answers()),
+  );
+
+  /** The grade as the walkway's sign shows it, such as `60,00 / 100`; null until it is graded. */
+  readonly gradeLabel = computed(() => {
+    const result = this.result();
+    if (result?.status !== 'GRADED') {
+      return null;
+    }
+    const scale = gradeScaleOf(result.gradeScale);
+    return `${formatInScale(result.grade ?? 0, scale)} / ${scale}`;
+  });
+
+  /**
+   * The result to show under the arcade walkway: once submitted, after the student
+   * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
+   */
+  readonly arcadeDetail = computed(() => {
+    const result = this.result();
+    if (!result?.submitted || this.delivery() !== 'idle') {
+      return null;
+    }
+    return this.showDetail() || result.status !== 'GRADED' ? result : null;
+  });
 
   /** The scale the student reads the points in (HU71); 100 until the view arrives. */
   readonly gradeScale = computed(() => gradeScaleOf(this.view()?.gradeScale));
@@ -215,11 +593,20 @@ export class AttemptPageComponent {
    */
   readonly canAnswer = computed(() => (this.result()?.status ?? 'OPEN') === 'OPEN');
 
-  /** What the confirmation says before submitting. */
-  readonly confirmMessage = computed(() =>
-    this.canAnswer()
-      ? '¿Entregás el intento? Después no vas a poder cambiar las respuestas.'
-      : '¿Entregás el intento? Se toman las respuestas que guardaste antes del plazo.',
+  /**
+   * What the confirmation says when the deadline passed, instead of its usual note: what counts
+   * is what was saved before it. Null while the student can still answer.
+   */
+  readonly lateNote = computed(() =>
+    this.canAnswer() ? null : this.i18n.t('theoretical.attempt.confirm.noteLate'),
+  );
+
+  /**
+   * Whether the save status shows. "Sin cambios" is a development aid: a production build only
+   * shows it once there is something to say (saving, saved, failed).
+   */
+  readonly showSaveBadge = computed(
+    () => this.canAnswer() && !!this.view() && (this.saveState() !== 'idle' || DEV_GATE.isOpen()),
   );
 
   /** Status badge text. */
@@ -248,11 +635,20 @@ export class AttemptPageComponent {
 
   private timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** The timer that moves the delivery from the plane to the tick and to the result. */
+  private phaseTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** When the delivery started, for the minimum time of the plane. */
+  private sendingSince = 0;
+
   /** Bumped on every change, so a save that finishes late never hides a newer one. */
   private changes = 0;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.timer);
+      clearTimeout(this.phaseTimer);
+    });
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
@@ -265,16 +661,207 @@ export class AttemptPageComponent {
    * @param response      the answer, or undefined to clear it
    */
   answer(itemVersionId: number, response: unknown): void {
-    if (!this.canAnswer()) {
+    if (!this.canAnswer() || this.isFixed(itemVersionId)) {
       return;
     }
     this.answers.update(current => ({ ...current, [itemVersionId]: response }));
+    this.scheduleSave();
+  }
+
+  /**
+   * Whether an answer is fixed for good: only in `FORWARD_ONLY`, once the student moved past it.
+   * @param itemVersionId the question
+   * @returns true when the answer can no longer change
+   */
+  isFixed(itemVersionId: number): boolean {
+    return this.forward() && this.committed().has(itemVersionId);
+  }
+
+  /**
+   * The walkway fixed a question's answer (`FORWARD_ONLY`, by its index on the walkway).
+   * @param index the question, from 0
+   */
+  fixAt(index: number): void {
+    const question = this.view()?.questions[index];
+    if (question) {
+      this.fix(question.itemVersionId);
+    }
+  }
+
+  /**
+   * "Continuar" in the classic view. In `FORWARD_ONLY` it fixes the current question, which shows
+   * the next one; in a free navigation it only moves to the next question.
+   */
+  next(): void {
+    if (this.forward()) {
+      const question = this.view()?.questions[this.forwardStep()];
+      if (question) {
+        this.fix(question.itemVersionId);
+      }
+      return;
+    }
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    this.freeStep.set(Math.min(this.currentIndex() + 1, last));
+  }
+
+  /** "Volver" in the classic view: only a free navigation has it (HU74). */
+  back(): void {
+    if (this.canGoBack()) {
+      this.freeStep.set(this.currentIndex() - 1);
+    }
+  }
+
+  /** "Entregar" on the last question: asks first, and tells how many are left unanswered. */
+  askToSubmit(): void {
+    this.delivery.set('confirm');
+  }
+
+  /** "Seguir respondiendo": the student does not deliver yet. */
+  cancelSubmit(): void {
+    this.delivery.set('idle');
+  }
+
+  /**
+   * Fixes a question's answer, so the draft sends it from now on and it cannot change.
+   * @param itemVersionId the question
+   */
+  private fix(itemVersionId: number): void {
+    if (!this.canAnswer() || this.committed().has(itemVersionId)) {
+      return;
+    }
+    this.committed.update(current => new Set(current).add(itemVersionId));
+    this.scheduleSave();
+  }
+
+  /** Marks a change and schedules the autosave after the last one. */
+  private scheduleSave(): void {
     this.changes++;
     this.saveState.set('pending');
     clearTimeout(this.timer);
+    // The autosave and the mode switch are not cancelled on destroy: aborting a draft that is
+    // already on its way could drop the student's last answers.
     this.timer = setTimeout(
-      () => this.flush().subscribe({ error: () => this.saveState.set('error') }),
+      () => this.flush().subscribe({ error: (error: HttpErrorResponse) => this.failSave(error) }),
       AUTOSAVE_DELAY_MS,
+    );
+  }
+
+  /**
+   * The text of a failed call. The 409 of `FORWARD_ONLY` (HU74) is translated by its key; any
+   * other error shows what the backend said.
+   * @param error the failed call
+   * @param fallback what to show when the backend said nothing
+   * @returns the message
+   */
+  private errorText(error: HttpErrorResponse, fallback: string): string {
+    return hasBackendProblem(error, 'answers', FORWARD_ONLY_KEY)
+      ? this.i18n.t('theoretical.attempt.errors.forwardOnly')
+      : messageOf(error, fallback);
+  }
+
+  private failSave(error: HttpErrorResponse): void {
+    this.saveState.set('error');
+    this.saveError.set(this.errorText(error, 'No se pudo guardar el borrador.'));
+  }
+
+  /**
+   * Moves between the arcade and the list inside the attempt (HU74). The pending answers are
+   * saved first; the answers stay the same in both modes.
+   * @param mode the presentation to show
+   */
+  switchMode(mode: 'ARCADE' | 'CLASSIC'): void {
+    clearTimeout(this.timer);
+    this.flush()
+      .pipe(finalize(() => this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null)))
+      .subscribe({ error: (error: HttpErrorResponse) => this.failSave(error) });
+  }
+
+  private setMode(override: ModeOverride): void {
+    this.modeOverride.set(override);
+    storeMode(this.attemptId(), override);
+  }
+
+  /** Who plays a test attempt: the pet's name, or the scene's character. */
+  protected readonly petLabel = computed(
+    () => petArt(this.pets.pet())?.label ?? 'personaje del escenario',
+  );
+
+  /** Test attempts only: plays with the next pet, and after the last one with the scene's character. */
+  nextPet(): void {
+    const current = this.pets.pet();
+    const next = current ? PET_KINDS.indexOf(current.kind) + 1 : 0;
+    this.pets.use(next < PET_KINDS.length ? { kind: PET_KINDS[next] } : null);
+  }
+
+  /** The name of the scene a test attempt is drawn in. */
+  protected readonly worldLabel = computed(() => sceneArt(this.worlds.world()).label);
+
+  /**
+   * Test attempts only: moves to the next world that has a scene, and after the last one back to
+   * the first. The scene's characters, which ask the questions, change with it.
+   */
+  nextWorld(): void {
+    const worlds = Object.keys(ARCADE_SCENES) as RoadmapWorld[];
+    const next = (worlds.indexOf(this.worlds.world()) + 1) % worlds.length;
+    this.worlds.use(worlds[next]);
+  }
+
+  /** Starts a test attempt over, with no answers. */
+  restart(): void {
+    this.showDetail.set(false);
+    this.delivery.set('idle');
+    this.freeStep.set(0);
+    this.run.update(run => run + 1);
+    this.load(this.attemptId());
+  }
+
+  /**
+   * "Ver mis respuestas" of the result dialog: goes to the review screen of this attempt
+   * (`.../attempts/:attemptId/review`), which is its own page.
+   */
+  openReview(): void {
+    this.delivery.set('idle');
+    void this.router.navigate(['review'], { relativeTo: this.route });
+  }
+
+  /** The result dialog, from the arcade sign or from the summary of the classic view. */
+  openResult(): void {
+    this.delivery.set('result');
+  }
+
+  /** The student closed the result dialog. */
+  closeResult(): void {
+    if (this.delivery() === 'result') {
+      this.delivery.set('idle');
+    }
+  }
+
+  /**
+   * "Ver mis respuestas": closes the dialog and shows the detail of what went right and wrong
+   * under the walkway, or in the page, scrolling down to it once it is rendered: smoothly, or at
+   * once under reduced motion. Then it takes the focus, without a jump.
+   */
+  openDetail(): void {
+    this.showDetail.set(true);
+    this.delivery.set('idle');
+    afterNextRender(
+      () => {
+        const element = this.detailBox()?.nativeElement;
+        element?.scrollIntoView?.({
+          behavior: this.prefersReducedMotion() ? 'auto' : 'smooth',
+          block: 'start',
+        });
+        element?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** Whether the student asked the system for less motion. */
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
   }
 
@@ -286,112 +873,145 @@ export class AttemptPageComponent {
     this.submitting.set(true);
     this.submitError.set(null);
     clearTimeout(this.timer);
-    const submit$ =
-      this.attemptId() === DEV_ATTEMPT_ID
-        ? of<AttemptResult>({
-            attemptId: DEV_ATTEMPT_ID,
-            status: 'GRADED',
-            submitted: true,
-            grade: 100,
-            correction: 'IMMEDIATE',
-            submittedAt: new Date().toISOString(),
-            items: [
-              { itemVersionId: 101, pointsObtained: 50, pointsPossible: 50 },
-              { itemVersionId: 102, pointsObtained: 50, pointsPossible: 50 },
-            ],
-          })
-        : this.attempts.submit(this.attemptId());
+    this.delivery.set('sending');
+    this.sendingSince = Date.now();
+    // In FORWARD_ONLY every answer counts at once: fix them all before the last save.
+    if (this.canAnswer() && this.forward()) {
+      this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+      this.saveState.set('pending');
+    }
+    // The test attempts grade in the front, once the pending answers are in.
+    const devData = isDevAttempt(this.attemptId()) ? loadedDevAttempts() : null;
+    const submit$ = devData
+      ? defer(() => of(devData.gradeDevAttempt(this.attemptId(), this.answers())))
+      : this.attempts.submit(this.attemptId());
     const saved$ = this.canAnswer() ? this.flush() : of(null);
 
+    // Not cancelled when the page is destroyed: aborting the request could lose the student's
+    // delivery, and the callbacks only write signals of a component that is gone.
     saved$.pipe(switchMap(() => submit$)).subscribe({
       next: result => {
         this.submitting.set(false);
-        this.confirming.set(false);
         this.result.set(result);
+        this.finishSending();
       },
       error: (error: HttpErrorResponse) => {
         this.submitting.set(false);
+        this.delivery.set('idle');
         if (this.saveState() === 'saving') {
           this.saveState.set('error');
         }
-        this.submitError.set(messageOf(error, 'No se pudo entregar el intento.'));
+        this.submitError.set(this.errorText(error, 'No se pudo entregar el intento.'));
       },
     });
   }
 
+  /**
+   * The delivery arrived: the plane keeps flying a moment if it was too fast to see, then the
+   * green tick shows, and then the result. Under reduced motion there is no wait before the tick.
+   */
+  private finishSending(): void {
+    const wait = this.prefersReducedMotion()
+      ? 0
+      : Math.max(0, MIN_SENDING_MS - (Date.now() - this.sendingSince));
+    clearTimeout(this.phaseTimer);
+    this.phaseTimer = setTimeout(() => {
+      this.delivery.set('sent');
+      this.phaseTimer = setTimeout(() => this.showResultNow(), SENT_MS);
+    }, wait);
+  }
+
+  /**
+   * Leaves the green tick for what comes next: the result dialog, or, in the arcade with a grade,
+   * the walkway's own tour back, which ends in its sign.
+   */
+  showResultNow(): void {
+    clearTimeout(this.phaseTimer);
+    const arcadeTour = this.arcade() && this.result()?.status === 'GRADED';
+    this.delivery.set(arcadeTour ? 'idle' : 'result');
+  }
+
   private load(attemptId: string): void {
     this.loading.set(true);
+    this.delivery.set('idle');
+    this.freeStep.set(0);
     this.loadError.set(null);
-    if (attemptId === DEV_ATTEMPT_ID) {
-      const mockContent: StudentContent = {
-        contentId: 'dev-content',
-        questions: [
-          {
-            itemVersionId: 101,
-            statement:
-              '¿Cuáles de los siguientes son lenguajes con tipado estático? (Múltiples respuestas)',
-            type: 'MULTIPLE_CHOICE',
-            payload: {
-              options: ['Java', 'TypeScript', 'Python', 'Go'],
-              multipleAnswers: true,
-            },
-            points: 50,
-          },
-          {
-            itemVersionId: 102,
-            statement:
-              '¿Cuál es el protocolo de capa de transporte orientado a conexión? (Opción única)',
-            type: 'MULTIPLE_CHOICE',
-            payload: {
-              options: ['UDP', 'TCP', 'ICMP'],
-              multipleAnswers: false,
-            },
-            points: 50,
-          },
-        ],
-        draft: null,
-      };
-      this.view.set(mockContent);
-      this.result.set({
-        attemptId: DEV_ATTEMPT_ID,
-        status: 'OPEN',
-        submitted: false,
-        grade: null,
-        correction: 'IMMEDIATE',
-        submittedAt: null,
-        items: [],
-      });
-      this.saveState.set('idle');
-      this.loading.set(false);
+    this.saveError.set(null);
+    this.modeOverride.set(storedMode(attemptId));
+    if (isDevAttempt(attemptId)) {
+      this.loadDevAttempt(attemptId);
       return;
     }
     forkJoin({
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),
-    }).subscribe({
-      next: ({ view, result }) => {
-        const saved: Record<number, unknown> = {};
-        for (const answer of view.draft?.answers ?? []) {
-          saved[answer.itemVersionId] = answer.response;
-        }
-        this.answers.set(saved);
-        this.savedAt.set(view.draft?.savedAt ?? null);
-        this.saveState.set(view.draft ? 'saved' : 'idle');
-        this.view.set(view);
-        this.result.set(result);
-        this.loading.set(false);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.loading.set(false);
-        this.loadError.set(
-          error.status === 404
-            ? 'Este intento no existe. Volvé a entrar desde el desafio.'
-            : error.status === 403
-              ? 'Este intento no es tuyo.'
-              : messageOf(error, 'El servicio de desafios teoricos no respondio.'),
-        );
-      },
-    });
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ view, result }) => {
+          const saved: Record<number, unknown> = {};
+          for (const answer of view.draft?.answers ?? []) {
+            saved[answer.itemVersionId] = answer.response;
+          }
+          this.answers.set(saved);
+          // Whatever the draft already holds was fixed when it was saved (FORWARD_ONLY).
+          this.committed.set(new Set(Object.keys(saved).map(Number)));
+          this.savedAt.set(view.draft?.savedAt ?? null);
+          this.saveState.set(view.draft ? 'saved' : 'idle');
+          this.view.set(view);
+          this.result.set(result);
+          // An attempt that was already submitted opens on its detail; the arcade has its sign.
+          this.showDetail.set(result.submitted && !this.arcade());
+          this.loading.set(false);
+        },
+        error: (error: HttpErrorResponse) => {
+          this.loading.set(false);
+          this.loadError.set(
+            error.status === 404
+              ? 'Este intento no existe. Volvé a entrar desde el desafío.'
+              : error.status === 403
+                ? 'Este intento no es tuyo.'
+                : messageOf(error, 'El servicio de desafíos teóricos no respondió.'),
+          );
+        },
+      });
+  }
+
+  /**
+   * Opens a local test attempt. The quizzes are loaded on demand, in development mode only,
+   * so the answer key never reaches a production bundle.
+   * @param attemptId the test attempt from the route
+   */
+  private loadDevAttempt(attemptId: string): void {
+    const ready = loadedDevAttempts();
+    if (ready) {
+      this.showDevAttempt(ready, attemptId);
+      return;
+    }
+    from(loadDevAttempts())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        // A slower load must not paint over the attempt the route moved to meanwhile.
+        next: data => {
+          if (this.attemptId() === attemptId) {
+            this.showDevAttempt(data, attemptId);
+          }
+        },
+        error: () => {
+          this.loading.set(false);
+          this.loadError.set('Este intento no existe. Volvé a entrar desde el desafío.');
+        },
+      });
+  }
+
+  private showDevAttempt(data: DevAttemptsData, attemptId: string): void {
+    this.answers.set({});
+    this.committed.set(new Set());
+    this.view.set(data.devContent(attemptId));
+    this.worlds.use(data.devWorld(attemptId) ?? DEFAULT_WORLD);
+    this.result.set(data.devOpenResult(attemptId));
+    this.saveState.set('idle');
+    this.loading.set(false);
   }
 
   /** Sends the whole draft when there are unsaved changes. */
@@ -399,15 +1019,21 @@ export class AttemptPageComponent {
     if (this.saveState() !== 'pending' && this.saveState() !== 'error') {
       return of(null);
     }
+    // In FORWARD_ONLY only the fixed answers go: a half-made one could not change later.
     const answers: StudentAnswer[] = Object.entries(this.answers())
-      .filter(([, response]) => response !== undefined)
+      .filter(
+        ([itemVersionId, response]) =>
+          response !== undefined &&
+          (!this.forward() || this.committed().has(Number(itemVersionId))),
+      )
       .map(([itemVersionId, response]) => ({ itemVersionId: Number(itemVersionId), response }));
     const sent = this.changes;
     this.saveState.set('saving');
-    if (this.attemptId() === DEV_ATTEMPT_ID) {
+    if (isDevAttempt(this.attemptId())) {
       return of({ savedAt: new Date().toISOString() }).pipe(
         tap(saved => {
           this.savedAt.set(saved.savedAt);
+          this.saveError.set(null);
           this.saveState.set(sent === this.changes ? 'saved' : 'pending');
         }),
       );
@@ -415,6 +1041,7 @@ export class AttemptPageComponent {
     return this.attempts.saveDraft(this.attemptId(), answers).pipe(
       tap(saved => {
         this.savedAt.set(saved.savedAt);
+        this.saveError.set(null);
         // Si hubo cambios mientras viajaba, el proximo autoguardado los manda.
         this.saveState.set(sent === this.changes ? 'saved' : 'pending');
       }),

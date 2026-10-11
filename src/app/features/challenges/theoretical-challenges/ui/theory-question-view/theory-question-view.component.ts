@@ -16,6 +16,11 @@ import {
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
+  CalculatedStudentPayload,
+  formatCalculatedOption,
+  formatCalculatedValue,
+  ClozePayloadView,
+  ClozeSegment,
   MatchingPayload,
   MissingWordGap,
   MissingWordPayload,
@@ -23,6 +28,7 @@ import {
   MultipleChoicePayload,
   OpenAnswerPayload,
   OrderingPayload,
+  splitClozeSegments,
   splitMissingWordText,
 } from './theory-question-view.models';
 
@@ -30,6 +36,12 @@ import {
 const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
   { value: 'true', label: 'Verdadero', disabled: true },
   { value: 'false', label: 'Falso', disabled: true },
+];
+
+/** The two options a `TRUE_FALSE` blank of a `CLOZE` question shows, as a select. */
+const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
+  { value: 'true', label: 'Verdadero' },
+  { value: 'false', label: 'Falso' },
 ];
 
 /**
@@ -133,6 +145,81 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
             }
           </p>
         }
+        @case ('CLOZE') {
+          <p class="cloze-text">
+            @for (segment of clozeSegments(); track $index) {
+              <span>{{ segment.textBefore }}</span>
+              @if (segment.blankIndex !== undefined) {
+                @switch (segment.blank?.type) {
+                  @case ('MULTIPLE_CHOICE') {
+                    <generic-select
+                      class="cloze-blank"
+                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      [options]="clozeChoiceOptions(segment)"
+                      [disabled]="true"
+                    />
+                  }
+                  @case ('TRUE_FALSE') {
+                    <generic-select
+                      class="cloze-blank"
+                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      [options]="trueFalseSelectOptions"
+                      [disabled]="true"
+                    />
+                  }
+                  @case ('SHORT_ANSWER') {
+                    <generic-input
+                      class="cloze-blank"
+                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      placeholder="Respuesta corta"
+                      [disabled]="true"
+                    />
+                  }
+                  @case ('NUMERIC') {
+                    <generic-input
+                      class="cloze-blank cloze-number"
+                      [attr.aria-label]="'Hueco ' + (segment.blankIndex + 1)"
+                      type="number"
+                      placeholder="Número"
+                      [disabled]="true"
+                    />
+                  }
+                  @default {
+                    <span class="cloze-unavailable">Hueco no disponible en este front</span>
+                  }
+                }
+              }
+            }
+          </p>
+        }
+      }
+
+      @if (isCalculated()) {
+        @if (calculatedValues().length > 0) {
+          <div class="calculated-values">
+            @for (value of calculatedValues(); track value.name) {
+              <generic-badge tone="cyan" appearance="outline" size="sm">
+                {{ value.name }} = {{ value.text }}
+              </generic-badge>
+            }
+          </div>
+        } @else if (calculatedRanges().length > 0) {
+          <div class="calculated-values">
+            @for (range of calculatedRanges(); track range) {
+              <generic-badge tone="cyan" appearance="outline" size="sm">{{ range }}</generic-badge>
+            }
+          </div>
+        }
+
+        @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
+          <generic-multiple-choice
+            [question]="statement()"
+            [options]="calculatedOptions()"
+            [disabled]="true"
+          />
+        } @else {
+          <generic-input type="number" placeholder="Respuesta numérica" [disabled]="true" />
+        }
       }
     </generic-card>
   `,
@@ -199,6 +286,35 @@ const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
       .open-answer-instructions {
         margin: 0 0 0.75rem;
         white-space: pre-line;
+      }
+
+      /* The blank reads as one sentence: text and controls share the line, and each control is narrow. */
+      .cloze-text {
+        line-height: 2.2;
+      }
+
+      /* The kit's select and input are full-width blocks; here they sit in the text, at their own width. */
+      .cloze-text .cloze-blank {
+        display: inline-block;
+        width: 14ch;
+        max-width: 100%;
+        vertical-align: middle;
+      }
+
+      .cloze-text .cloze-blank.cloze-number {
+        width: 11ch;
+      }
+
+      .cloze-unavailable {
+        color: var(--tpi-muted, #6b7280);
+        font-style: italic;
+      }
+
+      .calculated-values {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
       }
     `,
   ],
@@ -268,6 +384,56 @@ export class TheoryQuestionViewComponent {
     const payload = this.payload() as MissingWordPayload;
     return splitMissingWordText(payload.text ?? '', payload.gaps ?? []);
   });
+
+  /** The `CLOZE` text split around its blanks, each chunk with the blank after it (HU40). */
+  protected readonly clozeSegments = computed<ClozeSegment[]>(() => {
+    const payload = this.payload() as ClozePayloadView | null;
+    return splitClozeSegments(payload?.text ?? '', payload?.blanks ?? []);
+  });
+
+  /** The two options of a `TRUE_FALSE` blank, as a select needs them. */
+  protected readonly trueFalseSelectOptions = CLOZE_TRUE_FALSE_OPTIONS;
+
+  /**
+   * Options of a `MULTIPLE_CHOICE` blank of a `CLOZE` question, identified by their index.
+   * @param segment the chunk whose blank the options belong to
+   * @returns select options, empty when the blank has none
+   */
+  protected clozeChoiceOptions(segment: ClozeSegment): GenericSelectOption[] {
+    return (segment.blank?.payload?.options ?? []).map((label, index) => ({
+      value: String(index),
+      label,
+    }));
+  }
+
+  /** Whether the question is one of the calculated types (HU38). */
+  protected readonly isCalculated = computed(() => this.type().startsWith('CALCULATED'));
+
+  /** The values drawn for this attempt, as `name = value` chips. Absent in the bank. */
+  protected readonly calculatedValues = computed(() =>
+    Object.entries((this.payload() as CalculatedStudentPayload | null)?.values ?? {}).map(
+      ([name, value]) => ({ name, text: formatCalculatedValue(value) }),
+    ),
+  );
+
+  /** The range of each variable, as `name entre min y max`, when no value is drawn yet (the bank). */
+  protected readonly calculatedRanges = computed(() => {
+    const variables =
+      (this.payload() as { variables?: { name: string; min: number; max: number }[] } | null)
+        ?.variables ?? [];
+    return variables.map(
+      variable =>
+        `${variable.name} entre ${formatCalculatedValue(variable.min)} y ${formatCalculatedValue(variable.max)}`,
+    );
+  });
+
+  /** Options of a `CALCULATED_MULTIPLE_CHOICE` question, two decimals each, in the order to show. */
+  protected readonly calculatedOptions = computed<GenericChoiceOption[]>(() =>
+    ((this.payload() as CalculatedStudentPayload | null)?.options ?? []).map((value, index) => ({
+      id: String(index),
+      label: formatCalculatedOption(value),
+    })),
+  );
 
   /**
    * Options of one `MISSING_WORD` gap, mapped to the shared select shape.

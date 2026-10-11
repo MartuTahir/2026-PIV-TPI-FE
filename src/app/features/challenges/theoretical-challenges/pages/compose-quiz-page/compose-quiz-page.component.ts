@@ -18,6 +18,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -37,6 +38,7 @@ import {
 import {
   GenericBadge,
   GenericButton,
+  GenericCard,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
@@ -53,7 +55,12 @@ import {
 
 import { HttpGenericService } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { ComposeQuestionRequest } from '../../data-access/content-catalog.models';
+import {
+  ComposeQuestionRequest,
+  LevelKind,
+  NavigationMode,
+  PresentationMode,
+} from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import {
   DEFAULT_GRADE_SCALE,
@@ -78,13 +85,23 @@ import {
   TheoryItemRequest,
   TheoryItemSummary,
   TheoryItemType,
+  WIZARD_ARCADE_KEY,
+  hasBackendProblem,
   isTheoryItemType,
   parseBackendError,
 } from '../../data-access/theory-bank.models';
+import { ChallengeWorldService } from '../../data-access/roadmap-world';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
+import {
+  MECHANIC_HINTS,
+  MECHANIC_LABELS,
+  MechanicKey,
+  mechanicOf,
+} from '../../ui/arcade-walkway/mechanic-labels';
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
 import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
+import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { QuizNavigatorComponent } from '../../ui/quiz-navigator/quiz-navigator.component';
 import { QuizNavigatorItem } from '../../ui/quiz-navigator/quiz-navigator.models';
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
@@ -164,6 +181,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     CdkDropList,
     GenericBadge,
     GenericButton,
+    GenericCard,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,
@@ -181,6 +199,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     QuizInlineCreatorComponent,
     QuizNavigatorComponent,
     QuizScoreSummaryComponent,
+    PresentationModePickerComponent,
     TheoryQuestionViewComponent,
     TheoryItemFormComponent,
   ],
@@ -226,6 +245,65 @@ export class ComposeQuizPageComponent {
   readonly previewLoading = signal<ReadonlySet<number>>(new Set());
   readonly previewErrors = signal<PreviewErrorMap>({});
   readonly openPreviews = signal<ReadonlySet<number>>(new Set());
+
+  /** How the student sees the quiz (HU74): classic unless the professor picks the arcade mode. */
+  readonly presentationMode = signal<PresentationMode>('CLASSIC');
+  /** Whether the student can go back to answered questions, in every mode (HU74). */
+  readonly navigation = signal<NavigationMode>('FREE');
+  /** The shape of the arcade level (HU74); only shown in the arcade mode. */
+  readonly levelKind = signal<LevelKind>('WALKWAY');
+  /** Whether the content is an arcade one, which adds the level and the mechanics (HU74). */
+  readonly isArcade = computed(() => this.presentationMode() === 'ARCADE');
+  /**
+   * Whether a chosen question is an open answer. In the arcade mode the student
+   * writes it at the lectern, but the professor corrects it by hand (HU13), so
+   * the arcade notice warns about it.
+   */
+  readonly hasOpenAnswers = computed(() =>
+    this.selected().some(
+      selection =>
+        (selection.kind === 'draft' ? selection.type : selection.item.type) === 'OPEN_ANSWER',
+    ),
+  );
+  /**
+   * The roadmap world of the challenge, which decides the arcade scene: the
+   * professor does not choose it (HU74).
+   */
+  protected readonly worlds = inject(ChallengeWorldService);
+  /** Names and hints of the mechanics, for the badges of the chosen questions (HU74). */
+  readonly mechanicLabels = MECHANIC_LABELS;
+  readonly mechanicHints = MECHANIC_HINTS;
+
+  /** Options of the navigation selector, "free" first (HU74). */
+  readonly navigationOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'FREE', label: this.i18n.t('myQuiz.mode.navigationFree') },
+      { value: 'FORWARD_ONLY', label: this.i18n.t('myQuiz.mode.navigationForward') },
+    ];
+  });
+
+  /** What the navigation mode picked does, shown under its selector (HU74). */
+  readonly navigationHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.navigation() === 'FREE'
+        ? 'myQuiz.mode.navigationFreeHint'
+        : 'myQuiz.mode.navigationForwardHint',
+    );
+  });
+
+  /**
+   * Options of the level selector. The tower is listed but disabled: the game
+   * does not build it yet (HU74).
+   */
+  readonly levelKindOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'WALKWAY', label: this.i18n.t('myQuiz.mode.walkway') },
+      { value: 'TOWER', label: this.i18n.t('myQuiz.mode.towerSoon'), disabled: true },
+    ];
+  });
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
   private readonly draftForms = viewChildren(TheoryItemFormComponent);
@@ -385,6 +463,16 @@ export class ComposeQuizPageComponent {
       if (id === this.previousChallengeId) return;
       this.previousChallengeId = id;
       this.resetComposition();
+    });
+    // The arcade badges need every bank question's payload, which the listing leaves out (HU74).
+    effect(() => {
+      const selections = this.selected();
+      if (!this.isArcade()) return;
+      untracked(() => {
+        for (const selection of selections) {
+          if (selection.kind === 'bank') this.loadPreview(selection.item);
+        }
+      });
     });
     this.destroyRef.onDestroy(() => {
       this.cancelSave();
@@ -622,6 +710,45 @@ export class ComposeQuizPageComponent {
     );
   }
 
+  /**
+   * Chooses how the student can move between questions (HU74).
+   * @param value the option picked: `FORWARD_ONLY` or `FREE`
+   */
+  onNavigationChange(value: string): void {
+    this.navigation.set(value === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
+  }
+
+  /**
+   * Chooses the shape of the arcade level (HU74).
+   * @param value the option picked: `WALKWAY` or `TOWER`
+   */
+  onLevelKindChange(value: string): void {
+    this.levelKind.set(value === 'TOWER' ? 'TOWER' : 'WALKWAY');
+  }
+
+  /**
+   * The arcade mechanic a chosen question gets, for its badge. Null in the
+   * classic mode, and while the payload is not known yet: a bank question
+   * before its preview lands, or a new one before its form exists (HU74).
+   * @param selection the chosen question
+   * @returns the mechanic key, or null when there is no badge to show
+   */
+  arcadeMechanic(selection: QuizSelection): MechanicKey | null {
+    if (!this.isArcade()) return null;
+    const payload =
+      selection.kind === 'draft'
+        ? this.formOf(selection.key)?.buildRequest().payload
+        : this.previewOf(selection.item.itemVersionId)?.payload;
+    if (payload === undefined) return null;
+    return mechanicOf({
+      itemVersionId: selection.kind === 'bank' ? selection.item.itemVersionId : 0,
+      statement: '',
+      type: selection.kind === 'draft' ? selection.type : selection.item.type,
+      points: 0,
+      payload,
+    });
+  }
+
   dropQuestion(event: CdkDragDrop<QuizSelection[]>): void {
     if (event.previousIndex === event.currentIndex) return;
     const next = [...this.selected()];
@@ -746,6 +873,9 @@ export class ComposeQuizPageComponent {
             id,
             this.composeRequest(selections, gradeScale, savedByKey),
             gradeScale,
+            this.presentationMode(),
+            this.navigation(),
+            this.levelKind(),
           );
         }),
       )
@@ -766,6 +896,7 @@ export class ComposeQuizPageComponent {
           const parsed = parseBackendError(error);
           this.submitError.set(
             this.totalMismatchMessage(error) ??
+              this.wizardArcadeMessage(error) ??
               parsed.generalError ??
               this.i18n.t('myQuiz.save.genericError'),
           );
@@ -860,6 +991,17 @@ export class ComposeQuizPageComponent {
     this.expandedDrafts.set(new Set());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
+  }
+
+  /**
+   * The 422 of a wizard quiz composed in the arcade mode (HU74), translated.
+   * @param error the error of the composition
+   * @returns the message, or null when the error is another one
+   */
+  private wizardArcadeMessage(error: unknown): string | null {
+    return hasBackendProblem(error, 'presentation_mode', WIZARD_ARCADE_KEY)
+      ? this.i18n.t('myQuiz.save.wizardArcade')
+      : null;
   }
 
   private totalMismatchMessage(error: unknown): string | null {

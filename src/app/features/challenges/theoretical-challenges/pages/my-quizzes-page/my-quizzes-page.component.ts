@@ -10,6 +10,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { DEV_ATTEMPT_LINKS, DEV_GATE } from '../../data-access/dev-attempts';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
@@ -52,9 +53,16 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
           >
             Armar cuestionario (dev)
           </a>
-          <a class="dev-attempt-link" [routerLink]="['/challenges/theoretical/attempts', 'dev']">
-            Probar intento alumno (dev)
-          </a>
+          @if (showDevAttempts) {
+            @for (link of devAttemptLinks; track link.id) {
+              <a
+                class="dev-attempt-link"
+                [routerLink]="['/challenges/theoretical/attempts', link.id]"
+              >
+                {{ link.label }}
+              </a>
+            }
+          }
         </div>
       </header>
 
@@ -62,15 +70,15 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         <generic-spinner label="Buscando tus cuestionarios..." />
       } @else if (page.error()) {
         <generic-callout tone="red" title="No pudimos traer tus cuestionarios">
-          <p>El servicio de desafios teoricos no respondio. Proba de nuevo en unos segundos.</p>
+          <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
           <generic-button variant="ghost" size="sm" (click)="page.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state
-          title="Todavia no armaste ningun cuestionario"
-          description="Elegi preguntas de tu banco y arma tu primer cuestionario."
+          title="Todavía no armaste ningún cuestionario"
+          description="Elegí preguntas de tu banco y armá tu primer cuestionario."
         >
           <a action [routerLink]="['/challenges/theoretical/authoring', devChallengeId]">
             <generic-button variant="magenta">Armar cuestionario (dev)</generic-button>
@@ -131,6 +139,12 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
 export class MyQuizzesPageComponent {
   private readonly service = inject(ContentCatalogService);
   private readonly router = inject(Router);
+
+  /** Whether to offer the test attempts, which exist in development mode only (PR #408). */
+  readonly showDevAttempts = DEV_GATE.isOpen();
+
+  /** The test attempts to offer. */
+  readonly devAttemptLinks = DEV_ATTEMPT_LINKS;
 
   /** Development challenge UUID available to template. */
   readonly devChallengeId = DEV_CHALLENGE_ID;

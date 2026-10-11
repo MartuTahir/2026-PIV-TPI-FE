@@ -150,7 +150,8 @@ export const toResultRows = (
       </generic-callout>
     }
     @if (
-      result().status === 'GRADED' || (result().status === 'UNDER_REVIEW' && rows().length > 0)
+      result().status === 'GRADED' ||
+      (detail() && result().status === 'UNDER_REVIEW' && rows().length > 0)
     ) {
       <generic-card padding="md">
         <h3>{{ result().status === 'GRADED' ? 'Resultado' : 'Corrección parcial' }}</h3>
@@ -161,7 +162,7 @@ export const toResultRows = (
             / {{ scale() }}
           </p>
         }
-        @if (rows().length > 0) {
+        @if (detail() && rows().length > 0) {
           @if (result().status === 'GRADED') {
             <p class="summary">
               {{ correctCount() }} de {{ rows().length }}
@@ -257,6 +258,12 @@ export class AttemptResultComponent {
 
   /** The questions of the student view, to show each statement in its order. */
   readonly questions = input<readonly StudentQuestion[]>([]);
+
+  /**
+   * Whether the detail per question shows. Without it only the grade does: the student asks for
+   * the rest with "Ver mis respuestas".
+   */
+  readonly detail = input(true);
 
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => STATUS_NOTICES[this.result().status] ?? null);

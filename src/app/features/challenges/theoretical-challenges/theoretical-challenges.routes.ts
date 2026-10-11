@@ -99,6 +99,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
   },
   {
+    // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
+    path: 'attempts/:attemptId/review',
+    canActivate: [localRoleGuard('STUDENT')],
+    loadComponent: () =>
+      import('./pages/attempt-review-page/attempt-review-page.component').then(
+        m => m.AttemptReviewPageComponent,
+      ),
+  },
+  {
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.
     path: 'corrections',
     canActivate: [localRoleGuard('PROFESSOR')],

@@ -63,6 +63,29 @@ describe('AttemptResultComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  describe('without the detail (HU74)', () => {
+    const renderWithoutDetail = (value: AttemptResult): HTMLElement => {
+      fixture = TestBed.createComponent(AttemptResultComponent);
+      fixture.componentRef.setInput('result', value);
+      fixture.componentRef.setInput('questions', QUESTIONS);
+      fixture.componentRef.setInput('detail', false);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('shows the grade but not the list of questions, until the student asks for it', () => {
+      const host = renderWithoutDetail(GRADED);
+
+      expect(text(host)).toContain('Tu nota');
+      expect(host.querySelector('.result-list')).toBeNull();
+      expect(text(host)).not.toContain('preguntas correctas');
+    });
+
+    it('shows the list of questions by default', () => {
+      expect(render(GRADED).querySelector('.result-list')).not.toBeNull();
+    });
+  });
+
   describe('states without a grade (CA3)', () => {
     it('shows nothing while the attempt is open', () => {
       expect(text(render(result('OPEN')))).toBe('');

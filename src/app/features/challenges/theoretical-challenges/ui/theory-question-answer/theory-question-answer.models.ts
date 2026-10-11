@@ -47,6 +47,20 @@ export interface MissingWordResponse {
   selectedIndexes: number[];
 }
 
+/**
+ * One answered blank of a `CLOZE` question: its position in the text and the
+ * response in the shape of its own subtype (HU40).
+ */
+export interface ClozeBlankAnswer {
+  index: number;
+  response: unknown;
+}
+
+/** `CLOZE`: the answered blanks only; a blank not answered is not in the list. */
+export interface ClozeResponse {
+  blanks: ClozeBlankAnswer[];
+}
+
 /** Question types this front can answer. */
 export const ANSWERABLE_TYPES = [
   'MULTIPLE_CHOICE',
@@ -58,6 +72,10 @@ export const ANSWERABLE_TYPES = [
   'RANDOM_MATCHING',
   'MISSING_WORD',
   'OPEN_ANSWER',
+  'CLOZE',
+  'CALCULATED',
+  'CALCULATED_SIMPLE',
+  'CALCULATED_MULTIPLE_CHOICE',
 ] as const;
 
 /**
@@ -161,6 +179,45 @@ export const withGap = (
   );
   selectedIndexes[gapIndex] = option;
   return { selectedIndexes };
+};
+
+/**
+ * The response of one blank of a `CLOZE` question.
+ * @param response the saved response of the whole question
+ * @param index    the blank, from 0
+ * @returns the blank's response in its subtype's shape, or undefined when not answered
+ */
+export const clozeBlankResponse = (response: unknown, index: number): unknown => {
+  const saved = responseField(response, 'blanks');
+  const blank = Array.isArray(saved)
+    ? (saved as ClozeBlankAnswer[]).find(candidate => candidate.index === index)
+    : undefined;
+  return blank?.response;
+};
+
+/**
+ * Sets the answer of one blank of a `CLOZE` question, keeping the other blanks.
+ * A blank with no answer leaves the list, and the whole answer is undefined when
+ * no blank is left answered.
+ * @param response      the saved response of the whole question
+ * @param index         the blank, from 0
+ * @param blankResponse the blank's response, or undefined to clear it
+ * @returns the new response, or undefined when no blank is answered
+ */
+export const withClozeBlank = (
+  response: unknown,
+  index: number,
+  blankResponse: unknown,
+): ClozeResponse | undefined => {
+  const saved = responseField(response, 'blanks');
+  const others = (Array.isArray(saved) ? (saved as ClozeBlankAnswer[]) : []).filter(
+    blank => blank.index !== index,
+  );
+  const blanks =
+    blankResponse === undefined
+      ? others
+      : [...others, { index, response: blankResponse }].sort((a, b) => a.index - b.index);
+  return blanks.length === 0 ? undefined : { blanks };
 };
 
 /**
