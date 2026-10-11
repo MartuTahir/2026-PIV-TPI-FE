@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
@@ -41,5 +42,21 @@ describe('CourseEnrollmentsApiService', () => {
     http.expectOne('/api/course/enrollments/me').flush([ENROLLMENT]);
 
     expect(await enrollments).toEqual([ENROLLMENT]);
+  });
+
+  it('queries the enrollments only once someone is signed in', async () => {
+    const enabled = signal(false);
+    const enrollments = TestBed.runInInjectionContext(() => api.myEnrollmentsResource(enabled));
+
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    enabled.set(true);
+    TestBed.tick();
+    http.expectOne('/api/course/enrollments/me').flush([ENROLLMENT]);
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(enrollments.value()).toEqual([ENROLLMENT]);
   });
 });

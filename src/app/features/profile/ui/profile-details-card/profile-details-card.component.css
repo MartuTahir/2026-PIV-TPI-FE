@@ -150,3 +150,18 @@
   justify-content: flex-end;
   gap: 0.75rem;
 }
+
+.detail-item.wide {
+  grid-column: 1 / -1;
+}
+
+.extra {
+  font-weight: 400;
+  color: var(--tpi-text-secondary, #888);
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.5rem;
+}

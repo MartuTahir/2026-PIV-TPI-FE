@@ -58,12 +58,10 @@ describe('LlmProviderCredentialsTableComponent', () => {
     const discoverSpy = vi.fn();
     component.discoverModels.subscribe(discoverSpy);
 
-    const element = fixture.nativeElement as HTMLElement;
-    const buttons = element.querySelectorAll('generic-button');
-    const discoverBtn = Array.from(buttons).find(b => b.textContent?.includes('Descubrir modelos'));
+    const discoverBtn = rowButton(rows()[0], 'Descubrir modelos');
 
     expect(discoverBtn).toBeDefined();
-    (discoverBtn as HTMLElement).click();
+    discoverBtn?.click();
 
     expect(discoverSpy).toHaveBeenCalledWith('cred-1');
   });
@@ -72,12 +70,10 @@ describe('LlmProviderCredentialsTableComponent', () => {
     const disableSpy = vi.fn();
     component.disableCredential.subscribe(disableSpy);
 
-    const element = fixture.nativeElement as HTMLElement;
-    const buttons = element.querySelectorAll('generic-button');
-    const disableBtn = Array.from(buttons).find(b => b.textContent?.includes('Desactivar'));
+    const disableBtn = rowButton(rows()[0], 'Desactivar');
 
     expect(disableBtn).toBeDefined();
-    (disableBtn as HTMLElement).click();
+    disableBtn?.click();
 
     expect(disableSpy).toHaveBeenCalledWith('cred-1');
   });
@@ -115,10 +111,15 @@ describe('LlmProviderCredentialsTableComponent', () => {
     return Array.from(element.querySelectorAll<HTMLTableRowElement>('tbody tr'));
   }
 
+  /** Entry of the three-dots menu of a row; opens the menu the first time. */
   function rowButton(row: HTMLTableRowElement, label: string): HTMLButtonElement | undefined {
-    return Array.from(row.querySelectorAll<HTMLButtonElement>('generic-button button')).find(b =>
-      b.textContent?.includes(label),
-    );
+    const items = (): HTMLButtonElement[] =>
+      Array.from(row.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    if (items().length === 0) {
+      row.querySelector<HTMLButtonElement>('button.kebab')?.click();
+      fixture.detectChanges();
+    }
+    return items().find(b => b.textContent?.includes(label));
   }
 
   it('renders one row per credential with its provider, name, mask and state', () => {
@@ -151,16 +152,24 @@ describe('LlmProviderCredentialsTableComponent', () => {
     expect(discoverSpy).toHaveBeenCalledWith('cred-1');
   });
 
-  it('disables every action button in the DOM while busy', () => {
+  it('disables every action in the menus while busy', () => {
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const buttons = Array.from(
-      element.querySelectorAll<HTMLButtonElement>('generic-button button'),
-    );
-    expect(buttons.length).toBe(3);
-    expect(buttons.every(b => b.disabled)).toBe(true);
+    const actions = rows().flatMap(row => {
+      row.querySelector<HTMLButtonElement>('button.kebab')?.click();
+      fixture.detectChanges();
+      return Array.from(row.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    });
+    expect(actions.length).toBe(3);
+    expect(actions.every(b => b.disabled)).toBe(true);
+  });
+
+  it('shows three dots with the name of the credential instead of text buttons', () => {
+    const kebab = rows()[0].querySelector('button.kebab');
+
+    expect(kebab?.getAttribute('aria-label')).toContain('Acciones de');
+    expect(rows()[0].querySelector('generic-button')).toBeNull();
   });
 
   it('shows the models already discovered for each credential as chips', () => {

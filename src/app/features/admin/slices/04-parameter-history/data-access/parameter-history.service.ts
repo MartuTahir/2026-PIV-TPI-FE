@@ -36,10 +36,14 @@ export class ParameterHistoryService {
    * It is optional: when it fails, the history keeps showing the author identifiers and
    * no global toast is raised for it.
    */
-  usersDirectoryResource(): HttpResourceRef<AdminUser[] | undefined> {
-    return this.httpService.resource<AdminUser[]>(() => ({
-      url: API.users,
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    }));
+  /** @param enabled when it returns false nothing is requested (e.g. while no history is open). */
+  usersDirectoryResource(
+    enabled: () => boolean = () => true,
+  ): HttpResourceRef<AdminUser[] | undefined> {
+    return this.httpService.resource<AdminUser[]>(() =>
+      enabled()
+        ? { url: API.users, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+        : undefined,
+    );
   }
 }

@@ -8,8 +8,16 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import {
+  disabled,
+  FieldTree,
+  form,
+  FormField,
+  FormRoot,
+  minLength,
+  required,
+} from '@angular/forms/signals';
 import { Router } from '@angular/router';
 
 import {
@@ -36,6 +44,25 @@ import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LlmDiscoveredModelsComponent } from '../../ui/llm-discovered-models/llm-discovered-models.component';
 import { LlmProviderCredentialsTableComponent } from '../../ui/llm-provider-credentials-table/llm-provider-credentials-table.component';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { requiredText } from '../../../../utils/signal-form-rules';
+
+/**
+ * Values of the credential registration form.
+ */
+export interface CredentialRegistrationForm {
+  providerKey: string;
+  displayName: string;
+  apiKey: string;
+}
+
+/**
+ * Empty credential form, before the first provider is picked.
+ */
+const EMPTY_CREDENTIAL: CredentialRegistrationForm = {
+  providerKey: '',
+  displayName: '',
+  apiKey: '',
+};
 
 /**
  * Smart container page for managing LLM providers and credentials.
@@ -46,7 +73,8 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
   standalone: true,
   imports: [
     OverlayFocusDirective,
-    ReactiveFormsModule,
+    FormField,
+    FormRoot,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -65,7 +93,6 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 })
 export class LlmProvidersPageComponent implements OnInit {
   private readonly service = inject(LlmProvidersService);
-  private readonly formBuilder = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
 
@@ -80,6 +107,23 @@ export class LlmProvidersPageComponent implements OnInit {
   readonly providerOptions = computed<GenericSelectOption[]>(() =>
     this.providers().map(provider => ({ value: provider.key, label: provider.name })),
   );
+
+  /**
+   * Whether credentials can be registered: requires at least one installed provider.
+   */
+  readonly canRegisterCredential = computed(() => this.providers().length > 0);
+
+  /**
+   * Indicates whether no LLM providers are available after loading without error.
+   */
+  readonly hasNoProviders = computed(
+    () => !this.isLoading() && !this.canRegisterCredential() && !this.hasLoadError(),
+  );
+
+  /**
+   * Disables credential saving if currently submitting or if no providers are available.
+   */
+  readonly isSaveDisabled = computed(() => this.isSubmitting() || !this.canRegisterCredential());
 
   /**
    * Configured credentials list.
@@ -152,35 +196,36 @@ export class LlmProvidersPageComponent implements OnInit {
   });
 
   /**
+   * Values of the registration form, the single source of truth of its fields.
+   */
+  readonly credential = signal<CredentialRegistrationForm>({ ...EMPTY_CREDENTIAL });
+
+  /**
    * Registration form with protected password input.
    */
-  readonly form = this.formBuilder.nonNullable.group({
-    providerKey: ['', Validators.required],
-    displayName: ['', [Validators.required, Validators.minLength(3)]],
-    apiKey: ['', [Validators.required, Validators.minLength(8)]],
+  readonly form = form(this.credential, path => {
+    // With no provider to pick, the whole form is disabled (row 17): no key is typed into a
+    // form that cannot be sent. Every field inherits it, and formField carries it to the kit.
+    disabled(path, () => this.hasNoProviders());
+    required(path.providerKey);
+    requiredText(path.displayName);
+    minLength(path.displayName, 3);
+    requiredText(path.apiKey);
+    minLength(path.apiKey, 8);
   });
 
   /**
-   * Validity of the form as a signal, so the field errors follow what the admin types.
+   * Error text of each field, shown next to it once it was touched (a failed submit touches
+   * every field). A disabled field is never invalid, so no error shows while there is no provider.
    */
-  private readonly formStatus = toSignal(this.form.statusChanges, {
-    initialValue: this.form.status,
-  });
-
-  /**
-   * Set once the admin tried to submit an invalid form, so the fields show their error text.
-   */
-  readonly submitAttempted = signal(false);
-
-  /**
-   * Error text of each field, shown next to it after a failed submit.
-   */
-  readonly providerError = computed(() => this.fieldError('providerKey', 'Elegí un proveedor.'));
+  readonly providerError = computed(() =>
+    this.fieldError(this.form.providerKey, 'Elegí un proveedor.'),
+  );
   readonly displayNameError = computed(() =>
-    this.fieldError('displayName', 'Ingresá un nombre de al menos 3 caracteres.'),
+    this.fieldError(this.form.displayName, 'Ingresá un nombre de al menos 3 caracteres.'),
   );
   readonly apiKeyError = computed(() =>
-    this.fieldError('apiKey', 'Ingresá la clave de API (mínimo 8 caracteres).'),
+    this.fieldError(this.form.apiKey, 'Ingresá la clave de API (mínimo 8 caracteres).'),
   );
 
   ngOnInit(): void {
@@ -199,8 +244,10 @@ export class LlmProvidersPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: providers => {
-          if (providers.length > 0 && !this.form.value.providerKey) {
-            this.form.patchValue({ providerKey: providers[0].key });
+          if (providers.length > 0 && !this.form.providerKey().value()) {
+            this.form.providerKey().value.set(providers[0].key);
+          } else if (providers.length === 0) {
+            this.form.providerKey().value.set('');
           }
         },
         error: err => {
@@ -224,22 +271,24 @@ export class LlmProvidersPageComponent implements OnInit {
    * Handles credential form submission.
    */
   submit(): void {
-    if (this.isSubmitting()) {
+    if (this.isSubmitting() || !this.canRegisterCredential()) {
       return;
     }
     this.clearAlerts();
-    if (this.form.invalid) {
-      this.submitAttempted.set(true);
+    if (this.form().invalid()) {
+      this.form().markAsTouched();
       this.errorMessage.set(
         'Por favor complete todos los campos requeridos (la clave debe tener al menos 8 caracteres).',
       );
       return;
     }
 
+    // Surrounding spaces of a pasted name or key never reach the backend.
+    const values = this.credential();
     const request: CreateProviderCredentialRequest = {
-      providerKey: this.form.value.providerKey ?? '',
-      displayName: this.form.value.displayName ?? '',
-      apiKey: this.form.value.apiKey ?? '',
+      providerKey: values.providerKey,
+      displayName: values.displayName.trim(),
+      apiKey: values.apiKey.trim(),
     };
 
     this.isSubmitting.set(true);
@@ -253,12 +302,11 @@ export class LlmProvidersPageComponent implements OnInit {
             `Credencial "${created.displayName}" registrada exitosamente con clave enmascarada.`,
           );
           const defaultProvider = this.providers()[0]?.key ?? '';
-          this.submitAttempted.set(false);
-          this.form.reset({ providerKey: defaultProvider, displayName: '', apiKey: '' });
+          this.form().reset({ ...EMPTY_CREDENTIAL, providerKey: defaultProvider });
         },
         error: err => {
           this.isSubmitting.set(false);
-          this.form.patchValue({ apiKey: '' });
+          this.form.apiKey().value.set('');
           this.errorMessage.set(this.formatError(err, 'Error inesperado al registrar credencial.'));
         },
       });
@@ -389,11 +437,11 @@ export class LlmProvidersPageComponent implements OnInit {
   }
 
   /**
-   * Error text of a field once a submit failed; empty while the field is valid.
+   * Error text of a field once it was touched; empty while the field is valid.
    */
-  private fieldError(name: 'providerKey' | 'displayName' | 'apiKey', message: string): string {
-    const invalid = this.formStatus() !== 'VALID' && this.form.controls[name].invalid;
-    return this.submitAttempted() && invalid ? message : '';
+  private fieldError(field: FieldTree<string>, message: string): string {
+    const state = field();
+    return state.touched() && state.invalid() ? message : '';
   }
 
   /**

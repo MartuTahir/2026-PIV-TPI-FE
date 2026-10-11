@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
@@ -41,5 +42,17 @@ export class CourseEnrollmentsApiService {
   /** Active enrollments of the authenticated student, with the course name. */
   getMyEnrollments(): Observable<BackendCourseEnrollment[]> {
     return this.http.get<BackendCourseEnrollment[]>(MY_ENROLLMENTS_ENDPOINT);
+  }
+
+  /**
+   * Signal-based query of the active enrollments; skips the call while `enabled` is false
+   * (nobody signed in). Must be called in an injection context.
+   */
+  myEnrollmentsResource(
+    enabled: () => boolean,
+  ): HttpResourceRef<BackendCourseEnrollment[] | undefined> {
+    return this.http.resource<BackendCourseEnrollment[]>(() =>
+      enabled() ? MY_ENROLLMENTS_ENDPOINT : undefined,
+    );
   }
 }

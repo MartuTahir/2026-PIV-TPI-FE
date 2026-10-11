@@ -50,13 +50,16 @@ describe('CourseMarketHeaderComponent', () => {
     fixture.detectChanges();
   }
 
-  it('heads the page with the course name, a way back to the market and what the coins are for', async () => {
+  it('shows the course in the breadcrumb and what the coins are for', async () => {
     await render('Programación IV');
 
     expect(element().querySelector('h1')?.textContent?.trim()).toBe('Programación IV');
-    const back = element().querySelector<HTMLAnchorElement>('a.back');
-    expect(back?.textContent?.trim()).toBe('Mercado');
-    expect(back?.getAttribute('href')).toBe('/marketplace');
+    const crumbs = element().querySelector('nav.tpi-campus-breadcrumb');
+    expect(crumbs?.textContent).toContain('Mercado');
+    expect(crumbs?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+      'Programación IV',
+    );
+    expect(element().querySelector('a.back')).toBeNull();
     expect(element().textContent).toContain('Lo que compres acá se usa solo en este curso.');
   });
 
@@ -150,12 +153,10 @@ describe('CourseMarketHeaderComponent', () => {
       ]);
     });
 
-    it('draws an icon on every tab and an arrow on the inventory', async () => {
+    it('draws no icons on the tabs', async () => {
       await render('Programación IV');
 
-      expect(tabs().map(a => a.querySelectorAll('svg[aria-hidden="true"]').length)).toEqual([
-        1, 1, 1, 2, 1,
-      ]);
+      expect(tabs().every(a => a.querySelector('svg') === null)).toBe(true);
     });
 
     it('hides the inventory section when showInventory is false', async () => {

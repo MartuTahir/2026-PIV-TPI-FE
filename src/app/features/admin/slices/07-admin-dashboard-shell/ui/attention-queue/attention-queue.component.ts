@@ -1,0 +1,54 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { GenericBadge, GenericIcon } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../../core/i18n';
+
+import { AttentionItem } from '../../data-access/attention';
+
+/**
+ * List of the things that need the admin's attention, most urgent first. Each row says how serious it is
+ * with an icon and a word as well as a color, and links to the screen that solves it.
+ */
+@Component({
+  selector: 'app-attention-queue',
+  standalone: true,
+  imports: [GenericBadge, GenericIcon, RouterLink, TPipe],
+  template: `
+    @if (items().length === 0) {
+      <p class="all-clear">{{ 'admin.backoffice.home.attention.allClear' | t }}</p>
+    } @else {
+      <ul class="queue">
+        @for (item of items(); track item.id) {
+          <li class="row">
+            <generic-icon [name]="item.severity === 'danger' ? 'alert' : 'clock'" [size]="18" />
+            <div class="text">
+              <p class="title">{{ item.title }}</p>
+              <p class="detail">{{ item.detail }}</p>
+            </div>
+            <div class="side">
+              <generic-badge [tone]="item.severity === 'danger' ? 'danger' : 'gold'" size="sm">
+                {{ 'admin.backoffice.home.attention.severity.' + item.severity | t }}
+              </generic-badge>
+              <a class="action" [routerLink]="item.route">{{ item.action }}</a>
+            </div>
+          </li>
+        }
+      </ul>
+      @if (hidden() > 0) {
+        <a class="more" routerLink="/admin/alerts">
+          {{ 'admin.backoffice.home.attention.more' | t: { count: hidden() } }}
+        </a>
+      }
+    }
+  `,
+  styleUrl: './attention-queue.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class AttentionQueueComponent {
+  /** What to list, already ordered. */
+  readonly items = input.required<readonly AttentionItem[]>();
+  /** How many more things there are than the ones listed. */
+  readonly hidden = input(0);
+}

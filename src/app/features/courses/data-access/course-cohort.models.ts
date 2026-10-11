@@ -78,6 +78,7 @@ export interface CreateCourseCohortRequest {
   endDate: string;
   professorId?: string;
   professorIds?: string[];
+  organization?: string;
   settings?: Record<string, unknown>;
   aiEnabled?: boolean;
 }
@@ -87,6 +88,8 @@ export interface CloneCourseCohortRequest {
   startDate: string;
   endDate: string;
   name: string;
+  organization?: string;
+  gitOrganization?: string;
   settings?: Record<string, unknown>;
   inheritSettings?: boolean;
   inheritModality?: boolean;
