@@ -1798,11 +1798,12 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Jumps in front of the next character still to talk to and opens its
-   * dialog, or goes to the door. It is the way through for whoever does not
-   * want to, or cannot, walk. A question with doors opens its dialog too:
-   * the dialog answers it just like a door. An empty hole of a bridge on the
-   * way is not jumped over: the dialog of its character opens instead.
+   * Jumps in front of the next character still to talk to and talks to it as
+   * E does, or goes to the door. It is the way through for whoever does not
+   * want to, or cannot, walk. A question answered on the scene (doors, a
+   * bridge, scrolls, crates, a machine) shows its sign, not the dialog: the
+   * student answers it on the scene. An empty hole of a bridge on the way is
+   * not jumped over: its character comes first.
    */
   goToNext(): void {
     // The button is gone once submitted; this keeps a stale click from opening a question.
@@ -1826,13 +1827,17 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Jumps in front of a character and opens its dialog.
+   * Jumps in front of a character and talks to it as E does: its sign, or its dialog. A sign
+   * takes no focus, so the scene gets it back from the button and the keys move the player.
    * @param index the question, from 0
    */
   private talkTo(index: number): void {
     this.placeOnGround(this.npcX(index) - TALK_RANGE / 2);
     this.facingLeft.set(false);
-    this.openDialog(index);
+    this.talkOrShowSign(index);
+    if (this.signIndex() === index) {
+      this.scene()?.nativeElement.focus();
+    }
   }
 
   /**

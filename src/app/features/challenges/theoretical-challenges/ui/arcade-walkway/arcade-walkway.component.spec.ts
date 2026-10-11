@@ -980,14 +980,16 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerX()).toBeLessThan(walkway.spotX(0, 5) - walkway.holeHalf());
     });
 
-    it('goToNext opens the dialog of the bridge in the way, not the next character beyond it', () => {
+    it('goToNext shows the sign of the bridge in the way, not the next character beyond it', () => {
       renderBridge({}, 'FREE', [bridge, questions[0]]);
 
       walkway.goToNext();
-      walkway.closeDialog();
+      walkway.closeSign();
       walkway.goToNext();
 
-      expect(walkway.openIndex()).toBe(0);
+      // The bridge is answered on the scene: its sign, as with E, and never the dialog.
+      expect(walkway.signIndex()).toBe(0);
+      expect(walkway.openIndex()).toBeNull();
       expect(walkway.playerX()).toBe(walkway.npcX(0) - TALK_RANGE / 2);
     });
   });
@@ -1035,6 +1037,18 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
       expect(walkway.promptLabel()).toBe('Juntar «editar» como n.º 1 (E)');
       expect(host.querySelector('.sign-order')?.textContent).toContain('(sin juntar)');
+    });
+
+    it('goToNext shows the sign with the order, as E does, and not the dialog', () => {
+      const host = renderScrolls();
+
+      walkway.goToNext();
+      fixture.detectChanges();
+
+      expect(walkway.signIndex()).toBe(0);
+      expect(walkway.openIndex()).toBeNull();
+      expect(host.querySelector('.sign-order')?.textContent).toContain('(sin juntar)');
+      expect(document.activeElement).toBe(host.querySelector('.scene'));
     });
 
     it('answers with the order collected, and the rest after it as they lie on the floor', () => {
