@@ -17,33 +17,10 @@
           <span class="sr-only">Anteriores {{ section().label }}</span>
         </generic-button>
 
-        <div
-          class="track"
-          cdkDropList
-          cdkDropListSortingDisabled
-          cdkDropListHasAnchor
-          [cdkDropListEnterPredicate]="rejectDrop"
-        >
+        <div class="track">
           @for (item of visibleItems(); track item.id) {
-            <div
-              class="draggable"
-              cdkDrag
-              [cdkDragData]="item"
-              (cdkDragStarted)="itemDragStarted.emit(item)"
-              (cdkDragEnded)="itemDragEnded.emit()"
-            >
-              <app-accounting-item-slot
-                [item]="item"
-                [quantity]="item.availableQuantity"
-                size="sm"
-              />
-              <app-accounting-item-slot
-                *cdkDragPreview
-                class="drag-preview"
-                [item]="item"
-                size="sm"
-              />
-              <app-accounting-item-slot *cdkDragPlaceholder class="drag-placeholder" size="sm" />
+            <div class="item">
+              <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
             </div>
           }
         </div>
