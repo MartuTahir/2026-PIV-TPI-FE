@@ -275,21 +275,6 @@ describe('CohortRosterPageComponent', () => {
     expect(callout?.textContent).toContain('No se pudo exportar el padrón');
   });
 
-  it('navigates back to the cohort detail', () => {
-    let navigatedUrl: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigatedUrl = [...commands];
-      return Promise.resolve(true);
-    };
-
-    fixture.debugElement
-      .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Volver al detalle'))
-      ?.triggerEventHandler('click', undefined);
-
-    expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
-  });
-
   it('hides the import and export buttons when canWrite is false', () => {
     cohortFacade.canWrite.set(false);
     fixture.detectChanges();

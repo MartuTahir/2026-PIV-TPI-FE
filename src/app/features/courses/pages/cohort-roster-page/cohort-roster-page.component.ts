@@ -7,7 +7,6 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
@@ -55,11 +54,6 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
           <p class="page-subtitle">
             Consultá los alumnos registrados en el padrón oficial de la cohorte.
           </p>
-        </div>
-        <div class="header-actions">
-          <generic-button variant="ghost" size="sm" (click)="goBack()">
-            Volver al detalle
-          </generic-button>
         </div>
       </header>
 
@@ -273,13 +267,6 @@ import { RosterUploadModalComponent } from '../../ui/roster-upload-modal/roster-
       margin-top: 1.5rem;
     }
 
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-
     @media (max-width: 40rem) {
       .page-header {
         align-items: stretch;
@@ -293,7 +280,6 @@ export class CohortRosterPageComponent {
   readonly facade = inject(RosterFacade);
   private readonly coursesService = inject(CoursesService);
   private readonly persistBlob = inject(BLOB_SAVER);
-  private readonly router = inject(Router);
   private readonly cohortFacade = inject(CohortContextFacade);
 
   /**
@@ -439,9 +425,5 @@ export class CohortRosterPageComponent {
   /** Closes the upload modal. */
   closeUploadModal(): void {
     this.isUploadModalOpen.set(false);
-  }
-
-  goBack(): void {
-    void this.router.navigate(['/courses', this.facade.cohortId()]);
   }
 }
