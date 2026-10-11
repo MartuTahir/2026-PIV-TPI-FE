@@ -35,11 +35,6 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           />
           <span class="value">{{ course().lives }}/{{ course().maxLives }}</span>
         </div>
-        <p class="note">
-          Tenés
-          <b>{{ lifeItems() }}</b>
-          {{ lifeItems() === 1 ? 'poción' : 'pociones' }} de vida en el inventario
-        </p>
       </article>
 
       <article class="stat">
@@ -113,11 +108,4 @@ export class EconomyStatsComponent {
     const { currentXp, levelXp } = this.course();
     return levelXp > 0 ? Math.min((currentXp / levelXp) * 100, 100) : 0;
   });
-
-  /** Owned units of life items; the only life-related stock the inventory tracks. */
-  protected readonly lifeItems = computed(() =>
-    this.course()
-      .unlockedItems.filter(item => item.kind === 'LIFE')
-      .reduce((total, item) => total + item.quantity, 0),
-  );
 }

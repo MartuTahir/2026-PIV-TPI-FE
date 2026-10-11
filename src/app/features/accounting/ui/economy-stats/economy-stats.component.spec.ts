@@ -58,19 +58,11 @@ describe('EconomyStatsComponent', () => {
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
   });
 
-  it('counts life potions by their kind, not by the icon they are drawn with', () => {
-    show({
-      ...course,
-      unlockedItems: [item('potion', 'LIFE', 'star', 2), item('shield', 'SHIELD', 'heart', 5)],
-    });
+  it('does not talk about life potions: buying a life credits lives, it creates no item', () => {
+    show({ ...course, unlockedItems: [item('potion', 'LIFE', 'heart', 2)] });
 
-    expect(text()).toContain('2 pociones de vida');
-  });
-
-  it('uses the singular for a single life potion', () => {
-    show({ ...course, unlockedItems: [item('potion', 'LIFE', 'heart', 1)] });
-
-    expect(text()).toContain('1 poción de vida');
+    expect(text()).not.toContain('poción');
+    expect(text()).not.toContain('pociones');
   });
 
   it('offers a shortcut to filter the movements by lives or coins', () => {
