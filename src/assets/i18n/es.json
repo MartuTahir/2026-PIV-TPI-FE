@@ -875,11 +875,11 @@
       "email": "Mail institucional",
       "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
       "password": "Contraseña",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
       "forgot": "Olvidé mi contraseña",
       "submit": "Ingresar",
       "submitting": "Ingresando…",
-      "noAccount": "¿No tenés cuenta?",
-      "register": "Registrate",
       "errors": {
         "emailInvalid": "Ingresá un mail válido.",
         "passwordRequired": "Falta la contraseña.",
