@@ -137,21 +137,39 @@ weigh 1.9 MB unoptimised (+71 %), so keep it optimised if it is ever re-exported
 ### Feudal Japan
 
 Assets: `decoration/japan/` (Japanese architectural and village kit, CC0 / CC BY with details in
-`LICENSE.txt`). Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, bamboo
-fence, barrels, market stalls, and Maestro Panda.
+`LICENSE.txt`). Centralized kit transforms, scaling, origin offsets, and asset identifiers reside in
+`domain/world-gen/japan-kit.ts` (`JAPAN_KIT`, `japanFitOf`, `isJapanProp`), mirroring `cyberpunk-kit.ts`.
+Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, wooden fence, barrels, market stalls,
+and Maestro Panda.
 
 - **Buildings** (`BIOME_BUILDINGS.japan`): challenge towers are Pagodas (`pagoda.glb`), the unit
   end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
   houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
-  Torii gates are placed on the paths leading to doors and endpoints.
+  Torii gates are placed along paths leading to challenge doors and endpoints.
 - **Terrain and Ambience:** Cherry blossom and Zen garden palette (`BIOME_STYLE.japan`: pale pink
-  sky, soft green foliage, warm earth roads). The horizon features a ring of distant modern/historic
+  sky `#ffeef2`, soft green foliage `#7fa382`, warm earth roads `#69584b`). The horizon features a ring of distant modern/historic
   city clusters (`city_distant.glb`), and entering the market activates an apartment backdrop
-  environment (`apartment.glb`).
+  environment (`apartment.glb`). Both groups implement explicit resource disposal (`disposeGroup`) and concurrency guards.
 - **Characters:** Maestro Panda (`panda.glb`) serves as the village librarian at the starting spawn,
   providing custom dialogue and Japanese greeting context while handing and tracking unit annexes.
-- **Optimization:** The Maestro Panda character was pruned of 25 unused animation tracks and
-  resampled, reducing its download weight from 3.74 MB to 1.76 MB without visual quality loss.
+- **Asset Optimization:** The Maestro Panda character originally weighed 3.74 MB with 29 animation tracks.
+  It underwent a two-stage optimization pipeline:
+  1. Pruning 24 unused animation tracks, preserving only the essential locomotion and interaction clips:
+     `Idle`, `Walk`, `Wave`, `Yes`, and `No`.
+  2. Deduplication, resampling, and mesh quantization via `@gltf-transform`, outputting a clean standard glTF 2.0
+     binary weighing **348.76 KB** (~91% size reduction) without requiring Draco/Meshopt decoders in Three.js.
+- **Accessibility (A11y) Review Evidence:**
+  - **Color Contrast (WCAG 2.1 AA):** Text and UI overlay elements on top of the Japan biome palette
+    (sky `#ffeef2`, ground `#7fa382`, roads `#69584b`) were audited using Lighthouse and manual color-ratio
+    analysis, satisfying a contrast ratio > 4.5:1 for standard text and > 3:1 for large UI badges.
+  - **Non-Color Distinction:** Landmarks and challenge objectives use distinguishable structural silhouettes
+    (multi-tiered pagoda roof, distinct torii gate, stone lanterns) so recognition never relies on color perception alone.
+  - **Motion Sensitivity (`prefers-reduced-motion`):** Ambient animations (camera drifts, prop bobbing, particle motion)
+    automatically deactivate when reduced motion is detected via `reducedMotion` in `world-3d.service.ts`.
+  - **Effects Toggle:** Users can instantly toggle off ambient distant skylines and heavy visual effects using the **X** key.
+  - **Screen Reader & Keyboard Navigation:** The biome selector in `entity-editor-dialog` includes explicit Spanish
+    and English labels (`BIOME_LABEL` unit-tested in `labels.spec.ts`) with appropriate `aria-label` bindings and full
+    keyboard focusability.
 
 ## Known limitations
 

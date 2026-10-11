@@ -47,6 +47,7 @@ export const ATTACHMENT_EMOJI: Record<AttachmentType, string> = {
 import { type TileRef, NB, faceDoor, key, dist, hash, rng } from './hex-math';
 import { G, getRoadModelAndRot } from './auto-tiler';
 import { CYBER, cyberDeckY } from './cyberpunk-kit';
+import { JAPAN_KIT } from './japan-kit';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -97,39 +98,6 @@ export const CEMETERY_LANDMARKS = cemeteryModels('crypt', 'cross_column', 'pilla
 export const CEMETERY_LIGHTS = cemeteryModels('lightpost_single', 'lantern_candle');
 const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin_carved');
 
-// Japan biome assets: Torii, Pagoda (challenges), Train Station (end), Red Plum trees, stone lanterns, etc.
-const JAPAN_DIR = `${G}/decoration/japan`;
-const JAPAN_TORII = `${JAPAN_DIR}/torii_gate.glb`;
-const JAPAN_PAGODA = `${JAPAN_DIR}/pagoda.glb`;
-const JAPAN_TRAIN_STATION = `${JAPAN_DIR}/train_station.glb`;
-const JAPAN_TREE = `${JAPAN_DIR}/Tree_RedPlum.gltf`;
-const JAPAN_LANTERN = `${JAPAN_DIR}/StoneLantern.gltf`;
-const JAPAN_VENDING = `${JAPAN_DIR}/vending_machine.glb`;
-const JAPAN_DANGLO = `${JAPAN_DIR}/Sweets_RiceDumpling_Spring.gltf`;
-const JAPAN_HOUSE = `${JAPAN_DIR}/House_4x5.gltf`;
-const JAPAN_FENCE = `${JAPAN_DIR}/Fence_Wood.gltf`;
-const JAPAN_BOXES = `${JAPAN_DIR}/WoodenBox_Stack.gltf`;
-const JAPAN_BARREL = `${JAPAN_DIR}/Barrel.gltf`;
-const JAPAN_MARKET_FLAT = `${JAPAN_DIR}/MarketStall_Table_Flat.gltf`;
-const JAPAN_MARKET_TIERED = `${JAPAN_DIR}/MarketStall_Table_Tiered.gltf`;
-const JAPAN_PANDA = `${JAPAN_DIR}/panda.glb`;
-
-/**
- * Buildings of the nodes per biome: the tower of each challenge and the building at each annex
- * spot. A biome without an entry, or without one of the two, keeps the medieval pack in the
- * section's color.
- */
-export interface BiomeBuildings {
-  /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
-  tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
-  /** Castle / terminus building at the end of the road. */
-  castle?: string;
-  /** Scale factor for the terminus castle building. */
-  castleScale?: number;
-  /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
-  annexes?: string[];
-}
-
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
   // Radar tower: stilts + module + roof radar, which the kit makes to stack
   space: {
@@ -150,11 +118,11 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
   },
   japan: {
     tower: {
-      model: JAPAN_PAGODA,
+      model: JAPAN_KIT.pagoda,
     },
-    castle: JAPAN_TRAIN_STATION,
+    castle: JAPAN_KIT.trainStation,
     castleScale: 0.9,
-    annexes: [JAPAN_HOUSE, JAPAN_MARKET_FLAT, JAPAN_MARKET_TIERED],
+    annexes: [...JAPAN_KIT.annexes],
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -323,7 +291,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     model: cyber
       ? CYBER.market
       : japan
-        ? `${JAPAN_DIR}/House_4x5.gltf`
+        ? JAPAN_KIT.house
         : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
@@ -637,7 +605,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     : space
       ? [...SPACE_ROCKS, ...SPACE_PLANTS]
       : japan
-        ? [JAPAN_TREE, JAPAN_LANTERN]
+        ? [JAPAN_KIT.tree, JAPAN_KIT.lantern]
         : cemetery
           ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
           : desert || snow || lava
@@ -780,8 +748,8 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
       : japan
         ? [
-            JAPAN_TREE,
-            JAPAN_LANTERN,
+            JAPAN_KIT.tree,
+            JAPAN_KIT.lantern,
             `${G}/decoration/nature/rock_single_A.gltf`,
             `${G}/decoration/nature/rock_single_B.gltf`,
           ]
@@ -833,17 +801,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     : space
       ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
       : japan
-        ? [
-            JAPAN_TREE,
-            JAPAN_LANTERN,
-            JAPAN_BOXES,
-            JAPAN_BARREL,
-            JAPAN_FENCE,
-            JAPAN_MARKET_FLAT,
-            JAPAN_DANGLO,
-            JAPAN_VENDING,
-            `${G}/decoration/nature/rock_single_A.gltf`,
-          ]
+        ? [...JAPAN_KIT.decor]
         : cemetery
           ? [
               ...CEMETERY_LANDMARKS,
@@ -943,19 +901,19 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       decor.push({
         q: tg.q,
         r: tg.r,
-        model: JAPAN_TORII,
+        model: JAPAN_KIT.torii,
         ox: 0,
         oz: 0,
         rotY: faceDoor(tg.q, tg.r, tg.targetQ, tg.targetR),
         s: 1.0,
       });
     }
-    if (!decor.some(d => d.model === JAPAN_TREE)) {
+    if (!decor.some(d => d.model === JAPAN_KIT.tree)) {
       const spot =
         blobTiles.find(t => !decor.some(d => d.q === t.q && d.r === t.r)) ??
         free.find(t => !decor.some(d => d.q === t.q && d.r === t.r));
       if (spot) {
-        decor.push({ ...spot, model: JAPAN_TREE, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
+        decor.push({ ...spot, model: JAPAN_KIT.tree, ox: 0, oz: 0, rotY: rand() * Math.PI * 2, s: 1 });
       }
     }
   }
@@ -1145,7 +1103,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
           },
           'librarian',
           LIBRARY_ID,
-          JAPAN_PANDA,
+          JAPAN_KIT.panda,
         );
       } else {
         place(library[0], library[1], LIBRARIAN, 'librarian', LIBRARY_ID);

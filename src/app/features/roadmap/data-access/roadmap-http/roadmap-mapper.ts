@@ -150,8 +150,6 @@ const TO_BACKEND_BIOME: Record<Biome, BackendBiome> = {
   Nether: 'LAVA',
   Space: 'SPACE',
   Japan: 'JAPAN',
-  Zombie: 'ZOMBIE',
-  Cemetery: 'CEMETERY',
   Cyberpunk: 'CYBERPUNK',
 };
 const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
@@ -161,8 +159,6 @@ const FROM_BACKEND_BIOME: Record<BackendBiome, Biome> = {
   LAVA: 'Nether',
   SPACE: 'Space',
   JAPAN: 'Japan',
-  ZOMBIE: 'Zombie',
-  CEMETERY: 'Cemetery',
   CYBERPUNK: 'Cyberpunk',
 };
 

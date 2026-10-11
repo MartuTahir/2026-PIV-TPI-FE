@@ -28,6 +28,8 @@ import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stan
 import { buildNeonOutlines } from './cyberpunk-neon';
 import { buildSkyline, driftClouds } from './cyberpunk-skyline';
 import { CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
+import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
+import { LoggerService } from '../../../core/logger/logger.service';
 import { buildIconObject } from '../ui/icon-3d/icon-3d-geometries';
 
 interface VolcanoState {
@@ -200,32 +202,6 @@ const MIST_COUNT = 16;
 const MIST_OPACITY = 0.2;
 const WISP_COUNT = 36;
 
-// Japan biome props (Torii, Pagoda, Train station, Red Plum trees, Stone lanterns, etc.)
-const JAPAN = `${G}/decoration/japan`;
-const JAPAN_SCALE: Record<string, number> = {
-  [`${JAPAN}/torii_gate.glb`]: 3.2,
-  [`${JAPAN}/pagoda.glb`]: 0.00024,
-  [`${JAPAN}/train_station.glb`]: 0.45,
-  [`${JAPAN}/Tree_RedPlum.gltf`]: 0.4,
-  [`${JAPAN}/StoneLantern.gltf`]: 0.5,
-  [`${JAPAN}/House_4x5.gltf`]: 0.3,
-  [`${JAPAN}/MarketStall_Table_Flat.gltf`]: 0.45,
-  [`${JAPAN}/MarketStall_Table_Tiered.gltf`]: 0.45,
-  [`${JAPAN}/WoodenBox_Stack.gltf`]: 0.45,
-  [`${JAPAN}/Barrel.gltf`]: 0.45,
-  [`${JAPAN}/Fence_Wood.gltf`]: 0.45,
-  [`${JAPAN}/Sweets_RiceDumpling_Spring.gltf`]: 0.5,
-  [`${JAPAN}/vending_machine.glb`]: 0.13,
-  [`${JAPAN}/panda.glb`]: 0.0038,
-};
-const JAPAN_LIFT: Record<string, number> = {
-  [`${JAPAN}/torii_gate.glb`]: 0.22,
-  [`${JAPAN}/pagoda.glb`]: 0.05,
-  [`${JAPAN}/train_station.glb`]: 0.42,
-  [`${JAPAN}/vending_machine.glb`]: 1.05,
-};
-const isJapanProp = (m: string): boolean => m.startsWith(`${JAPAN}/`);
-
 // Planets floating around the board (ambience only: no collision, not part of the seed).
 const SPACE_PLANETS = [
   { model: `${SPACE}/planet_5.glb`, angle: 0.6, y: 6.5, scale: 1.1, spin: 0.08 },
@@ -340,7 +316,6 @@ const BIOME_STYLE: Record<
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
   japan: { sky: 0xffeef2, hemiGround: 0x7fa382, sand: 0xded7c8, road: 0x69584b, water: 0x2a9d8f },
-  zombie: { sky: 0x2a3d2e, hemiGround: 0x3b4d3c, sand: 0x4a4d3b, road: 0x33332d, water: 0x4d6633 },
   // Night graveyard: withered grass, dark earth path and murky water
   cemetery: {
     sky: 0x232838,
@@ -382,6 +357,7 @@ export class World3dService {
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
   private avatarModular = inject(AvatarModularService);
+  private logger = inject(LoggerService, { optional: true });
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -480,6 +456,7 @@ export class World3dService {
   private biome: Biome = 'meadow';
   private japanCityGroup: THREE.Group | null = null;
   private japanApartmentGroup: THREE.Group | null = null;
+  private apartmentBuildPromise: Promise<void> | null = null;
   private inStore = false;
   private islandRadius = 28;
   private clickCleanups: (() => void)[] = [];
@@ -2767,16 +2744,33 @@ export class World3dService {
     else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
   }
 
+  private disposeGroup(group: THREE.Group | null): void {
+    if (!group) return;
+    this.scene.remove(group);
+    group.traverse(obj => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(m => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
+  }
+
   /** Brings a Japan kit model to the hexagon pack's scale (on top of the layout's own `s`). */
   private normalizeJapanProp(g: THREE.Group, model: string): void {
-    if (model.endsWith('vending_machine.glb')) {
+    const fit = japanFitOf(model);
+    if (fit.childOffset) {
       for (const c of g.children) {
-        c.position.x -= 7.646;
-        c.position.z -= 0.666;
+        c.position.x += fit.childOffset.x;
+        c.position.z += fit.childOffset.z;
       }
     }
-    g.scale.multiplyScalar(JAPAN_SCALE[model] ?? 1.0);
-    g.position.y += (JAPAN_LIFT[model] ?? 0) * g.scale.x;
+    g.scale.multiplyScalar(fit.s);
+    g.position.y += fit.lift * g.scale.x;
   }
 
   /**
@@ -2784,13 +2778,13 @@ export class World3dService {
    * (radius 60-80) forming an urban skyline silhouette in the far distance.
    */
   private async addDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
-    if (this.japanCityGroup) {
-      this.scene.remove(this.japanCityGroup);
-      this.japanCityGroup = null;
-    }
+    this.disposeGroup(this.japanCityGroup);
+    this.japanCityGroup = null;
+
+    const cityBase = await this.assets.load(JAPAN_KIT.cityDistant);
+    if (this.isDestroyed || this.biome !== 'japan') return;
+
     const group = new THREE.Group();
-    const cityModelPath = `${JAPAN}/city_distant.glb`;
-    const cityBase = await this.assets.load(cityModelPath);
 
     // Place 24 city clusters in two concentric rings around the island
     const count = 24;
@@ -2821,6 +2815,11 @@ export class World3dService {
       group.add(cluster);
     }
 
+    if (this.isDestroyed || this.biome !== 'japan') {
+      this.disposeGroup(group);
+      return;
+    }
+
     this.japanCityGroup = group;
     this.scene.add(group);
   }
@@ -2836,12 +2835,21 @@ export class World3dService {
 
     if (inStore) {
       if (!this.japanApartmentGroup) {
-        await this.buildJapanApartmentEnvironment(this.islandRadius);
-      } else {
-        this.japanApartmentGroup.visible = true;
+        if (!this.apartmentBuildPromise) {
+          this.apartmentBuildPromise = this.buildJapanApartmentEnvironment(this.islandRadius);
+        }
+        try {
+          await this.apartmentBuildPromise;
+        } catch (err) {
+          this.logger?.error('Error awaiting Japan apartment build', err);
+          throw err;
+        }
+      }
+      if (this.japanApartmentGroup) {
+        this.japanApartmentGroup.visible = this.inStore;
       }
       if (this.japanCityGroup) {
-        this.japanCityGroup.visible = false;
+        this.japanCityGroup.visible = !this.inStore;
       }
     } else {
       if (this.japanApartmentGroup) {
@@ -2855,22 +2863,28 @@ export class World3dService {
 
   private async buildJapanApartmentEnvironment(islandRadius: number): Promise<void> {
     if (this.japanApartmentGroup) {
-      this.scene.remove(this.japanApartmentGroup);
+      this.disposeGroup(this.japanApartmentGroup);
       this.japanApartmentGroup = null;
     }
     try {
+      const aptModel = await this.assets.load(JAPAN_KIT.apartment);
+      if (this.isDestroyed || !this.inStore || this.biome !== 'japan') return;
+
       const group = new THREE.Group();
-      const aptModel = await this.assets.load(`${JAPAN}/apartment.glb`);
       const apt = aptModel.clone();
       const scale = Math.max(0.18, (islandRadius / 15) * 0.18);
       apt.scale.setScalar(scale);
       apt.position.set(0, -1.02, 0);
       group.add(apt);
+      group.visible = this.inStore;
 
       this.japanApartmentGroup = group;
       this.scene.add(group);
-    } catch {
-      // Fallback silently if apartment background asset fails to load
+    } catch (err) {
+      this.logger?.error('Failed to build Japan apartment environment', err);
+      throw err;
+    } finally {
+      this.apartmentBuildPromise = null;
     }
   }
 
@@ -4015,8 +4029,11 @@ export class World3dService {
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
     this.environmentGroup = null;
+    this.disposeGroup(this.japanCityGroup);
     this.japanCityGroup = null;
+    this.disposeGroup(this.japanApartmentGroup);
     this.japanApartmentGroup = null;
+    this.apartmentBuildPromise = null;
     this.assets.dispose();
     this.renderer?.dispose();
     this.renderer = null;

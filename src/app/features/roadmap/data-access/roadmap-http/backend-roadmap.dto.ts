@@ -18,7 +18,7 @@ export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
 /** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
 /** Visual biome of a section (RF-CUR-04): closed catalog of the backend's `Biome` enum. */
 export type BackendBiome =
-  'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE' | 'JAPAN' | 'ZOMBIE' | 'CEMETERY' | 'CYBERPUNK';
+  'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE' | 'JAPAN' | 'CYBERPUNK';
 
 export type BackendIconKey =
   | 'GENERIC_STAR'

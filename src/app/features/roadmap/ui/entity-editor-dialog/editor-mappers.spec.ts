@@ -175,8 +175,6 @@ describe('biome round trip (editor <-> roadmap)', () => {
       'lava',
       'space',
       'japan',
-      'zombie',
-      'cemetery',
       'cyberpunk',
     ] as const) {
       expect(toEditorBiome(toRoadmapBiome(biome))).toBe(biome);

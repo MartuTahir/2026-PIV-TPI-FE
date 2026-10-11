@@ -204,8 +204,6 @@ describe('roadmap-mapper', () => {
       'Nether',
       'Space',
       'Japan',
-      'Zombie',
-      'Cemetery',
       'Cyberpunk',
     ] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
@@ -213,8 +211,6 @@ describe('roadmap-mapper', () => {
     expect(toBackendBiome('Nether')).toBe('LAVA');
     expect(toBackendBiome('Space')).toBe('SPACE');
     expect(toBackendBiome('Japan')).toBe('JAPAN');
-    expect(toBackendBiome('Zombie')).toBe('ZOMBIE');
-    expect(toBackendBiome('Cemetery')).toBe('CEMETERY');
     expect(toBackendBiome('Cyberpunk')).toBe('CYBERPUNK');
     expect(toBackendBiome('Forest')).toBe('MEADOW');
     // Mock-only biome with no map of its own: drawn and saved as meadow

@@ -32,8 +32,6 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
   if (biome === 'Nether') return 'lava';
   if (biome === 'Space') return 'space';
   if (biome === 'Japan') return 'japan';
-  if (biome === 'Zombie') return 'zombie';
-  if (biome === 'Cemetery') return 'cemetery';
   if (biome === 'Cyberpunk') return 'cyberpunk';
   return 'meadow';
 }

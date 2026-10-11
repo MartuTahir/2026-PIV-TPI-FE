@@ -7,6 +7,4 @@ export type Biome =
   | 'Nether'
   | 'Space'
   | 'Japan'
-  | 'Zombie'
-  | 'Cemetery'
   | 'Cyberpunk';
