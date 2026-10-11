@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { isNavItemActive, NAVIGATION_BY_ROLE, NavItem, primaryRole } from './navigation';
+import {
+  backofficeNavigation,
+  isNavItemActive,
+  NAVIGATION_BY_ROLE,
+  NavItem,
+  primaryRole,
+} from './navigation';
 
 describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
@@ -37,14 +43,25 @@ describe('shell navigation', () => {
     ]);
   });
 
-  it('shares the back office navigation between gestores and admins', () => {
-    expect(NAVIGATION_BY_ROLE.GESTOR).toBe(NAVIGATION_BY_ROLE.ADMIN);
+  it('gives admins the overview and one item per Backoffice group', () => {
     expect(primaryPaths('ADMIN')).toEqual([
       '/admin',
-      '/admin/whitelist',
-      '/courses',
-      '/challenges',
+      '/admin/users',
+      '/admin/parameters',
+      '/admin/llm/providers',
+      '/admin/alerts',
+      '/admin/reports/builder',
     ]);
+    expect(NAVIGATION_BY_ROLE.ADMIN.secondary).toEqual([]);
+  });
+
+  it('leaves out the groups the session cannot open and leads to the first section it can', () => {
+    const gestor = backofficeNavigation(capability =>
+      ['manageUsers', 'manageWhitelist'].includes(capability),
+    );
+
+    expect(gestor.primary.map(item => item.path)).toEqual(['/admin', '/admin/users']);
+    expect(backofficeNavigation(() => false).primary.map(item => item.path)).toEqual(['/admin']);
   });
 
   it('keeps every route of a role reachable only once', () => {
@@ -58,8 +75,9 @@ describe('shell navigation', () => {
 describe('isNavItemActive', () => {
   const byPath = (role: keyof typeof NAVIGATION_BY_ROLE, path: string): NavItem =>
     NAVIGATION_BY_ROLE[role].primary.find(item => item.path === path)!;
-  const backoffice = byPath('ADMIN', '/admin');
-  const whitelist = byPath('ADMIN', '/admin/whitelist');
+  const overview = byPath('ADMIN', '/admin');
+  const accounts = byPath('ADMIN', '/admin/users');
+  const monitoring = byPath('ADMIN', '/admin/alerts');
   const courses = byPath('STUDENT', '/courses');
 
   it('matches the item route and its subpages, ignoring query and fragment', () => {
@@ -68,18 +86,24 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(courses, '/courses-archive')).toBe(false);
   });
 
-  it('lights the backoffice on its own subpages but not on those of a sibling item', () => {
-    expect(isNavItemActive(backoffice, '/admin')).toBe(true);
-    expect(isNavItemActive(backoffice, '/admin/audit')).toBe(true);
-    expect(isNavItemActive(backoffice, '/admin/llm/models')).toBe(true);
-    expect(isNavItemActive(backoffice, '/admin/whitelist')).toBe(false);
-    expect(isNavItemActive(backoffice, '/admin/users/3/role')).toBe(false);
-    expect(isNavItemActive(whitelist, '/admin/whitelist')).toBe(true);
+  it('lights a group on any of its sections, not only on the one it leads to', () => {
+    expect(isNavItemActive(accounts, '/admin/users')).toBe(true);
+    expect(isNavItemActive(accounts, '/admin/users/3/role')).toBe(true);
+    expect(isNavItemActive(accounts, '/admin/whitelist')).toBe(true);
+    expect(isNavItemActive(monitoring, '/admin/reports/kpis')).toBe(true);
+    expect(isNavItemActive(monitoring, '/admin/reports/builder')).toBe(false);
   });
 
-  it('keeps the backoffice active on admin screens without an item of their own', () => {
-    expect(isNavItemActive(backoffice, '/admin/settings')).toBe(true);
-    expect(isNavItemActive(backoffice, '/admin/notification-triggers')).toBe(true);
+  it('lights the overview only outside the sections of a group', () => {
+    expect(isNavItemActive(overview, '/admin')).toBe(true);
+    expect(isNavItemActive(overview, '/admin/audit')).toBe(false);
+    expect(isNavItemActive(overview, '/admin/users/3/role')).toBe(false);
+    expect(isNavItemActive(overview, '/admin/llm/golden-set/runs')).toBe(false);
+  });
+
+  it('keeps the overview active on admin screens without a group of their own', () => {
+    expect(isNavItemActive(overview, '/admin/settings')).toBe(true);
+    expect(isNavItemActive(overview, '/admin/notification-triggers')).toBe(true);
   });
 
   it('lights exactly one item per role for every route and subpage of the role', () => {

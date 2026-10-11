@@ -1,281 +1,253 @@
-.page {
-  max-width: 48rem;
-  margin: 0 auto;
-}
-
-.lead {
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.direct-card {
-  margin: 0 0 1rem;
-}
-
-.direct-card generic-title {
-  margin-top: 0;
-}
-
-.direct-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  align-items: flex-start;
-}
-
-.direct-role-row {
-  display: flex;
-  align-items: flex-end;
+.command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.75rem;
-  width: 100%;
+  align-items: center;
+  margin-bottom: 0.75rem;
 }
 
-@media (width >= 640px) {
-  .direct-form {
-    flex-direction: row;
-    align-items: flex-start;
+@media (width < 760px) {
+  .command {
+    grid-template-columns: 1fr;
   }
-
-  .direct-role-row {
-    width: auto;
-  }
-}
-
-.direct-email {
-  flex: 1;
-  width: 100%;
-}
-
-.direct-role {
-  width: 100%;
-}
-
-.direct-submit {
-  flex: 0 0 9.5rem;
-  width: 9.5rem;
-}
-
-@media (width >= 640px) {
-  .direct-role {
-    width: 10rem;
-  }
-}
-
-.loading {
-  display: flex;
-  justify-content: center;
-  padding: 2rem 0;
-}
-
-.loading-lg {
-  padding: 4rem 0;
-}
-
-.empty-card {
-  text-align: center;
-}
-
-.table-card {
-  margin-bottom: 2rem;
-  overflow: hidden;
-}
-
-.table-scroll {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  font-size: 0.875rem;
-  border-collapse: collapse;
-}
-
-th {
-  text-align: left;
-  padding: 0.75rem 1.25rem;
-  font-weight: 600;
-  color: var(--tpi-text-secondary, #666);
-  background: var(--tpi-bg, #efe6d4);
-}
-
-.actions-col {
-  text-align: right;
-}
-
-td {
-  padding: 0.75rem 1.25rem;
-  border-top: 1px solid var(--tpi-border, #ddd);
 }
 
 .break {
   overflow-wrap: anywhere;
 }
 
-td.primary {
+/* The row the field offers when the typed email is not in the list yet. */
+.propose {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--tpi-primary) 14%, transparent);
+}
+
+.propose-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.propose-text b {
   color: var(--tpi-text, #1a1a2e);
 }
 
-td.muted {
+.propose-text span {
   color: var(--tpi-text-secondary, #666);
 }
 
-td.actions {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.action-link {
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-}
-
-.action-link:hover {
-  text-decoration: underline;
-}
-
-.action-link-danger {
-  color: var(--tpi-danger, #b42318);
-}
-
-.request-list {
+.propose-actions,
+.row-actions,
+.modal-actions {
   display: flex;
-  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.row-actions {
+  justify-content: flex-end;
+}
+
+.modal-actions {
+  justify-content: flex-end;
+}
+
+.note {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.note b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.dialog-text {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+}
+
+.dialog-text b {
+  color: var(--tpi-text, #1a1a2e);
+}
+
+.pager-row {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 1rem;
 }
 
-.request-list-tight {
-  gap: 0.75rem;
+.pager-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
 }
 
-.request-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.request-info {
-  min-width: 0;
-  flex: 1;
-}
-
-.request-email {
-  font-weight: 600;
+.pager-summary b {
   color: var(--tpi-text, #1a1a2e);
 }
 
-.request-date {
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.request-reason {
-  margin: 0.75rem 0 0;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--radius-control, 6px);
-  background: var(--bg-surface-alt, rgb(0 0 0 / 6%));
-  font-size: 0.875rem;
-  color: var(--tpi-text, #1a1a2e);
-}
-
-generic-textarea {
-  display: block;
-  margin-top: 1rem;
-}
-
-.request-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.resolved-title {
-  margin-top: 2rem;
-}
-
-.pagination-bar {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.tabs {
-  display: block;
-  margin: 1.25rem 0 1rem;
-}
-
-.panel[hidden] {
-  display: none;
-}
-
-.request-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.request-reason-text {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  color: var(--tpi-text-secondary, #666);
-}
-
-.reject-box {
+/* List first, pagination right below it. Rows have a fixed height and the list always holds a
+   full page (header + 8 rows), so the pagination never moves up on a short last page or search. */
+.results {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.5rem;
+}
+
+.results .list {
+  --row-height: 3.5rem;
+
+  flex: 0 1 auto;
+  min-height: calc(9 * var(--row-height) + 0.5rem);
+}
+
+.results .list tr {
+  height: var(--row-height);
+}
+
+.results .pager-row {
   margin-top: 0.75rem;
 }
 
-.reject-box generic-textarea {
-  width: 100%;
-  margin-top: 0;
+/* Fixed proportions per view: no single column swallows the spare width. */
+table {
+  table-layout: fixed;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+.t-enabled col:nth-child(1) {
+  width: 44%;
 }
 
-.filters generic-segmented ::ng-deep .tpi-seg button {
-  height: calc(38px - 2 * var(--border-width, 2px));
+.t-enabled col:nth-child(2) {
+  width: 18%;
 }
 
-.filters .search {
-  flex: 1 1 16rem;
+.t-enabled col:nth-child(3) {
+  width: 22%;
 }
 
-.admins-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+.t-enabled col:nth-child(4) {
+  width: 16%;
 }
 
-.admin-count {
-  display: block;
-  margin-bottom: 0.75rem;
-  font-size: 0.875rem;
+.t-pending col:nth-child(1) {
+  width: 26%;
 }
 
-.cell-sub {
-  font-size: 0.75rem;
+.t-pending col:nth-child(2) {
+  width: 30%;
+}
+
+.t-pending col:nth-child(3) {
+  width: 12%;
+}
+
+.t-pending col:nth-child(4) {
+  width: 10%;
+}
+
+.t-pending col:nth-child(5) {
+  width: 22%;
+}
+
+.t-done col:nth-child(1) {
+  width: 32%;
+}
+
+.t-done col:nth-child(2) {
+  width: 16%;
+}
+
+.t-done col:nth-child(3) {
+  width: 36%;
+}
+
+.t-done col:nth-child(4) {
+  width: 16%;
+}
+
+th,
+td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+td.wrap {
+  white-space: normal;
+}
+
+td.actions-cell {
+  overflow: visible;
+}
+
+.end {
+  text-align: right;
+}
+
+.muted {
   color: var(--tpi-text-secondary, #666);
+}
+
+.date {
+  color: var(--tpi-text-secondary, #666);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reject and approve weigh the same: one variant, one width; the label tells them apart. */
+.pair {
+  min-width: 6.5rem;
+}
+
+@media (width < 760px) {
+  table {
+    table-layout: auto;
+  }
+
+  .t-enabled col,
+  .t-pending col,
+  .t-done col {
+    width: auto;
+  }
+
+  td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pager-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .pager-summary {
+    font-size: 0.75rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

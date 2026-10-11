@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import {
   GenericBadge,
-  GenericButton,
   GenericEmptyState,
+  GenericMenuItem,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -15,6 +15,13 @@ import {
   ALERT_INDICATOR_UNITS,
   AlertThreshold,
 } from '../../data-access/alerts.models';
+import { RowActionsMenuComponent } from '../../../../../../core/ui/row-actions-menu/row-actions-menu.component';
+
+/** Actions of every row, in the three-dots menu; a constant so the menu is not rebuilt each pass. */
+const ROW_ACTIONS: GenericMenuItem[] = [
+  { id: 'edit', label: 'Editar' },
+  { id: 'delete', label: 'Eliminar', danger: true },
+];
 
 /**
  * Presentational component rendering the list/table of configurable alert thresholds.
@@ -22,7 +29,13 @@ import {
 @Component({
   selector: 'app-alert-threshold-table',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericEmptyState, GenericTable, GenericTableCell],
+  imports: [
+    GenericBadge,
+    GenericEmptyState,
+    GenericTable,
+    GenericTableCell,
+    RowActionsMenuComponent,
+  ],
   templateUrl: './alert-threshold-table.component.html',
   styleUrl: './alert-threshold-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,8 +56,24 @@ export class AlertThresholdTableComponent {
     { key: 'scope', header: 'Alcance (curso)' },
     { key: 'range', header: 'Rango aceptable' },
     { key: 'status', header: 'Estado' },
-    { key: 'actions', header: '' },
+    { key: 'actions', header: 'Acciones', align: 'right', width: '6rem' },
   ];
+
+  readonly rowActions = ROW_ACTIONS;
+
+  /**
+   * Runs the action picked in a row's menu.
+   *
+   * @param index position of the threshold in the input list.
+   * @param item the picked menu item.
+   */
+  onAction(index: number, item: GenericMenuItem): void {
+    if (item.id === 'edit') {
+      this.onEdit(index);
+    } else if (item.id === 'delete') {
+      this.onDelete(index);
+    }
+  }
 
   /** Rows of the table: simple values, plus the position of the threshold in the input. */
   readonly rows = computed<GenericTableRow[]>(() =>

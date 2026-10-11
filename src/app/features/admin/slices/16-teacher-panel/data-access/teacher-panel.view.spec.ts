@@ -165,7 +165,7 @@ describe('toStudentRows', () => {
     expect(row.riskWords).toBe('Riesgo alto');
     expect(row.riskTone).toBe('danger');
     expect(row.progressTone).toBe('danger');
-    expect(row.factorList).toEqual(['Más del 60 % de intentos fallidos', 'Se quedó sin vidas']);
+    expect(row.factorList).toEqual(['Más del 60 % de desafíos reprobados', 'Se quedó sin vidas']);
   });
 
   it('toStudentRows_yellowStudent_hasTheGoldTone', () => {

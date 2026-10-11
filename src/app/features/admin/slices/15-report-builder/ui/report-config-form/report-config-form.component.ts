@@ -23,6 +23,7 @@ import {
   ReportConfig,
   ReportDimension,
   ReportMetric,
+  MetricAvailability,
   ReportMetricInfo,
   ReportTemplate,
   RiskLevel,
@@ -64,8 +65,25 @@ interface Choice<T extends string> {
   label: string;
   /** True when the option cannot be picked today. */
   disabled?: boolean;
-  /** Why it cannot be picked, shown under the label. */
+  /** Why it cannot be picked: the backend note when it sends one, shown in the tooltip. */
   description?: string;
+  /** Catalog availability; unavailable metrics are grouped by it. */
+  availability?: MetricAvailability;
+}
+
+/**
+ * Plain-language reason of each kind of unavailable metric. It heads its group in the
+ * catalog, so it shows once instead of under every metric.
+ */
+export const UNAVAILABLE_REASONS: Record<Exclude<MetricAvailability, 'AVAILABLE'>, string> = {
+  AWAITING_CONTRACT: 'Próximamente disponible (integración en curso).',
+  NOT_PROVIDED: 'Dato no suministrado por la fuente actual.',
+};
+
+/** Unavailable metrics that share one reason. */
+interface UnavailableGroup {
+  reason: string;
+  choices: Choice<ReportMetric>[];
 }
 
 /** Pattern matching internal team references (e.g., T01, T02, T2, Tema 02, Tema 2) that must not leak to end users. */
@@ -103,9 +121,7 @@ export function metricUnavailableReason(info: ReportMetricInfo): string {
   if (sanitized.length > 0) {
     return sanitized;
   }
-  return info.availability === 'AWAITING_CONTRACT'
-    ? 'Próximamente disponible (integración en curso).'
-    : 'Dato no suministrado por la fuente actual.';
+  return UNAVAILABLE_REASONS[info.availability];
 }
 
 /** Shape of GenericTabs items; the UI kit does not export its type. */
@@ -226,6 +242,7 @@ export class ReportConfigFormComponent {
       label: METRIC_LABELS[info.metric] ?? info.metric,
       disabled: info.availability !== 'AVAILABLE',
       description: metricUnavailableReason(info),
+      availability: info.availability,
     })),
   );
 
@@ -237,6 +254,18 @@ export class ReportConfigFormComponent {
   /** Metrics pending integration or contract agreement, displayed grouped and disabled. */
   readonly unavailableMetricChoices = computed<Choice<ReportMetric>[]>(() =>
     this.metricChoices().filter(choice => choice.disabled),
+  );
+
+  /** Unavailable metrics grouped by their reason, in a fixed order; empty groups are left out. */
+  readonly unavailableMetricGroups = computed<UnavailableGroup[]>(() =>
+    (Object.keys(UNAVAILABLE_REASONS) as (keyof typeof UNAVAILABLE_REASONS)[])
+      .map(availability => ({
+        reason: UNAVAILABLE_REASONS[availability],
+        choices: this.unavailableMetricChoices().filter(
+          choice => choice.availability === availability,
+        ),
+      }))
+      .filter(group => group.choices.length > 0),
   );
 
   readonly dimensionChoices: Choice<ReportDimension>[] = DIMENSIONS.map(dimension => ({
