@@ -1112,11 +1112,12 @@ export class DungeonShop3dService {
     }
     // E near the counter opens the Market, but never by hijacking a focused
     // control: Space already activates buttons natively, so it is left alone.
+    // closest() (not the direct target) so nested content like icons or kbd
+    // hints still counts as its interactive container.
     const target = e.target as HTMLElement | null;
-    const onControl =
-      target?.tagName === 'BUTTON' ||
-      target?.tagName === 'A' ||
-      target?.getAttribute('role') === 'button';
+    const onControl = Boolean(
+      target?.closest('button, a, [role="button"], input, select, textarea'),
+    );
     if (k === 'e' && this.lastNearCounter && !onControl) {
       e.preventDefault();
       this.triggerVendorReaction();
