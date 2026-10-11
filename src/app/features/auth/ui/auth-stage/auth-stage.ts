@@ -9,7 +9,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import {
   AppearanceName,
@@ -44,7 +46,20 @@ export class AuthStage {
   private readonly appearanceService = inject(AppearanceService);
   private readonly i18n = inject(I18nPort);
 
-  private readonly mascot = viewChild.required(AuthMascot);
+  private readonly router = inject(Router);
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  /** Login steps keep the mascot. The staff invitation uses the same card without it. */
+  protected readonly showMascot = computed(
+    () => !this.url().split(/[?#]/)[0].endsWith('/staff-invitation'),
+  );
+
+  private readonly mascot = viewChild(AuthMascot);
   private readonly card = viewChild.required<ElementRef<HTMLElement>>('card');
 
   /** True while a password field (with its value hidden) has the focus. */
@@ -98,7 +113,7 @@ export class AuthStage {
     if (!(field instanceof HTMLInputElement)) return;
     const isHiddenPassword = field.type === 'password';
     this.passwordFocused.set(isHiddenPassword);
-    if (!isHiddenPassword) this.mascot().lookAtField(field);
+    if (!isHiddenPassword) this.mascot()?.lookAtField(field);
   }
 
   protected onFocusOut(event: FocusEvent): void {
@@ -110,7 +125,7 @@ export class AuthStage {
   protected onInput(event: Event): void {
     const field = event.target;
     if (field instanceof HTMLInputElement && field.type !== 'password') {
-      this.mascot().lookAtField(field);
+      this.mascot()?.lookAtField(field);
     }
   }
 

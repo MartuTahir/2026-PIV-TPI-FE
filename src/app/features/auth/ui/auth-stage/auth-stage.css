@@ -74,6 +74,10 @@
   padding-top: 118px;
 }
 
+.rig.plain {
+  padding-top: 0;
+}
+
 .rig.spin {
   animation: rig-spin 1.15s cubic-bezier(0.45, 0, 0.25, 1) both;
 }

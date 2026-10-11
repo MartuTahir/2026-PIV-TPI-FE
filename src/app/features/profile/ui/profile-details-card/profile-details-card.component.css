@@ -160,35 +160,8 @@
   color: var(--tpi-text-secondary, #888);
 }
 
-.divider {
-  border: 0;
-  border-top: 1px solid var(--tpi-border, #ddd);
-  margin: 0.5rem 0;
-}
-
 .activity {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.activity-title {
-  font-size: 1rem;
-  font-weight: 700;
-  color: var(--tpi-text, #fff);
-}
-
-.activity-list {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-  font-size: 0.875rem;
-  width: 100%;
-}
-
-@media (width >= 520px) {
-  .activity-list {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  margin-top: 0.5rem;
 }

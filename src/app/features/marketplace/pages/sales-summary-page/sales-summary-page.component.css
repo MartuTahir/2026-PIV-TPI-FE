@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  padding: 1.5rem;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+/* The shell's main.content already pads the page. */
+:host-context(main.content) {
+  padding: 0;
+}
+
+.sales {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* Offers on the left, failures on the right once there is room for both. */
+.panels {
+  display: grid;
+  gap: 1rem;
+  min-height: 0;
+}
+
+/*
+ * Wide screens: the page fills exactly the area below the topbar and inside the
+ * shell's padding (56px topbar + 22px top + 32px bottom), so it never scrolls the
+ * page. Narrower screens flow naturally and scroll like any other page.
+ */
+@media (width > 1100px) {
+  :host-context(main.content) {
+    --sales-shell-offset: 110px;
+
+    height: calc(100dvh - var(--sales-shell-offset));
+  }
+
+  .sales {
+    height: 100%;
+  }
+
+  .panels {
+    flex: 1;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+    overflow: auto; /* safety net for very short windows; normally nothing overflows */
+  }
+}
+
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.head-block {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  justify-self: start;
+  font-weight: 600;
+  text-decoration: underline;
+  color: var(--tpi-text-secondary);
+}
+
+.back:hover {
+  color: var(--tpi-text);
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+h1 {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: 1.5rem;
+}
+
+.subtitle {
+  max-width: 64ch;
+  margin: 0.25rem 0 0;
+  color: var(--tpi-text-secondary);
+}
+
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.25rem 0.75rem 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: 0.5rem;
+}
+
+.period legend {
+  padding: 0 0.5rem;
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.loading-box {
+  display: flex;
+  justify-content: center;
+  padding: 3rem;
+}
