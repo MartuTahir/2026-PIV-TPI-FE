@@ -1941,6 +1941,25 @@
       "inputLabel": "Mensaje",
       "placeholder": "Escribí un mensaje…",
       "send": "Enviar"
+    },
+    "adminSupport": {
+      "title": "Soporte por chat",
+      "lead": "Buscá un usuario, escribí el motivo y abrí una conversación de soporte.",
+      "searchLabel": "Buscar usuario",
+      "searchPlaceholder": "Nombre, email o legajo",
+      "loadingDirectory": "Cargando usuarios",
+      "noUsersTitle": "Sin usuarios",
+      "noUsersDescription": "No hay usuarios que coincidan con la búsqueda.",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar el directorio de usuarios.",
+      "retry": "Reintentar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
+      "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
+      "openSupport": "Abrir soporte",
+      "openError": "No se pudo abrir la conversación de soporte.",
+      "bannerLabel": "Mensaje oficial de Soporte / Administración",
+      "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
     }
   }
 }
