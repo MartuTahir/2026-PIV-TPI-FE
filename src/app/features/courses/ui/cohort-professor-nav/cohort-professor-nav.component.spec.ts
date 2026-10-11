@@ -27,7 +27,7 @@ describe('CohortProfessorNavComponent', () => {
   it('renders all main cohort navigation links', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('.nav-link');
-    expect(links.length).toBe(8);
+    expect(links.length).toBe(9);
 
     const textContent = compiled.textContent;
     expect(textContent).toContain('General');
