@@ -14,19 +14,22 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
-  GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericTextarea,
   ToastService,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CohortParticipant,
   CohortParticipantRole,
+  isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
@@ -101,8 +104,8 @@ function safeResourceContent<T>(
     GenericEmptyState,
     GenericIcon,
     GenericModal,
-    GenericSelect,
     GenericSpinner,
+    GenericTextarea,
     OverlayFocusDirective,
     CohortParticipantsTableComponent,
     CsvImportSummaryComponent,
@@ -118,14 +121,36 @@ export class CohortParticipantsPageComponent {
   private readonly contextFacade = inject(CohortContextFacade);
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
+  private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly csvImportService = inject(CsvImportService);
   private readonly blobSaver = inject(BLOB_SAVER);
   private readonly toast = inject(ToastService);
+  private readonly tokenStore = inject(TokenStoreService);
 
   private readonly selfParamMap = toSignal(this.route.paramMap);
   private readonly parentParamMap = toSignal(
     this.route.parent ? this.route.parent.paramMap : of(convertToParamMap({})),
   );
+
+  /** Authenticated user's ID. */
+  readonly currentUserId = computed<string | null>(() => this.tokenStore.userId());
+
+  /** Authenticated user's effective role. */
+  readonly currentUserRole = computed<string>(() => {
+    if (this.tokenStore.isAdmin()) {
+      return 'ADMIN';
+    }
+    const cohortMemRole = this.contextFacade.membership()?.role;
+    if (cohortMemRole) {
+      return cohortMemRole;
+    }
+    const cohortProfRole = this.contextFacade.cohort()?.professorRole;
+    if (cohortProfRole) {
+      return cohortProfRole;
+    }
+    const roles = this.tokenStore.roles();
+    return roles.length > 0 ? roles[0] : 'PROFESSOR';
+  });
 
   /** Route parameter input if bound by the router. */
   readonly cohortId = input<string>();
@@ -164,6 +189,9 @@ export class CohortParticipantsPageComponent {
   /** Participant group filter ('', 'UNASSIGNED', or specific group identifier/name). */
   readonly groupFilter = signal<string>('');
 
+  /** Participant status filter ('', 'ACTIVE', 'INACTIVE'). */
+  readonly statusFilter = signal<string>('');
+
   /** Active sort criterion (Default, Newest connection, Oldest connection). */
   readonly sortBy = signal<SortOption>('DEFAULT');
 
@@ -188,8 +216,8 @@ export class CohortParticipantsPageComponent {
   /** Whether the dropdown sort menu popover is currently open. */
   readonly isSortMenuOpen = signal<boolean>(false);
 
-  /** Currently expanded accordion section within the filter menu ('role' | 'group' | null). */
-  readonly expandedSection = signal<'role' | 'group' | null>('role');
+  /** Currently expanded accordion section within the filter menu ('role' | 'group' | 'status' | null). */
+  readonly expandedSection = signal<'role' | 'group' | 'status' | null>('role');
 
   /** Active zero-based page index. */
   readonly page = signal<number>(0);
@@ -197,26 +225,20 @@ export class CohortParticipantsPageComponent {
   /** Items per page. */
   readonly pageSize = signal<number>(10);
 
-  /** Active participant being edited for role change. */
-  readonly editingRoleParticipant = signal<CohortParticipant | null>(null);
+  /** Active participant being confirmed for status change (deactivate). */
+  readonly statusModalParticipant = signal<CohortParticipant | null>(null);
 
-  /** Target role selected in role change modal. */
-  readonly selectedNewRole = signal<CohortParticipantRole>('STUDENT');
+  /** Reason justification for withdrawal (mandatory). */
+  readonly statusWithdrawReason = signal<string>('');
 
-  /** Whether role edit modal is open. */
-  readonly isRoleModalOpen = signal<boolean>(false);
+  /** Whether the user touched or attempted to submit the withdrawal reason. */
+  readonly statusReasonTouched = signal<boolean>(false);
 
-  /** Active participant being edited for group assignment. */
-  readonly editingGroupParticipant = signal<CohortParticipant | null>(null);
+  /** Specific error text for status modal. */
+  readonly statusModalError = signal<string>('');
 
-  /** Target group identifier in group modal. */
-  readonly newGroupId = signal<string>('');
-
-  /** Whether group edit modal is open. */
-  readonly isGroupModalOpen = signal<boolean>(false);
-
-  /** Submission in-flight indicator for modals. */
-  readonly isSubmitting = signal<boolean>(false);
+  /** In-flight indicator for status change mutation. */
+  readonly isSubmittingStatus = signal<boolean>(false);
 
   /** Action error banner text. */
   readonly actionError = signal<string>('');
@@ -323,9 +345,25 @@ export class CohortParticipantsPageComponent {
   /** Success banner text when an enrollment decision is registered. */
   readonly decisionSuccessMessage = signal<string>('');
 
-  /** Local overrides to ensure immediate UI reactivity upon role or group updates. */
+  /** Local overrides to ensure immediate UI reactivity upon role, group, or status updates. */
   readonly localRoleOverrides = signal<Map<string, CohortParticipantRole>>(new Map());
-  readonly localGroupOverrides = signal<Map<string, string | null>>(new Map());
+  readonly localGroupOverrides = signal<Map<string, CohortGroup[]>>(new Map());
+  readonly localStatusOverrides = signal<Map<string, string>>(new Map());
+
+  /**
+   * Declarative query resource using Angular 22 httpResource for cohort groups.
+   * Loads groups directly from GET /course/course-cohorts/{cohortId}/groups.
+   */
+  readonly cohortGroupsResource = this.cohortGroupsService.listGroups(() =>
+    this.effectiveCohortId(),
+  );
+
+  /**
+   * Available groups in the cohort, loaded from the cohort groups endpoint.
+   */
+  readonly availableGroups = computed<CohortGroup[]>(() => {
+    return this.cohortGroupsResource.value() ?? [];
+  });
 
   /**
    * Declarative query resource using Angular 22 httpResource for cohort participants.
@@ -342,43 +380,47 @@ export class CohortParticipantsPageComponent {
     const raw = safeResourceContent(this.participantsResource);
     const roleOverrides = this.localRoleOverrides();
     const groupOverrides = this.localGroupOverrides();
+    const statusOverrides = this.localStatusOverrides();
 
     return raw.map(p => {
       const overrideRole =
         roleOverrides.get(p.id) ?? (p.userId ? roleOverrides.get(p.userId) : undefined);
-      const overrideGroup =
+      const overrideGroups =
         groupOverrides.get(p.id) ?? (p.userId ? groupOverrides.get(p.userId) : undefined);
+      const overrideStatus =
+        statusOverrides.get(p.id) ?? (p.userId ? statusOverrides.get(p.userId) : undefined);
+
+      let groups = p.groups;
+      if (overrideGroups !== undefined) {
+        groups = overrideGroups;
+      } else if (!groups && p.groupName) {
+        groups = [
+          {
+            id: p.groupId ?? p.groupName,
+            name: p.groupName,
+            courseCohortId: '',
+          },
+        ];
+      }
+
       return {
         ...p,
         role: overrideRole ?? p.role,
-        groupName: overrideGroup !== undefined ? overrideGroup : p.groupName,
-        groupId: overrideGroup !== undefined ? overrideGroup : p.groupId,
+        groups: groups ?? [],
+        groupName: groups && groups.length > 0 ? groups[0].name : p.groupName,
+        groupId: groups && groups.length > 0 ? groups[0].id : p.groupId,
+        status: overrideStatus ?? p.status,
       };
     });
   });
 
-  /**
-   * Dynamically derived list of distinct group names or identifiers
-   * currently present across all participants.
-   */
-  readonly availableGroups = computed<string[]>(() => {
-    const groups = new Set<string>();
-    for (const p of this.combinedParticipants()) {
-      if (p.groupName?.trim()) {
-        groups.add(p.groupName.trim());
-      } else if (p.groupId?.trim()) {
-        groups.add(p.groupId.trim());
-      }
-    }
-    return Array.from(groups).sort();
-  });
-
-  /** Whether any filter (role, group, or search) is active. */
+  /** Whether any filter (role, group, status, or search) is active. */
   readonly hasActiveFilters = computed<boolean>(() => {
     return (
       this.searchTerm().trim().length > 0 ||
       this.roleFilter().trim().length > 0 ||
-      this.groupFilter().trim().length > 0
+      this.groupFilter().trim().length > 0 ||
+      this.statusFilter().trim().length > 0
     );
   });
 
@@ -391,18 +433,22 @@ export class CohortParticipantsPageComponent {
     if (this.groupFilter().trim().length > 0) {
       count++;
     }
+    if (this.statusFilter().trim().length > 0) {
+      count++;
+    }
     return count;
   });
 
   /**
    * Filtered and sorted participants applying live search, role, group,
-   * and sort options.
+   * status, and sort options.
    */
   readonly filteredParticipants = computed<CohortParticipant[]>(() => {
     const list = this.combinedParticipants();
     const search = this.searchTerm().trim().toLowerCase();
     const role = this.roleFilter().trim();
     const group = this.groupFilter().trim();
+    const status = this.statusFilter().trim();
     const sort = this.sortBy();
 
     const filtered = list.filter(participant => {
@@ -425,16 +471,34 @@ export class CohortParticipantsPageComponent {
 
       // 3. Group filter
       if (group && group !== 'ALL') {
+        const hasAnyGroup =
+          Boolean(participant.groups && participant.groups.length > 0) ||
+          Boolean(participant.groupId) ||
+          Boolean(participant.groupName);
         if (group === 'UNASSIGNED') {
-          if (participant.groupId || participant.groupName) {
+          if (hasAnyGroup) {
             return false;
           }
         } else {
+          const matchesInGroups = participant.groups?.some(
+            g => g.id === group || g.name.toLowerCase() === group.toLowerCase(),
+          );
           const matchesName = participant.groupName?.toLowerCase() === group.toLowerCase();
           const matchesId = participant.groupId === group;
-          if (!matchesName && !matchesId) {
+          if (!matchesInGroups && !matchesName && !matchesId) {
             return false;
           }
+        }
+      }
+
+      // 4. Status filter
+      if (status) {
+        const inactive = isParticipantInactive(participant.status);
+        if (status === 'ACTIVE' && inactive) {
+          return false;
+        }
+        if (status === 'INACTIVE' && !inactive) {
+          return false;
         }
       }
 
@@ -568,7 +632,7 @@ export class CohortParticipantsPageComponent {
     this.closeSortMenu();
   }
 
-  toggleSection(section: 'role' | 'group'): void {
+  toggleSection(section: 'role' | 'group' | 'status'): void {
     this.expandedSection.update(curr => (curr === section ? null : section));
   }
 
@@ -579,6 +643,11 @@ export class CohortParticipantsPageComponent {
 
   selectGroup(group: string): void {
     this.groupFilter.set(group);
+    this.page.set(0);
+  }
+
+  selectStatus(status: string): void {
+    this.statusFilter.set(status);
     this.page.set(0);
   }
 
@@ -594,7 +663,102 @@ export class CohortParticipantsPageComponent {
   clearAllFilters(): void {
     this.roleFilter.set('');
     this.groupFilter.set('');
+    this.statusFilter.set('');
     this.page.set(0);
+  }
+
+  getStatusFilterLabel(status: string): string {
+    switch (status) {
+      case 'ACTIVE':
+        return 'Activos';
+      case 'INACTIVE':
+        return 'Inactivos';
+      default:
+        return 'Todos los estados';
+    }
+  }
+
+  openStatusModal(participant: CohortParticipant): void {
+    this.statusModalParticipant.set(participant);
+    this.statusWithdrawReason.set('');
+    this.statusReasonTouched.set(false);
+    this.statusModalError.set('');
+    this.actionError.set('');
+  }
+
+  closeStatusModal(): void {
+    if (this.isSubmittingStatus()) {
+      return;
+    }
+    this.statusModalParticipant.set(null);
+    this.statusWithdrawReason.set('');
+    this.statusReasonTouched.set(false);
+    this.statusModalError.set('');
+  }
+
+  onWithdrawReasonChange(value: string): void {
+    this.statusWithdrawReason.set(value);
+  }
+
+  confirmStatusChange(): void {
+    const participant = this.statusModalParticipant();
+    const cohortId = this.effectiveCohortId();
+
+    if (!participant || !cohortId) {
+      return;
+    }
+
+    this.statusReasonTouched.set(true);
+    const reason = this.statusWithdrawReason().trim();
+    if (!reason) {
+      this.statusModalError.set('El motivo de la baja es obligatorio.');
+      return;
+    }
+
+    const targetKey = participant.id;
+    const userKey = participant.userId;
+
+    this.isSubmittingStatus.set(true);
+    this.statusModalError.set('');
+    this.actionError.set('');
+
+    // Apply optimistic override to INACTIVE
+    this.localStatusOverrides.update(map => {
+      const next = new Map(map);
+      next.set(targetKey, 'INACTIVE');
+      if (userKey) {
+        next.set(userKey, 'INACTIVE');
+      }
+      return next;
+    });
+
+    this.coursesService.withdrawEnrollment(participant.id, reason).subscribe({
+      next: () => {
+        this.isSubmittingStatus.set(false);
+        this.closeStatusModal();
+        this.participantsResource.reload();
+        this.toast.show('Participante dado de baja correctamente.', { tone: 'green' });
+      },
+      error: (err: unknown) => {
+        this.isSubmittingStatus.set(false);
+        // Revert optimistic override
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'No se pudo dar de baja al participante.';
+        this.statusModalError.set(message);
+        this.actionError.set(message);
+        this.toast.show(message, { tone: 'red' });
+      },
+    });
   }
 
   getRoleLabel(role: string): string {
@@ -621,128 +785,6 @@ export class CohortParticipantsPageComponent {
 
   onPageChange(newPage: number): void {
     this.page.set(newPage);
-  }
-
-  openRoleModal(participant: CohortParticipant): void {
-    this.editingRoleParticipant.set(participant);
-    this.selectedNewRole.set(participant.role);
-    this.actionError.set('');
-    this.isRoleModalOpen.set(true);
-  }
-
-  closeRoleModal(): void {
-    this.isRoleModalOpen.set(false);
-    this.editingRoleParticipant.set(null);
-    this.actionError.set('');
-  }
-
-  onNewRoleChange(value: string | Event): void {
-    if (typeof value === 'string') {
-      this.selectedNewRole.set(value as CohortParticipantRole);
-    } else {
-      const target = value.target as HTMLSelectElement;
-      this.selectedNewRole.set(target.value as CohortParticipantRole);
-    }
-  }
-
-  saveRoleChange(): void {
-    const participant = this.editingRoleParticipant();
-    const cohortId = this.effectiveCohortId();
-    if (!participant || !cohortId) {
-      return;
-    }
-
-    const newRole = this.selectedNewRole();
-    this.isSubmitting.set(true);
-    this.actionError.set('');
-
-    const targetKey = participant.id;
-    const userKey = participant.userId;
-
-    // Apply optimistic local update so the UI reflects the change immediately
-    this.localRoleOverrides.update(map => {
-      const next = new Map(map);
-      next.set(targetKey, newRole);
-      if (userKey) {
-        next.set(userKey, newRole);
-      }
-      return next;
-    });
-
-    this.participantsService
-      .changeParticipantRole(cohortId, participant.id, { newRole })
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.closeRoleModal();
-          this.participantsResource.reload();
-          this.toast.show('Rol actualizado correctamente', { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const message = err instanceof Error ? err.message : 'No se pudo actualizar el rol.';
-          this.actionError.set(message);
-        },
-      });
-  }
-
-  openGroupModal(participant: CohortParticipant): void {
-    this.editingGroupParticipant.set(participant);
-    this.newGroupId.set(participant.groupName ?? participant.groupId ?? '');
-    this.actionError.set('');
-    this.isGroupModalOpen.set(true);
-  }
-
-  closeGroupModal(): void {
-    this.isGroupModalOpen.set(false);
-    this.editingGroupParticipant.set(null);
-    this.actionError.set('');
-  }
-
-  onGroupIdInput(event: Event): void {
-    const target = event.target as HTMLInputElement;
-    this.newGroupId.set(target.value.trim());
-  }
-
-  saveGroupAssignment(): void {
-    const participant = this.editingGroupParticipant();
-    const cohortId = this.effectiveCohortId();
-    if (!participant || !cohortId) {
-      return;
-    }
-
-    this.isSubmitting.set(true);
-    this.actionError.set('');
-
-    const trimmedGroup = this.newGroupId().trim();
-    const targetGroup = trimmedGroup.length > 0 ? trimmedGroup : null;
-    const targetKey = participant.id;
-    const userKey = participant.userId;
-
-    this.localGroupOverrides.update(map => {
-      const next = new Map(map);
-      next.set(targetKey, targetGroup);
-      if (userKey) {
-        next.set(userKey, targetGroup);
-      }
-      return next;
-    });
-
-    this.participantsService
-      .assignParticipantGroup(cohortId, participant.id, {
-        cohortGroupId: targetGroup,
-      })
-      .pipe(finalize(() => this.isSubmitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.closeGroupModal();
-          this.participantsResource.reload();
-          this.toast.show('Grupo actualizado correctamente', { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const message = err instanceof Error ? err.message : 'No se pudo actualizar el grupo.';
-          this.actionError.set(message);
-        },
-      });
   }
 
   onDirectRoleChange(event: {
@@ -790,8 +832,12 @@ export class CohortParticipantsPageComponent {
       });
   }
 
-  onDirectGroupChange(event: { participant: CohortParticipant; newGroupId: string | null }): void {
-    const { participant, newGroupId } = event;
+  onToggleParticipantGroup(event: {
+    participant: CohortParticipant;
+    group: CohortGroup;
+    selected: boolean;
+  }): void {
+    const { participant, group, selected } = event;
     const cohortId = this.effectiveCohortId();
     if (!participant || !cohortId) {
       return;
@@ -800,44 +846,60 @@ export class CohortParticipantsPageComponent {
     this.actionError.set('');
     const targetKey = participant.id;
     const userKey = participant.userId;
-    const targetGroup = newGroupId?.trim() ?? '';
-    const storedGroup = targetGroup.length > 0 ? targetGroup : null;
 
+    // Current groups list
+    const currentGroups = participant.groups ?? [];
+    const nextGroups = selected
+      ? [...currentGroups.filter(g => g.id !== group.id), group]
+      : currentGroups.filter(g => g.id !== group.id);
+
+    // Optimistic local override
     this.localGroupOverrides.update(map => {
       const next = new Map(map);
-      next.set(targetKey, storedGroup);
+      next.set(targetKey, nextGroups);
       if (userKey) {
-        next.set(userKey, storedGroup);
+        next.set(userKey, nextGroups);
       }
       return next;
     });
 
-    this.participantsService
-      .assignParticipantGroup(cohortId, participant.id, {
-        cohortGroupId: targetGroup,
-      })
-      .subscribe({
-        next: () => {
-          this.participantsResource.reload();
-          this.toast.show('Grupo actualizado correctamente', { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          this.localGroupOverrides.update(map => {
-            const next = new Map(map);
-            next.delete(targetKey);
-            if (userKey) {
-              next.delete(userKey);
-            }
-            return next;
-          });
-          const message = err instanceof Error ? err.message : 'No se pudo actualizar el grupo.';
-          this.actionError.set(message);
-        },
-      });
+    const mutation$ = selected
+      ? this.cohortGroupsService.addStudentToGroup(cohortId, participant.id, group.id)
+      : this.cohortGroupsService.removeStudentFromGroup(cohortId, participant.id, group.id);
+
+    mutation$.subscribe({
+      next: () => {
+        this.participantsResource.reload();
+        const actionLabel = selected ? `Agregado a ${group.name}` : `Removido de ${group.name}`;
+        this.toast.show(actionLabel, { tone: 'green' });
+      },
+      error: (err: unknown) => {
+        // Revert optimistic override
+        this.localGroupOverrides.update(map => {
+          const next = new Map(map);
+          next.set(targetKey, currentGroups);
+          if (userKey) {
+            next.set(userKey, currentGroups);
+          }
+          return next;
+        });
+        const message = err instanceof Error ? err.message : 'No se pudo actualizar el grupo.';
+        this.actionError.set(message);
+        this.toast.show(message, { tone: 'red' });
+      },
+    });
   }
 
   dismissActionError(): void {
     this.actionError.set('');
+  }
+
+  getDisplayName(participant: CohortParticipant): string {
+    if (participant.fullName?.trim()) {
+      return participant.fullName.trim();
+    }
+    const parts = [participant.firstName, participant.lastName].filter(Boolean);
+    return parts.length > 0 ? parts.join(' ').trim() : participant.email;
   }
 
   getParticipantSubtitle(participant: CohortParticipant): string {

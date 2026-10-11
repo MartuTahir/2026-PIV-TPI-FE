@@ -368,19 +368,94 @@
                           <span class="check-icon">✓</span>
                         }
                       </button>
-                      @for (grp of availableGroups(); track grp) {
+                      @for (grp of availableGroups(); track grp.id) {
                         <button
                           type="button"
                           class="submenu-item"
-                          [class.active]="groupFilter() === grp"
-                          (click)="selectGroup(grp)"
+                          [class.active]="groupFilter() === grp.id || groupFilter() === grp.name"
+                          (click)="selectGroup(grp.name)"
                         >
-                          {{ grp }}
-                          @if (groupFilter() === grp) {
+                          {{ grp.name }}
+                          @if (groupFilter() === grp.id || groupFilter() === grp.name) {
                             <span class="check-icon">✓</span>
                           }
                         </button>
                       }
+                    </div>
+                  }
+                </div>
+
+                <div class="menu-divider"></div>
+
+                <!-- Sección: Estado -->
+                <div class="filter-menu-group">
+                  <button
+                    type="button"
+                    class="filter-menu-header"
+                    (click)="toggleSection('status')"
+                    [attr.aria-expanded]="expandedSection() === 'status'"
+                  >
+                    <span class="menu-header-label">
+                      Estado
+                      @if (statusFilter()) {
+                        <span class="selected-pill">
+                          {{ getStatusFilterLabel(statusFilter()) }}
+                        </span>
+                      }
+                    </span>
+                    <svg
+                      class="chevron-sm"
+                      [class.rotated]="expandedSection() === 'status'"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      width="14"
+                      height="14"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  @if (expandedSection() === 'status') {
+                    <div class="filter-submenu">
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="statusFilter() === ''"
+                        (click)="selectStatus('')"
+                      >
+                        Todos los estados
+                        @if (statusFilter() === '') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="statusFilter() === 'ACTIVE'"
+                        (click)="selectStatus('ACTIVE')"
+                      >
+                        Activos
+                        @if (statusFilter() === 'ACTIVE') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
+                      <button
+                        type="button"
+                        class="submenu-item"
+                        [class.active]="statusFilter() === 'INACTIVE'"
+                        (click)="selectStatus('INACTIVE')"
+                      >
+                        Inactivos
+                        @if (statusFilter() === 'INACTIVE') {
+                          <span class="check-icon">✓</span>
+                        }
+                      </button>
                     </div>
                   }
                 </div>
@@ -417,22 +492,100 @@
       <app-cohort-participants-table
         [participants]="paginatedParticipants()"
         [availableGroups]="availableGroups()"
+        [currentUserId]="currentUserId()"
+        [currentUserRole]="currentUserRole()"
         [page]="page()"
         [totalPages]="totalPages()"
         [total]="totalElements()"
-        [canEdit]="true"
+        [canEdit]="canWrite()"
         [emptyTitle]="hasActiveFilters() ? 'Sin coincidencias' : 'No hay participantes'"
         [emptyDescription]="
           hasActiveFilters()
-            ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol o grupo.'
+            ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol, grupo o estado.'
             : 'No hay participantes registrados en esta cohorte.'
         "
         (pageChange)="onPageChange($event)"
         (changeRole)="onDirectRoleChange($event)"
-        (changeGroup)="onDirectGroupChange($event)"
-        (editRole)="openRoleModal($event)"
-        (editGroup)="openGroupModal($event)"
+        (toggleGroup)="onToggleParticipantGroup($event)"
+        (deactivate)="openStatusModal($event)"
       />
+    }
+
+    <!-- Modal de confirmación para dar de baja al participante -->
+    @if (statusModalParticipant()) {
+      <generic-modal
+        [open]="true"
+        title="Dar de baja al participante"
+        tone="red"
+        size="md"
+        [dismissable]="!isSubmittingStatus()"
+        (closed)="closeStatusModal()"
+      >
+        <div class="status-modal-content">
+          <div class="status-participant-summary">
+            <div class="participant-name-row">
+              <strong class="participant-full-name">
+                {{ getDisplayName(statusModalParticipant()!) }}
+              </strong>
+              <span class="participant-email">({{ statusModalParticipant()!.email }})</span>
+            </div>
+            @if (statusModalParticipant()!.studentNumber) {
+              <div class="participant-legajo">
+                Legajo: {{ statusModalParticipant()!.studentNumber }}
+              </div>
+            }
+          </div>
+
+          <generic-callout tone="danger" title="Acción irreversible y auditada">
+            <p>
+              El alumno dejará de participar en la cursada y perderá el acceso a las entregas de
+              esta cohorte. La baja queda registrada de forma auditada con tu usuario, fecha y el
+              motivo que ingreses a continuación.
+            </p>
+          </generic-callout>
+
+          @if (statusModalError()) {
+            <generic-callout tone="danger" title="Error">
+              <p>{{ statusModalError() }}</p>
+            </generic-callout>
+          }
+
+          <div class="reason-field-group">
+            <generic-textarea
+              label="Motivo de la baja"
+              placeholder="Ingresá la justificación o motivo de la baja (obligatorio, ej. abandono de cursada, solicitud del alumno)..."
+              [rows]="3"
+              [showCount]="true"
+              [maxLength]="500"
+              [disabled]="isSubmittingStatus()"
+              [value]="statusWithdrawReason()"
+              (valueChange)="onWithdrawReasonChange($event)"
+            />
+            @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
+              <span class="reason-error-msg">El motivo de la baja es obligatorio.</span>
+            }
+          </div>
+        </div>
+
+        <div class="modal-actions" footer>
+          <generic-button
+            type="button"
+            variant="ghost"
+            [disabled]="isSubmittingStatus()"
+            (click)="closeStatusModal()"
+          >
+            Cancelar
+          </generic-button>
+          <generic-button
+            type="button"
+            variant="danger"
+            [disabled]="isSubmittingStatus()"
+            (click)="confirmStatusChange()"
+          >
+            {{ isSubmittingStatus() ? 'Dando de baja...' : 'Confirmar baja' }}
+          </generic-button>
+        </div>
+      </generic-modal>
     }
   }
 
@@ -540,106 +693,6 @@
         </div>
       }
     </section>
-  }
-
-  @if (editingRoleParticipant()) {
-    <generic-modal
-      [open]="isRoleModalOpen()"
-      title="Cambiar Rol de Participante"
-      [subtitle]="getParticipantSubtitle(editingRoleParticipant()!)"
-      size="md"
-      [dismissable]="!isSubmitting()"
-      (closed)="closeRoleModal()"
-    >
-      <div class="modal-body-form">
-        @if (actionError()) {
-          <div class="modal-alert-banner" role="alert">
-            <span>{{ actionError() }}</span>
-          </div>
-        }
-
-        <p class="modal-desc">
-          Selecciona el nuevo rol para
-          <strong>
-            {{ editingRoleParticipant()!.fullName ?? editingRoleParticipant()!.email }}
-          </strong>
-          dentro de esta cohorte:
-        </p>
-
-        <generic-select
-          label="Nuevo Rol:"
-          [options]="roleSelectOptions"
-          [value]="selectedNewRole()"
-          (valueChange)="onNewRoleChange($event)"
-        />
-      </div>
-
-      <div class="modal-footer-actions" footer>
-        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="closeRoleModal()">
-          Cancelar
-        </generic-button>
-        <generic-button variant="cyan" [disabled]="isSubmitting()" (click)="saveRoleChange()">
-          Guardar Cambios
-        </generic-button>
-      </div>
-    </generic-modal>
-  }
-
-  @if (editingGroupParticipant()) {
-    <generic-modal
-      [open]="isGroupModalOpen()"
-      title="Asignar o Modificar Grupo"
-      [subtitle]="getParticipantSubtitle(editingGroupParticipant()!)"
-      size="md"
-      [dismissable]="!isSubmitting()"
-      (closed)="closeGroupModal()"
-    >
-      <div class="modal-body-form">
-        @if (actionError()) {
-          <div class="modal-alert-banner" role="alert">
-            <span>{{ actionError() }}</span>
-          </div>
-        }
-
-        <p class="modal-desc">
-          Gestiona el grupo de trabajo para
-          <strong>
-            {{ editingGroupParticipant()!.fullName ?? editingGroupParticipant()!.email }}
-          </strong>
-          :
-        </p>
-
-        <label for="group-id-input" class="form-field-label">
-          Nombre o Identificador del Grupo:
-          <input
-            id="group-id-input"
-            type="text"
-            class="form-input"
-            list="available-groups-list"
-            placeholder="Ej: Grupo 1, Equipo Alfa o UUID..."
-            [value]="newGroupId()"
-            (input)="onGroupIdInput($event)"
-          />
-          <datalist id="available-groups-list">
-            @for (grp of availableGroups(); track grp) {
-              <option [value]="grp"></option>
-            }
-          </datalist>
-          <span class="field-hint">
-            Deja este campo vacío para desasignar al participante de su grupo actual.
-          </span>
-        </label>
-      </div>
-
-      <div class="modal-footer-actions" footer>
-        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="closeGroupModal()">
-          Cancelar
-        </generic-button>
-        <generic-button variant="cyan" [disabled]="isSubmitting()" (click)="saveGroupAssignment()">
-          Guardar Cambios
-        </generic-button>
-      </div>
-    </generic-modal>
   }
 
   <!-- Modal de Carga de Padrón (CSV + Manual) -->

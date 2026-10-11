@@ -458,3 +458,67 @@
   justify-content: flex-end;
   padding-top: 0.5rem;
 }
+
+.status-modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--tpi-text, var(--text-primary, #fff));
+}
+
+.status-participant-summary {
+  background: var(--tpi-surface-variant, rgb(255 255 255 / 4%));
+  border: 1px solid var(--tpi-border, #333);
+  border-radius: 6px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.participant-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.participant-full-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--tpi-text, #fff);
+}
+
+.participant-email {
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary, #9ca3af);
+}
+
+.participant-legajo {
+  font-size: 0.8125rem;
+  color: var(--tpi-primary, #00e5ff);
+  font-weight: 500;
+}
+
+.status-modal-content p {
+  margin: 0;
+}
+
+.reason-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.reason-error-msg {
+  font-size: 0.8125rem;
+  color: var(--tpi-danger, #ef4444);
+  font-weight: 500;
+}
+
+.status-modal-hint {
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary, var(--text-muted, #9ca3af));
+}
