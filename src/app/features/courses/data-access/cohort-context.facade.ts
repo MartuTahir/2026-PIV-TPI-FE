@@ -170,7 +170,7 @@ export class CohortContextFacade {
    */
   regenerateInvitationCode(): void {
     const cohortId = this.cohort()?.id;
-    if (!cohortId || this.isRegeneratingCode()) {
+    if (!cohortId || !this.canWrite() || this.isRegeneratingCode()) {
       return;
     }
 
