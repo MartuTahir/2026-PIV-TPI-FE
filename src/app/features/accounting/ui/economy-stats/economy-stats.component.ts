@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
 
 import type { MovementResource } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
-
-const NUMBER = new Intl.NumberFormat('es-AR');
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * Three-column strip with the lives, coins and XP of the student in one course.
@@ -13,17 +12,17 @@ const NUMBER = new Intl.NumberFormat('es-AR');
  */
 @Component({
   selector: 'app-economy-stats',
-  imports: [GenericIcon, GenericProgress],
+  imports: [TPipe, GenericIcon, GenericProgress],
   template: `
-    <section class="stats" aria-label="Resumen del curso">
+    <section class="stats" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
       <article class="stat">
         <header>
           <span class="label">
             <generic-icon name="heart" [size]="14" />
-            Vidas
+            {{ 'accounting.stats.lives' | t }}
           </span>
           <button type="button" class="link" (click)="filter.emit('lives')">
-            Filtrar movimientos
+            {{ 'accounting.stats.filterMovements' | t }}
           </button>
         </header>
         <div class="hearts">
@@ -35,21 +34,16 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           />
           <span class="value">{{ course().lives }}/{{ course().maxLives }}</span>
         </div>
-        <p class="note">
-          Tenés
-          <b>{{ lifeItems() }}</b>
-          {{ lifeItems() === 1 ? 'poción' : 'pociones' }} de vida en el inventario
-        </p>
       </article>
 
       <article class="stat">
         <header>
           <span class="label">
             <generic-icon name="coin" [size]="14" />
-            Monedas
+            {{ 'accounting.stats.coins' | t }}
           </span>
           <button type="button" class="link" (click)="filter.emit('coins')">
-            Filtrar movimientos
+            {{ 'accounting.stats.filterMovements' | t }}
           </button>
         </header>
         <p class="value gold">{{ coins() }}</p>
@@ -59,12 +53,12 @@ const NUMBER = new Intl.NumberFormat('es-AR');
         <header>
           <span class="label">
             <generic-icon name="star" [size]="14" />
-            XP
+            {{ 'accounting.stats.xp' | t }}
           </span>
         </header>
         @if (course().xpUnavailable) {
           <p class="value">-</p>
-          <p class="note">XP no disponible por ahora.</p>
+          <p class="note">{{ 'accounting.stats.xpUnavailable' | t }}</p>
         } @else {
           <p class="value">
             {{ currentXp() }}
@@ -73,7 +67,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           <div
             class="bar"
             role="progressbar"
-            aria-label="XP del nivel"
+            [attr.aria-label]="'accounting.stats.xpBar' | t"
             [attr.aria-valuenow]="course().currentXp"
             aria-valuemin="0"
             [attr.aria-valuemax]="course().levelXp"
@@ -83,10 +77,12 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           <p class="note">
             <!-- The last level of the curve has no next one: its bar is drawn full. -->
             @if (course().currentXp < course().levelXp) {
-              Nivel {{ course().level }} · faltan {{ missingXp() }} XP para el
-              {{ course().level + 1 }}
+              {{
+                'accounting.stats.levelProgress'
+                  | t: { level: course().level, missing: missingXp(), next: course().level + 1 }
+              }}
             } @else {
-              Nivel {{ course().level }} · nivel máximo
+              {{ 'accounting.stats.levelMax' | t: { level: course().level } }}
             }
           </p>
         }
@@ -102,22 +98,19 @@ export class EconomyStatsComponent {
   /** Emitted when "Filtrar movimientos" of a column is pressed. */
   readonly filter = output<MovementResource>();
 
-  protected readonly coins = computed(() => NUMBER.format(this.course().coins));
-  protected readonly currentXp = computed(() => NUMBER.format(this.course().currentXp));
-  protected readonly levelXp = computed(() => NUMBER.format(this.course().levelXp));
+  private readonly i18n = inject(I18nPort);
+  /** Numbers follow the language the user picked. */
+  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+
+  protected readonly coins = computed(() => this.number().format(this.course().coins));
+  protected readonly currentXp = computed(() => this.number().format(this.course().currentXp));
+  protected readonly levelXp = computed(() => this.number().format(this.course().levelXp));
   protected readonly missingXp = computed(() =>
-    NUMBER.format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
+    this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
 
   protected readonly xpPercent = computed(() => {
     const { currentXp, levelXp } = this.course();
     return levelXp > 0 ? Math.min((currentXp / levelXp) * 100, 100) : 0;
   });
-
-  /** Owned units of life items; the only life-related stock the inventory tracks. */
-  protected readonly lifeItems = computed(() =>
-    this.course()
-      .unlockedItems.filter(item => item.kind === 'LIFE')
-      .reduce((total, item) => total + item.quantity, 0),
-  );
 }

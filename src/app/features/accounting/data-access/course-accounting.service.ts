@@ -3,8 +3,8 @@ import { Injectable, Signal, computed, inject } from '@angular/core';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { AccountingApiService } from './accounting-http/accounting-api.service';
-import { toCourseAccounting } from './accounting-http/accounting-mapper';
-import { CourseAccounting, CourseRef } from './accounting.models';
+import { toCourseAccounting, toEquipSummary } from './accounting-http/accounting-mapper';
+import { CourseAccounting, CourseRef, EquipSummary } from './accounting.models';
 import { enrollmentToCourseRef } from './course-http/course-enrollment-mapper';
 import {
   BackendCourseEnrollment,
@@ -27,6 +27,14 @@ export interface CourseAccountingRef {
   readonly value: Signal<CourseAccounting | undefined>;
   readonly isLoading: Signal<boolean>;
   /** Error of the account or inventory request, the ones the course cannot do without. */
+  readonly error: Signal<unknown>;
+  reload(): void;
+}
+
+/** Equipment summary of one course, read with `httpResource`. */
+export interface EquipSummaryRef {
+  readonly value: Signal<EquipSummary | undefined>;
+  readonly isLoading: Signal<boolean>;
   readonly error: Signal<unknown>;
   reload(): void;
 }
@@ -87,6 +95,30 @@ export class CourseAccountingService {
         account.reload();
         items.reload();
         xp.reload();
+      },
+    };
+  }
+
+  /**
+   * Equipment summary of the signed-in student in the course `courseId` names, from
+   * Accounting `equip-summary` (the student may only ask for their own id). Must be called
+   * in an injection context.
+   */
+  equipSummary(courseId: () => string | undefined): EquipSummaryRef {
+    const summary = this.api.studentEquipSummaryResource(() => {
+      const id = courseId();
+      const studentId = this.studentId();
+      return id && studentId ? { courseId: id, studentId } : undefined;
+    });
+    return {
+      value: computed(() => {
+        const raw = valueOf(summary);
+        return raw ? toEquipSummary(raw) : undefined;
+      }),
+      isLoading: summary.isLoading,
+      error: summary.error,
+      reload: (): void => {
+        summary.reload();
       },
     };
   }

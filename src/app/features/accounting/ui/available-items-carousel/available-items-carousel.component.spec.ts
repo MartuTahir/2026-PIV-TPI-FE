@@ -5,6 +5,7 @@ import {
   AvailableItemsCarouselComponent,
   CAROUSEL_ITEMS_PER_PAGE,
 } from './available-items-carousel.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('AvailableItemsCarouselComponent', () => {
   let fixture: ComponentFixture<AvailableItemsCarouselComponent>;
@@ -28,6 +29,7 @@ describe('AvailableItemsCarouselComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [AvailableItemsCarouselComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(AvailableItemsCarouselComponent);
@@ -88,7 +90,7 @@ describe('AvailableItemsCarouselComponent', () => {
   it('shows an empty message when the group has no available items', () => {
     render([]);
 
-    expect(host.querySelector('.empty')?.textContent).toContain('Sin items disponibles');
+    expect(host.querySelector('.empty')?.textContent).toContain('Sin ítems disponibles');
     expect(host.querySelector('.carousel')).toBeNull();
   });
 });

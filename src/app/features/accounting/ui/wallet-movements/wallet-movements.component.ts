@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   model,
   output,
@@ -28,20 +29,10 @@ import type {
   MovementResourceFilter,
   WalletMovement,
 } from '../../data-access/accounting-movements';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
-const NUMBER = new Intl.NumberFormat('es-AR');
-const TIME = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit' });
-
-const RESOURCE_OPTIONS: GenericSelectOption[] = [
-  { value: 'all', label: 'Todos' },
-  { value: 'coins', label: 'Monedas' },
-  { value: 'lives', label: 'Vidas' },
-];
-
-const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, label }) => ({
-  value,
-  label,
-}));
+/** Resources the list can be narrowed to; labels are `accounting.movements.resources.*`. */
+const RESOURCES = ['all', 'coins', 'lives'] as const;
 
 /**
  * Wallet movements of one course: filters (resource, name, period), the totals
@@ -51,6 +42,7 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
 @Component({
   selector: 'app-wallet-movements',
   imports: [
+    TPipe,
     GenericButton,
     GenericEmptyState,
     GenericIcon,
@@ -60,24 +52,26 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
   ],
   template: `
     <section class="panel" aria-labelledby="wallet-movements-title">
-      <h2 id="wallet-movements-title" class="title">Movimientos</h2>
+      <h2 id="wallet-movements-title" class="title">
+        {{ 'accounting.movements.title' | t }}
+      </h2>
 
       <div class="filters">
         <generic-select
-          label="Recurso"
-          [options]="resourceOptions"
+          [label]="'accounting.movements.resource' | t"
+          [options]="resourceOptions()"
           [value]="resource()"
           (valueChange)="onResourceChange($event)"
         />
         <generic-input
-          label="Desafío o clase"
-          placeholder="Buscá por nombre"
+          [label]="'accounting.movements.searchLabel' | t"
+          [placeholder]="'accounting.movements.searchPlaceholder' | t"
           [value]="query()"
           (valueChange)="query.set($event)"
         />
         <generic-select
-          label="Período"
-          [options]="periodOptions"
+          [label]="'accounting.movements.period' | t"
+          [options]="periodOptions()"
           [value]="period()"
           (valueChange)="period.set($event)"
         />
@@ -85,19 +79,17 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
 
       @if (!loading() && !error()) {
         <p class="summary" aria-live="polite">
-          En este período:
+          {{ 'accounting.movements.inPeriod' | t }}
           <b class="up">+{{ format(totals().coinsGained) }}</b>
           /
           <b class="down">−{{ format(spentCoins()) }}</b>
-          monedas ·
+          {{ 'accounting.movements.coinsUnit' | t }} ·
           <b [class]="totals().livesNet < 0 ? 'down' : 'up'">{{ signed(totals().livesNet) }}</b>
           {{ livesUnit() }}
         </p>
         @if (truncatedAt(); as limit) {
           <p class="notice" role="note">
-            Mostramos solo los {{ limit }} movimientos más recientes de cada tipo, así que los
-            totales y la lista pueden estar incompletos. Elegí un período más corto para ver el
-            detalle.
+            {{ 'accounting.movements.truncated' | t: { count: limit } }}
           </p>
         }
       }
@@ -105,21 +97,21 @@ const PERIOD_OPTIONS: GenericSelectOption[] = MOVEMENT_PERIODS.map(({ value, lab
       <div class="body" aria-live="polite">
         @if (loading()) {
           <div class="state" aria-busy="true">
-            <generic-spinner label="Cargando movimientos..." />
+            <generic-spinner [label]="'accounting.movements.loading' | t" />
           </div>
         } @else if (error()) {
           <generic-empty-state
-            title="No pudimos cargar tus movimientos"
-            description="Volvé a intentarlo en unos segundos."
+            [title]="'accounting.movements.loadErrorTitle' | t"
+            [description]="'accounting.movements.loadErrorDescription' | t"
           >
             <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-              Reintentar
+              {{ 'accounting.errors.retry' | t }}
             </generic-button>
           </generic-empty-state>
         } @else if (groups().length === 0) {
           <generic-empty-state
-            title="Sin movimientos"
-            description="No hay movimientos con estos filtros en el período elegido."
+            [title]="'accounting.movements.emptyTitle' | t"
+            [description]="'accounting.movements.emptyDescription' | t"
           />
         } @else {
           @for (group of groups(); track group.key) {
@@ -171,9 +163,22 @@ export class WalletMovementsComponent {
   /** Emitted when "Reintentar" of the error state is pressed. */
   readonly retry = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   protected readonly query = signal('');
-  protected readonly resourceOptions = RESOURCE_OPTIONS;
-  protected readonly periodOptions = PERIOD_OPTIONS;
+  protected readonly resourceOptions = computed<GenericSelectOption[]>(() =>
+    RESOURCES.map(value => ({
+      value,
+      label: this.text(`accounting.movements.resources.${value}`),
+    })),
+  );
+  protected readonly periodOptions = computed<GenericSelectOption[]>(() =>
+    MOVEMENT_PERIODS.map(({ value, labelKey }) => ({ value, label: this.text(labelKey) })),
+  );
+  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+  private readonly clock = computed(
+    () => new Intl.DateTimeFormat(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }),
+  );
 
   private readonly filtered = computed(() =>
     filterMovements(this.movements(), this.resource(), this.query()),
@@ -182,9 +187,17 @@ export class WalletMovementsComponent {
   protected readonly totals = computed(() => summarizeMovements(this.movements()));
   protected readonly spentCoins = computed(() => Math.abs(this.totals().coinsSpent));
   protected readonly livesUnit = computed(() =>
-    Math.abs(this.totals().livesNet) === 1 ? 'vida' : 'vidas',
+    this.text(
+      `accounting.movements.units.${Math.abs(this.totals().livesNet) === 1 ? 'lifeOne' : 'lifeOther'}`,
+    ),
   );
-  protected readonly groups = computed(() => groupMovementsByDay(this.filtered()));
+  protected readonly groups = computed(() =>
+    groupMovementsByDay(this.filtered(), {
+      locale: this.i18n.locale(),
+      today: this.text('accounting.movements.today'),
+      yesterday: this.text('accounting.movements.yesterday'),
+    }),
+  );
 
   protected onResourceChange(value: string): void {
     if (value === 'all' || value === 'coins' || value === 'lives') {
@@ -193,24 +206,31 @@ export class WalletMovementsComponent {
   }
 
   protected format(value: number): string {
-    return NUMBER.format(value);
+    return this.number().format(value);
   }
 
   protected signed(value: number): string {
     if (value === 0) {
       return '0';
     }
-    return `${value > 0 ? '+' : '−'}${NUMBER.format(Math.abs(value))}`;
+    return `${value > 0 ? '+' : '−'}${this.number().format(Math.abs(value))}`;
   }
 
   protected time(movement: WalletMovement): string {
-    return TIME.format(movement.occurredAt);
+    return this.clock().format(movement.occurredAt);
   }
 
   protected unit(movement: WalletMovement): string {
+    const one = Math.abs(movement.amount) === 1;
     if (movement.resource === 'lives') {
-      return Math.abs(movement.amount) === 1 ? 'vida' : 'vidas';
+      return this.text(`accounting.movements.units.${one ? 'lifeOne' : 'lifeOther'}`);
     }
-    return Math.abs(movement.amount) === 1 ? 'moneda' : 'monedas';
+    return this.text(`accounting.movements.units.${one ? 'coinOne' : 'coinOther'}`);
+  }
+
+  /** Translation that follows the active language. */
+  private text(key: string): string {
+    this.i18n.lang();
+    return this.i18n.t(key);
   }
 }

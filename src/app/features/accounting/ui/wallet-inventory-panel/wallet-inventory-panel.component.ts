@@ -13,6 +13,7 @@ import { countUnits, groupByScope } from '../../data-access/accounting-stock';
 import { ITEM_SCOPE_SECTIONS } from '../../data-access/accounting.models';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
+import { TPipe } from '../../../../core/i18n';
 
 /**
  * Compact inventory of one course for the wallet view: the equipped items by scope, how
@@ -21,18 +22,18 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
  */
 @Component({
   selector: 'app-wallet-inventory-panel',
-  imports: [GenericBadge, GenericButton, AccountingItemSlotComponent],
+  imports: [TPipe, GenericBadge, GenericButton, AccountingItemSlotComponent],
   template: `
     <section class="panel" aria-labelledby="wallet-inventory-title">
       <header class="head">
-        <h2 id="wallet-inventory-title" class="title">Inventario</h2>
-        <span class="count">{{ totalItems() }} ítems</span>
+        <h2 id="wallet-inventory-title" class="title">{{ 'accounting.panel.title' | t }}</h2>
+        <span class="count">{{ 'accounting.panel.items' | t: { count: totalItems() } }}</span>
       </header>
 
       <div class="block">
         <p class="subhead">
-          <span>Equipados</span>
-          <span class="muted">{{ equippedCount() }} ítems</span>
+          <span>{{ 'accounting.panel.equipped' | t }}</span>
+          <span class="muted">{{ 'accounting.panel.items' | t: { count: equippedCount() } }}</span>
         </p>
         @for (group of equippedByScope(); track group.section.scope) {
           <div class="equipped">
@@ -41,7 +42,7 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
               [appearance]="group.section.appearance"
               size="sm"
             >
-              {{ group.section.label }}
+              {{ group.section.labelKey | t }}
             </generic-badge>
             <div class="slots">
               @for (item of group.items; track item.id) {
@@ -50,17 +51,21 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
             </div>
           </div>
         } @empty {
-          <p class="muted">Todavía no equipaste ítems.</p>
+          <p class="muted">{{ 'accounting.panel.nothingEquipped' | t }}</p>
         }
         @if (reservedCount() > 0) {
-          <p class="muted reserved">{{ reservedCount() }} en uso en un desafío</p>
+          <p class="muted reserved">
+            {{ 'accounting.panel.reserved' | t: { count: reservedCount() } }}
+          </p>
         }
       </div>
 
       <div class="block">
         <p class="subhead">
-          <span>Disponibles</span>
-          <span class="muted">{{ available().length }} tipos</span>
+          <span>{{ 'accounting.panel.available' | t }}</span>
+          <span class="muted">
+            {{ 'accounting.panel.availableKinds' | t: { count: available().length } }}
+          </span>
         </p>
         @if (available().length > 0) {
           <ul class="items">
@@ -80,13 +85,13 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
             }
           </ul>
         } @else {
-          <p class="muted">No tenés ítems disponibles en este curso.</p>
+          <p class="muted">{{ 'accounting.panel.noAvailable' | t }}</p>
         }
-        <ul class="legend" aria-label="Referencias">
+        <ul class="legend" [attr.aria-label]="'accounting.panel.legend' | t">
           @for (section of sections; track section.scope) {
             <li>
               <generic-badge [tone]="section.tone" [appearance]="section.appearance" size="sm">
-                {{ section.label }}
+                {{ section.labelKey | t }}
               </generic-badge>
             </li>
           }
@@ -98,13 +103,17 @@ import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-
           <b>{{ item.name }}</b>
           {{ item.description ?? '' }}
         } @else {
-          Tocá un ítem para ver qué hace y en qué desafíos aplica.
+          {{ 'accounting.panel.detailHint' | t }}
         }
       </p>
 
       <footer class="actions">
-        <generic-button variant="secondary" (click)="market.emit()">Mercado</generic-button>
-        <generic-button variant="gold" (click)="manage.emit()">Ver inventario</generic-button>
+        <generic-button variant="secondary" (click)="market.emit()">
+          {{ 'accounting.panel.market' | t }}
+        </generic-button>
+        <generic-button variant="gold" (click)="manage.emit()">
+          {{ 'accounting.panel.viewInventory' | t }}
+        </generic-button>
       </footer>
     </section>
   `,

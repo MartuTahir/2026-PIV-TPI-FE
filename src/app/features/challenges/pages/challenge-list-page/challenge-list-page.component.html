@@ -87,6 +87,14 @@
     </p>
   </div>
 
+  <div class="sharing-feedback" role="status" aria-live="polite">
+    @if (sharingFeedback(); as feedback) {
+      <generic-callout [tone]="feedback.tone">
+        {{ feedback.key | t: { title: feedback.title } }}
+      </generic-callout>
+    }
+  </div>
+
   <div [attr.aria-busy]="itemsResource.isLoading()">
     @if (itemsResource.isLoading()) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
@@ -138,6 +146,9 @@
           (history)="onHistoryRequested($event)"
           (remove)="openDelete($event)"
           (content)="openContent($event)"
+          [sharingBusyId]="sharingBusyId()"
+          (share)="onShare($event)"
+          (unshare)="onUnshare($event)"
         />
       }
       @if (paginationInfo().totalPages > 1) {

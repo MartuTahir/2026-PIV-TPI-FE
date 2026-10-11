@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 
+import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 import { toAccountingLoadError } from './accounting-error';
 
 const httpError = (
@@ -56,5 +57,39 @@ describe('toAccountingLoadError', () => {
 
   it('reads a non HTTP error as unknown', () => {
     expect(toAccountingLoadError(new Error('boom'))).toEqual({ kind: 'unknown' });
+  });
+
+  describe('Gateway problem+json, as authInterceptor turns it into an ApiError', () => {
+    const gateway = (status: number, slug: string, requestId = 'gw-1'): ApiError => {
+      const problem: ProblemDetails = {
+        type: `https://errors.tpi/${slug}`,
+        title: slug,
+        status,
+        detail: 'internal detail',
+        instance: '/api/accounting/courses/c-1/accounts/me',
+        requestId,
+      };
+      return new ApiError(problem, slug as ApiError['slug']);
+    };
+
+    it('reads a route the Gateway does not expose as unavailable, keeping its request id', () => {
+      expect(toAccountingLoadError(gateway(404, 'route-not-found'))).toEqual({
+        kind: 'unavailable',
+        status: 404,
+        code: 'route-not-found',
+        requestId: 'gw-1',
+      });
+    });
+
+    it('reads a Gateway 503 as unavailable and a 403 as forbidden', () => {
+      expect(toAccountingLoadError(gateway(503, 'service-unavailable')).kind).toBe('unavailable');
+      expect(toAccountingLoadError(gateway(403, 'access-denied')).kind).toBe('forbidden');
+    });
+
+    it('never carries the problem detail', () => {
+      expect(JSON.stringify(toAccountingLoadError(gateway(500, 'internal')))).not.toContain(
+        'internal detail',
+      );
+    });
   });
 });
