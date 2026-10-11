@@ -23,6 +23,8 @@
     "publishTitle": "Publish challenge",
     "publishTab": "Publish",
     "publishError": "Could not publish challenge",
+    "notifyError": "Challenge published, but students were not notified",
+    "retryNotification": "Retry notification",
     "published": "Challenge published",
     "publishing": "Publishing...",
     "fields": {
@@ -67,6 +69,7 @@
       "delete": "An error occurred while deleting the challenge. Please try again.",
       "publishContext": "The challenge or authenticated professor could not be identified.",
       "publishRoster": "The selected cohort has no validated students to notify.",
+      "publishNotify": "The challenge was published, but notifying students failed.",
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
