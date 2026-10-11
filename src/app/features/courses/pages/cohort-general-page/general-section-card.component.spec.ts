@@ -3,8 +3,9 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
+
+import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
