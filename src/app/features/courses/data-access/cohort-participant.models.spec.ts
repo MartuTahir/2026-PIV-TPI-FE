@@ -1,8 +1,11 @@
 import {
+  canManageParticipantHierarchically,
   formatRelativeTime,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
+  isParticipantInactive,
   toCohortParticipantsPaginatedResponse,
+  CohortParticipant,
   CohortParticipantPageResponse,
 } from './cohort-participant.models';
 
@@ -148,6 +151,79 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(result.data).toEqual([]);
       expect(result.pagination.totalItems).toBe(0);
       expect(result.pagination.totalPages).toBe(0);
+    });
+  });
+
+  describe('isParticipantInactive', () => {
+    it('returns true for INACTIVE, DROPPED, DEACTIVATED regardless of casing', () => {
+      expect(isParticipantInactive('INACTIVE')).toBe(true);
+      expect(isParticipantInactive('inactive')).toBe(true);
+      expect(isParticipantInactive('DROPPED')).toBe(true);
+      expect(isParticipantInactive('DEACTIVATED')).toBe(true);
+    });
+
+    it('returns false for ACTIVE, VALIDATED, PENDING or empty', () => {
+      expect(isParticipantInactive('ACTIVE')).toBe(false);
+      expect(isParticipantInactive('VALIDATED')).toBe(false);
+      expect(isParticipantInactive('PENDING')).toBe(false);
+      expect(isParticipantInactive('')).toBe(false);
+      expect(isParticipantInactive(null)).toBe(false);
+    });
+  });
+
+  describe('canManageParticipantHierarchically', () => {
+    const student: CohortParticipant = {
+      id: 'p-1',
+      userId: 'u-1',
+      email: 's@utn.edu.ar',
+      role: 'STUDENT',
+      status: 'ACTIVE',
+    };
+
+    const professor: CohortParticipant = {
+      id: 'p-2',
+      userId: 'u-2',
+      email: 'p@utn.edu.ar',
+      role: 'PROFESSOR',
+      status: 'ACTIVE',
+    };
+
+    const gestor: CohortParticipant = {
+      id: 'p-3',
+      userId: 'u-3',
+      email: 'g@utn.edu.ar',
+      role: 'GESTOR',
+      status: 'ACTIVE',
+    };
+
+    it('prevents self-management', () => {
+      expect(canManageParticipantHierarchically('ADMIN', 'u-1', student)).toBe(false);
+      expect(canManageParticipantHierarchically('ADMIN', 'p-1', student)).toBe(false);
+    });
+
+    it('allows PROFESSOR to manage STUDENT, but not other PROFESSOR or GESTOR', () => {
+      expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', student)).toBe(true);
+      expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', professor)).toBe(false);
+      expect(canManageParticipantHierarchically('PROFESSOR', 'other-user', gestor)).toBe(false);
+    });
+
+    it('allows GESTOR to manage PROFESSOR and STUDENT, but not other GESTOR', () => {
+      expect(canManageParticipantHierarchically('GESTOR', 'other-user', student)).toBe(true);
+      expect(canManageParticipantHierarchically('GESTOR', 'other-user', professor)).toBe(true);
+      expect(canManageParticipantHierarchically('GESTOR', 'other-user', gestor)).toBe(false);
+    });
+
+    it('allows ADMIN to manage everyone except self', () => {
+      expect(canManageParticipantHierarchically('ADMIN', 'admin-id', student)).toBe(true);
+      expect(canManageParticipantHierarchically('ADMIN', 'admin-id', professor)).toBe(true);
+      expect(canManageParticipantHierarchically('ADMIN', 'admin-id', gestor)).toBe(true);
+    });
+
+    it('disallows STUDENT or PROFESSOR_READ_ONLY to manage anyone', () => {
+      expect(canManageParticipantHierarchically('STUDENT', 'other-user', student)).toBe(false);
+      expect(canManageParticipantHierarchically('PROFESSOR_READ_ONLY', 'other-user', student)).toBe(
+        false,
+      );
     });
   });
 });

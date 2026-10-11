@@ -1,4 +1,5 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
+import { CohortGroup } from './cohort-groups.models';
 
 /**
  * Roles that a member can assume within a course cohort.
@@ -21,6 +22,7 @@ export interface CohortParticipant {
   status: string;
   groupId?: string | null;
   groupName?: string | null;
+  groups?: CohortGroup[];
   lastConnectionDatetime?: string | null;
   enrolledDatetime?: string | null;
   studentNumber?: string;
@@ -55,6 +57,13 @@ export interface AssignParticipantGroupRequest {
 }
 
 /**
+ * Payload sent to update a participant's active status.
+ */
+export interface ChangeParticipantStatusRequest {
+  status: 'ACTIVE' | 'INACTIVE';
+}
+
+/**
  * Endpoint templates for cohort participants.
  * Placeholders `{cohortId}` and `{participantId}` are interpolated at call site.
  */
@@ -63,9 +72,59 @@ export const COHORT_PARTICIPANT_ROLE_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/role';
 export const COHORT_PARTICIPANT_GROUP_ENDPOINT =
   '/course/course-cohorts/{cohortId}/participants/{participantId}/group';
+export const COHORT_PARTICIPANT_STATUS_ENDPOINT =
+  '/course/course-cohorts/{cohortId}/participants/{participantId}/status';
 
 /** Fallback page size for the participants listing. */
 export const PARTICIPANTS_DEFAULT_PAGE_SIZE = 10;
+
+/**
+ * Role hierarchy levels for status mutation permissions.
+ * Higher value means higher authority in the cohort/institution.
+ */
+export const ROLE_HIERARCHY_LEVEL: Record<string, number> = {
+  ADMIN: 4,
+  GESTOR: 3,
+  PROFESSOR: 2,
+  PROFESSOR_READ_ONLY: 1,
+  STUDENT: 0,
+};
+
+/**
+ * Checks whether the current user is hierarchically authorized to deactivate or
+ * reactivate a target participant.
+ * Rules:
+ * 1. A user can never modify their own participant status.
+ * 2. An actor must strictly outrank the target participant's role.
+ * 3. PROFESSOR_READ_ONLY and STUDENT cannot modify anyone.
+ */
+export function canManageParticipantHierarchically(
+  actorRole: string | null | undefined,
+  actorUserId: string | null | undefined,
+  target: CohortParticipant,
+): boolean {
+  if (!actorRole || !target) {
+    return false;
+  }
+  // Cannot deactivate or reactivate oneself
+  if (actorUserId && (actorUserId === target.userId || actorUserId === target.id)) {
+    return false;
+  }
+
+  const actorLevel = ROLE_HIERARCHY_LEVEL[actorRole.toUpperCase()] ?? -1;
+  const targetLevel = ROLE_HIERARCHY_LEVEL[target.role?.toUpperCase()] ?? 0;
+
+  // Actor must have at least PROFESSOR authority and strictly outrank the target
+  return actorLevel >= ROLE_HIERARCHY_LEVEL['PROFESSOR'] && actorLevel > targetLevel;
+}
+
+/**
+ * Checks if a participant status denotes an inactive or dropped state.
+ */
+export function isParticipantInactive(status: string | null | undefined): boolean {
+  const norm = (status ?? '').trim().toUpperCase();
+  return norm === 'INACTIVE' || norm === 'DROPPED' || norm === 'DEACTIVATED';
+}
 
 /**
  * Adapts the raw backend Spring Page response into the standard institutional
