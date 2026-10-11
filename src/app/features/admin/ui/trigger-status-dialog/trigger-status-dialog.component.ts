@@ -155,7 +155,7 @@ interface StatusForm {
           Cancelar
         </generic-button>
         <generic-button
-          [variant]="isDeactivating() ? 'magenta' : 'cyan'"
+          [variant]="isDeactivating() ? 'secondary' : 'primary'"
           size="md"
           type="submit"
           form="status-form"

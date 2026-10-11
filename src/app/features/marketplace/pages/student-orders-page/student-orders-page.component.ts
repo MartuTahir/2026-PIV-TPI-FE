@@ -9,7 +9,13 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCard, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCard,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
@@ -33,6 +39,7 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
     GenericButton,
     GenericCard,
     GenericEmptyState,
+    GenericPagination,
     GenericSpinner,
     CourseMarketHeaderComponent,
     OrderStatusComponent,
@@ -102,36 +109,15 @@ import { OrderStatusComponent } from '../../ui/order-status/order-status.compone
           </ol>
         }
       </div>
-      @if (showHistory() && !forbidden()) {
-        <nav class="pagination" [attr.aria-label]="'marketplace.purchases.pages' | t">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="page() <= 1 || history.isLoading()"
-            (click)="previousPage()"
-          >
-            {{ 'marketplace.purchases.previous' | t }}
-          </generic-button>
-          <span role="status">
-            {{ 'marketplace.purchases.pageSummary' | t: { page: page(), total: totalPages() } }}
-          </span>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="page() >= totalPages() || history.isLoading()"
-            (click)="nextPage()"
-          >
-            {{ 'marketplace.purchases.next' | t }}
-          </generic-button>
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [disabled]="history.isLoading()"
-            (click)="history.reload()"
-          >
-            {{ 'marketplace.purchases.refresh' | t }}
-          </generic-button>
-        </nav>
+      @if (showHistory() && !forbidden() && total() > pageSize()) {
+        <generic-pagination
+          noun="compras"
+          [page]="page() - 1"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="[]"
+          [total]="total()"
+          (pageChange)="page.set($event + 1)"
+        />
       }
     </section>
   `,
@@ -154,6 +140,8 @@ export class StudentOrdersPageComponent {
   readonly totalPages = computed(() =>
     this.history.error() ? this.page() : Math.max(1, this.history.value()?.page.totalPages ?? 1),
   );
+  readonly total = computed(() => this.history.value()?.page.totalElements ?? 0);
+  readonly pageSize = computed(() => this.history.value()?.page.size ?? 10);
   readonly forbidden = computed(() => {
     const status = marketProblemOf(this.history.error())?.status;
     return status === 403 || status === 404;

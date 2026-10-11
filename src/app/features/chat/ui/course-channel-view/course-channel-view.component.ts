@@ -1,0 +1,223 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericInput,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../core/i18n';
+import { CourseChannelStatus } from '../../data-access/chat.models';
+import {
+  ChannelMessageItemComponent,
+  CourseChannelMessage,
+} from '../channel-message-item/channel-message-item.component';
+
+/**
+ * Presentational view of a course group channel: header with the channel state,
+ * the live feed and the composer. It owns no domain logic; the page feeds it and
+ * listens to `send` / `retry`.
+ *
+ * Accessibility (HU3/1 T08):
+ *  - The feed is a live region (`role="log"`, `aria-live="polite"`), so incoming
+ *    messages are announced without stealing focus.
+ *  - Focus lands on the composer once the channel is ready, so a keyboard user
+ *    can type immediately.
+ */
+@Component({
+  selector: 'app-course-channel-view',
+  standalone: true,
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericInput,
+    GenericSpinner,
+    ChannelMessageItemComponent,
+    TPipe,
+  ],
+  template: `
+    <section class="channel">
+      <header class="channel__header">
+        <h2 class="channel__title">{{ channelName() }}</h2>
+        <generic-badge [tone]="statusTone()" appearance="soft" size="sm">
+          {{ statusKey() | t }}
+        </generic-badge>
+      </header>
+
+      @if (isLoading()) {
+        <generic-spinner [label]="'chat.courseChannel.loading' | t" />
+      } @else if (loadError(); as message) {
+        <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+          <p>{{ message }}</p>
+          <generic-button variant="ghost" size="sm" type="button" (click)="retry.emit()">
+            {{ 'chat.courseChannel.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else {
+        <div class="channel__feed" role="log" aria-live="polite" aria-relevant="additions">
+          @if (messages().length === 0) {
+            <generic-empty-state
+              [title]="'chat.courseChannel.emptyTitle' | t"
+              [description]="'chat.courseChannel.emptyDescription' | t"
+            />
+          } @else {
+            @for (message of messages(); track message.id) {
+              <app-channel-message-item [message]="message" />
+            }
+          }
+        </div>
+
+        @if (readOnly()) {
+          <generic-callout tone="gold" [title]="'chat.courseChannel.readOnlyTitle' | t">
+            <p>{{ 'chat.courseChannel.readOnlyNotice' | t }}</p>
+          </generic-callout>
+        }
+
+        @if (sendError(); as message) {
+          <generic-callout tone="red" [title]="'chat.courseChannel.errorTitle' | t">
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+
+        <form #composer class="channel__composer" (submit)="$event.preventDefault(); submit()">
+          <generic-input
+            [label]="'chat.courseChannel.inputLabel' | t"
+            [placeholder]="'chat.courseChannel.placeholder' | t"
+            [disabled]="readOnly() || sending()"
+            [value]="draft()"
+            (valueChange)="draft.set($event)"
+          />
+          <generic-button type="submit" [disabled]="!canSend()">
+            {{ 'chat.courseChannel.send' | t }}
+          </generic-button>
+        </form>
+      }
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
+
+    .channel {
+      display: grid;
+      gap: 1rem;
+      max-width: 48rem;
+    }
+
+    .channel__header {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .channel__title {
+      margin: 0;
+    }
+
+    .channel__feed {
+      display: grid;
+      gap: 0.75rem;
+      max-height: 60vh;
+      overflow-y: auto;
+      padding: 0.5rem;
+      border: 1px solid var(--tpi-border, #e5e7eb);
+      border-radius: var(--radius-control, 0.375rem);
+      background: var(--tpi-bg, #f9fafb);
+    }
+
+    .channel__composer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
+      align-items: end;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class CourseChannelViewComponent {
+  readonly channelName = input.required<string>();
+  readonly status = input.required<CourseChannelStatus>();
+  readonly messages = input.required<readonly CourseChannelMessage[]>();
+  readonly readOnly = input(false);
+  readonly sending = input(false);
+  readonly isLoading = input(false);
+  readonly loadError = input<string | null>(null);
+  readonly sendError = input<string | null>(null);
+
+  readonly send = output<string>();
+  readonly retry = output<void>();
+
+  readonly draft = signal('');
+
+  private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
+  private hasAutoFocused = false;
+
+  constructor() {
+    // Move focus to the composer once, when the channel is ready to be written to.
+    effect(() => {
+      const host = this.composer();
+      const ready = host !== undefined && !this.readOnly();
+      if (ready && !this.hasAutoFocused) {
+        this.hasAutoFocused = true;
+        this.focusComposer();
+      }
+    });
+  }
+
+  readonly statusKey = computed(() => {
+    switch (this.status()) {
+      case 'DRAFT':
+        return 'chat.courseChannel.statusDraft';
+      case 'READ_ONLY':
+        return 'chat.courseChannel.statusReadOnly';
+      default:
+        return 'chat.courseChannel.statusActive';
+    }
+  });
+
+  readonly statusTone = computed<'primary' | 'gold' | 'neutral'>(() => {
+    switch (this.status()) {
+      case 'READ_ONLY':
+        return 'gold';
+      case 'DRAFT':
+        return 'neutral';
+      default:
+        return 'primary';
+    }
+  });
+
+  readonly canSend = computed(
+    () => Boolean(this.draft().trim()) && !this.readOnly() && !this.sending(),
+  );
+
+  /** Moves focus into the text field; used on load and by the accessible shortcut. */
+  focusComposer(): void {
+    this.composer()?.nativeElement.querySelector<HTMLElement>('input, textarea')?.focus();
+  }
+
+  submit(): void {
+    const text = this.draft().trim();
+    if (!text || this.readOnly() || this.sending()) {
+      return;
+    }
+    this.send.emit(text);
+    this.draft.set('');
+  }
+}

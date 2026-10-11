@@ -241,6 +241,11 @@
           [ngTemplateOutlet]="requirementBadge"
           [ngTemplateOutletContext]="{ $implicit: item }"
         />
+        @if (item.sharingId) {
+          <generic-badge class="shared-badge" tone="secondary" appearance="soft">
+            {{ 'teacherCatalog.shared' | t }}
+          </generic-badge>
+        }
       </div>
       <generic-text class="description" size="sm" [muted]="true">
         {{ item.description || ('teacherCatalog.noDescription' | t) }}
@@ -372,6 +377,33 @@
           >
             {{ 'teacherCatalog.loadContent' | t }}
           </generic-button>
+        }
+        @if (canShare(item)) {
+          @if (item.sharingId) {
+            <generic-button
+              class="unshare"
+              variant="secondary"
+              size="sm"
+              [block]="true"
+              [disabled]="sharingBusyId() === item.id"
+              [ariaLabel]="'teacherCatalog.unshareNamed' | t: { title: item.title }"
+              (click)="unshare.emit(item)"
+            >
+              {{ 'teacherCatalog.unshare' | t }}
+            </generic-button>
+          } @else {
+            <generic-button
+              class="share"
+              variant="secondary"
+              size="sm"
+              [block]="true"
+              [disabled]="sharingBusyId() === item.id"
+              [ariaLabel]="'teacherCatalog.shareNamed' | t: { title: item.title }"
+              (click)="share.emit(item)"
+            >
+              {{ 'teacherCatalog.share' | t }}
+            </generic-button>
+          }
         }
       </div>
       <div class="actions-secondary">

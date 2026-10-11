@@ -67,6 +67,12 @@ export class TeacherCatalogTableComponent {
   readonly history = output<Challenge>();
   readonly remove = output<Challenge>();
   readonly content = output<Challenge>();
+  /** Shares the challenge in the professors' marketplace (G09-HU46). */
+  readonly share = output<Challenge>();
+  /** Withdraws the challenge from the professors' marketplace. */
+  readonly unshare = output<Challenge>();
+  /** Challenge whose marketplace request is in flight; its button stays disabled meanwhile. */
+  readonly sharingBusyId = input<string | null>(null);
   readonly selectedId = signal<string | null>(null);
   readonly selectedChallenge = computed(
     () => this.challenges().find(item => item.id === this.selectedId()) ?? null,
@@ -94,6 +100,11 @@ export class TeacherCatalogTableComponent {
 
   onDetailsOpenChange(open: boolean): void {
     if (!open) this.selectedId.set(null);
+  }
+
+  /** Only non-archived theoretical challenges can be shared in this delivery. */
+  canShare(item: Challenge): boolean {
+    return item.type === 'THEORETICAL' && item.status !== 'ARCHIVED';
   }
 
   canManage(item: Challenge): boolean {

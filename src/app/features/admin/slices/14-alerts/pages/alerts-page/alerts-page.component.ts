@@ -115,6 +115,8 @@ export class AlertsPageComponent {
   }
 
   openCreateModal(): void {
+    // The form opens beside the thresholds table, so that tab must be the visible one.
+    this.activeTab.set('thresholds');
     this.selectedThreshold.set(null);
     this.feedbackError.set(null);
     this.isModalOpen.set(true);

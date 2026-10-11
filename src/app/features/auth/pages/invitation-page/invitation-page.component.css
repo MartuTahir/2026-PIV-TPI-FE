@@ -1,0 +1,46 @@
+.notice {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+}
+
+.notice-icon {
+  font-size: 2rem;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice-error {
+  color: var(--tpi-danger, #b42318);
+}
+
+.hint {
+  font-size: 0.8125rem;
+  color: var(--tpi-text-secondary, #666);
+  word-break: break-all;
+}
+
+.session-warning {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--tpi-warning, #b54708);
+  border-radius: 0.5rem;
+  text-align: center;
+}
+
+.session-warning p {
+  margin: 0;
+}
+
+/* The kit button keeps its own width inside the host, so the host centers it in the card. */
+.submit {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  margin-top: 0.75rem;
+}

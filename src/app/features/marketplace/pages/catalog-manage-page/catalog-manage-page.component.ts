@@ -28,6 +28,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
@@ -100,6 +101,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
+    TPipe,
     CatalogOfferComponent,
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
@@ -123,8 +125,11 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
               <h1>{{ heading() }}</h1>
               <p class="subtitle">{{ subtitle() }}</p>
             </div>
-            @if (!readOnly()) {
-              <div class="head-tools">
+            <div class="head-tools">
+              <generic-button variant="secondary" (click)="goToSales()">
+                {{ 'salesSummary.open' | t }}
+              </generic-button>
+              @if (!readOnly()) {
                 <generic-button variant="primary" (click)="goToPublish()">
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M5 12h14" />
@@ -132,8 +137,8 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
                   </svg>
                   Publicar oferta
                 </generic-button>
-              </div>
-            }
+              }
+            </div>
           </header>
         </div>
 
@@ -457,6 +462,10 @@ export class CatalogManagePageComponent {
       return;
     }
     void this.router.navigate(['/marketplace/manage', this.courseId(), 'publish']);
+  }
+
+  goToSales(): void {
+    void this.router.navigate(['/marketplace/manage', this.courseId(), 'sales']);
   }
 
   editOffer(offerId: number): void {

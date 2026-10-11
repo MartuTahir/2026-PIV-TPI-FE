@@ -1126,49 +1126,55 @@ export class Archipelago3dService {
 
     // Colors according to the hexagon map biome
     const beachColor =
-      biome === 'space'
-        ? 0x9ca3af // Moon dust
-        : biome === 'cyberpunk'
-          ? 0x00e5ff
-          : biome === 'lava'
-            ? 0x2e2a27
-            : biome === 'snow'
-              ? 0xcfe6f6
-              : biome === 'desert'
-                ? 0xfde68a
-                : biome === 'japan'
-                  ? 0xfecdd3 // Sakura beach
-                  : 0xfae8b0;
+      biome === 'zombie'
+        ? 0x4d5242 // Muddy olive shore
+        : biome === 'space'
+          ? 0x9ca3af // Moon dust
+          : biome === 'cyberpunk'
+            ? 0x00e5ff
+            : biome === 'lava'
+              ? 0x2e2a27
+              : biome === 'snow'
+                ? 0xcfe6f6
+                : biome === 'desert'
+                  ? 0xfde68a
+                  : biome === 'japan'
+                    ? 0xfecdd3 // Sakura beach
+                    : 0xfae8b0;
 
     const cliffColor =
-      biome === 'meadow'
-        ? 0xca6f3b // Warm terracotta / clay identical to the Kenney model
-        : biome === 'desert'
-          ? 0xba7032 // Canyon sandstone
-          : biome === 'snow'
-            ? 0x64748b // Frosted slate
-            : biome === 'space'
-              ? 0x374151 // Lunar bedrock
-              : biome === 'cyberpunk'
-                ? 0x1a0b3d // Neon-lit deck
-                : biome === 'japan'
-                  ? 0x8a7065 // Japanese stone cliff
-                  : 0x1c1917; // Volcanic basalt
+      biome === 'zombie'
+        ? 0x3a3d35 // Soot-grey rubble
+        : biome === 'meadow'
+          ? 0xca6f3b // Warm terracotta / clay identical to the Kenney model
+          : biome === 'desert'
+            ? 0xba7032 // Canyon sandstone
+            : biome === 'snow'
+              ? 0x64748b // Frosted slate
+              : biome === 'space'
+                ? 0x374151 // Lunar bedrock
+                : biome === 'cyberpunk'
+                  ? 0x1a0b3d // Neon-lit deck
+                  : biome === 'japan'
+                    ? 0x8a7065 // Japanese stone cliff
+                    : 0x1c1917; // Volcanic basalt
 
     const plateColor =
-      biome === 'meadow'
-        ? 0x10b981 // Vibrant emerald green
-        : biome === 'desert'
-          ? 0xf59e0b // Golden sand
-          : biome === 'snow'
-            ? 0xf8fafc // White snow
-            : biome === 'space'
-              ? 0xc7c9d1 // Lunar regolith
-              : biome === 'cyberpunk'
-                ? 0xff2bd6 // Neon magenta
-                : biome === 'japan'
-                  ? 0xded7c8 // Sand floor / Zen garden
-                  : 0x18181b; // Dark volcanic soil
+      biome === 'zombie'
+        ? 0x5d634f // Dead grass
+        : biome === 'meadow'
+          ? 0x10b981 // Vibrant emerald green
+          : biome === 'desert'
+            ? 0xf59e0b // Golden sand
+            : biome === 'snow'
+              ? 0xf8fafc // White snow
+              : biome === 'space'
+                ? 0xc7c9d1 // Lunar regolith
+                : biome === 'cyberpunk'
+                  ? 0xff2bd6 // Neon magenta
+                  : biome === 'japan'
+                    ? 0xded7c8 // Sand floor / Zen garden
+                    : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1435,6 +1441,18 @@ export class Archipelago3dService {
           step.castShadow = true;
           group.add(step);
         }
+      } else if (biome === 'zombie') {
+        // Two shipping containers stacked crosswise, with a barricade cone on top
+        const greenMat = new THREE.MeshStandardMaterial({ color: 0x4d6b2f, flatShading: true });
+        const redMat = new THREE.MeshStandardMaterial({ color: 0x9f2f25, flatShading: true });
+        const low = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 0.9), greenMat);
+        low.position.set(x, y + 0.4, z);
+        low.castShadow = true;
+        group.add(low);
+        const high = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 2.1), redMat);
+        high.position.set(x, y + 1.2, z);
+        high.castShadow = true;
+        group.add(high);
       } else if (biome === 'snow') {
         // Crystalline glacier peak
         const iceMat = new THREE.MeshStandardMaterial({
@@ -1581,6 +1599,24 @@ export class Archipelago3dService {
           rock.castShadow = true;
           group.add(rock);
         }
+      } else if (biome === 'zombie') {
+        // Oil drums and a traffic cone
+        const drumMat = new THREE.MeshStandardMaterial({ color: 0x2f5d8a, flatShading: true });
+        for (const [dx, dz] of [
+          [-0.35, -0.2],
+          [0.3, 0.25],
+        ]) {
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.7, 8), drumMat);
+          drum.position.set(x + dx, y + 0.35, z + dz);
+          drum.castShadow = true;
+          group.add(drum);
+        }
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(0.16, 0.45, 8),
+          new THREE.MeshStandardMaterial({ color: 0xea580c, flatShading: true }),
+        );
+        cone.position.set(x + 0.05, y + 0.22, z - 0.45);
+        group.add(cone);
       } else if (biome === 'cyberpunk') {
         const cube = new THREE.Mesh(
           new THREE.BoxGeometry(0.7, 0.7, 0.7),
@@ -1640,11 +1676,13 @@ export class Archipelago3dService {
         color:
           biome === 'snow'
             ? 0x94a3b8
-            : biome === 'space'
-              ? 0x6b7280
-              : biome === 'japan'
-                ? 0x69584b
-                : 0x78350f,
+            : biome === 'zombie'
+              ? 0x959380
+              : biome === 'space'
+                ? 0x6b7280
+                : biome === 'japan'
+                  ? 0x69584b
+                  : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });

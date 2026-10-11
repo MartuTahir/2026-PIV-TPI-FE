@@ -109,9 +109,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
     .course-market-page {
       display: grid;
       gap: 1.25rem;
-      max-width: 96rem;
-      padding: 1.5rem;
-      margin: 0 auto;
+      min-width: 0;
     }
 
     .state {

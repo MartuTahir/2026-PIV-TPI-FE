@@ -1,35 +1,44 @@
 <section class="admin-audit-page">
-  <header class="page-head">
+  <div class="visually-hidden">
     <generic-title [level]="2">Auditoría</generic-title>
-    <p class="context">
-      Historial de acciones administrativas registrado por el Backoffice: hoy, cada cambio de un
-      parámetro global. Cada registro lleva su identificador de traza para seguirlo entre servicios.
-    </p>
-  </header>
+    <p>Historial de acciones administrativas.</p>
+  </div>
 
-  <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
-
-  <app-admin-audit-export
-    [disabled]="exportDisabled()"
-    [exporting]="exporting()"
-    (exportRequested)="exportHistory($event)"
-  />
-  @if (exportNotice(); as notice) {
-    <generic-callout tone="warning" title="Exportación parcial">
-      <p>{{ notice }}</p>
-    </generic-callout>
-  }
-  @if (exportFailure(); as error) {
-    <generic-callout tone="danger" title="No se pudo exportar la auditoría">
-      <p>{{ error.message }}</p>
-      @if (error.detail) {
-        <p class="detail">{{ error.detail }}</p>
-      }
-    </generic-callout>
-  }
+  <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
+    <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
+    <app-admin-audit-export
+      filtersAction
+      [disabled]="exportDisabled()"
+      [exporting]="exporting()"
+      (exportRequested)="exportHistory($event)"
+    />
+  </app-admin-audit-filters>
 
   @if (auditResource.isLoading()) {
-    <generic-spinner label="Cargando auditoría..." />
+    <div class="table-card tpi-table-wrap" aria-busy="true">
+      <div class="table-scroll">
+        <table class="tpi-data">
+          <thead>
+            <tr>
+              <th scope="col">Cuándo</th>
+              <th scope="col">Evento</th>
+              <th scope="col">Recurso y detalle</th>
+              <th scope="col">Traza</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of skeletonRows; track row) {
+              <tr>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+                <td><generic-skeleton variant="text" [lines]="1" /></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
   } @else {
     @if (failure(); as error) {
       <generic-callout tone="danger" title="No se pudo cargar la auditoría">
@@ -42,22 +51,38 @@
         }
       </generic-callout>
     } @else {
-      <p class="result-line" aria-live="polite">{{ resultLabel() }}</p>
+      @if (exportNotice(); as notice) {
+        <generic-callout tone="warning" title="Exportación parcial">
+          <p>{{ notice }}</p>
+        </generic-callout>
+      }
+      @if (exportFailure(); as error) {
+        <generic-callout tone="danger" title="No se pudo exportar la auditoría">
+          <p>{{ error.message }}</p>
+          @if (error.detail) {
+            <p class="detail">{{ error.detail }}</p>
+          }
+        </generic-callout>
+      }
       <app-admin-audit-table [entries]="entries()" />
-      <nav class="pagination" aria-label="Paginación de la auditoría">
-        <span class="range">{{ rangeLabel() }}</span>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [disabled]="!hasPrevious()"
-          (click)="previousPage()"
-        >
-          Anterior
-        </generic-button>
-        <generic-button variant="ghost" size="sm" [disabled]="!hasNext()" (click)="nextPage()">
-          Siguiente
-        </generic-button>
-      </nav>
+      <!-- Summary left, page numbers centred: one row under the table, as on the users list.
+           The kit's own summary is blanked so it is not said twice. -->
+      <div class="pager-row">
+        <p class="pager-summary" aria-live="polite">{{ rangeLabel() }}</p>
+        @if (entries().length > 0) {
+          <generic-pagination
+            class="pager"
+            noun="registros"
+            summaryText=" "
+            navLabel="Paginación de la auditoría"
+            [page]="pageIndex()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="pagerTotal()"
+            (pageChange)="goToPage($event)"
+          />
+        }
+      </div>
     }
   }
 </section>

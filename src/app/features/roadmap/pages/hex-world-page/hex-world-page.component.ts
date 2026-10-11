@@ -62,6 +62,7 @@ const LOREM =
 const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
+import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import { inventoryErrorCopyOf } from '../../ui/inventory-hud/inventory-error-copy';
 import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.component';
@@ -105,6 +106,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
   imports: [
     RouterLink,
     MarketAccessComponent,
+    ShopInteriorComponent,
     NpcDialogueComponent,
     GenericButton,
     GenericSpinner,
@@ -273,6 +275,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (holder) this.world3d.highlightNpc(holder.moduleId);
   }
   readonly reading = signal<AttachmentMarker | null>(null);
+  readonly inShop = signal(false);
+
+  /** Element that opened the shop (market banner or the E key), to return focus on close. */
+  private shopOpener: HTMLElement | null = null;
 
   /**
    * HU-05: detail of the content chest the student is at, from GET /courses/{c}/nodes/{n}
@@ -490,9 +496,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             ? '🚀'
             : this.biome() === 'japan'
               ? '⛩️'
-              : this.biome() === 'cyberpunk'
-                ? '🌃'
-                : '🌿',
+              : this.biome() === 'zombie'
+                ? '🧟'
+                : this.biome() === 'cyberpunk'
+                  ? '🌃'
+                  : '🌿',
   );
   // From `layoutIds` (a signal), not `layout` (a plain field): the HUD reads this before the
   // island loads, and a computed over the field would stay at 0 for good.
@@ -668,11 +676,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       if (e.key === 'Escape') this.closeTalk();
       return;
     }
-    if (e.key === 'Escape') {
-      if (this.inventoryOpen()) {
-        this.closeInventory();
-        e.preventDefault();
-      }
+    // Escape closes the topmost layer first: talk, then the inventory panel,
+    // then the shop. Guarded by state (not `return` unconditionally) so a
+    // closed layer falls through to the next one instead of swallowing the key.
+    if (e.key === 'Escape' && this.inventoryOpen()) {
+      this.closeInventory();
+      e.preventDefault();
       return;
     }
     if (
@@ -689,12 +698,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.toggleEffects();
     } else if (
       (e.key === 'e' || e.key === 'E' || (e.key === 'Enter' && !onControl)) &&
+      !this.inShop() &&
       this.nearMarket() &&
       !this.reading() &&
       !this.challenge()
     ) {
       e.preventDefault();
-      this.goToMarket();
+      this.enterShop();
+    } else if (e.key === 'Escape' && this.inShop()) {
+      e.preventDefault();
+      this.closeShop();
     }
   }
 
@@ -1055,6 +1068,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.world3d.finishReading();
     void this.router.navigate([MARKET_ROUTE]);
+  }
+
+  /** T-40.7: opens the 3D shop interior in front of the student (from the world, outside the shop). */
+  enterShop(): void {
+    this.audio.playClick();
+    this.shopOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    this.inShop.set(true);
+  }
+
+  /** T-40.7: closes the 3D shop interior and hands control back to the world. */
+  closeShop(): void {
+    this.inShop.set(false);
+    const opener = this.shopOpener;
+    this.shopOpener = null;
+    if (opener && document.body.contains(opener)) opener.focus();
   }
 
   private handleDeletedSection(): void {

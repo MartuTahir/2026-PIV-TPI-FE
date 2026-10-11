@@ -37,6 +37,15 @@
         <generic-badge tone="primary" size="sm">{{ activeFilterCount() }}</generic-badge>
       }
     </button>
+    <generic-view-toggle
+      [mode]="viewMode()"
+      (modeChange)="setViewMode($event)"
+      [groupLabel]="'teacherCatalog.view.label' | t"
+      [cardsLabel]="'teacherCatalog.view.cards' | t"
+      [cardsTitle]="'teacherCatalog.view.cards' | t"
+      [listLabel]="'teacherCatalog.view.list' | t"
+      [listTitle]="'teacherCatalog.view.list' | t"
+    />
   </div>
   <div class="filter-panel" id="catalog-filters" [hidden]="!filtersOpen()">
     <generic-select
@@ -76,17 +85,14 @@
         {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
       }
     </p>
-    <div class="view-tools">
-      <generic-view-toggle
-        [mode]="viewMode()"
-        (modeChange)="setViewMode($event)"
-        [groupLabel]="'teacherCatalog.view.label' | t"
-        [cardsLabel]="'teacherCatalog.view.cards' | t"
-        [cardsTitle]="'teacherCatalog.view.cards' | t"
-        [listLabel]="'teacherCatalog.view.list' | t"
-        [listTitle]="'teacherCatalog.view.list' | t"
-      />
-    </div>
+  </div>
+
+  <div class="sharing-feedback" role="status" aria-live="polite">
+    @if (sharingFeedback(); as feedback) {
+      <generic-callout [tone]="feedback.tone">
+        {{ feedback.key | t: { title: feedback.title } }}
+      </generic-callout>
+    }
   </div>
 
   <div [attr.aria-busy]="itemsResource.isLoading()">
@@ -140,6 +146,9 @@
           (history)="onHistoryRequested($event)"
           (remove)="openDelete($event)"
           (content)="openContent($event)"
+          [sharingBusyId]="sharingBusyId()"
+          (share)="onShare($event)"
+          (unshare)="onUnshare($event)"
         />
       }
       @if (paginationInfo().totalPages > 1) {

@@ -351,7 +351,11 @@
         <generic-button variant="cyan" size="sm" (click)="openTalk()">Hablar 💬</generic-button>
       </aside>
     } @else if (nearMarket()) {
-      <app-market-access (openMarket)="goToMarket()" />
+      <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
+    }
+
+    @if (inShop()) {
+      <app-shop-interior (openMarket)="goToMarket()" (closed)="closeShop()" />
     }
 
     @if (loading()) {

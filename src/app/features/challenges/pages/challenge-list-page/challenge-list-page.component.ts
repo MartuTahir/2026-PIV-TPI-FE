@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,9 +8,11 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericCallout,
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
@@ -32,6 +35,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
+import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
@@ -43,6 +47,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
   imports: [
     GenericEmptyState,
     GenericBadge,
+    GenericCallout,
     GenericButton,
     GenericButtonStyle,
     GenericIcon,
@@ -64,6 +69,7 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
 })
 export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
+  private readonly marketplace = inject(ChallengeMarketplaceService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
@@ -298,6 +304,49 @@ export class ChallengeListPageComponent {
     });
   });
 
+  /** Challenge whose marketplace request is in flight. */
+  readonly sharingBusyId = signal<string | null>(null);
+  /** Outcome of the last marketplace request, announced above the catalog. */
+  readonly sharingFeedback = signal<SharingFeedback | null>(null);
+
+  /** Shares a theoretical challenge in the professors' marketplace (G09-HU46). */
+  onShare(item: Challenge): void {
+    this.runSharing(item, () => this.marketplace.publish(item.id), 'teacherCatalog.sharing.shared');
+  }
+
+  /** Withdraws a challenge from the professors' marketplace. */
+  onUnshare(item: Challenge): void {
+    this.runSharing(
+      item,
+      () => this.marketplace.withdraw(item.id),
+      'teacherCatalog.sharing.withdrawn',
+    );
+  }
+
+  private runSharing(
+    item: Challenge,
+    request: () => Observable<unknown>,
+    successKey: string,
+  ): void {
+    if (this.sharingBusyId()) return;
+    this.sharingBusyId.set(item.id);
+    this.sharingFeedback.set(null);
+    request()
+      .pipe(finalize(() => this.sharingBusyId.set(null)))
+      .subscribe({
+        next: () => {
+          this.sharingFeedback.set({ tone: 'success', key: successKey, title: item.title });
+          this.itemsResource.reload();
+        },
+        error: (failure: unknown) =>
+          this.sharingFeedback.set({
+            tone: 'danger',
+            key: sharingErrorKey(failure),
+            title: item.title,
+          }),
+      });
+  }
+
   openCreatePage(): void {
     void this.router.navigate(['/challenges/new']);
   }
@@ -329,4 +378,22 @@ export class ChallengeListPageComponent {
   onHistoryRequested(selectedChallenge: Challenge): void {
     void this.router.navigate(['/challenges', selectedChallenge.id, 'versions']);
   }
+}
+
+/** Outcome of a marketplace publish or withdraw request. */
+export interface SharingFeedback {
+  tone: 'success' | 'danger';
+  key: string;
+  title: string;
+}
+
+/** A 409 means the engine rejected the publication (incomplete or unconfirmed content). */
+function sharingErrorKey(failure: unknown): string {
+  if (failure instanceof HttpErrorResponse && failure.status === 409) {
+    return 'teacherCatalog.sharing.rejected';
+  }
+  if (failure instanceof HttpErrorResponse && failure.status === 403) {
+    return 'teacherCatalog.sharing.forbidden';
+  }
+  return 'teacherCatalog.sharing.error';
 }

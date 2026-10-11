@@ -1,16 +1,9 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
 import { EnrollmentPageResponse } from '../../courses/data-access/enrollment.models';
 import { PublishDesafioRequest, PublishDesafioResponse } from '../types/desafio-publish.model';
-
-/** tpi-notifications (Tema 11) is camelCase-native, confirmed via its swagger.json. */
-const DESAFIO_PUBLISH_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
 
 /** Page size used while walking a cohort's enrollments to build the publish student list. */
 const ENROLLMENTS_PAGE_SIZE = 100;
@@ -24,14 +17,15 @@ const MAX_ENROLLMENT_PAGES = 1000;
 /**
  * Data-access service for the "Publicar desafío" trigger (HU2/5, Tema 11).
  * Connects to the already-existing, already-tested tpi-notifications endpoint
- * via `HttpGenericService` using `/docente/desafios`, and separately reduces a
+ * via `HttpGenericService` using `/notifications/docente/desafios` (the gateway
+ * only routes `/api/<service>/**`), and separately reduces a
  * course cohort's enrollments (tpi-course, `/course/course-cohorts/{id}/enrollments`)
  * down to the flat list of validated, active student ids the publish endpoint requires.
  */
 @Injectable({ providedIn: 'root' })
 export class DesafioPublishService {
   private readonly httpService = inject(HttpGenericService);
-  private readonly endpoint = '/docente/desafios';
+  private readonly endpoint = '/notifications/docente/desafios';
 
   /**
    * Fires the notification and marks the challenge ready for publication on the
@@ -44,7 +38,6 @@ export class DesafioPublishService {
     return this.httpService.post<PublishDesafioResponse>(
       `${this.endpoint}/${desafioId}/publish`,
       request,
-      DESAFIO_PUBLISH_REQUEST_OPTIONS,
     );
   }
 

@@ -31,11 +31,11 @@ describe('AvatarPanel (guitar picker)', () => {
   it('choosing Guitar shows the GUITAR COLOR selector', async () => {
     const fixture = await create();
     const html = fixture.nativeElement as HTMLElement;
-    expect(html.textContent).not.toContain('COLOR GUITARRA');
+    expect(html.textContent).not.toContain('Color de guitarra');
     choose(selectWithOption(html, 'guitar'), 'guitar');
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(html.textContent).toContain('COLOR GUITARRA');
+    expect(html.textContent).toContain('Color de guitarra');
   });
 
   it('choosing Blue persists guitarColor B', async () => {
@@ -44,9 +44,7 @@ describe('AvatarPanel (guitar picker)', () => {
     choose(selectWithOption(html, 'guitar'), 'guitar');
     fixture.detectChanges();
     await fixture.whenStable();
-    const blue = html.querySelector<HTMLButtonElement>('button[aria-label="Guitarra azul"]')!;
-    expect(blue).toBeTruthy();
-    blue.click();
+    choose(selectWithOption(html, 'B'), 'B');
     fixture.detectChanges();
     await fixture.whenStable();
     expect(
@@ -67,6 +65,47 @@ describe('AvatarPanel (guitar picker)', () => {
     const html2 = second.nativeElement as HTMLElement;
     const back = selectWithOption(html2, 'guitar');
     expect(back.value).toBe('guitar');
-    expect(html2.textContent).toContain('COLOR GUITARRA');
+    expect(html2.textContent).toContain('Color de guitarra');
+  });
+
+  function saved(): Record<string, string> {
+    return JSON.parse(localStorage.getItem(MODULAR_CONFIG_KEY) ?? '{}') as Record<string, string>;
+  }
+
+  function button(html: HTMLElement, label: string): HTMLElement {
+    const found = [...html.querySelectorAll('generic-button')].find(b =>
+      b.textContent?.includes(label),
+    );
+    if (!found) throw new Error(`sin botón ${label}`);
+    return found as HTMLElement;
+  }
+
+  it('Restablecer goes back to the default character', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    const archetype = [...html.querySelectorAll('.field')]
+      .find(f => f.textContent?.includes('Arquetipo'))
+      ?.querySelector('select');
+    choose(archetype!, 'Barbarian');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(saved()['characterClass']).toBe('Barbarian');
+    button(html, 'Restablecer').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(saved()['characterClass']).not.toBe('Barbarian');
+  });
+
+  it('Sorprendeme saves a config with options the editor offers', async () => {
+    const fixture = await create();
+    const html = fixture.nativeElement as HTMLElement;
+    button(html, 'Sorprendeme').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const options = new Set(
+      [...html.querySelectorAll('option')].map(o => o.getAttribute('value') ?? ''),
+    );
+    expect(options.has(saved()['characterClass'])).toBe(true);
+    expect(options.has(saved()['pet'])).toBe(true);
   });
 });
