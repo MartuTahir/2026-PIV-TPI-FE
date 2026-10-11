@@ -1880,6 +1880,25 @@
       "inputLabel": "Message",
       "placeholder": "Type a message…",
       "send": "Send"
+    },
+    "adminSupport": {
+      "title": "Chat support",
+      "lead": "Search a user, write the reason and open a support conversation.",
+      "searchLabel": "Search user",
+      "searchPlaceholder": "Name, email or student number",
+      "loadingDirectory": "Loading users",
+      "noUsersTitle": "No users",
+      "noUsersDescription": "No users match the search.",
+      "errorTitle": "Error",
+      "loadError": "Could not load the user directory.",
+      "retry": "Retry",
+      "reasonLabel": "Reason",
+      "reasonPlaceholder": "E.g.: verify an incident with your submission",
+      "reasonHint": "Up to 100 characters. Required to open the support chat.",
+      "openSupport": "Open support",
+      "openError": "Could not open the support conversation.",
+      "bannerLabel": "Official Support / Administration message",
+      "bannerMessage": "This message comes from the platform administration."
     }
   }
 }
