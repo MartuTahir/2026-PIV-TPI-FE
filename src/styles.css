@@ -74,33 +74,6 @@ select {
   border: 1px solid var(--border-control);
 }
 
-input:disabled,
-textarea:disabled,
-select:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background-color: var(--tpi-surface-alt);
-  color: var(--tpi-text-secondary);
-}
-
-.control-disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  user-select: none;
-}
-
-.control-disabled * {
-  cursor: not-allowed;
-}
-
-.control-disabled input,
-.control-disabled select,
-.control-disabled textarea,
-.control-disabled button {
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
 /* Links that no component styles: underlined, so colour is not the only cue (WCAG 1.4.1). */
 a {
   color: var(--link-color);

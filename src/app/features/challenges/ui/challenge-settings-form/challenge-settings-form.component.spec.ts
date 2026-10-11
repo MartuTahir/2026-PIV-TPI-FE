@@ -46,12 +46,12 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
-  it('drops the LLM complexity when the variant is disabled', () => {
-    fixture.componentRef.setInput('settings', settings({ llmComplexity: 'high' }));
+  it('toggles the LLM assistant variant', () => {
+    fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
 
     component.setBoolean('llmAllowed', false);
 
-    expect(component.settings().llmComplexity).toBeNull();
+    expect(component.settings().llmAllowed).toBe(false);
   });
 
   it('falls back to the engine default when a required integer is emptied', () => {

@@ -45,7 +45,7 @@ import { Challenge, ChallengeVersion } from '../../types/challenge-response';
   styleUrl: './challenge-side-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
 })
 export class ChallengeSidePanelComponent {
@@ -70,7 +70,7 @@ export class ChallengeSidePanelComponent {
   readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: 'details', label: this.i18n.t('teacherCatalog.columns.title') || 'Detalles' },
+      { value: 'details', label: this.i18n.t('teacherCatalog.detailsTab') || 'Detalles' },
       { value: 'history', label: this.i18n.t('teacherCatalog.history') || 'Historial' },
     ];
   });
@@ -81,7 +81,17 @@ export class ChallengeSidePanelComponent {
     return [...list].sort((a, b) => b.versionNumber - a.versionNumber);
   });
 
-  onEscape(): void {
+  onEscape(event: Event): void {
+    if (event.defaultPrevented) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('input, textarea, select, generic-search-field, [role="searchbox"]')) {
+      return;
+    }
+    if (document.querySelector('[role="dialog"], dialog[open]')) {
+      return;
+    }
     this.closed.emit();
   }
 

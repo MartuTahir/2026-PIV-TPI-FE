@@ -51,6 +51,15 @@
   cursor: not-allowed;
 }
 
+:host ::ng-deep input:disabled,
+:host ::ng-deep textarea:disabled,
+:host ::ng-deep select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--tpi-surface-alt);
+  color: var(--tpi-text-secondary);
+}
+
 :host ::ng-deep .control-disabled input,
 :host ::ng-deep .control-disabled select,
 :host ::ng-deep .control-disabled textarea,

@@ -2,7 +2,7 @@
   <header class="panel-header">
     <div class="panel-header-toolbar">
       <generic-segmented
-        label="Sección del panel"
+        [label]="'teacherCatalog.sidePanelSection' | t"
         [options]="tabOptions()"
         [value]="activeTab()"
         (valueChange)="setTab($event)"

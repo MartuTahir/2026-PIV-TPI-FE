@@ -399,6 +399,8 @@
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
+    "detailsTab": "Detalles",
+    "sidePanelSection": "Sección del panel",
     "viewDetails": "Ver detalle",
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
@@ -740,8 +742,7 @@
       "title": "Vidas y variantes",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación",
-      "llmAllowed": "Admite variante LLM",
-      "llmComplexity": "Complejidad LLM (PAR-02)"
+      "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
@@ -1211,63 +1212,6 @@
           "none": "Tu rol no tiene secciones del Backoffice disponibles."
         }
       }
-    }
-  },
-  "studentChallenges": {
-    "title": "Mis Desafíos",
-    "subtitle": "Accedé a tus consignas prácticas y teóricas organizadas por materia.",
-    "noun": "desafíos",
-    "mandatory": "Obligatorio",
-    "dueDateLabel": "Fecha límite",
-    "scoreLabel": "Puntaje obtenido",
-    "retriesUsed": "reintentos",
-    "summary": {
-      "ariaLabel": "Resumen de desafíos del alumno",
-      "total": "Total",
-      "pending": "Pendientes",
-      "inProgress": "En curso",
-      "passed": "Aprobados"
-    },
-    "tabs": {
-      "ariaLabel": "Filtrar desafíos por materia",
-      "scrollLeft": "Desplazar materias a la izquierda",
-      "scrollRight": "Desplazar materias a la derecha"
-    },
-    "toolbar": {
-      "searchLabel": "Buscar desafío",
-      "searchPlaceholder": "Buscar por título o contenido...",
-      "clearSearch": "Limpiar búsqueda",
-      "statusLabel": "Estado",
-      "typeLabel": "Tipo"
-    },
-    "types": {
-      "PRACTICAL": "Práctico",
-      "THEORETICAL": "Teórico"
-    },
-    "difficulties": {
-      "BASIC": "Básico",
-      "MEDIUM": "Intermedio",
-      "ADVANCED": "Avanzado"
-    },
-    "statuses": {
-      "PENDING": "Pendiente",
-      "IN_PROGRESS": "En curso",
-      "SUBMITTED": "Entregado",
-      "PASSED": "Aprobado",
-      "FAILED": "No aprobado",
-      "EXPIRED": "Vencido"
-    },
-    "empty": {
-      "noChallengesTitle": "Sin desafíos",
-      "noChallengesDesc": "No hay desafíos disponibles para esta materia.",
-      "filteredTitle": "Sin resultados",
-      "filteredDesc": "No encontramos desafíos que coincidan con los filtros seleccionados.",
-      "clearFilters": "Restablecer filtros"
-    },
-    "error": {
-      "title": "Error al cargar desafíos",
-      "desc": "Ocurrió un error al cargar tus desafíos. Verificá tu conexión y reintentá.",
-      "retry": "Reintentar"
     }
   },
   "profile": {

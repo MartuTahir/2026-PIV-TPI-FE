@@ -1,5 +1,4 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -33,16 +32,12 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 
-import { MyCohortSummary } from '../../../courses/data-access/course-cohort.models';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { StudentChallengesService } from '../../data-access/student-challenges.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
-import { StudentChallengeItem } from '../../types/student-challenges.models';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
-import { StudentChallengesComponent } from '../../ui/student-challenges/student-challenges.component';
 
 @Component({
   selector: 'app-challenge-list-page',
@@ -57,7 +52,6 @@ import { StudentChallengesComponent } from '../../ui/student-challenges/student-
     TeacherCatalogTableComponent,
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
-    StudentChallengesComponent,
     GenericTitle,
     GenericTabs,
     GenericSearchField,
@@ -76,22 +70,8 @@ export class ChallengeListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
-  private readonly studentService = inject(StudentChallengesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly tableArea = viewChild<ElementRef<HTMLElement>>('tableArea');
-
-  /**
-   * Students see the enrolled-cohorts challenge view; teachers and admins
-   * see the teacher catalogue board.
-   */
-  readonly isStudentView = computed(
-    () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
-  );
-
-  readonly studentCohorts = signal<MyCohortSummary[]>([]);
-  readonly studentChallenges = signal<StudentChallengeItem[]>([]);
-  readonly isStudentLoading = signal<boolean>(true);
-  readonly studentError = signal<string | null>(null);
 
   /** Authoring actions need the challenge author: the engine rejects anyone else. */
   readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
@@ -139,8 +119,8 @@ export class ChallengeListPageComponent {
       }
     });
 
-    // The side panel is as tall as the table itself.
-    afterNextRender(() => {
+    // The side panel is as tall as the table itself. Sinks whenever tableArea renders.
+    effect(() => {
       const area = this.tableArea()?.nativeElement;
       if (!area || typeof ResizeObserver === 'undefined') {
         return;
@@ -162,38 +142,6 @@ export class ChallengeListPageComponent {
       sync();
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
-
-    if (this.isStudentView()) {
-      this.loadStudentData();
-    }
-  }
-
-  loadStudentData(): void {
-    this.isStudentLoading.set(true);
-    this.studentError.set(null);
-    this.studentService.getStudentCohorts().subscribe({
-      next: cohorts => {
-        this.studentCohorts.set(cohorts);
-        this.studentService.getStudentChallenges(cohorts).subscribe({
-          next: challenges => {
-            this.studentChallenges.set(challenges);
-            this.isStudentLoading.set(false);
-          },
-          error: () => {
-            this.studentError.set('Error al cargar desafíos');
-            this.isStudentLoading.set(false);
-          },
-        });
-      },
-      error: () => {
-        this.studentError.set('Error al cargar comisiones');
-        this.isStudentLoading.set(false);
-      },
-    });
-  }
-
-  onOpenStudentChallenge(challenge: StudentChallengeItem): void {
-    this.studentService.openChallenge(challenge);
   }
 
   readonly tabs = computed<GenericTabItem[]>(() => {

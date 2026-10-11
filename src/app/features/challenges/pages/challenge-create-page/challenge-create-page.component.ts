@@ -368,15 +368,20 @@ export class ChallengeCreatePageComponent {
       current.qualityVariationEnabled !== defaults.qualityVariationEnabled ||
       current.aiAdjustmentEnabled !== defaults.aiAdjustmentEnabled ||
       current.itemsAllowed !== defaults.itemsAllowed ||
-      current.allowedItemEffects.length !== defaults.allowedItemEffects.length ||
+      !this.areEffectsEqual(current.allowedItemEffects, defaults.allowedItemEffects) ||
       current.maxItemsPerAttempt !== defaults.maxItemsPerAttempt ||
       current.lifeAtStakePolicy !== defaults.lifeAtStakePolicy ||
       current.recoveryAllowed !== defaults.recoveryAllowed ||
       current.llmAllowed !== defaults.llmAllowed ||
-      current.llmComplexity !== defaults.llmComplexity ||
       current.visibleBeforeOpen !== defaults.visibleBeforeOpen ||
       current.resultsVisibility !== defaults.resultsVisibility
     );
+  }
+
+  private areEffectsEqual(a: readonly string[], b: readonly string[]): boolean {
+    if (a.length !== b.length) return false;
+    const setA = new Set(a);
+    return b.every(item => setA.has(item));
   }
 
   /**

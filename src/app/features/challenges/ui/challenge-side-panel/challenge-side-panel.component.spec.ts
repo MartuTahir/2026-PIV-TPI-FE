@@ -104,6 +104,49 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('does not emit close event on Escape key if target is an input element', () => {
+    let closed = false;
+    component.closed.subscribe(() => {
+      closed = true;
+    });
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.removeChild(input);
+
+    expect(closed).toBe(false);
+  });
+
+  it('does not emit close event on Escape key if a dialog is present in the DOM', () => {
+    let closed = false;
+    component.closed.subscribe(() => {
+      closed = true;
+    });
+
+    const modal = document.createElement('div');
+    modal.setAttribute('role', 'dialog');
+    document.body.appendChild(modal);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.removeChild(modal);
+
+    expect(closed).toBe(false);
+  });
+
+  it('does not emit close event on Escape key if event was default prevented', () => {
+    let closed = false;
+    component.closed.subscribe(() => {
+      closed = true;
+    });
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    document.dispatchEvent(event);
+
+    expect(closed).toBe(false);
+  });
+
   it('switches to history tab and renders versions list', async () => {
     fixture.componentRef.setInput('activeTab', 'history');
     fixture.componentRef.setInput('versions', mockVersions);

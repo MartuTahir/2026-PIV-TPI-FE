@@ -362,9 +362,7 @@ export class ChallengeSettingsFormComponent {
             ? { ...current, itemsAllowed: value }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
         case 'llmAllowed':
-          return value
-            ? { ...current, llmAllowed: value }
-            : { ...current, llmAllowed: value, llmComplexity: null };
+          return { ...current, llmAllowed: value };
         case 'thresholdInclusive':
           return { ...current, thresholdInclusive: value };
         case 'qualityVariationEnabled':

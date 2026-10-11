@@ -399,6 +399,8 @@
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
+    "detailsTab": "Details",
+    "sidePanelSection": "Side panel section",
     "viewDetails": "View details",
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
@@ -740,8 +742,7 @@
       "title": "Lives and variants",
       "lifeAtStakePolicy": "Life at stake on normal attempts",
       "recoveryAllowed": "Can serve as a recovery challenge",
-      "llmAllowed": "Admits an LLM variant",
-      "llmComplexity": "LLM complexity (PAR-02)"
+      "llmAllowed": "Admits an LLM variant"
     },
     "visibility": {
       "title": "Visibility",
@@ -1211,63 +1212,6 @@
           "none": "Your role has no Backoffice sections available."
         }
       }
-    }
-  },
-  "studentChallenges": {
-    "title": "My Challenges",
-    "subtitle": "Access your practical and theoretical challenges organized by course.",
-    "noun": "challenges",
-    "mandatory": "Mandatory",
-    "dueDateLabel": "Due date",
-    "scoreLabel": "Achieved score",
-    "retriesUsed": "retries",
-    "summary": {
-      "ariaLabel": "Student challenges summary",
-      "total": "Total",
-      "pending": "Pending",
-      "inProgress": "In Progress",
-      "passed": "Passed"
-    },
-    "tabs": {
-      "ariaLabel": "Filter challenges by course",
-      "scrollLeft": "Scroll courses left",
-      "scrollRight": "Scroll courses right"
-    },
-    "toolbar": {
-      "searchLabel": "Search challenge",
-      "searchPlaceholder": "Search by title or content...",
-      "clearSearch": "Clear search",
-      "statusLabel": "Status",
-      "typeLabel": "Type"
-    },
-    "types": {
-      "PRACTICAL": "Practical",
-      "THEORETICAL": "Theoretical"
-    },
-    "difficulties": {
-      "BASIC": "Basic",
-      "MEDIUM": "Intermediate",
-      "ADVANCED": "Advanced"
-    },
-    "statuses": {
-      "PENDING": "Pending",
-      "IN_PROGRESS": "In Progress",
-      "SUBMITTED": "Submitted",
-      "PASSED": "Passed",
-      "FAILED": "Failed",
-      "EXPIRED": "Expired"
-    },
-    "empty": {
-      "noChallengesTitle": "No challenges",
-      "noChallengesDesc": "There are no challenges available for this course.",
-      "filteredTitle": "No matches",
-      "filteredDesc": "No challenges match the active filter criteria.",
-      "clearFilters": "Reset filters"
-    },
-    "error": {
-      "title": "Error loading challenges",
-      "desc": "An error occurred while loading your challenges. Check your connection and retry.",
-      "retry": "Retry"
     }
   },
   "profile": {
