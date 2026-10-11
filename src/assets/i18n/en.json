@@ -391,6 +391,18 @@
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
     "loadContentNamed": "Add content to {{ title }}",
+    "shared": "Shared in the marketplace",
+    "share": "Share in the marketplace",
+    "shareNamed": "Share {{ title }} in the marketplace",
+    "unshare": "Withdraw from the marketplace",
+    "unshareNamed": "Withdraw {{ title }} from the marketplace",
+    "sharing": {
+      "shared": "\"{{ title }}\" is now shared in the professors' marketplace.",
+      "withdrawn": "\"{{ title }}\" was withdrawn from the professors' marketplace.",
+      "rejected": "Could not share \"{{ title }}\": it must be theoretical, have material and content confirmed by Theory.",
+      "forbidden": "Only the author or an administrator can share \"{{ title }}\".",
+      "error": "The marketplace failed while processing \"{{ title }}\". Please try again."
+    },
     "removeNamed": "Delete {{ title }}",
     "columns": {
       "title": "Title",

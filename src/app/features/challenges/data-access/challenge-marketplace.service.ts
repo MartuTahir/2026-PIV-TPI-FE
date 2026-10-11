@@ -1,21 +1,24 @@
 import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import {
   MARKETPLACE_MAX_PAGE_SIZE,
   MarketplaceFilters,
   MarketplacePage,
+  MarketplaceSharing,
 } from '../types/challenge-marketplace';
 
 /**
  * Data access for the professors' challenge marketplace (G09-HU46, Tema 03 - Motor).
- * Only the catalog read lives here; publishing and copying are separate slices.
+ * Reads the catalog and publishes or withdraws an owned challenge; copying is a separate slice.
  */
 @Injectable({ providedIn: 'root' })
 export class ChallengeMarketplaceService {
   private readonly httpService = inject(HttpGenericService);
   private readonly endpoint = '/engine-challenge/challenges/marketplace';
+  private readonly challengesEndpoint = '/engine-challenge/challenges';
 
   /**
    * Reactive catalog page that re-fetches whenever the signals read by `filtersFn` change.
@@ -29,6 +32,23 @@ export class ChallengeMarketplaceService {
       const filters = filtersFn();
       return filters ? { url: this.endpoint, params: this.buildParams(filters) } : undefined;
     });
+  }
+
+  /**
+   * Shares an owned theoretical challenge in the marketplace. Publishing an already shared,
+   * unchanged challenge returns the same publication.
+   */
+  publish(challengeId: string): Observable<MarketplaceSharing> {
+    return this.httpService.put<MarketplaceSharing>(this.sharingUrl(challengeId), null);
+  }
+
+  /** Withdraws the publication; withdrawing a challenge that is not shared changes nothing. */
+  withdraw(challengeId: string): Observable<void> {
+    return this.httpService.delete<void>(this.sharingUrl(challengeId));
+  }
+
+  private sharingUrl(challengeId: string): string {
+    return `${this.challengesEndpoint}/${encodeURIComponent(challengeId)}/sharing`;
   }
 
   /** Serializes the filters into the query parameter names the engine expects. */

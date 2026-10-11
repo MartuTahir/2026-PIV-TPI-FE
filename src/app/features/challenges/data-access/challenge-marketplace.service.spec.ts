@@ -15,6 +15,7 @@ import { MarketplaceFilters, MarketplacePage } from '../types/challenge-marketpl
 import { ChallengeMarketplaceService } from './challenge-marketplace.service';
 
 const endpoint = '/api/engine-challenge/challenges/marketplace';
+const sharingUrl = '/api/engine-challenge/challenges/challenge-1/sharing';
 
 /** Wire body exactly as the engine sends it (snake_case). */
 const wirePage = {
@@ -145,6 +146,47 @@ describe('ChallengeMarketplaceService', () => {
     filters.set({ page: 1, size: 12 });
 
     expect(pending().request.params.get('page')).toBe('1');
+  });
+
+  it('publishes with a PUT to the sharing route and maps the snake_case answer', () => {
+    pending().flush(wirePage);
+    let shared: unknown;
+    service.publish('challenge-1').subscribe(value => (shared = value));
+
+    const request = http.expectOne(sharingUrl);
+    expect(request.request.method).toBe('PUT');
+    request.flush({
+      challenge_id: 'challenge-1',
+      sharing_id: 'sharing-1',
+      shared_at: '2026-10-11T15:00:00Z',
+      shared_version: 3,
+    });
+
+    expect(shared).toEqual({
+      challengeId: 'challenge-1',
+      sharingId: 'sharing-1',
+      sharedAt: '2026-10-11T15:00:00Z',
+      sharedVersion: 3,
+    });
+  });
+
+  it('withdraws with a DELETE to the sharing route', () => {
+    pending().flush(wirePage);
+    let done = false;
+    service.withdraw('challenge-1').subscribe({ complete: () => (done = true) });
+
+    const request = http.expectOne(sharingUrl);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(done).toBe(true);
+  });
+
+  it('encodes the challenge id in the sharing route', () => {
+    pending().flush(wirePage);
+    service.withdraw('a/b').subscribe();
+
+    http.expectOne('/api/engine-challenge/challenges/a%2Fb/sharing').flush(null);
   });
 
   it('exposes the server error so the page can show its error state', async () => {

@@ -30,6 +30,15 @@ export interface MarketplacePage {
   totalPages: number;
 }
 
+/** Result of `PUT /engine-challenge/challenges/{id}/sharing`. */
+export interface MarketplaceSharing {
+  challengeId: string;
+  sharingId: string;
+  sharedAt: string;
+  /** Version number frozen in the marketplace. */
+  sharedVersion: number;
+}
+
 /** Difficulty filter value; `ALL` sends no difficulty to the server. */
 export type MarketplaceDifficultyFilter = ChallengeDifficulty | 'ALL';
 

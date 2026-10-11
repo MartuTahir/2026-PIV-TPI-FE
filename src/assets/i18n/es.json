@@ -391,6 +391,18 @@
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
     "loadContentNamed": "Cargar contenido de {{ title }}",
+    "shared": "Compartido en el marketplace",
+    "share": "Compartir en el marketplace",
+    "shareNamed": "Compartir {{ title }} en el marketplace",
+    "unshare": "Retirar del marketplace",
+    "unshareNamed": "Retirar {{ title }} del marketplace",
+    "sharing": {
+      "shared": "«{{ title }}» quedó compartido en el marketplace de profesores.",
+      "withdrawn": "«{{ title }}» se retiró del marketplace de profesores.",
+      "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
+      "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
+      "error": "Ocurrió un error con el marketplace al procesar «{{ title }}». Intentá de nuevo."
+    },
     "removeNamed": "Eliminar {{ title }}",
     "columns": {
       "title": "Título",
