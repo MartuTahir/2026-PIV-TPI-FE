@@ -24,7 +24,7 @@ import {
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   RestrictionCondition,
@@ -85,7 +85,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   return requestErrorMessage(error, 'Revisá que el backend esté activo.');
 }
 
-/** Professor overview with a temporary section UI and real restriction persistence. */
+/** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
 @Component({
   selector: 'app-cohort-general-page',
   standalone: true,
@@ -106,15 +106,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
-      <div class="course-banner">
-        <div class="banner-title-row">
-          <div>
-            <span class="eyebrow">Aula virtual</span>
-            <h2>{{ courseBaseName() }}</h2>
-          </div>
-          <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
-            {{ roleLabel() }}
-          </generic-badge>
+      @if (canWrite() || isGestor()) {
+        <div class="staff-actions-bar" aria-label="Acciones de gestión">
           @if (isGestor() && cohortId()) {
             <generic-button
               variant="primary"
@@ -125,16 +118,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               Asignar profesores
             </generic-button>
           }
-          @if (cohortId()) {
+          @if (canWrite() && cohortId()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
               Gestionar vitrina
             </generic-button>
           }
         </div>
-        <p class="banner-subtitle">
-          Organizá los bloques del curso y definí quién puede acceder y en qué momento.
-        </p>
-      </div>
+      }
 
       <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
 
@@ -341,6 +331,25 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           <span>Finalización visible</span>
                         }
                       </div>
+
+                      <div class="section-actions-row">
+                        <generic-button
+                          variant="secondary"
+                          size="sm"
+                          (click)="openSectionDetail(section)"
+                        >
+                          <generic-icon name="folder" [size]="14" />
+                          <span>Ver materiales y detalle</span>
+                        </generic-button>
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="openSectionInRoadmap(section)"
+                        >
+                          <generic-icon name="star" [size]="14" />
+                          <span>Ver en Roadmap 3D</span>
+                        </generic-button>
+                      </div>
                     </div>
                   </div>
                 </details>
@@ -398,17 +407,17 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       flex-direction: column;
       gap: 1.5rem;
     }
-    .course-banner,
+    .staff-actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
     .sections-workspace {
       background: var(--tpi-surface);
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
     }
-    .course-banner {
-      padding: 1.5rem;
-      border-left: 5px solid var(--tpi-secondary);
-    }
-    .banner-title-row,
     .workspace-header,
     .workspace-title,
     .section-heading,
@@ -416,25 +425,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-    }
-    .banner-title-row h2 {
-      margin: 0.2rem 0 0;
-      color: var(--tpi-text);
-      font-size: clamp(1.35rem, 3vw, 1.8rem);
-    }
-    .banner-title-row > generic-badge {
-      margin-left: auto;
-    }
-    .eyebrow {
-      color: var(--tpi-secondary);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-    .banner-subtitle {
-      margin: 0.75rem 0 0;
-      color: var(--tpi-text-secondary);
     }
     .workspace-header {
       justify-content: space-between;
@@ -601,14 +591,57 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       color: var(--tpi-text-secondary);
       font-size: 0.73rem;
     }
+    .section-actions-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.85rem;
+      flex-wrap: wrap;
+    }
     .section-menu-slot {
       position: absolute;
       top: 0.7rem;
       right: 0.7rem;
       z-index: 5;
     }
+    .banner-description {
+      margin: 0.75rem 0 0;
+      color: var(--tpi-text);
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+    .course-meta-chips {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+    .meta-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.25rem 0.6rem;
+      background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
+      border: 1px solid var(--tpi-border);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      color: var(--tpi-text);
+    }
+    .tag-chip {
+      color: var(--tpi-secondary);
+      font-weight: 600;
+    }
+    .student-hud-card {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      background: color-mix(in srgb, var(--tpi-text) 4%, var(--tpi-bg));
+      border: 1px solid var(--tpi-border);
+      border-radius: 8px;
+      margin-top: 1.25rem;
+    }
     @media (max-width: 560px) {
-      .banner-title-row,
       .workspace-header {
         align-items: flex-start;
         flex-direction: column;
@@ -635,7 +668,9 @@ export class CohortGeneralPageComponent {
   private readonly sectionsService = inject(SectionsService);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
+  readonly isStudent = this.facade.isStudent;
   readonly roleLabel = this.facade.roleLabel;
+  readonly cohortSettings = computed(() => readCohortSettings(this.cohort()?.settings));
   readonly courseBaseName = computed(() => {
     const cohort = this.cohort();
     return cohort ? cohortDisplayName(cohort) : 'Curso';
@@ -866,6 +901,18 @@ export class CohortGeneralPageComponent {
       section.id,
       'settings',
     ]);
+  }
+
+  openSectionDetail(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'sections', section.id]);
+  }
+
+  openSectionInRoadmap(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/roadmap/play', cohortId, section.id]);
   }
 
   toggleSectionVisibility(section: SectionResponse): void {

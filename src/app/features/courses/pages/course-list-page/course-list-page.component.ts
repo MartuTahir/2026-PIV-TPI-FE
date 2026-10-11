@@ -15,6 +15,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseAccounting } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -352,6 +354,7 @@ export class CourseListPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly appearance = inject(AppearanceService);
+  private readonly accounting = inject(AccountingService);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -362,11 +365,24 @@ export class CourseListPageComponent {
   );
 
   /**
-   * Courses of the student variant: the cohorts of the authenticated user,
-   * from the same `/me` response the facade already loads. The gamified
-   * extras (progress, level, lives, pending) have no contract yet.
+   * Courses of the student variant: active and archived cohorts of the authenticated user,
+   * enriched with accounting / gamification stats.
    */
-  readonly studentCourses = computed(() => this.facade.cohorts().map(toStudentCourse));
+  readonly studentCourses = computed(() => {
+    const cohorts = this.facade.cohorts();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseAccounting>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
+
+    return cohorts
+      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .map(cohort => {
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(cohort, acc);
+      });
+  });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
   readonly enterLabel = computed(() =>
@@ -442,9 +458,9 @@ export class CourseListPageComponent {
     this.facade.reload();
   }
 
-  /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
+  /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    void this.router.navigate(['/courses', cohortId]);
   }
 
   /** Navigates to the cohort detail overview page. */

@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
+import { AuthService } from '../../../core/auth/auth.service';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
@@ -14,6 +15,7 @@ import { CoursesService } from './courses.service';
 @Injectable({ providedIn: 'root' })
 export class CohortContextFacade {
   private readonly coursesService = inject(CoursesService);
+  private readonly authService = inject(AuthService);
 
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
@@ -37,10 +39,36 @@ export class CohortContextFacade {
   readonly isLoaded = computed<boolean>(() => this.cohort() !== null);
 
   /**
+   * Whether the authenticated user is an enrolled student in this cohort.
+   */
+  readonly isStudent = computed<boolean>(() => {
+    const memRole = this.membership()?.role;
+    if (memRole === MembershipRole.Student) {
+      return true;
+    }
+    if (
+      memRole === MembershipRole.Manager ||
+      memRole === MembershipRole.Professor ||
+      memRole === MembershipRole.ReadOnlyProfessor
+    ) {
+      return false;
+    }
+    const legacyRole = this.cohort()?.professorRole;
+    if (legacyRole) {
+      return false;
+    }
+    const authRole = this.authService.currentUser()?.role?.toUpperCase();
+    return authRole === 'STUDENT';
+  });
+
+  /**
    * Whether the authenticated professor holds write/mutation permissions.
-   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY.
+   * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
    */
   readonly canWrite = computed<boolean>(() => {
+    if (this.isStudent()) {
+      return false;
+    }
     const mem = this.membership();
     if (mem) {
       return mem.canWrite;
@@ -62,16 +90,24 @@ export class CohortContextFacade {
     if (memRole === MembershipRole.Manager) {
       return 'Gestor';
     }
-    if (memRole === MembershipRole.ReadOnlyProfessor || (!this.canWrite() && memRole)) {
+    if (memRole === MembershipRole.ReadOnlyProfessor) {
       return 'Profesor Solo Lectura';
     }
     if (memRole === MembershipRole.Professor) {
       return 'Profesor';
     }
+    if (memRole === MembershipRole.Student) {
+      return 'Estudiante';
+    }
 
     const legacyRole = this.cohort()?.professorRole;
     if (legacyRole === CohortRole.Manager) return 'Gestor';
     if (legacyRole === CohortRole.ReadOnlyProfessor) return 'Profesor Solo Lectura';
+    if (legacyRole === CohortRole.Professor) return 'Profesor';
+
+    if (this.isStudent()) {
+      return 'Estudiante';
+    }
     return 'Profesor';
   });
 

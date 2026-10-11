@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
@@ -85,11 +94,15 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       </header>
 
       <div class="card-body">
+        @if (settings().description) {
+          <p class="course-description">{{ settings().description }}</p>
+        }
+
         <div class="meta-chips-grid">
-          <div class="info-chip dates-chip" aria-label="Período de inscripción">
+          <div class="info-chip dates-chip" aria-label="Período de cursada">
             <generic-icon name="clock" [size]="16" />
             <div class="chip-content">
-              <span class="chip-label">Período de inscripción</span>
+              <span class="chip-label">Período</span>
               <span class="chip-value dates-text">
                 {{ formattedStartDate() }} — {{ formattedEndDate() }}
               </span>
@@ -99,16 +112,50 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           </div>
 
-          <div class="info-chip prof-chip" aria-label="Cuerpo docente">
-            <generic-icon name="user" [size]="16" />
-            <div class="chip-content">
-              <span class="chip-label">Cuerpo Docente</span>
-              <span class="prof-text">
-                {{ professorsDisplay() }}
-              </span>
+          @if (tutorsList().length > 0) {
+            <div class="teaching-team" aria-label="Equipo docente">
+              <span class="team-label">Equipo docente:</span>
+              <div class="tutors-chips-group">
+                @for (tutor of tutorsList(); track tutor.name) {
+                  <div
+                    class="tutor-chip"
+                    [class.is-current-user]="tutor.isCurrentUser"
+                    [title]="tutor.email || tutor.name"
+                  >
+                    <span class="tutor-avatar">{{ tutorInitial(tutor.name) }}</span>
+                    <span class="tutor-name">
+                      {{ tutor.name }}
+                      @if (tutor.isCurrentUser) {
+                        <strong class="you-badge">(tú)</strong>
+                      }
+                    </span>
+                    @if (tutor.role) {
+                      <span class="tutor-role">({{ tutor.role }})</span>
+                    }
+                  </div>
+                }
+              </div>
             </div>
-          </div>
+          } @else {
+            <div class="info-chip prof-chip" aria-label="Cuerpo docente">
+              <generic-icon name="user" [size]="16" />
+              <div class="chip-content">
+                <span class="chip-label">Cuerpo Docente</span>
+                <span class="prof-text">
+                  {{ professorsDisplay() }}
+                </span>
+              </div>
+            </div>
+          }
         </div>
+
+        @if (settings().tags && settings().tags.length > 0) {
+          <div class="tags-group" aria-label="Etiquetas del curso">
+            @for (tag of settings().tags; track tag) {
+              <span class="tag-chip">#{{ tag }}</span>
+            }
+          </div>
+        }
 
         @if (cohort().invitationCode) {
           <div class="invitation-container" aria-label="Código de invitación">
@@ -301,9 +348,104 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       color: var(--tpi-text-secondary);
     }
 
+    .course-description {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--tpi-text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
     .meta-chips-grid {
       display: grid;
       gap: 0.5rem;
+    }
+
+    .teaching-team {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+    }
+
+    .team-label {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--tpi-text-secondary);
+      font-weight: 600;
+    }
+
+    .tutors-chips-group {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .tutor-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.15rem 0.5rem;
+      background: var(--tpi-bg-card, rgba(255, 255, 255, 0.05));
+      border: 1px solid var(--border-subtle);
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      color: var(--tpi-text);
+    }
+
+    .tutor-chip.is-current-user {
+      background: color-mix(in srgb, var(--tpi-primary) 15%, var(--bg-surface-alt));
+      border-color: color-mix(in srgb, var(--tpi-primary) 40%, var(--border-subtle));
+      font-weight: 500;
+    }
+
+    .tutor-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.2rem;
+      height: 1.2rem;
+      background: var(--tpi-primary);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: bold;
+      border-radius: 50%;
+    }
+
+    .you-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--tpi-primary);
+      margin-left: 0.15rem;
+    }
+
+    .tutor-role {
+      font-size: 0.7rem;
+      color: var(--tpi-text-secondary);
+    }
+
+    .tags-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .tag-chip {
+      font-size: 0.75rem;
+      color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 500;
+      border: 1px solid color-mix(in srgb, var(--tpi-primary) 20%, transparent);
     }
 
     .info-chip,
@@ -374,6 +516,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortCardComponent {
+  private readonly authService = inject(AuthService);
+
   readonly cohort = input.required<CourseCohortItem>();
 
   readonly viewCohort = output<CourseCohortItem>();
@@ -383,8 +527,9 @@ export class CohortCardComponent {
 
   readonly copySuccess = signal(false);
 
+  readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
-  readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
+  readonly color = computed(() => this.settings().color);
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;
@@ -396,6 +541,62 @@ export class CohortCardComponent {
   });
 
   readonly canMutate = this.isWriteRole;
+
+  readonly tutorsList = computed<
+    { name: string; email?: string; role?: string; isCurrentUser?: boolean }[]
+  >(() => {
+    const rawProfs = this.cohort().settings?.['professors'];
+    if (Array.isArray(rawProfs) && rawProfs.length > 0) {
+      const currentUser = this.authService.currentUser();
+      const currentEmail = currentUser?.email?.toLowerCase().trim();
+      const currentUserId = currentUser?.id;
+      const currentFullName = `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`
+        .trim()
+        .toLowerCase();
+
+      return rawProfs
+        .filter(
+          (p): p is Record<string, unknown> | string =>
+            (typeof p === 'object' && p !== null) || typeof p === 'string',
+        )
+        .map(p => {
+          if (typeof p === 'object') {
+            const name = typeof p['name'] === 'string' ? p['name'] : 'Profesor';
+            const email = typeof p['email'] === 'string' ? p['email'] : undefined;
+            const role = typeof p['role'] === 'string' ? p['role'] : undefined;
+            const id =
+              typeof p['id'] === 'string'
+                ? p['id']
+                : typeof p['professorId'] === 'string'
+                  ? p['professorId']
+                  : undefined;
+
+            const matchesEmail =
+              email !== undefined &&
+              currentEmail !== undefined &&
+              email.toLowerCase().trim() === currentEmail;
+            const matchesId =
+              id !== undefined && currentUserId !== undefined && id === currentUserId;
+            const matchesName =
+              currentFullName.length > 0 && name.toLowerCase().trim() === currentFullName;
+
+            const isCurrentUser = matchesEmail || matchesId || matchesName;
+
+            return { name, email, role, isCurrentUser };
+          }
+          const str = String(p);
+          const isCurrentUser =
+            currentFullName.length > 0 && str.toLowerCase().trim() === currentFullName;
+          return { name: str, isCurrentUser };
+        });
+    }
+    return [];
+  });
+
+  tutorInitial(name: string): string {
+    const trimmed = name.trim();
+    return trimmed.length > 0 ? trimmed.charAt(0).toUpperCase() : 'T';
+  }
 
   readonly durationLabel = computed<string>(() => {
     const start = this.cohort().startDate;

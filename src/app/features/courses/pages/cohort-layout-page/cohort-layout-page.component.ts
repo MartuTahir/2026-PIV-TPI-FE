@@ -46,6 +46,7 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
         <app-cohort-professor-header
           [cohort]="currentCohort"
           [canWrite]="canWrite()"
+          [isStudent]="isStudent()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
           [regenerateError]="regenerateCodeError()"
@@ -53,11 +54,15 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           (regenerate)="regenerateInvitationCode()"
         />
 
-        <app-cohort-professor-nav [cohortId]="currentCohort.id" [canWrite]="canWrite()" />
+        <app-cohort-professor-nav
+          [cohortId]="currentCohort.id"
+          [canWrite]="canWrite()"
+          [isStudent]="isStudent()"
+        />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
-            @if (isReadOnly()) {
+            @if (isReadOnly() && !isStudent()) {
               <generic-callout tone="neutral" title="Acceso de solo lectura">
                 <p>
                   Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
@@ -125,6 +130,7 @@ export class CohortLayoutPageComponent {
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
+  readonly isStudent = this.facade.isStudent;
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;

@@ -173,8 +173,9 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
 
     .courses-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
-      gap: 1.25rem;
+      grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+      gap: 1.5rem;
+      align-items: stretch;
     }
 
     .courses-rows {
