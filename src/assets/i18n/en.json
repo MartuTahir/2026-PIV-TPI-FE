@@ -2431,6 +2431,19 @@
           "LIFE_REVERSAL": "Reversal"
         }
       }
+    },
+    "purchases": {
+      "title": "Purchases in progress",
+      "total": "{{ amount }} coins reserved",
+      "empty": "You have no purchases in progress.",
+      "loading": "Loading your purchases in progress...",
+      "expires": "The reservation expires on {{ when }}",
+      "coins": "{{ amount }} coins",
+      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Market purchase",
+        "AUCTION_BID": "Auction bid"
+      }
     }
   }
 }

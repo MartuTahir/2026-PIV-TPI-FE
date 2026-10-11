@@ -47,6 +47,12 @@
         <app-economy-inventory [course]="loaded" />
       } @else {
         <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <app-pending-purchases
+          [purchases]="pendingPurchases.value()"
+          [loading]="pendingPurchases.isLoading()"
+          [error]="pendingPurchasesError()"
+          (retry)="pendingPurchases.reload()"
+        />
         <div class="wallet">
           <app-wallet-movements
             [movements]="movements()"

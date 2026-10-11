@@ -6,10 +6,12 @@ import {
   CourseRef,
   EquipSummary,
   ItemScope,
+  PendingPurchase,
 } from '../accounting.models';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
+  BackendActiveCoinHolds,
   BackendEquipSummary,
   BackendEquipSummaryItem,
   BackendInventoryItem,
@@ -114,4 +116,16 @@ export function toEquipSummary(summary: BackendEquipSummary): EquipSummary {
     equipped,
     reserved,
   };
+}
+
+/** Purchases in progress, soonest expiration first, from the student's PENDING coin holds. */
+export function toPendingPurchases(response: BackendActiveCoinHolds): PendingPurchase[] {
+  return response.activeHolds
+    .map(hold => ({
+      holdId: hold.holdId,
+      kind: hold.orderType,
+      amount: hold.amount,
+      expiresAt: new Date(hold.expiresAt),
+    }))
+    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
 }

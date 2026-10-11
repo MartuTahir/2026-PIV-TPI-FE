@@ -129,3 +129,22 @@ export interface BackendItemHistoryEntry {
   consumedDatetime: string | null;
   createdDatetime: string;
 }
+
+/** Kind of Market order a coin hold backs (`HoldOrderType`). */
+export type BackendHoldOrderType = 'DIRECT_PURCHASE' | 'AUCTION_BID';
+
+/** One PENDING coin hold of the student (`ActiveCoinHoldView`). */
+export interface BackendActiveCoinHold {
+  holdId: string;
+  orderId: string;
+  orderType: BackendHoldOrderType;
+  /** Coins held. */
+  amount: number;
+  /** When the reservation expires, ISO-8601 UTC. */
+  expiresAt: string;
+}
+
+/** PENDING coin holds of the student, soonest expiration first (`ActiveCoinHoldsResponse`). */
+export interface BackendActiveCoinHolds {
+  activeHolds: BackendActiveCoinHold[];
+}
