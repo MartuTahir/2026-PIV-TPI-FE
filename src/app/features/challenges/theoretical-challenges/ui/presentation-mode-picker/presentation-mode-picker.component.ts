@@ -58,14 +58,22 @@ const MODE_OPTIONS: readonly ModeOption[] = [
         Cambia solo cómo lo ve el alumno: las preguntas y la nota son las mismas. En los modos de
         juego, el escenario es el del mundo del roadmap en el que está el desafío.
       </p>
+      @if (savedMode() === 'CLASSIC') {
+        <p class="hint">Un cuestionario clásico no puede pasar a arcade.</p>
+      }
       <div class="mode-options">
         @for (option of options; track option.mode) {
-          <label class="mode-option" [class.selected]="isSelected(option)">
+          <label
+            class="mode-option"
+            [class.selected]="isSelected(option)"
+            [class.disabled]="!isAllowed(option)"
+          >
             <input
               type="radio"
               name="presentation-mode"
               [value]="option.mode"
               [checked]="isSelected(option)"
+              [disabled]="!isAllowed(option)"
               (change)="choose(option)"
             />
             <div class="mini-screen" aria-hidden="true" inert>
@@ -135,6 +143,11 @@ const MODE_OPTIONS: readonly ModeOption[] = [
       .mode-option.selected {
         border-color: var(--color-brand, #0c2e32);
         box-shadow: 0 0 0 2px var(--color-brand, #0c2e32);
+      }
+
+      .mode-option.disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
       }
 
       .mode-option:has(input:focus-visible) {
@@ -210,6 +223,13 @@ export class PresentationModePickerComponent {
   /** The roadmap world of the challenge: the arcade preview is drawn with its scene. */
   readonly world = input<RoadmapWorld>(DEFAULT_WORLD);
 
+  /**
+   * The mode the quiz was already saved with, when it exists. A classic quiz never becomes an
+   * arcade one (decision of 11/10); an arcade quiz can still be played in the classic mode.
+   * Null for a new quiz, which can pick any mode.
+   */
+  readonly savedMode = input<PresentationMode | null>(null);
+
   readonly options = MODE_OPTIONS;
 
   readonly sampleQuestions = SAMPLE_QUESTIONS;
@@ -224,10 +244,22 @@ export class PresentationModePickerComponent {
   }
 
   /**
-   * Chooses a card's mode.
+   * Whether a card can be chosen: everything for a new quiz, but never the arcade for a quiz
+   * saved as classic.
+   * @param option the card
+   * @returns false for the arcade card of a classic quiz
+   */
+  isAllowed(option: ModeOption): boolean {
+    return !(this.savedMode() === 'CLASSIC' && option.mode === 'ARCADE');
+  }
+
+  /**
+   * Chooses a card's mode, unless the quiz's saved mode forbids it.
    * @param option the card
    */
   choose(option: ModeOption): void {
-    this.value.set(option.mode);
+    if (this.isAllowed(option)) {
+      this.value.set(option.mode);
+    }
   }
 }

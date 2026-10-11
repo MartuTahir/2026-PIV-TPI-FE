@@ -55,6 +55,34 @@ describe('TypewriterPadComponent', () => {
     });
   });
 
+  it('takes the focus when it opens, so the student types without a click (H3)', () => {
+    fixture = TestBed.createComponent(TypewriterPadComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('input'),
+    );
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  it('sends the text from the "Entregar" button of the machine, as Enter does', () => {
+    render();
+    type('Hola');
+
+    pad.send();
+
+    expect(confirmed).toEqual(['Hola']);
+  });
+
+  it('does not send anything from "Entregar" when it is locked', () => {
+    render({ value: 'Hola', locked: true });
+
+    pad.send();
+
+    expect(confirmed).toEqual([]);
+  });
+
   it('confirms the typed text with Enter', () => {
     render();
 

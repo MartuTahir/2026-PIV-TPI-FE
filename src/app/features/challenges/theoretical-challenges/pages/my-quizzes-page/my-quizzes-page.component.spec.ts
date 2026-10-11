@@ -79,9 +79,9 @@ describe('MyQuizzesPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
-    expect(emptyState?.getAttribute('title')).toBe('Todavia no armaste ningun cuestionario');
+    expect(emptyState?.getAttribute('title')).toBe('Todavía no armaste ningún cuestionario');
     expect(emptyState?.getAttribute('description')).toBe(
-      'Elegi preguntas de tu banco y arma tu primer cuestionario.',
+      'Elegí preguntas de tu banco y armá tu primer cuestionario.',
     );
   });
 

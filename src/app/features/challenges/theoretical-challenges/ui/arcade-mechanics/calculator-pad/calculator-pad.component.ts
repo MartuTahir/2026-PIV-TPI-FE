@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -244,6 +246,7 @@ export class CalculatorPadComponent {
   protected readonly saved = signal('');
 
   private readonly sound = inject(MechanicSound);
+  private readonly injector = inject(Injector);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   private readonly lcd = viewChild.required<ElementRef<HTMLElement>>('lcd');
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -255,6 +258,15 @@ export class CalculatorPadComponent {
       untracked(() => this.display.set(saved === null ? EMPTY : sanitize(saved)));
     });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.pressTimer));
+    // The student types at once, without a click first (H3).
+    afterNextRender(() => this.field().nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  /** Sends the number on the display, as "=" or Enter do: the "Entregar" button of the machine calls it. */
+  send(): void {
+    this.confirmAnswer();
   }
 
   /** Taps on the pad keep the hidden input focused, so the keyboard keeps working. */

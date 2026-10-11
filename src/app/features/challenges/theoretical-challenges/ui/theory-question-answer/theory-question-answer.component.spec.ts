@@ -136,6 +136,32 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(emitted).toBe(false);
   });
 
+  describe('name of the radio group (a11y 9)', () => {
+    const groupName = (host: HTMLElement): string | undefined => {
+      const group = host.querySelector('[role="radiogroup"], fieldset.tpi-radio-group');
+      const id = group?.getAttribute('aria-labelledby');
+      return id
+        ? host.querySelector(`#${id}`)?.textContent?.trim()
+        : group?.querySelector('legend')?.textContent?.trim();
+    };
+
+    it('names the radio group of a multiple choice with the statement', () => {
+      const { fixture } = render({ statement: '¿Qué puerto usa HTTPS?' });
+
+      expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Qué puerto usa HTTPS?');
+    });
+
+    it('names the radio group of a true or false with the statement', () => {
+      const { fixture } = render({
+        statement: '¿Java es compilado?',
+        type: 'TRUE_FALSE',
+        payload: {},
+      });
+
+      expect(groupName(fixture.nativeElement as HTMLElement)).toBe('¿Java es compilado?');
+    });
+  });
+
   describe('points in the scale of the content (HU71)', () => {
     const badges = (fixture: ComponentFixture<TheoryQuestionAnswerComponent>): string[] =>
       Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('generic-badge')).map(
@@ -260,6 +286,14 @@ describe('TheoryQuestionAnswerComponent', () => {
       expect(blank(fixture, 2).querySelector('input')).not.toBeNull();
       expect(blank(fixture, 3).querySelector('select')).not.toBeNull();
       expect(blank(fixture, 4).querySelector('input[type="number"]')).not.toBeNull();
+    });
+
+    it('asks to pick an option with its accent: "Elegí" (H8)', () => {
+      const { fixture } = render(CLOZE);
+
+      const select = blank(fixture, 1).querySelector('select');
+      expect(select?.textContent).toContain('Elegí');
+      expect(select?.textContent).not.toContain('Elegi ');
     });
 
     it('answers each subtype with the JSON the backend corrector reads', () => {

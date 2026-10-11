@@ -156,7 +156,7 @@
             "
           >
             <span class="door-sign">{{ spot.letter }}</span>
-            @if (gapLabel(spot); as label) {
+            @if (firstOfGapLabel(i, k); as label) {
               <span class="gap-tag">{{ label }}</span>
             }
           </div>
@@ -495,9 +495,13 @@
     <div
       #dialogBox
       class="dialog"
+      cdkTrapFocus
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'theoretical.arcade.walkway.character' | t: { number: dialog.index + 1 }"
+      [attr.aria-label]="
+        'theoretical.arcade.walkway.questionNamed'
+          | t: { number: dialog.index + 1, statement: dialog.question.statement }
+      "
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
@@ -524,9 +528,13 @@
     <!-- The machine comes to the front: the question on top, its pad below, as in the dialog. -->
     <div
       class="dialog machine-dialog"
+      cdkTrapFocus
       role="dialog"
       aria-modal="true"
-      [attr.aria-label]="'theoretical.arcade.walkway.question' | t: { number: machine.index + 1 }"
+      [attr.aria-label]="
+        'theoretical.arcade.walkway.questionNamed'
+          | t: { number: machine.index + 1, statement: machine.question.statement }
+      "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
     >
@@ -570,19 +578,34 @@
           >
             Sonido: {{ soundOn() ? 'sí' : 'no' }}
           </button>
-          <button type="button" class="pixel-button" (click)="closeMachine()">
-            Seguir caminando
-          </button>
+          @if (machine.locked) {
+            <button type="button" class="pixel-button" (click)="closeMachine()">
+              Seguir caminando
+            </button>
+          } @else {
+            <button type="button" class="pixel-button" (click)="deliverMachine()">
+              {{ 'theoretical.arcade.walkway.deliver' | t }}
+            </button>
+          }
         </div>
       </div>
     </div>
   }
+
+  <!-- The region exists before its text, so a screen reader announces the answer left. -->
+  <div class="sent-mark" role="status">
+    @if (sentMark()) {
+      <app-sent-check size="2.5rem" />
+      <span>{{ 'theoretical.arcade.walkway.sent' | t }}</span>
+    }
+  </div>
 
   @if (confirmingExit()) {
     <!-- The door asks before submitting, in the same box as the characters. -->
     <div
       #exitBox
       class="dialog exit-dialog"
+      cdkTrapFocus
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="exit-question"
@@ -637,7 +660,12 @@
       </button>
     </div>
 
-    <div class="touch-controls" aria-hidden="true">
+    <!-- Only on a touch screen: elsewhere they are hidden and inert, so nothing focusable hides from a screen reader. -->
+    <div
+      class="touch-controls"
+      [hidden]="!touchControls()"
+      [attr.inert]="touchControls() ? null : ''"
+    >
       <button
         type="button"
         tabindex="-1"

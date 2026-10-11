@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -164,6 +166,7 @@ export class TypewriterPadComponent {
   protected readonly saved = signal('');
 
   private readonly sound = inject(MechanicSound);
+  private readonly injector = inject(Injector);
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
   /** The characters on the sheet, in order. */
@@ -187,6 +190,17 @@ export class TypewriterPadComponent {
       untracked(() => this.load(saved ?? ''));
     });
     inject(DestroyRef).onDestroy(() => this.timers.forEach(id => clearTimeout(id)));
+    // The student types at once, without a click first (H3).
+    afterNextRender(() => this.field().nativeElement.focus({ preventScroll: true }), {
+      injector: this.injector,
+    });
+  }
+
+  /** Sends the text on the sheet, as Enter does: the "Entregar" button of the machine calls it. */
+  send(): void {
+    if (!this.locked()) {
+      this.submit();
+    }
   }
 
   /** Taps on the machine keep the hidden input focused, so the keyboard keeps working. */

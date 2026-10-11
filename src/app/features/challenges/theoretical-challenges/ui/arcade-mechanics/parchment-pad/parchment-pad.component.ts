@@ -112,6 +112,11 @@ export class ParchmentPadComponent {
     this.sealPressed.set(pressed && !this.locked());
   }
 
+  /** Seals the answer, as Ctrl+Enter does: the "Entregar" button of the machine calls it. */
+  send(): void {
+    this.submit();
+  }
+
   /** Seals the answer. A blank parchment is no answer, as in the dialog, so nothing is sent. */
   protected submit(): void {
     if (this.locked()) return;

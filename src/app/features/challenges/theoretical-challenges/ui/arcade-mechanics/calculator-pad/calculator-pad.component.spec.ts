@@ -56,7 +56,27 @@ describe('CalculatorPadComponent', () => {
     });
   });
 
-  it('confirms the typed number and emits it as a number', () => {
+  it('takes the focus when it opens, so the student types without a click (H3)', () => {
+    fixture = TestBed.createComponent(CalculatorPadComponent);
+    document.body.appendChild(fixture.nativeElement as HTMLElement);
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(
+      (fixture.nativeElement as HTMLElement).querySelector('input'),
+    );
+    (fixture.nativeElement as HTMLElement).remove();
+  });
+
+  it('sends the number from the "Entregar" button of the machine, as Enter does', () => {
+    render();
+    type('42');
+
+    pad.send();
+
+    expect(confirmed).toEqual([42]);
+  });
+
+  it('$1', () => {
     render();
 
     type('12.5');

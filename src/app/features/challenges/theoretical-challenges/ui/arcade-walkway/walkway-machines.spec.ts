@@ -9,7 +9,7 @@ import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calcu
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { sceneArt, SceneArt } from './arcade-scenes';
-import { ArcadeWalkwayComponent, WalkwayNavigation } from './arcade-walkway.component';
+import { ArcadeWalkwayComponent, TALK_RANGE, WalkwayNavigation } from './arcade-walkway.component';
 import { stationOf } from './walkway-stations';
 
 /** The meadow without the extras, as the walkway's own tests play on. */
@@ -132,6 +132,26 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(walkway.promptLabel()).toBe('E: escribir en el atril');
     });
 
+    it('shows the question once: nothing near the machine, the sign after E on its character (H4)', () => {
+      const host = render();
+
+      for (const index of [0, 1, 2]) {
+        walkway.playerX.set(walkway.npcX(index));
+        fixture.detectChanges();
+        expect(host.querySelector('.question-sign')).toBeNull();
+        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'e' }));
+        fixture.detectChanges();
+
+        expect(host.querySelector('.question-sign')?.textContent).toContain(
+          questions[index].statement,
+        );
+        walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+        standAtMachine(index);
+        expect(host.querySelector('.question-sign')).toBeNull();
+      }
+    });
+
     it('opens the calculator on E next to it, and the typewriter on the next question', () => {
       render();
 
@@ -176,6 +196,53 @@ describe('walkway machines (typewriter and calculator)', () => {
       expect(answered).toHaveBeenCalledWith({ itemVersionId: 31, response: { value: 12.5 } });
       expect(padOf(CalculatorPadComponent)).toBeNull();
       expect(walkway.busy()).toBe(false);
+    });
+
+    it('replaces "Seguir caminando" with "Entregar", which sends the pad and closes it (4.6)', () => {
+      const host = render();
+      const answered = vi.fn();
+      walkway.answer.subscribe(answered);
+      standAtMachine(1);
+      walkway.interact();
+      fixture.detectChanges();
+      const tools = host.querySelector('.machine-tools')!;
+      expect(tools.textContent).not.toContain('Seguir caminando');
+      const input = host.querySelector<HTMLInputElement>('app-typewriter-pad input')!;
+      for (const ch of 'O(n)') {
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }),
+        );
+      }
+
+      const deliver = Array.from(tools.querySelectorAll('button')).find(button =>
+        button.textContent?.includes('theoretical.arcade.walkway.deliver'),
+      );
+      deliver!.click();
+      fixture.detectChanges();
+
+      expect(answered).toHaveBeenCalledWith({ itemVersionId: 32, response: { answer: 'O(n)' } });
+      expect(padOf(TypewriterPadComponent)).toBeNull();
+    });
+
+    it('shows the "sent" mark for a moment once an answer leaves a machine (4.6)', () => {
+      vi.useFakeTimers();
+      try {
+        const host = render();
+        standAtMachine(0);
+        walkway.interact();
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).toBeNull();
+
+        padOf(CalculatorPadComponent)!.confirm.emit(12.5);
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).not.toBeNull();
+
+        vi.advanceTimersByTime(1200);
+        fixture.detectChanges();
+        expect(host.querySelector('.sent-mark app-sent-check')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('answers a SHORT_ANSWER question with its answer, in the dialog shape', () => {
@@ -419,6 +486,9 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
     const host = render(cloze, 'FREE', {
       41: { blanks: [{ index: 0, response: { selectedIndex: 1 } }] },
     });
+    walkway.playerX.set(walkway.npcX(0) - TALK_RANGE / 2);
+    fixture.detectChanges();
+    walkway.interact();
     walkway.playerX.set(walkway.spotX(0, 0));
     fixture.detectChanges();
 
@@ -428,10 +498,18 @@ describe('walkway cloze (the blanks of a text, one station each)', () => {
     );
   });
 
-  it('puts a "Hueco N" tag over the doors and machines of each blank', () => {
+  it('puts one "Hueco N" tag per blank, over its first door or its machine (H4)', () => {
     const host = render();
 
     const tags = Array.from(host.querySelectorAll('.gap-tag'), tag => tag.textContent.trim());
-    expect(tags).toEqual(['Hueco 1', 'Hueco 1', 'Hueco 2']);
+    expect(tags).toEqual(['Hueco 1', 'Hueco 2']);
+  });
+
+  it('keeps the hint over the player under the question sign (H4)', () => {
+    render();
+
+    const bottom = walkway.promptBottom();
+    expect(bottom.startsWith('min(')).toBe(true);
+    expect(bottom.endsWith(', 46cqh)')).toBe(true);
   });
 });

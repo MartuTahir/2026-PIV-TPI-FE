@@ -15,6 +15,8 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { CdkTrapFocus } from '@angular/cdk/a11y';
+
 import { TPipe } from '../../../../../core/i18n';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
@@ -39,6 +41,7 @@ import { calculatorCasing, MachineSkin, MECHANICS_ART } from '../arcade-mechanic
 import { MechanicSound } from '../arcade-mechanics/mechanic-sound';
 import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchment-pad.component';
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
+import { SentCheckComponent } from '../sent-check/sent-check.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
 import {
   blankAnswerText,
@@ -60,6 +63,12 @@ import {
   withDelivery,
   withPlank,
 } from './walkway-stations';
+
+/** The highest the hint over the player goes, in cqh, so it stays under the question sign. */
+const PROMPT_CEILING = 46;
+
+/** How long the "sent" mark of a machine stays on screen, in milliseconds. */
+const SENT_MARK_MS = 1100;
 
 /** The machine a spot opens, or null for a spot that is no machine. */
 const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 'LECTERN' | null =>
@@ -251,10 +260,12 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
 @Component({
   selector: 'app-arcade-walkway',
   imports: [
+    CdkTrapFocus,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
+    SentCheckComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
@@ -267,6 +278,9 @@ export class ArcadeWalkwayComponent {
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
   private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  private readonly calculatorPad = viewChild(CalculatorPadComponent);
+  private readonly typewriterPad = viewChild(TypewriterPadComponent);
+  private readonly parchmentPad = viewChild(ParchmentPadComponent);
 
   /** The questions, one character each, in the student's order. */
   readonly questions = input.required<StudentQuestion[]>();
@@ -384,6 +398,18 @@ export class ArcadeWalkwayComponent {
 
   /** The spot of that machine, from 0: in a `CLOZE`, its blank is the one the machine answers. */
   readonly machineSpot = signal<number | null>(null);
+
+  /** Whether the screen is touch: only then the on-screen arrows exist, and the rest of the time they are inert. */
+  readonly touchControls = signal(
+    typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches,
+  );
+
+  /** Whether the "sent" mark of a machine is showing: it lasts a moment after "Entregar" or Enter. */
+  readonly sentMark = signal(false);
+
+  private sentTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly sound = inject(MechanicSound);
 
@@ -703,17 +729,29 @@ export class ArcadeWalkwayComponent {
     return gapOfSpot(near && this.stations()[near.question]?.spots[near.spot]);
   });
 
-  /** The question whose spots the player is among, for the sign over the scene. */
-  readonly sign = computed<(Station & { index: number; question: StudentQuestion }) | null>(() => {
+  /** The station whose spots the player is among, from 0, or -1 when they are away from all. */
+  private readonly stationInReach = computed(() => {
     const x = this.playerX();
-    const index = this.stations().findIndex(
+    return this.stations().findIndex(
       (station, i) =>
         station !== null &&
         x >= this.npcX(i) - TALK_RANGE &&
         x <= this.spotX(i, station.spots.length - 1) + this.spotGap() / 2,
     );
-    const station = this.stations()[index];
-    return index === -1 || !station
+  });
+
+  /**
+   * The question the student asked about by talking to its character (E), from 0, or null. Its
+   * sign shows only then: coming near the doors shows nothing, so the question is never twice
+   * on screen. It closes when the player walks away from the station.
+   */
+  readonly signIndex = signal<number | null>(null);
+
+  /** The question of the sign over the scene: the one the student talked to, while in reach. */
+  readonly sign = computed<(Station & { index: number; question: StudentQuestion }) | null>(() => {
+    const index = this.signIndex();
+    const station = index === null ? null : this.stations()[index];
+    return index === null || !station || index !== this.stationInReach()
       ? null
       : { ...station, index, question: this.questions()[index] };
   });
@@ -846,8 +884,16 @@ export class ArcadeWalkwayComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(() => {
+      clearTimeout(this.sentTimer);
       this.stopWalking();
       this.stopTour();
+    });
+    // Walking away from the station of an open sign closes it.
+    effect(() => {
+      const open = this.signIndex();
+      if (open !== null && open !== this.stationInReach()) {
+        untracked(() => this.signIndex.set(null));
+      }
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
@@ -921,6 +967,20 @@ export class ArcadeWalkwayComponent {
   gapLabel(spot: Spot): string | null {
     const gap = blankOf(spot);
     return gap === undefined ? null : `Hueco ${gap + 1}`;
+  }
+
+  /**
+   * The "Hueco N" tag of a door, only on the first door of its blank: the doors of one blank
+   * share a single tag instead of repeating it over each one (H4).
+   * @param index the question, from 0
+   * @param spotIndex the spot, from 0
+   * @returns the tag, or null for a door that is not the first of its blank
+   */
+  firstOfGapLabel(index: number, spotIndex: number): string | null {
+    const spots = this.stations()[index]?.spots ?? [];
+    const gap = blankOf(spots[spotIndex]);
+    const repeated = spots.slice(0, spotIndex).some(spot => blankOf(spot) === gap);
+    return gap === undefined || repeated ? null : `Hueco ${gap + 1}`;
   }
 
   /**
@@ -1037,13 +1097,21 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Whether a question already has an answer.
+   * Whether a question already has its answer. A `CLOZE` only counts once every blank has one:
+   * with some left it keeps its question mark and stays out of the counter (H2).
    * @param itemVersionId the question
-   * @returns true when the answer is not empty
+   * @returns true when the answer is complete
    */
   isAnswered(itemVersionId: number): boolean {
     const response = this.answers()[itemVersionId];
-    return response !== undefined && response !== null;
+    if (response === undefined || response === null) {
+      return false;
+    }
+    const index = this.questions().findIndex(question => question.itemVersionId === itemVersionId);
+    const station = this.stations()[index];
+    return station?.mechanic === 'CLOZE'
+      ? clozeComplete(response, blankCountOf(station.spots))
+      : true;
   }
 
   /**
@@ -1074,12 +1142,7 @@ export class ArcadeWalkwayComponent {
    * @returns true when nothing is left to answer
    */
   private answeredInFull(index: number): boolean {
-    const question = this.questions()[index];
-    const response = this.answers()[question.itemVersionId];
-    const station = this.stations()[index];
-    return station?.mechanic === 'CLOZE'
-      ? clozeComplete(response, blankCountOf(station.spots))
-      : this.isAnswered(question.itemVersionId);
+    return this.isAnswered(this.questions()[index].itemVersionId);
   }
 
   /**
@@ -1102,6 +1165,11 @@ export class ArcadeWalkwayComponent {
           this.closeDialog();
         }
       }
+      return;
+    }
+    if (event.key === 'Escape' && this.signIndex() !== null) {
+      event.preventDefault();
+      this.closeSign();
       return;
     }
     if (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key)) {
@@ -1198,7 +1266,32 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (near !== null && !this.isLocked(near)) {
-      this.openDialog(near);
+      this.talkOrShowSign(near);
+    }
+  }
+
+  /**
+   * Puts the sign away with Escape. As closing the dialog does, it counts the character as talked
+   * to, so in `FORWARD_ONLY` a question can be left without an answer.
+   */
+  closeSign(): void {
+    const index = this.signIndex();
+    if (index !== null) {
+      this.signIndex.set(null);
+      this.markVisited(index);
+    }
+  }
+
+  /**
+   * Talking to a character with a station shows its question on the sign, and the student answers
+   * on the doors, the bridge or the machine. A question with no station keeps the dialog.
+   * @param index the question, from 0
+   */
+  private talkOrShowSign(index: number): void {
+    if (this.stations()[index]) {
+      this.signIndex.set(index);
+    } else {
+      this.openDialog(index);
     }
   }
 
@@ -1603,6 +1696,21 @@ export class ArcadeWalkwayComponent {
     const spotIndex = this.machineSpot();
     this.answerSpot(index, blankOf(this.stations()[index]?.spots[spotIndex ?? -1]), response);
     this.closeMachine();
+    if (response !== undefined) {
+      this.showSentMark();
+    }
+  }
+
+  /** Shows the "sent" mark over the scene for a moment, so the student knows the answer left. */
+  private showSentMark(): void {
+    clearTimeout(this.sentTimer);
+    this.sentMark.set(true);
+    this.sentTimer = setTimeout(() => this.sentMark.set(false), SENT_MARK_MS);
+  }
+
+  /** The "Entregar" button of a machine: the open pad sends what it holds, as Enter does. */
+  deliverMachine(): void {
+    (this.calculatorPad() ?? this.typewriterPad() ?? this.parchmentPad())?.send();
   }
 
   /**
@@ -1769,7 +1877,8 @@ export class ArcadeWalkwayComponent {
    */
   promptBottom(): string {
     const drawn = this.levelLayout().project(this.playerX(), this.playerLevel()).bottomLevel;
-    return `calc(43cqh + ${drawn * this.levelStep()}cqh)`;
+    // Never above 46cqh: the question sign takes the top 43cqh, and the hint must not cover it (H4).
+    return `min(calc(43cqh + ${drawn * this.levelStep()}cqh), ${PROMPT_CEILING}cqh)`;
   }
 
   /**
