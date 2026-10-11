@@ -228,14 +228,11 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
       color: var(--tpi-text);
     }
     .ranking-page {
       display: grid;
       gap: 1.25rem;
-      max-width: 64rem;
-      margin: 0 auto;
     }
     .page-head p {
       margin-top: 0.25rem;
