@@ -1,0 +1,83 @@
+<app-challenge-history-heading
+  [challengeTitle]="challengeTitle()"
+  [version]="challenge() ? 'v' + challenge()!.currentVersion : ''"
+  [challengeType]="challengeType()"
+  [backHref]="backHref()"
+  (catalog)="goCatalog()"
+  (back)="goBack()"
+/>
+
+<section
+  [attr.aria-label]="'challengeHistory.title' | t"
+  [attr.aria-busy]="isLoading()"
+  aria-live="polite"
+>
+  @if (!challengeId()) {
+    <generic-empty-state
+      [title]="'challengeHistory.missing' | t"
+      [description]="'challengeHistory.missingDescription' | t"
+    />
+  } @else if (isLoading()) {
+    <generic-spinner [label]="'challengeHistory.loading' | t" />
+  } @else if (hasError()) {
+    <generic-callout tone="danger" [title]="'challengeHistory.error' | t">
+      <generic-button variant="ghost" size="sm" (click)="retry()">
+        {{ 'challengeHistory.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (versions().length === 0) {
+    <generic-empty-state
+      [title]="'challengeHistory.empty' | t"
+      [description]="'challengeHistory.emptyDescription' | t"
+    />
+  } @else {
+    <app-challenge-history-table [versions]="rows()" (detail)="openDetail($event)" />
+    @if (selectedVersion(); as version) {
+      <section
+        class="version-detail"
+        [attr.aria-label]="
+          'challengeHistory.detailNamed' | t: { version: 'v' + version.versionNumber }
+        "
+      >
+        <generic-card padding="md">
+          <div class="detail-heading">
+            <generic-title [level]="2">
+              {{ 'challengeHistory.detailNamed' | t: { version: 'v' + version.versionNumber } }}
+            </generic-title>
+            <generic-button variant="ghost" size="sm" (click)="closeDetail()">
+              {{ 'challengeHistory.close' | t }}
+            </generic-button>
+          </div>
+          <dl>
+            <div>
+              <dt>{{ 'challengeHistory.fields.TITLE' | t }}</dt>
+              <dd>{{ version.title }}</dd>
+            </div>
+            <div class="description">
+              <dt>{{ 'challengeHistory.fields.DESCRIPTION' | t }}</dt>
+              <dd>{{ version.description }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'challengeHistory.fields.DIFFICULTY' | t }}</dt>
+              <dd>{{ 'challengeHistory.difficulties.' + version.difficulty | t }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'challengeHistory.fields.MANDATORY' | t }}</dt>
+              <dd>
+                {{ (version.mandatory ? 'challengeHistory.yes' : 'challengeHistory.no') | t }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'challengeHistory.fields.RETRIES' | t }}</dt>
+              <dd>{{ version.retries }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'challengeHistory.fields.APPROVAL_THRESHOLD' | t }}</dt>
+              <dd>{{ version.approvalThreshold }}%</dd>
+            </div>
+          </dl>
+        </generic-card>
+      </section>
+    }
+  }
+</section>

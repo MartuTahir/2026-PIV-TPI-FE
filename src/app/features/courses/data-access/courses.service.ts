@@ -9,9 +9,11 @@ import {
   CreateCourseBaseRequest,
   InstitutionResponse,
 } from './course-base.models';
+import { CohortGitConfigResponse } from './cohort-git.models';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from './cohort-settings.models';
 import {
+  CloneCourseCohortRequest,
   CohortStatus,
   CourseCohortPageResponse,
   CourseCohortResponse,
@@ -56,11 +58,9 @@ export class CoursesService {
 
   /** Creates a Course Base in the courses microservice. */
   createCourseBase(payload: CreateCourseBaseRequest): Observable<CourseBaseResponse> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor until API contract agrees.
-    return this.httpService.post<CourseBaseResponse, string>(
+    return this.httpService.post<CourseBaseResponse, CreateCourseBaseRequest>(
       '/course/course-base',
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 
@@ -74,12 +74,24 @@ export class CoursesService {
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
         : {}),
+      ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
+      ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),
     };
-    return this.httpService.post<CourseCohortResponse, string>(
+    return this.httpService.post<CourseCohortResponse, CreateCourseCohortRequest>(
       '/course/course-cohorts',
-      JSON.stringify(cleanPayload),
-      { headers: { 'Content-Type': 'application/json' } },
+      cleanPayload,
+    );
+  }
+
+  /** Clones an existing Course Cohort in the courses microservice. */
+  cloneCourseCohort(
+    originCohortId: string,
+    payload: CloneCourseCohortRequest,
+  ): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
+      `/course/course-cohorts/${originCohortId}/clone`,
+      payload,
     );
   }
 
@@ -91,10 +103,24 @@ export class CoursesService {
     );
   }
 
-  /** Activates a draft Course Cohort after backend readiness validations succeed. */
-  activateCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+  /**
+   * Activates a draft Course Cohort after backend readiness validations succeed.
+   * When `aiEnabled` is omitted the cohort keeps its current AI setting.
+   */
+  activateCourseCohort(cohortId: string, aiEnabled?: boolean): Observable<CourseCohortResponse> {
     return this.httpService.patch<CourseCohortResponse>(
       `/course/course-cohorts/${cohortId}/activate`,
+      aiEnabled === undefined ? {} : { aiEnabled },
+    );
+  }
+
+  /**
+   * Archives an active Course Cohort. Rejected with 409 (reason in `code`) while
+   * something academic is pending, or 503 when Motor de Desafíos is unavailable.
+   */
+  archiveCourseCohort(cohortId: string): Observable<CourseCohortResponse> {
+    return this.httpService.post<CourseCohortResponse, Record<string, never>>(
+      `/course/course-cohorts/${cohortId}/archive`,
       {},
     );
   }
@@ -102,6 +128,11 @@ export class CoursesService {
   /** Logically deactivates a Course Cohort. */
   deactivateCourseCohort(cohortId: string): Observable<void> {
     return this.httpService.patch<void>(`/course/course-cohorts/${cohortId}/deactivate`, {});
+  }
+
+  /** Retrieves the safe Git configuration of a Course Cohort. */
+  getCohortGitConfig(cohortId: string): Observable<CohortGitConfigResponse> {
+    return this.httpService.get<CohortGitConfigResponse>(`/course/course-cohorts/${cohortId}/git`);
   }
 
   /**
@@ -314,11 +345,9 @@ export class CoursesService {
     courseCohortId: string,
     payload: InviteProfessorRequest,
   ): Observable<CourseCohortProfessorItem> {
-    // Note: serializing payload to JSON text bypasses snake_case conversion in caseConverterInterceptor.
-    return this.httpService.post<CourseCohortProfessorItem, string>(
+    return this.httpService.post<CourseCohortProfessorItem, InviteProfessorRequest>(
       `/course/course-cohorts/${courseCohortId}/professors`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 
@@ -367,6 +396,14 @@ export class CoursesService {
     );
   }
 
+  /** Withdraws an active, validated enrollment, with a mandatory reason (audited). */
+  withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    return this.httpService.post<EnrollmentResponse, { reason: string }>(
+      `/course/enrollments/${enrollmentId}/withdraw`,
+      { reason },
+    );
+  }
+
   /**
    * Updates the configurable data of a course cohort (display name, description,
    * color and dates). Only the fields present in the payload change.
@@ -377,11 +414,9 @@ export class CoursesService {
     courseCohortId: string,
     payload: UpdateCohortConfigurationRequest,
   ): Observable<CourseCohortDetail> {
-    // Serialized to JSON text so the caseConverterInterceptor keeps the camelCase keys.
-    return this.httpService.patch<CourseCohortDetail, string>(
+    return this.httpService.patch<CourseCohortDetail, UpdateCohortConfigurationRequest>(
       `/course/course-cohorts/${courseCohortId}`,
-      JSON.stringify(payload),
-      { headers: { 'Content-Type': 'application/json' } },
+      payload,
     );
   }
 }

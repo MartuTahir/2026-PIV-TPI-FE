@@ -13,7 +13,7 @@ import {
   GenericCallout,
   GenericCard,
   GenericCheckbox,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -30,6 +30,7 @@ import {
   nodesThatWouldCloseCycle,
   prerequisitesOf,
 } from '../../domain/unlock-rules';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export type RulesWizardStepId = 'node' | 'mode' | 'prerequisites' | 'review';
 
@@ -54,6 +55,11 @@ const STEPS: WizardStep[] = [
 
 const MODES: PrerequisiteMode[] = ['AND', 'OR'];
 
+const MODE_LABEL: Record<PrerequisiteMode, string> = {
+  AND: 'Todas',
+  OR: 'Alguna',
+};
+
 const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
   AND: 'El alumno debe superar todos los prerrequisitos.',
   OR: 'Alcanza con superar alguno de los prerrequisitos.',
@@ -70,20 +76,20 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericCheckbox,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
-      tone="cyan"
       title="🔗 Asistente de reglas"
       subtitle="Modo y prerrequisitos del nodo antes de guardar"
       (closed)="cancelled.emit()"
@@ -129,12 +135,12 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
             [options]="modeOptions()"
             [(value)]="modeValue"
           />
-          <generic-callout tone="neutral" [title]="mode()">
+          <generic-callout tone="neutral" [title]="MODE_LABEL[mode()]">
             {{ MODE_DESCRIPTION[mode()] }}
           </generic-callout>
           @if (mode() === 'OR' && selectedIds().length <= 1) {
             <generic-callout tone="gold" title="Ojo">
-              OR con un solo prerrequisito funciona como AND.
+              Con un solo prerrequisito, «Alguna» funciona igual que «Todas».
             </generic-callout>
           }
           <div class="actions">
@@ -200,7 +206,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
               </div>
               <div>
                 <dt>Modo</dt>
-                <dd>{{ mode() }}</dd>
+                <dd>{{ MODE_LABEL[mode()] }}</dd>
               </div>
               <div>
                 <dt>Prerrequisitos</dt>
@@ -223,7 +229,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {
@@ -275,6 +281,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
 })
 export class RulesWizardComponent implements OnInit {
   protected readonly MODE_DESCRIPTION = MODE_DESCRIPTION;
+  protected readonly MODE_LABEL = MODE_LABEL;
 
   /** Units with their nodes, to pick target and candidates. */
   readonly sections = input.required<Section[]>();
@@ -330,7 +337,7 @@ export class RulesWizardComponent implements OnInit {
   );
 
   protected readonly modeOptions = computed(() =>
-    MODES.map(m => ({ value: m, label: m, description: MODE_DESCRIPTION[m] })),
+    MODES.map(m => ({ value: m, label: MODE_LABEL[m], description: MODE_DESCRIPTION[m] })),
   );
 
   /** String bridge of the radio with the mode union. */

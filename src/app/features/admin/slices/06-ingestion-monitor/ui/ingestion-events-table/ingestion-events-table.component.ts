@@ -11,6 +11,7 @@ import { formatDate } from '@angular/common';
 import {
   GenericEmptyState,
   GenericTable,
+  GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
 } from '@2026-p4-fe/ui';
@@ -28,12 +29,13 @@ export const EVENT_TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss';
 const COLUMNS: GenericTableColumn[] = [
   { key: 'receivedAt', header: 'Recibido', sortable: true },
   { key: 'sourceTeam', header: 'Tema', sortable: true },
-  { key: 'topic', header: 'Topic', sortable: true, filterable: true },
-  { key: 'eventType', header: 'Tipo', sortable: true, filterable: true },
+  { key: 'eventType', header: 'Evento', sortable: true },
   { key: 'producer', header: 'Productor', sortable: true },
-  { key: 'occurredAt', header: 'Ocurrido', sortable: true },
-  { key: 'eventId', header: 'Event ID' },
+  { key: 'eventId', header: 'eventId' },
 ];
+
+/** Characters of the eventId shown in the table; the full id goes in the tooltip. */
+const EVENT_ID_PREVIEW_LENGTH = 8;
 
 /**
  * Presentational, sortable/filterable table of the latest ingested events
@@ -42,7 +44,7 @@ const COLUMNS: GenericTableColumn[] = [
 @Component({
   selector: 'app-ingestion-events-table',
   standalone: true,
-  imports: [GenericTable, GenericEmptyState],
+  imports: [GenericEmptyState, GenericTable, GenericTableCell],
   template: `
     @if (events().length === 0) {
       <generic-empty-state
@@ -50,13 +52,30 @@ const COLUMNS: GenericTableColumn[] = [
         description="Todavía no se registró ningún evento para esta selección."
       />
     } @else {
-      <generic-table
-        [columns]="columns"
-        [rows]="rows()"
-        [searchable]="true"
-        searchPlaceholder="Buscar por eventId, tipo o productor..."
-        [pageSize]="10"
-      />
+      <generic-table [columns]="columns" [rows]="rows()" [searchable]="false" [pageSize]="10">
+        <ng-template genericTableCell="eventType" let-row>
+          <div class="cell-title">{{ row.eventType }}</div>
+          <div class="cell-sub">{{ row.topic }}</div>
+        </ng-template>
+        <ng-template genericTableCell="eventId" let-row>
+          <span class="mono-id" [attr.title]="row.eventId">{{ shortId(row.eventId) }}</span>
+        </ng-template>
+      </generic-table>
+    }
+  `,
+  styles: `
+    .cell-title {
+      font-weight: 600;
+    }
+    .cell-sub {
+      margin-top: 0.125rem;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
+    }
+    .mono-id {
+      font-family: ui-monospace, monospace;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +86,8 @@ export class IngestionEventsTableComponent {
   readonly events = input.required<IngestedEvent[]>();
 
   readonly columns = COLUMNS;
+  protected readonly shortId = (id: unknown): string =>
+    `${String(id).slice(0, EVENT_ID_PREVIEW_LENGTH)}…`;
 
   readonly rows = computed<GenericTableRow[]>(() =>
     this.events().map(event => ({

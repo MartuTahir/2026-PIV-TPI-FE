@@ -48,6 +48,7 @@ interface RawManageOffer {
   unitsSold: number;
   limitedStock: boolean;
   active: boolean;
+  publicationExpiresAt?: string | null;
   itemValidityDays?: number | null;
   configuration: RawManageOfferConfiguration;
   updatedAt?: string;
@@ -95,9 +96,11 @@ export function mapOffer(raw: RawManageOffer): CourseCatalogManageOffer {
     // null means unlimited stock; keep it undefined rather than a misleading 0.
     availableStock: raw.availableStock ?? undefined,
     active: raw.active,
+    publicationExpiresAt: raw.publicationExpiresAt ?? undefined,
     itemValidityDays: raw.itemValidityDays ?? undefined,
     configuration: mapConfiguration(raw.configuration, raw.itemType),
     effectSummary: raw.configuration.effectSummary,
+    updatedAt: raw.updatedAt,
   };
 }
 

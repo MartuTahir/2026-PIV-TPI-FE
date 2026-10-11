@@ -160,15 +160,8 @@
     }
   },
 
-  "/api/v1/marketplace": {
-    "_tema": "Tema 09 - Mercado y Subastas (Catálogo e Inventario)",
-    "target": "http://localhost:8009",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
   "/api/market": {
-    "_tema": "Tema 09 - Mercado (tpi-market real path, no /v1 alias since PR#22; real default port 8084, not 8009). Headers fijos mientras no haya Gateway local: PROFESSOR es el único rol que pasa @PreAuthorize en CourseCatalogManageController/BaseTemplateController (hasAnyRole('PROFESSOR','ADMIN','GESTOR')); no viajan desde el navegador en código de producción.",
+    "_tema": "Tema 09 - Mercado (tpi-market real path, default port 8084). Endpoints: /api/market/courses/{id}/catalog (vitrina), /api/market/offers/{id} (o /api/v1/market/offers/{id}), /api/market/courses/{id}/orders (compra), /api/market/dev/mock-bank. Configurado con rol STUDENT por defecto para validar el flujo de alumno (inscripción, stock, compra e idempotencia). Para gestionar catálogo como docente, cambiar X-User-Roles a PROFESSOR o PROFESSOR,STUDENT.",
     "target": "http://localhost:8084",
     "secure": false,
     "changeOrigin": true,
@@ -176,15 +169,8 @@
     "headers": {
       "X-Principal-Type": "user",
       "X-User-Id": "40000000-0000-4000-8000-000000000001",
-      "X-User-Roles": "PROFESSOR"
+      "X-User-Roles": "STUDENT"
     }
-  },
-  "/api/v1/auctions": {
-    "_tema": "Tema 09 - Mercado y Subastas (Pujas y Subastas Activas)",
-    "target": "http://localhost:8009",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
   },
 
   "/api/roadmap": {
@@ -207,22 +193,23 @@
     "logLevel": "debug"
   },
 
-  "/api/v1/chat": {
-    "_tema": "Tema 11 - Social y Notificaciones (Canales y Mensajes Moderados)",
-    "target": "http://localhost:8011",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
   "/api/notifications": {
-    "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones, contrato sin /v1)",
-    "target": "http://localhost:8011",
+    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080): HTTP /api/notifications/** y STOMP /api/notifications/chat/ws.",
+    "target": "http://localhost:8080",
+    "ws": true,
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
   },
   "/api/v1/notifications": {
-    "_tema": "Tema 11 - Social y Notificaciones (Campana de Notificaciones)",
+    "_tema": "Tema 11 - alias legado de la campana. El contrato real es /api/notifications.",
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
+  "/api/docente": {
+    "_tema": "Tema 11 - Social y Notificaciones (Publicación de Desafíos: POST /docente/desafios/{id}/publish)",
     "target": "http://localhost:8011",
     "secure": false,
     "changeOrigin": true,

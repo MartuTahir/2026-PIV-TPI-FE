@@ -24,6 +24,25 @@ export interface LoginRequest {
 export interface LoginChallengeResponse {
   challengeId: string;
   message: string;
+  maskedEmail: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  alternateAvailable: boolean;
+}
+
+export interface AlternateCodeRequest {
+  challengeId: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+}
+
+export interface AlternateCodeResponse {
+  maskedEmail: string;
+  channel: 'INSTITUTIONAL' | 'SECONDARY';
+  alternateAvailable: boolean;
+}
+
+export interface SecondaryResetResponse {
+  sent: boolean;
+  maskedEmail?: string | null;
 }
 
 export interface Verify2faRequest {
@@ -110,7 +129,15 @@ export interface MeResponse {
   guidedTourCompleted: boolean;
   githubUsername?: string;
   avatarRef?: string | null;
+  /** Presigned GET url (valid ~1h), or null when the user has no photo. */
+  avatarUrl?: string | null;
   emailVerified: boolean;
+  secondaryEmail?: string | null;
+  secondaryEmailVerified?: boolean;
+  /** True while a Google account is linked. The Google account id is never returned. */
+  googleLinked?: boolean;
+  /** The address Google reported. While linked it is also the backup address. */
+  googleEmail?: string | null;
   createdAt?: string;
   termsAcceptedAt?: string;
   termsVersion?: string;
@@ -128,6 +155,7 @@ export interface PublicProfile {
   lastNames: string;
   githubUsername?: string;
   avatarRef?: string | null;
+  avatarUrl?: string | null;
   email: string | null;
   legajo: string | null;
   accountStatus: AccountStatus | null;

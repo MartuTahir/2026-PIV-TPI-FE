@@ -20,6 +20,8 @@ import {
   ToastService,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -101,6 +103,7 @@ function safeResourceContent<T>(
     GenericModal,
     GenericSelect,
     GenericSpinner,
+    OverlayFocusDirective,
     CohortParticipantsTableComponent,
     CsvImportSummaryComponent,
     EnrollmentDecisionModalComponent,

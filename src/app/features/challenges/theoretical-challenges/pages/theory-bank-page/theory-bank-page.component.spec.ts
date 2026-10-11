@@ -37,6 +37,7 @@ describe('TheoryBankPageComponent', () => {
     authorId: 'prof-1',
     totalVersions: 1,
     createdAt: '2026-09-26T12:00:00Z',
+    usedInContents: 0,
   });
 
   const selectedType = signal<TheoryItemType | undefined>(undefined);
@@ -111,7 +112,7 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    expect(page.typeOptions.length).toBe(9);
+    expect(page.typeOptions.length).toBe(10);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 
@@ -235,6 +236,18 @@ describe('TheoryBankPageComponent', () => {
           expect(parseSortOption(option.value)).toBeDefined();
         }
       }
+      expect(page.sortOptions.map(option => option.value)).toEqual([
+        'item_id,desc',
+        'item_id,asc',
+        'updated_at,desc',
+        'updated_at,asc',
+        'statement,asc',
+        'statement,desc',
+        'version_number,desc',
+      ]);
+      expect(parseSortOption('itemId,asc')).toBeUndefined();
+      expect(parseSortOption('updatedAt,desc')).toBeUndefined();
+      expect(parseSortOption('versionNumber,desc')).toBeUndefined();
       expect(parseSortOption('unknown,asc')).toBeUndefined();
       expect(parseSortOption('statement,sideways')).toBeUndefined();
     });

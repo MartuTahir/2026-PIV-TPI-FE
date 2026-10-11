@@ -1,15 +1,39 @@
 /**
  * Backend DTOs for the roadmap microservice (`tpi-roadmap`, base `/api/roadmap`).
- * camelCase as the backend speaks it. Front-only fields (description, difficulty,
- * allowedRetries, resourceUrl/Type, positionX/Y, xpThreshold, biome) have no
- * counterpart here on purpose — see tech-debt D4.
+ * Editor fields (description, difficulty, resourceUrl/Type, positionX/Y, biome)
+ * are owned by the backend since T-41.2; only `allowedRetries` stays front-local
+ * (retries belong to the Motor, P-23) — see tech-debt D4.
  */
 
 import type { PrerequisiteMode } from '../roadmap/roadmap.models';
+import type { Biome } from '../roadmap/biomes';
 
 /** Node types as the backend names them (plan §3). */
 export type BackendNodeType =
   'UNIT' | 'CONTENT' | 'THEORETICAL_CHALLENGE' | 'PRACTICAL_CHALLENGE' | 'EXAM';
+
+/** Lives policy as the backend names it (T-15.4, T-41.1). */
+export type BackendLivesPolicy = 'STANDARD' | 'RECOVERY' | 'LLM';
+
+/** Icon catalog as the backend names it (HU-43, IconKey enum, SCREAMING_SNAKE_CASE). */
+/** Visual biome of a section (RF-CUR-04): closed catalog of the backend's `Biome` enum. */
+export type BackendBiome = 'MEADOW' | 'DESERT' | 'SNOW' | 'LAVA' | 'SPACE' | 'CYBERPUNK';
+
+export type BackendIconKey =
+  | 'GENERIC_STAR'
+  | 'GENERIC_GEM'
+  | 'GENERIC_SWORD'
+  | 'GENERIC_BOOK'
+  | 'GENERIC_LIGHTNING'
+  | 'GENERIC_MEDAL'
+  | 'GENERIC_KEY'
+  | 'GENERIC_SKULL';
+
+/** Difficulty as the backend stores it (T-41.2; XP is computed by the Motor). */
+export type BackendDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
+
+/** External material type as the backend stores it (T-41.2, lowercase wire). */
+export type BackendResourceType = 'pdf' | 'video' | 'ppt';
 
 /** Single node as returned by the backend (flat `NodeResponse` with unwrapped `NodeRequest`). */
 export interface BackendNodeResponse {
@@ -19,11 +43,23 @@ export interface BackendNodeResponse {
   sortOrder: number;
   mandatory: boolean;
   challengeId?: string;
-  lifeRecovery?: boolean;
+  livesPolicy?: BackendLivesPolicy;
   prerequisiteMode?: PrerequisiteMode;
   prerequisiteNodeIds?: string[];
   /** Visible but not startable when false (T-01.4). Absent means available. */
   available?: boolean;
+  /** Icon chosen by the teacher (HU-43); absent means the front's default by node type. */
+  iconKey?: BackendIconKey;
+  /** Courses material linked to a content node (HU-04); null or absent means none. */
+  contentId?: string | null;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  /** Visual biome key for the 3D world; absent means the front default. */
+  biome?: Biome;
 }
 
 /** Single section as returned by the backend (only what the backend owns). */
@@ -31,6 +67,8 @@ export interface BackendSectionResponse {
   id: string;
   name: string;
   sortOrder: number;
+  /** Biome chosen by the teacher; null or absent means meadow. */
+  biome?: BackendBiome | null;
   nodes: BackendNodeResponse[];
 }
 
@@ -50,16 +88,67 @@ export interface BackendRoadmapResponse {
 export interface BackendSectionRequest {
   name: string;
   sortOrder: number;
+  /**
+   * Biome to keep. The PUT is a full replacement: a body without it turns the section back to
+   * meadow, so every section write (rename, reorder) sends it.
+   */
+  biome: BackendBiome | null;
 }
 
-/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}`. */
+/** Body for `POST /sections/{sectionId}/nodes` and `PUT /nodes/{nodeId}` (full). */
 export interface BackendNodeRequest {
   type: BackendNodeType;
   name: string;
   sortOrder: number;
   challengeId?: string;
   mandatory: boolean;
-  lifeRecovery?: boolean;
+  livesPolicy?: BackendLivesPolicy;
+  iconKey?: BackendIconKey;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
+}
+
+/** Body for `PATCH /nodes/{nodeId}` (T-41.1): partial, absent fields are preserved. */
+export interface BackendNodePatch {
+  type?: BackendNodeType;
+  name?: string;
+  sortOrder?: number;
+  challengeId?: string;
+  mandatory?: boolean;
+  livesPolicy?: BackendLivesPolicy;
+  iconKey?: BackendIconKey;
+  description?: string;
+  difficulty?: BackendDifficulty;
+  resourceUrl?: string;
+  resourceType?: BackendResourceType;
+  positionX?: number;
+  positionY?: number;
+  biome?: Biome;
+}
+
+/** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
+export interface BackendStudentLevel {
+  level: number;
+  totalXp: number;
+  currentLevelXp: number;
+  nextLevelXp?: number | null;
+  xpToNextLevel?: number | null;
+  maxLevel: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/availability` (T-41.3). */
+export interface BackendAvailabilityRequest {
+  available: boolean;
+}
+
+/** Body for `PATCH /nodes/{nodeId}/content` (HU-04): null unlinks the material. */
+export interface BackendContentLinkRequest {
+  contentId: string | null;
 }
 
 /** Body for `PATCH /nodes/{nodeId}/prerequisite-mode`. */
@@ -86,6 +175,13 @@ export type BackendNodeStatus = 'locked' | 'enabled' | 'completed';
 export interface BackendNodeProgressView {
   nodeId: string;
   status: BackendNodeStatus;
+  /**
+   * Why a `locked` node is not enabled (T-14.1): `not_enrolled`, `course_archived`,
+   * `content_not_read`, `prerequisite_pending`, `no_lives` or `node_unavailable`. Null or omitted for
+   * enabled/completed nodes. Typed as `string` on purpose: the backend may add reasons (HU-44/45)
+   * before the front knows them.
+   */
+  blockReason?: string | null;
 }
 
 /** Response of `GET /courses/{courseId}/students/{studentId}/progress`. */
@@ -108,6 +204,49 @@ export interface BackendNodeDetail {
   type?: BackendNodeType;
   mandatory?: boolean;
   readByMe?: boolean;
+  /** Courses material of an unlocked content node (T-42.2); null/absent when none is linked. */
+  material?: BackendNodeMaterial | null;
+}
+
+/**
+ * `material` block of the node detail. Same rules as {@link BackendUnitMaterial}: `status` is a
+ * plain `string` so an unknown value degrades to "not available".
+ */
+export interface BackendNodeMaterial {
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/**
+ * One material of `GET /courses/{courseId}/materials` (`UnitMaterialDtos`, T-46.1). `status` is a
+ * plain `string` on purpose: an unknown value must degrade to "not available", not break the page.
+ * `LOCKED` and `NOT_AVAILABLE` only carry the ids; `DRAFT` adds title and type; `PUBLISHED` adds the URL.
+ */
+export interface BackendUnitMaterial {
+  nodeId: string;
+  contentId: string;
+  status: string;
+  title?: string;
+  type?: string;
+  accessUrl?: string;
+  accessUrlExpiresAt?: string;
+}
+
+/** One unit of the materials response. */
+export interface BackendUnitMaterials {
+  sectionId: string;
+  name: string;
+  materials?: BackendUnitMaterial[];
+}
+
+/** Response of `GET /courses/{courseId}/materials` (already camelCase: the interceptor converts it). */
+export interface BackendCourseMaterials {
+  courseId: string;
+  units?: BackendUnitMaterials[];
 }
 
 /**

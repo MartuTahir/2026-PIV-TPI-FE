@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericModal, GenericStat } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericStat } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 
 interface SummaryMetric {
@@ -12,7 +11,7 @@ interface SummaryMetric {
 }
 
 /**
- * Presentational modal that summarizes the result of a CSV roster import:
+ * Presentational panel that summarizes the result of a CSV roster import:
  * the processing metrics (processed, added, duplicates and rejected) and the
  * textual list of rejected rows with their row number and reason.
  *
@@ -25,51 +24,48 @@ interface SummaryMetric {
 @Component({
   selector: 'app-csv-import-summary',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericStat, OverlayFocusDirective],
+  imports: [GenericButton, GenericCallout, GenericStat],
   template: `
-    <generic-modal
-      [(open)]="open"
-      title="Resultado de la importación"
-      subtitle="Resumen del padrón procesado por el sistema."
-      tone="cyan"
-      size="lg"
-      (closed)="closed.emit()"
-    >
-      <div class="summary">
-        @if (hasWarnings()) {
-          <generic-callout [tone]="calloutTone()" [title]="calloutTitle()">
-            <p>{{ calloutBody() }}</p>
-          </generic-callout>
-        }
+    <section class="summary" aria-labelledby="summary-title" aria-live="polite">
+      <header class="summary-head">
+        <h2 id="summary-title">Resultado de la importación</h2>
+        <p>Resumen del padrón procesado por el sistema.</p>
+      </header>
+      @if (hasWarnings()) {
+        <generic-callout [tone]="calloutTone()" [title]="calloutTitle()">
+          <p>{{ calloutBody() }}</p>
+        </generic-callout>
+      }
 
-        <section class="metrics" aria-labelledby="summary-metrics-title">
-          <h3 id="summary-metrics-title">Métricas</h3>
-          <div class="metrics-grid">
-            @for (metric of metrics(); track metric.label) {
-              <generic-stat [label]="metric.label" [value]="metric.value" [tone]="metric.tone" />
+      <section class="metrics" aria-labelledby="summary-metrics-title">
+        <h3 id="summary-metrics-title">Métricas</h3>
+        <div class="metrics-grid">
+          @for (metric of metrics(); track metric.label) {
+            <generic-stat [label]="metric.label" [value]="metric.value" [tone]="metric.tone" />
+          }
+        </div>
+      </section>
+
+      @if (rejectedRows().length > 0) {
+        <section class="rejected" aria-labelledby="summary-rejected-title">
+          <h3 id="summary-rejected-title">Filas rechazadas ({{ rejectedRows().length }})</h3>
+          <ol class="rejected-list">
+            @for (error of rejectedRows(); track $index) {
+              <li>
+                <strong>Fila {{ error.row }}</strong>
+                : {{ error.message }}
+              </li>
             }
-          </div>
+          </ol>
         </section>
+      }
 
-        @if (rejectedRows().length > 0) {
-          <section class="rejected" aria-labelledby="summary-rejected-title">
-            <h3 id="summary-rejected-title">Filas rechazadas ({{ rejectedRows().length }})</h3>
-            <ol class="rejected-list">
-              @for (error of rejectedRows(); track $index) {
-                <li>
-                  <strong>Fila {{ error.row }}</strong>
-                  : {{ error.message }}
-                </li>
-              }
-            </ol>
-          </section>
-        }
+      <div class="summary-actions">
+        <generic-button type="button" variant="secondary" (click)="onClose()">
+          Cerrar
+        </generic-button>
       </div>
-
-      <div footer class="summary-actions">
-        <generic-button type="button" variant="cyan" (click)="onClose()">Cerrar</generic-button>
-      </div>
-    </generic-modal>
+    </section>
   `,
   styles: `
     .summary {
@@ -77,7 +73,8 @@ interface SummaryMetric {
       gap: 1rem;
     }
 
-    .summary p {
+    .summary p,
+    .summary-head h2 {
       margin: 0;
     }
 
@@ -121,10 +118,10 @@ export class CsvImportSummaryComponent {
   /** Normalized result returned by the import endpoint. */
   readonly result = input.required<CsvImportResult>();
 
-  /** Controls the visibility of the underlying modal. */
+  /** Optional visibility control for backwards compatibility. */
   readonly open = model(true);
 
-  /** Emitted when the user dismisses the modal through its close affordance. */
+  /** Emitted when the user dismisses the summary. */
   readonly closed = output<void>();
 
   onClose(): void {

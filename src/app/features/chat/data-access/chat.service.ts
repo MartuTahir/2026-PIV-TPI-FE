@@ -1,30 +1,115 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import {
+  ChatAppealSubmissionRequest,
+  ChatAppealSubmissionResponse,
+  ChannelMessagePage,
+  ChatMessageDto,
+  ChatRoom,
+  Conversation,
+  DirectoryRequest,
+  OpenConversationRequest,
+  SendChatMessageRequest,
+} from './chat.models';
+
+const CHAT_API = '/notifications/chat';
 
 /**
- * Example data-access service for the Chat feature.
- *
- * This is intentionally a minimal scaffolding example. Replace the
- * placeholder endpoint and add real typed models once the actual API
- * contract for this feature is defined.
+ * Data-access for Tema 11 chat.
+ * Models stay camelCase. `caseConverterInterceptor` writes snake_case on the wire.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatService {
-  private readonly httpService = inject(HttpGenericService);
+  private readonly http = inject(HttpGenericService);
+
+  /** Reactive query for `GET /api/notifications/chat/channels`. */
+  readonly rooms = this.http.resource<ChatRoom[]>(() => ({
+    url: `${CHAT_API}/channels`,
+  }));
 
   /**
-   * Example reactive query using httpResource. Replace '/v1/chat'
-   * with the real endpoint when it exists.
+   * Rooms the signed-in person may see, including 1:1 chats.
+   * The gateway supplies the caller. This client does not send `X-User-Id`.
    */
-  readonly items = this.httpService.resource<unknown[]>(() => '/v1/chat');
+  readonly conversations = this.http.resource<Conversation[]>(() => ({
+    url: `${CHAT_API}/conversations`,
+  }));
 
   /**
-   * Example imperative mutation. Replace with the real endpoint/payload
-   * type once the API contract is defined.
+   * Newest-first history of one channel the caller belongs to.
+   * The case converter reads `messages` and `next_cursor` as camelCase.
    */
-  exampleCreate(payload: unknown): Observable<unknown> {
-    return this.httpService.post('/v1/chat', payload);
+  history(channelId: () => string | undefined): HttpResourceRef<ChannelMessagePage | undefined> {
+    return this.http.resource<ChannelMessagePage>(() => {
+      const id = channelId();
+      if (!id) {
+        return undefined;
+      }
+      return { url: `${CHAT_API}/channels/${id}/messages` };
+    });
+  }
+
+  /**
+   * User ids currently in the channel. Empty when the caller is not a member.
+   * Names are not part of this contract.
+   */
+  presence(channelId: () => string | undefined): HttpResourceRef<string[] | undefined> {
+    return this.http.resource<string[]>(() => {
+      const id = channelId();
+      if (!id) {
+        return undefined;
+      }
+      return { url: `${CHAT_API}/channels/${id}/presence` };
+    });
+  }
+
+  /** Whether the signed-in person may read and write this room. */
+  access(channelId: () => string | undefined): HttpResourceRef<Conversation | undefined> {
+    return this.http.resource<Conversation>(() => {
+      const id = channelId();
+      if (!id) {
+        return undefined;
+      }
+      return { url: `${CHAT_API}/conversations/${id}/access` };
+    });
+  }
+
+  /** Rooms the caller may open, from a roster the caller already has. */
+  directory(request: DirectoryRequest): Observable<Conversation[]> {
+    return this.http.post<Conversation[], DirectoryRequest>(`${CHAT_API}/directory`, request);
+  }
+
+  /** Opens one offered room and returns it. */
+  openConversation(request: OpenConversationRequest): Observable<Conversation> {
+    return this.http.post<Conversation, OpenConversationRequest>(
+      `${CHAT_API}/conversations`,
+      request,
+    );
+  }
+
+  /**
+   * Sends a message to a room. The backend may mark it as blocked.
+   * The live thread sends over STOMP. This command is the legacy HTTP send.
+   */
+  sendMessage(request: SendChatMessageRequest): Observable<ChatMessageDto> {
+    const payload: ChatMessageDto = {
+      roomId: request.roomId,
+      authorId: request.authorId,
+      body: request.body,
+      blocked: false,
+    };
+    return this.http.post<ChatMessageDto, ChatMessageDto>(`${CHAT_API}/messages`, payload);
+  }
+
+  /** Submits a student appeal for a persisted blocked message. */
+  submitAppeal(messageId: string, appealReason: string): Observable<ChatAppealSubmissionResponse> {
+    const payload: ChatAppealSubmissionRequest = { appealReason };
+    return this.http.post<ChatAppealSubmissionResponse, ChatAppealSubmissionRequest>(
+      `${CHAT_API}/messages/${messageId}/appeals`,
+      payload,
+    );
   }
 }

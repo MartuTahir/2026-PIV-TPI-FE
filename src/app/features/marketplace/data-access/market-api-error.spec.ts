@@ -5,7 +5,12 @@ import {
   ProblemDetails,
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
-import { isMarketForbidden, marketErrorMessage, marketProblemOf } from './market-api-error';
+import {
+  isCourseClosedError,
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from './market-api-error';
 
 /** Builds the ApiError that authInterceptor throws for a tpi-market problem+json response. */
 function apiError(
@@ -71,9 +76,23 @@ describe('marketProblemOf', () => {
   });
 });
 
+describe('isCourseClosedError', () => {
+  it('is true only for an ApiError with the course-closed slug', () => {
+    expect(isCourseClosedError(apiError('course-closed', 403, 'Curso cerrado'))).toBe(true);
+    expect(isCourseClosedError(apiError('access-denied', 403, 'No autorizado'))).toBe(false);
+    expect(isCourseClosedError(new HttpErrorResponse({ status: 403 }))).toBe(false);
+  });
+});
+
 describe('isMarketForbidden', () => {
   it('is true for an ApiError with the access-denied slug', () => {
     expect(isMarketForbidden(apiError('access-denied', 403, 'No autorizado'))).toBe(true);
+  });
+
+  it('is true for an ApiError with the professor-not-assigned slug', () => {
+    expect(
+      isMarketForbidden(apiError('professor-not-assigned', 403, 'No estás asignado a este curso')),
+    ).toBe(true);
   });
 
   it('is false for a 403 ApiError with slug pending-account (not an access-denied response)', () => {
@@ -132,5 +151,23 @@ describe('marketErrorMessage', () => {
       marketErrorMessage(new Error('SSE connection closed for order 1'), 'No pudimos cargar.'),
     ).toBe('No pudimos cargar.');
     expect(marketErrorMessage(undefined, 'No pudimos cargar.')).toBe('No pudimos cargar.');
+  });
+});
+
+describe('malformed market field errors', () => {
+  it('filters invalid entries rather than crashing error rendering', () => {
+    const error = new HttpErrorResponse({
+      status: 400,
+      error: {
+        detail: 'Check the form',
+        errors: [
+          null,
+          'invalid',
+          { field: 'offerId', message: 'Required' },
+          { field: 12, message: 'Invalid' },
+        ],
+      },
+    });
+    expect(marketProblemOf(error)?.errors).toEqual([{ field: 'offerId', message: 'Required' }]);
   });
 });

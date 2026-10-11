@@ -1,3 +1,5 @@
+import { GradeScale } from './grade-scale';
+
 /**
  * One question of the student's attempt, without its correction key
  * (`StudentContentResponse.Question`). `type` stays a plain string: the
@@ -28,9 +30,11 @@ export interface StudentDraft {
  * the questions in this student's own order, plus the draft if there is one.
  */
 export interface StudentContent {
-  contenidoId: string;
+  contentId: string;
   questions: StudentQuestion[];
   draft: StudentDraft | null;
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }
 
 /** Body of `PUT /attempts/{attemptId}/draft` (`SaveDraftRequest`). */
@@ -63,22 +67,24 @@ export type AttemptResultStatus =
  */
 export interface AttemptResultItem {
   itemVersionId: number;
-  pointsObtained: number;
+  pointsObtained: number | null;
   pointsPossible: number;
 }
 
 /**
  * The state of the student's attempt (`AttemptResultResponse`), from
  * `POST /submit` or `GET /result`. There is no pass/fail: the engine owns the
- * threshold, this service only grades. `grade` and `items` only come with
- * `GRADED`; otherwise they are `null` and empty.
+ * threshold, this service only grades. `UNDER_REVIEW` includes partial item
+ * scores, with null points for questions awaiting a teacher and no final grade.
  */
 export interface AttemptResult {
   attemptId: string;
   status: AttemptResultStatus;
   submitted: boolean;
-  correction: 'INMEDIATA' | 'DIFERIDA' | null;
+  correction: 'IMMEDIATE' | 'DEFERRED' | null;
   grade: number | null;
   submittedAt: string | null;
   items: AttemptResultItem[];
+  /** HU71: the scale points and grades show in; absent means 100 (`gradeScaleOf`). */
+  gradeScale?: GradeScale;
 }

@@ -80,11 +80,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [attr.aria-label]="statusInfo().ariaLabel"
               >
                 <span class="badge-content">
-                  <generic-icon
-                    [name]="statusInfo().icon"
-                    [size]="14"
-                    [label]="statusInfo().label"
-                  />
+                  <generic-icon [name]="statusInfo().icon" [size]="14" />
                   <span>{{ statusInfo().label }}</span>
                 </span>
               </generic-badge>
@@ -96,7 +92,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [attr.aria-label]="'Permiso docente: ' + roleLabel()"
               >
                 <span class="badge-content">
-                  <generic-icon name="user" [size]="14" label="Rol" />
+                  <generic-icon name="user" [size]="14" />
                   <span>{{ roleLabel() }}</span>
                 </span>
               </generic-badge>
@@ -105,7 +101,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
           <div class="dates-row" aria-label="Fechas del ciclo lectivo">
             <span class="date-chip">
-              <generic-icon name="clock" [size]="15" label="Período de cursada" />
+              <generic-icon name="clock" [size]="15" />
               <span>Período: {{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
             </span>
           </div>
@@ -114,7 +110,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
         @if (cohort().invitationCode) {
           <div class="invitation-card" aria-label="Código de invitación de la cohorte">
             <div class="invitation-label-row">
-              <generic-icon name="link" [size]="14" label="Código de invitación" />
+              <generic-icon name="link" [size]="14" />
               <span class="invitation-title">Código de invitación</span>
             </div>
             <div class="invitation-action-row">
@@ -152,10 +148,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   styles: `
     :host {
       display: block;
-      background: var(--bg-surface, #1e2024);
-      border-bottom: 1px solid var(--border-subtle, #333);
+      background: var(--tpi-surface);
+      border-bottom: 1px solid var(--tpi-border);
       padding: 1.25rem 1.5rem 1rem;
-      color: var(--text-primary, #fff);
+      color: var(--tpi-text);
     }
 
     .cohort-header {
@@ -203,7 +199,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       margin: 0;
       font-size: clamp(1.4rem, 2.5vw, 1.875rem);
       font-weight: 700;
-      color: var(--text-primary, #fff);
+      color: var(--tpi-text);
       letter-spacing: -0.01em;
     }
 
@@ -216,7 +212,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
     .course-base-name {
       font-size: 0.875rem;
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
     }
 
     .badges-row {
@@ -236,7 +232,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       align-items: center;
       gap: 0.5rem;
       font-size: 0.875rem;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary);
     }
 
     .date-chip {
@@ -250,8 +246,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       flex-direction: column;
       gap: 0.35rem;
       padding: 0.6rem 0.85rem;
-      background: var(--bg-surface-alt, #16181b);
-      border: 1px dashed var(--border-highlight, #00e5ff);
+      background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
+      border: 1px dashed var(--tpi-primary);
       border-radius: 8px;
       min-width: 19rem;
     }
@@ -263,7 +259,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.75rem;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary);
       font-weight: 600;
     }
 
@@ -284,7 +280,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-family: monospace;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      color: var(--tpi-secondary);
       letter-spacing: 0.06em;
       min-width: 8rem;
     }
@@ -292,7 +288,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     .invitation-error {
       margin: 0;
       font-size: 0.8rem;
-      color: var(--color-red, #ff6b6b);
+      color: var(--tpi-danger);
     }
 
     @media (max-width: 48rem) {

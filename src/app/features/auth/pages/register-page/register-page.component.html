@@ -31,6 +31,7 @@
       <div class="form-row">
         <generic-input
           label="Nombres"
+          autocomplete="given-name"
           [value]="studentForm.controls.firstNames.value"
           (valueChange)="studentForm.controls.firstNames.setValue($event)"
           (focusout)="studentForm.controls.firstNames.markAsTouched()"
@@ -42,6 +43,7 @@
         />
         <generic-input
           label="Apellidos"
+          autocomplete="family-name"
           [value]="studentForm.controls.lastNames.value"
           (valueChange)="studentForm.controls.lastNames.setValue($event)"
           (focusout)="studentForm.controls.lastNames.markAsTouched()"
@@ -80,6 +82,7 @@
       <generic-input
         label="Email"
         type="email"
+        autocomplete="email"
         [value]="studentForm.controls.email.value"
         (valueChange)="studentForm.controls.email.setValue($event)"
         (focusout)="studentForm.controls.email.markAsTouched()"
@@ -93,6 +96,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          autocomplete="new-password"
           [value]="studentForm.controls.password.value"
           (valueChange)="studentForm.controls.password.setValue($event)"
           (focusout)="studentForm.controls.password.markAsTouched()"
@@ -134,7 +138,7 @@
       }
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
@@ -146,6 +150,7 @@
       <div class="form-row">
         <generic-input
           label="Nombres"
+          autocomplete="given-name"
           [value]="professorForm.controls.firstNames.value"
           (valueChange)="professorForm.controls.firstNames.setValue($event)"
           (focusout)="professorForm.controls.firstNames.markAsTouched()"
@@ -157,6 +162,7 @@
         />
         <generic-input
           label="Apellidos"
+          autocomplete="family-name"
           [value]="professorForm.controls.lastNames.value"
           (valueChange)="professorForm.controls.lastNames.setValue($event)"
           (focusout)="professorForm.controls.lastNames.markAsTouched()"
@@ -171,6 +177,7 @@
         <generic-input
           label="Email institucional"
           type="email"
+          autocomplete="email"
           [value]="professorForm.controls.email.value"
           (valueChange)="professorForm.controls.email.setValue($event)"
           (focusout)="professorForm.controls.email.markAsTouched()"
@@ -186,6 +193,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          autocomplete="new-password"
           [value]="professorForm.controls.password.value"
           (valueChange)="professorForm.controls.password.setValue($event)"
           (focusout)="professorForm.controls.password.markAsTouched()"
@@ -227,7 +235,7 @@
       }
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">
@@ -239,6 +247,7 @@
       <div class="form-row">
         <generic-input
           label="Nombres"
+          autocomplete="given-name"
           [value]="gestorForm.controls.firstNames.value"
           (valueChange)="gestorForm.controls.firstNames.setValue($event)"
           (focusout)="gestorForm.controls.firstNames.markAsTouched()"
@@ -250,6 +259,7 @@
         />
         <generic-input
           label="Apellidos"
+          autocomplete="family-name"
           [value]="gestorForm.controls.lastNames.value"
           (valueChange)="gestorForm.controls.lastNames.setValue($event)"
           (focusout)="gestorForm.controls.lastNames.markAsTouched()"
@@ -264,6 +274,7 @@
         <generic-input
           label="Email institucional"
           type="email"
+          autocomplete="email"
           [value]="gestorForm.controls.email.value"
           (valueChange)="gestorForm.controls.email.setValue($event)"
           (focusout)="gestorForm.controls.email.markAsTouched()"
@@ -279,6 +290,7 @@
         <generic-input
           label="Contraseña"
           type="password"
+          autocomplete="new-password"
           [value]="gestorForm.controls.password.value"
           (valueChange)="gestorForm.controls.password.setValue($event)"
           (focusout)="gestorForm.controls.password.markAsTouched()"
@@ -320,7 +332,7 @@
       }
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button type="submit" variant="cyan" size="lg" [disabled]="loading()" class="submit">

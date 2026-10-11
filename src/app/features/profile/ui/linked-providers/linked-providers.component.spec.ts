@@ -1,0 +1,146 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
+
+import {
+  ApiError,
+  ErrorTypeSlug,
+  ProblemDetails,
+} from '../../../../core/models/problem-details.model';
+import { ToastService } from '../../../../core/services/toast.service';
+import {
+  GitLinkService,
+  GitProviderLinkView,
+} from '../../../onboarding/data-access/git-link.service';
+import { LinkedProvidersComponent } from './linked-providers.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+
+function apiError(slug: ErrorTypeSlug): ApiError {
+  const problem: ProblemDetails = {
+    type: `https://example/${slug}`,
+    title: slug,
+    status: 400,
+    detail: slug,
+    instance: '/',
+    requestId: 'r',
+  };
+  return new ApiError(problem, slug);
+}
+
+describe('LinkedProvidersComponent', () => {
+  let fixture: ComponentFixture<LinkedProvidersComponent>;
+  let host: HTMLElement;
+  let toastError: ReturnType<typeof vi.fn>;
+  let start: ReturnType<typeof vi.fn>;
+  let links: GitProviderLinkView[];
+
+  beforeEach(() => {
+    links = [];
+    toastError = vi.fn();
+    start = vi.fn((): Observable<never> => throwError(() => apiError('provider-not-supported')));
+
+    TestBed.configureTestingModule({
+      imports: [LinkedProvidersComponent],
+      providers: [
+        {
+          provide: GitLinkService,
+          useValue: {
+            list: (): Observable<GitProviderLinkView[]> => of(links),
+            takeNotice: () => null,
+            start,
+            unlink: (): Observable<void> => of(undefined),
+          },
+        },
+        { provide: ToastService, useValue: { error: toastError, success: vi.fn() } },
+      ],
+    });
+    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  });
+
+  function row(label: string): HTMLElement {
+    const item = Array.from(host.querySelectorAll('li')).find(li =>
+      li.textContent?.includes(label),
+    );
+    if (!item) throw new Error(`missing row ${label}`);
+    return item;
+  }
+
+  it('says nothing is linked and offers both providers', () => {
+    expect(host.textContent).toContain('No hay nada vinculado.');
+    expect(row('GitHub').textContent).toContain('Vincular');
+    expect(row('Bitbucket').textContent).toContain('Vincular');
+  });
+
+  it('toasts and reports a provider that is turned off', () => {
+    const unavailable: string[] = [];
+    fixture.componentInstance.unavailable.subscribe(provider => unavailable.push(provider));
+
+    row('GitHub').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(start).toHaveBeenCalledWith('GITHUB');
+    expect(toastError).toHaveBeenCalledWith('GitHub no está disponible ahora.');
+    expect(unavailable).toEqual(['GITHUB']);
+  });
+
+  it('asks before unlinking', () => {
+    links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
+    fixture = TestBed.createComponent(LinkedProvidersComponent);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    row('GitHub').querySelector('button')?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('¿Estás seguro de que querés desvincular GitHub?');
+  });
+
+  // Keyboard-only pass over the real unlink-confirmation modal, per the
+  // accessibility skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc
+  // closes and returns focus to the trigger. jsdom has no layout, so CDK would
+  // treat every element as hidden and find nothing to focus.
+  describe('keyboard navigation', () => {
+    beforeEach(() => {
+      mockOverlayLayout();
+
+      links = [{ provider: 'GITHUB', username: 'ada', linkedAt: '2026-01-01T00:00:00Z' }];
+      fixture = TestBed.createComponent(LinkedProvidersComponent);
+      host = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      document.body.appendChild(host);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      host.remove();
+    });
+
+    it('opens the unlink-confirmation modal with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      const trigger = row('GitHub').querySelector<HTMLButtonElement>('button')!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = host.querySelector('generic-modal [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(host.querySelector('generic-modal [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+});

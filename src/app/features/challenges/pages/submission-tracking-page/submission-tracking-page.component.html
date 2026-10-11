@@ -1,0 +1,211 @@
+<section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="resource.isLoading()">
+  <div class="breadcrumb">
+    <generic-back-link
+      [href]="backUrl()"
+      [label]="'submissionTracking.back' | t"
+      (click)="navigateBack($event)"
+    />
+    <generic-breadcrumb
+      [items]="breadcrumbs()"
+      [navLabel]="'submissionTracking.navigation' | t"
+      (itemClick)="navigateBreadcrumb($event)"
+    />
+  </div>
+  <header>
+    <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">
+      {{ 'submissionTracking.title' | t }}
+    </generic-title>
+    @if (snapshot(); as data) {
+      <div class="context">
+        <span>{{ data.challenge.title }}</span>
+        <generic-badge tone="neutral" appearance="outline">
+          {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
+        </generic-badge>
+        <generic-badge [tone]="data.challenge.type === 'THEORETICAL' ? 'secondary' : 'primary'">
+          {{ 'submissionTracking.types.' + data.challenge.type | t }}
+        </generic-badge>
+      </div>
+      <p class="cohort" [attr.title]="data.context.cohortId">
+        {{ 'submissionTracking.cohort' | t }}: {{ data.cohort.courseBaseName }}
+      </p>
+    }
+  </header>
+  @if (!context()) {
+    <generic-callout tone="warning" [title]="'submissionTracking.missingContextTitle' | t">
+      {{ 'submissionTracking.missingContext' | t }}
+    </generic-callout>
+  } @else if (resource.isLoading()) {
+    <generic-spinner [label]="'submissionTracking.loading' | t" />
+  } @else if (resource.error()) {
+    <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
+      <p>{{ errorKey() | t }}</p>
+      <generic-button variant="ghost" (click)="resource.reload()">
+        {{ 'submissionTracking.retry' | t }}
+      </generic-button>
+    </generic-callout>
+  } @else if (snapshot(); as data) {
+    @if (data.failedStudentIds.length || data.rosterUnavailable) {
+      <generic-callout tone="warning" [title]="'submissionTracking.partialTitle' | t">
+        @if (data.failedStudentIds.length) {
+          <p>
+            {{ 'submissionTracking.partialAttempts' | t: { count: data.failedStudentIds.length } }}
+          </p>
+        }
+        @if (data.rosterUnavailable) {
+          <p>{{ 'submissionTracking.partialRoster' | t }}</p>
+        }
+        <generic-button variant="ghost" (click)="resource.reload()">
+          {{ 'submissionTracking.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+    <div class="data">
+      <div class="stats" role="group" [attr.aria-label]="'submissionTracking.summary' | t">
+        <generic-stat
+          [label]="'submissionTracking.total' | t"
+          [value]="summary().total"
+          tone="neutral"
+        />
+        <generic-stat
+          [label]="'submissionTracking.solving' | t"
+          [value]="summary().solving"
+          tone="primary"
+        />
+        <generic-stat
+          [label]="'submissionTracking.pending' | t"
+          [value]="summary().pending"
+          tone="gold"
+        />
+        <generic-stat
+          [label]="'submissionTracking.finished' | t"
+          [value]="summary().finished"
+          [hint]="'submissionTracking.finishedHint' | t"
+          tone="success"
+        />
+        <generic-stat
+          [label]="'submissionTracking.notStarted' | t"
+          [value]="summary().notStarted"
+          tone="neutral"
+        />
+      </div>
+      <p class="summary-note">
+        {{ 'submissionTracking.summaryNote' | t }}
+        @if (summary().other) {
+          {{ 'submissionTracking.otherCount' | t: { count: summary().other } }}
+        }
+      </p>
+      @if (rows().length) {
+        <div
+          class="table-scroll"
+          role="region"
+          tabindex="0"
+          [attr.aria-label]="'submissionTracking.title' | t"
+        >
+          <generic-table
+            [columns]="columns()"
+            [rows]="tableRows()"
+            [searchable]="false"
+            [pageSize]="20"
+            [emptyMessage]="'submissionTracking.empty' | t"
+          >
+            <ng-template genericTableCell="student" let-value>
+              @let row = rowFor(value);
+              <span class="student-name" [attr.title]="row.studentId">
+                {{ studentLabel(row) }}
+              </span>
+              <span class="student-detail">
+                {{ 'submissionTracking.studentNumber' | t }}:
+                {{ row.studentNumber ?? ('submissionTracking.unavailable' | t) }}
+              </span>
+              @if (!row.enrolled) {
+                <span class="student-detail">{{ 'submissionTracking.notEnrolled' | t }}</span>
+              }
+              @if (row.attempt; as attempt) {
+                <span class="student-detail">
+                  {{ 'submissionTracking.attempt' | t }}
+                  {{ attempt.attemptNumber ?? '—' }}
+                </span>
+              }
+            </ng-template>
+            <ng-template genericTableCell="state" let-value>
+              <div class="attempt-state">
+                @let row = rowFor(value);
+                <generic-badge [tone]="stateTone(row)" [appearance]="stateAppearance(row)">
+                  {{ stateLabel(row) }}
+                </generic-badge>
+              </div>
+            </ng-template>
+            <ng-template genericTableCell="started" let-value>
+              <span class="numeric">{{ startedLabel(rowFor(value)) }}</span>
+            </ng-template>
+            <ng-template genericTableCell="score" let-value>
+              @let row = rowFor(value);
+              <span class="numeric">{{ scoreLabel(row) }}</span>
+              @if (rawScoreLabel(row); as raw) {
+                <span class="student-detail">{{ raw }}</span>
+              }
+              @if (row.attempt?.late) {
+                <span class="student-detail">{{ 'submissionTracking.late' | t }}</span>
+              }
+            </ng-template>
+            <ng-template genericTableCell="action" let-value>
+              @let row = rowFor(value);
+              @if (annullable(row)) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [destructive]="true"
+                  [ariaLabel]="annulLabel(row)"
+                  [disabled]="submitting()"
+                  (click)="openAnnulment(row)"
+                >
+                  {{ 'submissionTracking.annul' | t }}
+                </generic-button>
+              }
+            </ng-template>
+          </generic-table>
+        </div>
+      } @else {
+        <generic-empty-state
+          [title]="'submissionTracking.empty' | t"
+          [description]="'submissionTracking.emptyDetail' | t"
+        />
+      }
+    </div>
+  }
+</section>
+@if (selected(); as row) {
+  <generic-modal
+    [open]="true"
+    [title]="'submissionTracking.annul' | t"
+    [subtitle]="studentLabel(row)"
+    [dismissable]="!submitting()"
+    [closeLabel]="'submissionTracking.close' | t"
+    (closed)="closeAnnulment()"
+  >
+    <form class="annul-form" (submit)="submitAnnulment($event)">
+      <p>{{ 'submissionTracking.annulExplanation' | t }}</p>
+      @if (mutationError()) {
+        <generic-callout tone="danger" [title]="'submissionTracking.errorTitle' | t">
+          {{ mutationError() }}
+        </generic-callout>
+      }
+      <generic-textarea
+        [label]="'submissionTracking.reason' | t"
+        [required]="true"
+        [rows]="4"
+        [(value)]="reason"
+        [error]="reasonError()"
+        [disabled]="submitting()"
+      />
+      <div class="actions">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="closeAnnulment()">
+          {{ 'submissionTracking.cancel' | t }}
+        </generic-button>
+        <generic-button type="submit" variant="danger" [disabled]="submitting()">
+          {{ (submitting() ? 'submissionTracking.saving' : 'submissionTracking.confirmAnnul') | t }}
+        </generic-button>
+      </div>
+    </form>
+  </generic-modal>
+}

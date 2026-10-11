@@ -37,6 +37,20 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
     expect(world.modules[1].attachments.map(x => x.id)).toEqual(['c']);
   });
 
+  it('tags each tower with its kind of challenge (a boss is practical)', () => {
+    const world = worldSectionOf(
+      section([
+        node('t', 'theoretical-challenge'),
+        node('p', 'practical-challenge'),
+        node('b', 'boss'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.challenge)).toEqual(['theoretical', 'practical', 'practical']);
+    // The synthetic tower of a section without challenges is not a challenge
+    expect(worldSectionOf(section([node('a', 'theory')])).modules[0].challenge).toBeUndefined();
+  });
+
   it('keeps the section data the world uses', () => {
     const world = worldSectionOf(section([node('d1', 'practical-challenge')]));
 
@@ -56,14 +70,28 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
 
     expect(world.modules).toHaveLength(1);
     expect(world.modules[0]).toMatchObject({ id: 'u1-contenido', title: 'Contenido de la unidad' });
-    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a', 'b']);
+    // 'b' (milestone) gets no chest: see worldSectionOf.
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
+  });
+
+  it('gives a milestone node (e.g. "Fundamentos") no chest at all', () => {
+    const world = worldSectionOf(
+      section([
+        node('intro', 'milestone'),
+        node('a', 'theory'),
+        node('d1', 'theoretical-challenge'),
+      ]),
+    );
+
+    expect(world.modules.map(m => m.id)).toEqual(['d1']);
+    expect(world.modules[0].attachments.map(x => x.id)).toEqual(['a']);
   });
 
   it('leaves an empty section without towers', () => {
     expect(worldSectionOf(section([])).modules).toEqual([]);
   });
 
-  it('turns the content link into the chest type', () => {
+  it('derives the chest type from the resource type and never carries the local link (T-42.3)', () => {
     const world = worldSectionOf(
       section([
         node('v', 'theory', { resourceUrl: 'https://youtu.be/x', resourceType: 'video' }),
@@ -74,12 +102,13 @@ describe('worldSectionOf (nodes → towers and chests)', () => {
       ]),
     );
 
-    expect(world.modules[0].attachments.map(x => [x.id, x.type, x.url])).toEqual([
-      ['v', 'video', 'https://youtu.be/x'],
-      ['p', 'document', 'https://drive/x'],
-      ['l', 'link', 'https://x'],
-      ['d', 'document', undefined],
+    expect(world.modules[0].attachments.map(x => [x.id, x.type])).toEqual([
+      ['v', 'video'],
+      ['p', 'document'],
+      ['l', 'document'],
+      ['d', 'document'],
     ]);
+    expect(JSON.stringify(world)).not.toContain('https://');
   });
 
   it('is accepted by the world generator as is', () => {
@@ -99,7 +128,9 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Desert')).toBe('desert');
     expect(worldBiomeOf('Snow')).toBe('snow');
     expect(worldBiomeOf('Nether')).toBe('lava');
-    expect(worldBiomeOf('Space')).toBe('meadow');
+    expect(worldBiomeOf('Space')).toBe('space');
+    expect(worldBiomeOf('Forest')).toBe('meadow');
+    expect(worldBiomeOf('Cyberpunk')).toBe('cyberpunk');
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });

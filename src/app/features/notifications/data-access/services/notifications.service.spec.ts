@@ -1,13 +1,15 @@
 import { HttpParams } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import {
   HttpGenericService,
   type RequestOptions,
 } from '../../../../core/http/http-generic.service';
-import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { ToastService } from '../../../../core/services/toast.service';
 import type {
   UnreadCountResponse,
   UserNotification,
@@ -136,9 +138,13 @@ function page(
 describe('NotificationsService', () => {
   let service: NotificationsService;
   let http: HttpStub;
+  let router: { url: string };
+  let toast: { info: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     http = new HttpStub();
+    router = { url: '/dashboard' };
+    toast = { info: vi.fn() };
     FakeEventSource.last = null;
     const factory: NotificationEventSourceFactory = (url, withCredentials) =>
       new FakeEventSource(url, withCredentials) as unknown as EventSource;
@@ -147,19 +153,25 @@ describe('NotificationsService', () => {
       providers: [
         NotificationsService,
         { provide: HttpGenericService, useValue: http },
+        { provide: Router, useValue: router },
+        { provide: ToastService, useValue: toast },
         { provide: NOTIFICATION_EVENT_SOURCE_FACTORY, useValue: factory },
       ],
     });
     service = TestBed.inject(NotificationsService);
   });
 
-  it('stores the unread count and skips case conversion', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('stores the unread count without opting out of case conversion', () => {
     service.fetchUnreadCount();
 
     expect(service.unreadCount()).toBe(2);
     const call = http.calls[0];
     expect(call?.endpoint).toBe('/api/notifications/unread-count');
-    expect(call?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(call?.options?.context).toBeUndefined();
   });
 
   it('renders 99+ once the unread count passes 99', () => {
@@ -184,7 +196,7 @@ describe('NotificationsService', () => {
     expect(service.hasMore()).toBe(false);
 
     const listCall = http.calls.find(call => call.endpoint === '/api/notifications');
-    expect(listCall?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(listCall?.options?.context).toBeUndefined();
   });
 
   it('marks one notification read before the server answers and reverts on failure', () => {
@@ -200,7 +212,7 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(1);
     const patch = http.calls.find(call => call.method === 'PATCH');
     expect(patch?.endpoint).toBe('/api/notifications/a/read');
-    expect(patch?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(patch?.options?.context).toBeUndefined();
   });
 
   it('keeps the optimistic read when the server accepts it', () => {
@@ -228,7 +240,7 @@ describe('NotificationsService', () => {
     expect(service.unreadCount()).toBe(2);
     const post = http.calls.find(call => call.method === 'POST');
     expect(post?.endpoint).toBe('/api/notifications/read-all');
-    expect(post?.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(post?.options?.context).toBeUndefined();
   });
 
   it('opens one credentialed stream and ignores keep-alive comments', () => {
@@ -242,6 +254,35 @@ describe('NotificationsService', () => {
     FakeEventSource.last?.emit('message', ': keep-alive');
     expect(service.notifications()).toEqual([]);
     expect(service.unreadCount()).toBe(0);
+  });
+
+  it('reads a snake_case stream event as camelCase', () => {
+    service.connectStream();
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurred_at: '2026-09-29T12:00:00.000Z',
+        unread_count: 4,
+        notification: {
+          id: 'live-wire',
+          user_id: 'user-1',
+          title: 'Aviso',
+          body: 'Llegó',
+          is_read: false,
+          created_at: '2026-09-29T12:00:00.000Z',
+          target_url: '/chat/room-1',
+        },
+      }),
+    );
+
+    const received = service.notifications()[0];
+    expect(service.unreadCount()).toBe(4);
+    expect(received?.id).toBe('live-wire');
+    expect(received?.userId).toBe('user-1');
+    expect(received?.isRead).toBe(false);
+    expect(received?.createdAt).toBe('2026-09-29T12:00:00.000Z');
+    expect(received?.targetUrl).toBe('/chat/room-1');
   });
 
   it('prepends a received notification and updates the unread count', () => {
@@ -259,6 +300,59 @@ describe('NotificationsService', () => {
 
     expect(service.unreadCount()).toBe(5);
     expect(service.notifications()[0]?.id).toBe('live');
+  });
+
+  it('marks an active focused chat notification read without showing a toast', () => {
+    router.url = '/chat/channel-101';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-live'),
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(service.unreadCount()).toBe(0);
+    expect(service.notifications()[0]?.isRead).toBe(true);
+    expect(http.calls.some(call => call.endpoint === '/api/notifications/chat-live/read')).toBe(
+      true,
+    );
+  });
+
+  it('shows a toast for chat notifications outside the active focused room', () => {
+    router.url = '/chat/other-channel';
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    service.connectStream();
+    const incoming: UserNotification = {
+      ...notification('chat-live'),
+      title: 'Nuevo mensaje',
+      body: 'Te escribieron en la sala',
+      targetUrl: '/chat/channel-101',
+    };
+
+    FakeEventSource.last?.emit(
+      'NOTIFICATION_RECEIVED',
+      JSON.stringify({
+        type: 'NOTIFICATION_RECEIVED',
+        occurredAt: '2026-09-29T12:00:00.000Z',
+        unreadCount: 1,
+        notification: incoming,
+      }),
+    );
+
+    expect(toast.info).toHaveBeenCalledWith('Nuevo mensaje', 'Te escribieron en la sala');
+    expect(service.unreadCount()).toBe(1);
+    expect(http.calls.some(call => call.method === 'PATCH')).toBe(false);
   });
 
   it('closes the stream', () => {
@@ -295,13 +389,15 @@ describe('NotificationsService', () => {
     service.fetchUnreadCount();
 
     const remote = new BroadcastChannel('notifications_channel');
-    remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 0);
-    });
-    remote.close();
+    try {
+      remote.postMessage({ type: 'NOTIFICATION_READ', notificationId: 'a' });
 
-    expect(service.notifications()[0]?.isRead).toBe(true);
-    expect(service.unreadCount()).toBe(2);
+      await vi.waitFor(() => {
+        expect(service.notifications()[0]?.isRead).toBe(true);
+        expect(service.unreadCount()).toBe(2);
+      });
+    } finally {
+      remote.close();
+    }
   });
 });

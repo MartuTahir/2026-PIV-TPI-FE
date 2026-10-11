@@ -15,6 +15,7 @@ import { AuthService } from '../auth/auth.service';
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED = new Set([
   'validation',
+  'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
   'invalid-link',
@@ -26,8 +27,7 @@ const INLINE_HANDLED = new Set([
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
-  // Git provider linking (SPEC-git-provider-linking §9.5): shown inline on
-  // the onboarding/profile screens, never as a generic toast.
+  // Git provider linking: the providers list shows its own corner toast.
   'provider-not-supported',
   'invalid-link-state',
   'link-user-mismatch',
@@ -35,6 +35,26 @@ const INLINE_HANDLED = new Set([
   'provider-account-taken',
   'provider-not-linked',
   'provider-unavailable',
+  'provider-invalid-identity',
+  'secondary-email-taken',
+  'institutional-email',
+  'secondary-already-verified',
+  'secondary-not-found',
+  'pending-mismatch',
+  'secondary-not-verified',
+  // Google account: the screen that asked shows these (a toast, or the notice that asks first).
+  'replacement-required',
+  'google-unlink-required',
+  'google-already-linked',
+  'google-subject-taken',
+  'invalid-google-credential',
+  'google-not-linked',
+  'google-email-unusable',
+  'google-unavailable',
+  // Profile photo upload: the profile explains these next to the photo.
+  'invalid-avatar',
+  'avatar-not-uploaded',
+  'storage-unavailable',
 ]);
 
 const RETRIED_503 = new HttpContextToken<boolean>(() => false);
@@ -47,6 +67,13 @@ const RETRIED_503 = new HttpContextToken<boolean>(() => false);
  * route the person actually meant to open.
  */
 export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
+
+/**
+ * For optional lookups whose failure the screen already absorbs (for example, resolving
+ * author names in the parameter history): the error still reaches the caller, but no
+ * global toast is shown for it.
+ */
+export const SKIP_ERROR_TOAST = new HttpContextToken<boolean>(() => false);
 
 function isProblemDetails(value: unknown): value is ProblemDetails {
   return (
@@ -111,14 +138,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'onboarding-pending':
-        if (router.url !== '/onboarding') {
+        if (!router.url.startsWith('/onboarding')) {
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
 
       case 'service-unavailable': {
         if (currentReq.context.get(RETRIED_503)) {
-          toast.error('Servicio no disponible', problem.detail);
+          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
+            toast.error(apiError.message);
+          }
           return throwError(() => apiError);
         }
         const rawRetry = error.headers.get('Retry-After');
@@ -135,8 +164,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       default:
-        if (!INLINE_HANDLED.has(slug ?? '')) {
-          toast.error(problem.title, problem.detail);
+        if (!INLINE_HANDLED.has(slug ?? '') && !currentReq.context.get(SKIP_ERROR_TOAST)) {
+          toast.error(apiError.message);
         }
         return throwError(() => apiError);
     }

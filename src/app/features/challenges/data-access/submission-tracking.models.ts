@@ -1,0 +1,231 @@
+import { CourseCohortDetail } from '../../courses/data-access/cohort-detail.models';
+import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
+import { RosterStudent } from '../../courses/data-access/roster.models';
+import { ChallengeType } from '../types/challenge-response';
+
+/** Header of the tracked challenge, assembled from the catalogue and the owned versions. */
+export interface TrackingChallenge {
+  id: string;
+  title: string | null;
+  currentVersion: number | null;
+  type: ChallengeType;
+}
+
+export interface TrackingContext {
+  challengeId: string;
+  cohortId: string;
+}
+
+/** Wire fields after the application's snake_case interceptor. */
+export interface TrackingAttempt {
+  attemptId: string;
+  challengeId: string;
+  studentId: string;
+  courseId: string;
+  attemptNumber: number | null;
+  status: string;
+  startedAt: string | null;
+  submittedAt: string | null;
+  completedAt: string | null;
+  score: number | null;
+  /** Score that counts after the retry penalty (G09-HU41); null when it does not apply. */
+  effectiveScore: number | null;
+  verdict: string | null;
+  closureReason: string | null;
+  /** Submission after the effective deadline (G09-HU33). */
+  late: boolean;
+}
+
+export interface TrackingSnapshot {
+  context: TrackingContext;
+  challenge: TrackingChallenge;
+  cohort: CourseCohortDetail;
+  attempts: TrackingAttempt[];
+  enrollments: EnrollmentResponse[];
+  roster: RosterStudent[];
+  /** Students whose attempt history could not be loaded; never reported as "not started". */
+  failedStudentIds: string[];
+  /** The official roster failed, so names are unavailable but attempts remain valid. */
+  rosterUnavailable: boolean;
+}
+
+export interface TrackingRow {
+  id: string;
+  studentId: string;
+  name: string | null;
+  studentNumber: string | null;
+  enrolled: boolean;
+  attempt: TrackingAttempt | null;
+  /** True when the student's attempts are unknown because their history request failed. */
+  unavailable: boolean;
+}
+
+export type TrackingState =
+  | 'notStarted'
+  | 'provisioning'
+  | 'solving'
+  | 'awaitingCorrection'
+  | 'passed'
+  | 'notPassed'
+  | 'completed'
+  | 'cancelled'
+  | 'expired'
+  | 'abandoned'
+  | 'failed'
+  | 'unknown';
+
+export function trackingState(attempt: TrackingAttempt | null): TrackingState {
+  if (!attempt) return 'notStarted';
+  switch (attempt.status) {
+    case 'PROVISIONING':
+      return 'provisioning';
+    case 'STARTED':
+      return 'solving';
+    case 'SUBMITTED':
+    case 'EVALUATING':
+    case 'PENDING_MANUAL':
+      return 'awaitingCorrection';
+    case 'COMPLETED':
+      return attempt.verdict === 'PASSED'
+        ? 'passed'
+        : attempt.verdict === 'FAILED'
+          ? 'notPassed'
+          : 'completed';
+    case 'FAILED':
+      return attempt.closureReason === 'CANCELLED'
+        ? 'cancelled'
+        : attempt.closureReason === 'EXPIRED'
+          ? 'expired'
+          : attempt.closureReason === 'ABANDONED'
+            ? 'abandoned'
+            : 'failed';
+    default:
+      return 'unknown';
+  }
+}
+
+export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
+  return (
+    !!attempt &&
+    ['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(
+      attempt.status,
+    )
+  );
+}
+
+/** Students that may own attempts in the cohort: every enrollment that was ever validated. */
+export function trackingStudentIds(enrollments: EnrollmentResponse[], cohortId: string): string[] {
+  return [
+    ...new Set(
+      enrollments
+        .filter(item => item.courseCohortId === cohortId && item.status === 'VALIDATED')
+        .map(item => item.studentId),
+    ),
+  ];
+}
+
+/** One row per attempt; validated active students without attempts also remain visible. */
+export function trackingRows(snapshot: TrackingSnapshot): TrackingRow[] {
+  const students = new Map<string, EnrollmentResponse>();
+  for (const enrollment of snapshot.enrollments) {
+    if (enrollment.courseCohortId !== snapshot.context.cohortId) continue;
+    const previous = students.get(enrollment.studentId);
+    if (!previous || enrollment.createdAt > previous.createdAt) {
+      students.set(enrollment.studentId, enrollment);
+    }
+  }
+  const roster = new Map(snapshot.roster.map(student => [student.studentNumber, student]));
+  const rows: TrackingRow[] = [];
+  const attempted = new Set<string>();
+  const failed = new Set(snapshot.failedStudentIds);
+  const identity = (studentId: string): Omit<TrackingRow, 'id' | 'attempt' | 'unavailable'> => {
+    const enrollment = students.get(studentId);
+    const studentNumber = enrollment?.studentNumber ?? null;
+    const student = studentNumber ? roster.get(studentNumber) : undefined;
+    const name = [student?.firstName, student?.lastName].filter(Boolean).join(' ').trim();
+    return {
+      studentId,
+      name: name || null,
+      studentNumber,
+      enrolled: enrollment?.active === true && enrollment.status === 'VALIDATED',
+    };
+  };
+  for (const attempt of snapshot.attempts) {
+    if (
+      attempt.challengeId !== snapshot.context.challengeId ||
+      attempt.courseId !== snapshot.context.cohortId
+    )
+      continue;
+    attempted.add(attempt.studentId);
+    rows.push({
+      id: attempt.attemptId,
+      ...identity(attempt.studentId),
+      attempt,
+      unavailable: false,
+    });
+  }
+  for (const [studentId, enrollment] of students) {
+    if (attempted.has(studentId)) continue;
+    const unavailable = failed.has(studentId);
+    if (unavailable || (enrollment.active && enrollment.status === 'VALIDATED')) {
+      rows.push({
+        id: 'student-' + studentId,
+        ...identity(studentId),
+        attempt: null,
+        unavailable,
+      });
+    }
+  }
+  return rows;
+}
+
+/** Summary counts people, never attempts. Null sequence numbers must not sort recovery attempts last. */
+export function trackingSummary(rows: TrackingRow[]): {
+  total: number;
+  solving: number;
+  finished: number;
+  notStarted: number;
+  pending: number;
+  other: number;
+  unavailable: number;
+} {
+  const latest = new Map<string, TrackingRow>();
+  const timestamp = (item: TrackingRow): string =>
+    item.attempt?.startedAt ?? item.attempt?.submittedAt ?? item.attempt?.completedAt ?? '';
+  const preparing = (item: TrackingRow): boolean =>
+    item.attempt?.status === 'PROVISIONING' && !item.attempt.startedAt;
+  // Motor numbers attempts in order, so the number wins over timestamps when both carry one.
+  // An undated provisioning attempt only counts as the newest when numbers cannot tell.
+  const newer = (row: TrackingRow, previous: TrackingRow): boolean => {
+    const number = row.attempt?.attemptNumber ?? null;
+    const previousNumber = previous.attempt?.attemptNumber ?? null;
+    if (number !== null && previousNumber !== null && number !== previousNumber) {
+      return number > previousNumber;
+    }
+    if (preparing(row) !== preparing(previous)) return preparing(row);
+    return timestamp(row) > timestamp(previous);
+  };
+  for (const row of rows) {
+    const previous = latest.get(row.studentId);
+    if (!previous || newer(row, previous)) latest.set(row.studentId, row);
+  }
+  const result = {
+    total: latest.size,
+    solving: 0,
+    finished: 0,
+    notStarted: 0,
+    pending: 0,
+    other: 0,
+    unavailable: 0,
+  };
+  for (const row of latest.values()) {
+    if (row.unavailable) result.unavailable++;
+    else if (!row.attempt) result.notStarted++;
+    else if (['PROVISIONING', 'STARTED'].includes(row.attempt.status)) result.solving++;
+    else if (['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL'].includes(row.attempt.status))
+      result.pending++;
+    else if (['COMPLETED', 'FAILED'].includes(row.attempt.status)) result.finished++;
+    else result.other++;
+  }
+  return result;
+}

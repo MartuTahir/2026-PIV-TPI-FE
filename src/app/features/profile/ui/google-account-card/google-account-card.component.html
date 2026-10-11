@@ -1,0 +1,82 @@
+<generic-card>
+  <div class="stack">
+    <generic-title [level]="2">{{ 'profile.googleAccount.title' | t }}</generic-title>
+
+    @if (linked()) {
+      <p class="address">{{ email() }}</p>
+      <generic-badge tone="green">{{ 'profile.googleAccount.linked' | t }}</generic-badge>
+      <generic-text size="sm">{{ 'profile.googleAccount.linkedHint' | t }}</generic-text>
+      <div class="actions">
+        <generic-button variant="danger" size="sm" [disabled]="busy()" (click)="askUnlink()">
+          {{ 'profile.googleAccount.unlink' | t }}
+        </generic-button>
+      </div>
+    } @else if (codeStep()) {
+      <generic-text>{{ 'profile.googleAccount.codeSent' | t }}</generic-text>
+      <generic-input
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        [label]="'profile.googleAccount.codeLabel' | t"
+        [value]="code()"
+        [disabled]="busy()"
+        (valueChange)="code.set($event)"
+      />
+      <div class="actions">
+        <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
+          {{ 'profile.googleAccount.confirm' | t }}
+        </generic-button>
+        <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="codeCancel.emit()">
+          {{ 'profile.googleAccount.cancel' | t }}
+        </generic-button>
+      </div>
+    } @else {
+      <generic-text size="sm">
+        <strong>{{ 'profile.googleAccount.emptyTitle' | t }}.</strong>
+        {{ 'profile.googleAccount.emptyDescription' | t }}
+      </generic-text>
+      <app-google-button
+        [label]="'profile.googleAccount.link' | t"
+        gisText="signin_with"
+        [block]="false"
+        [busy]="busy()"
+        (credential)="credential.emit($event)"
+        (unavailable)="unavailable.emit()"
+      />
+    }
+  </div>
+</generic-card>
+
+<generic-modal
+  [(open)]="replacementShown"
+  [title]="'profile.googleAccount.replaceTitle' | t"
+  size="sm"
+  [closeLabel]="'profile.googleAccount.cancel' | t"
+>
+  <p>{{ 'profile.googleAccount.replaceText' | t }}</p>
+  <div footer class="actions">
+    <generic-button variant="ghost" size="sm" (click)="replacementCancel.emit()">
+      {{ 'profile.googleAccount.cancel' | t }}
+    </generic-button>
+    <generic-button variant="primary" size="sm" (click)="replacementAccept.emit()">
+      {{ 'profile.googleAccount.replaceAccept' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [(open)]="unlinkOpen"
+  [title]="'profile.googleAccount.unlinkTitle' | t"
+  size="sm"
+  [closeLabel]="'profile.googleAccount.cancel' | t"
+>
+  <p>{{ 'profile.googleAccount.unlinkText' | t }}</p>
+  <div footer class="actions">
+    <generic-button variant="ghost" size="sm" (click)="unlinkOpen.set(false)">
+      {{ 'profile.googleAccount.cancel' | t }}
+    </generic-button>
+    <generic-button variant="danger" size="sm" (click)="confirmUnlink()">
+      {{ 'profile.googleAccount.unlink' | t }}
+    </generic-button>
+  </div>
+</generic-modal>

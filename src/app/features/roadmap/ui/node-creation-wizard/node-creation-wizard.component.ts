@@ -14,7 +14,7 @@ import {
   GenericCard,
   GenericCheckbox,
   GenericInput,
-  GenericModal,
+  GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
   GenericStepper,
@@ -28,6 +28,7 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { XP_BY_DIFFICULTY } from '../../data-access/roadmap/roadmap.models';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 export type NodeWizardStepId = 'section' | 'type' | 'detail' | 'review';
 
@@ -69,6 +70,12 @@ const TYPE_DESCRIPTION: Record<NodeType, string> = {
 
 const DIFFICULTIES: Difficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
+const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  BASIC: 'Básico',
+  MEDIUM: 'Intermedio',
+  ADVANCED: 'Avanzado',
+};
+
 const NAME_MIN = 3;
 const NAME_MAX = 80;
 
@@ -83,22 +90,22 @@ const NAME_MAX = 80;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverlayFocusDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
     GenericCheckbox,
     GenericInput,
-    GenericModal,
+    GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
     GenericTextarea,
   ],
   template: `
-    <generic-modal
+    <generic-drawer
       [open]="true"
       size="lg"
-      tone="cyan"
       title="🧩 Asistente de nodo"
       subtitle="Unidad, tipo, detalle y revisión antes de guardar"
       (closed)="cancelled.emit()"
@@ -186,7 +193,7 @@ const NAME_MAX = 80;
             />
             <generic-checkbox
               label="Lectura obligatoria"
-              description="Cuenta en el gate antes de avanzar (HU-11)."
+              description="El alumno tiene que leerlo antes de avanzar."
               [(checked)]="isMandatory"
             />
           } @else {
@@ -261,7 +268,7 @@ const NAME_MAX = 80;
                 </div>
                 <div>
                   <dt>Dificultad</dt>
-                  <dd>{{ difficulty() }} ({{ xpPreview() }} XP)</dd>
+                  <dd>{{ DIFFICULTY_LABEL[difficulty()] }} ({{ xpPreview() }} XP)</dd>
                 </div>
               }
             </dl>
@@ -280,7 +287,7 @@ const NAME_MAX = 80;
           </div>
         </div>
       }
-    </generic-modal>
+    </generic-drawer>
   `,
   styles: `
     :host {
@@ -327,6 +334,7 @@ const NAME_MAX = 80;
 })
 export class NodeCreationWizardComponent implements OnInit {
   protected readonly TYPE_LABEL = TYPE_LABEL;
+  protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
 
   /** Units to choose the destination from. */
@@ -412,7 +420,10 @@ export class NodeCreationWizardComponent implements OnInit {
   );
 
   readonly difficultyOptions = computed(() =>
-    DIFFICULTIES.map(d => ({ value: d, label: `${d} · ${XP_BY_DIFFICULTY[d]} XP` })),
+    DIFFICULTIES.map(d => ({
+      value: d,
+      label: `${DIFFICULTY_LABEL[d]} · ${XP_BY_DIFFICULTY[d]} XP`,
+    })),
   );
 
   get difficultyValue(): string {

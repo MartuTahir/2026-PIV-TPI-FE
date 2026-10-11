@@ -12,23 +12,23 @@ import { SurveysService } from '../../data-access/surveys.service';
   template: `
     <section class="placeholder-page">
       <header>
-        <h2>Pending Surveys</h2>
-        <p>Survey placeholder data. Replace this example once the real API contract exists.</p>
+        <h2>Encuestas pendientes</h2>
+        <p>Datos de ejemplo. Reemplazar cuando exista el contrato real de la API.</p>
       </header>
 
       @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
+        <generic-spinner label="Cargando datos…" />
       } @else if (itemsResource.error()) {
         <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
+          <p>No pudimos cargar los datos de esta sección.</p>
           <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
+            Reintentar
           </generic-button>
         </generic-callout>
       } @else if ((itemsResource.value()?.length ?? 0) === 0) {
         <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          title="No hay elementos para mostrar"
+          description="Esta pantalla es un andamiaje de ejemplo hasta que exista el endpoint real."
         />
       } @else {
         <!-- Placeholder rendering until the real models for this feature are defined. -->
@@ -70,7 +70,7 @@ import { SurveysService } from '../../data-access/surveys.service';
         margin: 0;
         padding: 1rem;
         border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
+        border-radius: var(--tpi-radius-md);
         background: var(--tpi-surface, #ffffff);
         overflow-x: auto;
       }

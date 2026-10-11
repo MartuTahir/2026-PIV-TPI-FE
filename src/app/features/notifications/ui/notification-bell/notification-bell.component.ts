@@ -37,7 +37,7 @@ const PANEL_PAGE_SIZE = 20;
       <button
         #bellButton
         type="button"
-        class="bell__trigger"
+        class="bell__trigger tpi-icon-btn"
         aria-haspopup="true"
         [attr.aria-expanded]="isPanelOpen()"
         [attr.aria-label]="triggerLabel()"
@@ -58,7 +58,12 @@ const PANEL_PAGE_SIZE = 20;
           aria-label="Cerrar notificaciones"
           (click)="service.closePanel()"
         ></button>
-        <section class="bell__panel" role="dialog" aria-label="Notificaciones recientes">
+        <section
+          class="bell__panel"
+          role="dialog"
+          aria-label="Notificaciones recientes"
+          aria-live="polite"
+        >
           <header class="bell__header">
             <h2 class="bell__title">Notificaciones</h2>
             <generic-button
@@ -122,16 +127,9 @@ const PANEL_PAGE_SIZE = 20;
       position: relative;
     }
 
+    /* The kit's .tpi-icon-btn draws the square button of the shell topbar; this anchors the badge. */
     .bell__trigger {
       position: relative;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.25rem;
-      border: 0;
-      background: transparent;
-      color: inherit;
-      cursor: pointer;
     }
 
     .bell__badge {

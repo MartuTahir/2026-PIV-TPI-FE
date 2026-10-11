@@ -1,5 +1,18 @@
 import { Type } from '@angular/core';
-import { Route } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
+import {
+  CanMatchFn,
+  GuardResult,
+  MaybeAsync,
+  PartialMatchRouteSnapshot,
+  Route,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
+
+import { Role } from '../../core/models/auth.model';
+import { Capability } from '../../core/services/permissions.service';
+import { TokenStoreService } from '../../core/services/token-store.service';
 
 import { AdminRoutePlaceholderComponent } from './slices/08-resilience-error-api/ui/admin-route-placeholder.component';
 import { BackofficeShellComponent } from './slices/08-resilience-error-api/backoffice-shell.component';
@@ -9,6 +22,12 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AdminAccountsPageComponent } from './slices/03-admin-accounts/pages/admin-accounts-page/admin-accounts-page.component';
+import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
+import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component';
+import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
+import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
+import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
+import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -20,16 +39,21 @@ const REAL_ROUTE_PATHS = [
   'parameters',
   'parameters/:key/history',
   'admins',
+  'alerts',
   'llm/providers',
   'llm/models',
+  'llm/golden-set/profile',
+  'llm/golden-set/runs',
   'ingestion',
   'audit',
-  'contracts',
+  'reports/kpis',
+  'reports/builder',
+  'reports/teacher',
+  'reports/teacher/:courseId',
 ];
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
-  ['llm/golden-set/runs', 'Corridas del golden set'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -106,6 +130,13 @@ describe('ADMIN_ROUTES', () => {
     ['', AdminDashboardHomeComponent],
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
+    ['alerts', AlertsPageComponent],
+    ['llm/golden-set/profile', GoldenSetProfilePageComponent],
+    ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['reports/kpis', KpiDashboardPageComponent],
+    ['reports/builder', ReportBuilderPageComponent],
+    ['reports/teacher', TeacherPanelPageComponent],
+    ['reports/teacher/:courseId', TeacherPanelPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {
@@ -150,6 +181,112 @@ describe('ADMIN_ROUTES', () => {
     expect(shellIndex).toBe(ADMIN_ROUTES.length - 1);
   });
 
+  describe('route guards', () => {
+    /** Every Backoffice endpoint behind these screens is ADMIN-only in the backend. */
+    const ADMIN_ONLY_PATHS: readonly string[] = [
+      'parameters',
+      'parameters/:key/history',
+      'admins',
+      'audit',
+      'llm/providers',
+      'llm/models',
+      'llm/golden-set/cases',
+      'llm/golden-set/profile',
+      'llm/golden-set/runs',
+      'reports/kpis',
+      'ingestion',
+    ];
+
+    /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */
+    function signIn(roles: Role[]): void {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          {
+            provide: TokenStoreService,
+            useValue: {
+              isAuthenticated: (): boolean => true,
+              roles: (): Role[] => roles,
+              isAdmin: (): boolean => roles.includes('ADMIN'),
+              hasAnyRole: (allowed: Role[]): boolean => roles.some(role => allowed.includes(role)),
+            },
+          },
+        ],
+      });
+    }
+
+    function runCanMatch(path: string): MaybeAsync<GuardResult>[] {
+      const guards = (findRoute(path).canMatch ?? []) as CanMatchFn[];
+      return guards.map(guard =>
+        TestBed.runInInjectionContext(() =>
+          guard(findRoute(path), [], {} as PartialMatchRouteSnapshot),
+        ),
+      );
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    for (const path of ADMIN_ONLY_PATHS) {
+      it(`lets an ADMIN into "${path}"`, () => {
+        signIn(['ADMIN']);
+
+        const results = runCanMatch(path);
+
+        expect(results.length).toBe(1);
+        expect(results).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
+    // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
+    // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.
+    it('lets an ADMIN into "reports/builder"', () => {
+      signIn(['ADMIN']);
+
+      expect(runCanMatch('reports/builder')).toEqual([true]);
+    });
+
+    it('sends a GESTOR away from "reports/builder" to /dashboard', () => {
+      signIn(['GESTOR']);
+
+      const [result] = runCanMatch('reports/builder');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    // Same reasoning as the report builder: the panel backend also serves a PROFESSOR, but /admin
+    // does not let one in yet and T02 membership answers 403 until C3 is signed.
+    for (const path of ['reports/teacher', 'reports/teacher/:courseId']) {
+      it(`lets an ADMIN into "${path}"`, () => {
+        signIn(['ADMIN']);
+
+        expect(runCanMatch(path)).toEqual([true]);
+      });
+
+      it(`sends a GESTOR away from "${path}" to /dashboard`, () => {
+        signIn(['GESTOR']);
+
+        const [result] = runCanMatch(path);
+
+        expect(result).toBeInstanceOf(UrlTree);
+        expect((result as UrlTree).toString()).toBe('/dashboard');
+      });
+    }
+
+    it('keeps the Backoffice dashboard open to everyone who reaches /admin', () => {
+      expect(findRoute('').canMatch).toBeUndefined();
+    });
+  });
+
   it('keeps every Backoffice path reachable: none is shadowed by a route outside the shell', () => {
     const outerPaths = new Set(
       ADMIN_ROUTES.filter(route => route !== BACKOFFICE_SHELL_ROUTE).map(route => route.path),
@@ -161,4 +298,92 @@ describe('ADMIN_ROUTES', () => {
 
     expect(shadowedPaths).toEqual([]);
   });
+});
+
+/** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */
+const GUARDED_ROUTES: readonly { path: string; capability: Capability }[] = [
+  { path: 'users/new', capability: 'createUsers' },
+  { path: 'settings', capability: 'editGlobalConfig' },
+  { path: 'parameters', capability: 'editGlobalConfig' },
+  { path: 'parameters/:key/history', capability: 'editGlobalConfig' },
+  { path: 'llm/providers', capability: 'editGlobalConfig' },
+];
+
+/** Only the slice of TokenStoreService the guards and PermissionsService read. */
+function stubStoreForGuards(authenticated: boolean, roles: Role[]) {
+  return {
+    isAuthenticated: () => authenticated,
+    roles: () => roles,
+    isAdmin: () => roles.includes('ADMIN'),
+    hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    accountStatus: () => 'ACTIVE' as const,
+    mustChangePassword: () => false,
+    onboardingPending: () => false,
+  };
+}
+
+/** Finds a route whether it is declared outside the shell or among its children. */
+function findAnyRoute(path: string): Route {
+  const route =
+    ADMIN_ROUTES.find(candidate => candidate.path === path) ??
+    BACKOFFICE_ROUTES.find(candidate => candidate.path === path);
+  if (!route) {
+    throw new Error(`Expected the Admin routes to contain a route for path "${path}"`);
+  }
+  return route;
+}
+
+describe('admin route guards (05-N3)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function setup(authenticated: boolean, roles: Role[]): void {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: TokenStoreService, useValue: stubStoreForGuards(authenticated, roles) },
+      ],
+    });
+  }
+
+  function runGuard(route: Route): unknown {
+    const guard = route.canMatch?.[0] as CanMatchFn | undefined;
+    if (!guard) {
+      throw new Error(`Expected route "${route.path}" to declare a guard`);
+    }
+    return TestBed.runInInjectionContext(() => guard(route, [], {} as PartialMatchRouteSnapshot));
+  }
+
+  for (const { path, capability } of GUARDED_ROUTES) {
+    it(`guards "${path}" with a single ${capability} canMatch`, () => {
+      expect(findAnyRoute(path).canMatch?.length).toBe(1);
+    });
+
+    it(`lets an anonymous visitor pass through "${path}" so the shell keeps the deep link`, () => {
+      const route = findAnyRoute(path);
+      setup(false, []);
+      expect(runGuard(route)).toBe(true);
+    });
+
+    it(`lets an ADMIN through "${path}" (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['ADMIN']);
+      expect(runGuard(route)).toBe(true);
+    });
+
+    it(`redirects a GESTOR from "${path}" to /dashboard (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['GESTOR']);
+      const result = runGuard(route);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+
+    it(`redirects a PROFESSOR from "${path}" to /dashboard (${capability})`, () => {
+      const route = findAnyRoute(path);
+      setup(true, ['PROFESSOR']);
+      const result = runGuard(route);
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
+  }
 });

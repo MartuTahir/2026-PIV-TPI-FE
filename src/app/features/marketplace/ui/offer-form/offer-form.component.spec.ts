@@ -101,6 +101,7 @@ describe('OfferFormComponent', () => {
   function fillCommonFields(): void {
     component.templateId.set('tpl-shield-base');
     component.customName.set('Escudo Rúnico');
+    component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
     component.coinPrice.set('350');
   }
 
@@ -176,6 +177,7 @@ describe('OfferFormComponent', () => {
     it('builds a publish payload with the real template id after seeding', () => {
       component.onTemplateChange('tpl-shield-base');
       component.customName.set('Escudo Rúnico de Laboratorio');
+      component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
 
       expect(component.isValid()).toBe(true);
     });
@@ -234,6 +236,7 @@ describe('OfferFormComponent', () => {
 
     it('requires a template to be picked', () => {
       component.customName.set('Escudo Rúnico');
+      component.customDescription.set('Protege contra un fallo en exámenes prácticos.');
       component.coinPrice.set('350');
       component.itemType.set('SHIELD');
       component.charges.set('2');
@@ -317,6 +320,56 @@ describe('OfferFormComponent', () => {
       component.itemValidityDays.set('30');
 
       expect(component.buildPublishRequest().itemValidityDays).toBe(30);
+    });
+  });
+
+  describe('publication duration (US-6518 T01)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+      component.onTemplateChange('tpl-shield-base');
+    });
+
+    it('sends the duration in minutes', () => {
+      component.publicationDays.set('7');
+
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBe(10080);
+    });
+
+    it('omits the duration when left empty, so the publication never expires', () => {
+      expect(component.buildPublishRequest().publicationTtlMinutes).toBeUndefined();
+    });
+
+    it('rejects a non-positive or fractional number of days', () => {
+      component.publicationDays.set('0');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      component.publicationDays.set('1.5');
+      expect(component.publicationDaysRawError()).toContain('entera y positiva');
+      expect(component.isValid()).toBe(false);
+      component.publicationDays.set('3');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
+    it('caps the duration so the minutes fit the backend Integer', () => {
+      component.publicationDays.set('3651');
+      expect(component.publicationDaysRawError()).toContain('hasta 3650 días');
+      component.publicationDays.set('3650');
+      expect(component.publicationDaysRawError()).toBe('');
+    });
+
+    it('shows the backend error for publicationTtlMinutes on the field', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        publicationTtlMinutes: 'debe ser mayor que 0',
+      });
+
+      expect(component.visibleError('publicationTtlMinutes', '')).toBe('debe ser mayor que 0');
+    });
+
+    it('is not offered when editing: the deadline is set only at publication', () => {
+      fixture.componentRef.setInput('mode', 'edit');
+      component.publicationDays.set('0');
+
+      expect(component.publicationDaysRawError()).toBe('');
     });
   });
 
@@ -447,6 +500,68 @@ describe('OfferFormComponent', () => {
     });
   });
 
+  describe('edit mode: expired publication (US-6518 T03)', () => {
+    const expiredOffer: CourseCatalogManageOffer = {
+      id: 7,
+      courseId: 'COURSE_PROG4_2026',
+      templateId: 'tpl-shield-base',
+      itemType: 'SHIELD',
+      customName: 'Escudo de temporada',
+      coinPrice: 200,
+      unitsSold: 0,
+      // tpi-market keeps the stored flag on after the deadline.
+      active: true,
+      publicationExpiresAt: '2020-01-01T00:00:00',
+      configuration: { itemType: 'SHIELD', charges: 1, applicableChallenges: 'ALL' },
+    };
+
+    function editExpired(offer: CourseCatalogManageOffer = expiredOffer): void {
+      fixture.componentRef.setInput('mode', 'edit');
+      fixture.componentRef.setInput('initialValue', offer);
+      fixture.detectChanges();
+      component.goToStep('pricing');
+      fixture.detectChanges();
+    }
+
+    it('hides the active switch and explains that the offer cannot be reactivated', () => {
+      editExpired();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(component.isExpired()).toBe(true);
+      expect(text).toContain('Publicación vencida');
+      expect(text).toContain('no puede reactivarse');
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-switch')).toBeNull();
+    });
+
+    it('leaves active out of the update so other edits are not rejected', () => {
+      editExpired();
+      component.customDescription.set('Nueva descripción');
+
+      const request = component.buildUpdateRequest();
+      expect('active' in request).toBe(false);
+      expect(request.customDescription).toBe('Nueva descripción');
+    });
+
+    it('still sends active and shows the deadline for a publication that has not ended', () => {
+      editExpired({ ...expiredOffer, publicationExpiresAt: '2999-12-31T12:00:00' });
+
+      expect(component.isExpired()).toBe(false);
+      expect(component.buildUpdateRequest().active).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Publicada hasta el');
+    });
+
+    it('shows the backend error for the active field under the switch', () => {
+      fixture.componentRef.setInput('serverErrors', {
+        active: 'Una oferta vencida no puede reactivarse; publique una nueva oferta',
+      });
+      editExpired({ ...expiredOffer, publicationExpiresAt: undefined });
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.toggle-error')?.textContent,
+      ).toContain('no puede reactivarse');
+    });
+  });
+
   describe('edit mode: total stock floor', () => {
     const offer: CourseCatalogManageOffer = {
       id: 1,
@@ -498,6 +613,429 @@ describe('OfferFormComponent', () => {
       fixture.detectChanges();
 
       expect(component.multiplier()).toBe('2.0');
+    });
+  });
+
+  describe('wizard (redesigned editor)', () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ');
+    const stepButtons = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('generic-stepper .tpi-step-btn'));
+    const footerButtons = (): HTMLButtonElement[] =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.offer-actions button'));
+    const footerLabels = (): string[] => footerButtons().map(b => (b.textContent ?? '').trim());
+
+    function buttonByLabel(prefix: string): HTMLButtonElement {
+      const button = footerButtons().find(b => (b.textContent ?? '').trim().startsWith(prefix));
+      if (!button)
+        throw new Error(`No footer button "${prefix}" in: ${footerLabels().join(' | ')}`);
+      return button;
+    }
+
+    function click(prefix: string): void {
+      buttonByLabel(prefix).click();
+      fixture.detectChanges();
+    }
+
+    /** Finds a control by its label text, whether the label wraps it or points to it with `for`. */
+    function control(label: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement {
+      const labelEl = Array.from(host().querySelectorAll('label')).find(l =>
+        (l.textContent ?? '').trim().startsWith(label),
+      );
+      const el = labelEl?.htmlFor
+        ? host().querySelector(`#${CSS.escape(labelEl.htmlFor)}`)
+        : labelEl?.querySelector('input, textarea, select');
+      if (!el) throw new Error(`No field "${label}"`);
+      return el as HTMLInputElement;
+    }
+
+    function type(label: string, value: string): void {
+      const el = control(label);
+      el.value = value;
+      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
+      fixture.detectChanges();
+    }
+
+    function pickType(templateId: string): void {
+      const radio = host().querySelector<HTMLInputElement>(
+        `input[type="radio"][value="${templateId}"]`,
+      );
+      if (!radio) throw new Error(`No type card ${templateId}`);
+      radio.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('templates', ALL_TEMPLATES);
+      fixture.detectChanges();
+    });
+
+    it('opens on the type step with the four steps, the later ones locked', () => {
+      expect(stepButtons().map(b => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        '1 Tipo',
+        '2 Información',
+        '3 Precio y stock',
+        '4 Mecánica',
+      ]);
+      expect(stepButtons().map(b => b.disabled)).toEqual([false, true, true, true]);
+      expect(text()).toContain('Elegí qué vas a vender');
+      expect(text()).toContain('Cada tipo trae su mecánica.');
+    });
+
+    it('renders one radio card per template, named after the template', () => {
+      const radios = host().querySelectorAll('input[type="radio"]');
+      expect(radios.length).toBe(ALL_TEMPLATES.length);
+      expect(text()).toContain('Escudo Base');
+      expect(text()).toContain('Protege al alumno cuando falla un desafío.');
+    });
+
+    it('labels the footer per step: Cancelar, Volver a, Siguiente and the final action', () => {
+      expect(footerLabels()).toEqual(['Cancelar', 'Siguiente: información']);
+
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      expect(footerLabels()).toEqual(['Volver a tipo', 'Siguiente: precio y stock']);
+
+      type('Nombre de la oferta', 'Escudo');
+      type('Descripción', 'Protege.');
+      click('Siguiente');
+      expect(footerLabels()).toEqual(['Volver a información', 'Siguiente: mecánica']);
+
+      click('Siguiente');
+      expect(footerLabels()).toEqual(['Volver a precio y stock', 'Publicar oferta']);
+      expect(host().querySelector('.offer-actions .tpi-btn-success')).not.toBeNull();
+    });
+
+    it('does not advance without a type and says why in the footer alert', () => {
+      click('Siguiente');
+
+      expect(host().querySelector('.offer-actions [role="alert"]')?.textContent).toContain(
+        'Elegí un tipo de ítem para seguir.',
+      );
+      expect(text()).toContain('Elegí qué vas a vender');
+    });
+
+    it('flags an empty name under the field and focuses it instead of advancing', () => {
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      click('Siguiente');
+
+      const name = control('Nombre de la oferta');
+      expect(name.getAttribute('aria-invalid')).toBe('true');
+      expect(text()).toContain('El nombre es obligatorio.');
+      expect(document.activeElement).toBe(name);
+      expect(text()).toContain('Cómo la ven tus alumnos');
+    });
+
+    it('requires the description on create, with its N/500 counter', () => {
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo');
+      expect(text()).toContain('0/500');
+      click('Siguiente');
+
+      expect(control('Descripción').getAttribute('aria-invalid')).toBe('true');
+      expect(text()).toContain('La descripción es obligatoria.');
+      type('Descripción', 'Protege');
+      expect(text()).toContain('7/500');
+    });
+
+    it('lets a done step be revisited and keeps the later ones locked', () => {
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      expect(stepButtons().map(b => b.disabled)).toEqual([false, false, true, true]);
+
+      stepButtons()[0].click();
+      fixture.detectChanges();
+
+      expect(text()).toContain('Elegí qué vas a vender');
+      expect(footerLabels()[0]).toBe('Cancelar');
+    });
+
+    it('pre-fills the price from the picked template', () => {
+      pickType('tpl-boost-xp');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Elixir');
+      type('Descripción', 'Más XP');
+      click('Siguiente');
+
+      expect((control('Precio en monedas') as HTMLInputElement).value).toBe('400');
+    });
+
+    it('does not offer a validity for a LIFE template', () => {
+      pickType('tpl-life-potion');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Vida');
+      type('Descripción', 'Una vida');
+      click('Siguiente');
+
+      expect(text()).not.toContain('Vigencia después de la compra');
+      expect(text()).toContain('Unidades a la venta');
+    });
+
+    it('titles the mechanics step after the type and shows the mock labels', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(text()).toContain('Mecánica del escudo');
+      expect(text()).toContain('Qué pasa en el juego cuando el alumno la usa.');
+      expect(text()).toContain('Fallos que absorbe');
+      expect(text()).toContain('Dónde aplica');
+    });
+
+    it('shows the empty preview until a type is chosen, then the storefront card', () => {
+      expect(text()).toContain('Así la ve el alumno');
+      expect(text()).toContain('Se actualiza mientras completás el formulario.');
+      expect(text()).toContain('Elegí un tipo de ítem para ver la tarjeta.');
+      expect(host().querySelector('generic-offer-card')).toBeNull();
+
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo Rúnico');
+      component.customDescription.set('Te cubre un fallo.');
+      fixture.detectChanges();
+
+      const card = host().querySelector('.offer-preview generic-offer-card');
+      expect(card?.textContent).toContain('Escudo Rúnico');
+      expect(card?.textContent).not.toContain('vendidas');
+      expect(card?.textContent).not.toContain('Activa');
+      const buy = card?.querySelector('button');
+      expect(buy?.textContent).toContain('Comprar');
+      expect(buy?.disabled).toBe(true);
+      expect(host().querySelector('.offer-preview .desc')?.textContent).toContain(
+        'Te cubre un fallo.',
+      );
+      expect(text()).not.toContain('Elegí un tipo de ítem para ver la tarjeta.');
+    });
+
+    it('shows the template default in the "Dónde aplica" select', () => {
+      const allShield: BaseTemplate = {
+        ...SHIELD_TEMPLATE,
+        templateId: 'tpl-shield-all',
+        defaultConfiguration: {
+          ...SHIELD_TEMPLATE.defaultConfiguration,
+          applicableChallenges: 'ALL',
+        },
+      };
+      fixture.componentRef.setInput('templates', [allShield]);
+      fixture.detectChanges();
+      pickType('tpl-shield-all');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      const select = control('Dónde aplica') as HTMLSelectElement;
+      expect(select.value).toBe('ALL');
+      expect(select.selectedOptions[0]?.textContent).toContain('Todos los desafíos');
+    });
+
+    it('gives each type card the sprite tier of its template defaults', () => {
+      const tiers = Object.fromEntries(component.cards().map(card => [card.id, card.tier]));
+
+      expect(tiers).toEqual({
+        'tpl-shield-base': 2,
+        'tpl-life-potion': 1,
+        'tpl-boost-xp': 2,
+        'tpl-boost-coins': 3,
+      });
+    });
+
+    it('puts the same back arrow on Cancelar as on Volver a', () => {
+      expect(footerButtons()[0].querySelector('svg')).not.toBeNull();
+    });
+
+    it('uses the primary button for the disabled Comprar action', () => {
+      pickType('tpl-shield-base');
+
+      const buy = host().querySelector('.offer-preview generic-offer-card .tpi-btn');
+      expect(buy?.classList).toContain('tpi-btn-primary');
+    });
+
+    it('previews the card paused when the active switch is turned off', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      fixture.detectChanges();
+      expect(host().querySelector('.offer-preview .tpi-is-paused')).toBeNull();
+
+      component.active.set(false);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.offer-preview .tpi-is-paused')).not.toBeNull();
+    });
+
+    it('emits the publish payload from the last step', () => {
+      const payloads: unknown[] = [];
+      component.formSubmit.subscribe(p => payloads.push(p));
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo Rúnico');
+      type('Descripción', 'Protege');
+      click('Siguiente');
+      type('Unidades a la venta', '10');
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(payloads).toEqual([
+        {
+          templateId: 'tpl-shield-base',
+          itemType: 'SHIELD',
+          customName: 'Escudo Rúnico',
+          customDescription: 'Protege',
+          coinPrice: 350,
+          totalStock: 10,
+          itemValidityDays: undefined,
+          publicationTtlMinutes: undefined,
+          configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'PRACTICAL_ONLY' },
+        },
+      ]);
+    });
+
+    it('emits cancel from the first step', () => {
+      let cancelled = 0;
+      component.cancelled.subscribe(() => cancelled++);
+
+      click('Cancelar');
+
+      expect(cancelled).toBe(1);
+    });
+
+    it('disables the final action and names it while saving', () => {
+      fixture.componentRef.setInput('saving', true);
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      expect(buttonByLabel('Publicando').disabled).toBe(true);
+    });
+
+    it('jumps to the step that holds a field the backend rejected', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('mechanics');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('serverErrors', { customName: 'Nombre repetido.' });
+      fixture.detectChanges();
+
+      expect(text()).toContain('Cómo la ven tus alumnos');
+      expect(text()).toContain('Nombre repetido.');
+    });
+
+    describe('edit mode', () => {
+      const offer: CourseCatalogManageOffer = {
+        id: 7,
+        courseId: 'COURSE_PROG4_2026',
+        templateId: 'tpl-shield-base',
+        itemType: 'SHIELD',
+        customName: 'Escudo Rúnico',
+        customDescription: 'Protege',
+        coinPrice: 350,
+        totalStock: 10,
+        unitsSold: 2,
+        availableStock: 8,
+        active: true,
+        configuration: { itemType: 'SHIELD', charges: 2, applicableChallenges: 'ALL' },
+      };
+
+      beforeEach(() => {
+        fixture.componentRef.setInput('mode', 'edit');
+        fixture.componentRef.setInput('initialValue', offer);
+        fixture.detectChanges();
+      });
+
+      it('starts at information, with the type step done and its card locked', () => {
+        expect(text()).toContain('Cómo la ven tus alumnos');
+        expect(stepButtons().map(b => b.disabled)).toEqual([false, false, true, true]);
+
+        stepButtons()[0].click();
+        fixture.detectChanges();
+
+        const radio = host().querySelector<HTMLInputElement>('input[type="radio"]');
+        expect(host().querySelectorAll('input[type="radio"]').length).toBe(1);
+        expect(radio?.checked).toBe(true);
+        expect(radio?.disabled).toBe(true);
+      });
+
+      it('offers Cancelar, not a way back to the locked type, on the first reachable step', () => {
+        let cancelled = 0;
+        component.cancelled.subscribe(() => cancelled++);
+
+        expect(footerLabels()[0]).toBe('Cancelar');
+        expect(footerButtons()[0].querySelector('svg')).not.toBeNull();
+
+        click('Cancelar');
+
+        expect(cancelled).toBe(1);
+        expect(text()).toContain('Cómo la ven tus alumnos');
+      });
+
+      it('shows the edit action and previews the card with the offer stock', () => {
+        component.goToStep('pricing');
+        component.goToStep('mechanics');
+        fixture.detectChanges();
+
+        expect(footerLabels()).toEqual(['Volver a precio y stock', 'Guardar cambios']);
+        expect(host().querySelector('.offer-preview generic-offer-card')?.textContent).toContain(
+          '8 de 10 disponibles',
+        );
+      });
+
+      it('keeps the update payload shape and the active switch on the pricing step', () => {
+        const payloads: unknown[] = [];
+        component.formSubmit.subscribe(p => payloads.push(p));
+        click('Siguiente');
+        expect(text()).toContain('Publicarla activa');
+        click('Siguiente');
+        click('Guardar cambios');
+
+        expect(payloads).toEqual([
+          {
+            customName: 'Escudo Rúnico',
+            customDescription: 'Protege',
+            coinPrice: 350,
+            totalStock: 10,
+            unlimitedStock: false,
+            active: true,
+          },
+        ]);
+      });
+    });
+
+    it('offers the active switch when creating, on by default', () => {
+      pickType('tpl-shield-base');
+      component.customName.set('Escudo');
+      component.customDescription.set('Protege');
+      component.goToStep('pricing');
+      fixture.detectChanges();
+
+      const toggle = host().querySelector<HTMLInputElement>('generic-switch input');
+      expect(text()).toContain('Publicarla activa');
+      expect(text()).toContain('Si la apagás, queda guardada pero no aparece en la tienda.');
+      expect(toggle?.checked).toBe(true);
+    });
+
+    it('reports the chosen active state right before the publish request', () => {
+      const events: unknown[] = [];
+      component.activeChosen.subscribe(a => events.push(['active', a]));
+      component.formSubmit.subscribe(() => events.push('submit'));
+      pickType('tpl-shield-base');
+      click('Siguiente');
+      type('Nombre de la oferta', 'Escudo');
+      type('Descripción', 'Protege');
+      click('Siguiente');
+      host().querySelector<HTMLInputElement>('generic-switch input')?.click();
+      fixture.detectChanges();
+      click('Siguiente');
+      click('Publicar oferta');
+
+      expect(events).toEqual([['active', false], 'submit']);
     });
   });
 });

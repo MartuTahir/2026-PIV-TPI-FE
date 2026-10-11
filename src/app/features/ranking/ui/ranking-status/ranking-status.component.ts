@@ -9,12 +9,12 @@ type Tone = 'ok' | 'risk' | 'info';
 const COPY: Record<ZoneStatus, { tag: string; sub: string; tone: Tone }> = {
   promotion: {
     tag: 'ESTÁS EN ZONA DE PROMOCIÓN',
-    sub: 'P90 · 0 vidas perdidas en el curso · 100 % de obligatorios (RF-RNK-05)',
+    sub: 'P90 · 0 vidas perdidas en el curso · 100 % de obligatorios',
     tone: 'ok',
   },
   risk: {
     tag: 'ESTÁS EN ZONA DE RIESGO',
-    sub: 'P10 · obligatorios sin cerrar — tu regularidad está en juego (RF-RNK-06)',
+    sub: 'P10 · obligatorios sin cerrar — tu regularidad está en juego',
     tone: 'risk',
   },
   outside: {
@@ -24,7 +24,7 @@ const COPY: Record<ZoneStatus, { tag: string; sub: string; tone: Tone }> = {
   },
   inactive: {
     tag: 'PERCENTILES INACTIVOS',
-    sub: 'La cohorte aún no llega a 10 inscriptos (RF-RNK-09)',
+    sub: 'La cohorte aún no llega a 10 inscriptos',
     tone: 'info',
   },
 };

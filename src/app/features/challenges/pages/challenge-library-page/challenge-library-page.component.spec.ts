@@ -1,0 +1,356 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericBreadcrumb, GenericTable } from '@2026-p4-fe/ui';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { CHALLENGES_ROUTES } from '../../challenges.routes';
+import { Challenge } from '../../types/challenge-response';
+import { ChallengeLibraryPageComponent } from './challenge-library-page.component';
+import {
+  mockOverlayLayout,
+  press,
+  settle,
+} from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+
+/** Test-only server fixture; application source never falls back to these values. */
+const challenge: Challenge = {
+  id: 'sample-1',
+  authorId: 'teacher-id',
+  type: 'PRACTICAL',
+  status: 'PUBLISHED',
+  incomplete: false,
+  currentVersion: 2,
+  title: 'Recursion',
+  description: 'Use recursion safely.',
+  difficulty: 'BASIC',
+  mandatory: false,
+  retries: 0,
+  approvalThreshold: 70,
+  createdAt: '2026-10-01',
+};
+
+describe('ChallengeLibraryPageComponent', () => {
+  let fixture: ComponentFixture<ChallengeLibraryPageComponent>;
+  let component: ChallengeLibraryPageComponent;
+  let http: HttpTestingController;
+  let root: HTMLElement;
+  const endpoint = '/api/engine-challenge/challenges';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ChallengeLibraryPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(ChallengeLibraryPageComponent);
+    component = fixture.componentInstance;
+    root = fixture.nativeElement as HTMLElement;
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    // Existing ChallengesService owns a catalog resource as well; it is not library data.
+    http
+      .match(request => request.url === endpoint && !request.params.has('status'))
+      .forEach(request =>
+        request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+      );
+  });
+
+  afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  function request(page = 0): TestRequest {
+    return http.expectOne(
+      req =>
+        req.url === endpoint &&
+        req.params.get('status') === 'PUBLISHED' &&
+        req.params.get('page') === String(page),
+    );
+  }
+
+  async function respond(content = [challenge], page = 0, total = content.length): Promise<void> {
+    request(page).flush({
+      content,
+      page,
+      size: 8,
+      totalElements: total,
+      totalPages: Math.ceil(total / 8),
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('loads published challenges with real server pagination and size eight', async () => {
+    const req = request();
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.get('size')).toBe('8');
+    req.flush({ content: [challenge], page: 0, size: 8, total_elements: 17, total_pages: 3 });
+    await fixture.whenStable();
+    expect(component.snapshot()?.totalElements).toBe(17);
+    expect(component.snapshot()?.totalPages).toBe(3);
+  });
+
+  it('focuses the page heading on entry', async () => {
+    await respond();
+
+    expect(document.activeElement).toBe(root.querySelector('#library-heading'));
+  });
+
+  it('shows a loading state without stale rows', async () => {
+    expect(component.resource.isLoading()).toBe(true);
+    expect(root.querySelector('generic-spinner')).not.toBeNull();
+    expect(root.querySelector('generic-table')).toBeNull();
+    await respond();
+  });
+
+  it('keeps the table, pager and keyboard focus while requesting the next server page', async () => {
+    await respond([challenge], 0, 17);
+    component.query.set('rec');
+    fixture.detectChanges();
+    const nextPage = root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Página siguiente"]',
+    )!;
+    nextPage.focus();
+    nextPage.click();
+    fixture.detectChanges();
+    expect(component.query()).toBe('');
+    expect(component.snapshot()?.content[0].id).toBe(challenge.id);
+    expect(root.querySelector('generic-table')).not.toBeNull();
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+    expect(root.querySelector('.refresh-status generic-spinner')).not.toBeNull();
+    expect(document.activeElement).toBe(nextPage);
+    expect(root.contains(nextPage)).toBe(true);
+    await respond([{ ...challenge, id: 'second', title: 'Second page' }], 1, 17);
+    expect(component.rows()[0].title).toBe('Second page');
+    expect(document.activeElement).toBe(nextPage);
+  });
+
+  it('rejects invalid page indexes without making requests', async () => {
+    await respond();
+    for (const page of [-1, 0.5, 1, Number.NaN]) component.changePage(page);
+    fixture.detectChanges();
+    expect(component.page()).toBe(0);
+    http.expectNone(req => req.url === endpoint);
+  });
+
+  it('filters only current-page titles, without modifying server totals', async () => {
+    await respond([challenge], 0, 17);
+    component.query.set(' RECUR ');
+    fixture.detectChanges();
+    expect(component.rows()).toHaveLength(1);
+    expect(component.snapshot()?.totalElements).toBe(17);
+    expect(root.textContent).toContain('El filtro solo se aplica a esta página');
+    http.expectNone(req => req.url === endpoint);
+  });
+
+  it('keeps the server pager when no current-page titles match', async () => {
+    await respond([challenge], 0, 17);
+    component.query.set('missing');
+    fixture.detectChanges();
+    expect(root.textContent).toContain('No hay coincidencias en esta página');
+    expect(root.querySelector('generic-pagination')).not.toBeNull();
+  });
+
+  it('shows the empty state for an empty server response', async () => {
+    await respond([]);
+    expect(root.textContent).toContain('No hay desafíos publicados');
+    expect(root.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('offers first-page recovery when a previously populated page becomes empty', async () => {
+    await respond([challenge], 0, 17);
+    component.changePage(2);
+    fixture.detectChanges();
+    await respond([], 2, 8);
+    expect(root.textContent).toContain('Volver a la primera página');
+  });
+
+  it('shows API errors and retries without fixture fallback', async () => {
+    request().flush({}, { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(component.rows()).toEqual([]);
+    expect(root.textContent).toContain('No pudimos obtener');
+    component.resource.reload();
+    fixture.detectChanges();
+    await respond();
+    expect(component.rows()).toHaveLength(1);
+  });
+
+  it('explains forbidden responses', async () => {
+    request().flush({}, { status: 403, statusText: 'Forbidden' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('No tenés permiso');
+  });
+
+  it('does not invent names, topics or clone counts', async () => {
+    await respond();
+    const text = root.textContent ?? '';
+    expect(text).not.toContain('No disponible');
+    expect(root.querySelectorAll('thead th')).toHaveLength(2);
+    expect(text).toContain('Los nombres de autores, temas y cantidades de clonaciones');
+    expect(text).not.toContain('teacher-id');
+  });
+
+  it('explains unavailable cloning only in the preview without repeated disabled actions', async () => {
+    await respond();
+    expect(root.querySelector('generic-table button[disabled]')).toBeNull();
+    expect(root.textContent).not.toContain('Clonación próximamente');
+    component.openPreview(challenge);
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Clonación próximamente');
+    http.expectNone(() => true);
+  });
+
+  it('previews the list snapshot without fetching an incompatible detail endpoint', async () => {
+    await respond();
+    component.openPreview(component.rows()[0]);
+    fixture.detectChanges();
+    const dialog = root.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.textContent).toContain(challenge.title);
+    expect(dialog.textContent).toContain(challenge.description);
+    expect(dialog.textContent).toContain('No incluye el material completo');
+    http.expectNone(() => true);
+  });
+
+  it('renders descriptions as text instead of executing HTML', async () => {
+    await respond([{ ...challenge, description: '<img src=x onerror=alert(1)>' }]);
+    component.openPreview(component.rows()[0]);
+    fixture.detectChanges();
+    const dialog = root.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(dialog.textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+
+  it('closes the preview with Escape', async () => {
+    await respond();
+    component.openPreview(challenge);
+    fixture.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(component.selected()).toBeNull();
+  });
+
+  it('retains Theoretical and Practical labels', async () => {
+    await respond([challenge, { ...challenge, id: 'theory', type: 'THEORETICAL' }]);
+    expect(root.textContent).toContain('Práctico');
+    expect(root.textContent).toContain('Teórico');
+    expect(root.textContent).not.toContain('Cuestionario');
+  });
+
+  it('navigates only for the catalog breadcrumb item', async () => {
+    await respond();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const breadcrumb = fixture.debugElement.query(By.directive(GenericBreadcrumb))
+      .componentInstance as GenericBreadcrumb;
+    breadcrumb.itemClick.emit({ id: 'library', label: 'Biblioteca' });
+    breadcrumb.itemClick.emit({ id: 'unknown', label: 'Unknown' });
+    expect(navigate).not.toHaveBeenCalled();
+    root.querySelector<HTMLElement>('[aria-current="page"]')!.click();
+    expect(navigate).not.toHaveBeenCalled();
+    breadcrumb.itemClick.emit({ id: 'catalog', label: 'Catálogo' });
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+  });
+
+  it('renders every server row with no internal table pagination', async () => {
+    const content = Array.from({ length: 9 }, (_, index) => ({
+      ...challenge,
+      id: String(index),
+      title: 'Challenge ' + index,
+    }));
+    await respond(content, 0, 17);
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+    expect(table.pageCount()).toBe(1);
+    expect(table.pageRows()).toHaveLength(9);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(9);
+    expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
+    expect(root.querySelector('generic-table generic-pagination')).toBeNull();
+    component.query.set('Challenge 8');
+    fixture.detectChanges();
+    expect(table.pageCount()).toBe(1);
+    expect(table.pageRows()).toHaveLength(1);
+    component.changePage(1);
+    fixture.detectChanges();
+    await respond([{ ...challenge, id: 'next-page' }], 1, 17);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(root.querySelectorAll('generic-pagination')).toHaveLength(1);
+  });
+
+  it('provides one search field name without a duplicate text label', async () => {
+    await respond();
+    expect(root.querySelectorAll('input[type="search"]')).toHaveLength(1);
+    expect(root.querySelector('input[type="search"]')?.getAttribute('aria-label')).toBe(
+      'Filtrar esta página por título',
+    );
+    expect(root.querySelector('#library-search-label')).toBeNull();
+  });
+
+  it('registers a guarded lazy route before the challenge-id matcher', async () => {
+    await respond();
+    const index = CHALLENGES_ROUTES.findIndex(route => route.path === 'library');
+    const route = CHALLENGES_ROUTES[index];
+    expect(index).toBeLessThan(CHALLENGES_ROUTES.findIndex(item => item.path === ':challengeId'));
+    expect(route.canMatch).toHaveLength(1);
+    expect(route.loadComponent).toBeDefined();
+    expect(typeof route.title).toBe('function');
+  });
+
+  // Keyboard-only pass over the real preview drawer, per the accessibility
+  // skill's DoD: open, focus inside, Tab/Shift+Tab cycles, Esc closes and
+  // returns focus to the trigger. This page swapped a hand-rolled
+  // `cdkTrapFocus` wrapper for `OverlayFocusDirective`; nothing here
+  // previously verified that the swap kept focus management working.
+  describe('keyboard navigation (real overlay)', () => {
+    beforeEach(() => {
+      mockOverlayLayout();
+      document.body.appendChild(root);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      root.remove();
+    });
+
+    it('opens the preview with Enter, traps Tab, and Esc returns focus to the trigger', async () => {
+      await respond();
+
+      const trigger = root.querySelector<HTMLButtonElement>(
+        `button[aria-label="Vista previa de ${challenge.title}"]`,
+      )!;
+      trigger.focus();
+      trigger.click(); // Enter/Space on a focused native <button> activates it the same way.
+      await settle(fixture);
+
+      const panel = root.querySelector('generic-drawer [role="dialog"]');
+      expect(panel).not.toBeNull();
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('.cdk-focus-trap-anchor'));
+      expect(anchors.length).toBeGreaterThan(0);
+      anchors[anchors.length - 1].dispatchEvent(new FocusEvent('focus'));
+      expect(panel?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      await settle(fixture);
+
+      expect(root.querySelector('generic-drawer [role="dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+});

@@ -1,84 +1,149 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSpinner,
+} from '@2026-p4-fe/ui';
 
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { conversationKindLabel } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
 
+/** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    RouterLink,
+    GenericEmptyState,
+    GenericCallout,
+    GenericButton,
+    GenericSpinner,
+    GenericBadge,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Channels</h2>
-        <p>Chat placeholder data. Replace this example once the real API contract exists.</p>
+    <section class="rooms">
+      <header class="rooms__header">
+        <div class="rooms__header-main">
+          <div>
+            <h2 class="rooms__title">Chat</h2>
+            <p class="rooms__lead">
+              Salas que ya podés ver, incluidas las conversaciones 1 a 1. Si el curso está inactivo,
+              la fila sigue y no se puede escribir.
+            </p>
+          </div>
+          @if (isProfessorOrAdmin()) {
+            <generic-button variant="secondary" size="sm" type="button" routerLink="/chat/appeals">
+              Bandeja de Apelaciones
+            </generic-button>
+          }
+        </div>
       </header>
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
+      @if (conversations.isLoading()) {
+        <generic-spinner label="Cargando salas" />
+      } @else if (conversations.error()) {
         <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
+          <p>No se pudieron cargar las salas.</p>
+          <generic-button variant="ghost" size="sm" type="button" (click)="conversations.reload()">
+            Reintentar
           </generic-button>
         </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
+      } @else if (visibleRooms().length === 0) {
         <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+          title="Sin salas"
+          description="Cuando se abra una conversación con un compañero, un profesor o el equipo, va a aparecer acá."
         />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
+        <ul class="rooms__list">
+          @for (room of visibleRooms(); track room.id) {
             <li>
-              <pre class="item-card">{{ item | json }}</pre>
+              <a
+                class="rooms__item"
+                [routerLink]="['/chat', room.id]"
+                [attr.aria-label]="'Abrir sala ' + conversationKindLabel(room.kind)"
+              >
+                <strong>{{ conversationKindLabel(room.kind) }}</strong>
+                <generic-badge [tone]="room.canWrite ? 'success' : 'gold'" size="sm">
+                  {{ room.canWrite ? 'Abierta' : 'Solo lectura' }}
+                </generic-badge>
+              </a>
             </li>
           }
         </ul>
       }
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .rooms {
+      display: grid;
+      gap: 1rem;
+      max-width: 40rem;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .rooms__header-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .rooms__title,
+    .rooms__lead {
+      margin: 0;
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .rooms__lead {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .rooms__list {
+      display: grid;
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rooms__item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 1rem;
+      border: 1px solid var(--tpi-border, #e5e7eb);
+      border-radius: var(--radius-control, 0.375rem);
+      background: var(--tpi-surface, #fff);
+      color: var(--tpi-text, #1a1a2e);
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChannelListPageComponent {
-  private readonly service = inject(ChatService);
-  readonly itemsResource = this.service.items;
+  private readonly chat = inject(ChatService);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  readonly conversations = this.chat.conversations;
+  readonly conversationKindLabel = conversationKindLabel;
+  readonly visibleRooms = computed(() =>
+    (this.conversations.value() ?? []).filter(room => room.access !== 'HIDDEN'),
+  );
+
+  readonly isProfessorOrAdmin = computed(() => {
+    const roles = this.tokenStore.roles();
+    return roles.includes('PROFESSOR') || roles.includes('ADMIN');
+  });
 }

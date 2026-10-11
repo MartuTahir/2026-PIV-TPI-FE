@@ -53,8 +53,8 @@ interface NavTab {
   styles: `
     :host {
       display: block;
-      background: var(--bg-surface, #1e2024);
-      border-bottom: 2px solid var(--border-subtle, #333);
+      background: var(--tpi-surface);
+      border-bottom: 2px solid var(--tpi-border);
     }
 
     .cohort-nav {
@@ -92,7 +92,7 @@ interface NavTab {
       align-items: center;
       gap: 0.5rem;
       padding: 0.85rem 1rem;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary);
       text-decoration: none;
       font-size: 0.875rem;
       font-weight: 500;
@@ -105,19 +105,19 @@ interface NavTab {
     }
 
     .nav-link:hover {
-      color: var(--text-primary, #fff);
-      border-bottom-color: var(--border-highlight, #555);
+      color: var(--tpi-text);
+      border-bottom-color: var(--tpi-primary);
     }
 
     .nav-link:focus-visible {
-      outline: 2px solid var(--accent-primary, #00e5ff);
+      outline: 2px solid var(--tpi-primary);
       outline-offset: 2px;
       border-radius: 4px;
     }
 
     .nav-link.active {
-      color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
-      border-bottom-color: var(--color-cyan, var(--accent-secondary-fill, #00e5ff));
+      color: var(--tpi-secondary);
+      border-bottom-color: var(--tpi-secondary);
       font-weight: 600;
     }
 
@@ -145,6 +145,7 @@ export class CohortProfessorNavComponent {
     { id: 'participants', label: 'Participantes', path: 'participants', icon: 'user' },
     { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
+    { id: 'groups', label: 'Grupos', path: 'groups', icon: 'user', isGroupIcon: true },
     { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
   ];
 }

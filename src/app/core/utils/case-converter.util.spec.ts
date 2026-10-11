@@ -39,4 +39,15 @@ describe('CaseConverter Utilities', () => {
     const camelResult = transformKeys(snakeResult, snakeToCamel);
     expect(camelResult).toEqual(input);
   });
+
+  it('transformKeys should leave non-plain object instances untouched by reference', () => {
+    const parseError = new SyntaxError('Unexpected token in JSON');
+    const input = { parseError, rawText: 'not json' };
+
+    const result = transformKeys(input, snakeToCamel) as { parseError: unknown };
+
+    expect(result.parseError).toBe(parseError);
+    expect(result.parseError).toBeInstanceOf(SyntaxError);
+    expect((result.parseError as SyntaxError).message).toBe('Unexpected token in JSON');
+  });
 });

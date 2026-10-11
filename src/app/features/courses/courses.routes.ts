@@ -20,19 +20,27 @@ export const COURSES_ROUTES: Routes = [
   },
   { path: 'import', redirectTo: '' },
   {
+    path: ':courseId/trades/:tradeItemId',
+    loadComponent: () =>
+      import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
+        m => m.OfferDetailPageComponent,
+      ),
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
     canActivate: [cohortMembershipGuard, cohortProfessorGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
-      { path: 'general', component: CohortGeneralPageComponent },
       {
-        path: 'sections',
+        path: 'general/sections/:sectionId/settings',
         loadComponent: () =>
-          import('./pages/cohort-sections-page/cohort-sections-page.component').then(
-            m => m.CohortSectionsPageComponent,
+          import('./pages/section-settings-page/section-settings-page.component').then(
+            m => m.SectionSettingsPageComponent,
           ),
       },
+      { path: 'general', component: CohortGeneralPageComponent },
+      { path: 'sections', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'sections/:sectionId',
         loadComponent: () =>
@@ -86,6 +94,17 @@ export const COURSES_ROUTES: Routes = [
         data: {
           title: 'Calificaciones',
           description: 'Libro de calificaciones y evaluaciones de la cursada.',
+        },
+      },
+      {
+        path: 'groups',
+        loadComponent: () =>
+          import('./pages/cohort-groups-page/cohort-groups-page.component').then(
+            m => m.CohortGroupsPageComponent,
+          ),
+        data: {
+          title: 'Grupos',
+          description: 'Creación de grupos y administración de sus estudiantes.',
         },
       },
       {

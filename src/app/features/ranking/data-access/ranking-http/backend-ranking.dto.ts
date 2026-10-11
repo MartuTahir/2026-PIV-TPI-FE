@@ -1,0 +1,52 @@
+// Response of `GET /api/roadmap/courses/{courseId}/ranking` (tpi-roadmap, HU-24 / HU-25) as the
+// adapter receives it: the global case-converter interceptor has already turned the snake_case
+// keys of the wire into camelCase. Values (e.g. `lost_lives` as a tiebreak criterion) are not
+// converted.
+
+export type BackendZone = 'none' | 'p90' | 'p10';
+
+export type BackendTiebreak = 'badges' | 'lost_lives' | 'completed_exercises' | 'shared';
+
+/** Level and tiebreak data of a row. */
+export interface BackendRankingStats {
+  /** null when Backoffice (level curve) did not answer. */
+  level: number | null;
+  badges: number;
+  /** null = not available yet (P-28). It never means zero. */
+  lostLives: number | null;
+  completedExercises: number;
+  mandatoryPassedPct: number;
+  /** Criterion that settled the XP tie of the row; null when the row is not tied on XP. */
+  tiebreak: BackendTiebreak | null;
+}
+
+/** Identified rows carry `studentId`; anonymous rows carry `pseudonym`. Never both. */
+export interface BackendRankingRow {
+  studentId?: string;
+  pseudonym?: string;
+  xpTotal: number;
+  position: number;
+  percentile: number;
+  zone: BackendZone;
+  stats: BackendRankingStats;
+}
+
+export interface BackendStudentRankingView {
+  role: 'STUDENT';
+  /** Own row. The backend answers 403 to a student who is not enrolled; null is tolerated anyway. */
+  me: BackendRankingRow | null;
+  top3: BackendRankingRow[];
+  bottom3: BackendRankingRow[];
+  cutoffs: { p90: BackendRankingRow; p10: BackendRankingRow } | null;
+  list: BackendRankingRow[];
+  totalEnrolled: number;
+}
+
+export interface BackendStaffRankingView {
+  role: 'STAFF';
+  rows: BackendRankingRow[];
+  cutoffs: { p90: number; p10: number } | null;
+  totalEnrolled: number;
+}
+
+export type BackendRankingView = BackendStudentRankingView | BackendStaffRankingView;

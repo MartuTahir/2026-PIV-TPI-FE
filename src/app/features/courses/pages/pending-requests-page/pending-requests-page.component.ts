@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -20,6 +20,12 @@ import {
   EnrollmentDecisionMode,
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
+
+const DECISION_SUCCESS_MESSAGES: Record<EnrollmentDecisionMode, string> = {
+  approve: 'La matrícula fue aprobada por excepción.',
+  reject: 'La matrícula fue rechazada.',
+  withdraw: 'La matrícula fue dada de baja.',
+};
 
 function backendErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -54,14 +60,14 @@ function backendErrorMessage(error: unknown, fallback: string): string {
         <p class="subtitle">
           Las pendientes son alumnos que se matricularon con el código de invitación pero no figuran
           en el padrón: requieren una decisión manual. Cambiá el filtro para ver las validadas y las
-          rechazadas.
+          rechazadas. Desde las validadas podés dar de baja una matrícula indicando el motivo.
         </p>
       </header>
 
       <div class="status-filter" role="group" aria-label="Filtrar por estado">
         @for (option of statusOptions; track option.value) {
           <generic-button
-            [variant]="statusFilter() === option.value ? 'magenta' : 'ghost'"
+            [variant]="statusFilter() === option.value ? 'primary' : 'ghost'"
             size="sm"
             (click)="changeStatus(option.value)"
           >
@@ -71,7 +77,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       </div>
 
       @if (decisionSuccessMessage()) {
-        <generic-callout tone="green" title="Decisión registrada">
+        <generic-callout tone="success" title="Decisión registrada">
           <p>{{ decisionSuccessMessage() }}</p>
         </generic-callout>
       }
@@ -81,7 +87,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
           <generic-spinner label="Cargando matrículas..." />
         </div>
       } @else if (loadError()) {
-        <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
+        <generic-callout tone="danger" title="No se pudieron cargar las solicitudes">
           <p>Revisa que el backend esté activo e intenta de nuevo.</p>
           <div class="retry-action">
             <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
@@ -92,7 +98,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       } @else {
         <div class="requests-list">
           @for (request of requests(); track request.id) {
-            <generic-card tone="gold" padding="md">
+            <generic-card padding="md">
               <div class="request-row">
                 <div class="request-info">
                   <div class="request-title-row">
@@ -120,18 +126,29 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                 @if (canWrite() && request.status === 'PENDING') {
                   <div class="request-actions">
                     <generic-button
-                      variant="magenta"
+                      variant="danger"
                       size="sm"
                       (click)="openDecision(request, 'reject')"
                     >
                       Rechazar
                     </generic-button>
                     <generic-button
-                      variant="green"
+                      variant="success"
                       size="sm"
                       (click)="openDecision(request, 'approve')"
                     >
                       Aprobar
+                    </generic-button>
+                  </div>
+                }
+                @if (canWrite() && request.status === 'VALIDATED' && request.active) {
+                  <div class="request-actions">
+                    <generic-button
+                      variant="magenta"
+                      size="sm"
+                      (click)="openDecision(request, 'withdraw')"
+                    >
+                      Dar de baja
                     </generic-button>
                   </div>
                 }
@@ -175,7 +192,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 
     .subtitle {
       margin: 0;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
       font-size: 0.9rem;
     }
 
@@ -220,12 +237,12 @@ function backendErrorMessage(error: unknown, fallback: string): string {
 
     .student-legajo {
       font-size: 0.8rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .request-meta {
       font-size: 0.8rem;
-      color: var(--text-muted, #3a342c);
+      color: var(--tpi-text-secondary);
     }
 
     .request-actions {
@@ -286,12 +303,12 @@ export class PendingRequestsPageComponent {
   }
 
   /** Badge colour that matches the meaning of each status. */
-  badgeTone(status: EnrollmentStatus): 'gold' | 'green' | 'magenta' {
+  badgeTone(status: EnrollmentStatus): 'gold' | 'success' | 'danger' {
     switch (status) {
       case 'VALIDATED':
-        return 'green';
+        return 'success';
       case 'REJECTED':
-        return 'magenta';
+        return 'danger';
       default:
         return 'gold';
     }
@@ -331,18 +348,11 @@ export class PendingRequestsPageComponent {
 
     this.isSubmittingDecision.set(true);
     this.decisionRequestError.set('');
-    const decision$ =
-      mode === 'approve'
-        ? this.service.approveEnrollmentException(request.id, reason)
-        : this.service.rejectEnrollment(request.id, reason);
+    const decision$ = this.decisionRequest(mode, request.id, reason);
 
     decision$.pipe(finalize(() => this.isSubmittingDecision.set(false))).subscribe({
       next: () => {
-        this.decisionSuccessMessage.set(
-          mode === 'approve'
-            ? 'La matrícula fue aprobada por excepción.'
-            : 'La matrícula fue rechazada.',
-        );
+        this.decisionSuccessMessage.set(DECISION_SUCCESS_MESSAGES[mode]);
         this.activeRequest.set(null);
         this.decisionMode.set(null);
         this.reload();
@@ -353,5 +363,20 @@ export class PendingRequestsPageComponent {
         );
       },
     });
+  }
+
+  private decisionRequest(
+    mode: EnrollmentDecisionMode,
+    enrollmentId: string,
+    reason: string,
+  ): Observable<EnrollmentResponse> {
+    switch (mode) {
+      case 'approve':
+        return this.service.approveEnrollmentException(enrollmentId, reason);
+      case 'withdraw':
+        return this.service.withdrawEnrollment(enrollmentId, reason);
+      default:
+        return this.service.rejectEnrollment(enrollmentId, reason);
+    }
   }
 }

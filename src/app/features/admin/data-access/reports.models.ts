@@ -1,0 +1,150 @@
+/**
+ * Sprint 2 report contracts (S2-00). They mirror the backend DTOs of
+ * `reporting/dtos/{dynamic,panel,kpi}`; every owner completes their part.
+ */
+
+export type RiskLevel = 'GREEN' | 'YELLOW' | 'RED';
+
+/** Freshness of one source theme: `NO_EVENTS` when the theme never published. */
+export type SourceFreshnessStatus = 'FRESH' | 'STALE' | 'NO_EVENTS';
+
+/** Freshness of one source theme a report reads from (HU10). */
+export interface SourceFreshness {
+  /** Source theme, e.g. "T03". */
+  sourceTeam: string;
+  status: SourceFreshnessStatus;
+  /** ISO instant of the last event received, or null when none arrived yet. */
+  lastEventAt: string | null;
+  minutesSinceLastEvent: number | null;
+}
+
+/** Freshness of the data behind a report, computed by the backend at read time (PAR-23). */
+export interface DataFreshness {
+  /** ISO instant: the report holds every event up to it. Null when no source published. */
+  asOf: string | null;
+  /** True when any source exceeds the threshold or never published. */
+  stale: boolean;
+  thresholdMinutes: number;
+  sources: SourceFreshness[];
+}
+
+/** Closed list of dimensions a report can be grouped by. There is no teacher dimension. */
+export type ReportDimension = 'WEEK' | 'CHALLENGE' | 'RISK_LEVEL' | 'COURSE';
+
+/** Closed list of metrics a report can compute. */
+export type ReportMetric =
+  | 'ACTIVE_STUDENTS'
+  | 'WEEKLY_ACTIVITY'
+  | 'RESOLUTION_PACE'
+  | 'APPROVAL_RATE'
+  | 'FAILURE_RATE'
+  | 'AVG_RESOLUTION_TIME'
+  | 'AI_TUTOR_USAGE'
+  | 'XP_EARNED'
+  | 'RISK_DISTRIBUTION'
+  | 'CSAT_SATISFIED_PCT'
+  | 'CSAT_DETRACTOR_PCT'
+  | 'SURVEY_RESPONSES'
+  | 'SURVEY_ABSTENTIONS'
+  | 'PROMOTION_RATE'
+  | 'DROPOUT_RATE'
+  | 'LATE_SUBMISSIONS';
+
+/** Whether a metric of the catalog can be used in a report today (backend MetricAvailability). */
+export type MetricAvailability = 'AVAILABLE' | 'AWAITING_CONTRACT' | 'NOT_PROVIDED';
+
+/** Entry of the metric catalog, as GET /reports/metrics answers it (ReportMetricInfoDto). */
+export interface ReportMetricInfo {
+  metric: ReportMetric;
+  /** Theme that supplies the data, e.g. "T03" ("T12" is this Backoffice). */
+  sourceTeam: string;
+  availability: MetricAvailability;
+  /** Caveat the user should know, or null. */
+  note: string | null;
+}
+
+/** Definition of a dynamic report; the metrics are also the result columns. */
+export interface ReportConfig {
+  /** Null for the whole platform (ADMIN only). */
+  courseId: string | null;
+  metrics: ReportMetric[];
+  groupBy: ReportDimension[];
+  riskLevels: RiskLevel[];
+  /** ISO date, inclusive. */
+  from: string;
+  /** ISO date, inclusive. */
+  to: string;
+}
+
+/** Saved report template, visible only to its owner. */
+export interface ReportTemplate {
+  id: number | null;
+  name: string;
+  courseId: string | null;
+  config: ReportConfig;
+  favorite: boolean;
+}
+
+/** Runs a saved template or an inline config, never both. */
+export interface ReportRunRequest {
+  templateId: number | null;
+  config: ReportConfig | null;
+  page: number;
+  size: number;
+}
+
+export interface ReportRow {
+  dimensions: Partial<Record<ReportDimension, string>>;
+  /** A metric is null when the backend has no data for it in that group. */
+  values: Partial<Record<ReportMetric, number | null>>;
+}
+
+export interface ReportRunResponse {
+  metrics: ReportMetric[];
+  groupBy: ReportDimension[];
+  rows: ReportRow[];
+  /** Requested metrics whose source contract is not available yet. */
+  unavailableMetrics: ReportMetric[];
+  page: number;
+  size: number;
+  totalElements: number;
+  /** Null when the engine does not report it: ReportRunResponseDto.freshness has no default. */
+  freshness: DataFreshness | null;
+}
+
+export interface StudentActivitySummary {
+  courseId: string;
+  studentId: string;
+  lastActivityAt: string | null;
+  attempts: number;
+  passed: number;
+  failed: number;
+  livesExhausted: number;
+  riskLevel: RiskLevel | null;
+  riskFactors: string | null;
+  riskComputedAt: string | null;
+  previousRiskLevel: RiskLevel | null;
+}
+
+/** Teacher panel of one course; it never contains data from other courses. */
+export interface TeacherPanelResponse {
+  courseId: string;
+  students: StudentActivitySummary[];
+  riskDistribution: Partial<Record<RiskLevel, number>>;
+  courseApprovalRate: number | null;
+  freshness: DataFreshness;
+}
+
+/** CSAT KPIs of a course, built from aggregated counts only. */
+export interface CsatKpi {
+  courseId: string;
+  /** Answers per star, keyed by "1" to "5". */
+  distribution: Record<string, number>;
+  responses: number;
+  abstentions: number;
+  satisfiedPct: number | null;
+  detractorPct: number | null;
+  insufficientSample: boolean;
+  availableAfterCourseClose: boolean;
+  freshness: DataFreshness;
+}

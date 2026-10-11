@@ -22,6 +22,9 @@ describe('CohortSettingsFormComponent', () => {
     enrollmentStartDate: '2026-03-01',
     enrollmentDeadline: '2026-03-20',
     maxStudents: 40,
+    tags: ['frontend', 'angular'],
+    visibility: 'PUBLIC',
+    gitOrganization: 'utn-frc-piv-2026',
   };
 
   function render(
@@ -271,5 +274,19 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.colorOptions().some(option => option.label.startsWith('Personalizado'))).toBe(
       false,
     );
+  });
+
+  it('edits and emits changes for gitOrganization', () => {
+    render();
+    component.gitOrganization.set('utn-frc-piv-nuevo');
+    submit();
+
+    expect(emitted).toEqual([
+      {
+        organization: 'utn-frc-piv-nuevo',
+        gitOrganization: 'utn-frc-piv-nuevo',
+        settings: { gitOrganization: 'utn-frc-piv-nuevo' },
+      },
+    ]);
   });
 });

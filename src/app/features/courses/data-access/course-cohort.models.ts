@@ -3,6 +3,9 @@
  */
 export type CohortStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
+/** Evaluation status of the AI calibration of a cohort. */
+export type CalibrationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export type CohortModality = 'PRESENTIAL' | 'VIRTUAL' | 'HYBRID';
 
 /**
@@ -75,7 +78,32 @@ export interface CreateCourseCohortRequest {
   endDate: string;
   professorId?: string;
   professorIds?: string[];
+  organization?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
+}
+
+/** Payload accepted by the Course Cohort clone endpoint. */
+export interface CloneCourseCohortRequest {
+  startDate: string;
+  endDate: string;
+  name: string;
+  organization?: string;
+  gitOrganization?: string;
+  settings?: Record<string, unknown>;
+  inheritSettings?: boolean;
+  inheritModality?: boolean;
+  inheritSchedule?: boolean;
+  inheritCapacity?: boolean;
+  inheritDescription?: boolean;
+  inheritColor?: boolean;
+  inheritTags?: boolean;
+  inheritVisibility?: boolean;
+  inheritProfessors?: boolean;
+  inheritSections?: boolean;
+  inheritActivities?: boolean;
+  inheritRestrictions?: boolean;
+  professors?: { professorId: string; role?: CohortProfessorRole }[];
 }
 
 /** Course Cohort returned by the courses microservice. */
@@ -92,4 +120,6 @@ export interface CourseCohortResponse {
   endDate: string;
   createdAt?: string;
   settings?: Record<string, unknown>;
+  aiEnabled?: boolean;
+  calibrationStatus?: CalibrationStatus;
 }

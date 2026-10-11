@@ -31,14 +31,16 @@ describe('CourseBaseFormModalComponent', () => {
     let payload: CreateCourseBaseRequest | undefined;
     component.submitted.subscribe(value => (payload = value));
     component.name.set('  Programación IV  ');
-    component.description.set('  Curso anual  ');
+    component.shortDescription.set('  Resumen anual  ');
+    component.longDescription.set('  Curso anual completo  ');
 
     component.submit(new Event('submit') as SubmitEvent);
 
     expect(payload).toEqual({
       institutionId: 'institution-1',
       name: 'Programación IV',
-      description: 'Curso anual',
+      shortDescription: 'Resumen anual',
+      longDescription: 'Curso anual completo',
     });
   });
 });

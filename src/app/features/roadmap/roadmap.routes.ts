@@ -59,36 +59,12 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.MyCoursesPageComponent,
           ),
       },
-      // 3D world city+islands of a course. The :id is the courseCohortId in RoadmapStore; the
-      // component calls store.open(id).
-      {
-        path: 'student/course/:id',
-        loadComponent: () =>
-          import('./pages/world-3d-page/world-3d-page.component').then(m => m.World3dPageComponent),
-      },
       // Customization of the avatar that walks the section board.
       {
         path: 'student/avatar',
         loadComponent: () =>
           import('./pages/avatar-editor-page/avatar-editor-page.component').then(
             m => m.AvatarEditorPageComponent,
-          ),
-      },
-      // Internal board of the section (Mario 3 style) — entered from a house in the 3D world.
-      {
-        path: 'student/section/:id',
-        loadComponent: () =>
-          import('./pages/section-map-page/section-map-page.component').then(
-            m => m.SectionMapPageComponent,
-          ),
-      },
-      // Theory material (static mock): entered from the Temple in the 3D world via the
-      // postMessage `openMaterials`.
-      {
-        path: 'student/materials',
-        loadComponent: () =>
-          import('./pages/materials-page/materials-page.component').then(
-            m => m.MaterialsPageComponent,
           ),
       },
       // Worlds hub of the course
@@ -113,10 +89,18 @@ export const ROADMAP_ROUTES: Routes = [
           ),
       },
       {
-        path: 'badges',
+        path: 'badges/:id',
         loadComponent: () =>
           import('./pages/badges-catalog-page/badges-catalog-page.component').then(
             m => m.BadgesCatalogPageComponent,
+          ),
+      },
+      // Student inventory and equip (HU-35, T-35.4).
+      {
+        path: 'student/inventory',
+        loadComponent: () =>
+          import('./pages/my-inventory-page/my-inventory-page.component').then(
+            m => m.MyInventoryPageComponent,
           ),
       },
       { path: '**', redirectTo: homeOfCurrentRole },

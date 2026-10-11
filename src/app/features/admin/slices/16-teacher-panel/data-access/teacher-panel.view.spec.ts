@@ -1,0 +1,1002 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
+import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
+
+import { StudentIdentity } from './teacher-panel.models';
+import {
+  NO_ACTIVITY_LABEL,
+  NO_LEGAJO_LABEL,
+  StudentRowView,
+  RISK_NOT_COMPUTED_WORDS,
+  UNKNOWN_STUDENT_NAME,
+  COHORT_STATUS_LABELS,
+  activityText,
+  countedText,
+  describePanelFailure,
+  pageWindow,
+  riskFilterItems,
+  riskWords,
+  DETAIL_ACTION,
+  STUDENT_TABLE_ACTIONS,
+  STUDENT_TABLE_COLUMNS,
+  toCourseOptions,
+  toRiskFilter,
+  toStudentRows,
+  toTableRows,
+  toTrendFilter,
+  trendFilterItems,
+} from './teacher-panel.view';
+
+const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivitySummary => ({
+  courseId: 'CURS-1',
+  studentId: 'stu-1',
+  lastActivityAt: '2026-10-01T10:00:00-03:00',
+  attempts: 10,
+  passed: 4,
+  failed: 6,
+  livesExhausted: 2,
+  riskLevel: 'RED',
+  riskFactors: 'FAILURE_RATE_GT_60,LIVES_EXHAUSTED',
+  riskComputedAt: '2026-10-02T10:00:00-03:00',
+  previousRiskLevel: 'YELLOW',
+  ...overrides,
+});
+
+const identity = (overrides: Partial<StudentIdentity> = {}): StudentIdentity => ({
+  name: 'Ana Pérez',
+  email: 'ana@alumnos.frc.utn.edu.ar',
+  legajo: '100001',
+  ...overrides,
+});
+
+const identities = (entries: [string, StudentIdentity][] = []): Map<string, StudentIdentity> =>
+  new Map(entries);
+
+describe('riskWords', () => {
+  it('riskWords_level_isTheWordsWithoutTheSemaphore', () => {
+    // GIVEN / WHEN / THEN
+    expect(riskWords('YELLOW')).toBe('Riesgo medio');
+  });
+
+  it('riskWords_null_saysTheRiskIsNotComputed', () => {
+    // GIVEN / WHEN / THEN
+    expect(riskWords(null)).toBe(RISK_NOT_COMPUTED_WORDS);
+  });
+
+  it('riskWords_unknownLevel_saysTheRiskIsNotComputed', () => {
+    // GIVEN / WHEN / THEN
+    expect(riskWords('CRITICAL' as unknown as RiskLevel)).toBe(RISK_NOT_COMPUTED_WORDS);
+  });
+});
+
+describe('activityText', () => {
+  it('activityText_null_saysThereIsNoActivity', () => {
+    // GIVEN / WHEN / THEN
+    expect(activityText(null)).toBe(NO_ACTIVITY_LABEL);
+  });
+
+  it('activityText_unreadableInstant_isShownAsItArrivedInsteadOfThrowing', () => {
+    // GIVEN: formatDate throws on a value it cannot turn into a date
+    // WHEN / THEN
+    expect(activityText('not-a-date')).toBe('not-a-date');
+  });
+
+  it('activityText_emptyString_saysThereIsNoActivity', () => {
+    // GIVEN / WHEN / THEN
+    expect(activityText('')).toBe(NO_ACTIVITY_LABEL);
+  });
+
+  it('activityText_instantWithMicroseconds_isFormatted', () => {
+    // GIVEN: OffsetDateTime of the backend can carry six fractional digits
+    // WHEN
+    const text = activityText('2026-10-01T10:05:00.123456-03:00');
+
+    // THEN
+    expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+  });
+
+  it('activityText_instant_isDayMonthYearAndTime', () => {
+    // GIVEN / WHEN
+    const text = activityText('2026-10-01T10:05:00-03:00');
+
+    // THEN: the exact hour depends on the time zone of the machine running the test
+    expect(text).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+  });
+});
+
+describe('toStudentRows', () => {
+  it('toStudentRows_knownAccount_takesNameEmailAndLegajoFromTheDirectory', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity()]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.name).toBe('Ana Pérez');
+    expect(row.email).toBe('ana@alumnos.frc.utn.edu.ar');
+    expect(row.legajo).toBe('100001');
+    expect(row.hasAccount).toBe(true);
+  });
+
+  it('toStudentRows_accountMissingFromTheDirectory_keepsTheIdWhereTheEmailGoes', () => {
+    // GIVEN
+    const directory = identities();
+
+    // WHEN
+    const [row] = toStudentRows([student({ studentId: 'ghost-9' })], directory);
+
+    // THEN: the teacher can still tell who it is
+    expect(row.name).toBe(UNKNOWN_STUDENT_NAME);
+    expect(row.email).toBe('ghost-9');
+    expect(row.legajo).toBe(NO_LEGAJO_LABEL);
+    expect(row.hasAccount).toBe(false);
+  });
+
+  it('toStudentRows_accountWithoutLegajo_showsADash', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ legajo: null })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.legajo).toBe(NO_LEGAJO_LABEL);
+  });
+
+  it('toStudentRows_accountWithBlankName_saysTheAccountIsUnknown', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ name: '' })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.name).toBe(UNKNOWN_STUDENT_NAME);
+  });
+
+  it('toStudentRows_redStudent_hasTheRedBadgeBarAndTheReasons', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student()], identities());
+
+    // THEN
+    expect(row.riskWords).toBe('Riesgo alto');
+    expect(row.riskTone).toBe('danger');
+    expect(row.progressTone).toBe('danger');
+    expect(row.factorList).toEqual(['Más del 60 % de desafíos reprobados', 'Se quedó sin vidas']);
+  });
+
+  it('toStudentRows_yellowStudent_hasTheGoldTone', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ riskLevel: 'YELLOW' })], identities());
+
+    // THEN
+    expect(row.riskTone).toBe('gold');
+    expect(row.progressTone).toBe('gold');
+  });
+
+  it('toStudentRows_greenStudent_hasTheGreenTone', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ riskLevel: 'GREEN' })], identities());
+
+    // THEN
+    expect(row.riskTone).toBe('success');
+    expect(row.progressTone).toBe('success');
+  });
+
+  it('toStudentRows_studentWithoutRisk_isNeutralAndSaysNotComputed', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ riskLevel: null, previousRiskLevel: null, riskFactors: null })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.riskTone).toBe('neutral');
+    expect(row.progressTone).toBe('primary');
+    expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
+    expect(row.factorList).toEqual([]);
+    expect(row.evolution.trend).toBe('UNKNOWN');
+  });
+
+  it('toStudentRows_riskThatGotWorse_saysFromWhereToWhere', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student()], identities());
+
+    // THEN
+    expect(row.evolution).toEqual({
+      trend: 'WORSENED',
+      words: 'Empeoró',
+      symbol: '▼',
+      from: 'Riesgo medio',
+      to: 'Riesgo alto',
+    });
+  });
+
+  it('toStudentRows_riskThatImproved_saysItImproved', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ riskLevel: 'GREEN', previousRiskLevel: 'RED' })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.evolution.words).toBe('Mejoró');
+    expect(row.evolution.symbol).toBe('▲');
+    expect(row.evolution.from).toBe('Riesgo alto');
+    expect(row.evolution.to).toBe('Riesgo bajo');
+  });
+
+  it('toStudentRows_riskThatDidNotMove_saysItDidNotChangeAndKeepsTheReference', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ previousRiskLevel: 'RED' })], identities());
+
+    // THEN
+    expect(row.evolution.words).toBe('Sin cambios');
+    expect(row.evolution.from).toBe('Riesgo alto');
+    expect(row.evolution.to).toBe('Riesgo alto');
+  });
+
+  it('toStudentRows_riskComputedOnce_saysItIsTheFirstMeasurementWithoutAReference', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ previousRiskLevel: null })], identities());
+
+    // THEN
+    expect(row.evolution.words).toBe('Primera medición');
+    expect(row.evolution.from).toBeNull();
+    expect(row.evolution.to).toBe('Riesgo alto');
+  });
+
+  it('toStudentRows_riskComputedAt_isFormattedForTheDetail', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student()], identities());
+
+    // THEN
+    expect(row.computedAt).toMatch(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+  });
+
+  it('toStudentRows_passedAndFailed_areSpelledOutWithTheirNoun', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ passed: 4, failed: 6 })], identities());
+
+    // THEN
+    expect(row.passedText).toBe('4 aprobados');
+    expect(row.failedText).toBe('6 fallidos');
+  });
+
+  it('toStudentRows_oneOfEach_usesTheSingular', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 2, passed: 1, failed: 1, livesExhausted: 1 })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.passedText).toBe('1 aprobado');
+    expect(row.failedText).toBe('1 fallido');
+    expect(row.livesExhaustedText).toBe('1 vez');
+  });
+
+  it('toStudentRows_noneOfEach_usesThePluralWithZero', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows(
+      [student({ attempts: 0, passed: 0, failed: 0, livesExhausted: 0 })],
+      identities(),
+    );
+
+    // THEN
+    expect(row.passedText).toBe('0 aprobados');
+    expect(row.failedText).toBe('0 fallidos');
+    expect(row.livesExhaustedText).toBe('0 veces');
+  });
+
+  it('toStudentRows_challenges_keepsPassedAndAttemptsForTheBar', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ attempts: 18, passed: 14 })], identities());
+
+    // THEN
+    expect(row.passed).toBe(14);
+    expect(row.attempts).toBe(18);
+    expect(row.progressMax).toBe(18);
+  });
+
+  it('toStudentRows_studentWithoutAttempts_keepsABarMaximumOfOne', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ attempts: 0, passed: 0, failed: 0 })], identities());
+
+    // THEN: a zero maximum would make the bar divide by zero
+    expect(row.progressMax).toBe(1);
+  });
+
+  it('toStudentRows_severalStudents_keepsTheGivenOrder', () => {
+    // GIVEN
+    const students = [student({ studentId: 'b' }), student({ studentId: 'a' })];
+
+    // WHEN
+    const rows = toStudentRows(students, identities());
+
+    // THEN: the caller decides the order (most urgent first), the mapping does not reorder
+    expect(rows.map(row => row.studentId)).toEqual(['b', 'a']);
+  });
+
+  it('toStudentRows_noStudents_returnsNoRows', () => {
+    // GIVEN / WHEN / THEN
+    expect(toStudentRows([], identities())).toEqual([]);
+  });
+
+  it('toStudentRows_levelTheScreenDoesNotKnow_isNeutralInsteadOfBreaking', () => {
+    // GIVEN: a level a newer backend could add
+    const unknown = student({ riskLevel: 'ORANGE' as unknown as RiskLevel });
+
+    // WHEN
+    const [row] = toStudentRows([unknown], identities());
+
+    // THEN
+    expect(row.riskWords).toBe(RISK_NOT_COMPUTED_WORDS);
+    expect(row.riskTone).toBe('neutral');
+    expect(row.progressTone).toBe('primary');
+  });
+
+  // Known gap (HU12, follow-up task pending): `severityOf` gives -1 to a level the screen does not know, so that
+  // student sorts before the RED ones and can count as "Mejoró" or "Empeoró". Left pending
+  // instead of pinning today's order and evolution.
+  it.todo(
+    'sortStudentsByUrgency_levelTheScreenDoesNotKnow_isNotOrderedBeforeTheRedOnes (HU12, follow-up task pending)',
+  );
+  it.todo(
+    'toStudentRows_levelTheScreenDoesNotKnow_countsNeitherAsImprovedNorAsWorsened (HU12, follow-up task pending)',
+  );
+
+  it('toStudentRows_riskLostAfterAPreviousOne_hasNoReferenceAndSaysNotComputed', () => {
+    // GIVEN: there was a level before, but there is none now
+    const lost = student({ riskLevel: null, previousRiskLevel: 'RED' });
+
+    // WHEN
+    const [row] = toStudentRows([lost], identities());
+
+    // THEN: without a current level nothing can be compared
+    expect(row.evolution).toEqual({
+      trend: 'UNKNOWN',
+      words: 'Primera medición',
+      symbol: '•',
+      from: null,
+      to: RISK_NOT_COMPUTED_WORDS,
+    });
+  });
+
+  it('toStudentRows_eachTrend_hasItsOwnSymbol', () => {
+    // GIVEN
+    const students = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+      student({ riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+      student({ riskLevel: 'YELLOW', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: 'YELLOW', previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const rows = toStudentRows(students, identities());
+
+    // THEN
+    expect(rows.map(row => `${row.evolution.symbol} ${row.evolution.trend}`)).toEqual([
+      '▼ WORSENED',
+      '▲ IMPROVED',
+      '= SAME',
+      '• UNKNOWN',
+    ]);
+  });
+
+  it('toStudentRows_neverActed_saysThereIsNoActivity', () => {
+    // GIVEN / WHEN
+    const [row] = toStudentRows([student({ lastActivityAt: null })], identities());
+
+    // THEN
+    expect(row.lastActivity).toBe(NO_ACTIVITY_LABEL);
+  });
+
+  it('toStudentRows_accountWithBlankName_stillCountsAsAKnownAccount', () => {
+    // GIVEN
+    const directory = identities([['stu-1', identity({ name: '' })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN: the email is real, so the detail must not fall back to the internal id
+    expect(row.hasAccount).toBe(true);
+    expect(row.email).toBe('ana@alumnos.frc.utn.edu.ar');
+  });
+});
+
+describe('riskFilterItems', () => {
+  const students = [
+    student({ studentId: 'a', riskLevel: 'RED' }),
+    student({ studentId: 'b', riskLevel: 'RED' }),
+    ...Array.from({ length: 5 }, (_, index) =>
+      student({ studentId: `g${index}`, riskLevel: 'GREEN' }),
+    ),
+    student({ studentId: 'n', riskLevel: null }),
+  ];
+
+  it('riskFilterItems_students_listsEveryoneFirstThenTheLevelsBySeverity', () => {
+    // GIVEN / WHEN
+    const items = riskFilterItems(students);
+
+    // THEN
+    expect(items.map(item => item.id)).toEqual(['ALL', 'RED', 'YELLOW', 'GREEN']);
+  });
+
+  it('riskFilterItems_students_countsTheGivenStudentsAtEachLevel', () => {
+    // GIVEN / WHEN
+    const items = riskFilterItems(students);
+
+    // THEN: a level nobody is in counts as zero, and a student without risk is only in "all"
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (8)',
+      'Riesgo alto (2)',
+      'Riesgo medio (0)',
+      'Riesgo bajo (5)',
+    ]);
+  });
+
+  it('riskFilterItems_onlyTheStudentsAnotherFilterLetsThrough_countsOnlyThose', () => {
+    // GIVEN: the evolution filter already left two students
+    const left = students.slice(0, 2);
+
+    // WHEN
+    const items = riskFilterItems(left);
+
+    // THEN: the menu matches what the table would show if the item were picked
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (2)',
+      'Riesgo alto (2)',
+      'Riesgo medio (0)',
+      'Riesgo bajo (0)',
+    ]);
+  });
+
+  it('riskFilterItems_noStudents_countsEverythingAsZero', () => {
+    // GIVEN / WHEN
+    const items = riskFilterItems([]);
+
+    // THEN
+    expect(items.map(item => item.label)[0]).toBe('Todos (0)');
+  });
+
+  it('riskFilterItems_studentWithoutRisk_countsUnderEveryoneAndUnderNoLevel', () => {
+    // GIVEN
+    const withoutRisk = [student({ riskLevel: 'RED' }), student({ riskLevel: null })];
+
+    // WHEN
+    const labels = riskFilterItems(withoutRisk).map(item => item.label);
+
+    // THEN
+    expect(labels).toEqual(['Todos (2)', 'Riesgo alto (1)', 'Riesgo medio (0)', 'Riesgo bajo (0)']);
+  });
+
+  it('riskAndTrendFilterItems_everyId_isReadBackAsTheSameFilter', () => {
+    // GIVEN: the page turns the id of the chosen item back into a filter
+    const riskIds = riskFilterItems([]).map(item => item.id);
+    const trendIds = trendFilterItems([]).map(item => item.id);
+
+    // WHEN
+    const riskFilters = riskIds.map(id => toRiskFilter(id));
+    const trendFilters = trendIds.map(id => toTrendFilter(id));
+
+    // THEN
+    expect(riskFilters).toEqual(['ALL', 'RED', 'YELLOW', 'GREEN']);
+    expect(trendFilters).toEqual(['ALL', 'WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN']);
+  });
+});
+
+describe('the text that reaches cells and menus', () => {
+  const SEMAPHORE_EMOJI = /[🔴🟡🟢⚪]/u;
+
+  it('semaphoreText_tableStatusMenuAndEvolution_isWordsOnlySoAScreenReaderDoesNotSayCircle', () => {
+    // GIVEN: GenericTable and GenericDropdown only take text, where an emoji cannot be hidden
+    const [row] = toStudentRows([student()], identities());
+    const [tableRow] = toTableRows([row]);
+    const menu = riskFilterItems([student()]).map(item => item.label);
+
+    // WHEN
+    const texts = [String(tableRow['status']), row.evolution.from ?? '', row.evolution.to, ...menu];
+
+    // THEN
+    for (const text of texts) {
+      expect(SEMAPHORE_EMOJI.test(text)).toBe(false);
+    }
+  });
+});
+
+describe('toTableRows', () => {
+  const rowOf = (overrides: Partial<StudentActivitySummary> = {}): StudentRowView[] =>
+    toStudentRows([student(overrides)], identities([['stu-1', identity()]]));
+
+  it('toTableRows_student_hasOneTextCellPerColumnPlusTheId', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(Object.keys(row)).toEqual(['id', ...STUDENT_TABLE_COLUMNS.map(column => column.key)]);
+    expect(row['id']).toBe('stu-1');
+  });
+
+  it('toTableRows_student_putsNameAndEmailInOneCell', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['student']).toBe('Ana Pérez · ana@alumnos.frc.utn.edu.ar');
+    expect(row['legajo']).toBe('100001');
+  });
+
+  it('toTableRows_student_saysHowManyChallengesWerePassedAndFailed', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ attempts: 10, passed: 4, failed: 6 }));
+
+    // THEN
+    expect(row['challenges']).toBe('4/10 · 4 aprobados · 6 fallidos');
+  });
+
+  it('toTableRows_student_leavesEvolutionAndLastActivityToTheDetail', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['evolution']).toBeUndefined();
+    expect(row['lastActivity']).toBeUndefined();
+  });
+
+  it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['status']).toBe('Riesgo alto');
+  });
+
+  it('toTableRows_noRows_returnsNoRows', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTableRows([])).toEqual([]);
+  });
+
+  it('studentTableActions_oneDetailAction_withTheIdThePageListensFor', () => {
+    // GIVEN / WHEN / THEN
+    expect(STUDENT_TABLE_ACTIONS).toEqual([{ id: DETAIL_ACTION, label: 'Detalle' }]);
+  });
+
+  it('studentTableColumns_everyColumn_isPlainTextAndNotSortable', () => {
+    // GIVEN / WHEN / THEN: the order is the urgency, sorting by text would break it
+    expect(STUDENT_TABLE_COLUMNS.some(column => column.sortable)).toBe(false);
+  });
+
+  it('toTableRows_unknownAccount_showsTheNoticeTheIdAndADashForTheLegajo', () => {
+    // GIVEN
+    const rows = toStudentRows([student({ studentId: 'stu-9' })], identities());
+
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN: the id is all the teacher has to find the student
+    expect(row['student']).toBe(`${UNKNOWN_STUDENT_NAME} · stu-9`);
+    expect(row['legajo']).toBe(NO_LEGAJO_LABEL);
+  });
+
+  it('toTableRows_studentWithoutAttempts_showsZeroOverZero', () => {
+    // GIVEN
+    const rows = toStudentRows([student({ attempts: 0, passed: 0, failed: 0 })], identities());
+
+    // WHEN
+    const [row] = toTableRows(rows);
+
+    // THEN: the bar maximum of one is for the bar only, the text keeps the real attempts
+    expect(row['challenges']).toBe('0/0 · 0 aprobados · 0 fallidos');
+  });
+});
+
+describe('countedText', () => {
+  it('countedText_one_isSingular', () => {
+    // GIVEN / WHEN / THEN
+    expect(countedText(1, 'vez', 'veces')).toBe('1 vez');
+  });
+
+  it('countedText_otherNumbers_arePlural', () => {
+    // GIVEN / WHEN / THEN
+    expect(countedText(0, 'vez', 'veces')).toBe('0 veces');
+    expect(countedText(3, 'vez', 'veces')).toBe('3 veces');
+  });
+});
+
+describe('trendFilterItems', () => {
+  const students = [
+    student({ studentId: 'a', riskLevel: 'RED', previousRiskLevel: 'GREEN' }),
+    student({ studentId: 'b', riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+    student({ studentId: 'c', riskLevel: 'GREEN', previousRiskLevel: 'RED' }),
+    student({ studentId: 'd', riskLevel: 'GREEN', previousRiskLevel: 'GREEN' }),
+    student({ studentId: 'e', riskLevel: 'GREEN', previousRiskLevel: null }),
+  ];
+
+  it('trendFilterItems_students_listsEveryoneFirstThenEachWayARiskCanMove', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems(students);
+
+    // THEN
+    expect(items.map(item => item.id)).toEqual(['ALL', 'WORSENED', 'IMPROVED', 'SAME', 'UNKNOWN']);
+  });
+
+  it('trendFilterItems_students_showsHowManyStudentsMovedEachWay', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems(students);
+
+    // THEN
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (5)',
+      'Empeoraron (2)',
+      'Mejoraron (1)',
+      'Sin cambios (1)',
+      'Primera medición (1)',
+    ]);
+  });
+
+  it('trendFilterItems_noStudents_countsEverythingAsZero', () => {
+    // GIVEN / WHEN
+    const items = trendFilterItems([]);
+
+    // THEN
+    expect(items.map(item => item.label)).toEqual([
+      'Todos (0)',
+      'Empeoraron (0)',
+      'Mejoraron (0)',
+      'Sin cambios (0)',
+      'Primera medición (0)',
+    ]);
+  });
+
+  it('trendFilterItems_studentWithoutRisk_countsAsFirstMeasurement', () => {
+    // GIVEN
+    const withoutRisk = [
+      student({ riskLevel: 'RED', previousRiskLevel: 'YELLOW' }),
+      student({ riskLevel: null, previousRiskLevel: null }),
+    ];
+
+    // WHEN
+    const labels = trendFilterItems(withoutRisk).map(item => item.label);
+
+    // THEN
+    expect(labels).toEqual([
+      'Todos (2)',
+      'Empeoraron (1)',
+      'Mejoraron (0)',
+      'Sin cambios (0)',
+      'Primera medición (1)',
+    ]);
+  });
+});
+
+describe('toTrendFilter', () => {
+  it('toTrendFilter_knownTrend_returnsIt', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTrendFilter('WORSENED')).toBe('WORSENED');
+  });
+
+  it('toTrendFilter_unknownOrMissing_returnsAll', () => {
+    // GIVEN / WHEN / THEN
+    expect(toTrendFilter('PURPLE')).toBe('ALL');
+    expect(toTrendFilter(undefined)).toBe('ALL');
+    expect(toTrendFilter('ALL')).toBe('ALL');
+  });
+});
+
+describe('toRiskFilter', () => {
+  it('toRiskFilter_knownLevel_returnsThatLevel', () => {
+    // GIVEN / WHEN / THEN
+    expect(toRiskFilter('YELLOW')).toBe('YELLOW');
+  });
+
+  it('toRiskFilter_all_returnsAll', () => {
+    // GIVEN / WHEN / THEN
+    expect(toRiskFilter('ALL')).toBe('ALL');
+  });
+
+  it('toRiskFilter_undefined_returnsAll', () => {
+    // GIVEN / WHEN / THEN
+    expect(toRiskFilter(undefined)).toBe('ALL');
+  });
+
+  it('toRiskFilter_unknownValue_returnsAll', () => {
+    // GIVEN / WHEN / THEN
+    expect(toRiskFilter('PURPLE')).toBe('ALL');
+  });
+
+  it('toRiskFilter_idOfTheOtherMenu_isNotMistakenForAFilter', () => {
+    // GIVEN / WHEN / THEN: the two menus share the page, their ids must not cross
+    expect(toRiskFilter('WORSENED')).toBe('ALL');
+    expect(toTrendFilter('RED')).toBe('ALL');
+  });
+});
+
+describe('pageWindow', () => {
+  it('pageWindow_firstPage_showsTheFirstRows', () => {
+    // GIVEN / WHEN
+    const window = pageWindow(1, 10, 42);
+
+    // THEN
+    expect(window).toEqual({ page: 1, from: 1, to: 10, pageCount: 5 });
+  });
+
+  it('pageWindow_lastPartialPage_endsAtTheTotal', () => {
+    // GIVEN / WHEN
+    const window = pageWindow(5, 10, 42);
+
+    // THEN
+    expect(window).toEqual({ page: 5, from: 41, to: 42, pageCount: 5 });
+  });
+
+  it('pageWindow_exactMultiple_hasNoEmptyLastPage', () => {
+    // GIVEN / WHEN
+    const window = pageWindow(2, 10, 20);
+
+    // THEN
+    expect(window.pageCount).toBe(2);
+    expect(window.to).toBe(20);
+  });
+
+  it('pageWindow_pageBeyondTheEnd_comesBackToTheLastPage', () => {
+    // GIVEN: the list shrank while the user was on a later page
+    // WHEN
+    const window = pageWindow(9, 10, 12);
+
+    // THEN
+    expect(window).toEqual({ page: 2, from: 11, to: 12, pageCount: 2 });
+  });
+
+  it('pageWindow_pageBeforeTheStart_comesBackToTheFirstPage', () => {
+    // GIVEN / WHEN
+    const window = pageWindow(0, 10, 12);
+
+    // THEN
+    expect(window.page).toBe(1);
+  });
+
+  it('pageWindow_emptyList_hasOneEmptyPage', () => {
+    // GIVEN / WHEN
+    const window = pageWindow(1, 10, 0);
+
+    // THEN
+    expect(window).toEqual({ page: 1, from: 0, to: 0, pageCount: 1 });
+  });
+});
+
+describe('describePanelFailure', () => {
+  const failure = (status: number): unknown => new HttpErrorResponse({ status });
+
+  it('describePanelFailure_forbidden_saysThereIsNoAccessAndDoesNotOfferRetry', () => {
+    // GIVEN / WHEN
+    const result = describePanelFailure(failure(403));
+
+    // THEN
+    expect(result.title).toBe('Sin acceso a este curso');
+    expect(result.retryable).toBe(false);
+  });
+
+  it('describePanelFailure_notFound_saysTheCourseDoesNotExist', () => {
+    // GIVEN / WHEN
+    const result = describePanelFailure(failure(404));
+
+    // THEN
+    expect(result.title).toBe('Curso no encontrado');
+    expect(result.retryable).toBe(false);
+  });
+
+  it('describePanelFailure_badRequest_saysTheIdIsInvalid', () => {
+    // GIVEN / WHEN
+    const result = describePanelFailure(failure(400));
+
+    // THEN
+    expect(result.title).toBe('Identificador de curso inválido');
+    expect(result.retryable).toBe(false);
+  });
+
+  it('describePanelFailure_serverError_offersRetry', () => {
+    // GIVEN / WHEN
+    const result = describePanelFailure(failure(500));
+
+    // THEN
+    expect(result.title).toBe('No se pudo cargar el panel');
+    expect(result.retryable).toBe(true);
+  });
+
+  it('describePanelFailure_networkFailure_offersRetry', () => {
+    // GIVEN: status 0 is a request that never got an answer
+    // WHEN
+    const result = describePanelFailure(failure(0));
+
+    // THEN
+    expect(result.retryable).toBe(true);
+  });
+
+  it('describePanelFailure_notAnHttpError_offersRetry', () => {
+    // GIVEN / WHEN
+    const result = describePanelFailure(new Error('boom'));
+
+    // THEN
+    expect(result.retryable).toBe(true);
+  });
+
+  it('describePanelFailure_forbiddenWithBackendText_doesNotRepeatIt', () => {
+    // GIVEN: the backend text of a 403 can name the rule that denied access
+    const error = new HttpErrorResponse({
+      status: 403,
+      error: { message: 'teacher not assigned' },
+    });
+
+    // WHEN
+    const result = describePanelFailure(error);
+
+    // THEN
+    expect(result.message).not.toContain('teacher not assigned');
+  });
+
+  for (const status of [401, 503]) {
+    it(`describePanelFailure_status${status}_isAGenericFailureThatCanBeRetried`, () => {
+      // GIVEN / WHEN
+      const result = describePanelFailure(failure(status));
+
+      // THEN
+      expect(result.title).toBe('No se pudo cargar el panel');
+      expect(result.retryable).toBe(true);
+    });
+  }
+
+  it('describePanelFailure_everyStatus_neverShowsTheErrorApiTextOfTheBackend', () => {
+    // GIVEN: ErrorApi{timestamp,status,error,message} as the backend sends it
+    const errorApi = (status: number): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status,
+        error: {
+          timestamp: '2026-10-06T10:00:00Z',
+          status,
+          error: 'Backend error name',
+          message: 'internal detail of the backend',
+        },
+      });
+
+    // WHEN
+    const results = [400, 403, 404, 500].map(status => describePanelFailure(errorApi(status)));
+
+    // THEN
+    for (const result of results) {
+      expect(`${result.title} ${result.message}`).not.toContain('internal detail');
+      expect(`${result.title} ${result.message}`).not.toContain('Backend error name');
+    }
+  });
+
+  it('describePanelFailure_theFourKindsOfFailure_haveTheirOwnTitleAndMessage', () => {
+    // GIVEN / WHEN
+    const texts = [400, 403, 404, 500].map(status => {
+      const result = describePanelFailure(failure(status));
+      return [status, result.title, result.message];
+    });
+
+    // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
+    expect(texts).toEqual([
+      [
+        400,
+        'Identificador de curso inválido',
+        'El identificador del curso no es válido. Revisalo e intentá de nuevo.',
+      ],
+      [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
+      [
+        404,
+        'Curso no encontrado',
+        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+      ],
+      [
+        500,
+        'No se pudo cargar el panel',
+        'Hubo un problema al leer el panel del curso. Podés intentar de nuevo.',
+      ],
+    ]);
+  });
+});
+
+describe('toCourseOptions', () => {
+  // The app keeps Angular's default LOCALE_ID; the page passes whatever it is.
+  const LOCALE = 'en-US';
+
+  const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
+    id: 'C-1',
+    courseBaseName: 'Programación IV',
+    status: 'ACTIVE',
+    startDate: '2026-08-03',
+    endDate: '2026-11-27',
+    ...overrides,
+  });
+
+  it('toCourseOptions_aCohort_isOfferedByItsIdWithNameStatusAndDates', () => {
+    // GIVEN / WHEN
+    const options = toCourseOptions([cohort()], LOCALE);
+
+    // THEN
+    expect(options).toEqual([
+      { value: 'C-1', label: 'Programación IV · En curso · 03/08/2026 – 27/11/2026' },
+    ]);
+  });
+
+  it('toCourseOptions_mixedStatuses_runningFirstThenNotStartedThenFinished', () => {
+    // GIVEN
+    const cohorts = [
+      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
+      cohort({ id: 'DRAFT', status: 'DRAFT' }),
+      cohort({ id: 'ACTIVE', status: 'ACTIVE' }),
+    ];
+
+    // WHEN
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
+
+    // THEN
+    expect(ids).toEqual(['ACTIVE', 'DRAFT', 'ARCHIVED']);
+  });
+
+  it('toCourseOptions_sameStatus_mostRecentStartFirst', () => {
+    // GIVEN: two cohorts of the same course, told apart by their dates
+    const cohorts = [
+      cohort({ id: 'FIRST-HALF', startDate: '2026-03-09', endDate: '2026-07-03' }),
+      cohort({ id: 'SECOND-HALF', startDate: '2026-08-03', endDate: '2026-11-27' }),
+    ];
+
+    // WHEN
+    const ids = toCourseOptions(cohorts, LOCALE).map(option => option.value);
+
+    // THEN
+    expect(ids).toEqual(['SECOND-HALF', 'FIRST-HALF']);
+  });
+
+  it('toCourseOptions_noCohorts_returnsNoOptions', () => {
+    // GIVEN / WHEN / THEN
+    expect(toCourseOptions([], LOCALE)).toEqual([]);
+  });
+
+  it('toCourseOptions_input_isNotReordered', () => {
+    // GIVEN
+    const cohorts = [cohort({ id: 'B', status: 'ARCHIVED' }), cohort({ id: 'A' })];
+
+    // WHEN
+    toCourseOptions(cohorts, LOCALE);
+
+    // THEN: the list of the resource keeps its order
+    expect(cohorts.map(item => item.id)).toEqual(['B', 'A']);
+  });
+
+  it('toCourseOptions_unreadableDate_isShownAsItArrived', () => {
+    // GIVEN / WHEN
+    const [option] = toCourseOptions([cohort({ startDate: 'pronto' })], LOCALE);
+
+    // THEN: formatDate would throw and take the whole picker down
+    expect(option.label).toContain('pronto – 27/11/2026');
+  });
+
+  it('toCourseOptions_unknownStatus_goesLastAndIsShownAsItArrived', () => {
+    // GIVEN: a status T02 could add later
+    const cohorts = [
+      cohort({ id: 'NEW', status: 'SUSPENDED' as MyCohortSummary['status'] }),
+      cohort({ id: 'ARCHIVED', status: 'ARCHIVED' }),
+    ];
+
+    // WHEN
+    const options = toCourseOptions(cohorts, LOCALE);
+
+    // THEN
+    expect(options.map(option => option.value)).toEqual(['ARCHIVED', 'NEW']);
+    expect(options[1].label).toContain('SUSPENDED');
+  });
+
+  it('COHORT_STATUS_LABELS_everyStatus_hasWordsForTheUser', () => {
+    // GIVEN / WHEN / THEN
+    expect(COHORT_STATUS_LABELS).toEqual({
+      ACTIVE: 'En curso',
+      DRAFT: 'Sin empezar',
+      ARCHIVED: 'Finalizado',
+    });
+  });
+});

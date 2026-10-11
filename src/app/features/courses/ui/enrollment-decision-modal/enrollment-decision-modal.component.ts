@@ -1,31 +1,35 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
-
-/** Whether the modal resolves the pending enrollment as approved or rejected. */
-export type EnrollmentDecisionMode = 'approve' | 'reject';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
- * Modal to approve by exception or reject a pending enrollment request.
- * The backend requires a mandatory, non-blank reason for either decision.
+ * Decision taken from the modal: approve or reject a pending enrollment, or
+ * withdraw (dar de baja) a validated one.
+ */
+export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
+
+/**
+ * Modal to approve by exception or reject a pending enrollment request, or to
+ * withdraw a validated enrollment. The backend requires a mandatory, non-blank
+ * reason for every decision.
  */
 @Component({
   selector: 'app-enrollment-decision-modal',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericModal, GenericTextarea],
+  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericTextarea],
   template: `
     <generic-modal
       [open]="true"
       [title]="title()"
       [subtitle]="subtitle()"
-      [tone]="mode() === 'approve' ? 'green' : 'red'"
       size="md"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo registrar la decisión">
+          <generic-callout tone="danger" title="No se pudo registrar la decisión">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -52,7 +56,7 @@ export type EnrollmentDecisionMode = 'approve' | 'reject';
           </generic-button>
           <generic-button
             type="submit"
-            [variant]="mode() === 'approve' ? 'green' : 'magenta'"
+            [variant]="mode() === 'approve' ? 'success' : 'danger'"
             [disabled]="submitting()"
           >
             {{ submitting() ? 'Guardando...' : confirmLabel() }}
@@ -97,17 +101,38 @@ export class EnrollmentDecisionModalComponent {
   readonly reason = signal('');
   readonly hasSubmitted = signal(false);
 
-  readonly title = computed(() =>
-    this.mode() === 'approve' ? 'Aprobar matrícula por excepción' : 'Rechazar matrícula',
-  );
+  readonly title = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'Aprobar matrícula por excepción';
+      case 'withdraw':
+        return 'Dar de baja la matrícula';
+      default:
+        return 'Rechazar matrícula';
+    }
+  });
 
-  readonly subtitle = computed(() =>
-    this.mode() === 'approve'
-      ? 'El alumno quedará validado y habilitado para la cursada.'
-      : 'El alumno quedará con la matrícula rechazada.',
-  );
+  readonly subtitle = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'El alumno quedará validado y habilitado para la cursada.';
+      case 'withdraw':
+        return 'El alumno dejará de participar en la cohorte. La baja queda registrada con tu usuario, la fecha y el motivo.';
+      default:
+        return 'El alumno quedará con la matrícula rechazada.';
+    }
+  });
 
-  readonly confirmLabel = computed(() => (this.mode() === 'approve' ? 'Aprobar' : 'Rechazar'));
+  readonly confirmLabel = computed(() => {
+    switch (this.mode()) {
+      case 'approve':
+        return 'Aprobar';
+      case 'withdraw':
+        return 'Dar de baja';
+      default:
+        return 'Rechazar';
+    }
+  });
 
   readonly reasonError = computed(() => {
     if (!this.hasSubmitted()) return '';

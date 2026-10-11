@@ -1,12 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { marketProblemOf } from '../../data-access/market-api-error';
+import { ApiError } from '../../../../core/models/problem-details.model';
+import { isMarketForbidden, marketProblemOf } from '../../data-access/market-api-error';
 import { OfferDetailService } from '../../data-access/offer-detail.service';
 import { OfferDetailComponent } from '../../ui/offer-detail/offer-detail.component';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { DevGodModePanelComponent } from '../dev-god-mode-panel/dev-god-mode-panel.component';
 
 /** Why the offer cannot be shown. */
 type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
@@ -22,11 +25,14 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
   selector: 'app-offer-detail-page',
   standalone: true,
   imports: [
+    RouterLink,
     OfferDetailComponent,
     GenericSpinner,
     GenericCallout,
     GenericButton,
+    GenericEmptyState,
     CourseMarketHeaderComponent,
+    DevGodModePanelComponent,
   ],
   template: `
     @if (courseId(); as id) {
@@ -38,11 +44,14 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
     }
     @switch (failure()) {
       @case ('unavailable') {
-        <div role="alert">
-          <generic-callout tone="cyan" [title]="'Oferta no disponible'">
-            <p>Esta oferta ya no está disponible.</p>
-          </generic-callout>
-        </div>
+        <generic-empty-state
+          title="Oferta no disponible"
+          description="Esta oferta no existe o ya no se encuentra disponible."
+        >
+          <generic-button action variant="secondary" size="sm" [routerLink]="storefrontLink()">
+            Volver a la vitrina
+          </generic-button>
+        </generic-empty-state>
       }
       @case ('forbidden') {
         <div role="alert">
@@ -67,6 +76,7 @@ type OfferFailure = 'unavailable' | 'forbidden' | 'failed';
         }
       }
     }
+    <app-dev-god-mode-panel [courseId]="courseId()" />
   `,
   styles: [
     `
@@ -85,6 +95,9 @@ export class OfferDetailPageComponent {
   /** Offer id, bound from the `:offerId` route parameter. */
   readonly offerId = input<string>();
 
+  /** Alias used by `/courses/:courseId/trades/:tradeItemId` notification deep links. */
+  readonly tradeItemId = input<string>();
+
   /** Course of the offer, bound from `course/:courseId/offers/:offerId`; shows the hub header. */
   readonly courseId = input<string>();
 
@@ -94,7 +107,14 @@ export class OfferDetailPageComponent {
 
   protected readonly showInventory = this.context.canSeeOwnInventory;
 
-  protected readonly offerResource = this.service.detail(() => this.offerId());
+  protected readonly selectedOfferId = computed(() => this.offerId() ?? this.tradeItemId());
+
+  protected readonly offerResource = this.service.detail(() => this.selectedOfferId());
+
+  protected readonly storefrontLink = computed(() => {
+    const courseId = this.courseId();
+    return courseId ? ['/marketplace', 'course', courseId] : ['/marketplace'];
+  });
 
   /**
    * Why the offer cannot be shown. The backend reads the offer by id only, so an
@@ -108,14 +128,15 @@ export class OfferDetailPageComponent {
       const courseId = this.courseId();
       return offer && courseId && offer.courseId !== courseId ? 'unavailable' : undefined;
     }
-    switch (marketProblemOf(error)?.status) {
-      case 404:
-        return 'unavailable';
-      case 403:
-        return 'forbidden';
-      default:
-        return 'failed';
+    const problem = marketProblemOf(error);
+    const slug = error instanceof ApiError ? (error.slug as string | null) : null;
+    if (problem?.status === 404 || slug === 'item-not-found' || slug === 'offer-not-available') {
+      return 'unavailable';
     }
+    if (problem?.status === 403 || isMarketForbidden(error)) {
+      return 'forbidden';
+    }
+    return 'failed';
   });
 
   /** Only read while there is no failure: a resource in error state throws on `value()`. */

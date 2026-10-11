@@ -132,11 +132,14 @@ app.post('/api/users/public/auth/login', (req, res) => {
   challenges.set(challengeId, { userId: user.id, code });
 
   console.log(`🔐 2FA code for ${user.email}: ${code}  (or use bypass ${BYPASS_2FA_CODE})`);
-  res.status(200).json({ challenge_id: challengeId, message: 'Te enviamos un código por email.' });
+  res
+    .status(200)
+    .json({ challengeId, challenge_id: challengeId, message: 'Te enviamos un código por email.' });
 });
 
 app.post('/api/users/public/auth/2fa/verify', (req, res) => {
-  const { challenge_id, code } = req.body ?? {};
+  const { code } = req.body ?? {};
+  const challenge_id = req.body?.challengeId ?? req.body?.challenge_id;
   const challenge = challenge_id ? challenges.get(challenge_id) : undefined;
 
   if (!challenge || (code !== challenge.code && code !== BYPASS_2FA_CODE)) {
@@ -244,7 +247,57 @@ app.patch('/api/users/:id/role', (req, res) => {
 
 app.get('/api/users/whitelist', (req, res) => {
   if (!requireSession(req, res)) return;
-  res.status(200).json(db.whitelist);
+  const rawPage = req.query.page ?? '0';
+  const rawSize = req.query.size ?? '10';
+  const page = Number(rawPage);
+  const size = Number(rawSize);
+  if (
+    typeof rawPage !== 'string' ||
+    !/^[+-]?\d+$/.test(rawPage) ||
+    !Number.isInteger(page) ||
+    page < 0 ||
+    page * 10 > 2147483647
+  ) {
+    sendProblem(
+      res.type('application/problem+json'),
+      400,
+      'validation',
+      'Page must be a valid non-negative page index.',
+    );
+    return;
+  }
+  if (typeof rawSize !== 'string' || !/^[+-]?\d+$/.test(rawSize) || size !== 10) {
+    sendProblem(res.type('application/problem+json'), 400, 'validation', 'Page size must be 10.');
+    return;
+  }
+  const totalElements = db.whitelist.length;
+  const totalPages = Math.ceil(totalElements / size);
+  if (page > 0 && page >= totalPages) {
+    sendProblem(
+      res.type('application/problem+json'),
+      400,
+      'validation',
+      'Requested page is out of range.',
+    );
+    return;
+  }
+  // This development-only fixture is already in memory; the production API pages in MySQL.
+  const ordered = [...db.whitelist].sort(
+    (left, right) =>
+      Date.parse(right.created_at) - Date.parse(left.created_at) || right.id.localeCompare(left.id),
+  );
+  res.status(200).json({
+    content: ordered.slice(page * size, (page + 1) * size).map(entry => ({
+      id: entry.id,
+      email: entry.email,
+      role: entry.role,
+      createdAt: entry.created_at,
+    })),
+    page,
+    size,
+    totalElements,
+    totalPages,
+  });
 });
 
 app.post('/api/users/whitelist', (req, res) => {

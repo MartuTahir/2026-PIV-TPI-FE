@@ -1,0 +1,364 @@
+<section class="quiz-page" [attr.aria-busy]="submitting()">
+  <header class="page-header">
+    <generic-button class="back-button" variant="link" size="sm" (click)="requestBack()">
+      {{ 'myQuiz.back' | t }}
+    </generic-button>
+    <generic-title [level]="1">{{ 'myQuiz.title' | t }}</generic-title>
+    <p class="page-description">{{ 'myQuiz.description' | t }}</p>
+  </header>
+
+  <generic-card padding="md">
+    <section class="quiz-information" [attr.aria-labelledby]="'quiz-information-title'">
+      <div>
+        <h2 id="quiz-information-title">{{ 'myQuiz.information.title' | t }}</h2>
+        <p>{{ 'myQuiz.information.description' | t }}</p>
+      </div>
+      <div class="information-fields">
+        <div class="readonly-field">
+          <span>{{ 'myQuiz.information.type' | t }}</span>
+          <generic-badge tone="primary" appearance="soft">
+            {{ 'myQuiz.information.theoretical' | t }}
+          </generic-badge>
+        </div>
+        <generic-select
+          [label]="'myQuiz.information.scale' | t"
+          [hint]="'myQuiz.information.scaleHint' | t"
+          [options]="gradeScaleOptions"
+          [value]="gradeScaleValue()"
+          (valueChange)="onGradeScaleChange($event)"
+        />
+      </div>
+    </section>
+  </generic-card>
+
+  <generic-card padding="md">
+    <section class="questions-section" [attr.aria-labelledby]="'quiz-questions-title'">
+      <header class="questions-header">
+        <div>
+          <h2 id="quiz-questions-title">
+            {{ 'myQuiz.questions.title' | t }}
+            <span class="question-count">({{ selected().length }})</span>
+          </h2>
+          <p>{{ 'myQuiz.questions.description' | t }}</p>
+        </div>
+        @if (selected().length > 0) {
+          <div class="question-actions">
+            <generic-button
+              class="inline-toggle"
+              variant="primary"
+              size="sm"
+              (click)="toggleInlineCreator()"
+            >
+              {{ 'myQuiz.actions.createInline' | t }}
+            </generic-button>
+            <generic-button variant="quiet" size="sm" (click)="openBank()">
+              {{ 'myQuiz.actions.addFromBank' | t }}
+            </generic-button>
+            <generic-button variant="secondary" size="sm" (click)="createQuestion()">
+              {{ 'myQuiz.actions.createQuestion' | t }}
+            </generic-button>
+          </div>
+        }
+      </header>
+
+      @if (inlineCreatorOpen()) {
+        <section
+          app-quiz-inline-creator
+          [typeOptions]="draftTypeOptions"
+          [type]="pendingDraftType()"
+          [typeReset]="draftTypeReset()"
+          [quantity]="quantityInput()"
+          [quantityError]="quantityError()"
+          [canAdd]="pendingDraftType() !== '' && quantity() !== null"
+          (typeChange)="pendingDraftType.set($any($event))"
+          (quantityChange)="quantityInput.set($event)"
+          (add)="addDrafts()"
+        ></section>
+      }
+
+      @if (selected().length === 0) {
+        <div class="empty-frame">
+          <generic-empty-state
+            [title]="'myQuiz.empty.title' | t"
+            [description]="'myQuiz.empty.description' | t"
+          >
+            <generic-icon icon name="quiz" [size]="56" />
+            <div action class="empty-actions">
+              <generic-button variant="primary" (click)="toggleInlineCreator()">
+                {{ 'myQuiz.actions.createInline' | t }}
+              </generic-button>
+              <generic-button variant="quiet" (click)="openBank()">
+                {{ 'myQuiz.actions.addFromBank' | t }}
+              </generic-button>
+            </div>
+          </generic-empty-state>
+        </div>
+      } @else {
+        <ol
+          class="question-list"
+          cdkDropList
+          cdkDropListLockAxis="y"
+          (cdkDropListDropped)="dropQuestion($event)"
+        >
+          @for (selection of selected(); track selection.key; let index = $index) {
+            <li class="question-card" cdkDrag>
+              <div class="question-row">
+                <span
+                  class="question-number"
+                  [attr.aria-label]="('myQuiz.questions.number' | t) + ' ' + (index + 1)"
+                >
+                  {{ index + 1 }}
+                </span>
+                <div class="question-content">
+                  <h3>
+                    @if (selection.kind === 'draft') {
+                      {{ draftStatement(selection.key) || ('myQuiz.inline.untitled' | t) }}
+                    } @else {
+                      {{ selection.item.statement }}
+                    }
+                  </h3>
+                  <div class="question-meta">
+                    <generic-badge tone="primary" appearance="outline" size="sm">
+                      {{
+                        typeLabel(selection.kind === 'draft' ? selection.type : selection.item.type)
+                      }}
+                    </generic-badge>
+                    @if (selection.kind === 'draft') {
+                      <generic-badge
+                        [tone]="isDraftComplete(selection.key) ? 'success' : 'gold'"
+                        appearance="soft"
+                        size="sm"
+                      >
+                        {{
+                          (isDraftComplete(selection.key)
+                            ? 'myQuiz.inline.complete'
+                            : 'myQuiz.inline.incompleteBadge'
+                          ) | t
+                        }}
+                      </generic-badge>
+                    } @else {
+                      <span>{{ modalityLabel(selection.item) }}</span>
+                    }
+                  </div>
+                </div>
+                <div class="points-field">
+                  <generic-input
+                    [label]="'myQuiz.questions.points' | t"
+                    type="text"
+                    [placeholder]="'myQuiz.questions.pointsPlaceholder' | t"
+                    [value]="selection.pointsInput"
+                    [error]="pointsFieldError(selection.pointsInput)"
+                    (valueChange)="setPoints(index, $event)"
+                  />
+                </div>
+                <div class="row-actions">
+                  <!-- TODO(ui-kit#51): use GenericIcon edit/trash once available. -->
+                  @if (selection.kind === 'draft') {
+                    <generic-button
+                      variant="quiet"
+                      size="sm"
+                      (click)="toggleDraftEditor(selection.key)"
+                    >
+                      {{
+                        (isExpanded(selection.key) ? 'myQuiz.actions.close' : 'myQuiz.actions.edit')
+                          | t
+                      }}
+                    </generic-button>
+                  } @else {
+                    <generic-button
+                      variant="quiet"
+                      size="sm"
+                      (click)="editQuestion(selection.item)"
+                    >
+                      {{ 'myQuiz.actions.edit' | t }}
+                    </generic-button>
+                  }
+                  <generic-button
+                    variant="quiet"
+                    size="sm"
+                    [destructive]="true"
+                    (click)="removeItem(index)"
+                  >
+                    {{ 'myQuiz.actions.remove' | t }}
+                  </generic-button>
+                  <span
+                    #dragHandle
+                    class="drag-handle"
+                    cdkDragHandle
+                    role="button"
+                    tabindex="0"
+                    [attr.aria-label]="('myQuiz.actions.moveQuestion' | t) + ' ' + (index + 1)"
+                    (keydown.arrowup)="moveWithKeyboard($event, index, -1)"
+                    (keydown.arrowdown)="moveWithKeyboard($event, index, 1)"
+                  >
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </span>
+                </div>
+              </div>
+
+              @if (selection.kind === 'draft') {
+                @if (draftProblems(selection.key).length > 0) {
+                  <ul class="draft-problems" [attr.aria-label]="'myQuiz.inline.problems' | t">
+                    @for (problem of draftProblems(selection.key); track problem) {
+                      <li>{{ problem }}</li>
+                    }
+                  </ul>
+                }
+                <div class="draft-editor" [hidden]="!isExpanded(selection.key)">
+                  <app-theory-item-form
+                    [key]="selection.key"
+                    [type]="selection.type"
+                    [fieldErrors]="draftErrors()[selection.key] ?? {}"
+                  />
+                </div>
+              } @else {
+                <generic-disclosure
+                  [title]="'myQuiz.preview.title' | t"
+                  [summary]="'myQuiz.preview.summary' | t"
+                  [open]="isPreviewOpen(selection.item.itemVersionId)"
+                  (openChange)="onPreviewChange(selection.item, $event)"
+                >
+                  @if (previewIsLoading(selection.item.itemVersionId)) {
+                    <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                  } @else if (previewHasError(selection.item.itemVersionId)) {
+                    <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+                  } @else if (previewOf(selection.item.itemVersionId); as preview) {
+                    <app-theory-question-view
+                      [statement]="preview.statement"
+                      [type]="preview.type"
+                      [payload]="preview.payload"
+                      [points]="previewPoints(selection)"
+                      [gradeScale]="gradeScale()"
+                    />
+                  }
+                </generic-disclosure>
+              }
+            </li>
+          }
+        </ol>
+      }
+    </section>
+  </generic-card>
+
+  <app-quiz-score-summary
+    [totalLabel]="totalLabel()"
+    [fullScoreLabel]="fullScoreLabel()"
+    [total]="totalCents()"
+    [fullScore]="fullScore()"
+    [tone]="progressTone()"
+    [canDistribute]="selected().length > 0"
+    [canSave]="canSave()"
+    [submitting]="submitting()"
+    [disabledReason]="disabledReason()"
+    [submitError]="submitError()"
+    (distribute)="splitPointsEvenly()"
+    (save)="save()"
+  />
+</section>
+
+@if (bankModalOpen()) {
+  <generic-drawer
+    [(open)]="bankModalOpen"
+    [title]="'myQuiz.bank.title' | t"
+    [subtitle]="'myQuiz.bank.subtitle' | t"
+    [closeLabel]="'myQuiz.bank.close' | t"
+    size="lg"
+  >
+    <div class="bank-tools">
+      <generic-search-field
+        [label]="'myQuiz.bank.searchLabel' | t"
+        [placeholder]="'myQuiz.bank.searchPlaceholder' | t"
+        [clearLabel]="'myQuiz.bank.clearSearch' | t"
+        [value]="bankSearch()"
+        (valueChange)="onSearchChange($event)"
+      />
+      <generic-select
+        [label]="'myQuiz.bank.typeLabel' | t"
+        [options]="typeOptions()"
+        [value]="selectedTypeValue()"
+        (valueChange)="onTypeChange($event)"
+      />
+    </div>
+
+    <div class="bank-results" aria-live="polite">
+      @if (bank.isLoading()) {
+        <generic-spinner [label]="'myQuiz.bank.loading' | t" />
+      } @else if (bank.error()) {
+        <generic-callout tone="danger" [title]="'myQuiz.bank.error' | t">
+          <generic-button action variant="quiet" size="sm" (click)="bank.reload()">
+            {{ 'myQuiz.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (bankIsEmpty()) {
+        <generic-empty-state
+          [title]="'myQuiz.bank.emptyTitle' | t"
+          [description]="'myQuiz.bank.emptyDescription' | t"
+        />
+      } @else if (pageItems().length === 0) {
+        <generic-empty-state
+          [title]="'myQuiz.bank.noResultsTitle' | t"
+          [description]="'myQuiz.bank.noResultsDescription' | t"
+        />
+      } @else {
+        <ul class="bank-list">
+          @for (item of pageItems(); track item.itemVersionId) {
+            <li
+              app-quiz-bank-item
+              [statement]="item.statement"
+              [typeLabel]="typeLabel(item.type)"
+              [modalityLabel]="modalityLabel(item)"
+              [added]="isSelected(item.itemVersionId)"
+              [previewOpen]="isPreviewOpen(item.itemVersionId)"
+              (add)="addItem(item)"
+              (previewChange)="onPreviewChange(item, $event)"
+            >
+              @if (previewIsLoading(item.itemVersionId)) {
+                <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+              } @else if (previewHasError(item.itemVersionId)) {
+                <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+              } @else if (previewOf(item.itemVersionId); as preview) {
+                <app-theory-question-view
+                  [statement]="preview.statement"
+                  [type]="preview.type"
+                  [payload]="preview.payload"
+                />
+              }
+            </li>
+          }
+        </ul>
+        <app-bank-pager
+          [label]="'myQuiz.bank.pagination' | t"
+          [page]="bankPage()"
+          [totalPages]="totalPages()"
+          (pageChange)="goToBankPage($event)"
+        />
+      }
+    </div>
+
+    <generic-button footer variant="quiet" (click)="closeBank()">
+      {{ 'myQuiz.bank.back' | t }}
+    </generic-button>
+  </generic-drawer>
+}
+
+@if (pendingNavigation()) {
+  <generic-modal
+    [open]="true"
+    [title]="'myQuiz.leave.title' | t"
+    [subtitle]="'myQuiz.leave.description' | t"
+    [closeLabel]="'myQuiz.leave.stay' | t"
+    (closed)="cancelNavigation()"
+  >
+    <generic-callout tone="warning" [title]="'myQuiz.leave.warning' | t" />
+    <div footer class="leave-actions">
+      <generic-button variant="quiet" (click)="cancelNavigation()">
+        {{ 'myQuiz.leave.stay' | t }}
+      </generic-button>
+      <generic-button variant="danger" (click)="confirmNavigation()">
+        {{ 'myQuiz.leave.confirm' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}

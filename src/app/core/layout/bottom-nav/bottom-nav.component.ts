@@ -1,0 +1,179 @@
+import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+
+import { TPipe } from '../../i18n';
+import { injectCurrentUrl, isNavItemActive, NavItem } from '../navigation/navigation';
+
+/**
+ * Bottom tab bar that replaces the rail on small screens (≤ 820px). The secondary items of the
+ * role sit behind a "more" button, so every section stays reachable without the sidebar.
+ */
+@Component({
+  selector: 'app-bottom-nav',
+  standalone: true,
+  imports: [RouterLink, TPipe],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <nav class="bottom-nav" [attr.aria-label]="'navbar.mainNav' | t">
+      @for (item of items(); track item.path) {
+        <a
+          class="item"
+          [routerLink]="item.path"
+          [attr.aria-current]="isActive(item) ? 'page' : null"
+        >
+          <svg class="tpi-icon" aria-hidden="true" focusable="false">
+            <use [attr.href]="'#nav-' + item.icon" />
+          </svg>
+          <span>{{ item.labelKey | t }}</span>
+        </a>
+      }
+      @if (secondary().length) {
+        <button
+          type="button"
+          class="item"
+          aria-controls="bottom-nav-more"
+          [attr.aria-expanded]="moreOpen()"
+          (click)="moreOpen.set(!moreOpen())"
+        >
+          <svg class="tpi-icon" aria-hidden="true" focusable="false">
+            <use href="#nav-more" />
+          </svg>
+          <span>{{ 'navbar.more' | t }}</span>
+        </button>
+      }
+    </nav>
+    @if (moreOpen()) {
+      <nav id="bottom-nav-more" class="more-panel" [attr.aria-label]="'navbar.secondaryNav' | t">
+        @for (item of secondary(); track item.path) {
+          <a
+            class="more-link"
+            [routerLink]="item.path"
+            [attr.aria-current]="isActive(item) ? 'page' : null"
+            (click)="moreOpen.set(false)"
+          >
+            <svg class="tpi-icon" aria-hidden="true" focusable="false">
+              <use [attr.href]="'#nav-' + item.icon" />
+            </svg>
+            <span>{{ item.labelKey | t }}</span>
+          </a>
+        }
+      </nav>
+    }
+  `,
+  styles: `
+    :host {
+      display: none;
+    }
+
+    @media (width <= 820px) {
+      :host {
+        display: block;
+      }
+    }
+
+    .bottom-nav {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 35;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-around;
+      height: 60px;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      background: var(--bg-surface);
+      border-top: var(--border-width) solid var(--border-subtle);
+      box-shadow: 0 -4px 18px rgb(0 0 0 / 20%);
+    }
+
+    .item {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-micro);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .item span {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .item:hover,
+    .item[aria-current='page'] {
+      color: var(--accent-primary);
+    }
+
+    .item .tpi-icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .item {
+      border: 0;
+      background: none;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .more-panel {
+      position: fixed;
+      right: 8px;
+      bottom: calc(60px + env(safe-area-inset-bottom, 0) + 8px);
+      left: 8px;
+      z-index: 36;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 8px;
+      background: var(--bg-surface);
+      border: var(--border-width) solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      box-shadow: 0 -4px 18px rgb(0 0 0 / 30%);
+    }
+
+    .more-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: var(--radius-control);
+      color: var(--text-primary);
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .more-link:hover,
+    .more-link[aria-current='page'] {
+      background: var(--tpi-surface-alt);
+      color: var(--accent-primary);
+    }
+
+    .more-link .tpi-icon {
+      width: 20px;
+      height: 20px;
+      flex: none;
+    }
+  `,
+})
+export class BottomNavComponent {
+  readonly items = input.required<readonly NavItem[]>();
+  readonly secondary = input<readonly NavItem[]>([]);
+  protected readonly moreOpen = signal(false);
+
+  private readonly url = injectCurrentUrl();
+
+  protected isActive(item: NavItem): boolean {
+    return isNavItemActive(item, this.url());
+  }
+}

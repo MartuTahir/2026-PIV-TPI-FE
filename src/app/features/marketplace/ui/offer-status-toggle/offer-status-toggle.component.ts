@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Status and activate/deactivate action for one offer in the professor catalog
@@ -8,6 +9,8 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
  *
  * - The status is shown as text ("Activa" / "Inactiva"), not only with color.
  * - Deactivating asks for confirmation; activating does not (it is reversible).
+ * - An expired publication (`expired = true`) shows "Vencida" and offers no action:
+ *   tpi-market rejects reactivating it (`offer-update-not-allowed`, US-6518 T03).
  * - While the request runs (`processing = true`) the action is disabled and shows the
  *   institutional spinner. The state is announced once through a polite live region;
  *   the spinner is hidden from assistive technology so it is not announced twice.
@@ -40,25 +43,29 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
 @Component({
   selector: 'app-offer-status-toggle',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericModal, GenericSpinner],
+  imports: [OverlayFocusDirective, GenericBadge, GenericButton, GenericModal, GenericSpinner],
   template: `
     <div class="offer-status">
-      <generic-badge [tone]="active() ? 'green' : 'neutral'" appearance="outline" size="sm">
+      <generic-badge [tone]="statusTone()" appearance="outline" size="sm">
         {{ statusLabel() }}
       </generic-badge>
 
-      <generic-button
-        [variant]="active() ? 'ghost' : 'green'"
-        size="sm"
-        [disabled]="isDisabled()"
-        (click)="onActionClick()"
-      >
-        @if (processing()) {
-          <span aria-hidden="true"><generic-spinner size="sm" /></span>
-        }
-        {{ actionLabel() }}
-        <span class="visually-hidden">{{ offerName() }}</span>
-      </generic-button>
+      @if (expired()) {
+        <span class="expired-hint">Publicá una oferta nueva para volver a venderla.</span>
+      } @else {
+        <generic-button
+          [variant]="active() ? 'ghost' : 'green'"
+          size="sm"
+          [disabled]="isDisabled()"
+          (click)="onActionClick()"
+        >
+          @if (processing()) {
+            <span aria-hidden="true"><generic-spinner size="sm" /></span>
+          }
+          {{ actionLabel() }}
+          <span class="visually-hidden">{{ offerName() }}</span>
+        </generic-button>
+      }
     </div>
 
     @if (error()) {
@@ -71,7 +78,7 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
       }
     </span>
 
-    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" tone="red" size="sm">
+    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" size="sm">
       <p>
         «{{ offerName() }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder
         comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma
@@ -98,6 +105,11 @@ import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026
         display: inline-flex;
         align-items: center;
         gap: 0.75rem;
+      }
+
+      .expired-hint {
+        font-size: 0.8rem;
+        color: var(--tpi-text-secondary);
       }
 
       .confirm-actions {
@@ -139,6 +151,9 @@ export class OfferStatusToggleComponent {
   /** Disables the action for other reasons (e.g. missing permissions). */
   readonly disabled = input(false);
 
+  /** The publication deadline passed: the offer cannot be reactivated (see `publicationState`). */
+  readonly expired = input(false);
+
   /** Error message from the last attempt, if any. */
   readonly error = input<string | null>(null);
 
@@ -153,8 +168,15 @@ export class OfferStatusToggleComponent {
 
   protected readonly isConfirmOpen = signal(false);
 
-  protected readonly isDisabled = computed(() => this.processing() || this.disabled());
-  protected readonly statusLabel = computed(() => (this.active() ? 'Activa' : 'Inactiva'));
+  protected readonly isDisabled = computed(
+    () => this.processing() || this.disabled() || this.expired(),
+  );
+  protected readonly statusLabel = computed(() =>
+    this.expired() ? 'Vencida' : this.active() ? 'Activa' : 'Inactiva',
+  );
+  protected readonly statusTone = computed(() =>
+    this.expired() ? 'gold' : this.active() ? 'green' : 'neutral',
+  );
   protected readonly actionLabel = computed(() => (this.active() ? 'Desactivar' : 'Activar'));
   protected readonly processingLabel = computed(() =>
     this.active() ? 'Desactivando la oferta…' : 'Activando la oferta…',

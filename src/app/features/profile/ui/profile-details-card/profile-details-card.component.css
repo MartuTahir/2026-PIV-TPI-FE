@@ -1,0 +1,152 @@
+.profile-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.card-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.card-subtitle {
+  color: var(--tpi-text-secondary, #666);
+  font-size: 0.875rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Mirrors the kit's field look (GenericInput / GenericSelect) on native controls. */
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.label {
+  font-family: var(--font-arcade);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--accent-secondary);
+}
+
+.control {
+  width: 100%;
+  background: color-mix(in srgb, var(--bg-app) 80%, transparent);
+  border: var(--border-width) solid var(--border-subtle);
+  color: var(--accent-secondary);
+  font-family: var(--font-arcade);
+  font-size: 1rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.control:focus-visible {
+  border-color: var(--accent-secondary);
+  box-shadow: 0 0 0 1px var(--focus-glow);
+}
+
+.control:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.control.has-error {
+  border-color: var(--accent-danger);
+}
+
+.select-wrap {
+  position: relative;
+}
+
+.select-wrap .control {
+  appearance: none;
+  padding-right: 2.2rem;
+  cursor: pointer;
+}
+
+.select-wrap::after {
+  content: '';
+  position: absolute;
+  right: 0.8rem;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.error {
+  color: var(--accent-danger);
+  font-family: var(--font-arcade);
+  font-size: 0.85rem;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  font-size: 0.875rem;
+  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--tpi-border, #ddd);
+}
+
+@media (width >= 520px) {
+  .details-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.detail-item dt {
+  color: var(--tpi-text-secondary, #888);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.25rem;
+}
+
+.detail-item dd {
+  font-weight: 600;
+  color: var(--tpi-text, #fff);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}

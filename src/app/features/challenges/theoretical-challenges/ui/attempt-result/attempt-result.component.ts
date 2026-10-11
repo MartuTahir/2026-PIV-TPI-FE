@@ -3,6 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { GenericCallout, GenericCalloutTone, GenericCard } from '@2026-p4-fe/ui';
 
 import {
+  DEFAULT_GRADE_SCALE,
+  GradeScale,
+  formatInScale,
+  gradeScaleOf,
+} from '../../data-access/grade-scale';
+import {
   AttemptResult,
   AttemptResultItem,
   AttemptResultStatus,
@@ -10,7 +16,7 @@ import {
 } from '../../data-access/student-attempt.models';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
-export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized';
+export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
 
 /** One row of the detail per question. */
 export interface ResultRow {
@@ -31,6 +37,7 @@ interface StatusNotice {
 
 /** Text of each outcome. */
 const OUTCOME_LABELS: Readonly<Record<QuestionOutcome, string>> = {
+  pending: 'Pendiente de corrección',
   correct: 'Correcta',
   partial: 'Parcialmente correcta',
   incorrect: 'Incorrecta',
@@ -39,6 +46,7 @@ const OUTCOME_LABELS: Readonly<Record<QuestionOutcome, string>> = {
 
 /** Icon of each outcome, shown next to its text. */
 const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
+  pending: '◷',
   correct: '✓',
   partial: '◐',
   incorrect: '✗',
@@ -69,18 +77,14 @@ const STATUS_NOTICES: Readonly<Partial<Record<AttemptResultStatus, StatusNotice>
 };
 
 /**
- * Formats points or a grade the Argentine way, with two decimals: 85.5 -> "85,50".
- * @param value the amount, which may be negative
- * @returns the formatted amount
- */
-export const formatPoints = (value: number): string => value.toFixed(2).replace('.', ',');
-
-/**
  * Classifies what the student got in a question.
  * @param item the points obtained and possible
  * @returns the outcome
  */
 export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
+  if (item.pointsObtained === null) {
+    return 'pending';
+  }
   if (item.pointsObtained < 0) {
     return 'penalized';
   }
@@ -93,13 +97,15 @@ export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
 /**
  * Builds the detail per question in the order the student saw the questions.
  * A graded question missing from the view is still listed, after the others.
- * @param items     the graded questions
+ * @param items     the graded questions, with their points on 100
  * @param questions the questions of the student view
+ * @param scale     the scale the points show in (HU71)
  * @returns one row per graded question
  */
 export const toResultRows = (
   items: readonly AttemptResultItem[],
   questions: readonly StudentQuestion[],
+  scale: GradeScale = DEFAULT_GRADE_SCALE,
 ): ResultRow[] => {
   const byVersion = new Map(items.map(item => [item.itemVersionId, item]));
   const ordered = [
@@ -119,7 +125,7 @@ export const toResultRows = (
       outcome,
       outcomeLabel: OUTCOME_LABELS[outcome],
       icon: OUTCOME_ICONS[outcome],
-      pointsLabel: `${formatPoints(item.pointsObtained)} / ${formatPoints(item.pointsPossible)}`,
+      pointsLabel: `${item.pointsObtained === null ? '—' : formatInScale(item.pointsObtained, scale)} / ${formatInScale(item.pointsPossible, scale)}`,
     };
   });
 };
@@ -137,19 +143,26 @@ export const toResultRows = (
       <generic-callout [tone]="current.tone" [title]="current.title">
         <p>{{ current.message }}</p>
       </generic-callout>
-    } @else if (result().status === 'GRADED') {
+    }
+    @if (
+      result().status === 'GRADED' || (result().status === 'UNDER_REVIEW' && rows().length > 0)
+    ) {
       <generic-card padding="md">
-        <h3>Resultado</h3>
-        <p class="grade">
-          Tu nota:
-          <strong>{{ gradeLabel() }}</strong>
-          / 100
-        </p>
-        @if (rows().length > 0) {
-          <p class="summary">
-            {{ correctCount() }} de {{ rows().length }}
-            {{ rows().length === 1 ? 'pregunta correcta' : 'preguntas correctas' }}
+        <h3>{{ result().status === 'GRADED' ? 'Resultado' : 'Corrección parcial' }}</h3>
+        @if (result().status === 'GRADED') {
+          <p class="grade">
+            Tu nota:
+            <strong>{{ gradeLabel() }}</strong>
+            / {{ scale() }}
           </p>
+        }
+        @if (rows().length > 0) {
+          @if (result().status === 'GRADED') {
+            <p class="summary">
+              {{ correctCount() }} de {{ rows().length }}
+              {{ rows().length === 1 ? 'pregunta correcta' : 'preguntas correctas' }}
+            </p>
+          }
           <ol class="result-list" aria-label="Detalle por pregunta">
             @for (row of rows(); track row.position) {
               <li class="result-row" [class]="'outcome-' + row.outcome">
@@ -204,16 +217,16 @@ export const toResultRows = (
       }
 
       .outcome-correct .outcome-icon {
-        color: var(--tpi-green-400, #22c55e);
+        color: var(--tpi-success);
       }
 
       .outcome-partial .outcome-icon {
-        color: var(--tpi-gold-400, #f59e0b);
+        color: var(--tpi-warning);
       }
 
       .outcome-incorrect .outcome-icon,
       .outcome-penalized .outcome-icon {
-        color: var(--tpi-red-400, #ef4444);
+        color: var(--tpi-danger);
       }
 
       .statement,
@@ -243,11 +256,14 @@ export class AttemptResultComponent {
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => STATUS_NOTICES[this.result().status] ?? null);
 
-  /** The grade with two decimals, e.g. "75,00". */
-  readonly gradeLabel = computed(() => formatPoints(this.result().grade ?? 0));
+  /** The scale of the content: the grade and the points arrive on 100 (HU71). */
+  readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
+
+  /** The grade in the scale, with two decimals, e.g. "75,00" or "7,50". */
+  readonly gradeLabel = computed(() => formatInScale(this.result().grade ?? 0, this.scale()));
 
   /** The detail per question, in the order the student saw them. */
-  readonly rows = computed(() => toResultRows(this.result().items, this.questions()));
+  readonly rows = computed(() => toResultRows(this.result().items, this.questions(), this.scale()));
 
   /** How many questions got every point. */
   readonly correctCount = computed(

@@ -1,4 +1,11 @@
-import type { Connection, Section } from '../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  Connection,
+  NodeBlockReason,
+  Progress,
+  Roadmap,
+  Section,
+} from '../data-access/roadmap/roadmap.models';
 
 /** Current prerequisites of a node: the origins of the edges that point to it. */
 export function prerequisitesOf(connections: Connection[], nodeId: string): string[] {
@@ -46,4 +53,34 @@ export function firstUnitWarnings(
   return prerequisiteIds.some(id => !firstUnitIds.has(id))
     ? ['first-unit-depends-on-other-unit']
     : [];
+}
+
+/**
+ * Why a locked node cannot be entered, for the in-memory adapter (HU-14). Mirrors the order of the
+ * backend's gate: archived course, node switched off by the teacher, no lives (challenges only),
+ * a prerequisite still pending, the section's mandatory content not read yet. A locked node that
+ * none of those explains (the seed locks later units by order) falls back to a pending prerequisite.
+ */
+export function blockReasonOf(
+  roadmap: Roadmap,
+  section: Section,
+  activity: Activity,
+  progress: Progress,
+): NodeBlockReason {
+  const completed = new Set(
+    progress.nodes.filter(node => node.status === 'completed').map(node => node.nodeId),
+  );
+  const isChallenge =
+    activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge';
+  if (roadmap.archived) return 'course_archived';
+  if (activity.available === false) return 'node_unavailable';
+  if (isChallenge && progress.currentLives <= 0) return 'no_lives';
+  if (prerequisitesOf(roadmap.connections, activity.id).some(id => !completed.has(id))) {
+    return 'prerequisite_pending';
+  }
+  const evaluated = isChallenge || activity.type === 'boss';
+  const unreadContent = section.activities.some(
+    other => other.type === 'theory' && other.isMandatory && !completed.has(other.id),
+  );
+  return evaluated && unreadContent ? 'content_not_read' : 'prerequisite_pending';
 }

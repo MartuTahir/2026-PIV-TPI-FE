@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,15 +28,18 @@ import {
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
  * Question Editor Page component for creating, editing, and logically deleting
- * theoretical questions across the 4 supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472).
+ * theoretical questions across the supported types (HU59, Tasks #3021, #3022, #3023; HU70, Task #3472;
+ * HU13, Task #4904 for the open answer).
  */
 @Component({
   selector: 'app-question-editor-page',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     RouterLink,
     GenericButton,
     GenericSelect,
@@ -85,6 +89,7 @@ export class QuestionEditorPageComponent implements OnInit {
     { value: 'TRUE_FALSE', label: 'Verdadero / Falso' },
     { value: 'MATCHING', label: 'Emparejar' },
     { value: 'ORDERING', label: 'Ordenar' },
+    { value: 'OPEN_ANSWER', label: 'Respuesta abierta' },
   ];
 
   ngOnInit(): void {
@@ -106,8 +111,12 @@ export class QuestionEditorPageComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: err => {
-        const parsed = parseBackendError(err);
-        this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        if (err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404)) {
+          this.generalError.set('La pregunta no existe o no es tuya.');
+        } else {
+          const parsed = parseBackendError(err);
+          this.generalError.set(parsed.generalError ?? 'No se pudo cargar la pregunta');
+        }
         this.isLoading.set(false);
       },
     });
@@ -139,14 +148,7 @@ export class QuestionEditorPageComponent implements OnInit {
             `Pregunta actualizada exitosamente. Nueva versión creada: v${response.versionNumber}.`,
           );
         },
-        error: err => {
-          this.isSaving.set(false);
-          const parsed = parseBackendError(err);
-          this.fieldErrors.set(parsed.fieldErrors);
-          if (parsed.generalError) {
-            this.generalError.set(parsed.generalError);
-          }
-        },
+        error: err => this.showSaveError(err),
       });
     } else {
       // Creation (HU59 #3021)
@@ -156,15 +158,30 @@ export class QuestionEditorPageComponent implements OnInit {
           this.successMessage.set('Pregunta creada exitosamente en el banco.');
           void this.router.navigate(['/challenges/theoretical/questions', response.itemId, 'edit']);
         },
-        error: err => {
-          this.isSaving.set(false);
-          const parsed = parseBackendError(err);
-          this.fieldErrors.set(parsed.fieldErrors);
-          if (parsed.generalError) {
-            this.generalError.set(parsed.generalError);
-          }
-        },
+        error: err => this.showSaveError(err),
       });
+    }
+  }
+
+  /**
+   * Shows why a save failed. A 400 marks each field next to its input. A 409
+   * is an edit the service refuses as a whole (HU48: an option id reused with
+   * another meaning, or teacher review in an immediate content); it names a
+   * field the form has no place for (`type`, `payload.option_ids`), so it goes
+   * to the general message instead of being silently dropped.
+   * @param err the failed create or update
+   */
+  private showSaveError(err: unknown): void {
+    this.isSaving.set(false);
+    const parsed = parseBackendError(err);
+    if (err instanceof HttpErrorResponse && err.status === 409) {
+      const messages = [...Object.values(parsed.fieldErrors), parsed.generalError];
+      this.generalError.set(messages.filter(Boolean).join('; '));
+      return;
+    }
+    this.fieldErrors.set(parsed.fieldErrors);
+    if (parsed.generalError) {
+      this.generalError.set(parsed.generalError);
     }
   }
 

@@ -30,7 +30,13 @@ function fromBody(body: MarketProblemBody | null | undefined, status?: number): 
   return {
     status: status ?? body?.status,
     detail: body?.detail,
-    errors: Array.isArray(errors) ? errors : [],
+    errors: Array.isArray(errors)
+      ? errors.filter((entry: unknown): entry is MarketFieldError => {
+          if (typeof entry !== 'object' || entry === null) return false;
+          const field = entry as Record<string, unknown>;
+          return typeof field['field'] === 'string' && typeof field['message'] === 'string';
+        })
+      : [],
   };
 }
 
@@ -61,6 +67,13 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
 }
 
 /**
+ * Slugs of the 403 responses that mean "you may not manage this":
+ * the Gateway/Spring `access-denied` and tpi-market's `professor-not-assigned`
+ * (a professor who is not on the cohort's staff).
+ */
+const FORBIDDEN_SLUGS: ReadonlySet<string> = new Set(['access-denied', 'professor-not-assigned']);
+
+/**
  * True when a tpi-market error is a genuine access-denied response.
  * An `ApiError` (thrown by `authInterceptor` for every problem+json response)
  * narrows on its `slug`, since a 403 shares the status with unrelated
@@ -69,9 +82,25 @@ export function marketProblemOf(error: unknown): MarketProblem | undefined {
  * the HTTP status.
  */
 export function isMarketForbidden(error: unknown): boolean {
-  return error instanceof ApiError
-    ? error.slug === 'access-denied'
-    : marketProblemOf(error)?.status === 403;
+  if (error instanceof ApiError) {
+    // ErrorTypeSlug only lists the Gateway's platform slugs; tpi-market adds its own.
+    const slug: string | null = error.slug;
+    return slug !== null && FORBIDDEN_SLUGS.has(slug);
+  }
+  return marketProblemOf(error)?.status === 403;
+}
+
+/** Slug of the 403 tpi-market returns for any purchase, publication or edition in a closed course. */
+export const COURSE_CLOSED_SLUG = 'course-closed';
+
+/**
+ * True when tpi-market rejected the request because Courses archived the course.
+ * Checked before {@link isMarketForbidden}: both are 403s, but this one is not an
+ * access problem, so the screens explain the closure instead of showing "forbidden".
+ */
+export function isCourseClosedError(error: unknown): boolean {
+  // ErrorTypeSlug only lists the Gateway's platform slugs; tpi-market adds its own.
+  return error instanceof ApiError && (error.slug as string | null) === COURSE_CLOSED_SLUG;
 }
 
 /**

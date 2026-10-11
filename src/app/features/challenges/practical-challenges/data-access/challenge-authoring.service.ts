@@ -10,12 +10,12 @@ import {
   PracticalChallengeUpdateRequest,
   TemplateSyncRequest,
 } from './challenge-authoring.models';
-import { WorkspaceFileDto, WorkspaceSyncResult } from './practical-challenges.models';
 import {
-  PRACTICAL_CHALLENGE_API_PATH,
-  SKIP_CASE_CONVERSION_OPTIONS,
-  challengeEndpoint,
-} from './practical-challenges.service';
+  ChallengeType,
+  WorkspaceFileDto,
+  WorkspaceSyncResult,
+} from './practical-challenges.models';
+import { PRACTICAL_CHALLENGE_API_PATH, challengeEndpoint } from './practical-challenges.service';
 import {
   WriteHttpError,
   WriteHttpErrorDetails,
@@ -118,18 +118,31 @@ export class ChallengeAuthoringService {
   /**
    * Materializes the challenge Motor hands over, reusing the identifier Motor
    * generated so both services share it. The service reads the metadata from
-   * Motor's authoring context, and the course the professor is authoring for
-   * travels with the request: it resolves the Git configuration of the
-   * challenge template. The call is idempotent: a challenge that already
-   * exists is answered as it is.
+   * Motor's authoring context, and the course (and, optionally, the course
+   * cohort) the professor is authoring for travel with the request: they
+   * resolve the Git configuration of the challenge template, using the cohort
+   * when present and falling back to the course. The challenge type is the one
+   * the professor chose in the authoring screen (Motor does not carry the
+   * practical modality); the language stays Java. The call is idempotent: a
+   * challenge that already exists is answered as it is.
    * @param challengeId challenge identifier carried by the hand-off
    * @param courseId course the professor is authoring the challenge for
+   * @param type practical challenge type chosen by the professor
+   * @param courseCohortId optional course cohort (comisión) that resolves the
+   *        Git configuration; absent it falls back to the course id
    * @returns the challenge as the service knows it
    */
-  ensureFromMotor(challengeId: string, courseId: string): Observable<PracticalChallengeResponse> {
+  ensureFromMotor(
+    challengeId: string,
+    courseId: string,
+    type: ChallengeType,
+    courseCohortId?: string,
+  ): Observable<PracticalChallengeResponse> {
     return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
       challengeId,
       courseId,
+      type,
+      ...(courseCohortId ? { courseCohortId } : {}),
     });
   }
 
@@ -170,17 +183,18 @@ export class ChallengeAuthoringService {
     return this.writeJson<WorkspaceSyncResult>('POST', templateSyncEndpoint(id, message), body);
   }
 
-  // The tpi-practical-challenge backend is camelCase end-to-end, so writes
-  // skip the case-converter interceptor (see #18) while still going through
-  // HttpGenericService, so the auth interceptor applies. Failures are
+  // The practical-challenge backend travels snake_case on the wire (org
+  // convention), so every call goes through the shared case-converter
+  // interceptor: this code keeps camelCase. Requests still go through
+  // `HttpGenericService`, so the auth interceptor applies too. Failures are
   // normalized back to a ChallengeAuthoringWriteError so callers keep branching
   // on 400/409.
   private writeJson<T>(method: 'POST' | 'PATCH', path: string, body: unknown): Observable<T> {
     const operation = `${method} ${path}`;
     const request$ =
       method === 'POST'
-        ? this.httpService.post<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS)
-        : this.httpService.patch<T>(path, body, SKIP_CASE_CONVERSION_OPTIONS);
+        ? this.httpService.post<T>(path, body)
+        : this.httpService.patch<T>(path, body);
     return request$.pipe(
       catchError(error => throwError(() => this.toWriteError(error, operation))),
       map(value => {

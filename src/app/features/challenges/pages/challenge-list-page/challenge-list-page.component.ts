@@ -1,29 +1,62 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericButtonStyle,
+  GenericEmptyState,
+  GenericIcon,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+  GenericTitle,
+  GenericTabs,
+  GenericTabItem,
+  GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
+  GenericPagination,
+  GenericSwitch,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { Challenge } from '../../types/challenge-response';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
-import { ChallengeCardComponent } from '../../components/challenge-card/challenge-card.component';
-import { ChallengeCreateModalComponent } from '../../components/challenge-create-modal/challenge-create-modal.component';
-import { ChallengeFilteringComponent } from '../../components/challenge-filtering/challenge-filtering.component';
-import { ChallengeHistoryModalComponent } from '../../components/challenge-history-modal/challenge-history-modal.component';
+import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
+import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
 
 @Component({
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
-    RouterLink,
     GenericEmptyState,
-    GenericCallout,
+    GenericBadge,
     GenericButton,
-    GenericSpinner,
-    ChallengeCardComponent,
-    ChallengeFilteringComponent,
-    ChallengeCreateModalComponent,
-    ChallengeHistoryModalComponent,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericSkeleton,
+    GenericViewToggle,
+    TeacherCatalogTableComponent,
+    ChallengeDeleteModalComponent,
+    GenericTitle,
+    GenericTabs,
+    GenericSearchField,
+    GenericSelect,
+    GenericPagination,
+    GenericSwitch,
+    TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
   styleUrls: ['./challenge-list-page.component.css'],
@@ -32,20 +65,169 @@ import { ChallengeHistoryModalComponent } from '../../components/challenge-histo
 export class ChallengeListPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
 
-  readonly itemsResource = this.service.items;
+  /** Authoring actions need the challenge author: the engine rejects anyone else. */
+  readonly currentUserId = computed(() => this.auth.currentUser()?.id ?? null);
+  readonly isAdmin = this.tokenStore.isAdmin;
 
-  /** Controls challenge creation modal visibility */
-  readonly isCreateModalOpen = signal(false);
+  readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
+  readonly material = signal('ALL');
+  readonly filtersOpen = signal(false);
+  /** Challenges default to cards; the user's layout preference survives subsequent visits. */
+  readonly viewMode = signal<ViewMode>(this.readViewMode());
 
-  /** Challenge selected to display its version history. Null when the modal is closed. */
-  readonly selectedHistoryChallenge = signal<Challenge | null>(null);
+  private readViewMode(): ViewMode {
+    try {
+      return localStorage.getItem('tpi.view.challenges.catalog') === 'list' ? 'list' : 'cards';
+    } catch {
+      return 'cards';
+    }
+  }
 
-  /** Controls version history modal visibility */
-  readonly isHistoryModalOpen = signal(false);
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem('tpi.view.challenges.catalog', mode);
+    } catch {
+      // The layout still works when browser storage is unavailable.
+    }
+  }
+  readonly selectedDeleteChallenge = signal<Challenge | null>(null);
+  readonly isDeleteModalOpen = signal(false);
 
-  /** Active filters for searching and filtering challenges */
-  readonly activeFilters = signal<ChallengeFilters>(DEFAULT_CHALLENGE_FILTERS);
+  private readonly serverFilters = computed(
+    () => {
+      const { page, size, status, type, difficulty } = this.activeFilters();
+      return { page, size, status, type, difficulty, includeArchived: true };
+    },
+    {
+      equal: (a, b) =>
+        a.page === b.page &&
+        a.size === b.size &&
+        a.status === b.status &&
+        a.type === b.type &&
+        a.difficulty === b.difficulty,
+    },
+  );
+  readonly itemsResource = this.service.getChallengesResource(this.serverFilters);
+
+  /** Steps back when a reload leaves the current page beyond the last available one. */
+  private readonly clampOutOfRangePage = effect(() => {
+    if (this.itemsResource.isLoading() || this.itemsResource.error()) return;
+    const response = this.itemsResource.value();
+    if (!response) return;
+    const { page } = this.activeFilters();
+    if (page > 0 && response.totalPages > 0 && page >= response.totalPages) {
+      this.activeFilters.update(current => ({ ...current, page: response.totalPages - 1 }));
+    }
+  });
+
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      ['ALL', 'all'],
+      ['PUBLISHED', 'published'],
+      ['DRAFT', 'drafts'],
+      ['ARCHIVED', 'archived'],
+    ].map(([id, key]) => ({ id, label: this.i18n.t('teacherCatalog.' + key) }));
+  });
+  readonly typeOptions = computed(() =>
+    this.options([
+      ['ALL', 'allTypes'],
+      ['THEORETICAL', 'types.THEORETICAL'],
+      ['PRACTICAL', 'types.PRACTICAL'],
+    ]),
+  );
+  readonly materialOptions = computed(() =>
+    this.options([
+      ['ALL', 'allMaterials'],
+      ['WITH', 'withMaterial'],
+      ['WITHOUT', 'withoutMaterial'],
+    ]),
+  );
+  readonly difficultyOptions = computed(() =>
+    this.options([
+      ['ALL', 'allDifficulties'],
+      ['BASIC', 'difficulties.BASIC'],
+      ['MEDIUM', 'difficulties.MEDIUM'],
+      ['ADVANCED', 'difficulties.ADVANCED'],
+    ]),
+  );
+
+  private options(entries: string[][]): GenericSelectOption[] {
+    this.i18n.lang();
+    return entries.map(([value, key]) => ({ value, label: this.i18n.t('teacherCatalog.' + key) }));
+  }
+
+  setStatus(status: string): void {
+    if (status === 'ALL' || status === 'PUBLISHED' || status === 'DRAFT' || status === 'ARCHIVED')
+      this.updateFilters({ status });
+  }
+  setType(type: string): void {
+    if (type === 'ALL' || type === 'THEORETICAL' || type === 'PRACTICAL')
+      this.updateFilters({ type });
+  }
+  setDifficulty(difficulty: string): void {
+    if (
+      difficulty === 'ALL' ||
+      difficulty === 'BASIC' ||
+      difficulty === 'MEDIUM' ||
+      difficulty === 'ADVANCED'
+    )
+      this.updateFilters({ difficulty });
+  }
+  updateFilters(filters: Partial<ChallengeFilters>): void {
+    const changesServerFilter =
+      filters.status !== undefined ||
+      filters.type !== undefined ||
+      filters.difficulty !== undefined;
+    this.activeFilters.update(current => ({
+      ...current,
+      ...filters,
+      page: changesServerFilter ? 0 : current.page,
+    }));
+  }
+  setPage(page: number): void {
+    if (Number.isInteger(page) && page >= 0 && page < this.paginationInfo().totalPages)
+      this.activeFilters.update(current => ({ ...current, page }));
+  }
+  /** Filters other than the status tabs stay folded behind the toggle, which counts them. */
+  readonly activeFilterCount = computed(() => {
+    const filters = this.activeFilters();
+    return [
+      filters.type !== 'ALL',
+      filters.difficulty !== 'ALL',
+      filters.mandatoryOnly,
+      this.material() !== 'ALL',
+    ].filter(Boolean).length;
+  });
+
+  toggleFilters(): void {
+    this.filtersOpen.update(open => !open);
+  }
+
+  resetFilters(): void {
+    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
+    this.material.set('ALL');
+  }
+  openDetail(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id]);
+  }
+  /** Publishing lives in its own panel of the edition page. */
+  openPublish(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
+  }
+
+  openContent(challenge: Challenge): void {
+    void this.router.navigate(['/challenges/practical/authoring', challenge.id]);
+  }
+  openDelete(challenge: Challenge): void {
+    this.selectedDeleteChallenge.set(challenge);
+    this.isDeleteModalOpen.set(true);
+  }
 
   /** Active challenges returned by Motor. */
   readonly currentChallenges = computed<Challenge[]>(() =>
@@ -62,17 +244,32 @@ export class ChallengeListPageComponent {
     };
   });
 
+  /** Whether the catalog result is narrowed by any teacher-selected criterion. */
+  readonly hasActiveFilters = computed(() => {
+    const filters = this.activeFilters();
+    return (
+      filters.search.trim().length > 0 ||
+      filters.type !== 'ALL' ||
+      filters.difficulty !== 'ALL' ||
+      filters.status !== 'ALL' ||
+      filters.mandatoryOnly ||
+      this.material() !== 'ALL'
+    );
+  });
+
   /** Dynamically filtered challenges based on active criteria */
   readonly filteredChallenges = computed(() => {
     const filters = this.activeFilters();
     const query = filters.search.trim().toLowerCase();
 
     return this.currentChallenges().filter(challenge => {
+      if (this.material() === 'WITH' && !challenge.contentReference) return false;
+      if (this.material() === 'WITHOUT' && challenge.contentReference) return false;
       // 1. Text search
       if (
         query &&
         !challenge.title.toLowerCase().includes(query) &&
-        !challenge.description.toLowerCase().includes(query)
+        !challenge.description?.toLowerCase().includes(query)
       ) {
         return false;
       }
@@ -101,49 +298,35 @@ export class ChallengeListPageComponent {
     });
   });
 
-  /**
-   * Updates current filter state received from the filter component.
-   */
-  onFiltersChange(filters: ChallengeFilters): void {
-    this.activeFilters.set(filters);
-  }
-
-  /**
-   * Opens the challenge creation modal.
-   */
-  openCreateModal(): void {
-    this.isCreateModalOpen.set(true);
-  }
-
-  /** Opens the authoring page for the created challenge type. */
-  onChallengeCreated(newChallenge: Challenge): void {
-    this.isCreateModalOpen.set(false);
-    this.itemsResource.reload();
-    if (newChallenge.type === 'PRACTICAL') {
-      void this.router.navigate(['/challenges/practical/authoring', newChallenge.id]);
-    } else if (newChallenge.type === 'THEORETICAL') {
-      void this.router.navigate(['/challenges/theoretical/authoring', newChallenge.id]);
-    }
+  openCreatePage(): void {
+    void this.router.navigate(['/challenges/new']);
   }
 
   /** Reloads the catalog after deleting or archiving a challenge. */
   onChallengeDeleted(): void {
+    this.isDeleteModalOpen.set(false);
+    this.selectedDeleteChallenge.set(null);
+
+    const filters = this.activeFilters();
+    const archivedChallengeLeavesCurrentTab =
+      filters.status === 'DRAFT' || filters.status === 'PUBLISHED';
+    const shouldStepBack =
+      archivedChallengeLeavesCurrentTab &&
+      this.currentChallenges().length === 1 &&
+      filters.page > 0;
+
+    if (shouldStepBack) {
+      this.activeFilters.update(current => ({ ...current, page: current.page - 1 }));
+      return;
+    }
+
     this.itemsResource.reload();
   }
 
   /**
-   * Opens the version history modal for the selected challenge.
+   * Opens the contextual history using the existing Motor challenge identifier.
    */
   onHistoryRequested(selectedChallenge: Challenge): void {
-    this.selectedHistoryChallenge.set(selectedChallenge);
-    this.isHistoryModalOpen.set(true);
-  }
-
-  /**
-   * Closes the version history modal and clears the selection.
-   */
-  onHistoryClosed(): void {
-    this.isHistoryModalOpen.set(false);
-    this.selectedHistoryChallenge.set(null);
+    void this.router.navigate(['/challenges', selectedChallenge.id, 'versions']);
   }
 }

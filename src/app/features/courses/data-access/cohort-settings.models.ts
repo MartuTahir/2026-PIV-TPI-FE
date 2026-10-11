@@ -27,6 +27,9 @@ export interface CohortSettings {
   enrollmentStartDate: string;
   enrollmentDeadline: string;
   maxStudents: number | null;
+  tags: string[];
+  visibility: 'PUBLIC' | 'PRIVATE';
+  gitOrganization: string;
 }
 
 /**
@@ -38,12 +41,15 @@ export type CohortSettingsChanges = {
 } & Record<string, unknown>;
 
 /**
- * Payload of PATCH /course-cohorts/{id}: the dates, which are cohort columns,
- * and the settings keys that changed. Omitted fields keep their value.
+ * Payload of PATCH /course-cohorts/{id}: the dates and the AI flag, which are
+ * cohort columns, and the settings keys that changed. Omitted fields keep their value.
  */
 export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
+  aiEnabled?: boolean;
+  organization?: string;
+  gitOrganization?: string;
   settings?: CohortSettingsChanges;
 }
 
@@ -75,18 +81,41 @@ export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: strin
   { value: 'HYBRID', label: 'Híbrida' },
 ];
 
+/** Visibility policies offered for a cohort. PRIVATE (Solo profesores) is the default. */
+export const COHORT_VISIBILITY_OPTIONS: { value: 'PUBLIC' | 'PRIVATE'; label: string }[] = [
+  { value: 'PRIVATE', label: 'Solo profesores' },
+  { value: 'PUBLIC', label: 'Profesores y alumnos' },
+];
+
 const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 
 /** Reads the configurable data from a cohort `settings` object, ignoring unknown or malformed values. */
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: keyof CohortSettings): string => {
+  const text = (key: string): string => {
     const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
   const modality = text('modality');
   const maxStudents = settings?.['maxStudents'];
+  const rawTags = settings?.['tags'];
+  let tags: string[] = [];
+  if (Array.isArray(rawTags)) {
+    tags = rawTags.map(t => String(t).trim()).filter(Boolean);
+  } else if (typeof rawTags === 'string' && rawTags.trim()) {
+    tags = rawTags
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
+  }
+  const rawVisibility = text('visibility');
+  const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
+  const gitOrganization =
+    text('gitOrganization') ||
+    text('organization') ||
+    text('githubOrganization') ||
+    text('git_organization');
   return {
     displayName: text('displayName'),
     description: text('description'),
@@ -101,6 +130,9 @@ export function readCohortSettings(
       typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
         ? maxStudents
         : null,
+    tags,
+    visibility,
+    gitOrganization,
   };
 }
 

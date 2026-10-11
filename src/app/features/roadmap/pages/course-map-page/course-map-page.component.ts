@@ -1,8 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
-import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import type {
+  Activity,
+  IconKey,
+  NodeType,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import { VisitService } from '../../data-access/roadmap/visit.service';
 import {
@@ -62,6 +67,8 @@ interface Dlg {
   url: string;
   challengeId?: string;
   isMandatory?: boolean;
+  iconKey?: IconKey;
+  contentId?: string;
 }
 
 const DX = 220;
@@ -249,7 +256,7 @@ function linesFor(s: string): string[] {
               +
             </button>
             <button (click)="zoom.set(zoom() / 1.2)" class="icon-btn" aria-label="Alejar">−</button>
-            <generic-button variant="ghost" size="sm" (click)="reset()">Reset</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="reset()">Restablecer</generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportSvg()">SVG</generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportPng()">PNG</generic-button>
           </div>
@@ -358,6 +365,10 @@ function linesFor(s: string): string[] {
           [initialUrl]="d.url"
           [initialChallengeId]="d.challengeId ?? ''"
           [initialIsMandatory]="d.isMandatory ?? true"
+          [initialIconKey]="d.iconKey"
+          [initialContentId]="d.contentId"
+          [materials]="store.materialChoicesOf(d.sectionId ?? '')"
+          (retryMaterials)="store.loadMaterials()"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -687,10 +698,22 @@ export class CourseMapPageComponent {
     return `${Math.min(...xs) - 240} -130 ${Math.max(w, 900)} ${Math.max(h, 760)}`;
   });
 
+  /** Units as Courses pairs them (id and name): the materials are read again when they change. */
+  private readonly unitsKey = computed(() =>
+    this.store
+      .sections()
+      .map(section => `${section.id}:${section.name}`)
+      .join('|'),
+  );
+
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.store.open(id);
     this.refreshProgress();
+    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog.
+    effect(() => {
+      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
+    });
   }
 
   emojiFor(n: Pick<N, 'kind' | 'nodeType'>): string {
@@ -817,6 +840,8 @@ export class CourseMapPageComponent {
         nodeType: a.type,
         url: a.resourceUrl ?? '',
         challengeId: a.challengeId,
+        iconKey: a.iconKey,
+        contentId: a.contentId,
         isMandatory: a.isMandatory,
       });
     }

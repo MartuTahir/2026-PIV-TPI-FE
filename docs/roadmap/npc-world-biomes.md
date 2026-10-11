@@ -1,0 +1,146 @@
+# NPC world: characters instead of chests (moon biome) — and how to bring it to other biomes
+
+The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section as an island: each
+challenge node is a **tower** and the content nodes before it are its **chests**. The moon biome
+(`space`) is the prototype of a different way to play the same section:
+
+|                                  | Every other biome (today)                         | Moon (`space`)                                                |
+| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- |
+| Content nodes (PDF, video, link) | Chests along the road                             | No chests: the challenge's **keeper** hands them in a talk    |
+| Theoretical challenge            | Tower                                             | The keeper **is** the challenge (no tower drawn)              |
+| Practical challenge              | Tower                                             | Tower + keeper next to it; a locked tower says who to talk to |
+| Annexes already read             | Re-open the chest                                 | **Librarian** at the **Biblioteca** (every biome)             |
+| Node buildings                   | Medieval pack (cyberpunk: its own kit, see below) | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
+
+Nothing changes in the backend: towers and chests keep the node ids, so reading an annex still
+calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detail (HU-05) and a
+challenge still opens through `ChallengesService.startAttempt` →
+`/challenges/theoretical/attempts/:id` or `/challenges/practical/attempts/:id`.
+
+## Behaviour (moon)
+
+1. **Keepers.** One per challenge of the section, from `NPC_CAST` in order (alien, astronaut, mech,
+   tinted variants...). It shows up with its fog stretch. Press **E** near it to talk.
+2. **Talk** (`challengeTalk`): who it is and which challenge it guards → what is left of the unit
+   (annexes read, challenges passed) → its challenge:
+   - unread annexes of **this** challenge: one option each. Picking one opens the same panel a chest
+     had (HU-05 node detail + "Leer", "← Volver con X"). After reading, the student is back in the
+     talk: "¡Listo! Guardé «A» en la Biblioteca..." plus what comes next (`afterReadingLine`);
+   - all read, theoretical: "Ir al desafío 🚀" → a last line (`departureLine`) and, 1.8 s later,
+     `openChallenge` (same flow as a tower);
+   - all read, practical: "the tower is open, go solve it";
+   - passed: retry (theoretical) or congratulations (practical).
+3. **Locked practical tower:** its panel says "Primero hablá con X" (`towerHint`) with a
+   "¿Dónde está? 👀" button; approaching it already makes the keeper wave with a yellow arrow over
+   its head (`World3dService.highlightNpc`, 8 s).
+4. **"Nodos de la unidad" panel:** a content node takes the student to the character holding it.
+5. **Librarian** (every biome): Archibaldo 🧙, a mage built like the student's avatar
+   (`AvatarModularService`, KayKit pieces and rig clips) at the Biblioteca (church + 📚) next to
+   the start road. Lists every annex read to open it again; on the moon it also hands the annexes
+   of a section with no challenges. Off the moon a chest read for the first time shows
+   "📚 Archibaldo lo guardó en la Biblioteca".
+
+## Where it lives
+
+All under `src/app/features/roadmap/`:
+
+| Concern                                   | File                                               | Key symbols                                                                                                                                                     |
+| ----------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Challenge kind on towers                  | `domain/world-gen/from-nodes.ts`, `world-types.ts` | `Module.challenge` (`'theoretical' \| 'practical'`; boss = practical)                                                                                           |
+| Layout: characters, Biblioteca, buildings | `domain/world-gen/world-gen.ts`                    | `NpcSpot` (`role: 'keeper' \| 'librarian'`), `LIBRARY_ID`, `annexesByNpc`, `BIOME_BUILDINGS`, `spaceNpcModel`, `ADVENTURER_NPC_MODEL`                           |
+| Who says what                             | `domain/npc/npc-dialogue.ts`                       | `NPC_CAST`, `castFor`, `LIBRARIAN`, `challengeTalk`, `afterReadingLine`, `departureLine`, `librarianTalk`, `towerHint`                                          |
+| Character behaviour                       | `engine/npc-controller.ts`                         | patrol, greet, face the student, reactions; clip aliases (`Hello`, `Idle_A`, `Walking_A`, `Interact`)                                                           |
+| 3D                                        | `engine/world-3d.service.ts`                       | `isNpcChallenge` (no theoretical tower), annex scenery, `holderOf`, `goToAttachment`, `startDialogue(moduleId?)`, `highlightNpc`, `buildLibrarian`, `NPC_SCALE` |
+| Camera while talking                      | `engine/camera-controller.ts`                      | `startDialogue` / `finishDialogue`                                                                                                                              |
+| Page                                      | `pages/hex-world-page/`                            | `talk`, `dialogue`, `handedAnnex`, `shownAnnex`, `backToTalk`, `towerHint`, `showHolder`                                                                        |
+| Dialogue box                              | `ui/npc-dialogue/npc-dialogue.component.ts`        | typewriter + options                                                                                                                                            |
+
+The moon's look (starry void shader, craters, dust, stars, planets) is in the same engine file
+(`starryVoid`, `proc:crater`, `updateMoonDust`, `startStarfield`, `addPlanets`). Every ambience
+effect turns off with **X** (`setEffectsEnabled`) and is released in `destroy()`.
+
+## Bringing it to another biome
+
+Everything below is gated by one flag per layout, `WorldLayout.annexesByNpc`, today
+`biome === 'space'`. Steps for, e.g., `meadow`:
+
+1. **Turn the flag on for the biome** in `genSectionWorld` (`annexesByNpc: space` and the keeper
+   loop `modules.filter(m => space && m.challenge)`). Prefer replacing both with a per-biome table
+   next to `BIOME_BUILDINGS` (e.g. `NPC_WORLD_BIOMES`) rather than adding `||` conditions.
+2. **Pick the characters.** A character needs a looping idle and walk clip and, ideally, a greeting
+   and yes/no; `NpcController` maps the common names (see the aliases). Two options:
+   - **No new assets (recommended for the medieval biomes):** KayKit adventurers like the
+     librarian — `buildLibrarian` shows how to assemble one with `AvatarModularService` and the rig
+     clips the student's avatar already downloads. Give each keeper a different class/look.
+   - **A model kit:** add a cast per biome (today `NPC_CAST` + `spaceNpcModel` assume the space
+     kit folder) and its scale in `NPC_SCALE`.
+3. **Annex scenery:** with `annexesByNpc` the chest buildings become non-interactive scenery; give
+   the biome its own models in `BIOME_BUILDINGS[biome].annexes` (or keep the medieval houses).
+4. **Theoretical towers disappear** automatically for any biome with the flag (`isNpcChallenge`).
+5. **Texts:** the talk says "anexos"; the librarian picks its wording from
+   `LibrarianContext.fromChests`. Nothing else is moon-specific.
+6. **Tests:** `world-gen.spec.ts` asserts today that keepers and `annexesByNpc` exist only on the
+   moon ("the Biblioteca in every biome..." and "space NPCs..." cases): update them with the biome.
+
+### Node buildings per biome
+
+`BIOME_BUILDINGS` in `world-gen.ts`: a biome may define its challenge **tower** (a model plus
+`parts` drawn with the same transform, e.g. stilts and a roof radar) and its **annex** buildings
+(used in turn). A biome without an entry, or without one of the two, keeps the medieval pack in the
+section's colour. The medieval deck is still dealt in every biome, so the seeded layout does not
+move: only the models change. Models from another kit need a scale in the engine (`SPACE_SCALE`).
+
+## Assets and weight
+
+Rules for new models: lowercase `.glb` under `src/assets/roadmap/world/Hexagon/Assets/gltf/`
+(an uppercase or wrong path fails silently and leaves an empty tile), a `LICENSE.txt` next to them,
+and measure them first (`glb-bounds.mjs` prints width/height/base) to set their scale.
+
+Moon assets: `decoration/space/` (Quaternius _Ultimate Space Kit_, CC0) — **4.1 MB** in the repo,
+5 character files shared by the 10 cast members (tints and sizes tell them apart). The browser
+only downloads the models a section uses. Measured on the same section (4 challenges):
+
+|        | Downloaded | Of which world models                                                    |
+| ------ | ---------- | ------------------------------------------------------------------------ |
+| Meadow | ~6.0 MB    | medieval pack (trees, houses...)                                         |
+| Moon   | ~5.7 MB    | ~2.2 MB space kit (3 characters ≈ 1.5 MB) instead of most medieval decor |
+
+The librarian adds `Mage.glb` (~0.35 MB) + its book to every biome, unless the student's own avatar
+is a mage (then it is cached).
+
+### Cyberpunk (HU-55)
+
+Assets: `decoration/cyberpunk/` (Quaternius _Cyberpunk Game Kit_, CC0, plus the _Cyberpunk Bar_ by
+Nick Slough, **CC BY 3.0**: credited and its changes listed in the folder's `LICENSE.txt`) — 20
+models, **2.4 MB** in the repo. Which model plays which role, and the scale/lift that fits each one on a tile, live in
+`domain/world-gen/cyberpunk-kit.ts` (`CYBER`, `cyberFitOf`).
+
+- **Buildings** (`BIOME_BUILDINGS.cyberpunk`): the challenge tower is a floating platform (two
+  shapes, picked by the section colour through `tower.byColor`); annexes are kit machinery (AC
+  units, terminals, a tank, a turret). Castle, flag and Biblioteca use kit pieces too, and the market is the Cyberpunk Bar
+  (`bar.glb`: merged by material, no UVs/normals so three.js shades it flat, 1.9 MB → 0.18 MB).
+- **Terrain and decor:** neon-tinted hex floor and water, floating decks instead of the mountain
+  ring, turrets/streetlights/antennas as decor, and robots guarding each challenge tower (two on
+  the ground, one hovering, one on its deck). Same seeded layout as meadow: only models change.
+- **Ambience** (`engine/cyberpunk-neon.ts`, `engine/cyberpunk-skyline.ts`): neon outlines on the
+  walkable hexes with a pulsing halo (~0.4 Hz, under the 3 flashes/s limit), a skyline of lit
+  skyscrapers and a drifting cloud sea. **X** hides the halo and the clouds; the halo pulse and the
+  cloud drift also stop with reduced motion. Outlines and skyline are scenery and stay.
+- **No characters:** keepers and annexes by NPC stay moon-only (T-55.4 is optional); annexes are
+  chests as in the medieval biomes.
+
+Weight: a section loads the 20 kit models (**2.4 MB**) instead of the medieval buildings and trees.
+Measured from the file sizes of what a unit loads (tiles, roads and models, not yet in the Network
+tab): **2.88 MB against 2.70 MB for meadow, +6.7 %**, within the 10 % limit. The Cyberpunk Bar would
+weigh 1.9 MB unoptimised (+71 %), so keep it optimised if it is ever re-exported.
+
+## Known limitations
+
+- The section's biome is stored by the backend (`section.biome`, tpi-roadmap V22) and chosen in
+  the teacher's editor; `?biome=space` still previews a world without editing the section. Every
+  section write sends the biome, because the backend's PUT is a full replacement.
+- The Motor de Desafíos must be running and the user must be a STUDENT for "Ir al desafío" to open
+  a real attempt; otherwise the page shows "No se pudo abrir el intento".
+- The Biblioteca stands on grass next to the start road instead of on its own road end (a new road
+  branch would move every map): the "buildings on hex_road_M" test excludes it on purpose.
+- Chrome pauses `requestAnimationFrame` on hidden tabs: when testing, keep the tab visible.

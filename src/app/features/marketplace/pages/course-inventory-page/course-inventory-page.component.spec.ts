@@ -1,10 +1,14 @@
-﻿import { signal } from '@angular/core';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendInventory } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
+import { UserAccounting } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { CourseInventoryPageComponent } from './course-inventory-page.component';
 
@@ -20,6 +24,7 @@ describe('CourseInventoryPageComponent', () => {
   const isLoading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const accountingValue = signal<UserAccounting | undefined>(undefined);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
@@ -27,6 +32,7 @@ describe('CourseInventoryPageComponent', () => {
 
   beforeEach(async () => {
     value.set(undefined);
+    accountingValue.set(undefined);
     isLoading.set(false);
     error.set(undefined);
     reload.mockReset();
@@ -40,9 +46,19 @@ describe('CourseInventoryPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseInventoryPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: AccountingApiService, useValue: { myItemsResource } },
         { provide: CourseMarketContextService, useValue: contextStub },
+        {
+          provide: AccountingService,
+          useValue: {
+            userAccounting: {
+              value: accountingValue.asReadonly(),
+              error: signal<unknown>(undefined),
+            },
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseInventoryPageComponent);
@@ -53,6 +69,18 @@ describe('CourseInventoryPageComponent', () => {
   it('asks Accounting for the inventory of the course of the route', () => {
     const courseArg = myItemsResource.mock.calls[0]?.[0] as () => string;
     expect(courseArg()).toBe('c-1');
+  });
+
+  it('shows the wallet chip of the course once the balance is known, and hides it before', () => {
+    expect(element().querySelector('a.wallet')).toBeNull();
+
+    accountingValue.set({
+      userId: 'u-1',
+      courses: [{ courseId: 'c-1', coins: 1240 }],
+    } as unknown as UserAccounting);
+    fixture.detectChanges();
+
+    expect(element().querySelector('a.wallet')?.textContent).toContain('1.240');
   });
 
   it('keeps the hub header', () => {

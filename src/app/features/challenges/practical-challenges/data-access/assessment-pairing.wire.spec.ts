@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { firstValueFrom } from 'rxjs';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+
+import { AssessmentPairingError, AssessmentPairingService } from './assessment-pairing.service';
+import { WriteHttpResponseError } from './write-http-error';
+
+/**
+ * Wire contract of the pairing routes (CON-205, SWF-005): the backend answers snake_case and this
+ * code reads camelCase through the REAL case-converter interceptor.
+ */
+describe('assessment pairing wire contract (snake_case)', () => {
+  let http: HttpTestingController;
+  let service: AssessmentPairingService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(AssessmentPairingService);
+  });
+
+  afterEach(() => http.verify());
+
+  it('requests a code for the attempt and reads it as camelCase', async () => {
+    const pending = firstValueFrom(service.requestCode('3e51e1e1-c2b8'));
+
+    const request = http.expectOne(
+      '/api/practical-challenge/assessment/attempts/3e51e1e1-c2b8/pairing-codes',
+    );
+    expect(request.request.method).toBe('POST');
+    request.flush({
+      code: '7KQ2-M9XP',
+      expires_at: '2026-10-07T12:05:00Z',
+      launch_uri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+      desktop_image_ref: 'ghcr.io/2026-p4-be/tpi-desktop@sha256:' + 'a'.repeat(64),
+    });
+
+    await expect(pending).resolves.toEqual({
+      code: '7KQ2-M9XP',
+      expiresAt: '2026-10-07T12:05:00Z',
+      launchUri: 'tpi-assessment://pair?code=7KQ2-M9XP',
+      desktopImageRef: 'ghcr.io/2026-p4-be/tpi-desktop@sha256:' + 'a'.repeat(64),
+    });
+  });
+
+  it('reads the session status as camelCase through a resource', async () => {
+    const attemptId = signal<string | undefined>(undefined);
+    const status = TestBed.runInInjectionContext(() =>
+      service.sessionStatusResource(() => attemptId()),
+    );
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    attemptId.set('attempt-1');
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/session-status').flush({
+      session: 'ACTIVE',
+      connection: 'OFFLINE',
+      last_signal_at: '2026-10-07T12:00:00Z',
+      deadline: '2026-10-07T14:00:00Z',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(status.value()).toEqual({
+      session: 'ACTIVE',
+      connection: 'OFFLINE',
+      lastSignalAt: '2026-10-07T12:00:00Z',
+      deadline: '2026-10-07T14:00:00Z',
+    });
+
+    status.reload();
+    TestBed.tick();
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/session-status').flush({
+      session: 'NONE',
+    });
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(status.value()).toEqual({ session: 'NONE' });
+  });
+
+  it('keeps the problem type and the wait of a rate limit', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http.expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/rate-limited',
+        status: 429,
+        detail: 'Too many codes',
+        retry_after_seconds: 120,
+      },
+      { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '120' } },
+    );
+
+    const error = await pending.catch((failure: unknown) => failure);
+    expect(error).toBeInstanceOf(AssessmentPairingError);
+    expect((error as AssessmentPairingError).status).toBe(429);
+    expect((error as AssessmentPairingError).type).toBe('https://tpi.utn.frc/errors/rate-limited');
+    expect((error as AssessmentPairingError).retryAfter).toBe('120');
+  });
+
+  it('treats an answer without a code as a broken response', async () => {
+    const pending = firstValueFrom(service.requestCode('attempt-1'));
+
+    http
+      .expectOne('/api/practical-challenge/assessment/attempts/attempt-1/pairing-codes')
+      .flush({});
+
+    await expect(pending).rejects.toBeInstanceOf(WriteHttpResponseError);
+  });
+
+  it('escapes the attempt id in the path', () => {
+    service.requestCode('a/b').subscribe({ error: () => undefined });
+    http.expectOne('/api/practical-challenge/assessment/attempts/a%2Fb/pairing-codes').flush({});
+  });
+});

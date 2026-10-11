@@ -270,6 +270,88 @@ describe('CourseListPageComponent', () => {
     });
   });
 
+  describe('Student Mis Cursos', () => {
+    let studentFixture: ComponentFixture<CourseListPageComponent>;
+    let studentEl: HTMLElement;
+
+    beforeEach(() => {
+      authService.currentUser.set({
+        id: 'user-student-1',
+        email: 'alumno@frc.utn.edu.ar',
+        firstName: 'Ana',
+        lastName: 'Alumna',
+        role: 'student' as unknown as 'teacher',
+      });
+      coursesService.mockCohortsSignal.set({
+        content: [
+          {
+            id: 'cohort-201',
+            courseBaseName: 'Legislación',
+            status: 'ACTIVE',
+            startDate: '2026-03-01',
+            endDate: '2026-07-15',
+          },
+          {
+            id: 'cohort-202',
+            courseBaseName: 'Curso Viejo',
+            status: 'ARCHIVED',
+            startDate: '2025-03-01',
+            endDate: '2025-07-15',
+          },
+        ] as CourseCohortItem[],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      studentFixture = TestBed.createComponent(CourseListPageComponent);
+      studentFixture.detectChanges();
+      studentEl = studentFixture.nativeElement as HTMLElement;
+    });
+
+    it('renders the student courses mapped from the user cohorts', () => {
+      expect(studentEl.querySelector('app-student-courses')).not.toBeNull();
+      expect(studentEl.querySelectorAll('app-student-course-card').length).toBe(1);
+      expect(studentEl.textContent).toContain('Legislación');
+      expect(studentEl.textContent).not.toContain('Fabio');
+    });
+
+    it('loads every cohort in one page with the ALL filter', () => {
+      const facade = studentFixture.componentInstance.facade;
+
+      expect(facade.selectedTab()).toBe('ALL');
+      expect(facade.pageSize()).toBe(100);
+    });
+
+    it('opens the course world with the cohort id', () => {
+      let navigated: unknown[] = [];
+      router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+        navigated = [...commands];
+        return Promise.resolve(true);
+      };
+
+      studentEl.querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
+
+      expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
+    });
+
+    it('shows the spinner while the cohorts load', () => {
+      coursesService.isLoadingSignal.set(true);
+      studentFixture.detectChanges();
+
+      expect(studentEl.querySelector('generic-spinner')).not.toBeNull();
+      expect(studentEl.querySelector('app-student-courses')).toBeNull();
+    });
+
+    it('shows the error callout instead of an empty list', () => {
+      coursesService.errorSignal.set(new HttpErrorResponse({ status: 500 }));
+      studentFixture.detectChanges();
+
+      expect(studentEl.querySelector('generic-callout')).not.toBeNull();
+      expect(studentEl.querySelector('app-student-courses')).toBeNull();
+    });
+  });
+
   describe('Home Mis Cursos — Tabs & Cohorts Grid (US-14 / T03)', () => {
     it('renders the page title "Mis Cursos" and filter tabs', () => {
       expect(compiled.querySelector('h1')?.textContent).toContain('Mis Cursos');
@@ -309,7 +391,7 @@ describe('CourseListPageComponent', () => {
       coursesService.errorSignal.set(new Error('Network error'));
       fixture.detectChanges();
 
-      const errorCallout = compiled.querySelector('generic-callout[tone="red"]');
+      const errorCallout = compiled.querySelector('generic-callout[tone="danger"]');
       expect(errorCallout).toBeTruthy();
       expect(errorCallout?.textContent).toContain('Error al cargar las cohortes');
 
@@ -359,7 +441,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
-    it('updates page index on nextPage and prevPage', () => {
+    it('moves to the requested page and keeps the index within bounds', () => {
       coursesService.mockCohortsSignal.set({
         content: [],
         page: 0,
@@ -370,24 +452,21 @@ describe('CourseListPageComponent', () => {
       fixture.detectChanges();
 
       expect(component.page()).toBe(0);
-      component.nextPage();
+      component.goToPage(1);
       expect(component.page()).toBe(1);
 
-      component.nextPage();
+      component.goToPage(2);
       expect(component.page()).toBe(2);
 
       // Should not exceed totalPages - 1
-      component.nextPage();
+      component.goToPage(3);
       expect(component.page()).toBe(2);
 
-      component.prevPage();
-      expect(component.page()).toBe(1);
-
-      component.prevPage();
+      component.goToPage(0);
       expect(component.page()).toBe(0);
 
       // Should not go below 0
-      component.prevPage();
+      component.goToPage(-1);
       expect(component.page()).toBe(0);
     });
   });
@@ -546,7 +625,7 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
-    it('paginates through the previous and next buttons', () => {
+    it('paginates through the shared pagination previous and next buttons', () => {
       coursesService.mockCohortsSignal.set({
         content: [
           {
@@ -565,10 +644,16 @@ describe('CourseListPageComponent', () => {
       });
       fixture.detectChanges();
 
-      clickButtonByText('Siguiente');
+      const compiled = fixture.nativeElement as HTMLElement;
+      const press = (label: string): void => {
+        compiled.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+        fixture.detectChanges();
+      };
+
+      press('Página siguiente');
       expect(component.page()).toBe(1);
 
-      clickButtonByText('Anterior');
+      press('Página anterior');
       expect(component.page()).toBe(0);
     });
 

@@ -13,6 +13,8 @@ import {
   FieldErrors,
   MatchingPair,
   MultipleChoiceScoringMode,
+  OpenAnswerCriterion,
+  OpenAnswerPayload,
   PENALTY_FLOOR,
   QuestionScoring,
   TheoryItem,
@@ -26,6 +28,7 @@ export const EDITABLE_THEORY_ITEM_TYPES: readonly TheoryItemType[] = [
   'TRUE_FALSE',
   'MATCHING',
   'ORDERING',
+  'OPEN_ANSWER',
 ];
 
 /**
@@ -134,6 +137,8 @@ interface FormSeed {
   matchingRight: string[];
   matchingPairs: MatchingPair[];
   orderingItems: string[];
+  openInstructions: string;
+  openRubric: string;
 }
 
 const BLANK_SEED: FormSeed = {
@@ -149,6 +154,8 @@ const BLANK_SEED: FormSeed = {
   matchingRight: ['', ''],
   matchingPairs: [],
   orderingItems: ['', ''],
+  openInstructions: '',
+  openRubric: '',
 };
 
 /**
@@ -219,6 +226,13 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       if (list.length) {
         seed.orderingItems = [...list];
       }
+      break;
+    }
+    case 'OPEN_ANSWER': {
+      const payload = item.payload as Partial<OpenAnswerPayload> | null;
+      const criterion = item.criterion as OpenAnswerCriterion | null;
+      seed.openInstructions = payload?.instructions ?? '';
+      seed.openRubric = criterion?.rubric ?? '';
       break;
     }
   }
@@ -328,6 +342,12 @@ export class TheoryItemFormComponent {
   // 4. ORDERING
   readonly orderingItems = linkedSignal(() => this.seed().orderingItems);
 
+  // 5. OPEN_ANSWER (HU13): graded by a professor, so there is no key to compare against
+  /** What the student has to do, shown under the statement. Required. */
+  readonly openInstructions = linkedSignal(() => this.seed().openInstructions);
+  /** The professor's grading guide. Optional, and the student never sees it. */
+  readonly openRubric = linkedSignal(() => this.seed().openRubric);
+
   /**
    * What is still missing or wrong for the question to be sent, one message
    * per problem and naming the field (e.g. "La opción 3 está vacía."). It
@@ -364,6 +384,11 @@ export class TheoryItemFormComponent {
           found.push('Necesita al menos 2 elementos.');
         }
         found.push(...blankMessages(this.orderingItems(), 'El elemento', 'Los elementos'));
+        break;
+      case 'OPEN_ANSWER':
+        if (this.openInstructions().trim() === '') {
+          found.push('Falta la consigna.');
+        }
         break;
     }
     return found;
@@ -612,7 +637,8 @@ export class TheoryItemFormComponent {
   /**
    * Assembles the request the bank expects for the question as typed. The
    * scoring travels only when it is not the default (one correct option, no
-   * penalty), so a plain question keeps the key it always had.
+   * penalty), so a plain question keeps the key it always had. An open answer
+   * without rubric sends no `criterion` at all: the bank stores it empty.
    * @returns the create/update payload of the question
    */
   buildRequest(): TheoryItemRequest {
@@ -658,14 +684,19 @@ export class TheoryItemFormComponent {
         payload = { items: this.orderingItems().map(i => i.trim()) };
         criterion = { order: this.orderingItems().map(i => i.trim()) };
         break;
+      case 'OPEN_ANSWER': {
+        const rubric = this.openRubric().trim();
+        payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
+        criterion = rubric ? ({ rubric } satisfies OpenAnswerCriterion) : undefined;
+        break;
+      }
     }
 
     return {
       statement: this.statement().trim(),
-      itemType: type,
       type,
       payload,
-      criterion,
+      ...(criterion === undefined ? {} : { criterion }),
     };
   }
 
