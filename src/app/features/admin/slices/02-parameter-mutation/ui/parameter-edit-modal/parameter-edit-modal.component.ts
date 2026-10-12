@@ -56,10 +56,14 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/** The question the panel is asking the admin; `null` when it is not asking anything. */
+/**
+ * The question the panel is asking the admin; `null` when it is not asking anything.
+ * `then` is what the admin wanted to do when the discard question came up (open another
+ * parameter); without it, discarding just closes the panel.
+ */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard' };
+  | { readonly kind: 'discard'; readonly then?: () => void };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -101,7 +105,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     ParameterValueComponent,
   ],
   host: {
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
   template: `
     <div class="edit-panel" role="region" aria-label="Modificar parámetro">
@@ -395,8 +399,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       height: 100%;
       overflow: hidden;
       /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface, #14171f);
-      border: var(--border-width, 1px) solid var(--border-subtle, #282f3d);
+      background: var(--bg-surface);
+      border: var(--border-width, 1px) solid var(--border-subtle);
       border-radius: var(--radius-card, 8px);
       font-family: var(--font-arcade), sans-serif;
     }
@@ -408,14 +412,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       gap: 0.75rem;
       flex: none;
       padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
+      border-bottom: 1px solid var(--tpi-border);
     }
 
     .panel-title {
       margin: 0;
       font-size: 1.125rem;
       font-weight: 700;
-      color: var(--tpi-text, #e4e2dc);
+      color: var(--tpi-text);
       line-height: 1.25;
     }
 
@@ -424,7 +428,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       margin-top: 0.25rem;
       font-size: 0.8125rem;
       font-weight: 600;
-      color: var(--tpi-text-secondary, #8f918e);
+      color: var(--tpi-text-secondary);
     }
 
     .form {
@@ -433,6 +437,11 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex-direction: column;
       min-height: 0;
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    /* Locked while a question is open: it reads as paused, not as editable. */
+    .form-body[inert] {
+      opacity: 0.55;
     }
 
     .form-body {
@@ -461,15 +470,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-muted, #8f918e);
+      color: var(--text-muted);
       font-family: var(--font-arcade), sans-serif;
       user-select: text;
     }
 
     .current-value-card {
       padding: 0.65rem 0.85rem;
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
       user-select: text;
     }
@@ -483,7 +492,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .field-label {
       font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
     }
 
@@ -496,7 +505,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .level-curve-hint {
       font-size: 0.8rem;
-      color: var(--tpi-text-secondary, #8f918e);
+      color: var(--tpi-text-secondary);
       font-family: var(--font-arcade), sans-serif;
       margin-top: 0.25rem;
     }
@@ -510,15 +519,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .input-with-unit {
       display: flex;
       align-items: center;
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
       overflow: hidden;
       transition: border-color 0.15s ease;
     }
 
     .input-with-unit:focus-within {
-      border-color: var(--border-highlight, #b8a87a);
+      border-color: var(--border-highlight);
       outline: 3px solid var(--focus-glow);
       outline-offset: 2px;
     }
@@ -533,7 +542,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .extra-name-fixed {
       font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
     }
 
     .add-option {
@@ -551,15 +560,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       border: none;
       outline: none;
       padding: 0.5rem 0.65rem;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       min-width: 0;
     }
 
     .field-input.text-field {
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
     }
 
@@ -568,16 +577,16 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       padding: 0 0.6rem;
       font-size: 0.75rem;
       font-weight: 600;
-      color: var(--accent-secondary, #6a92a3);
+      color: var(--accent-secondary);
       font-family: var(--font-arcade), monospace;
       user-select: text;
     }
 
     .field-select {
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       padding: 0.5rem 0.75rem;
@@ -586,17 +595,17 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-select:focus {
-      border-color: var(--border-highlight, #b8a87a);
+      border-color: var(--border-highlight);
     }
 
     .field-select option {
-      background: var(--bg-surface, #1e1f21);
-      color: var(--text-primary, #e4e2dc);
+      background: var(--bg-surface);
+      color: var(--text-primary);
     }
 
     .field-error-msg {
       font-size: 0.8rem;
-      color: var(--accent-danger, #c45c52);
+      color: var(--accent-danger);
       font-family: var(--font-arcade), sans-serif;
       margin-top: 0.25rem;
     }
@@ -607,7 +616,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex: none;
       gap: 0.75rem;
       padding: 0.75rem 1.25rem;
-      border-top: 1px solid var(--tpi-border, #282f3d);
+      border-top: 1px solid var(--tpi-border);
     }
 
     @media (max-width: 32rem) {
@@ -964,8 +973,8 @@ export class ParameterEditModalComponent {
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
   readonly discardMessage = computed(() =>
     this.isReasonValid()
-      ? 'Todavía no guardaste este cambio. Presioná «Guardar cambio» para aplicarlo. Si cerrás ahora, se pierde.'
-      : 'Todavía no guardaste este cambio. Para aplicarlo, escribí el motivo del cambio y presioná «Guardar cambio». Si cerrás ahora, se pierde.',
+      ? 'Todavía no guardaste este cambio y se perdería. Elegí «Seguir editando» y presioná «Guardar cambio» para aplicarlo.'
+      : 'Todavía no guardaste este cambio y se perdería. Elegí «Seguir editando», escribí el motivo y presioná «Guardar cambio» para aplicarlo.',
   );
 
   submit(event: SubmitEvent): void {
@@ -1004,23 +1013,82 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /** The admin gave up the changes and closes the panel. */
+  /**
+   * Lets the parent leave this parameter (open another one, or the history) without losing
+   * work silently: with changes that were not saved it asks first, and `next` only runs if
+   * the admin agrees to discard them.
+   *
+   * @param next What the admin wanted to do.
+   */
+  requestLeave(next: () => void): void {
+    // The admin clicked something else while the discard question was open: that is now what
+    // they want to do once they discard, instead of ignoring the click.
+    if (this.dialog()?.kind === 'discard') {
+      this.dialog.set({ kind: 'discard', then: next });
+      return;
+    }
+    if (this.isLocked()) return;
+    if (this.hasUnsavedWork()) {
+      this.dialog.set({ kind: 'discard', then: next });
+      return;
+    }
+    next();
+  }
+
+  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
   discardChanges(): void {
+    const pending = this.dialog();
     this.dialog.set(null);
+    if (pending?.kind === 'discard' && pending.then) {
+      pending.then();
+      return;
+    }
     this.cancelled.emit();
   }
 
-  /** Back to editing: the form keeps everything the admin did, and the focus goes to the reason. */
+  /**
+   * Back to editing: the form keeps everything the admin did. The focus goes to the value that
+   * raised the question, or to the reason when the question was about leaving.
+   */
   dismissDialog(): void {
+    const pending = this.dialog();
     this.dialog.set(null);
+    const flaggedKey = pending?.kind === 'low-xp' ? pending.items[0]?.key : undefined;
     afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus(),
+      () =>
+        (
+          this.valueFieldOf(flaggedKey) ??
+          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')
+        )?.focus(),
       { injector: this.injector },
     );
   }
 
-  /** Esc answers the open question as "go back", and only closes the panel when none is open. */
-  protected onEscape(): void {
+  /** The number field of an option, whether it was just added or was already saved. */
+  private valueFieldOf(key: string | undefined): HTMLInputElement | null {
+    if (!key) return null;
+    const root = this.host.nativeElement;
+    const added = this.extraRows().findIndex(row => row.key === key);
+    if (added >= 0) {
+      return (
+        root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added] ?? null
+      );
+    }
+    return (
+      Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
+        input => input.id === `field-${key}`,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Esc answers the open question as "go back", and only closes the panel when none is open.
+   * An Esc that something else already used (a row menu, an overlay) is not for this panel.
+   */
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented) {
+      return;
+    }
     if (this.dialog()) {
       this.dismissDialog();
       return;

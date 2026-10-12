@@ -7,9 +7,13 @@ import {
   Injector,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 
 import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+
+/** Gives each question its own id, so a screen reader can read its message as the description. */
+let nextBodyId = 0;
 
 /**
  * Question shown inside the parameter edit panel, above its buttons, while the form is locked.
@@ -17,20 +21,26 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
  * full-screen modal pulled the admin out of the panel they were editing.
  *
  * The safe option (go back) takes the focus when the question appears, so pressing Enter by
- * mistake does not discard anything. The message is projected by the parent.
+ * mistake does not discard anything. The message is projected by the parent. On a short screen
+ * the question scrolls by itself instead of pushing the buttons out of the panel.
  */
 @Component({
   selector: 'app-parameter-confirm-dialog',
   standalone: true,
   imports: [GenericButton, GenericCallout],
   template: `
-    <section class="inline-confirm" role="alertdialog" [attr.aria-label]="title()">
+    <section
+      class="inline-confirm"
+      role="alertdialog"
+      [attr.aria-label]="title()"
+      [attr.aria-describedby]="bodyId"
+    >
       <generic-callout tone="warning" [title]="title()">
-        <div class="inline-confirm-body">
+        <div class="inline-confirm-body" [id]="bodyId">
           <ng-content />
         </div>
         <div class="actions">
-          <generic-button type="button" variant="ghost" (click)="cancelled.emit()">
+          <generic-button #safeAction type="button" variant="ghost" (click)="cancelled.emit()">
             {{ cancelLabel() }}
           </generic-button>
           <generic-button type="button" [variant]="confirmVariant()" (click)="confirmed.emit()">
@@ -41,8 +51,13 @@ import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
     </section>
   `,
   styles: `
+    /* Same side padding as the form body and the buttons of the panel it sits in. */
     :host {
       display: block;
+      flex: none;
+      max-height: 14rem;
+      padding: 0 1.25rem 0.75rem;
+      overflow-y: auto;
     }
 
     .inline-confirm-body {
@@ -84,13 +99,18 @@ export class ParameterConfirmDialogComponent {
   /** Emitted when the admin goes back to editing. */
   readonly cancelled = output<void>();
 
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Id of the message, referenced by `aria-describedby`. */
+  protected readonly bodyId = `parameter-confirm-body-${nextBodyId++}`;
+
+  private readonly safeAction = viewChild.required<GenericButton, ElementRef<HTMLElement>>(
+    'safeAction',
+    { read: ElementRef },
+  );
   private readonly injector = inject(Injector);
 
   constructor() {
-    // The first button in the markup is the safe one.
     afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLButtonElement>('button')?.focus(),
+      () => this.safeAction().nativeElement.querySelector<HTMLButtonElement>('button')?.focus(),
       { injector: this.injector },
     );
   }

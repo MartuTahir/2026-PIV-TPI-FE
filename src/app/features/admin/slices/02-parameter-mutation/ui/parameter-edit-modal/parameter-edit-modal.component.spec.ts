@@ -541,14 +541,134 @@ describe('ParameterEditModalComponent', () => {
         expect(cancelledCount).toBe(0);
       });
 
-      it('gives the focus back to the reason field when the admin goes back', () => {
+      it('sends the focus to the XP that raised the question when the admin goes back', () => {
         askAboutUltra();
 
         buttonWithText('Revisar el valor').click();
         fixture.detectChanges();
         TestBed.flushEffects();
 
+        const ultraXp = host.querySelectorAll<HTMLInputElement>(
+          '.extra-row input[type="number"]',
+        )[0];
+        expect(document.activeElement).toBe(ultraXp);
+      });
+
+      it('ignores an Escape that something else already used', () => {
+        askAboutUltra();
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+
+        const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+        used.preventDefault();
+        document.dispatchEvent(used);
+        fixture.detectChanges();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+    });
+
+    describe('when the page wants to replace the parameter in the panel', () => {
+      const withTest: ParameterToEdit = {
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500, test: 11111 },
+        version: 1,
+      };
+      let ran: number;
+
+      function removeTest(): void {
+        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
+        fixture.detectChanges();
+      }
+
+      function leave(): void {
+        fixture.componentInstance.requestLeave(() => ran++);
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        ran = 0;
+        openParameter(withTest);
+      });
+
+      it('lets it go at once when nothing was changed', () => {
+        leave();
+
+        expect(ran).toBe(1);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+      });
+
+      it('asks first when something was changed, and runs only after discarding', () => {
+        removeTest();
+
+        leave();
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+        buttonWithText('Descartar cambios').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(1);
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('does not run it when the admin keeps editing', () => {
+        removeTest();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('#field-test')).toBeNull();
+      });
+
+      it('does nothing while the change is being saved', () => {
+        removeTest();
+        fixture.componentRef.setInput('submitting', true);
+        fixture.detectChanges();
+
+        leave();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+      });
+
+      it('keeps the latest click when the admin clicks again while the question is open', () => {
+        removeTest();
+        let second = 0;
+        leave();
+
+        fixture.componentInstance.requestLeave(() => second++);
+        buttonWithText('Descartar cambios').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(second).toBe(1);
+      });
+
+      it('sends the focus to the reason when the admin keeps editing', () => {
+        removeTest();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+        TestBed.flushEffects();
+
         expect(document.activeElement).toBe(reasonField());
+      });
+
+      it('describes the question with its own message for a screen reader', () => {
+        removeTest();
+        leave();
+
+        const question = host.querySelector('[role="alertdialog"]');
+        const describedBy = question?.getAttribute('aria-describedby') ?? '';
+
+        expect(document.getElementById(describedBy)?.textContent).toContain(
+          'Todavía no guardaste este cambio',
+        );
       });
     });
 
