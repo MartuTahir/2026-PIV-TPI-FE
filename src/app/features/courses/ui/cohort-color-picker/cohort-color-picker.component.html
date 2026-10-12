@@ -1,0 +1,128 @@
+<div class="picker-container" [class.is-disabled]="disabled()">
+  <div class="picker-col">
+    <div class="picker-subtitle">Paletas recomendadas</div>
+    <div class="palettes-grid" role="group" aria-label="Paletas de colores recomendadas">
+      @for (preset of presets; track preset.id) {
+        <button
+          type="button"
+          class="palette-btn"
+          [attr.aria-pressed]="isPreset(preset.hex)"
+          [disabled]="disabled()"
+          (click)="pickPreset(preset.hex)"
+        >
+          <span
+            class="swatch"
+            [style.background]="'linear-gradient(135deg, ' + preset.hex + ', ' + preset.to + ')'"
+            aria-hidden="true"
+          ></span>
+          <span class="palette-label">{{ preset.label }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="picker-subtitle small">Vista previa de la tarjeta</div>
+    <div
+      class="card-mockup"
+      [class.has-custom-color]="!!current()"
+      [style.--cohort-color]="current() || null"
+    >
+      <div class="mockup-accent-bar" aria-hidden="true"></div>
+      <div class="mockup-header">
+        <div class="mockup-title">
+          @if (current()) {
+            <span class="mockup-color-dot" [style.background]="current()" aria-hidden="true"></span>
+          }
+          <span>{{ courseName() || 'Nombre del Curso' }}</span>
+        </div>
+        <span class="mockup-badge">Activa</span>
+      </div>
+      <p class="mockup-desc">
+        Vista previa de cómo los alumnos y docentes verán el matiz de esta tarjeta.
+      </p>
+      <div class="mockup-footer">
+        <span class="hex-badge">
+          {{ current() ? current().toUpperCase() : 'Sin color personalizado' }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="picker-col">
+    <div class="picker-subtitle">Selector personalizado</div>
+    <div class="spectrum-card">
+      <div
+        class="spectrum"
+        role="slider"
+        tabindex="0"
+        aria-label="Selector de espectro de color"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="saturationPercent()"
+        [attr.aria-valuetext]="activeColor().toUpperCase()"
+        [style.background-color]="spectrumBackground()"
+        (pointerdown)="onSpectrumDown($event)"
+        (pointermove)="onSpectrumMove($event)"
+        (keydown)="onSpectrumKey($event)"
+      >
+        <span
+          class="spectrum-handle"
+          aria-hidden="true"
+          [style.left.%]="hsv().s * 100"
+          [style.top.%]="(1 - hsv().v) * 100"
+        ></span>
+      </div>
+
+      <input
+        type="range"
+        class="hue-slider"
+        min="0"
+        max="360"
+        [value]="hsv().h"
+        [disabled]="disabled()"
+        aria-label="Tono del color"
+        [attr.aria-valuetext]="hueDegrees() + '°'"
+        (input)="onHue($event)"
+      />
+
+      <div class="controls-row">
+        <div class="hex-chip">
+          <span class="chip-swatch" [style.background]="activeColor()" aria-hidden="true"></span>
+          <label class="hex-input-label" [class.is-invalid]="!hexValid()">
+            <span class="hex-prefix">#</span>
+            <input
+              type="text"
+              maxlength="6"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="FFFFFF"
+              [disabled]="disabled()"
+              [value]="hexDraft()"
+              aria-label="Código hexadecimal de color"
+              [attr.aria-invalid]="!hexValid()"
+              (input)="onHexInput($event)"
+            />
+          </label>
+          <input
+            type="color"
+            class="native-picker"
+            [disabled]="disabled()"
+            [value]="activeColor()"
+            title="Cuentagotas del sistema"
+            aria-label="Cuentagotas del sistema"
+            (input)="onNativePicker($event)"
+          />
+        </div>
+
+        <generic-button
+          variant="ghost"
+          size="sm"
+          [disabled]="disabled() || !current()"
+          aria-label="Quitar color personalizado"
+          (click)="clearColor()"
+        >
+          Sin color
+        </generic-button>
+      </div>
+    </div>
+  </div>
+</div>
