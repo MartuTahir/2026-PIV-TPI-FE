@@ -21,7 +21,11 @@ interface JapanInternals {
   npcBaseScale(kind: NpcKind, model: string): number | undefined;
 }
 
-function setup(load: () => Promise<THREE.Group>) {
+function setup(load: () => Promise<THREE.Group>): {
+  world: World3dService;
+  internals: JapanInternals;
+  logger: { error: ReturnType<typeof vi.fn> };
+} {
   const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -55,7 +59,7 @@ describe('World3dService Japan scenery', () => {
 
     await internals.addDistantCities(0, 0, 10);
 
-    const group = internals.japanCityGroup as THREE.Group;
+    const group = internals.japanCityGroup!;
     expect(group).not.toBeNull();
     const used = new Set<THREE.Material>();
     group.traverse(o => {
