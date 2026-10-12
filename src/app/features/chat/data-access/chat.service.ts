@@ -10,6 +10,7 @@ import {
   ChatMessageDto,
   ChatRoom,
   Conversation,
+  ConversationOffer,
   CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
@@ -92,9 +93,9 @@ export class ChatService {
     });
   }
 
-  /** Rooms the caller may open, from a roster the caller already has. */
-  directory(request: DirectoryRequest): Observable<Conversation[]> {
-    return this.http.post<Conversation[], DirectoryRequest>(`${CHAT_API}/directory`, request);
+  /** People the caller may open a room with. This does not create the room. */
+  directory(request: DirectoryRequest): Observable<ConversationOffer[]> {
+    return this.http.post<ConversationOffer[], DirectoryRequest>(`${CHAT_API}/directory`, request);
   }
 
   /** Opens one offered room and returns it. */

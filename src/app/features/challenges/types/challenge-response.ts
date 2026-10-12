@@ -39,6 +39,10 @@ export interface Challenge {
   contentReference?: string | null; // material reference (null while the challenge is incomplete)
   createdAt: string; // ISO-8601 (LocalDateTime)
   settings?: ChallengeSettings;
+  /** Active marketplace publication (G09-HU46); `null` while the challenge is not shared. */
+  sharingId?: string | null;
+  /** ISO-8601 instant of the active marketplace publication, or `null`. */
+  sharedAt?: string | null;
 }
 
 /**

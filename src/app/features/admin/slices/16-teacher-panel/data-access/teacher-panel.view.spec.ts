@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
+import { GenericTableRow } from '@2026-p4-fe/ui';
+
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import { RiskLevel, StudentActivitySummary } from '../../../data-access/reports.models';
 
@@ -18,6 +20,8 @@ import {
   pageWindow,
   riskFilterItems,
   riskWords,
+  rowStudentIds,
+  sameIds,
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
@@ -53,6 +57,31 @@ const identity = (overrides: Partial<StudentIdentity> = {}): StudentIdentity => 
 
 const identities = (entries: [string, StudentIdentity][] = []): Map<string, StudentIdentity> =>
   new Map(entries);
+
+describe('rowStudentIds', () => {
+  it('rowStudentIds_rowWithoutATextId_isLeftOut', () => {
+    // GIVEN
+    const rows: GenericTableRow[] = [{ id: 'stu-1' }, { legajo: '1' }, { id: 7 }, { id: 'stu-2' }];
+
+    // WHEN / THEN: nothing like "undefined" is ever looked up
+    expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-2']);
+  });
+});
+
+describe('sameIds', () => {
+  it('sameIds_sameIdsInTheSameOrder_isTrueEvenForAnotherArray', () => {
+    // GIVEN / WHEN / THEN
+    expect(sameIds(['stu-1', 'stu-2'], ['stu-1', 'stu-2'])).toBe(true);
+    expect(sameIds([], [])).toBe(true);
+  });
+
+  it('sameIds_anotherIdLengthOrOrder_isFalse', () => {
+    // GIVEN / WHEN / THEN
+    expect(sameIds(['stu-1', 'stu-2'], ['stu-1', 'stu-3'])).toBe(false);
+    expect(sameIds(['stu-1', 'stu-2'], ['stu-1'])).toBe(false);
+    expect(sameIds(['stu-1', 'stu-2'], ['stu-2', 'stu-1'])).toBe(false);
+  });
+});
 
 describe('riskWords', () => {
   it('riskWords_level_isTheWordsWithoutTheSemaphore', () => {
@@ -133,6 +162,20 @@ describe('toStudentRows', () => {
     expect(row.email).toBe('ghost-9');
     expect(row.legajo).toBe(NO_LEGAJO_LABEL);
     expect(row.hasAccount).toBe(false);
+  });
+
+  it('toStudentRows_accountWithPrivateEmail_keepsTheNameAndTheIdWhereTheEmailGoes', () => {
+    // GIVEN: users-service names the account but does not show its email nor its legajo
+    const directory = identities([['stu-1', identity({ email: null, legajo: null })]]);
+
+    // WHEN
+    const [row] = toStudentRows([student()], directory);
+
+    // THEN
+    expect(row.name).toBe('Ana Pérez');
+    expect(row.email).toBe('stu-1');
+    expect(row.legajo).toBe(NO_LEGAJO_LABEL);
+    expect(row.hasAccount).toBe(true);
   });
 
   it('toStudentRows_accountWithoutLegajo_showsADash', () => {

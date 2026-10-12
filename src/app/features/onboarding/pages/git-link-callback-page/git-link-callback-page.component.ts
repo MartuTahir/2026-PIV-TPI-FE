@@ -1,9 +1,19 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+
+import { GenericButton } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
-import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import {
+  GITHUB_EMAIL_MISMATCH_SLUG,
+  githubEmailMismatchMessage,
+  githubEmailMismatchOf,
+  providerAccountTakenMessage,
+  providerAlreadyLinkedMessage,
+} from '../../data-access/git-link-errors';
+import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 
 /** The interceptor already sent the person to /login. Do not override that. */
 const SESSION_ENDED = new Set<string>([
@@ -15,6 +25,7 @@ const SESSION_ENDED = new Set<string>([
 @Component({
   selector: 'app-git-link-callback-page',
   standalone: true,
+  imports: [GenericButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './git-link-callback-page.component.html',
   styleUrl: './git-link-callback-page.component.css',
@@ -30,6 +41,14 @@ export class GitLinkCallbackPageComponent {
   /** Set in the constructor from the echoed state, before the first render. */
   private provider: GitLinkProvider = 'GITHUB';
   private providerLabel = 'GitHub';
+
+  /**
+   * U8 `github-email-mismatch`: the GitHub email does not match the account's.
+   * Shown inline, with a retry that starts the OAuth flow again, instead of the
+   * one-shot notice the other callback errors leave on the providers list.
+   */
+  protected readonly mismatchMessage = signal<string | null>(null);
+  protected readonly retrying = signal(false);
 
   constructor() {
     const providerError = this.params.get('error');
@@ -64,8 +83,8 @@ export class GitLinkCallbackPageComponent {
     return {
       'invalid-link-state': 'La vinculación venció o ya se usó. Volvé a intentar.',
       'link-user-mismatch': 'Esta vinculación la empezó otra sesión. Volvé a iniciar el proceso.',
-      'provider-already-linked': `Ya tenés una cuenta de ${name} vinculada. Desvinculala primero si querés cambiarla.`,
-      'provider-account-taken': `Esa cuenta de ${name} ya está vinculada a otro usuario.`,
+      'provider-already-linked': providerAlreadyLinkedMessage(name),
+      'provider-account-taken': providerAccountTakenMessage(name),
       'provider-not-linked': `No hay una cuenta de ${name} para desvincular.`,
       'provider-not-supported': `${name} no está disponible ahora.`,
       'provider-unavailable': `${name} no respondió. Probá de nuevo en unos minutos.`,
@@ -91,6 +110,12 @@ export class GitLinkCallbackPageComponent {
       },
       error: (error: unknown) => {
         if (error instanceof ApiError && error.slug && SESSION_ENDED.has(error.slug)) return;
+        if (error instanceof ApiError && error.slug === GITHUB_EMAIL_MISMATCH_SLUG) {
+          this.mismatchMessage.set(
+            githubEmailMismatchMessage(githubEmailMismatchOf(error.problem)),
+          );
+          return;
+        }
         if (error instanceof ApiError) {
           this.fail(
             error.slug && this.copy()[error.slug]
@@ -102,6 +127,29 @@ export class GitLinkCallbackPageComponent {
         }
       },
     });
+  }
+
+  /** Restarts the OAuth flow after a mismatch, with a fresh single-use code. */
+  protected retry(): void {
+    if (this.retrying()) return;
+    this.retrying.set(true);
+    const backTo = this.returnTo();
+    this.gitLinks.start(this.provider).subscribe({
+      next: response => {
+        this.gitLinks.rememberReturn(backTo);
+        this.gitLinks.rememberProvider(this.provider);
+        this.redirectTo(response.authorizationUrl);
+      },
+      error: () => {
+        this.retrying.set(false);
+        this.fail('No pudimos reiniciar la vinculación. Probá de nuevo.');
+      },
+    });
+  }
+
+  /** Overridable seam so specs never navigate the jsdom window. */
+  protected redirectTo(url: string): void {
+    window.location.assign(url);
   }
 
   /** Refresh writes claims from /me and would put the gate back if it ran last. */

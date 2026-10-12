@@ -28,29 +28,28 @@ describe('StudentCourseCardComponent', () => {
   });
 
   it('renders the grid card by default without invented gamified data', () => {
-    expect(element().querySelector('.grid-card')).not.toBeNull();
+    expect(element().querySelector('app-course-card')).not.toBeNull();
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().textContent).toContain('1/3/2026 – 30/6/2026');
+    expect(element().textContent).not.toContain('1/3/2026');
     expect(element().textContent).toContain('Continuar cursada');
     expect(element().querySelector('generic-progress')).toBeNull();
-    expect(element().textContent).not.toContain('NV');
   });
 
-  it('renders the compact row in list view with a single interactive element', () => {
+  it('renders the compact row in list view with the course and chat actions', () => {
     fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     expect(element().querySelector('.row-card')).not.toBeNull();
-    expect(element().querySelector('.grid-card')).toBeNull();
+    expect(element().querySelector('app-course-card')).toBeNull();
     expect(element().querySelector('[role="button"]')).toBeNull();
-    expect(element().querySelectorAll('button').length).toBe(1);
+    expect(element().querySelectorAll('button').length).toBe(2);
   });
 
   it('emits the cohort id once when continuing from the grid', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    element().querySelector<HTMLElement>('.grid-foot generic-button')!.click();
+    element().querySelector<HTMLElement>('.enter')!.click();
 
     expect(opened).toEqual(['cohort-1']);
   });

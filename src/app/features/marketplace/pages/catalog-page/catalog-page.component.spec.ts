@@ -244,13 +244,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   });
 
   describe('head', () => {
-    it('heads the page with the course name and a way back to the market', () => {
+    it('shows the course in the breadcrumb under the market', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
 
       const header = element().querySelector('app-course-market-header');
       expect(header?.querySelector('h1')?.textContent).toContain('Comisión 3K1');
-      expect(header?.querySelector('a.back')?.getAttribute('href')).toBe('/marketplace');
+      expect(header?.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
+        'Comisión 3K1',
+      );
+      expect(header?.querySelector('a.back')).toBeNull();
       expect(header?.textContent).toContain('Lo que compres acá se usa solo en este curso.');
       expect(header?.textContent).not.toContain('Cambiar curso');
     });
@@ -286,7 +289,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
 
       const links = Array.from(
-        element().querySelectorAll<HTMLAnchorElement>('app-course-market-header nav a'),
+        element().querySelectorAll<HTMLAnchorElement>('app-course-market-header nav.tpi-tabs a'),
       );
       expect(links.map(a => a.getAttribute('href'))).toEqual([
         '/marketplace/course/COURSE_PROG4_2026',

@@ -6,6 +6,7 @@ import { GenericInput } from '@2026-p4-fe/ui';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { EconomyInventoryComponent } from './economy-inventory.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('EconomyInventoryComponent', () => {
   let fixture: ComponentFixture<EconomyInventoryComponent>;
@@ -24,6 +25,7 @@ describe('EconomyInventoryComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [EconomyInventoryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(EconomyInventoryComponent);
@@ -83,21 +85,34 @@ describe('EconomyInventoryComponent', () => {
     expect(labels('.catalog')).toEqual(['Cofre sorpresa']);
   });
 
-  it('only adds a carousel for items without a scope when there are some', () => {
+  it('only adds a carousel for items of an unknown scope when there are some', () => {
     const badges = (): string[] =>
       Array.from(host.querySelectorAll('app-available-items-carousel generic-badge')).map(
         b => b.textContent?.trim() ?? '',
       );
-    expect(badges()).not.toContain('Sin alcance');
+    expect(badges()).not.toContain('Otro alcance');
 
     show({
       ...course,
-      unlockedItems: [
-        { id: 'x', name: 'Misterio', icon: 'scroll', scope: 'UNSPECIFIED', quantity: 1 },
+      unlockedItems: [{ id: 'x', name: 'Misterio', icon: 'scroll', scope: 'OTHER', quantity: 1 }],
+    });
+
+    expect(badges()).toContain('Otro alcance');
+  });
+
+  it('warns that equipped items of a scope Accounting does not apply yet are never used', () => {
+    show({
+      ...course,
+      equippedItems: [
+        { id: 'n', name: 'Nota', icon: 'scroll', scope: 'NO_EXAMS', quantity: 1 },
+        { id: 'a', name: 'Pergamino', icon: 'scroll', scope: 'ALL', quantity: 1 },
       ],
     });
 
-    expect(badges()).toContain('Sin alcance');
+    const warnings = Array.from(host.querySelectorAll('.equipped .meta')).map(
+      p => p.textContent?.trim() ?? '',
+    );
+    expect(warnings).toEqual(['Todavía no se usan en ningún desafío']);
   });
 
   it('says so when the student has no available item', () => {

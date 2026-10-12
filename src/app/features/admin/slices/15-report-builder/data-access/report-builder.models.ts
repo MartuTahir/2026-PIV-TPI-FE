@@ -40,6 +40,28 @@ export const METRIC_LABELS: Record<ReportMetric, string> = {
   LATE_SUBMISSIONS: 'Entregas tardías',
 };
 
+/**
+ * UI name of the theme that supplies a metric, keyed by the `sourceTeam` code of the
+ * catalog. Internal codes (T03, Tema 03) never reach the screen; an unknown code has no entry
+ * and the reason says "su fuente de datos". T12 is this Backoffice: its own metrics (risk
+ * distribution) are always available, so it only shows if that ever changes.
+ */
+export const METRIC_SOURCE_NAMES: Readonly<Partial<Record<string, string>>> = {
+  T01: 'Usuarios',
+  T02: 'Cursos',
+  T03: 'Desafíos',
+  T05: 'Prácticos',
+  T07: 'Evaluación LLM',
+  T08: 'Banco',
+  T10: 'Roadmap',
+  T12: 'Backoffice',
+};
+
+/** Reason of a metric its source never supplies, when the generic one would say too little. */
+export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>>> = {
+  AI_TUTOR_USAGE: 'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
+};
+
 /** UI label of every dimension a report can be grouped by (there is no teacher dimension). */
 export const DIMENSION_LABELS: Record<ReportDimension, string> = {
   WEEK: 'Semana',

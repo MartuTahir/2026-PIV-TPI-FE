@@ -1,0 +1,221 @@
+<div class="side-panel" role="region" [attr.aria-label]="challenge().title">
+  <header class="panel-header">
+    <div class="panel-header-toolbar">
+      <generic-segmented
+        [label]="'teacherCatalog.sidePanelSection' | t"
+        [options]="tabOptions()"
+        [value]="activeTab()"
+        (valueChange)="setTab($event)"
+      />
+      <button
+        genericIconButton
+        size="sm"
+        type="button"
+        [attr.aria-label]="'teacherCatalog.closeDetails' | t"
+        (click)="closed.emit()"
+      >
+        <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="title-group">
+      <h3 class="panel-title">{{ challenge().title }}</h3>
+      <generic-badge tone="neutral" size="sm">v{{ challenge().currentVersion }}</generic-badge>
+    </div>
+  </header>
+
+  <div class="panel-body">
+    @if (activeTab() === 'details') {
+      <div class="details-section">
+        @if (challenge().description) {
+          <p class="description">{{ challenge().description }}</p>
+        } @else {
+          <p class="description muted">{{ 'teacherCatalog.noDescription' | t }}</p>
+        }
+
+        <dl class="facts-grid">
+          <div>
+            <dt>{{ 'teacherCatalog.createdAt' | t }}</dt>
+            <dd>
+              <time [attr.datetime]="challenge().createdAt">
+                {{ formatDate(challenge().createdAt) }}
+              </time>
+            </dd>
+          </div>
+          <div class="material-fact">
+            <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
+            <dd>{{ challenge().contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
+          </div>
+          @if (challenge().settings?.timeLimitMinutes) {
+            <div>
+              <dt>{{ 'challengeSettings.window.timeLimitMinutes' | t }}</dt>
+              <dd>{{ challenge().settings?.timeLimitMinutes }} min</dd>
+            </div>
+          }
+          @if (challenge().settings?.latePolicy && challenge().settings?.latePolicy !== 'ACCEPT') {
+            <div>
+              <dt>{{ 'challengeSettings.window.latePolicy' | t }}</dt>
+              <dd>
+                {{ 'challengeSettings.options.latePolicy.' + challenge().settings?.latePolicy | t }}
+                @if (challenge().settings?.latePenaltyPercent) {
+                  ({{ challenge().settings?.latePenaltyPercent }}%)
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+
+        <div class="panel-actions">
+          <a genericButton variant="link" size="sm" [routerLink]="['/challenges', challenge().id]">
+            {{ 'teacherCatalog.openChallenge' | t }}
+          </a>
+
+          @if (canManage(challenge())) {
+            <div class="actions-group">
+              @if (challenge().status === 'DRAFT') {
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  [block]="true"
+                  (click)="publish.emit(challenge())"
+                >
+                  {{ 'teacherCatalog.publish' | t }}
+                </generic-button>
+              }
+
+              @if (
+                challenge().status !== 'ARCHIVED' &&
+                challenge().type === 'PRACTICAL' &&
+                challenge().incomplete
+              ) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [block]="true"
+                  (click)="content.emit(challenge())"
+                >
+                  {{ 'teacherCatalog.loadContent' | t }}
+                </generic-button>
+              }
+
+              @if (challenge().status !== 'ARCHIVED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [block]="true"
+                  (click)="edit.emit(challenge())"
+                >
+                  {{ 'teacherCatalog.edit' | t }}
+                </generic-button>
+              }
+
+              @if (canViewHistory()) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [block]="true"
+                  (click)="activeTab.set('history')"
+                >
+                  {{ 'teacherCatalog.history' | t }}
+                </generic-button>
+              }
+
+              @if (challenge().status !== 'ARCHIVED') {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [destructive]="true"
+                  [block]="true"
+                  (click)="remove.emit(challenge())"
+                >
+                  {{ 'teacherCatalog.remove' | t }}
+                </generic-button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="history-section">
+        @if (versionsLoading()) {
+          <div class="loading-state">
+            <generic-spinner size="lg" [label]="'challengeHistory.loading' | t" />
+          </div>
+        } @else if (versionsError()) {
+          <generic-callout tone="danger" [title]="'challengeHistory.error' | t">
+            <p>{{ versionsError() }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryVersions.emit()">
+              {{ 'challengeHistory.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else if (sortedVersions().length === 0) {
+          <generic-callout tone="info" [title]="'challengeHistory.empty' | t">
+            <p>{{ 'challengeHistory.emptyDescription' | t }}</p>
+          </generic-callout>
+        } @else {
+          <ol class="version-list">
+            @for (version of sortedVersions(); track version.id; let first = $first) {
+              <li class="version-item">
+                <div class="version-item-head">
+                  <generic-badge [tone]="first ? 'primary' : 'neutral'" size="sm">
+                    v{{ version.versionNumber }}
+                  </generic-badge>
+                  @if (first) {
+                    <span class="in-force">{{ 'challengeHistory.current' | t }}</span>
+                  }
+                  <time class="when" [attr.datetime]="version.createdAt">
+                    {{ version.createdAt | date: 'dd/MM/yyyy HH:mm' }}
+                  </time>
+                </div>
+
+                <p class="version-reason">{{ versionSummary(version) }}</p>
+
+                @if (version.createdBy) {
+                  <p class="version-actor">
+                    {{ 'challengeHistory.columns.author' | t }}:
+                    <strong>{{ version.createdBy }}</strong>
+                  </p>
+                }
+
+                <div class="version-snapshot">
+                  <div class="snapshot-row">
+                    <span class="snapshot-label">{{ 'challengeHistory.fields.TITLE' | t }}</span>
+                    <span class="snapshot-value">{{ version.title }}</span>
+                  </div>
+                  <div class="snapshot-row">
+                    <span class="snapshot-label">
+                      {{ 'challengeHistory.fields.DIFFICULTY' | t }}
+                    </span>
+                    <span class="snapshot-value">
+                      {{ 'challengeHistory.difficulties.' + version.difficulty | t }}
+                    </span>
+                  </div>
+                  <div class="snapshot-row">
+                    <span class="snapshot-label">
+                      {{ 'challengeHistory.fields.APPROVAL_THRESHOLD' | t }}
+                    </span>
+                    <span class="snapshot-value">{{ version.approvalThreshold }}%</span>
+                  </div>
+                  <div class="snapshot-row">
+                    <span class="snapshot-label">{{ 'challengeHistory.fields.RETRIES' | t }}</span>
+                    <span class="snapshot-value">{{ version.retries }}</span>
+                  </div>
+                  <div class="snapshot-row">
+                    <span class="snapshot-label">
+                      {{ 'challengeHistory.fields.MANDATORY' | t }}
+                    </span>
+                    <span class="snapshot-value">
+                      {{ (version.mandatory ? 'challengeHistory.yes' : 'challengeHistory.no') | t }}
+                    </span>
+                  </div>
+                </div>
+              </li>
+            }
+          </ol>
+        }
+      </div>
+    }
+  </div>
+</div>

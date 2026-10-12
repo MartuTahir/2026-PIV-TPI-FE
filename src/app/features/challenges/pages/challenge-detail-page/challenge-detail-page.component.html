@@ -65,6 +65,16 @@
           [error]="titleError()"
           [disabled]="isSubmitting()"
         />
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="isSubmitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
+        />
         <div class="form-row">
           <generic-select
             [label]="'challengeForm.fields.difficulty' | t"
@@ -95,38 +105,18 @@
             [error]="approvalThresholdError()"
             [disabled]="isSubmitting()"
           />
-          <generic-switch
-            [label]="'challengeForm.fields.mandatory' | t"
-            [hint]="'challengeForm.fields.mandatoryHint' | t"
-            [checked]="mandatory()"
-            (checkedChange)="mandatory.set($event)"
+          <generic-input
+            type="datetime-local"
+            [label]="'challengeForm.fields.deadline' | t"
+            [(value)]="deadline"
             [disabled]="isSubmitting()"
           />
         </div>
-      </section>
-
-      <section
-        class="form-section"
-        data-form-view="details"
-        [hidden]="activeTab() !== 'details'"
-        role="tabpanel"
-        id="challenge-form-panel-details"
-        aria-labelledby="challenge-form-tab-details"
-      >
-        <generic-textarea
-          [label]="'challengeForm.fields.description' | t"
-          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-          [(value)]="description"
-          [error]="descriptionError()"
-          [disabled]="isSubmitting()"
-          [rows]="3"
-          [maxLength]="100"
-          [showCount]="true"
-        />
-        <generic-input
-          type="datetime-local"
-          [label]="'challengeForm.fields.deadline' | t"
-          [(value)]="deadline"
+        <generic-switch
+          [label]="'challengeForm.fields.mandatory' | t"
+          [hint]="'challengeForm.fields.mandatoryHint' | t"
+          [checked]="mandatory()"
+          (checkedChange)="mandatory.set($event)"
           [disabled]="isSubmitting()"
         />
       </section>
@@ -161,6 +151,11 @@
               <p>{{ publishError() }}</p>
             </generic-callout>
           }
+          @if (notifyError()) {
+            <generic-callout tone="warning" [title]="'challengeForm.notifyError' | t" role="alert">
+              <p>{{ notifyError() }}</p>
+            </generic-callout>
+          }
           @if (publishSuccessMessage()) {
             <generic-callout tone="success" [title]="'challengeForm.published' | t" role="status">
               <p>{{ publishSuccessMessage() }}</p>
@@ -192,10 +187,10 @@
           }
           <generic-button
             variant="primary"
-            [disabled]="!canPublish()"
+            [disabled]="!canTriggerPublish()"
             (click)="onPublishChallenge()"
           >
-            {{ (publishing() ? 'challengeForm.publishing' : 'challengeForm.publishTitle') | t }}
+            {{ publishButtonLabelKey() | t }}
           </generic-button>
         </section>
       }

@@ -1,9 +1,20 @@
 import type { GenericIconName } from '@2026-p4-fe/ui';
 
-import { AccountingItem, CourseAccounting, CourseRef, ItemScope } from '../accounting.models';
+import {
+  AccountingItem,
+  CourseAccounting,
+  CourseRef,
+  EquipSummary,
+  ITEM_SCOPE_SECTIONS,
+  ItemScope,
+  PendingPurchase,
+} from '../accounting.models';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
+  BackendActiveCoinHolds,
+  BackendEquipSummary,
+  BackendEquipSummaryItem,
   BackendInventoryItem,
   BackendItemStatus,
 } from './backend-accounting.dto';
@@ -20,6 +31,22 @@ const ITEM_TYPE_ICONS: Readonly<Record<string, GenericIconName>> = {
 
 const DEFAULT_ITEM_ICON: GenericIconName = 'scroll';
 
+/** Scopes Accounting may send; `OTHER` is only this screen's name for the rest. */
+const KNOWN_SCOPES: ReadonlySet<string> = new Set(
+  ITEM_SCOPE_SECTIONS.map(section => section.scope).filter(scope => scope !== 'OTHER'),
+);
+
+/**
+ * Scope of an item: a null one means any challenge, as Accounting reads it, and a value
+ * this screen does not know is kept as `OTHER` so the item is still shown and counted.
+ */
+function scopeOf(raw: string | null | undefined): ItemScope {
+  if (raw === null || raw === undefined) {
+    return 'ALL';
+  }
+  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : 'OTHER';
+}
+
 /** Owned items of a course split by state. Consumed instances are left out. */
 export interface ItemsByStatus {
   available: AccountingItem[];
@@ -31,13 +58,13 @@ export interface ItemsByStatus {
  * Units count as the same item when they come from the same catalog item and have the
  * same charges left: two shields with 2 and 1 uses left are shown apart.
  */
-function groupKey(instance: BackendInventoryItem): string {
+function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
   return `${catalog}:${instance.remainingUses ?? ''}`;
 }
 
 /** Groups the instances of one state, keeping the order Accounting returned them in. */
-export function backendItemsToAccountingItems(items: BackendInventoryItem[]): AccountingItem[] {
+export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]): AccountingItem[] {
   const grouped = new Map<string, AccountingItem>();
   for (const instance of items) {
     const id = groupKey(instance);
@@ -47,14 +74,13 @@ export function backendItemsToAccountingItems(items: BackendInventoryItem[]): Ac
       existing.instanceIds?.push(instance.itemInstanceId);
       continue;
     }
-    const scope: ItemScope = instance.applicableChallengeScope ?? 'UNSPECIFIED';
     grouped.set(id, {
       id,
       name: instance.itemName,
       icon: ITEM_TYPE_ICONS[instance.itemType] ?? DEFAULT_ITEM_ICON,
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
-      scope,
+      scope: scopeOf(instance.applicableChallengeScope),
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
@@ -65,7 +91,7 @@ export function backendItemsToAccountingItems(items: BackendInventoryItem[]): Ac
 }
 
 /** Splits the inventory by state; `CONSUMED` instances belong to the history, not here. */
-export function itemsByStatus(items: BackendInventoryItem[]): ItemsByStatus {
+export function itemsByStatus(items: BackendEquipSummaryItem[]): ItemsByStatus {
   const of = (status: BackendItemStatus): AccountingItem[] =>
     backendItemsToAccountingItems(items.filter(item => item.status === status));
   return { available: of('AVAILABLE'), equipped: of('EQUIPPED'), reserved: of('RESERVED') };
@@ -95,4 +121,27 @@ export function toCourseAccounting(
     equippedItems: equipped,
     reservedItems: reserved,
   };
+}
+
+/** Equipment summary of the student: lives at stake and the equipped and reserved items. */
+export function toEquipSummary(summary: BackendEquipSummary): EquipSummary {
+  const { equipped, reserved } = itemsByStatus(summary.items);
+  return {
+    currentLives: summary.currentLives,
+    reservedLives: summary.reservedLives,
+    equipped,
+    reserved,
+  };
+}
+
+/** Purchases in progress, soonest expiration first, from the student's PENDING coin holds. */
+export function toPendingPurchases(response: BackendActiveCoinHolds): PendingPurchase[] {
+  return response.activeHolds
+    .map(hold => ({
+      holdId: hold.holdId,
+      kind: hold.orderType,
+      amount: hold.amount,
+      expiresAt: new Date(hold.expiresAt),
+    }))
+    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
 }

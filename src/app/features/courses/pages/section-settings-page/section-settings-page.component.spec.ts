@@ -12,6 +12,7 @@ import { GenericSelect } from '@2026-p4-fe/ui';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
 import {
   CourseSectionPageResponse,
   EMPTY_SECTION_RESTRICTIONS,
@@ -114,7 +115,27 @@ class SectionRestrictionsServiceStub {
           id: '7aa28d82-c436-48e1-8181-c530ec214f89',
           courseCohortId: SECTION.courseCohortId,
           title: 'Unidad previa',
+          parentSectionId: SECTION.id,
           orderIndex: 1,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 1,
+        },
+        {
+          id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: SECTION.courseCohortId,
+          title: 'Subsección siguiente',
+          parentSectionId: SECTION.id,
+          orderIndex: 2,
+          isVisible: true,
+          isActive: true,
+          activeActivityCount: 1,
+        },
+        {
+          id: '8aa28d82-c436-48e1-8181-c530ec214f89',
+          courseCohortId: SECTION.courseCohortId,
+          title: 'Otra unidad raíz',
+          orderIndex: 2,
           isVisible: true,
           isActive: true,
           activeActivityCount: 1,
@@ -151,16 +172,33 @@ class CohortGroupsServiceStub {
   readonly listGroups = vi.fn(() => this.groupListResource);
 }
 
+class CourseContentServiceStub {
+  readonly error = signal<unknown>(undefined);
+  readonly value = vi.fn<() => undefined>(() => undefined);
+  readonly resource = {
+    value: this.value,
+    isLoading: signal(false),
+    error: this.error,
+    reload: vi.fn<() => void>(),
+  } as unknown as HttpResourceRef<undefined>;
+
+  listSectionContents(): HttpResourceRef<undefined> {
+    return this.resource;
+  }
+}
+
 describe('SectionSettingsPageComponent', () => {
   let fixture: ComponentFixture<SectionSettingsPageComponent>;
   let service: SectionsServiceStub;
   let restrictionService: SectionRestrictionsServiceStub;
   let groupsService: CohortGroupsServiceStub;
+  let contentService: CourseContentServiceStub;
 
   beforeEach(async () => {
     service = new SectionsServiceStub();
     restrictionService = new SectionRestrictionsServiceStub();
     groupsService = new CohortGroupsServiceStub();
+    contentService = new CourseContentServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionSettingsPageComponent],
       providers: [
@@ -169,6 +207,7 @@ describe('SectionSettingsPageComponent', () => {
         { provide: SectionsService, useValue: service },
         { provide: SectionRestrictionsService, useValue: restrictionService },
         { provide: CohortGroupsService, useValue: groupsService },
+        { provide: CourseContentService, useValue: contentService },
       ],
     }).compileComponents();
 
@@ -189,6 +228,17 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.querySelector('.restrictions-footer')?.textContent).toContain(
       'Añadir restricción',
     );
+  });
+
+  it('synchronizes the resources state from the route tab without an effect', () => {
+    fixture.componentRef.setInput('tab', 'resources');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.isResourcesTabActive()).toBe(true);
+
+    fixture.componentInstance.setResourcesTabActive('settings');
+
+    expect(fixture.componentInstance.isResourcesTabActive()).toBe(false);
   });
 
   it('uses the current revision and returns to General when settings are saved', () => {
@@ -244,6 +294,18 @@ describe('SectionSettingsPageComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'cohort-1', 'general']);
   });
 
+  it('does not read the resource value after the content listing fails', () => {
+    contentService.value.mockClear();
+    contentService.error.set(new HttpErrorResponse({ status: 404, statusText: 'Not Found' }));
+    contentService.value.mockImplementation(() => {
+      throw new Error('Resource value must not be read while it is in an error state.');
+    });
+
+    expect(fixture.componentInstance.sectionContents()).toEqual([]);
+    expect(contentService.value).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.contentFeedback()).toBe('');
+  });
+
   it('opens and persists restrictions from the settings screen', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const configuration: SectionRestrictionConfiguration = {
@@ -259,7 +321,7 @@ describe('SectionSettingsPageComponent', () => {
     expect(compiled.querySelector('app-section-restriction-editor')).toBeTruthy();
     expect(
       fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
-    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
+    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89', '9aa28d82-c436-48e1-8181-c530ec214f89']);
     expect(fixture.componentInstance.availableCohortGroups().map(group => group.id)).toEqual([
       '11111111-1111-4111-8111-111111111111',
     ]);
@@ -305,6 +367,23 @@ describe('SectionSettingsPageComponent', () => {
     expect(prerequisiteField?.querySelector('select')?.value).toBe(
       '7aa28d82-c436-48e1-8181-c530ec214f89',
     );
+  });
+
+  it('shows only previous sibling subsections when configuring a subsection', () => {
+    const currentSubsection: SectionResponse = {
+      ...SECTION,
+      id: '9aa28d82-c436-48e1-8181-c530ec214f89',
+      title: 'Subsección siguiente',
+      parentSectionId: SECTION.id,
+      orderIndex: 2,
+    };
+    service.value.set(currentSubsection);
+    fixture.componentRef.setInput('sectionId', currentSubsection.id);
+    fixture.detectChanges();
+
+    expect(
+      fixture.componentInstance.availablePrerequisiteSections().map(section => section.id),
+    ).toEqual(['7aa28d82-c436-48e1-8181-c530ec214f89']);
   });
 
   const apiErrors: readonly { status: number; code: string; message: string }[] = [

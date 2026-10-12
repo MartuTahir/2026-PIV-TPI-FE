@@ -5,18 +5,26 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * `UNSPECIFIED` stands for an item whose scope Accounting does not know (the column is
- * nullable), so it is never guessed.
+ * A null scope means the item applies to any challenge, so it is read as `ALL`. `OTHER`
+ * stands for a value this screen does not know yet, so the item is still shown and counted.
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'UNSPECIFIED';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'OTHER';
 
-/** How one item scope is rendered with `generic-badge`, wherever it appears. */
+/**
+ * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
+ * description are i18n keys (`accounting.scopes.<scope>.*`), translated by the views.
+ */
 export interface ItemScopeSection {
   scope: ItemScope;
-  label: string;
+  labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
-  description: string;
+  descriptionKey: string;
+  /**
+   * `true` when Accounting does not apply this scope to any challenge yet, so an item of it
+   * is never used even if equipped.
+   */
+  unsupported?: boolean;
 }
 
 /**
@@ -27,38 +35,39 @@ export interface ItemScopeSection {
 export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
   {
     scope: 'ALL',
-    label: 'Todos los desafíos',
+    labelKey: 'accounting.scopes.ALL.label',
     tone: 'gold',
     appearance: 'solid',
-    description: 'Sirven en cualquier desafío',
+    descriptionKey: 'accounting.scopes.ALL.description',
   },
   {
     scope: 'PRACTICAL_ONLY',
-    label: 'Prácticos',
+    labelKey: 'accounting.scopes.PRACTICAL_ONLY.label',
     tone: 'secondary',
     appearance: 'outline',
-    description: 'Solo en desafíos prácticos',
+    descriptionKey: 'accounting.scopes.PRACTICAL_ONLY.description',
   },
   {
     scope: 'THEORETICAL_ONLY',
-    label: 'Teóricos',
+    labelKey: 'accounting.scopes.THEORETICAL_ONLY.label',
     tone: 'primary',
     appearance: 'solid',
-    description: 'Solo en desafíos teóricos',
+    descriptionKey: 'accounting.scopes.THEORETICAL_ONLY.description',
   },
   {
     scope: 'NO_EXAMS',
-    label: 'Sin exámenes',
+    labelKey: 'accounting.scopes.NO_EXAMS.label',
     tone: 'success',
     appearance: 'solid',
-    description: 'En cualquier desafío que no sea un examen',
+    descriptionKey: 'accounting.scopes.NO_EXAMS.description',
+    unsupported: true,
   },
   {
-    scope: 'UNSPECIFIED',
-    label: 'Sin alcance',
+    scope: 'OTHER',
+    labelKey: 'accounting.scopes.OTHER.label',
     tone: 'neutral',
     appearance: 'outline',
-    description: 'Accounting no informa en qué desafíos aplica',
+    descriptionKey: 'accounting.scopes.OTHER.description',
   },
 ];
 
@@ -149,6 +158,28 @@ export interface CourseAccounting extends CourseRef {
   equippedItems: AccountingItem[];
   /** Items reserved by a challenge in progress (`RESERVED`); they cannot be touched. */
   reservedItems: AccountingItem[];
+}
+
+/** Kind of Market order behind a purchase in progress. */
+export type PurchaseKind = 'DIRECT_PURCHASE' | 'AUCTION_BID';
+
+/** Coins reserved by a Market order that has not finished yet (a PENDING coin hold). */
+export interface PendingPurchase {
+  holdId: string;
+  kind: PurchaseKind;
+  /** Coins reserved for the order. */
+  amount: number;
+  /** When the reservation runs out if the order does not finish before. */
+  expiresAt: Date;
+}
+
+/** What the student has at stake in one course, from Accounting `equip-summary`. */
+export interface EquipSummary {
+  currentLives: number;
+  /** Lives a challenge in progress holds; they come back or are lost when it closes. */
+  reservedLives: number;
+  equipped: AccountingItem[];
+  reserved: AccountingItem[];
 }
 
 /** Balance and lives of the student in one course, from Accounting `/me`. */

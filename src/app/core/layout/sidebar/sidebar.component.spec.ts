@@ -39,10 +39,10 @@ describe('SidebarComponent', () => {
   });
 
   it('renders the primary and secondary items of the role', () => {
-    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.STUDENT);
+    fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.PROFESSOR);
     fixture.detectChanges();
 
-    const { primary, secondary } = NAVIGATION_BY_ROLE.STUDENT;
+    const { primary, secondary } = NAVIGATION_BY_ROLE.PROFESSOR;
     expect(railLinks()).toHaveLength(primary.length + secondary.length);
   });
 

@@ -81,6 +81,22 @@ describe('CohortLayoutPageComponent', () => {
     expect(compiled.textContent).toContain('no modificarla');
   });
 
+  it('explains that an archived cohort can no longer be changed (CA6)', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Cohorte archivada');
+    expect(compiled.textContent).toContain('ya no se puede');
+    expect(compiled.textContent).not.toContain('Acceso de solo lectura');
+  });
+
   it('does not show the read-only notice when the membership can write', () => {
     facade.setCohort(mockCohort);
     facade.setMembership({

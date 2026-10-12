@@ -1,19 +1,25 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 
+import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
   ChallengeResponse,
   ChallengeQueryFilters,
+  ChallengeVersion,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 
@@ -39,25 +45,29 @@ describe('ChallengeListPageComponent', () => {
   const value = signal<ChallengeResponse | undefined>(undefined);
   const error = signal<unknown>(undefined);
   let readFilters: () => ChallengeQueryFilters;
+  let readVersionIdFn: (() => string | undefined) | undefined;
+  const publish = vi.fn<(id: string) => Observable<unknown>>();
+  const withdraw = vi.fn<(id: string) => Observable<void>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
 
-  const storedPreferences = new Map<string, string>();
-  const storage = {
-    getItem: (key: string): string | null => storedPreferences.get(key) ?? null,
-    setItem: (key: string, value: string): void => {
-      storedPreferences.set(key, value);
-    },
-  };
+  const versionsReload = vi.fn();
+  const versionsValue = signal<ChallengeVersion[] | undefined>(undefined);
+  const versionsError = signal<unknown>(undefined);
 
   beforeEach(() => {
-    storedPreferences.clear();
-    vi.stubGlobal('localStorage', storage);
+    readVersionIdFn = undefined;
     reload.mockClear();
     navigate.mockClear();
+    versionsReload.mockClear();
+    publish.mockReset();
+    withdraw.mockReset();
     value.set(undefined);
     error.set(undefined);
+    versionsValue.set(undefined);
+    versionsError.set(undefined);
+
     TestBed.configureTestingModule({
       providers: [
         {
@@ -74,16 +84,39 @@ describe('ChallengeListPageComponent', () => {
               readFilters = filters;
               return { reload, value, error, isLoading: () => false };
             },
+            getChallengeVersionsResource: (
+              idFn?: () => string | undefined,
+            ): {
+              reload: typeof versionsReload;
+              value: typeof versionsValue;
+              error: typeof versionsError;
+              isLoading: () => boolean;
+            } => {
+              readVersionIdFn = idFn;
+              return {
+                reload: versionsReload,
+                value: versionsValue,
+                error: versionsError,
+                isLoading: () => false,
+              };
+            },
           },
         },
         provideSpanishI18n(),
         { provide: Router, useValue: { navigate } },
+        {
+          provide: TokenStoreService,
+          useValue: { role: signal('PROFESSOR'), isAdmin: signal(false) },
+        },
+        {
+          provide: PermissionsService,
+          useValue: { can: (): boolean => true },
+        },
+        { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
-
-  afterEach(() => vi.unstubAllGlobals());
 
   it('uses the kit filter button and updates its expanded state and active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
@@ -105,42 +138,23 @@ describe('ChallengeListPageComponent', () => {
     expect(button.querySelector('generic-badge')?.textContent?.trim()).toBe('1');
   });
 
-  it('defaults to grid and remembers the view without changing filters, page or data', () => {
-    expect(page.viewMode()).toBe('cards');
-    value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
-    page.setPage(1);
-    page.updateFilters({ search: 'challenge' });
-    const filters = readFilters();
+  it('opens and closes the side drawer in details mode', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 1, totalPages: 1 });
+    expect(page.selectedChallenge()).toBeNull();
 
-    page.setViewMode('list');
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallenge()).toEqual(createdChallenge);
+    expect(page.activeDrawerTab()).toBe('details');
 
-    expect(page.viewMode()).toBe('list');
-    expect(readFilters()).toBe(filters);
-    expect(page.filteredChallenges()).toEqual([createdChallenge]);
-    expect(reload).not.toHaveBeenCalled();
-    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-    expect(nextVisit.viewMode()).toBe('list');
+    page.closeDrawer();
+    expect(page.selectedChallenge()).toBeNull();
   });
 
-  it('falls back to grid for an invalid stored preference or unavailable storage', () => {
-    localStorage.setItem('tpi.view.challenges.catalog', 'invalid');
-    const nextVisit = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-    expect(nextVisit.viewMode()).toBe('cards');
-    const read = vi.spyOn(storage, 'getItem').mockImplementation(() => {
-      throw new Error('Blocked storage');
-    });
-    const write = vi.spyOn(storage, 'setItem').mockImplementation(() => {
-      throw new Error('Blocked storage');
-    });
-    try {
-      const blocked = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
-      expect(blocked.viewMode()).toBe('cards');
-      expect(() => blocked.setViewMode('list')).not.toThrow();
-      expect(blocked.viewMode()).toBe('list');
-    } finally {
-      read.mockRestore();
-      write.mockRestore();
-    }
+  it('opens the side drawer in history mode when history is requested', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 4, totalElements: 1, totalPages: 1 });
+    page.openDrawerHistory(createdChallenge);
+    expect(page.selectedChallenge()).toEqual(createdChallenge);
+    expect(page.activeDrawerTab()).toBe('history');
   });
 
   it('queries server pagination and includes archived challenges without inventing totals', () => {
@@ -204,18 +218,23 @@ describe('ChallengeListPageComponent', () => {
     expect(createdChallenge.status).toBe('DRAFT');
   });
 
-  it('returns to the previous filtered page without firing a duplicate reload', () => {
+  it('returns to the previous filtered page and closes drawer if deleting the open challenge', () => {
     value.set({ content: [createdChallenge], page: 1, size: 4, totalElements: 5, totalPages: 2 });
     page.setPage(1);
     page.setStatus('DRAFT');
     page.setPage(1);
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallenge()).not.toBeNull();
+
     page.openDelete(createdChallenge);
     expect(page.isDeleteModalOpen()).toBe(true);
     expect(reload).not.toHaveBeenCalled();
+
     page.onChallengeDeleted();
     expect(readFilters().page).toBe(0);
     expect(page.isDeleteModalOpen()).toBe(false);
     expect(page.selectedDeleteChallenge()).toBeNull();
+    expect(page.selectedChallenge()).toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -279,13 +298,152 @@ describe('ChallengeListPageComponent', () => {
     expect(page.currentChallenges()).toEqual([createdChallenge]);
   });
 
+  describe('marketplace sharing', () => {
+    const theoretical: Challenge = { ...createdChallenge, type: 'THEORETICAL' };
+
+    it('shares a challenge, announces it and reloads the catalog', () => {
+      publish.mockReturnValue(of({ sharingId: 'sharing-1' }));
+
+      page.onShare(theoretical);
+
+      expect(publish).toHaveBeenCalledWith('challenge-1');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(page.sharingFeedback()).toEqual({
+        tone: 'success',
+        key: 'teacherCatalog.sharing.shared',
+        title: 'Challenge',
+      });
+      expect(page.sharingBusyId()).toBeNull();
+    });
+
+    it('withdraws a challenge and reloads the catalog', () => {
+      withdraw.mockReturnValue(of(undefined));
+
+      page.onUnshare(theoretical);
+
+      expect(withdraw).toHaveBeenCalledWith('challenge-1');
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.withdrawn');
+    });
+
+    it('explains a 409 as content that cannot be shared and keeps the catalog', () => {
+      publish.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+
+      page.onShare(theoretical);
+
+      expect(reload).not.toHaveBeenCalled();
+      expect(page.sharingFeedback()).toEqual({
+        tone: 'danger',
+        key: 'teacherCatalog.sharing.rejected',
+        title: 'Challenge',
+      });
+      expect(page.sharingBusyId()).toBeNull();
+    });
+
+    it('distinguishes a 403 from other failures', () => {
+      publish.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+      page.onShare(theoretical);
+      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.forbidden');
+
+      publish.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+      page.onShare(theoretical);
+      expect(page.sharingFeedback()?.key).toBe('teacherCatalog.sharing.error');
+    });
+
+    it('ignores a second request while one is in flight', () => {
+      const pending = new Subject<unknown>();
+      publish.mockReturnValue(pending);
+
+      page.onShare(theoretical);
+      page.onUnshare(theoretical);
+
+      expect(page.sharingBusyId()).toBe('challenge-1');
+      expect(withdraw).not.toHaveBeenCalled();
+      pending.next({});
+      pending.complete();
+      expect(page.sharingBusyId()).toBeNull();
+    });
+
+    it('announces the outcome above the catalog', async () => {
+      withdraw.mockReturnValue(of(undefined));
+      const fixture = TestBed.createComponent(ChallengeListPageComponent);
+      fixture.componentInstance.onUnshare(theoretical);
+      await fixture.whenStable();
+
+      const status = (fixture.nativeElement as HTMLElement).querySelector('.sharing-feedback');
+      expect(status?.getAttribute('role')).toBe('status');
+      expect(status?.textContent).toContain('se retiró del marketplace de profesores');
+    });
+  });
+
   it('opens the routed creation page', () => {
     page.openCreatePage();
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
 
-  it('opens the history page with the Motor challenge id', () => {
-    page.onHistoryRequested(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'versions']);
+  it('clears selectedChallengeId when the selected challenge is no longer in filtered list', async () => {
+    value.set({
+      content: [createdChallenge],
+      page: 0,
+      size: 10,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    const fixture = TestBed.createComponent(ChallengeListPageComponent);
+    await fixture.whenStable();
+
+    fixture.componentInstance.openDrawerDetails(createdChallenge);
+    expect(fixture.componentInstance.selectedChallengeId()).toBe('challenge-1');
+    expect(fixture.componentInstance.selectedChallenge()).not.toBeNull();
+
+    // Filter by THEORETICAL when createdChallenge is PRACTICAL
+    fixture.componentInstance.setType('THEORETICAL');
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.selectedChallengeId()).toBeNull();
+    expect(fixture.componentInstance.selectedChallenge()).toBeNull();
+  });
+
+  it('loads versions when switching to history and preserves it when toggling back to details', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    page.openDrawerDetails(createdChallenge);
+    expect(readVersionIdFn?.()).toBeUndefined();
+
+    page.setDrawerTab('history');
+    expect(readVersionIdFn?.()).toBe('challenge-1');
+
+    page.setDrawerTab('details');
+    expect(readVersionIdFn?.()).toBe('challenge-1');
+
+    page.setDrawerTab('history');
+    expect(readVersionIdFn?.()).toBe('challenge-1');
+
+    page.closeDrawer();
+    expect(readVersionIdFn?.()).toBeUndefined();
+  });
+
+  it('clears selection when filters, page or search change', () => {
+    value.set({ content: [createdChallenge], page: 0, size: 10, totalElements: 1, totalPages: 1 });
+    page.openDrawerDetails(createdChallenge);
+    expect(page.selectedChallengeId()).toBe('challenge-1');
+
+    page.setStatus('DRAFT');
+    expect(page.selectedChallengeId()).toBeNull();
+
+    page.openDrawerDetails(createdChallenge);
+    page.setDifficulty('ADVANCED');
+    expect(page.selectedChallengeId()).toBeNull();
+
+    page.openDrawerDetails(createdChallenge);
+    page.setMaterial('WITH');
+    expect(page.selectedChallengeId()).toBeNull();
+
+    page.openDrawerDetails(createdChallenge);
+    page.updateFilters({ search: 'other' });
+    expect(page.selectedChallengeId()).toBeNull();
+
+    page.openDrawerDetails(createdChallenge);
+    page.resetFilters();
+    expect(page.selectedChallengeId()).toBeNull();
   });
 });

@@ -78,29 +78,145 @@ describe('validateParameterValue', () => {
     expect(validateParameterValue('PAR-18', 2.5)).toContain('entero mayor a 0');
   });
 
-  it('accepts a non-empty level curve as an array (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', [{ level: 1, xp: 0 }])).toBe('');
+  function validLevelMap(count: number): Record<string, number> {
+    const map: Record<string, number> = {};
+    for (let i = 1; i <= count; i++) {
+      map[`level_${i}`] = i * 1000;
+    }
+    return map;
+  }
+
+  it('accepts a valid level curve with 10 levels and strictly increasing XP (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(10))).toBe('');
   });
 
-  it('accepts a non-empty level curve as a map (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', { level_1: 0 })).toBe('');
+  it('accepts a valid level curve as an array with 10 levels (PAR-09)', () => {
+    const arr = Array.from({ length: 10 }, (_, i) => ({ level: i + 1, xp: (i + 1) * 500 }));
+    expect(validateParameterValue('PAR-09', arr)).toBe('');
   });
 
-  it('rejects an empty level curve', () => {
+  it('rejects a level curve with fewer than 10 levels (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(9))).toContain('al menos 10 niveles');
+    expect(validateParameterValue('PAR-09', validLevelMap(5))).toContain('al menos 10 niveles');
     expect(validateParameterValue('PAR-09', [])).toContain('no puede estar vacía');
     expect(validateParameterValue('PAR-09', {})).toContain('no puede estar vacía');
+  });
+
+  it('rejects a level curve with more than 200 levels (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(201))).toContain(
+      'como máximo 200 niveles',
+    );
+  });
+
+  it('rejects a level curve when XP is not strictly increasing (PAR-09)', () => {
+    const map = validLevelMap(10);
+    map['level_5'] = map['level_4']; // Equal XP
+    expect(validateParameterValue('PAR-09', map)).toContain('estrictamente creciente');
+
+    const mapDecreasing = validLevelMap(10);
+    mapDecreasing['level_6'] = 10; // Drops from 5000 to 10
+    expect(validateParameterValue('PAR-09', mapDecreasing)).toContain('estrictamente creciente');
+  });
+
+  it('rejects a level curve with XP exceeding 1,000,000 or not integer (PAR-09)', () => {
+    const map = validLevelMap(10);
+    map['level_10'] = 1_000_001;
+    expect(validateParameterValue('PAR-09', map)).toContain('entre 0 y 1.000.000');
   });
 
   it('rejects a level curve with the wrong shape', () => {
     expect(validateParameterValue('PAR-09', 'not-a-curve')).toContain('array o mapa de niveles');
   });
 
-  it('accepts a non-empty composite object (PAR-01/02/14)', () => {
-    expect(validateParameterValue('PAR-01', { easy: 100, medium: 250, hard: 500 })).toBe('');
+  it('accepts valid PAR-01 difficulties with base and growing XP', () => {
+    expect(
+      validateParameterValue('PAR-01', {
+        easy: 100,
+        medium: 250,
+        hard: 500,
+        legendary: 1000,
+      }),
+    ).toBe('');
   });
 
-  it('rejects an empty composite object', () => {
-    expect(validateParameterValue('PAR-01', {})).toContain('no puede estar vacía');
+  it('accepts valid PAR-02 difficulties with low, medium, high', () => {
+    expect(
+      validateParameterValue('PAR-02', {
+        low: 10,
+        medium: 25,
+        high: 50,
+      }),
+    ).toBe('');
+  });
+
+  it('rejects PAR-01 if any base difficulty is missing', () => {
+    expect(validateParameterValue('PAR-01', { easy: 100, hard: 500 })).toContain(
+      'debe incluir las dificultades base: easy, medium, hard',
+    );
+  });
+
+  it('rejects PAR-02 if any base difficulty is missing', () => {
+    expect(validateParameterValue('PAR-02', { low: 10, high: 50 })).toContain(
+      'debe incluir las dificultades base: low, medium, high',
+    );
+  });
+
+  it('rejects PAR-01 if it has more than 10 difficulties', () => {
+    const map: Record<string, number> = { easy: 10, medium: 20, hard: 30 };
+    for (let i = 4; i <= 11; i++) {
+      map[`tier_${i}`] = i * 100;
+    }
+    expect(validateParameterValue('PAR-01', map)).toContain('como máximo 10 dificultades');
+  });
+
+  it('rejects PAR-01 with duplicate XP across difficulties', () => {
+    expect(
+      validateParameterValue('PAR-01', {
+        easy: 100,
+        medium: 250,
+        hard: 500,
+        custom: 250,
+      }),
+    ).toContain('deben ser distintos para cada dificultad');
+  });
+
+  it('rejects PAR-01 when base XP is not strictly increasing', () => {
+    expect(
+      validateParameterValue('PAR-01', {
+        easy: 500,
+        medium: 250,
+        hard: 100,
+      }),
+    ).toContain('debe ser estrictamente creciente');
+  });
+
+  it('rejects PAR-01 with XP above 10,000 or negative', () => {
+    expect(
+      validateParameterValue('PAR-01', {
+        easy: 100,
+        medium: 250,
+        hard: 10_001,
+      }),
+    ).toContain('entre 0 y 10.000');
+  });
+
+  it('rejects PAR-01 with invalid difficulty key name', () => {
+    expect(
+      validateParameterValue('PAR-01', {
+        easy: 100,
+        medium: 250,
+        hard: 500,
+        '1invalid': 600,
+      }),
+    ).toContain('debe comenzar con una letra');
+  });
+
+  it('accepts a non-empty composite object for PAR-14', () => {
+    expect(validateParameterValue('PAR-14', { tolerance: 5 })).toBe('');
+  });
+
+  it('rejects an empty composite object for PAR-14', () => {
+    expect(validateParameterValue('PAR-14', {})).toContain('no puede estar vacía');
   });
 
   it('rejects a composite value that is not an object', () => {

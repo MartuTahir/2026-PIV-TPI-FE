@@ -102,6 +102,43 @@ export const AUTH_ROUTES: Routes = [
       ),
   },
   {
+    // Invitation magic link: `{FRONT_URL}/invitation#token=...`. The token
+    // travels in the FRAGMENT, so nginx, the gateway and access logs never see
+    // it; the page wipes it with history.replaceState as soon as it reads it.
+    // Like `activate` and `reset` it has no guard: a session in the browser
+    // (own or someone else's on a shared machine) would build a redirect URL
+    // without the fragment and the token would never reach the page.
+    path: 'invitation',
+    loadComponent: () =>
+      import('./pages/invitation-page/invitation-page.component').then(
+        m => m.InvitationPageComponent,
+      ),
+  },
+  {
+    // Steps of the same magic link. They also have no guard, and each one
+    // sends the visitor back to /invitation when the in-memory flow state is
+    // empty (a reload on a step page loses the token by design).
+    path: 'invitation/register',
+    loadComponent: () =>
+      import('./pages/invitation-register-page/invitation-register-page.component').then(
+        m => m.InvitationRegisterPageComponent,
+      ),
+  },
+  {
+    path: 'invitation/verify',
+    loadComponent: () =>
+      import('./pages/invitation-verify-page/invitation-verify-page.component').then(
+        m => m.InvitationVerifyPageComponent,
+      ),
+  },
+  {
+    path: 'invitation/redeem',
+    loadComponent: () =>
+      import('./pages/invitation-redeem-page/invitation-redeem-page.component').then(
+        m => m.InvitationRedeemPageComponent,
+      ),
+  },
+  {
     path: 'secondary-email',
     loadComponent: () =>
       import('./pages/secondary-email-page/secondary-email-page.component').then(

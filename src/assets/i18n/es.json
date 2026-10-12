@@ -23,6 +23,8 @@
     "publishTitle": "Publicar desafío",
     "publishTab": "Publicar",
     "publishError": "No se pudo publicar el desafío",
+    "notifyError": "Desafío publicado, pero no se notificó a los alumnos",
+    "retryNotification": "Reintentar notificación",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "fields": {
@@ -67,6 +69,7 @@
       "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
       "publishContext": "No se pudo determinar el desafío o el docente autenticado.",
       "publishRoster": "La comisión elegida no tiene alumnos validados para notificar.",
+      "publishNotify": "El desafío quedó publicado, pero falló la notificación a los alumnos.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
@@ -79,6 +82,18 @@
       "confirm": "Eliminar desafío",
       "deleting": "Eliminando...",
       "error": "No se pudo eliminar el desafío"
+    },
+    "advancedSettings": {
+      "switchLabel": "Configuración avanzada",
+      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
+      "standardSummaryTitle": "Configuración estándar aplicada",
+      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
+      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
+      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
+      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "resetModalTitle": "¿Volver a la configuración estándar?",
+      "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalConfirm": "Restablecer a estándar"
     }
   },
   "evidencePanel": {
@@ -387,10 +402,25 @@
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
+    "detailsTab": "Detalles",
+    "sidePanelSection": "Sección del panel",
+    "sidePanelAria": "Detalles del desafío",
     "viewDetails": "Ver detalle",
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
     "loadContentNamed": "Cargar contenido de {{ title }}",
+    "shared": "Compartido en el marketplace",
+    "share": "Compartir en el marketplace",
+    "shareNamed": "Compartir {{ title }} en el marketplace",
+    "unshare": "Retirar del marketplace",
+    "unshareNamed": "Retirar {{ title }} del marketplace",
+    "sharing": {
+      "shared": "«{{ title }}» quedó compartido en el marketplace de profesores.",
+      "withdrawn": "«{{ title }}» se retiró del marketplace de profesores.",
+      "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
+      "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
+      "error": "Ocurrió un error con el marketplace al procesar «{{ title }}». Intentá de nuevo."
+    },
     "removeNamed": "Eliminar {{ title }}",
     "columns": {
       "title": "Título",
@@ -606,6 +636,62 @@
       "ADVANCED": "Avanzado"
     }
   },
+  "challengeMarketplace": {
+    "title": "Marketplace de desafíos",
+    "catalog": "Catálogo de desafíos",
+    "breadcrumb": "Marketplace",
+    "navigation": "Navegación del marketplace",
+    "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
+    "filters": "Filtros del marketplace",
+    "search": "Buscar por título",
+    "searchPlaceholder": "Ej.: recursión",
+    "clearSearch": "Limpiar búsqueda",
+    "difficulty": "Dificultad",
+    "allDifficulties": "Todas las dificultades",
+    "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
+    "loading": "Cargando desafíos compartidos…",
+    "results": "{{ count }} desafíos compartidos",
+    "errorTitle": "No pudimos cargar el marketplace",
+    "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
+    "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+    "retry": "Reintentar",
+    "listLabel": "Desafíos compartidos",
+    "unavailable": "No disponible",
+    "theoretical": "Teórico",
+    "practical": "Práctico",
+    "author": "Autor",
+    "sharedAt": "Publicado",
+    "version": "Versión",
+    "empty": "Todavía no hay desafíos compartidos",
+    "emptyDetail": "Cuando un profesor publique un desafío teórico en el marketplace, aparecerá acá.",
+    "noMatches": "Ningún desafío coincide con los filtros",
+    "noMatchesDetail": "Probá con otro título u otra dificultad.",
+    "clearFilters": "Limpiar filtros",
+    "firstPage": "Volver a la primera página",
+    "noun": "desafíos",
+    "showing": "Mostrando",
+    "of": "de",
+    "pagination": "Paginación del marketplace",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "page": "Página",
+    "view": {
+      "label": "Vista",
+      "cards": "Tarjetas",
+      "list": "Lista"
+    },
+    "columns": {
+      "challenge": "Desafío",
+      "author": "Autor",
+      "sharedAt": "Publicado",
+      "version": "Versión"
+    },
+    "difficulties": {
+      "BASIC": "Básico",
+      "MEDIUM": "Intermedio",
+      "ADVANCED": "Avanzado"
+    }
+  },
   "challengeHistory": {
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
@@ -728,8 +814,7 @@
       "title": "Vidas y variantes",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación",
-      "llmAllowed": "Admite variante LLM",
-      "llmComplexity": "Complejidad LLM (PAR-02)"
+      "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
@@ -848,6 +933,8 @@
       "experience": "Experiencia",
       "sober": "Sobrio",
       "customizePalette": "Personalizar paleta en Mi Perfil →",
+      "themeToLight": "Cambiar a tema claro",
+      "themeToDark": "Cambiar a tema oscuro",
       "signOut": "Cerrar sesión"
     },
     "roles": {
@@ -873,11 +960,11 @@
       "email": "Mail institucional",
       "emailPlaceholder": "nombre.apellido@frc.utn.edu.ar",
       "password": "Contraseña",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
       "forgot": "Olvidé mi contraseña",
       "submit": "Ingresar",
       "submitting": "Ingresando…",
-      "noAccount": "¿No tenés cuenta?",
-      "register": "Registrate",
       "errors": {
         "emailInvalid": "Ingresá un mail válido.",
         "passwordRequired": "Falta la contraseña.",
@@ -1333,7 +1420,8 @@
         "student": "Alumno",
         "email": "Email",
         "legajo": "Legajo"
-      }
+      },
+      "perPage": "Por página"
     },
     "professor": {
       "title": "Accesos para tu equipo",
@@ -1526,7 +1614,8 @@
       "title": "Actividad de la cuenta",
       "last": "Último acceso",
       "memberSince": "Miembro desde",
-      "viewHistory": "Ver historial de accesos →"
+      "viewHistory": "Ver historial de accesos →",
+      "first": "Primer acceso"
     },
     "accessHistory": {
       "title": "Historial de accesos",
@@ -1592,6 +1681,25 @@
     "max": "Nivel máximo",
     "missing": "Faltan {{ xp }} XP para el nivel {{ next }}",
     "missingOne": "Falta 1 XP para el nivel {{ next }}"
+  },
+  "shop": {
+    "title": "Bazar del Calabozo",
+    "closeTitle": "Salir del bazar",
+    "exit": "SALIR",
+    "moveHint": "WASD / Flechas: Moverte",
+    "nearCounter": "JUNTO AL MOSTRADOR",
+    "entering": "Entrando al Bazar del Calabozo...",
+    "leaving": "Saliendo del bazar...",
+    "waitNote": "El bazar del mercader medieval te aguarda"
+  },
+  "market": {
+    "title": "Mercado",
+    "open": "ABIERTO",
+    "pressAction": "Pulsa",
+    "enterShop": "o pulsa para entrar al Mercado",
+    "openMarket": "o pulsa para abrir el Mercado",
+    "enterCta": "Entrar a la tienda 🏪",
+    "openCta": "Ir al Mercado 🏪"
   },
   "myQuiz": {
     "back": "Catálogo de desafíos",
@@ -1722,6 +1830,67 @@
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}."
     }
   },
+  "salesSummary": {
+    "open": "Resumen de ventas",
+    "title": "Resumen de ventas",
+    "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
+    "back": "Volver a la gestión",
+    "loading": "Cargando resumen de ventas...",
+    "period": {
+      "legend": "Período",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Quitar período",
+      "invalid": "La fecha “Desde” no puede ser posterior a “Hasta”."
+    },
+    "error": {
+      "title": "No pudimos cargar el resumen de ventas",
+      "fallback": "No pudimos cargar el resumen de ventas del curso.",
+      "retry": "Reintentar"
+    },
+    "stats": {
+      "totalCoinsSpent": "Monedas gastadas",
+      "confirmedOrders": "Pedidos confirmados",
+      "failedOrders": "Pedidos fallidos"
+    },
+    "offers": {
+      "title": "Ventas por oferta",
+      "offer": "Oferta",
+      "unitsSold": "Unidades vendidas",
+      "coinsSpent": "Monedas gastadas",
+      "empty": "No hubo ventas en este período.",
+      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
+      "search": {
+        "label": "Buscar oferta",
+        "placeholder": "Buscá por nombre de oferta",
+        "clear": "Borrar búsqueda"
+      },
+      "pager": {
+        "noun": "ofertas",
+        "nav": "Paginación de",
+        "showing": "Mostrando",
+        "of": "de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
+      "unnamed": "Oferta sin nombre (#{{ id }})"
+    },
+    "failures": {
+      "title": "Pedidos fallidos por motivo",
+      "reason": "Motivo",
+      "count": "Pedidos",
+      "empty": "No hubo pedidos fallidos en este período.",
+      "reasons": {
+        "INSUFFICIENT_FUNDS": "Saldo insuficiente",
+        "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
+        "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
+        "EXPIRED": "El pedido venció",
+        "REJECTED": "La reserva de monedas fue rechazada"
+      }
+    },
+    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista."
+  },
   "marketplace": {
     "purchases": {
       "title": "Mis compras",
@@ -1770,6 +1939,15 @@
       "uncreditedTitle": "No pudimos entregarte el ítem",
       "uncreditedDetail": "Se descontaron las monedas pero el ítem no se pudo acreditar. Contactá a un docente. No vuelvas a comprar el mismo ítem.",
       "insufficient": "No te alcanzan las monedas. No se te cobró nada."
+    }
+  },
+  "ranking": {
+    "tiebreak": {
+      "badges": "Desempate por insignias",
+      "lostLives": "Desempate por vidas perdidas",
+      "completedExercises": "Desempate por ejercicios",
+      "shared": "Puesto compartido",
+      "legend": "Con el mismo XP, el puesto se define por más insignias, menos vidas perdidas y más ejercicios superados, en ese orden."
     }
   },
   "chat": {
@@ -1880,6 +2058,428 @@
       "inputLabel": "Mensaje",
       "placeholder": "Escribí un mensaje…",
       "send": "Enviar"
+    },
+    "adminSupport": {
+      "title": "Soporte por chat",
+      "lead": "Buscá un usuario, escribí el motivo y abrí una conversación de soporte.",
+      "searchLabel": "Buscar usuario",
+      "searchPlaceholder": "Nombre, email o legajo",
+      "loadingDirectory": "Cargando usuarios",
+      "noUsersTitle": "Sin usuarios",
+      "noUsersDescription": "No hay usuarios que coincidan con la búsqueda.",
+      "errorTitle": "Error",
+      "loadError": "No se pudo cargar el directorio de usuarios.",
+      "retry": "Reintentar",
+      "reasonLabel": "Motivo",
+      "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
+      "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
+      "openSupport": "Abrir soporte",
+      "openError": "No se pudo abrir la conversación de soporte.",
+      "bannerLabel": "Mensaje oficial de Soporte / Administración",
+      "bannerMessage": "Este mensaje proviene de la administración de la plataforma."
+    }
+  },
+  "invitation": {
+    "page": {
+      "title": "Te invitaron a una cohorte",
+      "invitationFor": "Invitación para {{ email }}",
+      "otherSession": {
+        "prefix": "Estás logueado como",
+        "middle": "; esta invitación es para",
+        "suffix": "."
+      },
+      "loggingOut": "Cerrando sesión…",
+      "logoutAndContinue": "Cerrar sesión y continuar",
+      "goToLogin": "Ir al inicio de sesión",
+      "intro": "Recibiste una invitación para matricularte en una cohorte. Presioná el botón para verla; no se consume nada al consultarla.",
+      "loading": "Revisando…",
+      "continue": "Continuar con mi invitación",
+      "invalidLink": "El enlace no tiene un token de invitación válido.",
+      "peekFailed": "No pudimos leer la invitación. Probá de nuevo en unos minutos.",
+      "kind": {
+        "new": "Todavía no tenés cuenta en la plataforma. Completá tus datos y subí una foto para crearla y matricularte.",
+        "existing": "Ya tenés una cuenta en la plataforma. Ingresá con el código de la cohorte y quedás matriculado.",
+        "resume": "Tu registro quedó a medias. Retomalo donde lo dejaste para matricularte.",
+        "newAction": "Crear mi cuenta",
+        "existingAction": "Ya tengo cuenta, continuar",
+        "resumeAction": "Continuar mi registro"
+      }
+    },
+    "register": {
+      "title": "Creá tu cuenta",
+      "courseSubtitle": "Invitación a {{ courseName }}",
+      "subtitle": "Completá tus datos para sumarte",
+      "email": "Email institucional",
+      "emailHint": "Es el email que recibió la invitación: no se puede cambiar.",
+      "firstNames": "Nombres",
+      "firstNamesRequired": "Ingresá tu nombre.",
+      "lastNames": "Apellidos",
+      "lastNamesRequired": "Ingresá tu apellido.",
+      "studentNumber": "Legajo",
+      "studentNumberRequired": "Ingresá tu legajo.",
+      "password": "Contraseña",
+      "passwordRequirements": "La contraseña no cumple los requisitos de abajo.",
+      "passwordHint": "Mínimo 12 caracteres, con mayúscula, minúscula y número.",
+      "confirmPassword": "Confirmar contraseña",
+      "passwordMismatch": "Las contraseñas no coinciden.",
+      "photoLegend": "Foto de perfil (opcional)",
+      "choosePhoto": "Elegir foto",
+      "uploadingPhoto": "Subiendo…",
+      "removePhoto": "Quitar",
+      "photoHint": "JPG, PNG o WebP, hasta 5 MB.",
+      "invalidPhotoType": "Elegí una imagen JPG, PNG o WebP.",
+      "photoTooLarge": "La imagen no puede pesar más de 5 MB.",
+      "photoUploadFailed": "No pudimos subir la foto. Probá de nuevo.",
+      "acceptTerms": "Acepto los Términos y Condiciones",
+      "termsRequired": "Tenés que aceptar los términos y condiciones.",
+      "viewTerms": "Ver términos",
+      "termsVersion": "(versión {{ version }})",
+      "termsLoadFailed": "No pudimos cargar los términos. Recargá la página.",
+      "currentTermsLoadFailed": "No pudimos cargar los términos y condiciones vigentes. Recargá la página.",
+      "creatingAccount": "Creando cuenta",
+      "createAccount": "Crear mi cuenta",
+      "submitFailed": "No pudimos completar el registro. Probá de nuevo."
+    },
+    "verify": {
+      "title": "Revisá tu email",
+      "subtitleWithEmail": "Te enviamos un código de seis dígitos a {{ email }}",
+      "subtitle": "Te enviamos un código de seis dígitos",
+      "code": "Código de verificación",
+      "verifying": "Verificando...",
+      "verify": "Verificar código",
+      "resending": "Reenviando...",
+      "resendIn": "Reenviar en {{ seconds }} s",
+      "resend": "Reenviar código",
+      "goToLogin": "Ir al inicio de sesión",
+      "tooManyAttempts": "Demasiados intentos. Esperá {{ seconds }} segundos y probá de nuevo.",
+      "verifyFailed": "No pudimos verificar el código. Probá de nuevo.",
+      "resent": "Te enviamos un código nuevo. Revisá tu email.",
+      "resendFailed": "No pudimos reenviar el código. Probá de nuevo."
+    },
+    "redeem": {
+      "title": "Ingresá a la cohorte",
+      "courseSubtitle": "Cohorte {{ courseName }}",
+      "subtitle": "Ingresá el código de la cohorte",
+      "code": "Código de la cohorte",
+      "codePlaceholder": "Ej. PIV-2026",
+      "codeHint": "Lo comparte tu profesor/a. Si no lo tenés, pedíselo.",
+      "goToLogin": "Ir al inicio de sesión",
+      "joining": "Ingresando...",
+      "join": "Ingresar a la cohorte",
+      "submitFailed": "No pudimos ingresar a la cohorte. Probá de nuevo.",
+      "sessionFailed": "Tu código se canjeó, pero no pudimos iniciar tu sesión. Probá de nuevo.",
+      "retrySession": "Reintentar el ingreso"
+    }
+  },
+  "cohort": {
+    "invitations": {
+      "title": "Invitaciones",
+      "subtitle": "Seguimiento de las invitaciones al padrón: quién ya la recibió, quién se registró y quién quedó sin matricularse.",
+      "exporting": "Exportando...",
+      "export": "Exportar no entregadas",
+      "exportFileName": "invitaciones-no-entregadas-{{ cohortId }}.csv",
+      "sendToNotInvited": "Enviar a no invitados",
+      "refresh": "Actualizar",
+      "summary": {
+        "label": "Resumen de invitaciones",
+        "people": "personas en el padrón de la cohorte",
+        "expired": "{{ count }} links vencidos sin matricular.",
+        "unfinished": "{{ count }} sin completar después de {{ days }} días."
+      },
+      "search": "Buscar",
+      "searchPlaceholder": "Legajo o email institucional",
+      "status": {
+        "label": "Estado de la invitación",
+        "all": "Todos los estados",
+        "notInvited": "Sin invitar",
+        "pendingSend": "Pendiente de envío",
+        "queued": "En cola",
+        "sent": "Enviada",
+        "notDelivered": "No entregada",
+        "registered": "Registrada",
+        "enrolled": "Matriculada",
+        "locked": "Bloqueada",
+        "skipped": "Omitida"
+      },
+      "loading": "Cargando invitaciones",
+      "loadingDescription": "Cargando las invitaciones de la cohorte...",
+      "loadFailed": "No se pudieron cargar las invitaciones",
+      "retry": "Reintentar",
+      "empty": {
+        "filteredTitle": "Sin resultados para el filtro",
+        "title": "Padrón sin invitaciones",
+        "filteredDescription": "Probá con otro estado o limpiá la búsqueda.",
+        "description": "Cargá el padrón y activá la cohorte para que salgan las invitaciones."
+      },
+      "goToRoster": "Ir al padrón",
+      "columns": {
+        "studentNumber": "Legajo",
+        "name": "Nombre",
+        "email": "Email institucional",
+        "sent": "Enviado",
+        "status": "Estado",
+        "kind": "Clase",
+        "reason": "Motivo",
+        "attempts": "Intentos",
+        "actions": "Acciones"
+      },
+      "resendFor": "Reenviar invitación a {{ email }}",
+      "resend": "Reenviar",
+      "pagination": {
+        "label": "Paginación de invitaciones",
+        "info": "Página {{ page }} de {{ totalPages }} ({{ count }} registros)",
+        "previous": "Página anterior",
+        "next": "Página siguiente"
+      },
+      "confirm": {
+        "title": "Enviar invitaciones",
+        "subtitle": "Se invita a todas las personas del padrón que todavía no recibieron ninguna.",
+        "close": "Cerrar confirmación",
+        "message": "¿Confirmás el envío de las invitaciones pendientes de esta cohorte? El envío es asíncrono: podés seguir el estado desde este panel.",
+        "cancel": "Cancelar",
+        "sending": "Enviando...",
+        "submit": "Confirmar envío"
+      },
+      "sent": {
+        "unconfirmed": "Sin confirmación de envío"
+      },
+      "kind": {
+        "new": "Cuenta nueva",
+        "existing": "Cuenta existente",
+        "resume": "Registro pendiente"
+      },
+      "errors": {
+        "loadFailed": "No se pudieron obtener las invitaciones de la cohorte."
+      },
+      "actions": {
+        "sendSuccessTitle": "Invitaciones enviadas",
+        "sendSuccess": "Se pidieron {{ count }} invitaciones para las personas que todavía no tenían ninguna.",
+        "sendFailedTitle": "No se pudieron enviar",
+        "sendFailed": "No pudimos enviar las invitaciones. Probá de nuevo.",
+        "resendSuccessTitle": "Invitación reenviada",
+        "resendSuccess": "Se generó y envió un link nuevo a {{ email }}.",
+        "cannotResend": "La invitación no se puede reenviar.",
+        "resendRejectedTitle": "No se reenvió",
+        "resendFailedTitle": "No se pudo reenviar",
+        "resendFailed": "No pudimos reenviar la invitación. Probá de nuevo.",
+        "exportFailedTitle": "No se pudo exportar",
+        "exportFailed": "No pudimos generar el CSV de no entregadas."
+      }
+    },
+    "settings": {
+      "invitations": {
+        "legend": "Invitaciones",
+        "linkTtl": "Vigencia del link (horas)",
+        "alertDays": "Días para avisar al profesor",
+        "hint": "El link de invitación vence a las {{ linkTtl }} horas (entre {{ minLinkTtl }} y {{ maxLinkTtl }}; por defecto {{ defaultLinkTtl }}). El aviso al profesor llega a los {{ alertDays }} días sin completar (entre {{ minAlertDays }} y {{ maxAlertDays }}; por defecto {{ defaultAlertDays }}).",
+        "linkTtlError": "Ingresá un número entero entre {{ min }} y {{ max }}.",
+        "alertDaysError": "Ingresá un número entero entre {{ min }} y {{ max }}."
+      }
+    }
+  },
+  "csvImport": {
+    "addedTitle": "Alumno agregado",
+    "addedMessage": "Agregamos a {{ email }} al padrón. La invitación se envía cuando actives la cohorte.",
+    "invitedTitle": "Alumno invitado",
+    "invitedMessage": "Le enviamos la invitación a {{ email }}. Podés seguir su estado en Invitaciones.",
+    "importedTitle": "Padrón importado",
+    "duplicateEntry": "Ese mail ya está en el padrón de la cohorte.",
+    "addFailed": "No se pudo agregar el mail al padrón.",
+    "intro": {
+      "newTemplate": "La plantilla nueva solo necesita la columna",
+      "legacyTemplate": "; el backend también acepta la planilla anterior de cuatro columnas (",
+      "legacyTemplateSuffix": ") si ya la tenés completa."
+    },
+    "singleEmail": {
+      "title": "Alta de un mail suelto",
+      "label": "Email institucional",
+      "placeholder": "alumno@frc.utn.edu.ar",
+      "adding": "Agregando...",
+      "add": "Agregar al padrón",
+      "hint": "Agrega una sola fila al padrón. Si la cohorte ya está activa, la invitación se envía enseguida; en un borrador espera a la activación.",
+      "required": "Ingresá el email institucional.",
+      "invalid": "Ingresá un email válido."
+    },
+    "processed": "Se procesaron {{ processed }} filas ({{ added }} agregadas).",
+    "importFailed": "No se pudo enviar el padrón."
+  },
+  "accounting": {
+    "page": {
+      "title": "Economía",
+      "walletSubtitle": "Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.",
+      "inventorySubtitle": "Tus ítems de cada curso: los equipados, los que usa un desafío en curso y los disponibles.",
+      "wallet": "Billetera",
+      "inventory": "Inventario",
+      "loadingCourses": "Cargando tus cursos...",
+      "loadingEconomy": "Cargando tu economía...",
+      "noCoursesTitle": "Sin cursos",
+      "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía."
+    },
+    "errors": {
+      "no-account": {
+        "title": "Todavía no tenés cuenta en este curso",
+        "description": "Se crea cuando Cursos confirma tu matrícula. Probá de nuevo en un rato."
+      },
+      "forbidden": {
+        "title": "No podés ver esta economía",
+        "description": "Esta sección es solo para los alumnos del curso."
+      },
+      "unavailable": {
+        "title": "El servicio no está disponible",
+        "description": "No pudimos comunicarnos con el servidor. Volvé a intentarlo en unos segundos."
+      },
+      "unknown": {
+        "title": "No pudimos cargar tu economía",
+        "description": "Ocurrió un error inesperado. Volvé a intentarlo en unos segundos."
+      },
+      "retry": "Reintentar",
+      "reference": "Código de referencia:"
+    },
+    "scopes": {
+      "ALL": {
+        "label": "Todos los desafíos",
+        "description": "Sirven en cualquier desafío"
+      },
+      "PRACTICAL_ONLY": {
+        "label": "Prácticos",
+        "description": "Solo en desafíos prácticos"
+      },
+      "THEORETICAL_ONLY": {
+        "label": "Teóricos",
+        "description": "Solo en desafíos teóricos"
+      },
+      "NO_EXAMS": {
+        "label": "Sin exámenes",
+        "description": "Todavía no se usan en ningún desafío"
+      },
+      "OTHER": {
+        "label": "Otro alcance",
+        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
+      }
+    },
+    "itemStatus": {
+      "AVAILABLE": "Disponible",
+      "EQUIPPED": "Equipado",
+      "RESERVED": "En uso en un desafío",
+      "CONSUMED": "Consumido"
+    },
+    "stats": {
+      "ariaLabel": "Resumen del curso",
+      "lives": "Vidas",
+      "coins": "Monedas",
+      "xp": "XP",
+      "filterMovements": "Filtrar movimientos",
+      "xpBar": "XP del nivel",
+      "xpUnavailable": "XP no disponible por ahora.",
+      "levelProgress": "Nivel {{ level }} · faltan {{ missing }} XP para el {{ next }}",
+      "levelMax": "Nivel {{ level }} · nivel máximo"
+    },
+    "inventory": {
+      "backpackOf": "Maleta de {{ course }}",
+      "equippedOne": "{{ count }} ítem equipado",
+      "equippedOther": "{{ count }} ítems equipados",
+      "nothingEquipped": "Todavía no equipaste ítems en este curso.",
+      "reservedTitle": "En uso en un desafío",
+      "reservedHint": "Quedan reservados hasta que termine el desafío.",
+      "readOnly": "Equipar y desequipar ítems desde acá todavía no está disponible.",
+      "search": "Buscá un ítem",
+      "noAvailable": "No tenés ítems disponibles en este curso."
+    },
+    "carousel": {
+      "previous": "Anteriores {{ section }}",
+      "next": "Siguientes {{ section }}",
+      "empty": "Sin ítems disponibles"
+    },
+    "slot": {
+      "empty": "Slot vacío",
+      "uses": "{{ charges }} usos"
+    },
+    "backpack": {
+      "label": "Mochila del curso"
+    },
+    "panel": {
+      "title": "Inventario",
+      "items": "{{ count }} ítems",
+      "equipped": "Equipados",
+      "nothingEquipped": "Todavía no equipaste ítems.",
+      "reserved": "{{ count }} en uso en un desafío",
+      "available": "Disponibles",
+      "availableKinds": "{{ count }} tipos",
+      "noAvailable": "No tenés ítems disponibles en este curso.",
+      "legend": "Referencias",
+      "detailHint": "Tocá un ítem para ver qué hace y en qué desafíos aplica.",
+      "market": "Mercado",
+      "viewInventory": "Ver inventario"
+    },
+    "summary": {
+      "title": "Resumen de equipamiento",
+      "lives": "Vidas",
+      "livesAtStake": "({{ count }} en juego en un desafío)",
+      "equipped": "Equipados",
+      "reserved": "En uso en un desafío",
+      "byScope": "Equipados por alcance",
+      "loading": "Cargando el resumen..."
+    },
+    "movements": {
+      "title": "Movimientos",
+      "resource": "Recurso",
+      "resources": {
+        "all": "Todos",
+        "coins": "Monedas",
+        "lives": "Vidas"
+      },
+      "searchLabel": "Desafío o clase",
+      "searchPlaceholder": "Buscá por nombre",
+      "period": "Período",
+      "periods": {
+        "1": "Último mes",
+        "3": "Últimos 3 meses",
+        "12": "Último año"
+      },
+      "inPeriod": "En este período:",
+      "coinsUnit": "monedas",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "loading": "Cargando movimientos...",
+      "loadErrorTitle": "No pudimos cargar tus movimientos",
+      "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
+      "emptyTitle": "Sin movimientos",
+      "emptyDescription": "No hay movimientos con estos filtros en el período elegido.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "units": {
+        "coinOne": "moneda",
+        "coinOther": "monedas",
+        "lifeOne": "vida",
+        "lifeOther": "vidas"
+      },
+      "kinds": {
+        "coins": {
+          "CHALLENGE_CREDIT": "Desafío",
+          "DIRECT_PURCHASE_DEBIT": "Mercado · Compra",
+          "AUCTION_WIN_DEBIT": "Mercado · Subasta",
+          "COINS_REVERSAL": "Reversión"
+        },
+        "lives": {
+          "INITIAL_CREDIT": "Vidas iniciales",
+          "CHALLENGE_DEDUCT": "Desafío",
+          "CHALLENGE_RECOVERY_CREDIT": "Recuperación",
+          "LIFE_PURCHASE_CREDIT": "Mercado · Compra",
+          "LIFE_REVERSAL": "Reversión"
+        }
+      }
+    },
+    "purchases": {
+      "title": "Compras en curso",
+      "total": "{{ amount }} monedas reservadas",
+      "empty": "No tenés compras en curso.",
+      "loading": "Cargando tus compras en curso...",
+      "expires": "La reserva vence el {{ when }}",
+      "coins": "{{ amount }} monedas",
+      "hint": "Estas monedas no se pueden usar hasta que la compra termine o la reserva venza.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Compra en el mercado",
+        "AUCTION_BID": "Oferta en una subasta"
+      }
     }
   }
 }

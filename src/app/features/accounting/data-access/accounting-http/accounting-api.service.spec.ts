@@ -116,4 +116,15 @@ describe('AccountingApiService', () => {
     expect(req.request.params.keys()).toEqual(['page']);
     req.flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
   });
+
+  it('reads the own coin holds through the gateway path', async () => {
+    const holds = TestBed.runInInjectionContext(() => api.myCoinHoldsResource(() => 'c-1'));
+    TestBed.tick();
+
+    http.expectOne('/api/accounting/courses/c-1/accounts/me/coin-holds').flush({ activeHolds: [] });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(holds.value()).toEqual({ activeHolds: [] });
+  });
 });
