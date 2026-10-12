@@ -1,17 +1,7 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericBreadcrumb,
-  GenericButton,
   GenericEmptyState,
   GenericSearchField,
   GenericSelect,
@@ -50,9 +40,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   selector: 'app-student-courses',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBreadcrumb,
-    GenericButton,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
@@ -75,11 +63,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       <div>
         <generic-title [level]="1">Mis Cursos</generic-title>
         <generic-text [muted]="true">{{ subtitle() }}</generic-text>
-      </div>
-      <div class="head-tools">
-        <generic-button variant="primary" size="sm" routerLink="/challenges">
-          Ir a Desafíos
-        </generic-button>
       </div>
     </div>
 
@@ -159,11 +142,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       margin: 1rem 0 1.25rem;
     }
 
-    .head-tools {
-      display: flex;
-      gap: 0.75rem;
-    }
-
     .tabs-nav {
       margin-bottom: 1rem;
     }
@@ -226,12 +204,11 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCoursesComponent {
-  private readonly router = inject(Router);
-
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
@@ -270,6 +247,6 @@ export class StudentCoursesComponent {
   }
 
   goHome(): void {
-    void this.router.navigate(['/dashboard']);
+    this.homeClicked.emit();
   }
 }

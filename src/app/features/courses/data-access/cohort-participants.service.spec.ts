@@ -1,0 +1,171 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+
+import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { CohortParticipantsService } from './cohort-participants.service';
+
+class HttpGenericServiceStub {
+  patchEndpoint = '';
+  patchBody: unknown;
+  putEndpoint = '';
+  putBody: unknown;
+  resourceEndpoint = '';
+
+  resource<T>(urlOrRequestFn: () => string | undefined): HttpResourceRef<T | undefined> {
+    const res = urlOrRequestFn();
+    this.resourceEndpoint = typeof res === 'string' ? res : '';
+    return {} as HttpResourceRef<T | undefined>;
+  }
+
+  patch<T>(endpoint: string, body?: unknown): import('rxjs').Observable<T> {
+    this.patchEndpoint = endpoint;
+    this.patchBody = body;
+    return of({ id: 'p-1', role: 'PROFESSOR' } as unknown as T);
+  }
+
+  put<T>(endpoint: string, body?: unknown): import('rxjs').Observable<T> {
+    this.putEndpoint = endpoint;
+    this.putBody = body;
+    return of({ id: 'p-1', groupId: 'g-1' } as unknown as T);
+  }
+}
+
+describe('CohortParticipantsService', () => {
+  let service: CohortParticipantsService;
+  let httpStub: HttpGenericServiceStub;
+
+  beforeEach(() => {
+    httpStub = new HttpGenericServiceStub();
+    TestBed.configureTestingModule({
+      providers: [CohortParticipantsService, { provide: HttpGenericService, useValue: httpStub }],
+    });
+    service = TestBed.inject(CohortParticipantsService);
+  });
+
+  describe('getCohortParticipantsResource', () => {
+    it('builds query endpoint with all parameters', () => {
+      service.getCohortParticipantsResource(
+        () => 'cohort-123',
+        () => '  juan  ',
+        () => 'STUDENT',
+        () => 1,
+        () => 20,
+      );
+
+      expect(httpStub.resourceEndpoint).toBe(
+        '/course/course-cohorts/cohort-123/participants?page=1&size=20&role=STUDENT&search=juan',
+      );
+    });
+
+    it('omits optional filters when empty and encodes cohort id', () => {
+      service.getCohortParticipantsResource(
+        () => 'cohorte/especial',
+        () => '',
+        () => '',
+        () => 0,
+        () => 10,
+      );
+
+      expect(httpStub.resourceEndpoint).toBe(
+        '/course/course-cohorts/cohorte%2Fespecial/participants?page=0&size=10',
+      );
+    });
+
+    it('returns empty string if cohortId is null or empty', () => {
+      service.getCohortParticipantsResource(
+        () => null,
+        () => 'juan',
+        () => 'STUDENT',
+        () => 0,
+        () => 10,
+      );
+
+      expect(httpStub.resourceEndpoint).toBe('');
+    });
+  });
+
+  describe('changeParticipantRole', () => {
+    it('calls patch on role endpoint with payload', () => {
+      let resultId = '';
+      service
+        .changeParticipantRole('cohort-1', 'part-2', { newRole: 'PROFESSOR' })
+        .subscribe(res => {
+          resultId = res.id;
+        });
+
+      expect(httpStub.patchEndpoint).toBe(
+        '/course/course-cohorts/cohort-1/participants/part-2/role',
+      );
+      expect(httpStub.patchBody).toEqual({ newRole: 'PROFESSOR' });
+      expect(resultId).toBe('p-1');
+    });
+
+    it('fails if cohortId or participantId is missing', () => {
+      let errorMessage = '';
+      service.changeParticipantRole('', 'p-1', { newRole: 'STUDENT' }).subscribe({
+        error: (err: Error) => {
+          errorMessage = err.message;
+        },
+      });
+
+      expect(errorMessage).toContain('identificador de la cohorte');
+    });
+  });
+
+  describe('assignParticipantGroup', () => {
+    it('calls put on group endpoint with payload', () => {
+      let resultId = '';
+      service
+        .assignParticipantGroup('cohort-1', 'part-2', { cohortGroupId: 'g-9' })
+        .subscribe(res => {
+          resultId = res.id;
+        });
+
+      expect(httpStub.putEndpoint).toBe(
+        '/course/course-cohorts/cohort-1/participants/part-2/group',
+      );
+      expect(httpStub.putBody).toEqual({ cohortGroupId: 'g-9' });
+      expect(resultId).toBe('p-1');
+    });
+
+    it('fails if cohortId or participantId is missing', () => {
+      let errorMessage = '';
+      service.assignParticipantGroup('cohort-1', '', { cohortGroupId: null }).subscribe({
+        error: (err: Error) => {
+          errorMessage = err.message;
+        },
+      });
+
+      expect(errorMessage).toContain('identificador del participante');
+    });
+  });
+
+  describe('changeParticipantStatus', () => {
+    it('calls patch on status endpoint with payload', () => {
+      let resultId = '';
+      service
+        .changeParticipantStatus('cohort-1', 'part-2', { status: 'INACTIVE' })
+        .subscribe(res => {
+          resultId = res.id;
+        });
+
+      expect(httpStub.patchEndpoint).toBe(
+        '/course/course-cohorts/cohort-1/participants/part-2/status',
+      );
+      expect(httpStub.patchBody).toEqual({ status: 'INACTIVE' });
+      expect(resultId).toBe('p-1');
+    });
+
+    it('fails if cohortId or participantId is missing', () => {
+      let errorMessage = '';
+      service.changeParticipantStatus('', 'p-1', { status: 'INACTIVE' }).subscribe({
+        error: (err: Error) => {
+          errorMessage = err.message;
+        },
+      });
+
+      expect(errorMessage).toContain('identificador de la cohorte');
+    });
+  });
+});

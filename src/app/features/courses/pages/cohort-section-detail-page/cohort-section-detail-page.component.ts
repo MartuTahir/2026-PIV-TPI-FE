@@ -29,10 +29,12 @@ import {
 } from '../../ui/section-form-modal/section-form-modal.component';
 
 /**
- * Container page showing the detail of a single cohort section (US #2197 — T1).
+ * Container page showing the detail and materials of a single cohort section.
  *
- * Consumes the real API (GET /course-sections/{id}) and renders
- * loading/error/success states. Read-only for every role in T1 (no write actions).
+ * Consumes GET /course-sections/{id} and sections list to render:
+ * - Section header, title, badges, order, and rich content
+ * - Subsections and activities / resources
+ * - Navigation back to course general view and cross-jump to 3D Roadmap
  */
 @Component({
   selector: 'app-cohort-section-detail-page',
@@ -50,10 +52,24 @@ import {
   ],
   template: `
     <section class="detail-page">
-      <nav class="detail-breadcrumb" aria-label="Navegación de secciones">
+      <nav class="detail-top-nav" aria-label="Navegación de secciones">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Volver a Secciones
+          ← Volver a General
         </generic-button>
+
+        @if (section()) {
+          <generic-button
+            variant="primary"
+            size="sm"
+            aria-label="Abrir esta sección en el Roadmap 3D"
+            (click)="openInRoadmap()"
+          >
+            <span class="btn-content">
+              <generic-icon name="star" [size]="14" />
+              <span>Ver en Roadmap 3D</span>
+            </span>
+          </generic-button>
+        }
       </nav>
 
       <main class="detail-body" aria-live="polite">
@@ -88,6 +104,7 @@ import {
                 </span>
               </generic-badge>
             </header>
+
             <div
               class="section-description"
               [innerHTML]="
@@ -169,8 +186,18 @@ import {
       gap: 1.25rem;
     }
 
-    .detail-breadcrumb {
+    .detail-top-nav {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .detail-body {
@@ -217,6 +244,12 @@ import {
       font-size: 1.5rem;
       font-weight: 700;
       overflow-wrap: anywhere;
+    }
+
+    .badge-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
     }
 
     .subsections {
@@ -352,6 +385,14 @@ export class CohortSectionDetailPageComponent {
       ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
       { queryParams: { tab: 'resources' } },
     );
+  }
+
+  openInRoadmap(): void {
+    const sec = this.section();
+    const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
+    if (cohortId && sec) {
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+    }
   }
 
   reload(): void {

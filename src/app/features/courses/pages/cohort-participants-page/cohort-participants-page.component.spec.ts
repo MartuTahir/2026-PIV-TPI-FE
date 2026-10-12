@@ -1,0 +1,978 @@
+import { HttpResourceRef } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { Observable, of, throwError } from 'rxjs';
+
+import { GenericEmptyState, ToastService } from '@2026-p4-fe/ui';
+
+import { BLOB_SAVER } from '../../data-access/blob-saver';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CohortGroup } from '../../data-access/cohort-groups.models';
+import {
+  AssignParticipantGroupRequest,
+  ChangeParticipantRoleRequest,
+  ChangeParticipantStatusRequest,
+  CohortParticipant,
+  CohortParticipantPageResponse,
+} from '../../data-access/cohort-participant.models';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { CoursesService } from '../../data-access/courses.service';
+import { CsvImportResult } from '../../data-access/csv-import.models';
+import { CsvImportService } from '../../data-access/csv-import.service';
+import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
+import {
+  ManualEnrollmentRequest,
+  ManualEnrollmentResult,
+} from '../../data-access/roster-upload.models';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
+import { CohortParticipantsPageComponent } from './cohort-participants-page.component';
+
+class MockCohortGroupsService {
+  readonly groupsData = signal<CohortGroup[]>([
+    { id: 'g-1', name: 'Grupo Alpha', courseCohortId: 'cohort-100' },
+    { id: 'g-2', name: 'Grupo Beta', courseCohortId: 'cohort-100' },
+  ]);
+
+  lastAdded?: { cohortId: string; participantId: string; cohortGroupId: string };
+  lastRemoved?: { cohortId: string; participantId: string; cohortGroupId: string };
+
+  listGroups(_cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
+    return {
+      value: this.groupsData,
+      isLoading: signal(false),
+      error: signal(null),
+      status: () => 'resolved',
+      reload: () => true,
+    } as unknown as HttpResourceRef<CohortGroup[] | undefined>;
+  }
+
+  addStudentToGroup(
+    cohortId: string,
+    participantId: string,
+    cohortGroupId: string,
+  ): Observable<CohortParticipant> {
+    this.lastAdded = { cohortId, participantId, cohortGroupId };
+    return of({ id: participantId } as CohortParticipant);
+  }
+
+  removeStudentFromGroup(
+    cohortId: string,
+    participantId: string,
+    cohortGroupId: string,
+  ): Observable<CohortParticipant> {
+    this.lastRemoved = { cohortId, participantId, cohortGroupId };
+    return of({ id: participantId } as CohortParticipant);
+  }
+}
+
+class MockCoursesService {
+  readonly enrollmentsData = signal<EnrollmentPageResponse>({
+    content: [
+      {
+        id: 'enr-1',
+        courseCohortId: 'cohort-100',
+        studentId: 'stud-1',
+        studentNumber: '12345',
+        status: 'PENDING',
+        enrollmentType: 'REGULAR',
+        active: true,
+        createdAt: '2026-03-01T10:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 10,
+    totalElements: 1,
+    totalPages: 1,
+  });
+
+  readonly enrollmentsLoading = signal(false);
+  readonly enrollmentsError = signal<unknown>(null);
+  exportCalled = false;
+  lastApproved?: { id: string; reason: string };
+  lastRejected?: { id: string; reason: string };
+  lastWithdrawn?: { id: string; reason: string };
+  failWithdraw = false;
+  reloaded = false;
+
+  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
+    return {
+      value: this.enrollmentsData,
+      isLoading: this.enrollmentsLoading,
+      error: this.enrollmentsError,
+      status: () =>
+        this.enrollmentsLoading() ? 'loading' : this.enrollmentsError() ? 'error' : 'resolved',
+      reload: () => {
+        this.reloaded = true;
+        return true;
+      },
+    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
+  }
+
+  withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    this.lastWithdrawn = { id: enrollmentId, reason };
+    if (this.failWithdraw) {
+      return throwError(() => new Error('Error al dar de baja'));
+    }
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'REJECTED',
+      enrollmentType: 'REGULAR',
+      active: false,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+
+  exportCohortRosterCsv(_cohortId: string): Observable<Blob> {
+    this.exportCalled = true;
+    return of(new Blob(['studentNumber,email\n12345,test@utn.edu.ar'], { type: 'text/csv' }));
+  }
+
+  approveEnrollmentException(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    this.lastApproved = { id: enrollmentId, reason };
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'VALIDATED',
+      enrollmentType: 'REGULAR',
+      active: true,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+
+  rejectEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
+    this.lastRejected = { id: enrollmentId, reason };
+    return of({
+      id: enrollmentId,
+      courseCohortId: 'cohort-100',
+      studentId: 'stud-1',
+      status: 'REJECTED',
+      enrollmentType: 'REGULAR',
+      active: false,
+      createdAt: '2026-03-01T10:00:00Z',
+    });
+  }
+}
+
+class MockCsvImportService {
+  downloadTemplateCalled = false;
+  lastImportedFile?: File;
+
+  downloadTemplate(_cohortId: string): Observable<Blob> {
+    this.downloadTemplateCalled = true;
+    return of(new Blob(['studentNumber,email'], { type: 'text/csv' }));
+  }
+
+  importRoster(_cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 10,
+      addedCount: 8,
+      duplicateCount: 2,
+      duplicatesCount: 2,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+}
+
+class MockRosterUploadService {
+  lastManualEmail = '';
+  lastImportedFile?: File;
+
+  enrollManually(
+    _cohortId: string,
+    payload: ManualEnrollmentRequest,
+  ): Observable<ManualEnrollmentResult> {
+    this.lastManualEmail = payload.institutionalEmail;
+    return of({
+      processedCount: 1,
+      addedCount: 1,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+
+  importCsv(_cohortId: string, file: File): Observable<CsvImportResult> {
+    this.lastImportedFile = file;
+    return of({
+      processedCount: 10,
+      addedCount: 8,
+      duplicateCount: 2,
+      duplicatesCount: 2,
+      rejectedCount: 0,
+      errors: [],
+    });
+  }
+}
+
+class MockCohortParticipantsService {
+  readonly mockData = signal<CohortParticipantPageResponse>({
+    content: [
+      {
+        id: 'part-1',
+        userId: 'u-1',
+        fullName: 'Román Riquelme',
+        email: 'roman@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: 'g-1',
+        groupName: 'Grupo Alpha',
+        lastConnectionDatetime: '2026-03-15T12:00:00Z',
+        enrolledDatetime: '2026-03-01T08:00:00Z',
+      },
+      {
+        id: 'part-2',
+        userId: 'u-2',
+        fullName: 'Mario Santos',
+        email: 'santos@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: null,
+        enrolledDatetime: '2026-03-05T10:00:00Z',
+      },
+    ],
+    page: 0,
+    size: 10,
+    pageSize: 10,
+    total: 2,
+    totalElements: 2,
+    totalPages: 1,
+  });
+
+  readonly loading = signal(false);
+  readonly error = signal<unknown>(null);
+  reloaded = false;
+
+  getCohortParticipantsResource(): HttpResourceRef<CohortParticipantPageResponse | undefined> {
+    return {
+      value: this.mockData,
+      isLoading: this.loading,
+      error: this.error,
+      status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
+      reload: () => {
+        this.reloaded = true;
+        return true;
+      },
+    } as unknown as HttpResourceRef<CohortParticipantPageResponse | undefined>;
+  }
+
+  lastRoleCall?: { cohortId: string; participantId: string; req: ChangeParticipantRoleRequest };
+  lastGroupCall?: { cohortId: string; participantId: string; req: AssignParticipantGroupRequest };
+  failRole = false;
+
+  changeParticipantRole(
+    cohortId: string,
+    participantId: string,
+    req: ChangeParticipantRoleRequest,
+  ): Observable<CohortParticipant> {
+    this.lastRoleCall = { cohortId, participantId, req };
+    if (this.failRole) {
+      return throwError(() => new Error('Error al modificar rol'));
+    }
+    return of({ id: 'part-1', role: 'PROFESSOR' } as CohortParticipant);
+  }
+
+  assignParticipantGroup(
+    cohortId: string,
+    participantId: string,
+    req: AssignParticipantGroupRequest,
+  ): Observable<CohortParticipant> {
+    this.lastGroupCall = { cohortId, participantId, req };
+    return of({ id: 'part-1', groupId: 'g-2' } as CohortParticipant);
+  }
+
+  lastStatusCall?: {
+    cohortId: string;
+    participantId: string;
+    req: ChangeParticipantStatusRequest;
+  };
+  failStatus = false;
+
+  changeParticipantStatus(
+    cohortId: string,
+    participantId: string,
+    req: ChangeParticipantStatusRequest,
+  ): Observable<CohortParticipant> {
+    this.lastStatusCall = { cohortId, participantId, req };
+    if (this.failStatus) {
+      return throwError(() => new Error('Error al modificar estado'));
+    }
+    return of({ id: participantId, status: req.status } as CohortParticipant);
+  }
+}
+
+class MockToastService {
+  lastMessage = '';
+  show(message: string): string {
+    this.lastMessage = message;
+    return 'toast-1';
+  }
+}
+
+describe('CohortParticipantsPageComponent', () => {
+  let fixture: ComponentFixture<CohortParticipantsPageComponent>;
+  let component: CohortParticipantsPageComponent;
+  let participantsService: MockCohortParticipantsService;
+  let cohortGroupsService: MockCohortGroupsService;
+  let coursesService: MockCoursesService;
+  let csvImportService: MockCsvImportService;
+  let toastService: MockToastService;
+  let savedBlobs: { blob: Blob; filename: string }[] = [];
+
+  beforeEach(async () => {
+    participantsService = new MockCohortParticipantsService();
+    coursesService = new MockCoursesService();
+    csvImportService = new MockCsvImportService();
+    toastService = new MockToastService();
+    savedBlobs = [];
+    const mockBlobSaver = (blob: Blob, filename: string): void => {
+      savedBlobs.push({ blob, filename });
+    };
+
+    cohortGroupsService = new MockCohortGroupsService();
+    await TestBed.configureTestingModule({
+      imports: [CohortParticipantsPageComponent],
+      providers: [
+        { provide: CohortParticipantsService, useValue: participantsService },
+        { provide: CohortGroupsService, useValue: cohortGroupsService },
+        { provide: CoursesService, useValue: coursesService },
+        { provide: CsvImportService, useValue: csvImportService },
+        { provide: RosterUploadService, useValue: new MockRosterUploadService() },
+        { provide: BLOB_SAVER, useValue: mockBlobSaver },
+        { provide: ToastService, useValue: toastService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: of(convertToParamMap({ cohortId: 'cohort-100' })),
+            snapshot: {
+              paramMap: convertToParamMap({ cohortId: 'cohort-100' }),
+            },
+            parent: {
+              paramMap: of(convertToParamMap({ cohortId: 'cohort-100' })),
+              snapshot: { paramMap: convertToParamMap({ cohortId: 'cohort-100' }) },
+            },
+          },
+        },
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: (): { id: string; name: string; professorId?: string } => ({
+              id: 'cohort-100',
+              name: 'Cohorte 2026',
+              professorId: 'prof-1',
+            }),
+            membership: signal(null),
+            canWrite: signal(true),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CohortParticipantsPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('renders page header and subtitle', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.page-title')?.textContent).toContain(
+      'Participantes de la Cohorte',
+    );
+  });
+
+  it('resolves effective cohort ID from route/facade', () => {
+    expect(component.effectiveCohortId()).toBe('cohort-100');
+  });
+
+  it('displays students and professors from participants endpoint', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const text = element.textContent ?? '';
+
+    // Student from participants API
+    expect(text).toContain('Román Riquelme');
+    expect(text).toContain('roman@utn.edu.ar');
+
+    // Professor from participants API
+    expect(text).toContain('Mario Santos');
+    expect(text).toContain('santos@utn.edu.ar');
+
+    expect(component.combinedParticipants().length).toBe(2);
+  });
+
+  it('handles empty participants list gracefully', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    fixture.detectChanges();
+
+    const participants = component.combinedParticipants();
+    expect(participants.length).toBe(0);
+  });
+
+  it('updates searchTerm and resets page on search input', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const searchInput = element.querySelector<HTMLInputElement>('#participant-search');
+    expect(searchInput).not.toBeNull();
+    if (searchInput) {
+      searchInput.value = 'Riquelme';
+      searchInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    expect(component.searchTerm()).toBe('Riquelme');
+    expect(component.page()).toBe(0);
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Román Riquelme');
+  });
+
+  it('filters participants by role', () => {
+    component.roleFilter.set('PROFESSOR');
+    fixture.detectChanges();
+
+    const filtered = component.filteredParticipants();
+    expect(filtered.length).toBe(1);
+    expect(filtered[0].role).toBe('PROFESSOR');
+    expect(filtered[0].fullName).toBe('Mario Santos');
+  });
+
+  it('filters participants by group', () => {
+    // Groups from cohortGroupsService
+    expect(component.availableGroups().map(g => g.name)).toEqual(['Grupo Alpha', 'Grupo Beta']);
+
+    // Filter by specific group
+    component.groupFilter.set('Grupo Alpha');
+    fixture.detectChanges();
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].groupName).toBe('Grupo Alpha');
+
+    // Filter by UNASSIGNED
+    component.groupFilter.set('UNASSIGNED');
+    fixture.detectChanges();
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
+  });
+
+  it('toggles filter menu popover and accordion sections', () => {
+    expect(component.isFilterMenuOpen()).toBe(false);
+    component.toggleFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(true);
+
+    // Accordion section toggling
+    expect(component.expandedSection()).toBe('role');
+    component.toggleSection('group');
+    expect(component.expandedSection()).toBe('group');
+    component.toggleSection('group');
+    expect(component.expandedSection()).toBeNull();
+
+    component.closeFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(false);
+  });
+
+  it('selects role and group from filter menu and clears them', () => {
+    component.selectRole('PROFESSOR');
+    fixture.detectChanges();
+    expect(component.roleFilter()).toBe('PROFESSOR');
+    expect(component.activeFiltersCount()).toBe(1);
+    expect(component.filteredParticipants().length).toBe(1);
+    expect(component.filteredParticipants()[0].fullName).toBe('Mario Santos');
+
+    component.selectGroup('Grupo Alpha');
+    fixture.detectChanges();
+    expect(component.groupFilter()).toBe('Grupo Alpha');
+    expect(component.activeFiltersCount()).toBe(2);
+
+    // Reset filters
+    component.clearAllFilters();
+    fixture.detectChanges();
+    expect(component.roleFilter()).toBe('');
+    expect(component.groupFilter()).toBe('');
+    expect(component.activeFiltersCount()).toBe(0);
+    expect(component.filteredParticipants().length).toBe(2);
+  });
+
+  it('sorts participants by last connection date', () => {
+    // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
+    component.sortBy.set('NEWEST_CONNECTION');
+    fixture.detectChanges();
+    let sorted = component.filteredParticipants();
+    expect(sorted[0].fullName).toBe('Román Riquelme');
+
+    component.sortBy.set('OLDEST_CONNECTION');
+    fixture.detectChanges();
+    sorted = component.filteredParticipants();
+    expect(sorted[0].fullName).toBe('Mario Santos');
+  });
+
+  it('toggles sort menu popover and selects sort option', () => {
+    expect(component.isSortMenuOpen()).toBe(false);
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+
+    // Opening filter menu closes sort menu
+    component.toggleFilterMenu();
+    expect(component.isFilterMenuOpen()).toBe(true);
+    expect(component.isSortMenuOpen()).toBe(false);
+
+    // Opening sort menu closes filter menu
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+    expect(component.isFilterMenuOpen()).toBe(false);
+
+    // Selecting a sort option sets sortBy and closes sort menu
+    component.selectSort('NEWEST_CONNECTION');
+    expect(component.sortBy()).toBe('NEWEST_CONNECTION');
+    expect(component.isSortMenuOpen()).toBe(false);
+
+    // Toggling sort menu again and closing
+    component.toggleSortMenu();
+    expect(component.isSortMenuOpen()).toBe(true);
+    component.closeSortMenu();
+    expect(component.isSortMenuOpen()).toBe(false);
+  });
+
+  it('renders GenericSpinner when participantsResource is loading (CA-4)', () => {
+    participantsService.loading.set(true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const spinner = compiled.querySelector('generic-spinner');
+    expect(spinner).not.toBeNull();
+    expect(spinner?.getAttribute('label')).toContain('Cargando nómina de participantes...');
+  });
+
+  it('renders GenericEmptyState when participants query fails (CA-4)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.error.set(new Error('Network failure'));
+    fixture.detectChanges();
+
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const element = emptyState.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No se pudieron cargar los participantes');
+  });
+
+  it('displays GenericEmptyState indicating no registered participants for empty cohort (BDD Escenario 3)', () => {
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    fixture.detectChanges();
+
+    const emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const element = emptyState.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('No hay participantes');
+    expect(element.textContent).toContain('No hay participantes registrados en esta cohorte.');
+  });
+
+  it('updates active page and paginates participants reactively on onPageChange (CA-2 / CA-3)', () => {
+    const items: CohortParticipant[] = Array.from({ length: 15 }, (_, i) => ({
+      id: `part-${i}`,
+      userId: `u-${i}`,
+      fullName: `Participante ${i}`,
+      email: `part${i}@utn.edu.ar`,
+      role: 'STUDENT',
+      status: 'VALIDATED',
+      groupId: null,
+      groupName: null,
+      lastConnectionDatetime: null,
+      enrolledDatetime: '2026-03-01T08:00:00Z',
+    }));
+
+    participantsService.mockData.set({
+      content: items,
+      page: 0,
+      size: 15,
+      pageSize: 15,
+      total: 15,
+      totalElements: 15,
+      totalPages: 2,
+    });
+    fixture.detectChanges();
+
+    expect(component.totalPages()).toBe(2);
+    expect(component.page()).toBe(0);
+    expect(component.paginatedParticipants().length).toBe(10);
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 0');
+
+    component.onPageChange(1);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(1);
+    expect(component.paginatedParticipants().length).toBe(5);
+    expect(component.paginatedParticipants()[0].fullName).toBe('Participante 10');
+  });
+
+  it('renders a cohort response with 5 participants (3 students, 1 professor, 1 observer) in the table (Handoff cohorte 7926fe83)', () => {
+    const fiveParticipants: CohortParticipant[] = [
+      {
+        id: 'std-1',
+        userId: 'usr-1',
+        firstName: 'Juan',
+        lastName: 'Pérez',
+        fullName: 'Juan Pérez',
+        email: 'juan.perez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: 'grp-alpha',
+        groupName: 'Grupo Alpha',
+        lastConnectionDatetime: '2026-03-20T10:00:00Z',
+        enrolledDatetime: '2026-03-01T08:00:00Z',
+      },
+      {
+        id: 'std-2',
+        userId: 'usr-2',
+        firstName: 'María',
+        lastName: 'Gómez',
+        fullName: 'María Gómez',
+        email: 'maria.gomez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: 'grp-beta',
+        groupName: 'Grupo Beta',
+        lastConnectionDatetime: '2026-03-21T15:30:00Z',
+        enrolledDatetime: '2026-03-02T09:00:00Z',
+      },
+      {
+        id: 'std-3',
+        userId: 'usr-3',
+        firstName: 'Carlos',
+        lastName: 'López',
+        fullName: 'Carlos López',
+        email: 'carlos.lopez@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: null,
+        enrolledDatetime: '2026-03-03T11:00:00Z',
+      },
+      {
+        id: 'prof-1',
+        userId: 'usr-4',
+        firstName: 'Alberto',
+        lastName: 'Profesor',
+        fullName: 'Alberto Profesor',
+        email: 'alberto.profesor@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: '2026-03-22T08:00:00Z',
+        enrolledDatetime: '2026-02-15T08:00:00Z',
+      },
+      {
+        id: 'prof-2',
+        userId: 'usr-5',
+        firstName: 'Lucía',
+        lastName: 'Observadora',
+        fullName: 'Lucía Observadora',
+        email: 'lucia.obs@utn.edu.ar',
+        role: 'PROFESSOR_READ_ONLY',
+        status: 'ACTIVE',
+        groupId: null,
+        groupName: null,
+        lastConnectionDatetime: '2026-03-22T09:00:00Z',
+        enrolledDatetime: '2026-02-16T08:00:00Z',
+      },
+    ];
+
+    participantsService.mockData.set({
+      content: fiveParticipants,
+      page: 0,
+      size: 100,
+      pageSize: 100,
+      total: 5,
+      totalElements: 5,
+      totalPages: 1,
+    });
+    fixture.detectChanges();
+
+    expect(component.combinedParticipants().length).toBe(5);
+    expect(component.filteredParticipants().length).toBe(5);
+    expect(component.paginatedParticipants().length).toBe(5);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const rows = compiled.querySelectorAll('.participant-row');
+    expect(rows.length).toBe(5);
+    expect(compiled.textContent).toContain('Juan Pérez');
+    expect(compiled.textContent).toContain('María Gómez');
+    expect(compiled.textContent).toContain('Carlos López');
+    expect(compiled.textContent).toContain('Alberto Profesor');
+    expect(compiled.textContent).toContain('Lucía Observadora');
+  });
+
+  it('differentiates an authentication error (401) from an empty cohort response', () => {
+    // 1. Authentication failure (401 Unauthorized)
+    participantsService.mockData.set({
+      content: [],
+      page: 0,
+      size: 10,
+      pageSize: 10,
+      total: 0,
+      totalElements: 0,
+      totalPages: 0,
+    });
+    participantsService.error.set({ status: 401, message: 'Unauthorized' });
+    fixture.detectChanges();
+
+    expect(component.hasError()).toBe(true);
+    expect(component.errorTitle()).toBe('Acceso no autorizado');
+    expect(component.errorMessage()).toContain('Tu sesión expiró o no estás autenticado');
+
+    let emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const errorEl = emptyState.nativeElement as HTMLElement;
+    expect(errorEl.textContent).toContain('Acceso no autorizado');
+
+    // 2. Clear error -> legitimate empty cohort response (200 with 0 elements)
+    participantsService.error.set(null);
+    fixture.detectChanges();
+
+    expect(component.hasError()).toBe(false);
+    emptyState = fixture.debugElement.query(By.directive(GenericEmptyState));
+    expect(emptyState).not.toBeNull();
+    const emptyEl = emptyState.nativeElement as HTMLElement;
+    expect(emptyEl.textContent).toContain('No hay participantes');
+    expect(emptyEl.textContent).toContain('No hay participantes registrados en esta cohorte.');
+  });
+
+  it('reevaluates effectiveCohortId when cohortId input or facade resolves asynchronously', () => {
+    expect(component.effectiveCohortId()).toBe('cohort-100');
+
+    fixture.componentRef.setInput('cohortId', '7926fe83-ab14-40b7-b146-63724c7f1586');
+    fixture.detectChanges();
+
+    expect(component.effectiveCohortId()).toBe('7926fe83-ab14-40b7-b146-63724c7f1586');
+  });
+
+  it('updates participant role directly via onDirectRoleChange', () => {
+    const participant = component.combinedParticipants()[0];
+
+    component.onDirectRoleChange({
+      participant,
+      newRole: 'PROFESSOR',
+    });
+
+    expect(participantsService.lastRoleCall).toEqual({
+      cohortId: 'cohort-100',
+      participantId: 'part-1',
+      req: { newRole: 'PROFESSOR' },
+    });
+    expect(toastService.lastMessage).toContain('Rol actualizado correctamente');
+    expect(participantsService.reloaded).toBe(true);
+  });
+
+  it('toggles participant group membership using onToggleParticipantGroup', () => {
+    const student = component.combinedParticipants()[0];
+    const group = cohortGroupsService.groupsData()[1]; // Grupo Beta
+
+    // 1. Add student to group Beta
+    component.onToggleParticipantGroup({
+      participant: student,
+      group,
+      selected: true,
+    });
+
+    expect(cohortGroupsService.lastAdded).toEqual({
+      cohortId: 'cohort-100',
+      participantId: student.id,
+      cohortGroupId: group.id,
+    });
+    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+
+    // 2. Remove student from group Alpha
+    const groupAlpha = cohortGroupsService.groupsData()[0];
+    component.onToggleParticipantGroup({
+      participant: student,
+      group: groupAlpha,
+      selected: false,
+    });
+
+    expect(cohortGroupsService.lastRemoved).toEqual({
+      cohortId: 'cohort-100',
+      participantId: student.id,
+      cohortGroupId: groupAlpha.id,
+    });
+    expect(toastService.lastMessage).toContain('Removido de Grupo Alpha');
+  });
+
+  describe('Status filtering and deactivation flows', () => {
+    it('filters participants by status (ACTIVE / INACTIVE)', () => {
+      // Mock participants: 1 validated (active), 1 active
+      expect(component.filteredParticipants().length).toBe(2);
+
+      // Filter by ACTIVE
+      component.selectStatus('ACTIVE');
+      expect(component.statusFilter()).toBe('ACTIVE');
+      expect(component.filteredParticipants().length).toBe(2);
+
+      // Filter by INACTIVE
+      component.selectStatus('INACTIVE');
+      expect(component.statusFilter()).toBe('INACTIVE');
+      expect(component.filteredParticipants().length).toBe(0);
+
+      // Clear all filters resets statusFilter
+      component.clearAllFilters();
+      expect(component.statusFilter()).toBe('');
+      expect(component.filteredParticipants().length).toBe(2);
+    });
+
+    it('opens and closes status confirmation modal', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+
+      expect(component.statusModalParticipant()).toBe(student);
+      expect(component.statusWithdrawReason()).toBe('');
+      expect(component.statusReasonTouched()).toBe(false);
+
+      component.closeStatusModal();
+      expect(component.statusModalParticipant()).toBeNull();
+      expect(component.statusWithdrawReason()).toBe('');
+    });
+
+    it('validates mandatory reason before confirming deactivation', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+
+      // Empty reason
+      component.statusWithdrawReason.set('   ');
+      component.confirmStatusChange();
+
+      expect(component.statusReasonTouched()).toBe(true);
+      expect(coursesService.lastWithdrawn).toBeUndefined();
+      expect(component.statusModalParticipant()).not.toBeNull();
+    });
+
+    it('successfully confirms deactivation (dar de baja) calling withdrawEnrollment and updates status with toast', () => {
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+      component.statusWithdrawReason.set('Baja por inasistencia prolongada');
+
+      component.confirmStatusChange();
+
+      expect(coursesService.lastWithdrawn).toEqual({
+        id: student.id,
+        reason: 'Baja por inasistencia prolongada',
+      });
+      expect(toastService.lastMessage).toContain('Participante dado de baja correctamente');
+      expect(component.statusModalParticipant()).toBeNull();
+      expect(participantsService.reloaded).toBe(true);
+    });
+
+    it('displays error in modal callout on withdrawEnrollment failure', () => {
+      coursesService.failWithdraw = true;
+      const student = participantsService.mockData().content[0];
+      component.openStatusModal(student);
+      component.statusWithdrawReason.set('Motivo válido');
+
+      component.confirmStatusChange();
+
+      expect(component.statusModalError()).toContain('Error al dar de baja');
+      expect(component.statusModalParticipant()).not.toBeNull();
+    });
+
+    it('deduplicates participants sharing the same userId or email and maintains single row', () => {
+      participantsService.mockData.set({
+        content: [
+          {
+            id: 'p-active',
+            userId: 'u-dup-1',
+            firstName: 'Ana',
+            lastName: 'Gomez',
+            email: 'ana@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+            groups: [{ id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' }],
+          },
+          {
+            id: 'p-withdrawn',
+            userId: 'u-dup-1',
+            firstName: 'Ana',
+            lastName: 'Gomez',
+            email: 'ana@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'WITHDRAWN',
+            groups: [],
+          },
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 2,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      const combined = component.combinedParticipants();
+      expect(combined.length).toBe(1);
+      expect(combined[0].userId).toBe('u-dup-1');
+      // When inactive record exists, it consolidates as inactive
+      expect(combined[0].status).toBe('WITHDRAWN');
+    });
+
+    it('clears and prevents groups for non-student roles', () => {
+      const professor: CohortParticipant = {
+        id: 'prof-1',
+        userId: 'u-prof-1',
+        firstName: 'Carlos',
+        lastName: 'Docente',
+        email: 'carlos@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groups: [{ id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' }],
+      };
+
+      participantsService.mockData.set({
+        content: [professor],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 1,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      // Combined list strips groups from non-students
+      expect(component.combinedParticipants()[0].groups).toEqual([]);
+
+      // Calling onToggleParticipantGroup has no effect on non-students
+      component.onToggleParticipantGroup({
+        participant: component.combinedParticipants()[0],
+        group: { id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' },
+        selected: true,
+      });
+      expect(component.combinedParticipants()[0].groups).toEqual([]);
+    });
+  });
+});

@@ -4,8 +4,8 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterStateSnapshot } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
@@ -59,6 +59,7 @@ describe('ComposeQuizPageComponent', () => {
   let reload: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
+  let updateItem: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     compose = vi
@@ -67,6 +68,7 @@ describe('ComposeQuizPageComponent', () => {
     reload = vi.fn();
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(firstDetail));
+    updateItem = vi.fn().mockReturnValue(of(firstDetail));
     await TestBed.configureTestingModule({
       imports: [ComposeQuizPageComponent],
       providers: [
@@ -77,7 +79,7 @@ describe('ComposeQuizPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: ContentCatalogService, useValue: { compose, reload } },
-        { provide: TheoryBankService, useValue: { getItem, createItem } },
+        { provide: TheoryBankService, useValue: { getItem, createItem, updateItem } },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -115,7 +117,7 @@ describe('ComposeQuizPageComponent', () => {
   it('shows one action pair in the empty state and no mock title or cohort field', () => {
     start();
     expect(element.textContent).toContain('Tu cuestionario está vacío');
-    expect(element.textContent?.match(/Crear en el cuestionario/g)?.length).toBe(1);
+    expect(element.textContent?.match(/Nueva pregunta/g)?.length).toBe(1);
     expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
     expect(element.textContent).not.toContain('Cohorte');
     expect(element.querySelector('generic-input[label="Título del cuestionario"]')).toBeNull();
@@ -160,6 +162,34 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  it('does not refetch while typing in bank search until clicking Buscar or pressing Enter', async () => {
+    start();
+    page.openBank();
+    fixture.detectChanges();
+
+    page.onBankSearchInput('algoritmo');
+    TestBed.tick();
+    http.expectNone(request => request.url === bankEndpoint);
+    expect(page.bankSearch()).toBe('');
+
+    page.applyBankSearch();
+    TestBed.tick();
+    const searchRequest = http.expectOne(request => request.url === bankEndpoint);
+    expect(searchRequest.request.params.get('q')).toBe('algoritmo');
+    searchRequest.flush({
+      content: [firstQuestion],
+      page: 0,
+      size: 10,
+      total_elements: 1,
+      total_pages: 1,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.bankSearch()).toBe('algoritmo');
+    expect(page.pageItems().length).toBe(1);
+  });
+
   it('moves focus into the bank modal and restores it to its trigger', () => {
     start();
     const trigger =
@@ -193,7 +223,7 @@ describe('ComposeQuizPageComponent', () => {
     ).toEqual([10]);
     expect(page.isSelected(10)).toBe(true);
     expect(element.textContent).toContain(firstQuestion.statement);
-    expect(element.textContent?.match(/Crear pregunta/g)?.length).toBe(1);
+    expect(element.textContent).not.toContain('Crear pregunta');
     expect(element.textContent?.match(/Agregar del banco/g)?.length).toBe(1);
   });
 
@@ -225,9 +255,82 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
     expect(reload).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+  });
+
+  it('offers SHORT_ANSWER, NUMERIC, and MISSING_WORD among draftTypeOptions', () => {
+    start();
+    const values = page.draftTypeOptions.map(opt => opt.value);
+    expect(values).toContain('SHORT_ANSWER');
+    expect(values).toContain('NUMERIC');
+    expect(values).toContain('MISSING_WORD');
+  });
+
+  it('puts new questions at the top of the list, in the order they were added', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.quantityInput.set('2');
+    page.addDrafts();
+    page.pendingDraftType.set('NUMERIC');
+    page.addDrafts();
+    fixture.detectChanges();
+
+    expect(
+      page.selected().map(selection => (selection.kind === 'draft' ? selection.type : 'bank')),
+    ).toEqual(['NUMERIC', 'TRUE_FALSE', 'TRUE_FALSE', 'bank']);
+    expect(element.querySelector('#question-card-0 app-theory-item-form')).not.toBeNull();
+  });
+
+  it('previews a new question like a bank one once the professor marks it ready', () => {
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('El sol es una estrella');
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+    const card = (): HTMLElement => element.querySelector<HTMLElement>('#question-card-0')!;
+
+    // While it is being written there is the editor, not a preview.
+    expect(card().querySelector('generic-disclosure')).toBeNull();
+
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+
+    const preview = card().querySelector('generic-disclosure');
+    expect(preview?.getAttribute('title') ?? preview?.textContent).toContain('Vista previa');
+    const view = preview?.querySelector('app-theory-question-view');
+    expect(view?.textContent).toContain('El sol es una estrella');
+    expect(view?.textContent).toContain('Verdadero');
+    expect(view?.textContent).toContain('100,00 pts');
+  });
+
+  it('opens the preview of a chosen question from its arrow alone', () => {
+    start();
+    page.addItem(firstQuestion);
+    fixture.detectChanges();
+
+    const preview = element.querySelector('#question-card-0 generic-disclosure');
+    expect(preview?.classList.contains('arrow-only')).toBe(true);
+    expect(preview?.getAttribute('summary') ?? '').toBe('');
+    expect(preview?.textContent).not.toContain('Cómo verá esta pregunta el estudiante');
+  });
+
+  it('summarizes a chosen question with code by its text alone', () => {
+    start();
+    page.addItem({ ...firstQuestion, statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' });
+    fixture.detectChanges();
+
+    expect(page.navigatorItems()[0].statement).toBe('¿Qué imprime?');
+    expect(element.querySelector('#question-card-0 h3')?.textContent?.trim()).toBe('¿Qué imprime?');
   });
 
   it('creates an inline question in the bank before composing the quiz', () => {
@@ -253,6 +356,9 @@ describe('ComposeQuizPageComponent', () => {
       challengeId,
       [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -278,6 +384,9 @@ describe('ComposeQuizPageComponent', () => {
       challengeId,
       [{ itemVersionId: 10, order: 1, points: 100 }],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -334,6 +443,21 @@ describe('ComposeQuizPageComponent', () => {
     expect(page.submitError()).toContain('faltan');
   });
 
+  it('translates the 422 of a wizard quiz composed in the arcade mode (HU74)', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    compose.mockReturnValue(
+      throwError(() => ({
+        error: { message: 'presentation_mode: content.wizard.arcade_not_allowed' },
+      })),
+    );
+
+    page.save();
+
+    expect(page.submitError()).toContain('mago no se puede componer en modo arcade');
+  });
+
   it('shows a preview error without removing the selected question', () => {
     start();
     getItem.mockReturnValue(throwError(() => new Error('offline')));
@@ -362,6 +486,9 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       10,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -524,6 +651,9 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 50 },
       ],
       100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
     );
   });
 
@@ -536,5 +666,428 @@ describe('ComposeQuizPageComponent', () => {
     TestBed.tick();
     expect(page.selected()).toEqual([]);
     expect(page.totalCents()).toBe(0);
+  });
+
+  it('computes navigatorItems accurately for bank questions and drafts', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '50');
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+
+    const items = page.navigatorItems();
+    expect(items.length).toBe(2);
+
+    expect(items[0].kind).toBe('draft');
+    expect(items[0].isComplete).toBe(false);
+    expect(items[0].points).toBe('');
+
+    expect(items[1].statement).toBe(firstQuestion.statement);
+    expect(items[1].kind).toBe('bank');
+    expect(items[1].isComplete).toBe(true);
+    expect(items[1].points).toBe('50');
+  });
+
+  it('highlights the target question card and sets activeQuestionIndex on jump', () => {
+    start();
+    page.addItem(firstQuestion);
+    fixture.detectChanges();
+
+    const scrollSpy = vi.fn();
+    const card = element.querySelector('#question-card-0');
+    if (card) {
+      card.scrollIntoView = scrollSpy;
+    }
+
+    page.onJumpToQuestion(0);
+    fixture.detectChanges();
+
+    expect(page.activeQuestionIndex()).toBe(0);
+    expect(element.querySelector('#question-card-0')?.classList.contains('is-highlighted')).toBe(
+      true,
+    );
+    if (card) {
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+    }
+  });
+
+  it('PR475: saves a bank edit after closing its editor', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    const form = page.formOf(page.selected()[0].key)!;
+    form.statement.set('Edited and collapsed question');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ statement: 'Edited and collapsed question' }),
+    );
+  });
+
+  it('PR475: opening a bank question without editing creates no version', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(compose).toHaveBeenCalled();
+  });
+
+  it('PR475: retrying composition does not version an item already saved', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.formOf(page.selected()[0].key)!.statement.set('Edited question');
+    updateItem.mockReturnValue(
+      of({ ...firstDetail, statement: 'Edited question', itemVersionId: 99 }),
+    );
+    compose.mockReturnValueOnce(throwError(() => new Error('Offline')));
+    page.save();
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).toHaveBeenCalledTimes(1);
+    expect(compose).toHaveBeenLastCalledWith(
+      challengeId,
+      [{ itemVersionId: 99, order: 1, points: 100 }],
+      100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
+    );
+  });
+
+  it('toggles inline editor for bank questions without leaving the page and updates on save', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+
+    // Clicking edit toggles inline form and fetches detail
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+
+    expect(getItem).toHaveBeenCalledWith(1);
+    expect(page.isExpanded(page.selected()[0].key)).toBe(true);
+
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    expect(form).toBeTruthy();
+    form.statement.set('Pregunta editada desde el cuestionario');
+    fixture.detectChanges();
+
+    page.save();
+
+    expect(updateItem).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        statement: 'Pregunta editada desde el cuestionario',
+        type: 'MULTIPLE_CHOICE',
+      }),
+    );
+    expect(compose).toHaveBeenCalledWith(
+      challengeId,
+      [{ itemVersionId: 10, order: 1, points: 100 }],
+      100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
+    );
+  });
+
+  describe('arcade mode and navigation (HU74)', () => {
+    const openAnswer: TheoryItemSummary = {
+      ...firstQuestion,
+      itemId: 3,
+      itemVersionId: 30,
+      statement: 'Explicá por qué TCP es confiable',
+      type: 'OPEN_ANSWER',
+    };
+
+    it('composes in the arcade mode the professor picked (HU74 CA1)', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+      page.presentationMode.set('ARCADE');
+
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'ARCADE',
+        'FREE',
+        'WALKWAY',
+      );
+    });
+
+    it('composes forward only when the professor picks it, in the classic mode too', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+
+      page.onNavigationChange('FORWARD_ONLY');
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [{ itemVersionId: 10, order: 1, points: 100 }],
+        100,
+        'CLASSIC',
+        'FORWARD_ONLY',
+        'WALKWAY',
+      );
+    });
+
+    it('offers the level and the world notice only in the arcade mode', () => {
+      start();
+      expect(element.textContent).not.toContain('Forma del nivel');
+      expect(element.textContent).not.toContain('El escenario lo pone el mundo del roadmap');
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain('Forma del nivel');
+      expect(element.textContent).toContain('El escenario lo pone el mundo del roadmap');
+    });
+
+    it('lists the tower disabled, as coming soon, and keeps the walkway as the level', () => {
+      start();
+
+      const tower = page.levelKindOptions().find(option => option.value === 'TOWER');
+      expect(tower?.disabled).toBe(true);
+      expect(tower?.label).toContain('Próximamente');
+      expect(page.levelKind()).toBe('WALKWAY');
+    });
+
+    it('warns in the arcade mode that an open answer is corrected by hand (HU13, HU74)', () => {
+      start();
+      page.addItem(openAnswer);
+      fixture.detectChanges();
+      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).toContain('Tiene respuestas abiertas');
+      expect(element.textContent).toContain('va a ver su nota recién cuando las corrijas');
+    });
+
+    it('does not warn about open answers in the arcade mode when there are none', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      expect(element.textContent).not.toContain('Tiene respuestas abiertas');
+    });
+
+    it('shows the mechanic of each chosen question only in the arcade mode', () => {
+      start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+      expect(element.querySelector('.mechanic-badge')).toBeNull();
+
+      page.presentationMode.set('ARCADE');
+      fixture.detectChanges();
+
+      const badge = element.querySelector<HTMLElement>('.mechanic-badge');
+      expect(badge?.textContent.trim()).toBe('Puertas');
+      expect(badge?.getAttribute('title')).toContain('Puertas');
+      expect(getItem).toHaveBeenCalledWith(1);
+    });
+
+    it('names a multiple choice with several correct answers as dialog', () => {
+      start();
+      getItem.mockReturnValue(
+        of({ ...firstDetail, payload: { options: ['a', 'b'], multipleAnswers: true } }),
+      );
+      page.presentationMode.set('ARCADE');
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      expect(page.arcadeMechanic(page.selected()[0])).toBe('DIALOG');
+    });
+
+    it('leaves the mechanic out while the payload of a bank question has not arrived', () => {
+      start();
+      getItem.mockReturnValue(EMPTY);
+      page.presentationMode.set('ARCADE');
+      page.addItem(firstQuestion);
+
+      expect(page.arcadeMechanic(page.selected()[0])).toBeNull();
+    });
+  });
+
+  describe('step by step composition', () => {
+    const panel = (id: string): HTMLElement =>
+      element.querySelector<HTMLElement>(`[data-step="${id}"]`)!;
+    const visiblePanels = (): string[] =>
+      Array.from(element.querySelectorAll<HTMLElement>('[data-step]'))
+        .filter(node => !node.hidden)
+        .map(node => node.dataset['step']!);
+    const footerButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.step-footer button')).find(
+        button => button.textContent?.trim() === label,
+      );
+
+    it('shows the four steps in order and starts on the game mode', () => {
+      start();
+
+      expect(page.steps().map(step => step.label)).toEqual([
+        'Modo de juego',
+        'Preguntas',
+        'Puntaje',
+        'Revisar y guardar',
+      ]);
+      expect(element.querySelector('generic-stepper')).not.toBeNull();
+      expect(visiblePanels()).toEqual(['mode']);
+    });
+
+    it('lets the stepper say what the steps are, without a description under the title', () => {
+      start();
+
+      expect(element.querySelector('.page-description')).toBeNull();
+      expect(element.textContent).not.toContain('Reuní las preguntas');
+    });
+
+    it('keeps the game mode apart from the questions', () => {
+      start();
+
+      expect(panel('mode').querySelector('app-quiz-mode-step')).not.toBeNull();
+      expect(panel('mode').querySelector('.question-list, .empty-frame')).toBeNull();
+      expect(panel('questions').querySelector('app-quiz-mode-step')).toBeNull();
+    });
+
+    it('does not let the professor past the questions step without questions', () => {
+      start();
+      page.nextStep();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['questions']);
+      expect(footerButton('Siguiente')?.disabled).toBe(true);
+      expect(element.querySelector('.step-footer')?.textContent).toContain(
+        'Agregá al menos una pregunta',
+      );
+      expect(page.steps()[2].locked).toBe(true);
+      expect(page.steps()[3].locked).toBe(true);
+
+      page.nextStep();
+      page.goToStep(3);
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['questions']);
+    });
+
+    it('moves the points out of the question cards into the points step', () => {
+      start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      expect(panel('questions').querySelector('.points-field')).toBeNull();
+      expect(panel('points').querySelectorAll('app-quiz-points-step generic-input').length).toBe(1);
+    });
+
+    it('walks forward to the review and saves only from there', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.nextStep();
+      page.nextStep();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['points']);
+      expect(footerButton('Guardar cuestionario')).toBeUndefined();
+      expect(footerButton('Siguiente')?.disabled).toBe(true);
+
+      page.splitPointsEvenly();
+      page.nextStep();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['review']);
+      expect(panel('review').textContent).toContain('Clásico');
+      expect(panel('review').textContent).toContain(firstQuestion.statement);
+      footerButton('Guardar cuestionario')!.click();
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to any earlier step, and the review links to each one', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+      page.goToStep(3);
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['review']);
+
+      page.previousStep();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['points']);
+
+      page.goToStep(3);
+      fixture.detectChanges();
+      const editMode = panel('review').querySelector<HTMLButtonElement>(
+        '[data-edit-step="0"] button',
+      );
+      editMode!.click();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['mode']);
+    });
+
+    it('keeps an unfinished new question while the professor visits other steps', () => {
+      start();
+      page.goToStep(1);
+      page.pendingDraftType.set('TRUE_FALSE');
+      page.addDrafts();
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+        .componentInstance as TheoryItemFormComponent;
+      form.statement.set('El sol es una estrella');
+
+      page.goToStep(0);
+      fixture.detectChanges();
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      expect(page.draftStatement(page.selected()[0].key)).toBe('El sol es una estrella');
+    });
+
+    it('takes the professor back to the questions when the bank rejects a new one', () => {
+      start();
+      page.pendingDraftType.set('TRUE_FALSE');
+      page.addDrafts();
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+        .componentInstance as TheoryItemFormComponent;
+      form.statement.set('El sol es una estrella');
+      fixture.detectChanges();
+      page.setPoints(0, '100');
+      createItem.mockReturnValue(
+        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+      );
+      page.goToStep(3);
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['questions']);
+    });
+
+    it('starts over on the game mode when the page is reused for another challenge', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+
+      fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.currentStep()).toBe(0);
+    });
   });
 });

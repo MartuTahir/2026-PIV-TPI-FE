@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericBadge, GenericButton, GenericDisclosure } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { StatementTextPipe } from '../statement-view/statement-view.component';
 
 /**
  * One question of the bank picker: statement, type, add action and a collapsible preview.
@@ -10,7 +11,7 @@ import { TPipe } from '../../../../../core/i18n';
  */
 @Component({
   selector: 'li[app-quiz-bank-item]',
-  imports: [GenericBadge, GenericButton, GenericDisclosure, TPipe],
+  imports: [GenericBadge, GenericButton, GenericDisclosure, TPipe, StatementTextPipe],
   templateUrl: './quiz-bank-item.component.html',
   styleUrl: './quiz-bank-item.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

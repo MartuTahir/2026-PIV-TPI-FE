@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
-import { ContentSummary } from '../../data-access/content-catalog.models';
+import { ContentSummary, PresentationMode } from '../../data-access/content-catalog.models';
 import { formatInScale, gradeScaleLabel, gradeScaleOf } from '../../data-access/grade-scale';
 
 /** User-facing label of each correction mode (CI-73). */
@@ -11,9 +11,16 @@ const CORRECTION_LABELS: Record<ContentSummary['correction'], string> = {
   DEFERRED: 'Diferida',
 };
 
+/** User-facing label of each presentation mode (HU74); a content without one is classic. */
+const MODE_LABELS: Record<PresentationMode, string> = {
+  CLASSIC: 'Clásico',
+  ARCADE: 'Arcade',
+};
+
 /** A row of the quiz table; keeps `contentId` for navigation, hidden from the columns. */
 interface QuizRow extends GenericTableRow {
   contentId: string;
+  mode: string;
   correction: string;
   totalPoints: string;
   gradeScale: string;
@@ -51,6 +58,7 @@ export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
     const scale = gradeScaleOf(item.gradeScale);
     return {
       contentId: item.contentId,
+      mode: MODE_LABELS[item.presentationMode ?? 'CLASSIC'] ?? item.presentationMode ?? '',
       correction: CORRECTION_LABELS[item.correction] ?? item.correction,
       totalPoints: formatInScale(item.totalPoints, scale),
       gradeScale: gradeScaleLabel(scale),
@@ -72,7 +80,7 @@ export const toQuizRows = (items: readonly ContentSummary[]): QuizRow[] =>
         [columns]="columns"
         [rows]="rows()"
         [searchable]="false"
-        emptyMessage="Todavia no armaste ningun cuestionario."
+        emptyMessage="Todavía no armaste ningún cuestionario."
         (rowClick)="onRowClick($event)"
       />
     </generic-card>
@@ -88,7 +96,8 @@ export class QuizListTableComponent {
 
   /** Columns of the quiz table. */
   readonly columns: GenericTableColumn[] = [
-    { key: 'correction', header: 'Correccion', sortable: true, width: '140px' },
+    { key: 'mode', header: 'Modo', sortable: true, width: '110px' },
+    { key: 'correction', header: 'Corrección', sortable: true, width: '140px' },
     { key: 'totalPoints', header: 'Puntaje', sortable: true, align: 'right', width: '100px' },
     { key: 'gradeScale', header: 'Escala', sortable: true, width: '100px' },
     { key: 'itemCount', header: 'Preguntas', sortable: true, align: 'right', width: '110px' },
