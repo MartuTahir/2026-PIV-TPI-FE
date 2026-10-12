@@ -217,6 +217,71 @@ limit.
 T-52.4. The kit ships five rigged characters (ghost, keeper, skeleton, vampire, zombie) with
 `idle`, `walk` and `emote-yes`/`emote-no` clips, 0.11–0.25 MB each, that are not imported.
 
+### Pirate island (T-53)
+
+Biome `pirate` (editor `pirate`, lowercase and backend-driven: the teacher's
+editor does not offer it, it only travels back from saved sections). The
+backend stores it as `PIRATE_ISLAND` (`Biome` enum, `section.biome`), mapped in
+both directions in `roadmap-mapper.ts` (`TO_BACKEND_BIOME` /
+`FROM_BACKEND_BIOME`) and `worldBiomeOf` in `from-nodes.ts`. It keeps the
+standard section layout (no keepers: chests, challenge towers and annexes as in
+the other non-moon biomes); only models and ambience change, so the seeded
+layout is the same as meadow's. `?biome=pirate` previews it without editing
+the section.
+
+**Assets** — `decoration/pirate/` (Quaternius _Pirate Kit_, **CC0**, with its
+`LICENSE.txt`): 71 models, **13.07 MB** in the repo; a section only downloads
+the 19 placed models (**3.08 MB**). Palms and rocks on free tiles and the
+peninsulas; barrels, chests, cannons, skulls, gold and gems as decor and next
+to the market; bare mountains on the outer ring. The kit's `bird` is a flying
+pose, so it is excluded from `PIRATE_PROPS` — grounded it reads as crashed;
+the procedural sky flock already covers birds. Scales in `PIRATE_SCALE`
+(`world-3d.service.ts`): the dock (0.53, one hex face wide) and the ships
+(0.55 / 0.61); the dock also sinks 0.14 (`PIRATE_SINK`) so the piles meet the
+shore.
+
+**Buildings** — no entry in `BIOME_BUILDINGS`: challenge towers and annexes
+keep the medieval pack, positions unchanged. The dock is placed by
+`world-gen.ts`, not by the table: on the sand/water boundary next to the
+market, pushed 0.8 toward the water and rotated to face it
+(`faceDoor(...) - π/2`). Red X marks (`red_x.glb`) are pinned to the hex
+center (`ox/oz = 0`) while every other decor keeps its jitter, with the same
+`rand()` consumption so the layout does not move.
+
+**Characters** — no keepers (T-53.4 is optional): Archibaldo wears the kit's
+`pirate_captain.glb` on pirate (`world-3d.service.ts`, librarian spot at the
+Biblioteca); everything else about him is unchanged.
+
+**Ambience** (all in `world-3d.service.ts`, ocean in `engine/ocean-3d.ts`):
+
+| Effect           | What it is                                                            | With **X** off |
+| ---------------- | --------------------------------------------------------------------- | -------------- |
+| Open ocean       | Low-poly animated sea (`OCEAN_Y = -0.2`) replacing the store table    | Hidden         |
+| Wandering ships  | 2 ships sailing bow-first on a ring clear of the map                  | Hidden         |
+| Footprints       | Pool of 24 fading decals on the sand (`polygonOffset`, no z-fighting) | Hidden         |
+| Kraken tentacles | Rigid swaying arms in the coastal water (the kit has no clips)        | Hidden         |
+| Stern foam       | Expanding rings trailing the lead ship                                | Hidden         |
+| Island palette   | Scenery (`BIOME_STYLE.pirate`: bright sky, beach sand, turquoise sea) | Stays          |
+
+With reduced motion the ships stop wandering and the ocean surface stops
+animating; everything still hides with **X**. The biome carries no information
+about progress.
+
+**Worlds hub:** the section's island uses the pirate shore colors
+(`archipelago-3d.service.ts`: sand, rock, palm green) with a sandy mound and
+palm landmark; the card and the HUD show 🏝️ "Isla pirata".
+
+Weight: the 19 placed models weigh **3.08 MB** (the ship at 0.88 MB and the
+captain at 0.64 MB are the heaviest); measured from file sizes, not the
+Network tab, and tiles/roads/avatar are the same in every biome and are not
+counted.
+
+**Not done:** a `BIOME_BUILDINGS` entry (T-53.3), keepers and annexes handed by
+characters (as on the moon, HU-51) — optional task T-53.4 — and an editor
+option (the biome is backend-driven only). The kit's houses, sharks, skeletons
+and named characters (`anne`, `henry`, `mako`...) are in the folder but not
+placed.
+
 ## Known limitations
 
 - The section's biome is stored by the backend (`section.biome`, tpi-roadmap V22) and chosen in
