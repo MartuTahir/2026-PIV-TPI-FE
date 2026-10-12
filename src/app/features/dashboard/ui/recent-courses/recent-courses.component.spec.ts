@@ -35,12 +35,12 @@ describe('RecentCoursesComponent', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders one card per course, with the period only when known', async () => {
+  it('renders one card per course, without a period', async () => {
     await render(courses);
 
     expect(element().querySelectorAll('.recent-card').length).toBe(2);
     expect(element().textContent).toContain('Metodología de Sistemas II');
-    expect(element().querySelectorAll('.recent-period').length).toBe(1);
+    expect(element().querySelector('.recent-period')).toBeNull();
   });
 
   it('emits the cohort id of the clicked card', async () => {
@@ -48,7 +48,7 @@ describe('RecentCoursesComponent', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));
 
-    const buttons = element().querySelectorAll<HTMLElement>('.recent-foot button');
+    const buttons = element().querySelectorAll<HTMLElement>('.recent-card .enter button');
     buttons[1].click();
 
     expect(opened).toEqual(['cohort-gds']);

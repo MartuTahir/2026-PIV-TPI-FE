@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   ProfileDetails,
   UpdateProfileDetailsRequest,
@@ -30,7 +33,10 @@ describe('ProfileDetailsCardComponent', () => {
   let fixture: ComponentFixture<ProfileDetailsCardComponent>;
 
   function setUp(details: ProfileDetails, editing = false): HTMLElement {
-    TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+    TestBed.configureTestingModule({
+      imports: [ProfileDetailsCardComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(ProfileDetailsCardComponent);
     fixture.componentRef.setInput('details', details);
     fixture.componentRef.setInput('editing', editing);
@@ -67,7 +73,8 @@ describe('ProfileDetailsCardComponent', () => {
       // The description is part of the answer but not shown yet (task #4489).
       expect(text).not.toContain('Estudiante de la TUP');
       expect(text).not.toContain('Descripción');
-      expect(text).toContain('Email visible para el curso');
+      expect(text).toContain('Mostrar mi email a los integrantes del curso');
+      expect(text).toContain('Sí');
     });
 
     it('shows "Sin especificar" for a profile that was never filled, without failing', () => {
@@ -81,6 +88,60 @@ describe('ProfileDetailsCardComponent', () => {
       const root = setUp({ ...FILLED, city: '' });
 
       expect(root.textContent).toContain('Sin especificar');
+    });
+
+    it('shows the local time next to the time zone', () => {
+      const root = setUp(FILLED);
+
+      expect(root.textContent).toMatch(/ahora son las \d{1,2}:\d{2}/);
+    });
+
+    it('shows the activity inside the card, with relative dates', () => {
+      const root = setUp({
+        ...FILLED,
+        lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        firstAccessAt: '2026-03-03T09:15:00Z',
+      });
+      const text = root.textContent ?? '';
+
+      expect(text).toContain('Actividad de la cuenta');
+      expect(text).toContain('Último acceso');
+      expect(text).toContain('hace 2 horas');
+      expect(text).toContain('Miembro desde');
+    });
+
+    it('omits the activity when the user has not signed in yet', () => {
+      const root = setUp(FILLED);
+
+      expect(root.textContent).not.toContain('Actividad de la cuenta');
+    });
+
+    it('asks to see the access history from the activity block', () => {
+      const root = setUp({ ...FILLED, lastAccessAt: new Date().toISOString() });
+      let requested = false;
+      fixture.componentInstance.historyRequested.subscribe(() => (requested = true));
+
+      buttonByText(root, 'Ver historial de accesos').click();
+
+      expect(requested).toBe(true);
+    });
+
+    it('keeps "hace X" current while the card stays open, without a page reload', () => {
+      vi.useFakeTimers();
+      try {
+        const root = setUp({
+          ...FILLED,
+          lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+        });
+        expect(root.textContent).toContain('hace 2 horas');
+
+        vi.advanceTimersByTime(60 * 60 * 1000);
+        fixture.detectChanges();
+
+        expect(root.textContent).toContain('hace 3 horas');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('asks to edit when the button is pressed', () => {
@@ -102,6 +163,17 @@ describe('ProfileDetailsCardComponent', () => {
       expect(root.querySelector('dl')).toBeFalsy();
       expect(root.textContent).toContain('Guardar cambios');
       expect(root.textContent).toContain('Cancelar');
+    });
+
+    it('keeps showing the activity and "View history" while the form is open', () => {
+      const root = setUp(
+        { ...FILLED, lastAccessAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
+        true,
+      );
+
+      expect(root.textContent).toContain('Actividad de la cuenta');
+      expect(root.textContent).toContain('hace 2 horas');
+      expect(root.textContent).toContain('Ver historial de accesos');
     });
 
     it('discards the edits when Cancelar is pressed: its native button must not submit the form', () => {
@@ -169,7 +241,10 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('locks the selects while the save is in flight', () => {
-      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideSpanishI18n()],
+      });
       fixture = TestBed.createComponent(ProfileDetailsCardComponent);
       fixture.componentRef.setInput('details', FILLED);
       fixture.componentRef.setInput('editing', true);
@@ -187,7 +262,10 @@ describe('ProfileDetailsCardComponent', () => {
     });
 
     it('shows the error the page gives it', () => {
-      TestBed.configureTestingModule({ imports: [ProfileDetailsCardComponent] });
+      TestBed.configureTestingModule({
+        imports: [ProfileDetailsCardComponent],
+        providers: [provideSpanishI18n()],
+      });
       fixture = TestBed.createComponent(ProfileDetailsCardComponent);
       fixture.componentRef.setInput('details', FILLED);
       fixture.componentRef.setInput('editing', true);

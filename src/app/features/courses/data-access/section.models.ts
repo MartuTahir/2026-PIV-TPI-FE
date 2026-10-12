@@ -95,6 +95,7 @@ export const DEFAULT_SECTION_SETTINGS_RESPONSE: SectionSettingsResponse = {
 export interface SectionResponse {
   id: string;
   courseCohortId: string;
+  parentSectionId?: string | null;
   title: string;
   description: string;
   orderIndex: number;
@@ -113,6 +114,7 @@ export interface SectionResponse {
 export interface CreateSectionRequest {
   title: string;
   description?: string;
+  parentSectionId?: string;
   orderIndex?: number;
   isVisible?: boolean;
   settings?: SectionSettingsRequest;

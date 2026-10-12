@@ -8,7 +8,7 @@ export type Role = 'TEACHER' | 'STUDENT';
 /**
  * Role the roadmap pages are rendered for.
  *
- * The real role comes from the session (`AuthService`). Teachers and admins can preview the
+ * The real role comes from the session (`AuthService`). Teachers, gestores and admins can preview the
  * student view from the top bar; that choice only lives in memory and is never persisted, so it
  * is not an authorization decision: the back end still decides what each session can do.
  */
@@ -20,7 +20,7 @@ export class RoadmapRoleService {
   /** Role of the session, mapped to the two views of the roadmap. */
   private readonly sessionRole = computed<Role>(() => {
     const role = this.auth.roles();
-    return role === 'teacher' || role === 'admin' ? 'TEACHER' : 'STUDENT';
+    return role === 'teacher' || role === 'admin' || role === 'gestor' ? 'TEACHER' : 'STUDENT';
   });
 
   /** Role the pages render for: the previewed one, if any, or the session's. */

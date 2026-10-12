@@ -1,30 +1,11 @@
 <section class="report-results" aria-label="Resultado del reporte">
-  @if (response().freshness; as freshness) {
-    @if (freshness.stale) {
-      <generic-callout tone="warning" title="Datos posiblemente desactualizados">
-        <p>
-          @if (freshness.asOf) {
-            El reporte incluye los eventos recibidos hasta el
-            {{ freshness.asOf | date: 'dd/MM/yyyy HH:mm' }}.
-          } @else {
-            Ninguna de las fuentes publicó eventos todavía.
-          }
-          Alguna fuente superó los {{ freshness.thresholdMinutes }} minutos sin novedades.
-        </p>
-      </generic-callout>
-    }
-  } @else {
-    <generic-callout tone="info" title="Frescura no informada">
-      <p>El backend no informó hasta cuándo llegan los datos de este reporte.</p>
-    </generic-callout>
-  }
-
-  @if (unavailableLabels().length > 0) {
-    <generic-callout tone="warning" title="Métricas sin datos todavía">
-      <p>
-        Las siguientes métricas aún no se encuentran disponibles para este período o integración:
-        {{ unavailableLabels().join(', ') }}.
-      </p>
+  @if (freshnessNotice(); as notice) {
+    <generic-callout [tone]="notice.tone" [title]="notice.title">
+      <!-- Every freshness problem (cut-off, late sources, unavailable metrics) lives in one
+           callout, so the admin reads one coherent warning instead of overlapping ones. -->
+      @for (paragraph of notice.paragraphs; track paragraph) {
+        <p>{{ paragraph }}</p>
+      }
     </generic-callout>
   }
 

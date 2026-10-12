@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AccountingItemSlotComponent } from './accounting-item-slot.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('AccountingItemSlotComponent', () => {
   let fixture: ComponentFixture<AccountingItemSlotComponent>;
@@ -8,6 +9,7 @@ describe('AccountingItemSlotComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [AccountingItemSlotComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(AccountingItemSlotComponent);
@@ -24,7 +26,7 @@ describe('AccountingItemSlotComponent', () => {
   it('renders the item as a library card with icon and accessible label', () => {
     fixture.componentRef.setInput('item', {
       id: 'i1',
-      type: 'general',
+      scope: 'ALL',
       name: 'Cofre',
       icon: 'chest',
       quantity: 1,
@@ -38,7 +40,7 @@ describe('AccountingItemSlotComponent', () => {
   it('shows the quantity badge only when there is more than one unit', () => {
     fixture.componentRef.setInput('item', {
       id: 'i1',
-      type: 'general',
+      scope: 'ALL',
       name: 'Estrella',
       icon: 'star',
       quantity: 2,
@@ -54,7 +56,7 @@ describe('AccountingItemSlotComponent', () => {
   it('adds remaining charges of multi-use items to the tooltip', () => {
     fixture.componentRef.setInput('item', {
       id: 'i2',
-      type: 'general',
+      scope: 'ALL',
       name: 'Escudo',
       icon: 'lock',
       quantity: 1,
@@ -66,26 +68,33 @@ describe('AccountingItemSlotComponent', () => {
     expect(host.querySelector('.tile')?.getAttribute('aria-label')).toBe('Escudo · 1/2 usos');
   });
 
-  it('shows a close button only when removable and emits remove on click', () => {
+  it('shows the charges left of a multi-use item on the tile', () => {
     fixture.componentRef.setInput('item', {
       id: 'i3',
-      type: 'general',
+      scope: 'ALL',
+      name: 'Escudo',
+      icon: 'lock',
+      quantity: 1,
+      remainingUses: 1,
+      maxCharges: 2,
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('.charges')?.textContent?.trim()).toBe('1/2');
+  });
+
+  it('shows no charges for a single-use item', () => {
+    fixture.componentRef.setInput('item', {
+      id: 'i4',
+      scope: 'ALL',
       name: 'Cofre',
       icon: 'chest',
       quantity: 1,
+      remainingUses: 1,
+      maxCharges: 1,
     });
     fixture.detectChanges();
-    expect(host.querySelector('.remove-btn')).toBeNull();
 
-    fixture.componentRef.setInput('removable', true);
-    fixture.detectChanges();
-    let removed = 0;
-    fixture.componentInstance.remove.subscribe(() => removed++);
-    const button = host.querySelector<HTMLButtonElement>('.remove-btn');
-    expect(button?.querySelector('generic-icon')).not.toBeNull();
-    expect(button?.getAttribute('aria-label')).toBe('Desequipar Cofre');
-
-    button?.click();
-    expect(removed).toBe(1);
+    expect(host.querySelector('.charges')).toBeNull();
   });
 });

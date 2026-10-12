@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { concatMap, finalize, Observable, of } from 'rxjs';
@@ -15,6 +23,8 @@ import {
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
+import { CourseContentService } from '../../data-access/course-content.service';
+import { validateExternalUrl } from '../../data-access/course-content.models';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseSectionItem,
@@ -29,6 +39,7 @@ import {
   SectionEditorValue,
   SectionSettingsEditorComponent,
 } from '../../ui/section-settings-editor/section-settings-editor.component';
+import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
 
 function settingsErrorMessage(error: HttpErrorResponse): string {
   const body: unknown = error.error;
@@ -43,6 +54,20 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
   }
   if (error.status === 428) return 'Falta la versión de la sección. Recargá e intentá nuevamente.';
   return 'No se pudo guardar la configuración de la sección.';
+}
+
+function contentErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    const body: unknown = error.error;
+    if (typeof body === 'object' && body !== null && 'message' in body) {
+      const message = body.message;
+      if (typeof message === 'string' && message.trim()) return message;
+    }
+    if (error.status === 403) return 'No tenés permisos para administrar recursos en esta sección.';
+    if (error.status === 400)
+      return 'El recurso no es válido. Revisá sus datos e intentá nuevamente.';
+  }
+  return error instanceof Error ? error.message : 'No se pudo publicar el recurso.';
 }
 
 /** Routed container for the complete section settings experience. */
@@ -109,8 +134,17 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
               [section]="current"
               [saving]="isSaving()"
               [requestError]="saveError()"
+              [contents]="sectionContents()"
+              [contentsLoading]="contentResource.isLoading()"
+              [uploadingContent]="isPublishingContent()"
+              [contentRequestError]="contentFeedback()"
+              [initialTab]="initialTab()"
               (saved)="save($event)"
               (cancelled)="goBack()"
+              (fileSelected)="publishFile($event)"
+              (externalSubmitted)="publishExternal($event)"
+              (contentDeleteRequested)="deleteContent($event)"
+              (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
             <generic-callout tone="neutral" title="Configuración de solo lectura">
@@ -126,7 +160,7 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
             <h2>Restricciones de acceso</h2>
             <p>Definí las condiciones que debe cumplir el estudiante para acceder a la sección.</p>
           </div>
-          <generic-button variant="cyan" size="sm" (click)="openRestrictions()">
+          <generic-button variant="primary" size="sm" (click)="openRestrictions()">
             <generic-icon name="lock" [size]="14" />
             Añadir restricción
           </generic-button>
@@ -257,14 +291,28 @@ function settingsErrorMessage(error: HttpErrorResponse): string {
 })
 export class SectionSettingsPageComponent {
   private readonly sectionsService = inject(SectionsService);
+  private readonly contentService = inject(CourseContentService);
   private readonly restrictionService = inject(SectionRestrictionsService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
 
   readonly sectionId = input<string>();
+  readonly tab = input<string>();
+  readonly initialTab = computed<'settings' | 'resources'>(() =>
+    this.tab() === 'resources' ? 'resources' : 'settings',
+  );
   readonly resource = this.sectionsService.getSectionById(() => this.sectionId());
   readonly section = this.resource.value;
+  readonly isResourcesTabActive = linkedSignal(() => this.initialTab() === 'resources');
+  readonly contentResource = this.contentService.listSectionContents(
+    () => (this.isResourcesTabActive() ? this.section()?.courseCohortId : undefined),
+    () => (this.isResourcesTabActive() ? this.sectionId() : undefined),
+  );
+  readonly sectionContents = computed(() => {
+    if (this.contentResource.error()) return [];
+    return this.contentResource.value() ?? [];
+  });
   readonly canWrite = this.facade.canWrite;
   readonly courseName = computed(() => {
     const cohort = this.facade.cohort();
@@ -277,6 +325,18 @@ export class SectionSettingsPageComponent {
   ]);
   readonly isSaving = signal(false);
   readonly saveError = signal('');
+  readonly isPublishingContent = signal(false);
+  readonly contentRequestError = signal('');
+  readonly contentFeedback = computed(() => {
+    const mutationError = this.contentRequestError();
+    if (mutationError) return mutationError;
+    const loadError = this.contentResource.error();
+    if (!loadError) return '';
+    if (loadError instanceof HttpErrorResponse && loadError.status === 404) {
+      return '';
+    }
+    return 'No se pudieron cargar los recursos publicados. Podés intentar publicar uno igualmente.';
+  });
   readonly successMessage = signal('');
   readonly isRestrictionsOpen = signal(false);
   readonly isSavingRestrictions = signal(false);
@@ -306,8 +366,15 @@ export class SectionSettingsPageComponent {
   });
   readonly availablePrerequisiteSections = computed<readonly CourseSectionItem[]>(() => {
     const currentSectionId = this.sectionId();
+    const currentSection = this.section();
+    const parentId = currentSection?.parentSectionId ?? currentSectionId;
     return (this.sectionListResource.value()?.content ?? []).filter(
-      candidate => candidate.isActive && candidate.id !== currentSectionId,
+      candidate =>
+        candidate.isActive &&
+        candidate.id !== currentSectionId &&
+        candidate.parentSectionId === parentId &&
+        (currentSection?.parentSectionId == null ||
+          candidate.orderIndex < (currentSection?.orderIndex ?? Number.MAX_SAFE_INTEGER)),
     );
   });
   readonly sectionListError = computed(() => {
@@ -316,6 +383,7 @@ export class SectionSettingsPageComponent {
       ? 'No se pudieron cargar las secciones disponibles. Reintentá abriendo nuevamente el editor.'
       : '';
   });
+
   readonly restrictionLoadError = computed(() => {
     const error = this.restrictionResource.error();
     return error instanceof HttpErrorResponse
@@ -359,6 +427,74 @@ export class SectionSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => this.saveError.set(settingsErrorMessage(error)),
       });
+  }
+
+  publishFile(file: File): void {
+    const section = this.section();
+    if (!section || !this.canWrite() || this.isPublishingContent()) return;
+    this.isPublishingContent.set(true);
+    this.contentRequestError.set('');
+    this.contentService
+      .publish(section.courseCohortId, { type: 'FILE', title: file.name, file }, section.id)
+      .pipe(finalize(() => this.isPublishingContent.set(false)))
+      .subscribe({
+        next: () => {
+          this.contentResource.reload();
+          this.successMessage.set('El archivo se publicó correctamente.');
+        },
+        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+      });
+  }
+
+  publishExternal(value: ExternalContentFormValue): void {
+    const section = this.section();
+    if (!section || !this.canWrite() || this.isPublishingContent()) return;
+    const title = value.title.trim();
+    const urlError = validateExternalUrl(value.externalUrl);
+    if (!title) {
+      this.contentRequestError.set('El título es obligatorio.');
+      return;
+    }
+    if (urlError) {
+      this.contentRequestError.set(urlError);
+      return;
+    }
+    this.isPublishingContent.set(true);
+    this.contentRequestError.set('');
+    this.contentService
+      .publish(
+        section.courseCohortId,
+        { type: value.type, title, url: value.externalUrl },
+        section.id,
+      )
+      .pipe(finalize(() => this.isPublishingContent.set(false)))
+      .subscribe({
+        next: () => {
+          this.contentResource.reload();
+          this.successMessage.set('El recurso se publicó correctamente.');
+        },
+        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+      });
+  }
+
+  deleteContent(contentId: string): void {
+    if (!this.canWrite() || this.isPublishingContent()) return;
+    this.isPublishingContent.set(true);
+    this.contentRequestError.set('');
+    this.contentService
+      .deleteContent(contentId)
+      .pipe(finalize(() => this.isPublishingContent.set(false)))
+      .subscribe({
+        next: () => {
+          this.contentResource.reload();
+          this.successMessage.set('El recurso se eliminó correctamente.');
+        },
+        error: (error: unknown) => this.contentRequestError.set(contentErrorMessage(error)),
+      });
+  }
+
+  setResourcesTabActive(tab: 'settings' | 'resources'): void {
+    this.isResourcesTabActive.set(tab === 'resources');
   }
 
   navigateBreadcrumb(item: GenericBreadcrumbItem): void {

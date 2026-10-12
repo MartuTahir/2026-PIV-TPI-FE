@@ -143,6 +143,22 @@ describe('authInterceptor', () => {
       expect(toastSpy.error).not.toHaveBeenCalled();
     });
 
+    it('does not toast a duplicate roster entry, which the page shows inline', () => {
+      httpClient.get('/api/data').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/data').flush(
+        {
+          type: 'https://api.example.com/errors/duplicate-roster-entry',
+          status: 409,
+          title: 'Conflict',
+          detail: 'Email already in the roster',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(toastSpy.error).not.toHaveBeenCalled();
+    });
+
     it('does not toast an unknown error when the request sets SKIP_ERROR_TOAST, but still fails the caller', () => {
       let errorResponse: unknown;
       const context = new HttpContext().set(SKIP_ERROR_TOAST, true);

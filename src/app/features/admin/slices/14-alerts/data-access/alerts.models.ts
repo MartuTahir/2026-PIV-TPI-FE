@@ -89,3 +89,14 @@ export const ALERT_INDICATORS: AlertIndicator[] = [
   'CSAT_SATISFACTION',
   'CSAT_DETRACTORS',
 ];
+
+/**
+ * Indicators with operational telemetry and active data feeds in the backend.
+ * Indicators without operational feeds (DROPOUT_RATE, CSAT_SATISFACTION, CSAT_DETRACTORS)
+ * are excluded from creation to prevent configuring thresholds that can never trigger.
+ */
+export const OPERATIONAL_ALERT_INDICATORS: AlertIndicator[] = [
+  'FAILURE_RATE',
+  'INACTIVITY_DAYS',
+  'HIGH_RISK_STUDENTS_RATE',
+];

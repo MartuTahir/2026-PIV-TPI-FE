@@ -1,7 +1,47 @@
-import { HistoryAuthorInfo, HistoryUser } from './parameter-history.model';
+import { UserLookup } from '../../../data-access/user-lookup.service';
+import {
+  HistoryAuthorInfo,
+  HistoryUser,
+  HistoryVersionView,
+  ParameterHistoryEntry,
+} from './parameter-history.model';
 
-/** Shown while the users directory is still loading and the author is not known yet. */
+/** Shown while the account of the author is still being looked up. */
 const LOADING_AUTHOR_LABEL = 'Cargando autor…';
+
+/** True for a write made by the platform itself (no author, or any `SYSTEM*` actor). */
+export function isSystemAuthor(changedBy: string | null | undefined): boolean {
+  return !changedBy || changedBy.startsWith('SYSTEM');
+}
+
+/**
+ * Account ids to look up for a history: each real author once, in order of appearance. System
+ * actors are not accounts, so they are never asked for.
+ */
+export function historyAuthorIds(entries: readonly ParameterHistoryEntry[]): string[] {
+  return [
+    ...new Set(entries.map(entry => entry.changedBy).filter(author => !isSystemAuthor(author))),
+  ];
+}
+
+/**
+ * Indexes the accounts looked up, as the history names them. The key is always the id that was
+ * asked for (what the history carries in `changedBy`), never the `id` of the answer: users-service
+ * may write the same id in another form (e.g. another letter case) and the author would not be
+ * found. An account without names falls back to its email; one with neither is left out, so the
+ * history keeps showing its identifier.
+ */
+export function toHistoryUserMap(users: ReadonlyMap<string, UserLookup>): Map<string, HistoryUser> {
+  const map = new Map<string, HistoryUser>();
+  for (const [requestedId, user] of users) {
+    const name = [user.firstNames, user.lastNames].filter(Boolean).join(' ').trim();
+    const fullName = name || user.email;
+    if (fullName) {
+      map.set(requestedId, { fullName, email: user.email });
+    }
+  }
+  return map;
+}
 
 /**
  * Resolves an author identifier into what the history displays: name, optional email and
@@ -14,7 +54,7 @@ const LOADING_AUTHOR_LABEL = 'Cargando autor…';
 export function formatHistoryAuthor(
   changedBy: string | null | undefined,
   userMap?: Map<string, HistoryUser>,
-  directoryLoading = false,
+  authorLoading = false,
 ): HistoryAuthorInfo {
   if (!changedBy) {
     return { displayName: 'Sistema', tooltip: 'SYSTEM' };
@@ -26,13 +66,40 @@ export function formatHistoryAuthor(
   if (user) {
     return {
       displayName: user.fullName,
-      // The directory falls back to the email when a user has no names: show it only once.
-      email: user.email !== user.fullName ? user.email : undefined,
+      // The name falls back to the email when a user has no names: show it only once.
+      email: user.email && user.email !== user.fullName ? user.email : undefined,
       tooltip: changedBy,
     };
   }
   return {
-    displayName: directoryLoading ? LOADING_AUTHOR_LABEL : changedBy,
+    displayName: authorLoading ? LOADING_AUTHOR_LABEL : changedBy,
     tooltip: changedBy,
   };
+}
+
+/** What `UserLookupService` knows so far: the accounts it resolved and the ids it could not. */
+export interface HistoryAuthorLookups {
+  users: ReadonlyMap<string, UserLookup>;
+  unknown: ReadonlySet<string>;
+  failed: ReadonlySet<string>;
+}
+
+/**
+ * Newest version first, each with its author resolved, so the history page and the catalog
+ * side panel render the same list. An author reads as loading until its own lookup answers,
+ * in whatever way; after a 404 or a failure it falls back to its identifier.
+ */
+export function withHistoryAuthors(
+  entries: readonly ParameterHistoryEntry[],
+  lookups: HistoryAuthorLookups,
+): HistoryVersionView[] {
+  const userMap = toHistoryUserMap(lookups.users);
+  const settled = (id: string): boolean =>
+    lookups.users.has(id) || lookups.unknown.has(id) || lookups.failed.has(id);
+  return [...entries]
+    .sort((a, b) => b.version - a.version)
+    .map(entry => ({
+      ...entry,
+      author: formatHistoryAuthor(entry.changedBy, userMap, !settled(entry.changedBy)),
+    }));
 }

@@ -108,6 +108,12 @@ describe('IngestionMonitorPageComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  /** Opens a source's events, as clicking its card does. */
+  function openSource(sourceTeam = 'T03'): void {
+    fixture.componentInstance.openSource(sourceTeam);
+    fixture.detectChanges();
+  }
+
   it('init_resourcesWithoutValue_defaultsToEmptyLists', async () => {
     // GIVEN / WHEN
     await createFixture({}, {});
@@ -115,50 +121,75 @@ describe('IngestionMonitorPageComponent', () => {
     // THEN
     expect(fixture.componentInstance.sourceStats()).toEqual([]);
     expect(fixture.componentInstance.events()).toEqual([]);
-    expect(fixture.componentInstance.sourceOptions()).toEqual([{ value: '', label: 'Todos' }]);
   });
 
-  it('init_dataLoaded_rendersSummaryAndTable', async () => {
+  it('overview_dataLoaded_showsOnlyTheSourcesNotTheEvents', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats] }, { value: [event] });
 
     // THEN
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
-    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
-    expect(element().textContent).toContain('Últimos 50 eventos');
+    expect(element().querySelector('app-ingestion-events-table')).toBeNull();
+    expect(element().querySelector('app-freshness-header-badge')).toBeNull();
   });
 
-  it('header_freshnessLoaded_showsOverallFreshnessBadge', async () => {
-    // GIVEN / WHEN
-    await createFixture({ value: [stats] }, { value: [] });
+  it('cardClicked_opensThatSourceEventsAndBackReturnsToTheOverview', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    element().querySelector<HTMLButtonElement>('.source-card')?.click();
+    fixture.detectChanges();
 
     // THEN
-    const badge = element().querySelector('header app-freshness-header-badge');
-    expect(badge?.textContent).toContain('✓ Datos sincronizados');
+    expect(capturedSourceTeam?.()).toBe('T03');
+    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
+    expect(element().querySelector('.view-head h3')?.textContent).toContain('T03');
+
+    // WHEN
+    fixture.componentInstance.closeSource();
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-events-table')).toBeNull();
   });
 
-  it('header_freshnessLoading_hidesTheBadge', async () => {
+  it('detail_header_showsTheStateOfTheOpenSource', async () => {
+    // GIVEN
+    await createFixture({ value: [stats] }, { value: [event] });
+
+    // WHEN
+    openSource();
+
+    // THEN
+    expect(element().querySelector('.view-head')?.textContent).toContain('Al día');
+  });
+
+  it('overview_freshnessLoading_showsASpinner', async () => {
     // GIVEN / WHEN
     await createFixture({ isLoading: true }, { value: [] });
 
     // THEN
-    expect(element().querySelector('app-freshness-header-badge')).toBeNull();
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
   });
 
-  it('header_freshnessFailed_hidesTheBadge', async () => {
+  it('overview_freshnessFailed_showsTheError', async () => {
     // GIVEN / WHEN
     await createFixture({ error: new Error('boom') }, { value: [] });
 
     // THEN
-    expect(element().querySelector('app-freshness-header-badge')).toBeNull();
+    expect(element().textContent).toContain('No se pudo cargar la frescura por tema.');
+    expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
   });
 
-  it('freshnessReloading_withPreviousValue_keepsBadgeAndCardsInsteadOfSpinner', async () => {
+  it('freshnessReloading_withPreviousValue_keepsTheSourcesInsteadOfSpinner', async () => {
     // GIVEN / WHEN
     await createFixture({ value: [stats], isLoading: true }, { value: [] });
 
     // THEN
-    expect(element().querySelector('app-freshness-header-badge')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
     expect(element().querySelector('generic-spinner')).toBeNull();
   });
@@ -168,7 +199,7 @@ describe('IngestionMonitorPageComponent', () => {
     await createFixture({ value: [stats] }, { value: [event] });
 
     // WHEN
-    element().querySelector<HTMLElement>('header generic-button')?.click();
+    element().querySelector<HTMLElement>('.refresh')?.click();
 
     // THEN
     expect(freshness.reloadCalls).toBe(1);
@@ -194,52 +225,22 @@ describe('IngestionMonitorPageComponent', () => {
     }
   });
 
-  it('sourceOptions_statsLoaded_addsOneOptionPerSourceAfterAll', async () => {
-    // GIVEN / WHEN
-    await createFixture({ value: [stats, { ...stats, sourceTeam: 'T02' }] }, { value: [] });
-
-    // THEN
-    expect(fixture.componentInstance.sourceOptions()).toEqual([
-      { value: '', label: 'Todos' },
-      { value: 'T03', label: 'T03' },
-      { value: 'T02', label: 'T02' },
-    ]);
-  });
-
-  it('selectedSourceTeam_changed_isForwardedToEventsResource', async () => {
+  it('detail_eventsLoading_showsASpinner', async () => {
     // GIVEN
-    await createFixture({ value: [stats] }, { value: [event] });
-    expect(capturedSourceTeam?.()).toBe('');
+    await createFixture({ value: [stats] }, { isLoading: true });
 
     // WHEN
-    fixture.componentInstance.selectedSourceTeam.set('T03');
+    openSource();
 
     // THEN
-    expect(capturedSourceTeam?.()).toBe('T03');
+    expect(element().querySelector('generic-spinner')).not.toBeNull();
+    expect(element().querySelector('app-ingestion-events-table')).toBeNull();
   });
 
-  it('init_bothLoading_showsTwoSpinners', async () => {
-    // GIVEN / WHEN
-    await createFixture({ isLoading: true }, { isLoading: true });
-
-    // THEN
-    expect(element().querySelectorAll('generic-spinner').length).toBe(2);
-    expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-  });
-
-  it('freshnessError_eventsOk_showsErrorOnlyForSummary', async () => {
-    // GIVEN / WHEN
-    await createFixture({ error: new Error('boom') }, { value: [event] });
-
-    // THEN
-    expect(element().textContent).toContain('No se pudo cargar la frescura por tema.');
-    expect(element().querySelector('app-ingestion-summary-panel')).toBeNull();
-    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
-  });
-
-  it('eventsError_retryClicked_reloadsOnlyEvents', async () => {
+  it('detail_eventsError_retryClicked_reloadsOnlyEvents', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { error: new Error('boom') });
+    openSource();
     expect(element().textContent).toContain('No se pudieron cargar los eventos de ingesta.');
 
     // WHEN
@@ -250,13 +251,12 @@ describe('IngestionMonitorPageComponent', () => {
     expect(freshness.reloadCalls).toBe(0);
   });
 
-  it('freshnessError_firstLoad_rendersWithoutThrowingAndKeepsTheEventsTable', async () => {
+  it('freshnessError_firstLoad_rendersWithoutThrowing', async () => {
     // GIVEN / WHEN: value() throws while in error, as in the real resource
     await createFixture({ error: new Error('boom') }, { value: [event] });
 
     // THEN
-    expect(fixture.componentInstance.sourceOptions()).toEqual([{ value: '', label: 'Todos' }]);
-    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
+    expect(fixture.componentInstance.sourceStats()).toEqual([]);
   });
 
   it('freshnessReloadFails_afterGoodData_keepsLastDataWithANotice', async () => {
@@ -268,48 +268,27 @@ describe('IngestionMonitorPageComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(element().querySelector('app-freshness-header-badge')).not.toBeNull();
     expect(element().querySelector('app-ingestion-summary-panel')).not.toBeNull();
     expect(element().textContent).toContain('No se pudo actualizar la frescura');
     expect(element().textContent).not.toContain('No se pudo cargar la frescura por tema.');
-    expect(fixture.componentInstance.sourceOptions().map(option => option.value)).toEqual([
-      '',
+    expect(fixture.componentInstance.sourceStats().map(source => source.sourceTeam)).toEqual([
       'T03',
     ]);
-    expect(element().querySelector('app-ingestion-events-table')).not.toBeNull();
   });
 
-  it('freshnessReloadFails_afterSyncedData_headerBadgeStopsShowingSynced', async () => {
-    // GIVEN
-    await createFixture({ value: [stats] }, { value: [] });
-    // Only the visible badge: the hidden detail names the last known status.
-    const badge = (): Element | null =>
-      element().querySelector('header app-freshness-header-badge generic-badge');
-    expect(badge()?.textContent).toContain('✓ Datos sincronizados');
-
-    // WHEN
-    freshness.set({ error: new Error('503') });
-    fixture.detectChanges();
-
-    // THEN
-    expect(badge()?.textContent).toContain('Sin actualizar');
-    expect(badge()?.textContent).not.toContain('✓ Datos sincronizados');
-  });
-
-  it('freshnessReloadFails_thenRecovers_headerBadgeShowsSyncedAgain', async () => {
+  it('freshnessReloadFails_thenRecovers_dropsTheStaleDataNotice', async () => {
     // GIVEN
     await createFixture({ value: [stats] }, { value: [] });
     freshness.set({ error: new Error('503') });
     fixture.detectChanges();
+    expect(element().textContent).toContain('No se pudo actualizar la frescura');
 
     // WHEN
     freshness.set({ value: [{ ...stats, minutesSinceLastEvent: 1 }] });
     fixture.detectChanges();
 
     // THEN
-    const badge = element().querySelector('header app-freshness-header-badge generic-badge');
-    expect(badge?.textContent).toContain('✓ Datos sincronizados');
-    expect(badge?.textContent).not.toContain('Sin actualizar');
+    expect(element().textContent).not.toContain('No se pudo actualizar la frescura');
   });
 
   it('freshnessReloadFails_retryClicked_reloadsAndRecovers', async () => {

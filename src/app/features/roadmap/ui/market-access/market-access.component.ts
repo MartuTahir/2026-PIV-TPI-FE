@@ -1,38 +1,40 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
+/** Which action the banner forwards: the in-world shop entrance or the Market screen. */
+export type MarketAccessMode = 'enter-shop' | 'open-market';
+
 /**
- * Prompt shown next to the market marker of the hexagonal world. The world does
- * not sell anything: Accounting owns the items (acta Roadmap <-> Accounting v1,
- * section 2) and Roadmap only links out to the real Market screen, so this
- * component asks the page to navigate instead of holding any commerce state.
+ * Prompt shown for the market of the hexagonal world. It forwards the action the
+ * consumer selects through {@link MarketAccessMode}: at the world entrance it
+ * emits `enterShop` (opens the 3D shop interior), inside the interior it emits
+ * `openMarket` (navigates to the real Market, which owns all commerce per acta
+ * Roadmap <-> Accounting v1, section 2). The component never decides, holds no
+ * commerce state and never sells locally.
  */
 @Component({
   selector: 'app-market-access',
-  imports: [GenericBadge, GenericButton],
+  imports: [GenericBadge, GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="market-access" aria-live="polite">
-      <span class="market-access-icon">🏪</span>
+    <aside class="market-access" aria-live="polite" [class.reduced-motion]="reducedMotion">
+      <span class="market-access-icon" aria-hidden="true">🏪</span>
       <div>
         <div class="market-access-head">
-          <h2 class="market-access-title title-font">Mercado</h2>
-          <generic-badge tone="gold" size="sm">ABIERTO</generic-badge>
+          <h2 class="market-access-title title-font">{{ 'market.title' | t }}</h2>
+          <generic-badge tone="gold" size="sm">{{ 'market.open' | t }}</generic-badge>
         </div>
         <p class="market-access-hint">
-          Pulsa
+          {{ 'market.pressAction' | t }}
           <kbd class="market-access-key">E</kbd>
-          o pulsa para abrir el Mercado
+          {{ mode() === 'enter-shop' ? ('market.enterShop' | t) : ('market.openMarket' | t) }}
         </p>
       </div>
-      <generic-button
-        variant="gold"
-        size="sm"
-        class="market-access-cta"
-        (click)="openMarket.emit()"
-      >
-        Ir al Mercado 🏪
+      <generic-button variant="gold" size="sm" class="market-access-cta" (click)="onActivate()">
+        {{ mode() === 'enter-shop' ? ('market.enterCta' | t) : ('market.openCta' | t) }}
       </generic-button>
     </aside>
   `,
@@ -46,12 +48,12 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
       align-items: center;
       gap: 0.875rem;
       padding: 0.875rem 1.25rem;
-      border: 2px solid rgb(251 191 36 / 0.8);
+      border: 2px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 80%, transparent);
       border-radius: 1rem;
-      background: rgb(28 30 43 / 0.95);
+      background: color-mix(in srgb, var(--tpi-surface, #1c1e2b) 95%, transparent);
       backdrop-filter: blur(12px);
       box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
-      color: #fff;
+      color: var(--tpi-text, #ffffff);
       transform: translateX(-50%);
       animation: market-access-bounce 1s infinite;
     }
@@ -73,6 +75,9 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
         animation: none;
       }
     }
+    .market-access.reduced-motion {
+      animation: none;
+    }
     .market-access-icon {
       font-size: 1.875rem;
     }
@@ -85,22 +90,22 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
       font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.025em;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
     .market-access-hint {
       margin-top: 0.125rem;
       font-size: 10px;
-      color: #d1d5db;
+      color: var(--tpi-text-secondary, #d1d5db);
     }
     .market-access-key {
       padding: 0 0.375rem;
-      border: 1px solid rgb(251 191 36 / 0.5);
+      border: 1px solid color-mix(in srgb, var(--tpi-warning, #fbbf24) 50%, transparent);
       border-radius: 0.25rem;
-      background: rgb(245 158 11 / 0.2);
+      background: color-mix(in srgb, var(--tpi-warning, #f59e0b) 20%, transparent);
       font:
         700 0.75rem ui-monospace,
         monospace;
-      color: #fcd34d;
+      color: var(--tpi-warning, #fcd34d);
     }
     .market-access-cta {
       margin-left: 0.5rem;
@@ -113,6 +118,28 @@ import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
   `,
 })
 export class MarketAccessComponent {
-  /** Asks the page to open the Market; the banner itself holds no state. */
+  /** World entrance (`enter-shop`) or prompt inside the shop (`open-market`). */
+  readonly mode = input.required<MarketAccessMode>();
+
+  /** Asks the page to open the 3D shop interior. */
+  readonly enterShop = output<void>();
+
+  /** Asks the page to open the Market screen; the banner itself holds no state. */
   readonly openMarket = output<void>();
+
+  protected onActivate(): void {
+    if (this.mode() === 'enter-shop') this.enterShop.emit();
+    else this.openMarket.emit();
+  }
+
+  protected readonly reducedMotion = prefersReducedMotion();
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  } catch {
+    return false;
+  }
 }

@@ -21,6 +21,8 @@ export const ACCOUNTING_ENDPOINTS = {
   myCoinsMovements: (courseId: string): string => `${accounts(courseId)}/me/coins-movements`,
   /** STUDENT: own lives movements, paged. */
   myLivesMovements: (courseId: string): string => `${accounts(courseId)}/me/lives-movements`,
+  /** STUDENT: own coins reserved by Market orders still in progress (PENDING holds). */
+  myCoinHolds: (courseId: string): string => `${accounts(courseId)}/me/coin-holds`,
 
   /** ADMIN, PROFESSOR: balance and lives of a student. */
   studentAccount: (courseId: string, studentId: string): string => student(courseId, studentId),

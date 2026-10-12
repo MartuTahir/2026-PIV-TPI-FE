@@ -43,6 +43,18 @@ describe('ParameterValueComponent', () => {
     expect(texts('dd')).toEqual(['100 XP', '250 XP', '500 XP']);
   });
 
+  it('should put the unit next to every number', async () => {
+    await render({ easy: 100, hard: 500, medium: 250 }, 'PAR-01');
+
+    expect(texts('dd .unit')).toEqual(['XP', 'XP', 'XP']);
+  });
+
+  it('should give each label a tooltip with its full text', async () => {
+    await render({ avatarBorder: 150 }, 'PAR-07');
+
+    expect(element().querySelector('dt')?.getAttribute('title')).toBe('Borde de avatar');
+  });
+
   it('should never print the raw JSON of a flat object', async () => {
     await render({ easy: 100, medium: 250, hard: 500 }, 'PAR-01');
 

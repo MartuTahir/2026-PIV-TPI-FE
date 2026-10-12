@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -14,7 +15,11 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
 
 class ExternalGroupsServiceStub {
-  watch() {
+  watch(): {
+    isLoading: ReturnType<typeof signal<boolean>>;
+    error: ReturnType<typeof signal<unknown>>;
+    value: ReturnType<typeof signal<undefined>>;
+  } {
     return {
       isLoading: signal(false),
       error: signal<unknown>(null),
@@ -100,6 +105,7 @@ describe('CohortSettingsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSettingsPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },

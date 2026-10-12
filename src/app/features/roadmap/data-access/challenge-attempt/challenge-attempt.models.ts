@@ -1,0 +1,43 @@
+/**
+ * Attempt kind the Motor creates for a node (mirror of the backend's `GateDtos.AttemptType`,
+ * HU-48 T6): derived from the node's lives policy — STANDARD -> NORMAL, RECOVERY -> LIVES,
+ * LLM -> LLM.
+ */
+export type AttemptKind = 'NORMAL' | 'LIVES' | 'LLM';
+
+/**
+ * Why the gate blocks opening an attempt (mirror of the backend's `GateReason`, v3 vocabulary).
+ * A value the front does not know yet is read as `unknown` instead of breaking the screen.
+ */
+export type GateReason =
+  | 'not_enrolled'
+  | 'course_archived'
+  | 'content_not_read'
+  | 'prerequisite_pending'
+  | 'no_lives'
+  | 'group_restricted'
+  | 'unknown';
+
+/**
+ * Decision of the gate `GET /roadmap/courses/{courseId}/students/{studentId}/nodes/{nodeId}/eligibility`
+ * (`data` of the platform envelope). `reason` is null only when `eligible` is true.
+ */
+export interface ChallengeEligibility {
+  eligible: boolean;
+  reason: GateReason | null;
+  /** Challenge of the Motor linked to the node; null when the node has none. */
+  challengeId: string | null;
+  attemptType: AttemptKind;
+}
+
+/** Node types that open a Motor attempt through the roadmap. */
+export type AttemptNodeType = 'practical-challenge' | 'theoretical-challenge';
+
+/** Everything the gate and the Motor need to open one attempt, in the same tab. */
+export interface OpenAttemptCommand {
+  courseId: string;
+  nodeId: string;
+  /** Challenge configured on the node; the gate can override it with the Motor's own id. */
+  challengeId: string;
+  nodeType: AttemptNodeType;
+}

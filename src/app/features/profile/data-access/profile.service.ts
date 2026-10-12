@@ -10,6 +10,11 @@ import {
   WhitelistRequest,
 } from '../../admin/data-access/admin-users.model';
 import { ProfileDetails, UpdateProfileDetailsRequest } from './profile-details.models';
+import {
+  NotificationPreferenceKey,
+  NotificationPreferencesResponse,
+  NotificationPreferencesService,
+} from './notification-preferences.service';
 
 /** Presigned upload target returned by users-service for an avatar PUT. */
 export interface AvatarUploadUrl {
@@ -49,6 +54,18 @@ export interface StudentEnrollment {
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly notificationPreferencesService = inject(NotificationPreferencesService);
+
+  notificationPreferences(): Observable<NotificationPreferencesResponse> {
+    return this.notificationPreferencesService.get();
+  }
+
+  updateNotificationPreference(
+    key: NotificationPreferenceKey,
+    enabled: boolean,
+  ): Observable<NotificationPreferencesResponse> {
+    return this.notificationPreferencesService.update(key, enabled);
+  }
 
   /**
    * The signed-in user, read from the Gateway.

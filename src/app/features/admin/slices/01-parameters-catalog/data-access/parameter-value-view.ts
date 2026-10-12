@@ -18,6 +18,8 @@ export interface ParameterValueEntry {
   readonly key: string;
   readonly label: string;
   readonly text: string;
+  /** Unit shown next to the number; absent for text, booleans, dashes and unitless parameters. */
+  readonly unit?: string;
 }
 
 /**
@@ -27,7 +29,7 @@ export interface ParameterValueEntry {
  */
 export type ParameterValueView =
   | { readonly kind: 'empty' }
-  | { readonly kind: 'scalar'; readonly text: string }
+  | { readonly kind: 'scalar'; readonly text: string; readonly unit?: string }
   | { readonly kind: 'entries'; readonly entries: readonly ParameterValueEntry[] }
   | { readonly kind: 'raw'; readonly json: string };
 
@@ -50,7 +52,7 @@ export function buildParameterValueView(
     (parameterKey ? ownValue(PARAMETER_VALUE_DISPLAY, parameterKey) : undefined) ?? {};
 
   if (isPrimitive(value)) {
-    return { kind: 'scalar', text: formatPrimitive(value, display) };
+    return { kind: 'scalar', ...formatPrimitive(value, display) };
   }
   if (isFlatRecord(value)) {
     return { kind: 'entries', entries: buildEntries(value, display) };
@@ -65,7 +67,7 @@ function buildEntries(
   return orderKeys(Object.keys(record), display).map(key => ({
     key,
     label: (display.entryLabels && ownValue(display.entryLabels, key)) ?? humanizeEntryKey(key),
-    text: formatPrimitive(record[key], display),
+    ...formatPrimitive(record[key], display),
   }));
 }
 
@@ -85,18 +87,22 @@ export function orderKeys(keys: string[], display: ParameterValueDisplay): strin
   return [...keys].sort((a, b) => rank(a) - rank(b));
 }
 
-function formatPrimitive(value: Primitive, display: ParameterValueDisplay): string {
+/** Splits a value into its text and, for numbers, the unit that goes next to it. */
+function formatPrimitive(
+  value: Primitive,
+  display: ParameterValueDisplay,
+): { text: string; unit?: string } {
   if (value === null) {
-    return EMPTY_TEXT;
+    return { text: EMPTY_TEXT };
   }
   if (typeof value === 'boolean') {
-    return value ? 'Sí' : 'No';
+    return { text: value ? 'Sí' : 'No' };
   }
   if (typeof value === 'string') {
-    return value;
+    return { text: value };
   }
-  const number = `${display.prefix ?? ''}${value.toLocaleString(NUMBER_LOCALE)}`;
-  return display.unit ? `${number} ${display.unit}` : number;
+  const text = `${display.prefix ?? ''}${value.toLocaleString(NUMBER_LOCALE)}`;
+  return display.unit ? { text, unit: display.unit } : { text };
 }
 
 function isPrimitive(value: unknown): value is string | number | boolean {

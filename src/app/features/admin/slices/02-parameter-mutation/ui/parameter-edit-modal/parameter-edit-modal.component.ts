@@ -7,7 +7,13 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericIconButton,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
 
 import {
   humanizeEntryKey,
@@ -21,8 +27,24 @@ import {
   REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
-import { validateParameterValue } from '../../data-access/parameter-value.validator';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import {
+  BASE_DIFFICULTIES,
+  MIN_LEVEL_CURVE_COUNT,
+  validateParameterValue,
+} from '../../data-access/parameter-value.validator';
+
+/** Parameters whose set of options the admin can grow with the + button. */
+const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
+
+/** Level curve: new options are the next levels, so their names are not typed. */
+const LEVEL_CURVE_KEY = 'PAR-09';
+
+/** An option the admin is adding on top of the existing ones, before saving. */
+interface ExtraOption {
+  readonly id: number;
+  readonly name: string;
+  readonly value: number | undefined;
+}
 
 const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'mensual', label: 'Mensual' },
@@ -44,135 +66,244 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   selector: 'app-parameter-edit-modal',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
-    GenericDrawer,
+    GenericIconButton,
     GenericTextarea,
     ParameterValueComponent,
   ],
+  host: {
+    '(document:keydown.escape)': 'onEscape()',
+  },
   template: `
-    <generic-drawer
-      [open]="true"
-      title="Modificar parámetro"
-      [subtitle]="parameter().key"
-      size="md"
-      [dismissable]="!submitting()"
-      (closed)="cancelled.emit()"
-    >
-      <form class="form" (submit)="submit($event)" novalidate>
-        @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo modificar el parámetro">
-            <p>{{ requestError() }}</p>
-          </generic-callout>
-        }
-
-        <generic-callout tone="gold" title="Este cambio no es retroactivo">
-          <p>Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.</p>
-        </generic-callout>
-
-        <!-- Current parameter value presentation -->
-        <div class="current-value-section">
-          <span class="section-label">Valor vigente actual (v{{ parameter().version }})</span>
-          <div class="current-value-card">
-            <app-parameter-value [value]="parameter().value" [parameterKey]="parameter().key" />
-          </div>
+    <div class="edit-panel" role="region" aria-label="Modificar parámetro">
+      <header class="panel-header">
+        <div class="title-group">
+          <h3 class="panel-title">Modificar parámetro</h3>
+          <span class="panel-subtitle">{{ parameter().key }}</span>
         </div>
+        <button
+          genericIconButton
+          size="sm"
+          type="button"
+          aria-label="Cerrar panel de edición"
+          [disabled]="submitting()"
+          (click)="cancelled.emit()"
+        >
+          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </header>
 
-        <!-- Visual editor for new value -->
-        <div class="visual-editor-section">
-          <span class="section-label">Nuevo valor a aplicar</span>
+      <form class="form" (submit)="submit($event)" novalidate>
+        <div class="form-body">
+          @if (requestError()) {
+            <generic-callout tone="danger" title="No se pudo modificar el parámetro">
+              <p>{{ requestError() }}</p>
+            </generic-callout>
+          }
 
-          @if (isPar15()) {
-            <div class="field-group">
-              <label class="field-label" for="par15-select">Frecuencia de actualización</label>
-              <select
-                id="par15-select"
-                class="field-select"
-                [disabled]="submitting()"
-                [value]="stringScalarValue()"
-                (change)="onSelectChange($event)"
-              >
-                @for (opt of par15Options; track opt.value) {
-                  <option [value]="opt.value">{{ opt.label }}</option>
-                }
-              </select>
+          <generic-callout tone="warning" title="Este cambio no es retroactivo">
+            <p>Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.</p>
+          </generic-callout>
+
+          <!-- Current parameter value presentation -->
+          <div class="current-value-section">
+            <span class="section-label">Valor vigente actual (v{{ parameter().version }})</span>
+            <div class="current-value-card">
+              <app-parameter-value [value]="parameter().value" [parameterKey]="parameter().key" />
             </div>
-          } @else if (isObjectRecord()) {
-            <div class="object-fields-grid">
-              @for (field of objectFields(); track field.key) {
-                <div class="field-group">
-                  <label class="field-label" [htmlFor]="'field-' + field.key">
-                    {{ field.label }}
-                  </label>
-                  <div class="input-with-unit">
-                    @if (prefixLabel()) {
-                      <span class="prefix-badge">{{ prefixLabel() }}</span>
-                    }
-                    <input
-                      [id]="'field-' + field.key"
-                      type="number"
-                      class="field-input"
-                      [value]="field.value ?? ''"
-                      [disabled]="submitting()"
-                      (input)="onObjectPropertyChange(field.key, $event)"
-                    />
-                    @if (unitLabel()) {
-                      <span class="unit-badge">{{ unitLabel() }}</span>
-                    }
-                  </div>
-                </div>
-              }
-            </div>
-          } @else if (isNumericScalar()) {
-            <div class="field-group">
-              <div class="input-with-unit">
-                @if (prefixLabel()) {
-                  <span class="prefix-badge">{{ prefixLabel() }}</span>
-                }
-                <input
-                  type="number"
-                  class="field-input"
-                  aria-label="Nuevo valor numérico"
-                  [value]="numericScalarValue()"
+          </div>
+
+          <!-- Visual editor for new value -->
+          <div class="visual-editor-section">
+            <span class="section-label">Nuevo valor a aplicar</span>
+
+            @if (isPar15()) {
+              <div class="field-group">
+                <label class="field-label" for="par15-select">Frecuencia de actualización</label>
+                <select
+                  id="par15-select"
+                  class="field-select"
                   [disabled]="submitting()"
-                  (input)="onNumericChange($event)"
-                  placeholder="Ingrese el nuevo valor numérico"
-                />
-                @if (unitLabel()) {
-                  <span class="unit-badge">{{ unitLabel() }}</span>
+                  [value]="stringScalarValue()"
+                  (change)="onSelectChange($event)"
+                >
+                  @for (opt of par15Options; track opt.value) {
+                    <option [value]="opt.value">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+            } @else if (isObjectRecord()) {
+              <div class="object-fields-grid">
+                @for (field of objectFields(); track field.key) {
+                  <div class="field-group">
+                    <div class="field-label-row">
+                      <label class="field-label" [htmlFor]="'field-' + field.key">
+                        {{ field.label }}
+                      </label>
+                      @if (canDeleteField(field.key)) {
+                        <button
+                          genericIconButton
+                          size="sm"
+                          type="button"
+                          [attr.aria-label]="'Quitar ' + field.label"
+                          [disabled]="submitting() || isDeleteDisabled(field.key)"
+                          (click)="removeExistingField(field.key)"
+                        >
+                          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      }
+                    </div>
+                    <div class="input-with-unit">
+                      @if (prefixLabel()) {
+                        <span class="prefix-badge">{{ prefixLabel() }}</span>
+                      }
+                      <input
+                        [id]="'field-' + field.key"
+                        type="number"
+                        class="field-input"
+                        [value]="field.value ?? ''"
+                        [disabled]="submitting()"
+                        (input)="onObjectPropertyChange(field.key, $event)"
+                      />
+                      @if (unitLabel()) {
+                        <span class="unit-badge">{{ unitLabel() }}</span>
+                      }
+                    </div>
+                  </div>
                 }
               </div>
-            </div>
-          } @else if (isStringScalar()) {
-            <div class="field-group">
-              <input
-                type="text"
-                class="field-input text-field"
-                aria-label="Nuevo valor de texto"
-                [value]="stringScalarValue()"
-                [disabled]="submitting()"
-                (input)="onStringChange($event)"
-              />
-            </div>
-          }
 
-          @if (valueError()) {
-            <div class="field-error-msg">{{ valueError() }}</div>
-          }
+              @if (isLevelCurve() && totalLevelsCount() <= minLevelCount) {
+                <div class="field-hint level-curve-hint">
+                  La curva debe tener al menos 10 niveles.
+                </div>
+              }
+
+              @if (canAddOptions()) {
+                @for (row of extraRows(); track row.id) {
+                  <div class="extra-row">
+                    @if (hasFixedNames()) {
+                      <span class="extra-name-fixed">{{ row.label }}</span>
+                    } @else {
+                      <div class="input-with-unit">
+                        <input
+                          type="text"
+                          class="field-input"
+                          aria-label="Nombre de la opción nueva"
+                          placeholder="Nombre, ej. Muy fácil"
+                          maxlength="40"
+                          [value]="row.name"
+                          [disabled]="submitting()"
+                          (input)="onExtraName(row.id, $event)"
+                        />
+                      </div>
+                    }
+                    <div class="input-with-unit">
+                      @if (prefixLabel()) {
+                        <span class="prefix-badge">{{ prefixLabel() }}</span>
+                      }
+                      <input
+                        type="number"
+                        class="field-input"
+                        [attr.aria-label]="'Valor de ' + (row.label || 'la opción nueva')"
+                        [value]="row.value ?? ''"
+                        [disabled]="submitting()"
+                        (input)="onExtraValue(row.id, $event)"
+                      />
+                      @if (unitLabel()) {
+                        <span class="unit-badge">{{ unitLabel() }}</span>
+                      }
+                    </div>
+                    <button
+                      genericIconButton
+                      size="sm"
+                      type="button"
+                      [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
+                      [disabled]="submitting() || (isLevelCurve() && isDeleteLevelsDisabled())"
+                      (click)="removeOption(row.id)"
+                    >
+                      <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                }
+                <button
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  class="add-option"
+                  [disabled]="submitting()"
+                  (click)="addOption()"
+                >
+                  <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  Agregar opción
+                </button>
+              }
+            } @else if (isNumericScalar()) {
+              <div class="field-group">
+                <div class="input-with-unit">
+                  @if (prefixLabel()) {
+                    <span class="prefix-badge">{{ prefixLabel() }}</span>
+                  }
+                  <input
+                    type="number"
+                    class="field-input"
+                    aria-label="Nuevo valor numérico"
+                    [value]="numericScalarValue()"
+                    [disabled]="submitting()"
+                    (input)="onNumericChange($event)"
+                    placeholder="Ingrese el nuevo valor numérico"
+                  />
+                  @if (unitLabel()) {
+                    <span class="unit-badge">{{ unitLabel() }}</span>
+                  }
+                </div>
+              </div>
+            } @else if (isStringScalar()) {
+              <div class="field-group">
+                <input
+                  type="text"
+                  class="field-input text-field"
+                  aria-label="Nuevo valor de texto"
+                  [value]="stringScalarValue()"
+                  [disabled]="submitting()"
+                  (input)="onStringChange($event)"
+                />
+              </div>
+            }
+
+            @if (valueError()) {
+              <div class="field-error-msg">{{ valueError() }}</div>
+            }
+            @if (extrasError()) {
+              <div class="field-error-msg">{{ extrasError() }}</div>
+            }
+          </div>
+
+          <!-- Reason of the change -->
+          <generic-textarea
+            label="Motivo del cambio"
+            [required]="true"
+            [hint]="reasonHint"
+            placeholder="Explicá por qué se modifica este parámetro"
+            [rows]="2"
+            [showCount]="true"
+            [maxLength]="500"
+            [error]="reasonError()"
+            [disabled]="submitting()"
+            [(value)]="reason"
+          />
         </div>
-
-        <!-- Reason of the change -->
-        <generic-textarea
-          label="Motivo del cambio"
-          placeholder="Explicá por qué se modifica este parámetro"
-          [rows]="3"
-          [showCount]="true"
-          [maxLength]="500"
-          [error]="reasonError()"
-          [disabled]="submitting()"
-          [(value)]="reason"
-        />
 
         <div class="actions">
           <generic-button
@@ -183,18 +314,74 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           >
             Cancelar
           </generic-button>
-          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+          <generic-button type="submit" variant="primary" [disabled]="!canSubmit()">
             {{ submitting() ? 'Guardando...' : 'Guardar cambio' }}
           </generic-button>
         </div>
       </form>
-    </generic-drawer>
+    </div>
   `,
   styles: `
-    .form {
-      display: grid;
-      gap: 1.15rem;
+    :host {
+      display: block;
+      height: 100%;
+    }
+
+    /* Header and actions stay in place; only the form body scrolls when the panel is short. */
+    .edit-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      /* Same frame as the table next to it, so both edges line up. */
+      background: var(--bg-surface, #14171f);
+      border: var(--border-width, 1px) solid var(--border-subtle, #282f3d);
+      border-radius: var(--radius-card, 8px);
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex: none;
+      padding: 1rem 1.25rem 0.625rem;
+      border-bottom: 1px solid var(--tpi-border, #282f3d);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+      color: var(--tpi-text, #e4e2dc);
+      line-height: 1.25;
+    }
+
+    .panel-subtitle {
+      display: inline-block;
+      margin-top: 0.25rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: var(--tpi-text-secondary, #8f918e);
+    }
+
+    .form {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+      font-family: var(--font-arcade), sans-serif;
+    }
+
+    .form-body {
+      display: grid;
+      flex: 1;
+      gap: 0.9rem;
+      min-height: 0;
+      padding: 0.9rem 1.25rem;
+      overflow-y: auto;
+      align-content: start;
     }
 
     .form p {
@@ -239,6 +426,20 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-family: var(--font-arcade), sans-serif;
     }
 
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .level-curve-hint {
+      font-size: 0.8rem;
+      color: var(--tpi-text-secondary, #8f918e);
+      font-family: var(--font-arcade), sans-serif;
+      margin-top: 0.25rem;
+    }
+
     .object-fields-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -257,6 +458,30 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .input-with-unit:focus-within {
       border-color: var(--border-highlight, #b8a87a);
+      outline: 3px solid var(--focus-glow);
+      outline-offset: 2px;
+    }
+
+    .extra-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .extra-name-fixed {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-primary, #e4e2dc);
+    }
+
+    .add-option {
+      justify-self: start;
+    }
+
+    [genericIconButton]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .field-input {
@@ -295,7 +520,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       padding: 0.5rem 0.75rem;
-      outline: none;
       cursor: pointer;
       transition: border-color 0.15s ease;
     }
@@ -319,8 +543,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .actions {
       display: flex;
       justify-content: flex-end;
+      flex: none;
       gap: 0.75rem;
-      padding-top: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border-top: 1px solid var(--tpi-border, #282f3d);
     }
 
     @media (max-width: 32rem) {
@@ -357,6 +583,46 @@ export class ParameterEditModalComponent {
   /** Becomes true after the first submit attempt, so errors only show then. */
   readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
 
+  /** Options added with the + button; they start over with each parameter. */
+  readonly extras = linkedSignal<ParameterToEdit, ExtraOption[]>({
+    source: this.parameter,
+    computation: () => [],
+  });
+  private nextExtraId = 0;
+
+  readonly canAddOptions = computed(
+    () => ADDABLE_OPTION_KEYS.has(this.parameter().key) && isRecord(this.parameter().value),
+  );
+  /** The level curve names its new options itself ("Nivel 6", key `level_6`). */
+  readonly hasFixedNames = computed(() => this.parameter().key === LEVEL_CURVE_KEY);
+
+  /** The added options with the key they will be saved under and the label shown to the admin. */
+  readonly extraRows = computed(() => {
+    const draft = this.draftValue();
+    const existing = isRecord(draft) ? Object.keys(draft) : [];
+    const lastLevel = Math.max(0, ...existing.map(levelNumber));
+    return this.extras().map((extra, index) => {
+      if (this.hasFixedNames()) {
+        const level = lastLevel + index + 1;
+        return { ...extra, key: `level_${level}`, label: `Nivel ${level}` };
+      }
+      const name = extra.name.trim().replace(/\s+/g, ' ');
+      return { ...extra, key: name.toLowerCase().replace(/ /g, '_'), label: name };
+    });
+  });
+
+  /** Existing value plus the added options: what is validated and saved. */
+  readonly finalValue = computed(() => {
+    const draft = this.draftValue();
+    if (!isRecord(draft) || this.extras().length === 0) {
+      return draft;
+    }
+    return {
+      ...draft,
+      ...Object.fromEntries(this.extraRows().map(row => [row.key, row.value])),
+    };
+  });
+
   readonly parameterDisplay = computed(() => {
     const key = this.parameter().key;
     return ownValue(PARAMETER_VALUE_DISPLAY, key) ?? {};
@@ -384,6 +650,19 @@ export class ParameterEditModalComponent {
     return typeof draft === 'string' ? draft : '';
   });
 
+  readonly isLevelCurve = computed(() => this.parameter().key === LEVEL_CURVE_KEY);
+  readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+
+  readonly totalLevelsCount = computed(() => {
+    const draft = this.draftValue();
+    const existingCount = isRecord(draft) ? Object.keys(draft).length : 0;
+    return existingCount + this.extras().length;
+  });
+
+  readonly isDeleteLevelsDisabled = computed(
+    () => this.isLevelCurve() && this.totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
+  );
+
   /** Fields of an object parameter, in the order of its label dictionary (jsonb reorders keys). */
   readonly objectFields = computed(() => {
     const draft = this.draftValue();
@@ -392,12 +671,87 @@ export class ParameterEditModalComponent {
     }
     const display = this.parameterDisplay();
     const entryLabels = display.entryLabels ?? {};
-    return orderKeys(Object.keys(draft), display).map(key => ({
+    let keys = Object.keys(draft);
+    if (this.isLevelCurve()) {
+      keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
+    } else {
+      keys = orderKeys(keys, display);
+    }
+    return keys.map(key => ({
       key,
       label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
       value: draft[key],
     }));
   });
+
+  canDeleteField(key: string): boolean {
+    if (!this.canAddOptions()) {
+      return false;
+    }
+    if (this.isLevelCurve()) {
+      return true;
+    }
+    const base = BASE_DIFFICULTIES.get(this.parameter().key);
+    if (base?.some(b => b.toLowerCase() === key.toLowerCase())) {
+      return false;
+    }
+    return true;
+  }
+
+  isDeleteDisabled(_key?: string): boolean {
+    if (this.isLevelCurve()) {
+      return this.isDeleteLevelsDisabled();
+    }
+    return false;
+  }
+
+  removeExistingField(key: string): void {
+    const draft = this.draftValue();
+    if (!isRecord(draft)) return;
+
+    if (this.isLevelCurve()) {
+      if (this.isDeleteLevelsDisabled()) return;
+
+      const sortedEntries = Object.entries(draft)
+        .map(([k, val]) => ({ key: k, num: levelNumber(k), val }))
+        .sort((a, b) => a.num - b.num);
+
+      const remaining = sortedEntries.filter(e => e.key !== key);
+
+      const renumbered: Record<string, unknown> = {};
+      remaining.forEach((e, idx) => {
+        renumbered[`level_${idx + 1}`] = e.val;
+      });
+
+      this.draftValue.set(renumbered);
+    } else {
+      if (!this.canDeleteField(key)) return;
+      const copy = { ...draft };
+      delete copy[key];
+      this.draftValue.set(copy);
+    }
+  }
+
+  addOption(): void {
+    this.extras.update(list => [...list, { id: this.nextExtraId++, name: '', value: undefined }]);
+  }
+
+  removeOption(id: number): void {
+    if (this.isLevelCurve() && this.isDeleteLevelsDisabled()) {
+      return;
+    }
+    this.extras.update(list => list.filter(extra => extra.id !== id));
+  }
+
+  onExtraName(id: number, event: Event): void {
+    const name = (event.target as HTMLInputElement).value;
+    this.extras.update(list => list.map(extra => (extra.id === id ? { ...extra, name } : extra)));
+  }
+
+  onExtraValue(id: number, event: Event): void {
+    const value = readNumber(event);
+    this.extras.update(list => list.map(extra => (extra.id === id ? { ...extra, value } : extra)));
+  }
 
   onNumericChange(event: Event): void {
     this.draftValue.set(readNumber(event));
@@ -427,7 +781,43 @@ export class ParameterEditModalComponent {
     if (isRecord(draft) && Object.values(draft).some(entry => !isFiniteNumber(entry))) {
       return 'Completá todos los campos con un número.';
     }
-    return validateParameterValue(this.parameter().key, draft);
+    return validateParameterValue(this.parameter().key, this.finalValue());
+  });
+
+  /** Problems of the added options: missing or repeated names, missing values. */
+  readonly extrasError = computed(() => {
+    if (!this.hasSubmitted()) return '';
+    const draft = this.draftValue();
+    const entryLabels = this.parameterDisplay().entryLabels ?? {};
+    const taken = new Set<string>();
+    if (isRecord(draft)) {
+      for (const key of Object.keys(draft)) {
+        taken.add(key.toLowerCase());
+        taken.add((ownValue(entryLabels, key) ?? humanizeEntryKey(key)).toLowerCase());
+      }
+    }
+    for (const row of this.extraRows()) {
+      if (!row.key) return 'Poné un nombre a cada opción nueva.';
+      if (taken.has(row.key) || taken.has(row.label.toLowerCase())) {
+        return `Ya existe una opción llamada "${row.label}".`;
+      }
+      taken.add(row.key);
+      if (!isFiniteNumber(row.value)) return 'Completá el valor de cada opción nueva.';
+    }
+    return '';
+  });
+
+  /** Shown under the reason field so the admin knows why saving is disabled. */
+  readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
+
+  /** Saving unlocks once the reason is long enough; the value is checked on submit. */
+  readonly canSubmit = computed(() => {
+    if (this.submitting()) return false;
+    if (this.reason().trim().length < REASON_MIN_LENGTH) return false;
+    if (this.isLevelCurve() && this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT) {
+      return false;
+    }
+    return true;
   });
 
   readonly reasonError = computed(() => {
@@ -444,13 +834,24 @@ export class ParameterEditModalComponent {
     // Enter can submit again before the disabled button reaches the DOM.
     if (this.submitting()) return;
     this.hasSubmitted.set(true);
-    if (this.valueError() || this.reasonError()) return;
+    if (this.valueError() || this.extrasError() || this.reasonError()) return;
 
     this.confirmed.emit({
-      value: this.draftValue(),
+      value: this.finalValue(),
       reason: this.reason().trim(),
     });
   }
+
+  protected onEscape(): void {
+    if (!this.submitting()) {
+      this.cancelled.emit();
+    }
+  }
+}
+
+/** Number of a level key such as "level_3"; 0 for any other key. */
+function levelNumber(key: string): number {
+  return Number(/^level_(\d+)$/.exec(key)?.[1] ?? 0);
 }
 
 /** Reads a number input: a blank or unreadable field is `undefined`, never `""`. */

@@ -11,7 +11,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericInput,
-  GenericDrawer,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -24,21 +23,22 @@ import {
   AlertIndicator,
   AlertThreshold,
   AlertThresholdRequest,
+  OPERATIONAL_ALERT_INDICATORS,
 } from '../../data-access/alerts.models';
-import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { SidePanelComponent } from '../../../../../../core/ui/side-panel/side-panel.component';
 
 /**
- * Presentational modal component to create or edit an alert threshold.
+ * Presentational form to create or edit an alert threshold, shown in the side panel next to
+ * the thresholds table (the page lays them out side by side).
  */
 @Component({
   selector: 'app-alert-threshold-modal',
   standalone: true,
   imports: [
-    OverlayFocusDirective,
+    SidePanelComponent,
     GenericButton,
     GenericCallout,
     GenericInput,
-    GenericDrawer,
     GenericSelect,
     GenericSwitch,
   ],
@@ -56,6 +56,13 @@ export class AlertThresholdModalComponent {
   /** Threshold being edited, or null if creating a new one. */
   readonly initialThreshold = input<AlertThreshold | null>(null);
 
+  /**
+   * Existing thresholds used to detect duplicate rules in creation mode.
+   * Note: If this collection is filtered (e.g. by courseFilter), client detection
+   * may be partial; the backend HTTP 409 conflict acts as the canonical source of truth.
+   */
+  readonly existingThresholds = input<AlertThreshold[]>([]);
+
   /** Emitted with the payload when saving. */
   readonly save = output<AlertThresholdRequest>();
 
@@ -65,19 +72,31 @@ export class AlertThresholdModalComponent {
   readonly indicators = ALERT_INDICATORS;
   readonly indicatorLabels = ALERT_INDICATOR_LABELS;
 
-  /** Indicators as options of the indicator select. */
-  readonly indicatorOptions: GenericSelectOption[] = ALERT_INDICATORS.map(item => ({
-    value: item,
-    label: ALERT_INDICATOR_LABELS[item],
-  }));
-
   readonly isEditing = computed(() => this.initialThreshold() !== null);
+
+  /**
+   * Indicators as options of the indicator select.
+   * In creation mode, indicators without operational telemetry (DROPOUT_RATE, CSAT)
+   * are excluded. In edit mode, all indicators are kept so historical thresholds remain viewable.
+   */
+  readonly indicatorOptions = computed<GenericSelectOption[]>(() => {
+    const allowed = this.isEditing() ? this.indicators : OPERATIONAL_ALERT_INDICATORS;
+    return allowed.map(item => ({
+      value: item,
+      label: ALERT_INDICATOR_LABELS[item],
+    }));
+  });
 
   readonly indicator = signal<AlertIndicator>('FAILURE_RATE');
   readonly courseId = signal<string>('');
   readonly minValue = signal<number | null>(null);
   readonly maxValue = signal<number | null>(null);
+  readonly minText = signal<string>('');
+  readonly maxText = signal<string>('');
   readonly enabled = signal<boolean>(true);
+
+  /** Set on the first edit of a limit, course, or on a save attempt: errors show only after that. */
+  readonly showErrors = signal<boolean>(false);
 
   constructor() {
     effect(() => {
@@ -90,7 +109,10 @@ export class AlertThresholdModalComponent {
           this.courseId.set(threshold.courseId ?? '');
           this.minValue.set(threshold.minValue);
           this.maxValue.set(threshold.maxValue);
+          this.minText.set(threshold.minValue != null ? String(threshold.minValue) : '');
+          this.maxText.set(threshold.maxValue != null ? String(threshold.maxValue) : '');
           this.enabled.set(threshold.enabled);
+          this.showErrors.set(false);
         } else {
           this.resetForm();
         }
@@ -103,14 +125,11 @@ export class AlertThresholdModalComponent {
     this.courseId.set('');
     this.minValue.set(null);
     this.maxValue.set(null);
+    this.minText.set('');
+    this.maxText.set('');
     this.enabled.set(true);
+    this.showErrors.set(false);
   }
-
-  /** Minimum limit as the text of its field. */
-  readonly minText = computed(() => (this.minValue() === null ? '' : String(this.minValue())));
-
-  /** Maximum limit as the text of its field. */
-  readonly maxText = computed(() => (this.maxValue() === null ? '' : String(this.maxValue())));
 
   /**
    * Keeps the indicator when the select reports a known one.
@@ -121,49 +140,172 @@ export class AlertThresholdModalComponent {
     const known = this.indicators.find(item => item === value);
     if (known) {
       this.indicator.set(known);
+      this.showErrors.set(true);
     }
+  }
+
+  /**
+   * Keeps course identifier and marks form as interacted.
+   *
+   * @param value text typed in the course field.
+   */
+  onCourseIdChange(value: string): void {
+    this.courseId.set(value);
+    this.showErrors.set(true);
   }
 
   /**
    * Reads the minimum limit from its field; an empty field means no limit.
+   * Supports both comma and dot decimal separators.
    *
    * @param value text typed in the field.
    */
   onMinChange(value: string): void {
-    this.minValue.set(value.trim() === '' ? null : Number(value));
+    this.showErrors.set(true);
+    this.minText.set(value);
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.minValue.set(null);
+      return;
+    }
+    const normalized = trimmed.replace(',', '.');
+    this.minValue.set(Number(normalized));
   }
 
   /**
    * Reads the maximum limit from its field; an empty field means no limit.
+   * Supports both comma and dot decimal separators.
    *
    * @param value text typed in the field.
    */
   onMaxChange(value: string): void {
-    this.maxValue.set(value.trim() === '' ? null : Number(value));
+    this.showErrors.set(true);
+    this.maxText.set(value);
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.maxValue.set(null);
+      return;
+    }
+    const normalized = trimmed.replace(',', '.');
+    this.maxValue.set(Number(normalized));
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? '');
 
-  readonly validationError = computed<string | null>(() => {
-    const min = this.minValue();
-    const max = this.maxValue();
+  /** Error text for the course identifier input. */
+  readonly courseIdError = computed<string>(() => {
+    const trimmed = this.courseId().trim();
+    if (trimmed.toUpperCase() === 'ALL') {
+      return 'El ID de curso no puede ser "ALL" (palabra reservada).';
+    }
+    if (trimmed.length > 64) {
+      return 'El ID de curso no puede superar los 64 caracteres.';
+    }
+    return '';
+  });
 
-    if (min != null && min < 0) {
+  /** Error text when a duplicate threshold exists for the indicator and scope. */
+  readonly duplicateError = computed<string>(() => {
+    if (this.isEditing()) {
+      return '';
+    }
+    const rawTarget = this.courseId().trim();
+    const targetCourseNormalized = rawTarget ? rawTarget.toLowerCase() : null;
+
+    const exists = this.existingThresholds().some(th => {
+      const existingCourseNormalized = th.courseId?.trim()
+        ? th.courseId.trim().toLowerCase()
+        : null;
+      return (
+        th.indicator === this.indicator() && existingCourseNormalized === targetCourseNormalized
+      );
+    });
+
+    if (exists) {
+      return targetCourseNormalized
+        ? `Ya existe un umbral para el indicador "${this.indicatorLabels[this.indicator()]}" en el curso "${rawTarget}".`
+        : `Ya existe un umbral global para el indicador "${this.indicatorLabels[this.indicator()]}".`;
+    }
+    return '';
+  });
+
+  /** Error text for the minimum boundary input. */
+  readonly minError = computed<string>(() => {
+    const min = this.minValue();
+    if (min !== null && !Number.isFinite(min)) {
+      return 'Ingresá un número válido.';
+    }
+    if (min !== null && min < 0) {
       return 'El valor mínimo no puede ser negativo.';
     }
-    if (max != null && max < 0) {
-      return 'El valor máximo no puede ser negativo.';
+    if (this.currentUnit() === '%' && min !== null && min > 100) {
+      return 'El porcentaje mínimo no puede superar el 100%.';
     }
-    if (min != null && max != null && min > max) {
+    const max = this.maxValue();
+    if (
+      min !== null &&
+      max !== null &&
+      Number.isFinite(min) &&
+      Number.isFinite(max) &&
+      min >= 0 &&
+      max >= 0 &&
+      min > max
+    ) {
       return 'El valor mínimo no puede ser mayor que el valor máximo.';
     }
-    if (min == null && max == null) {
+    return '';
+  });
+
+  /** Error text for the maximum boundary input. */
+  readonly maxError = computed<string>(() => {
+    const max = this.maxValue();
+    if (max !== null && !Number.isFinite(max)) {
+      return 'Ingresá un número válido.';
+    }
+    if (max !== null && max < 0) {
+      return 'El valor máximo no puede ser negativo.';
+    }
+    if (this.currentUnit() === '%' && max !== null && max > 100) {
+      return 'El porcentaje máximo no puede superar el 100%.';
+    }
+    return '';
+  });
+
+  /**
+   * Form-level error for issues not bound to an individual input field:
+   * duplicate rules across indicator/course, or neither boundary being specified.
+   */
+  readonly globalError = computed<string | null>(() => {
+    if (this.duplicateError()) {
+      return this.duplicateError();
+    }
+    if (this.minValue() === null && this.maxValue() === null) {
       return 'Debés especificar al menos un límite (mínimo o máximo).';
     }
     return null;
   });
 
+  /**
+   * Combined validation error for gating form submission.
+   * Evaluates field and form-level errors in deterministic order without duplicating rules.
+   */
+  readonly validationError = computed<string | null>(() => {
+    const first = [
+      this.courseIdError(),
+      this.duplicateError(),
+      this.minError(),
+      this.maxError(),
+    ].find(Boolean);
+    if (first) {
+      return first;
+    }
+    return this.minValue() === null && this.maxValue() === null
+      ? 'Debés especificar al menos un límite (mínimo o máximo).'
+      : null;
+  });
+
   onSave(): void {
+    this.showErrors.set(true);
     if (this.validationError()) {
       return;
     }

@@ -1,9 +1,9 @@
-import { AdminUser } from '../../../data-access/admin-users.model';
 import {
   DataFreshness,
   RiskLevel,
   StudentActivitySummary,
 } from '../../../data-access/reports.models';
+import { UserLookup } from '../../../data-access/user-lookup.service';
 
 import {
   NO_DATA_LABEL,
@@ -39,20 +39,22 @@ const student = (overrides: Partial<StudentActivitySummary> = {}): StudentActivi
 });
 
 describe('toIdentityMap', () => {
-  const user = (overrides: Partial<AdminUser> = {}): AdminUser => ({
+  const user = (overrides: Partial<UserLookup> = {}): UserLookup => ({
     id: 'u-1',
     firstNames: 'Ana María',
     lastNames: 'Pérez',
     email: 'ana@alumnos.frc.utn.edu.ar',
-    role: 'STUDENT',
-    accountStatus: 'ACTIVE',
     legajo: '100001',
     ...overrides,
   });
 
+  /** The accounts as `UserLookupService` exposes them: keyed by the id that was asked for. */
+  const lookedUp = (...users: UserLookup[]): ReadonlyMap<string, UserLookup> =>
+    new Map(users.map(account => [account.id, account]));
+
   it('toIdentityMap_users_indexesThemByAccountId', () => {
     // GIVEN
-    const users = [user(), user({ id: 'u-2', firstNames: 'Luis', lastNames: 'Gómez' })];
+    const users = lookedUp(user(), user({ id: 'u-2', firstNames: 'Luis', lastNames: 'Gómez' }));
 
     // WHEN
     const map = toIdentityMap(users);
@@ -66,9 +68,21 @@ describe('toIdentityMap', () => {
     expect(map.get('u-2')?.name).toBe('Luis Gómez');
   });
 
+  it('toIdentityMap_answerWithAnotherIdThanTheOneAskedFor_keysByTheIdAskedFor', () => {
+    // GIVEN: users-service answered the lookup of "stu-ab-1" with the id in another letter case
+    const users = new Map([['stu-ab-1', user({ id: 'STU-AB-1' })]]);
+
+    // WHEN
+    const map = toIdentityMap(users);
+
+    // THEN: the panel finds the student by the id it has
+    expect([...map.keys()]).toEqual(['stu-ab-1']);
+    expect(map.get('stu-ab-1')?.name).toBe('Ana María Pérez');
+  });
+
   it('toIdentityMap_userWithoutLegajo_hasNullLegajo', () => {
     // GIVEN
-    const users = [user({ legajo: undefined })];
+    const users = lookedUp(user({ legajo: undefined }));
 
     // WHEN
     const map = toIdentityMap(users);
@@ -77,9 +91,20 @@ describe('toIdentityMap', () => {
     expect(map.get('u-1')?.legajo).toBeNull();
   });
 
+  it('toIdentityMap_profileWithPrivateEmailAndLegajo_keepsTheNameAndNullsTheRest', () => {
+    // GIVEN: a profile as users-service shows it to anyone but an ADMIN
+    const profile = { id: 'u-1', firstNames: 'Ana', lastNames: 'Pérez', email: null, legajo: null };
+
+    // WHEN
+    const map = toIdentityMap(lookedUp(profile));
+
+    // THEN
+    expect(map.get('u-1')).toEqual({ name: 'Ana Pérez', email: null, legajo: null });
+  });
+
   it('toIdentityMap_blankNames_givesAnEmptyNameNotASpace', () => {
     // GIVEN
-    const users = [user({ firstNames: '', lastNames: '' })];
+    const users = lookedUp(user({ firstNames: '', lastNames: '' }));
 
     // WHEN
     const map = toIdentityMap(users);
@@ -90,18 +115,7 @@ describe('toIdentityMap', () => {
 
   it('toIdentityMap_noUsers_returnsAnEmptyMap', () => {
     // GIVEN / WHEN / THEN
-    expect(toIdentityMap([]).size).toBe(0);
-  });
-
-  it('toIdentityMap_sameIdTwice_keepsTheLastOne', () => {
-    // GIVEN
-    const users = [user({ firstNames: 'Old' }), user({ firstNames: 'New' })];
-
-    // WHEN
-    const map = toIdentityMap(users);
-
-    // THEN
-    expect(map.get('u-1')?.name).toBe('New Pérez');
+    expect(toIdentityMap(new Map()).size).toBe(0);
   });
 });
 
@@ -159,7 +173,7 @@ describe('describeRiskFactors', () => {
     const factors = describeRiskFactors(raw);
 
     // THEN
-    expect(factors).toEqual(['Se quedó sin vidas', 'Pocos intentos para evaluar']);
+    expect(factors).toEqual(['Se quedó sin vidas', 'Menos de 3 desafíos evaluados']);
   });
 
   it('describeRiskFactors_unknownCode_keepsTheCodeAsItArrives', () => {

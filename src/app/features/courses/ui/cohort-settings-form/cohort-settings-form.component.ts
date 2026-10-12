@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -17,15 +18,23 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import {
   CLASSROOM_MAX_LENGTH,
   COHORT_COLOR_OPTIONS,
   COHORT_MODALITY_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
+  DEFAULT_INVITATION_LINK_TTL_HOURS,
+  DEFAULT_REGISTRATION_ALERT_DAYS,
   DESCRIPTION_MAX_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  MAX_INVITATION_LINK_TTL_HOURS,
+  MAX_REGISTRATION_ALERT_DAYS,
   MAX_STUDENTS_LIMIT,
+  MIN_INVITATION_LINK_TTL_HOURS,
+  MIN_REGISTRATION_ALERT_DAYS,
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
@@ -37,7 +46,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 @Component({
   selector: 'app-cohort-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea],
+  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
       <fieldset class="group">
@@ -96,6 +105,21 @@ import { CohortModality } from '../../data-access/course-cohort.models';
           [(value)]="tags"
         />
         <p class="hint">Etiquetas para clasificar y filtrar la cohorte.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Integración Git</legend>
+
+        <generic-input
+          label="Organización de GitHub"
+          placeholder="Ej. utn-frc-piv-2026"
+          [disabled]="locked()"
+          [(value)]="gitOrganization"
+        />
+        <p class="hint">
+          Organización de GitHub vinculada para los repositorios de desafíos prácticos de la
+          cohorte.
+        </p>
       </fieldset>
 
       <fieldset class="group">
@@ -184,6 +208,43 @@ import { CohortModality } from '../../data-access/course-cohort.models';
         <p class="hint">
           Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
           (hasta {{ maxStudentsLimit }}).
+        </p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>{{ 'cohort.settings.invitations.legend' | t }}</legend>
+
+        <div class="two-columns">
+          <generic-input
+            [label]="'cohort.settings.invitations.linkTtl' | t"
+            type="number"
+            [error]="invitationLinkTtlError()"
+            [disabled]="locked()"
+            [(value)]="invitationLinkTtlHours"
+          />
+          <generic-input
+            [label]="'cohort.settings.invitations.alertDays' | t"
+            type="number"
+            [error]="registrationAlertDaysError()"
+            [disabled]="locked()"
+            [(value)]="registrationAlertDays"
+          />
+        </div>
+        <p class="hint">
+          {{
+            'cohort.settings.invitations.hint'
+              | t
+                : {
+                    linkTtl: invitationLinkTtlHours() || defaultInvitationLinkTtlHours,
+                    minLinkTtl: minInvitationLinkTtlHours,
+                    maxLinkTtl: maxInvitationLinkTtlHours,
+                    defaultLinkTtl: defaultInvitationLinkTtlHours,
+                    alertDays: registrationAlertDays() || defaultRegistrationAlertDays,
+                    minAlertDays: minRegistrationAlertDays,
+                    maxAlertDays: maxRegistrationAlertDays,
+                    defaultAlertDays: defaultRegistrationAlertDays,
+                  }
+          }}
         </p>
       </fieldset>
 
@@ -279,6 +340,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortSettingsFormComponent {
+  private readonly i18n = inject(I18nPort);
   readonly settings = input.required<CohortSettings>();
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
@@ -290,6 +352,12 @@ export class CohortSettingsFormComponent {
 
   readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
   readonly maxStudentsLimit = MAX_STUDENTS_LIMIT;
+  readonly defaultInvitationLinkTtlHours = DEFAULT_INVITATION_LINK_TTL_HOURS;
+  readonly minInvitationLinkTtlHours = MIN_INVITATION_LINK_TTL_HOURS;
+  readonly maxInvitationLinkTtlHours = MAX_INVITATION_LINK_TTL_HOURS;
+  readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
+  readonly minRegistrationAlertDays = MIN_REGISTRATION_ALERT_DAYS;
+  readonly maxRegistrationAlertDays = MAX_REGISTRATION_ALERT_DAYS;
   readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
   readonly visibilityOptions: GenericSelectOption[] = COHORT_VISIBILITY_OPTIONS;
 
@@ -300,6 +368,7 @@ export class CohortSettingsFormComponent {
     () => this.settings().visibility || 'PRIVATE',
   );
   readonly tags = linkedSignal(() => this.settings().tags.join(', '));
+  readonly gitOrganization = linkedSignal(() => this.settings().gitOrganization);
   readonly modality = linkedSignal<string>(() => this.settings().modality);
   readonly startDate = linkedSignal(() => this.initialStartDate());
   readonly endDate = linkedSignal(() => this.initialEndDate());
@@ -309,6 +378,12 @@ export class CohortSettingsFormComponent {
   readonly enrollmentStartDate = linkedSignal(() => this.settings().enrollmentStartDate);
   readonly enrollmentDeadline = linkedSignal(() => this.settings().enrollmentDeadline);
   readonly maxStudents = linkedSignal(() => this.settings().maxStudents?.toString() ?? '');
+  readonly invitationLinkTtlHours = linkedSignal(() =>
+    String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
+  );
+  readonly registrationAlertDays = linkedSignal(() =>
+    String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
+  );
 
   readonly submitHint = signal('');
 
@@ -393,6 +468,44 @@ export class CohortSettingsFormComponent {
       : '';
   });
 
+  /** Typed TTL: null when empty, NaN when it is not a valid number. */
+  private readonly parsedInvitationLinkTtl = computed<number | null>(() =>
+    parseOptionalInteger(this.invitationLinkTtlHours()),
+  );
+
+  /** Typed alert delay: null when empty, NaN when it is not a valid number. */
+  private readonly parsedRegistrationAlertDays = computed<number | null>(() =>
+    parseOptionalInteger(this.registrationAlertDays()),
+  );
+
+  readonly invitationLinkTtlError = computed(() => {
+    this.i18n.lang();
+    const value = this.parsedInvitationLinkTtl();
+    if (value === null) return '';
+    return Number.isNaN(value) ||
+      value < MIN_INVITATION_LINK_TTL_HOURS ||
+      value > MAX_INVITATION_LINK_TTL_HOURS
+      ? this.i18n.t('cohort.settings.invitations.linkTtlError', {
+          min: MIN_INVITATION_LINK_TTL_HOURS,
+          max: MAX_INVITATION_LINK_TTL_HOURS,
+        })
+      : '';
+  });
+
+  readonly registrationAlertDaysError = computed(() => {
+    this.i18n.lang();
+    const value = this.parsedRegistrationAlertDays();
+    if (value === null) return '';
+    return Number.isNaN(value) ||
+      value < MIN_REGISTRATION_ALERT_DAYS ||
+      value > MAX_REGISTRATION_ALERT_DAYS
+      ? this.i18n.t('cohort.settings.invitations.alertDaysError', {
+          min: MIN_REGISTRATION_ALERT_DAYS,
+          max: MAX_REGISTRATION_ALERT_DAYS,
+        })
+      : '';
+  });
+
   private readonly parsedTags = computed<string[]>(() =>
     this.tags()
       .split(',')
@@ -414,6 +527,9 @@ export class CohortSettingsFormComponent {
     maxStudents: this.parsedMaxStudents(),
     tags: this.parsedTags(),
     visibility: this.visibility(),
+    invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
+    registrationAlertDays: this.parsedRegistrationAlertDays(),
+    gitOrganization: this.gitOrganization().trim(),
   }));
 
   /** Fields that differ from the saved configuration, ready to send to the backend. */
@@ -429,6 +545,17 @@ export class CohortSettingsFormComponent {
         if (JSON.stringify(currentTags) !== JSON.stringify(savedTags)) {
           settings['tags'] = currentTags.length === 0 ? null : currentTags;
         }
+      } else if (key === 'invitationLinkTtlHours' || key === 'registrationAlertDays') {
+        // The form shows the product default when the cohort stores none, so
+        // an untouched field is compared against that default: saving other
+        // settings must not pin a value the professor never chose.
+        const fallback =
+          key === 'invitationLinkTtlHours'
+            ? DEFAULT_INVITATION_LINK_TTL_HOURS
+            : DEFAULT_REGISTRATION_ALERT_DAYS;
+        if (value !== (saved[key] ?? fallback)) {
+          settings[key] = value;
+        }
       } else {
         // An emptied value is sent as null so the backend removes the key.
         if (value !== saved[key]) settings[key] = value === '' ? null : value;
@@ -437,6 +564,10 @@ export class CohortSettingsFormComponent {
     const changes: UpdateCohortConfigurationRequest = {};
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
+    if (this.gitOrganization().trim() !== (saved.gitOrganization || '')) {
+      changes.organization = this.gitOrganization().trim() || undefined;
+      changes.gitOrganization = this.gitOrganization().trim() || undefined;
+    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -452,7 +583,9 @@ export class CohortSettingsFormComponent {
       this.timesError() ||
       this.classroomError() ||
       this.enrollmentDatesError() ||
-      this.maxStudentsError()
+      this.maxStudentsError() ||
+      this.invitationLinkTtlError() ||
+      this.registrationAlertDaysError()
     ) {
       this.submitHint.set('Revisá los campos marcados antes de guardar.');
       return;
@@ -472,6 +605,7 @@ export class CohortSettingsFormComponent {
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);
     this.tags.set((saved.tags || []).join(', '));
+    this.gitOrganization.set(saved.gitOrganization);
     this.modality.set(saved.modality);
     this.startDate.set(this.initialStartDate());
     this.endDate.set(this.initialEndDate());
@@ -481,6 +615,19 @@ export class CohortSettingsFormComponent {
     this.enrollmentStartDate.set(saved.enrollmentStartDate);
     this.enrollmentDeadline.set(saved.enrollmentDeadline);
     this.maxStudents.set(saved.maxStudents?.toString() ?? '');
+    this.invitationLinkTtlHours.set(
+      String(saved.invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
+    );
+    this.registrationAlertDays.set(
+      String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
+    );
     this.submitHint.set('');
   }
+}
+
+/** Parses an optional integer typed in a text field: null when blank, NaN when malformed. */
+function parseOptionalInteger(value: string): number | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }

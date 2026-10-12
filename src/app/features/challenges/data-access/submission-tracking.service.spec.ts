@@ -162,6 +162,13 @@ describe('SubmissionTrackingService', () => {
     expect(request.request.body).toEqual({ reason: 'Teacher decision' });
     request.flush({ status: 'FAILED', closure_reason: 'CANCELLED' });
   });
+  it('uses the engine manual grading endpoint with the score', () => {
+    service.grade(context, 'attempt-1', 85.5).subscribe();
+    const request = http.expectOne(root + '/intentos/attempt-1/calificacion');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ score: 85.5 });
+    request.flush(null);
+  });
   it('does not query without context and cancels outstanding requests when context changes', () => {
     const selected = signal<TrackingContext | undefined>(undefined);
     const resource = TestBed.runInInjectionContext(() => service.resource(selected));

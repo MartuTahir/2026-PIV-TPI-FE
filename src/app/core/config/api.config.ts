@@ -32,6 +32,15 @@ export const API = {
   registerStudent: `${API_BASE}/api/users/public/registration/student`,
   registerProfessor: `${API_BASE}/api/users/public/registration/professor`,
   registerGestor: `${API_BASE}/api/users/public/registration/gestor`,
+  staffInvitationPeek: `${API_BASE}/api/users/public/staff-invitations/peek`,
+  staffInvitationRegister: `${API_BASE}/api/users/public/staff-invitations/register`,
+  staffInvitationVerifyOtp: `${API_BASE}/api/users/public/staff-invitations/verify-otp`,
+  staffInvitationResendOtp: `${API_BASE}/api/users/public/staff-invitations/resend-otp`,
+  notificationPreferences: `${API_BASE}/api/users/me/notification-preferences`,
+  notificationPreference: (key: string) =>
+    `${API_BASE}/api/users/me/notification-preferences/${encodeURIComponent(key)}`,
+  staffInvitationResend: (id: string) =>
+    `${API_BASE}/api/users/staff-invitations/${encodeURIComponent(id)}/resend`,
   activate: `${API_BASE}/api/users/public/registration/activate`,
   secondaryEmailConfirm: `${API_BASE}/api/users/public/registration/secondary-email/confirm`,
   alternateCode: `${API_BASE}/api/users/public/auth/2fa/alternate`,
@@ -42,6 +51,14 @@ export const API = {
   googleLink: `${API_BASE}/api/users/me/google-link`,
   resendActivation: `${API_BASE}/api/users/public/registration/resend-activation`,
   terms: `${API_BASE}/api/users/public/legal/terms`,
+  // Public cohort invitation flow. The invitation token travels in the URL
+  // fragment (`/invitation#token=...`), never as a query parameter.
+  invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
+  invitationAvatarUpload: `${API_BASE}/api/users/public/invitations/avatar-upload`,
+  invitationRegister: `${API_BASE}/api/users/public/invitations/register`,
+  invitationVerifyOtp: `${API_BASE}/api/users/public/invitations/verify-otp`,
+  invitationResendOtp: `${API_BASE}/api/users/public/invitations/resend-otp`,
+  invitationRedeem: `${API_BASE}/api/users/public/invitations/redeem`,
   me: `${API_BASE}/api/users/me`,
   onboarding: `${API_BASE}/api/users/me/onboarding`,
   // Own extended profile (country, city, time zone, bio, e-mail visibility, access times).

@@ -13,6 +13,28 @@ export const CLASSROOM_MAX_LENGTH = 200;
 export const MAX_STUDENTS_LIMIT = 350;
 
 /**
+ * Hours an invitation link stays valid when the cohort configures none.
+ * 168 h is the default agreed in the shared contract: the Courses backend
+ * must resolve missing settings to this same value.
+ */
+export const DEFAULT_INVITATION_LINK_TTL_HOURS = 168;
+
+/** Lowest link lifetime a cohort may configure, per the Courses rules. */
+export const MIN_INVITATION_LINK_TTL_HOURS = 1;
+
+/** Highest link lifetime a cohort may configure: 30 days. */
+export const MAX_INVITATION_LINK_TTL_HOURS = 720;
+
+/** Days before the professor is alerted when the cohort configures none. */
+export const DEFAULT_REGISTRATION_ALERT_DAYS = 7;
+
+/** Lowest alert delay a cohort may configure. */
+export const MIN_REGISTRATION_ALERT_DAYS = 1;
+
+/** Highest alert delay a cohort may configure. */
+export const MAX_REGISTRATION_ALERT_DAYS = 60;
+
+/**
  * Configurable data of a Course Cohort stored by the backend in its `settings`.
  * Missing texts are represented as empty strings and a missing limit as null.
  */
@@ -29,6 +51,11 @@ export interface CohortSettings {
   maxStudents: number | null;
   tags: string[];
   visibility: 'PUBLIC' | 'PRIVATE';
+  /** Hours an invitation link stays valid (1–720, default 168). */
+  invitationLinkTtlHours: number | null;
+  /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
+  registrationAlertDays: number | null;
+  gitOrganization: string;
 }
 
 /**
@@ -47,6 +74,8 @@ export interface UpdateCohortConfigurationRequest {
   startDate?: string;
   endDate?: string;
   aiEnabled?: boolean;
+  organization?: string;
+  gitOrganization?: string;
   settings?: CohortSettingsChanges;
 }
 
@@ -90,7 +119,7 @@ const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: keyof CohortSettings): string => {
+  const text = (key: string): string => {
     const value = settings?.[key];
     return typeof value === 'string' ? value : '';
   };
@@ -108,6 +137,17 @@ export function readCohortSettings(
   }
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
+  const integerOrNull = (
+    key: 'invitationLinkTtlHours' | 'registrationAlertDays',
+  ): number | null => {
+    const value = settings?.[key];
+    return typeof value === 'number' && Number.isInteger(value) ? value : null;
+  };
+  const gitOrganization =
+    text('gitOrganization') ||
+    text('organization') ||
+    text('githubOrganization') ||
+    text('git_organization');
   return {
     displayName: text('displayName'),
     description: text('description'),
@@ -124,6 +164,9 @@ export function readCohortSettings(
         : null,
     tags,
     visibility,
+    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
+    registrationAlertDays: integerOrNull('registrationAlertDays'),
+    gitOrganization,
   };
 }
 
