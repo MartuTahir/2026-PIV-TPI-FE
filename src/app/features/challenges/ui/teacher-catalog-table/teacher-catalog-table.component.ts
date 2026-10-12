@@ -15,7 +15,11 @@ import { RowActionsMenuComponent } from '../../../../core/ui/row-actions-menu/ro
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
+import {
+  canManageChallenge,
+  challengeStatusTone,
+  formatChallengeDate,
+} from '../../utils/challenge-authoring.util';
 
 /**
  * Presentational table displaying the teacher's challenges catalog.
@@ -79,7 +83,7 @@ export class TeacherCatalogTableComponent {
   });
 
   statusTone(item: Challenge): 'success' | 'neutral' {
-    return item.status === 'PUBLISHED' ? 'success' : 'neutral';
+    return challengeStatusTone(item.status);
   }
 
   rowFor(row: GenericTableRow): Challenge {

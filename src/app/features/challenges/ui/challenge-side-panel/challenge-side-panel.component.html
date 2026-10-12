@@ -261,6 +261,9 @@
             {{ 'teacherCatalog.loadContent' | t }}
           </generic-button>
         }
+        <generic-button variant="ghost" size="sm" (click)="openFull.emit(challenge())">
+          {{ 'teacherCatalog.openFull' | t }}
+        </generic-button>
         <generic-button variant="secondary" size="sm" (click)="startEdit()">
           {{ 'teacherCatalog.edit' | t }}
         </generic-button>

@@ -157,6 +157,7 @@
                 (retryVersions)="versionsResource.reload()"
                 (publish)="openPublish($event)"
                 (content)="openContent($event)"
+                (openFull)="openDetail($event)"
                 (remove)="openDelete($event)"
               />
             </aside>
@@ -168,15 +169,17 @@
         @let pageSize = itemsResource.value()?.size ?? activeFilters().size;
         <div class="pager-row">
           <p class="pager-summary">
-            {{ 'teacherCatalog.showing' | t }}
-            <b>
-              {{ paginationInfo().page * pageSize + 1 }}–{{
-                paginationInfo().page * pageSize + (itemsResource.value()?.content?.length ?? 0)
-              }}
-            </b>
-            {{ 'teacherCatalog.of' | t }}
-            <b>{{ paginationInfo().totalElements }}</b>
-            {{ 'teacherCatalog.noun' | t }}
+            {{
+              'teacherCatalog.rangeSummary'
+                | t
+                  : {
+                      from: paginationInfo().page * pageSize + 1,
+                      to:
+                        paginationInfo().page * pageSize +
+                        (itemsResource.value()?.content?.length ?? 0),
+                      total: paginationInfo().totalElements,
+                    }
+            }}
           </p>
           <!-- The kit has no centred layout: its summary is blanked and rendered on the left by this page. -->
           <generic-pagination

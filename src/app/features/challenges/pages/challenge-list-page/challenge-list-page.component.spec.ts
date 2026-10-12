@@ -445,6 +445,11 @@ describe('ChallengeListPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/new']);
   });
 
+  it('opens the full challenge page', () => {
+    page.openDetail({ id: 'c-9' } as Challenge);
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c-9']);
+  });
+
   it('opens the marketplace catalog from the header button', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();

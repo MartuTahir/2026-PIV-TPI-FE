@@ -348,6 +348,10 @@ export class ChallengeListPageComponent {
     void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
   }
 
+  openDetail(challenge: Challenge): void {
+    void this.router.navigate(['/challenges', challenge.id]);
+  }
+
   openContent(challenge: Challenge): void {
     void this.router.navigate(['/challenges/practical/authoring', challenge.id]);
   }

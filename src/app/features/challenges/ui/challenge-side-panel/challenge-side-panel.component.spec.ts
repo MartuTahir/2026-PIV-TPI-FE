@@ -97,6 +97,18 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('emits openFull to reach the full challenge page', () => {
+    let opened: string | undefined;
+    component.openFull.subscribe(item => (opened = item.id));
+
+    const button = [...element.querySelectorAll('generic-button')].find(
+      el => el.textContent?.trim() === 'Abrir completo',
+    )!;
+    button.querySelector('button')!.click();
+
+    expect(opened).toBe(mockChallenge.id);
+  });
+
   it('emits close event on Escape key', () => {
     let closed = false;
     component.closed.subscribe(() => {

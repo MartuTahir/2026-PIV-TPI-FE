@@ -48,6 +48,7 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
+import { toDateTimeLocal } from '../../utils/challenge-authoring.util';
 
 /**
  * Challenge detail and edition page.
@@ -302,7 +303,7 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(challenge.mandatory);
         this.retries.set(String(challenge.retries));
         this.approvalThreshold.set(String(challenge.approvalThreshold));
-        this.deadline.set((challenge.deadline ?? '').slice(0, 16));
+        this.deadline.set(toDateTimeLocal(challenge.deadline));
         this.settings.set(challenge.settings);
         this.baseVersion.set(challenge.currentVersion || 1);
         this.loadedChallengeId.set(id ?? null);
@@ -400,7 +401,7 @@ export class ChallengeDetailPageComponent {
         this.mandatory.set(updated.mandatory);
         this.retries.set(String(updated.retries));
         this.approvalThreshold.set(String(updated.approvalThreshold));
-        this.deadline.set((updated.dueDate ?? '').slice(0, 16));
+        this.deadline.set(toDateTimeLocal(updated.dueDate));
         this.settings.set(resolveChallengeSettings(updated.settings));
         this.hasSubmitted.set(false);
         this.versionsResource.reload();

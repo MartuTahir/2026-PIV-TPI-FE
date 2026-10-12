@@ -34,3 +34,17 @@ export function formatChallengeDate(
     hourCycle: 'h23',
   }).format(date);
 }
+
+/** Badge tone for a challenge status, shared by the catalog table and side panel. */
+export function challengeStatusTone(status: Challenge['status']): 'success' | 'neutral' {
+  return status === 'PUBLISHED' ? 'success' : 'neutral';
+}
+
+/**
+ * Cuts an ISO date down to the `YYYY-MM-DDTHH:mm` a `datetime-local` input expects.
+ * ponytail: drops any zone suffix as-is, so a `Z`/offset value shows that zone's time;
+ * convert to local once the backend contract fixes whether due dates carry a zone.
+ */
+export function toDateTimeLocal(value: string | null | undefined): string {
+  return (value ?? '').slice(0, 16);
+}

@@ -35,7 +35,12 @@ import {
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
-import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
+import {
+  canManageChallenge,
+  challengeStatusTone,
+  formatChallengeDate,
+  toDateTimeLocal,
+} from '../../utils/challenge-authoring.util';
 
 /**
  * Side panel for challenge details and version history, next to the catalog table.
@@ -81,6 +86,7 @@ export class ChallengeSidePanelComponent {
   readonly retryVersions = output<void>();
   readonly publish = output<Challenge>();
   readonly content = output<Challenge>();
+  readonly openFull = output<Challenge>();
   readonly remove = output<Challenge>();
 
   /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
@@ -169,7 +175,7 @@ export class ChallengeSidePanelComponent {
     this.difficulty.set(item.difficulty);
     this.retries.set(String(item.retries));
     this.approvalThreshold.set(String(item.approvalThreshold));
-    this.deadline.set((item.dueDate ?? '').slice(0, 16));
+    this.deadline.set(toDateTimeLocal(item.dueDate));
     this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
     this.baseVersion = item.currentVersion;
@@ -206,9 +212,7 @@ export class ChallengeSidePanelComponent {
     });
   }
 
-  readonly statusTone = computed(() => {
-    return this.challenge().status === 'PUBLISHED' ? 'success' : 'neutral';
-  });
+  readonly statusTone = computed(() => challengeStatusTone(this.challenge().status));
 
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {
     const list = this.versions();
