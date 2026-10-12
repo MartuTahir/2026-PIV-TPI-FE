@@ -1,6 +1,7 @@
+import { NgStyle } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 
-import { GenericBadge, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination } from '@2026-p4-fe/ui';
 
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import {
@@ -8,6 +9,7 @@ import {
   CohortParticipant,
   CohortParticipantRole,
   formatRelativeTime,
+  getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
@@ -20,10 +22,13 @@ import {
 @Component({
   selector: 'app-cohort-participants-table',
   standalone: true,
-  imports: [GenericBadge, GenericEmptyState],
+  imports: [NgStyle, GenericBadge, GenericEmptyState, GenericPagination],
   templateUrl: './cohort-participants-table.component.html',
   styleUrl: './cohort-participants-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(keydown.escape)': 'closeDropdown()',
+  },
 })
 export class CohortParticipantsTableComponent {
   /** List of participants for the active page. */
@@ -43,6 +48,9 @@ export class CohortParticipantsTableComponent {
 
   /** Zero-based active page index. */
   readonly page = input<number>(0);
+
+  /** Items per page. */
+  readonly pageSize = input<number>(10);
 
   /** Total pages available. */
   readonly totalPages = input<number>(1);
@@ -78,6 +86,9 @@ export class CohortParticipantsTableComponent {
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
 
+  /** Custom inline style for fixed positioning of the active dropdown. */
+  readonly dropdownStyle = signal<Record<string, string>>({});
+
   /** ID of the participant whose row is currently in edit mode. */
   readonly activeEditId = signal<string | null>(null);
 
@@ -103,8 +114,11 @@ export class CohortParticipantsTableComponent {
     return parts.length > 0 ? parts.join(' ').trim() : '—';
   }
 
-  formatTime(isoDate: string | null | undefined): string {
-    return formatRelativeTime(isoDate);
+  formatTime(participantOrDate: CohortParticipant | string | null | undefined): string {
+    if (typeof participantOrDate === 'object' && participantOrDate !== null) {
+      return formatRelativeTime(getParticipantLastConnection(participantOrDate));
+    }
+    return formatRelativeTime(participantOrDate);
   }
 
   getRoleTone(role: CohortParticipantRole): 'cyan' | 'magenta' | 'neutral' {
@@ -127,6 +141,10 @@ export class CohortParticipantsTableComponent {
     return isParticipantInactive(participant.status);
   }
 
+  isStudent(participant: CohortParticipant): boolean {
+    return participant.role === 'STUDENT';
+  }
+
   canManage(participant: CohortParticipant): boolean {
     return canManageParticipantHierarchically(
       this.currentUserRole(),
@@ -136,6 +154,9 @@ export class CohortParticipantsTableComponent {
   }
 
   getParticipantGroups(participant: CohortParticipant): CohortGroup[] {
+    if (participant.role !== 'STUDENT') {
+      return [];
+    }
     if (participant.groups && participant.groups.length > 0) {
       return participant.groups;
     }
@@ -158,6 +179,9 @@ export class CohortParticipantsTableComponent {
   }
 
   toggleGroupOption(participant: CohortParticipant, group: CohortGroup): void {
+    if (participant.role !== 'STUDENT' || this.isInactive(participant)) {
+      return;
+    }
     const isCurrentlyMember = this.isParticipantInGroup(participant, group.id);
     this.toggleGroup.emit({
       participant,
@@ -167,7 +191,7 @@ export class CohortParticipantsTableComponent {
   }
 
   onDeactivateClick(participant: CohortParticipant): void {
-    if (!this.canManage(participant)) {
+    if (!this.canManage(participant) || this.isInactive(participant)) {
       return;
     }
     this.closeDropdown();
@@ -175,6 +199,9 @@ export class CohortParticipantsTableComponent {
   }
 
   toggleEditRow(participant: CohortParticipant): void {
+    if (this.isInactive(participant)) {
+      return;
+    }
     if (this.activeEditId() === participant.id) {
       this.activeEditId.set(null);
       this.closeDropdown();
@@ -189,18 +216,52 @@ export class CohortParticipantsTableComponent {
     return this.openDropdownType() === type && this.openDropdownParticipantId() === participantId;
   }
 
-  toggleDropdown(type: 'role' | 'group', participantId: string): void {
+  toggleDropdown(type: 'role' | 'group', participantId: string, event?: MouseEvent): void {
     if (this.isDropdownOpen(type, participantId)) {
       this.closeDropdown();
     } else {
+      this.updateDropdownPosition(event);
       this.openDropdownType.set(type);
       this.openDropdownParticipantId.set(participantId);
     }
   }
 
+  private updateDropdownPosition(event?: MouseEvent): void {
+    if (!event) {
+      this.dropdownStyle.set({});
+      return;
+    }
+    const target = (event.currentTarget as HTMLElement) ?? (event.target as HTMLElement);
+    const trigger = target.closest<HTMLElement>('button') ?? target;
+    const rect = trigger?.getBoundingClientRect();
+    if (!rect) {
+      this.dropdownStyle.set({});
+      return;
+    }
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpwards = spaceBelow < 260;
+
+    const style: Record<string, string> = {
+      position: 'fixed',
+      left: `${Math.max(8, Math.min(window.innerWidth - 240, rect.left))}px`,
+      'z-index': '9999',
+    };
+
+    if (openUpwards) {
+      style['bottom'] = `${Math.max(8, window.innerHeight - rect.top + 4)}px`;
+      style['top'] = 'auto';
+    } else {
+      style['top'] = `${rect.bottom + 4}px`;
+      style['bottom'] = 'auto';
+    }
+    this.dropdownStyle.set(style);
+  }
+
   closeDropdown(): void {
     this.openDropdownType.set(null);
     this.openDropdownParticipantId.set(null);
+    this.dropdownStyle.set({});
   }
 
   onSelectRole(participant: CohortParticipant, newRole: CohortParticipantRole): void {

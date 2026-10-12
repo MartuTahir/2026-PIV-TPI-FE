@@ -155,7 +155,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(groupPencils.length).toBe(0);
   });
 
-  it('clicking the row pencil enters edit mode and enables role and group dropdown triggers', () => {
+  it('clicking the row pencil enters edit mode and enables role trigger for all, but group trigger ONLY for students', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('availableGroups', mockGroups);
     fixture.componentRef.setInput('canEdit', true);
@@ -164,19 +164,36 @@ describe('CohortParticipantsTableComponent', () => {
     const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
       '.actions-cell .edit-action-btn',
     );
+
+    // 1. Row 0: Martín Palermo (PROFESSOR)
     editRowButtons[0].click();
     fixture.detectChanges();
 
     expect(component.activeEditId()).toBe(mockParticipants[0].id);
-
-    const roleTrigger = element.querySelector<HTMLButtonElement>(
+    const roleTriggerProf = element.querySelector<HTMLButtonElement>(
       '.role-cell .editable-trigger-btn',
     );
-    const groupTrigger = element.querySelector<HTMLButtonElement>(
+    const groupTriggerProf = element.querySelector<HTMLButtonElement>(
       '.group-cell .editable-trigger-btn',
     );
-    expect(roleTrigger).not.toBeNull();
-    expect(groupTrigger).not.toBeNull();
+    expect(roleTriggerProf).not.toBeNull();
+    // Professors must NOT be assigned to groups
+    expect(groupTriggerProf).toBeNull();
+
+    // 2. Row 1: Juan Riquelme (STUDENT)
+    editRowButtons[1].click();
+    fixture.detectChanges();
+
+    expect(component.activeEditId()).toBe(mockParticipants[1].id);
+    const roleTriggerStudent = element.querySelector<HTMLButtonElement>(
+      '.role-cell .editable-trigger-btn',
+    );
+    const groupTriggerStudent = element.querySelector<HTMLButtonElement>(
+      '.group-cell .editable-trigger-btn',
+    );
+    expect(roleTriggerStudent).not.toBeNull();
+    // Students CAN be assigned to groups
+    expect(groupTriggerStudent).not.toBeNull();
   });
 
   it('opens role dropdown upon clicking role and emits changeRole when selecting an option', () => {
@@ -274,17 +291,22 @@ describe('CohortParticipantsTableComponent', () => {
     expect(element.querySelector('.actions-col')).toBeNull();
   });
 
-  it('renders pagination and emits pageChange', () => {
+  it('renders generic-pagination and emits pageChange', () => {
     fixture.componentRef.setInput('participants', mockParticipants);
     fixture.componentRef.setInput('page', 0);
     fixture.componentRef.setInput('totalPages', 3);
+    fixture.componentRef.setInput('total', 30);
+    fixture.componentRef.setInput('pageSize', 10);
     fixture.detectChanges();
 
     let emittedPage = -1;
     component.pageChange.subscribe(p => (emittedPage = p));
 
+    const paginationEl = element.querySelector('generic-pagination');
+    expect(paginationEl).not.toBeNull();
+
     const nextBtn = element.querySelector<HTMLButtonElement>(
-      '.page-nav-btn[aria-label="Página siguiente"]',
+      'button[aria-label="Página siguiente"]',
     );
     expect(nextBtn).not.toBeNull();
     nextBtn?.click();
@@ -338,7 +360,7 @@ describe('CohortParticipantsTableComponent', () => {
     expect(deleteBtn?.disabled).toBe(true);
   });
 
-  it('renders inactive-row class for inactive participant in edit mode', () => {
+  it('renders inactive-row class and disables modifications for inactive participant', () => {
     const inactiveParticipant: CohortParticipant = {
       id: 'p-inact',
       userId: 'u-inact',
@@ -356,5 +378,41 @@ describe('CohortParticipantsTableComponent', () => {
 
     const row = element.querySelector('.participant-row');
     expect(row?.classList.contains('inactive-row')).toBe(true);
+
+    // Edit button must NOT be rendered for inactive participant
+    const editBtn = element.querySelector('.actions-cell .edit-action-btn');
+    expect(editBtn).toBeNull();
+    const noActionIndicator = element.querySelector('.no-actions-indicator');
+    expect(noActionIndicator).not.toBeNull();
+
+    // Calling toggleEditRow directly is also prevented
+    component.toggleEditRow(inactiveParticipant);
+    expect(component.activeEditId()).toBeNull();
+  });
+
+  it('closes open dropdowns on Escape key press', () => {
+    fixture.componentRef.setInput('participants', mockParticipants);
+    fixture.componentRef.setInput('canEdit', true);
+    fixture.detectChanges();
+
+    const editRowButtons = element.querySelectorAll<HTMLButtonElement>(
+      '.actions-cell .edit-action-btn',
+    );
+    editRowButtons[0].click();
+    fixture.detectChanges();
+
+    const roleTrigger = element.querySelector<HTMLButtonElement>(
+      '.role-cell .editable-trigger-btn',
+    );
+    roleTrigger?.click();
+    fixture.detectChanges();
+
+    expect(component.openDropdownType()).toBe('role');
+
+    const container = element.querySelector<HTMLElement>('.role-cell .inline-dropdown-container');
+    container?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+
+    expect(component.openDropdownType()).toBeNull();
   });
 });

@@ -31,13 +31,13 @@
                 <span class="email-text">{{ participant.email }}</span>
               </td>
               <td class="role-cell">
-                @if (activeEditId() === participant.id) {
+                @if (activeEditId() === participant.id && !isInactive(participant)) {
                   <div class="inline-dropdown-container">
                     <button
                       type="button"
                       class="editable-trigger-btn role-trigger"
                       [class.open]="isDropdownOpen('role', participant.id)"
-                      (click)="toggleDropdown('role', participant.id)"
+                      (click)="toggleDropdown('role', participant.id, $event)"
                       [attr.aria-label]="'Seleccionar rol de ' + getDisplayName(participant)"
                       aria-haspopup="menu"
                       [attr.aria-expanded]="isDropdownOpen('role', participant.id)"
@@ -70,7 +70,7 @@
                         tabindex="-1"
                         aria-hidden="true"
                       ></div>
-                      <div class="inline-dropdown-menu" role="menu">
+                      <div class="inline-dropdown-menu" role="menu" [ngStyle]="dropdownStyle()">
                         @for (opt of availableRoles; track opt.value) {
                           <button
                             type="button"
@@ -95,93 +95,103 @@
                 }
               </td>
               <td class="group-cell">
-                @if (activeEditId() === participant.id) {
-                  <div class="inline-dropdown-container">
-                    <button
-                      type="button"
-                      class="editable-trigger-btn group-trigger"
-                      [class.open]="isDropdownOpen('group', participant.id)"
-                      (click)="toggleDropdown('group', participant.id)"
-                      [attr.aria-label]="'Administrar grupos de ' + getDisplayName(participant)"
-                      aria-haspopup="menu"
-                      [attr.aria-expanded]="isDropdownOpen('group', participant.id)"
-                    >
-                      @if (getParticipantGroups(participant).length > 0) {
-                        <span class="group-summary">
-                          {{
-                            getParticipantGroups(participant).length === 1
-                              ? getParticipantGroups(participant)[0].name
-                              : getParticipantGroups(participant).length + ' grupos'
-                          }}
-                        </span>
-                      } @else {
-                        <span class="group-tag no-group-tag">Sin grupo</span>
-                      }
-                      <svg
-                        class="dropdown-chevron"
-                        [class.rotated]="isDropdownOpen('group', participant.id)"
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="12"
-                        height="12"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
+                @if (isStudent(participant)) {
+                  @if (activeEditId() === participant.id && !isInactive(participant)) {
+                    <div class="inline-dropdown-container">
+                      <button
+                        type="button"
+                        class="editable-trigger-btn group-trigger"
+                        [class.open]="isDropdownOpen('group', participant.id)"
+                        (click)="toggleDropdown('group', participant.id, $event)"
+                        [attr.aria-label]="'Administrar grupos de ' + getDisplayName(participant)"
+                        aria-haspopup="menu"
+                        [attr.aria-expanded]="isDropdownOpen('group', participant.id)"
                       >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-
-                    @if (isDropdownOpen('group', participant.id)) {
-                      <div
-                        class="dropdown-backdrop"
-                        (click)="closeDropdown()"
-                        tabindex="-1"
-                        aria-hidden="true"
-                      ></div>
-                      <div class="inline-dropdown-menu multi-group-menu" role="menu">
-                        <div class="menu-header-hint">Grupos de la cohorte</div>
-                        @if (availableGroups().length === 0) {
-                          <div class="menu-empty-hint">No hay grupos creados en esta cohorte.</div>
+                        @if (getParticipantGroups(participant).length > 0) {
+                          <span class="group-summary">
+                            {{
+                              getParticipantGroups(participant).length === 1
+                                ? getParticipantGroups(participant)[0].name
+                                : getParticipantGroups(participant).length + ' grupos'
+                            }}
+                          </span>
                         } @else {
-                          @for (grp of availableGroups(); track grp.id) {
-                            <button
-                              type="button"
-                              class="dropdown-menu-item checkbox-item"
-                              role="menuitemcheckbox"
-                              [attr.aria-checked]="isParticipantInGroup(participant, grp.id)"
-                              (click)="toggleGroupOption(participant, grp)"
-                            >
-                              <span class="checkbox-label">
-                                <span
-                                  class="custom-checkbox-indicator"
-                                  [class.checked]="isParticipantInGroup(participant, grp.id)"
-                                >
-                                  @if (isParticipantInGroup(participant, grp.id)) {
-                                    ✓
-                                  }
-                                </span>
-                                {{ grp.name }}
-                              </span>
-                            </button>
-                          }
+                          <span class="group-tag no-group-tag">Sin grupo</span>
                         }
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  @if (getParticipantGroups(participant).length > 0) {
-                    <div class="groups-tag-list">
-                      @for (grp of getParticipantGroups(participant); track grp.id) {
-                        <span class="group-tag">{{ grp.name }}</span>
+                        <svg
+                          class="dropdown-chevron"
+                          [class.rotated]="isDropdownOpen('group', participant.id)"
+                          xmlns="http://www.w3.org/2000/svg"
+                          viewBox="0 0 24 24"
+                          width="12"
+                          height="12"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="m6 9 6 6 6-6" />
+                        </svg>
+                      </button>
+
+                      @if (isDropdownOpen('group', participant.id)) {
+                        <div
+                          class="dropdown-backdrop"
+                          (click)="closeDropdown()"
+                          tabindex="-1"
+                          aria-hidden="true"
+                        ></div>
+                        <div
+                          class="inline-dropdown-menu multi-group-menu"
+                          role="menu"
+                          [ngStyle]="dropdownStyle()"
+                        >
+                          <div class="menu-header-hint">Grupos de la cohorte</div>
+                          @if (availableGroups().length === 0) {
+                            <div class="menu-empty-hint">
+                              No hay grupos creados en esta cohorte.
+                            </div>
+                          } @else {
+                            @for (grp of availableGroups(); track grp.id) {
+                              <button
+                                type="button"
+                                class="dropdown-menu-item checkbox-item"
+                                role="menuitemcheckbox"
+                                [attr.aria-checked]="isParticipantInGroup(participant, grp.id)"
+                                (click)="toggleGroupOption(participant, grp)"
+                              >
+                                <span class="checkbox-label">
+                                  <span
+                                    class="custom-checkbox-indicator"
+                                    [class.checked]="isParticipantInGroup(participant, grp.id)"
+                                  >
+                                    @if (isParticipantInGroup(participant, grp.id)) {
+                                      ✓
+                                    }
+                                  </span>
+                                  {{ grp.name }}
+                                </span>
+                              </button>
+                            }
+                          }
+                        </div>
                       }
                     </div>
                   } @else {
-                    <span class="no-group">—</span>
+                    @if (getParticipantGroups(participant).length > 0) {
+                      <div class="groups-tag-list">
+                        @for (grp of getParticipantGroups(participant); track grp.id) {
+                          <span class="group-tag">{{ grp.name }}</span>
+                        }
+                      </div>
+                    } @else {
+                      <span class="no-group">—</span>
+                    }
                   }
+                } @else {
+                  <span class="no-group">—</span>
                 }
               </td>
               <td class="status-cell">
@@ -191,51 +201,26 @@
               </td>
               <td class="connection-cell">
                 <span class="connection-time">
-                  {{ formatTime(participant.lastConnectionDatetime) }}
+                  {{ formatTime(participant) }}
                 </span>
               </td>
               @if (canEdit()) {
                 <td class="actions-cell">
                   <div class="actions-cell-content">
-                    <button
-                      type="button"
-                      class="edit-action-btn edit-row-btn"
-                      [class.active]="activeEditId() === participant.id"
-                      [attr.aria-label]="'Editar ' + getDisplayName(participant)"
-                      [title]="
-                        activeEditId() === participant.id ? 'Cerrar edición' : 'Editar participante'
-                      "
-                      (click)="toggleEditRow(participant)"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        width="15"
-                        height="15"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                        <path d="m15 5 4 4" />
-                      </svg>
-                    </button>
-
-                    @if (activeEditId() === participant.id && !isInactive(participant)) {
+                    @if (isInactive(participant)) {
+                      <span class="no-actions-indicator" title="Participante dado de baja">—</span>
+                    } @else {
                       <button
                         type="button"
-                        class="status-action-btn delete-action-btn"
-                        [disabled]="!canManage(participant)"
-                        [attr.aria-label]="'Dar de baja a ' + getDisplayName(participant)"
+                        class="edit-action-btn edit-row-btn"
+                        [class.active]="activeEditId() === participant.id"
+                        [attr.aria-label]="'Editar ' + getDisplayName(participant)"
                         [title]="
-                          canManage(participant)
-                            ? 'Dar de baja'
-                            : 'No tenés permisos jerárquicos para dar de baja a este usuario'
+                          activeEditId() === participant.id
+                            ? 'Cerrar edición'
+                            : 'Editar participante'
                         "
-                        (click)="onDeactivateClick(participant)"
+                        (click)="toggleEditRow(participant)"
                       >
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
@@ -249,13 +234,44 @@
                           stroke-linejoin="round"
                           aria-hidden="true"
                         >
-                          <path d="M3 6h18" />
-                          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
-                          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-                          <line x1="10" x2="10" y1="11" y2="17" />
-                          <line x1="14" x2="14" y1="11" y2="17" />
+                          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                          <path d="m15 5 4 4" />
                         </svg>
                       </button>
+
+                      @if (activeEditId() === participant.id) {
+                        <button
+                          type="button"
+                          class="status-action-btn delete-action-btn"
+                          [disabled]="!canManage(participant)"
+                          [attr.aria-label]="'Dar de baja a ' + getDisplayName(participant)"
+                          [title]="
+                            canManage(participant)
+                              ? 'Dar de baja'
+                              : 'No tenés permisos jerárquicos para dar de baja a este usuario'
+                          "
+                          (click)="onDeactivateClick(participant)"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 24 24"
+                            width="15"
+                            height="15"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M3 6h18" />
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                            <line x1="10" x2="10" y1="11" y2="17" />
+                            <line x1="14" x2="14" y1="11" y2="17" />
+                          </svg>
+                        </button>
+                      }
                     }
                   </div>
                 </td>
@@ -267,27 +283,14 @@
     </div>
 
     @if (totalPages() > 1) {
-      <nav class="table-pagination" aria-label="Paginación de participantes">
-        <button
-          type="button"
-          class="page-nav-btn"
-          [disabled]="page() <= 0"
-          (click)="onPageChange(page() - 1)"
-          aria-label="Página anterior"
-        >
-          ‹ Anterior
-        </button>
-        <span class="page-indicator">Página {{ page() + 1 }} de {{ totalPages() }}</span>
-        <button
-          type="button"
-          class="page-nav-btn"
-          [disabled]="page() >= totalPages() - 1"
-          (click)="onPageChange(page() + 1)"
-          aria-label="Página siguiente"
-        >
-          Siguiente ›
-        </button>
-      </nav>
+      <div class="table-pagination">
+        <generic-pagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [total]="total()"
+          (pageChange)="onPageChange($event)"
+        />
+      </div>
     }
   }
 </div>
