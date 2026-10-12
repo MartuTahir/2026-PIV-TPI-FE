@@ -267,10 +267,8 @@ const CEMETERY_LIFT: Record<string, number> = {
   [`${CEMETERY}/pine_fall.glb`]: 0.1,
   [`${CEMETERY}/pine_fall_crooked.glb`]: 0.1,
 };
-/** Kit pieces that sit on top of a building: height of their base in the model (before scaling). */
-const CEMETERY_PART_LIFT: Record<string, number> = {
-  [`${CEMETERY}/crypt_small_roof.glb`]: 1.0,
-};
+/** Kit pieces that sit on top of their building instead of sharing its origin (the crypt's roof). */
+const CEMETERY_ROOFS: ReadonlySet<string> = new Set([`${CEMETERY}/crypt_small_roof.glb`]);
 const isCemeteryProp = (m: string): boolean => m.startsWith(`${CEMETERY}/`);
 /** Lit props of the cemetery and the height of their flame in the model (before scaling). */
 const CEMETERY_FLAME_HEIGHT: Record<string, number> = {
@@ -678,7 +676,20 @@ export class World3dService {
 
   /** Graveyard kit buildings (crypt, tombs): scaled to fit a tile like the medieval ones. */
   private fitCemetery(g: THREE.Group, model: string): void {
-    if (isCemeteryProp(model)) g.scale.multiplyScalar(CEMETERY_SCALE[model] ?? 1);
+    if (!isCemeteryProp(model)) return;
+    g.scale.multiplyScalar(CEMETERY_SCALE[model] ?? CEMETERY_DEFAULT_SCALE);
+  }
+
+  /**
+   * Kit pieces that snap onto a building, as children so its scale carries them along. A roof is
+   * seated on top of what is already there, measured from the model (not a copied height).
+   */
+  private async addParts(g: THREE.Group, parts: string[]): Promise<void> {
+    for (const part of parts) {
+      const piece = await this.assets.load(part);
+      if (CEMETERY_ROOFS.has(part)) piece.position.y += new THREE.Box3().setFromObject(g).max.y;
+      g.add(piece);
+    }
   }
 
   /** Magma rivers: dark base + pulsing orange emissive (see loop). */
@@ -2325,11 +2336,7 @@ export class World3dService {
       const g = await this.loadModel(m.model);
       // Kit pieces that snap onto the building (moon radar tower): children in the kit's own
       // units, so the building's normalization scales them along
-      for (const part of m.parts ?? []) {
-        const piece = await this.assets.load(part);
-        piece.position.y += CEMETERY_PART_LIFT[part] ?? 0;
-        g.add(piece);
-      }
+      await this.addParts(g, m.parts ?? []);
       if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
       g.position.x = x;
       g.position.z = z;
