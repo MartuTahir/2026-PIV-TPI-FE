@@ -451,23 +451,14 @@ export interface ProfessorOption {
               <div class="grid-gap">
                 <div class="flex-between">
                   <label class="field-label" for="prof-search-input">Cuerpo Docente Asignado</label>
-                  @if (canAddSelf()) {
-                    <button
-                      type="button"
-                      class="cyan-btn"
-                      [disabled]="submitting()"
-                      (click)="addSelfAsProfessor()"
-                    >
-                      + Añadirme como docente
-                    </button>
-                  }
                 </div>
 
                 <!-- Badges de profesores asignados -->
                 <div class="assigned-chips-container" aria-label="Docentes asignados">
                   @if (assignedProfessors().length === 0) {
                     <span class="no-prof-hint">
-                      Asignación automática al docente logueado (o seleccioná docentes abajo).
+                      Te asignarás automáticamente al crear la cohorte (podés sumar otros docentes
+                      abajo).
                     </span>
                   } @else {
                     @for (prof of assignedProfessors(); track prof.id) {
@@ -1368,9 +1359,14 @@ export class CourseCohortFormModalComponent {
   readonly filteredProfessors = computed(() => {
     const query = this.professorSearch().toLowerCase().trim();
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
+    const currentUser = this.authService?.currentUser();
+    const currentUserId = currentUser?.id;
+    const currentUserEmail = currentUser?.email?.toLowerCase();
     return this.professors().filter(
       prof =>
         !assignedIds.has(prof.id) &&
+        (!currentUserId || prof.id !== currentUserId) &&
+        (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
           prof.name.toLowerCase().includes(query) ||
           Boolean(prof.email?.toLowerCase().includes(query))),
@@ -1382,15 +1378,6 @@ export class CourseCohortFormModalComponent {
       .map(p => p.name)
       .join(', '),
   );
-
-  readonly canAddSelf = computed(() => {
-    const currentUser = this.authService?.currentUser();
-    if (!currentUser) return false;
-    const currentId = currentUser.id;
-    return !this.assignedProfessors().some(
-      p => p.id === currentId || (Boolean(currentUser.email) && p.email === currentUser.email),
-    );
-  });
 
   readonly modalityLabel = computed(() => {
     switch (this.modality()) {
@@ -1672,16 +1659,6 @@ export class CourseCohortFormModalComponent {
     }
     this.professorSearch.set('');
     this.isProfDropdownOpen.set(false);
-  }
-
-  addSelfAsProfessor(): void {
-    const user = this.authService?.currentUser();
-    if (!user) return;
-    this.addProfessor({
-      id: user.id,
-      name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email || 'Mi Usuario',
-      email: user.email,
-    });
   }
 
   removeProfessor(profId: string): void {

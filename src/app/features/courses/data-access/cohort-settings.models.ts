@@ -119,12 +119,12 @@ const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 export function readCohortSettings(
   settings: Record<string, unknown> | null | undefined,
 ): CohortSettings {
-  const text = (key: string): string => {
-    const value = settings?.[key];
+  const text = (camelKey: string, snakeKey?: string): string => {
+    const value = settings?.[camelKey] ?? (snakeKey ? settings?.[snakeKey] : undefined);
     return typeof value === 'string' ? value : '';
   };
   const modality = text('modality');
-  const maxStudents = settings?.['maxStudents'];
+  const rawMaxStudents = settings?.['maxStudents'] ?? settings?.['max_students'];
   const rawTags = settings?.['tags'];
   let tags: string[] = [];
   if (Array.isArray(rawTags)) {
@@ -138,34 +138,34 @@ export function readCohortSettings(
   const rawVisibility = text('visibility');
   const visibility = rawVisibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
   const integerOrNull = (
-    key: 'invitationLinkTtlHours' | 'registrationAlertDays',
+    camelKey: 'invitationLinkTtlHours' | 'registrationAlertDays',
+    snakeKey: string,
   ): number | null => {
-    const value = settings?.[key];
+    const value = settings?.[camelKey] ?? settings?.[snakeKey];
     return typeof value === 'number' && Number.isInteger(value) ? value : null;
   };
   const gitOrganization =
-    text('gitOrganization') ||
+    text('gitOrganization', 'git_organization') ||
     text('organization') ||
-    text('githubOrganization') ||
-    text('git_organization');
+    text('githubOrganization', 'github_organization');
   return {
-    displayName: text('displayName'),
+    displayName: text('displayName', 'display_name'),
     description: text('description'),
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
-    startTime: text('startTime'),
-    endTime: text('endTime'),
+    startTime: text('startTime', 'start_time'),
+    endTime: text('endTime', 'end_time'),
     classroom: text('classroom'),
-    enrollmentStartDate: text('enrollmentStartDate'),
-    enrollmentDeadline: text('enrollmentDeadline'),
+    enrollmentStartDate: text('enrollmentStartDate', 'enrollment_start_date'),
+    enrollmentDeadline: text('enrollmentDeadline', 'enrollment_deadline'),
     maxStudents:
-      typeof maxStudents === 'number' && Number.isInteger(maxStudents) && maxStudents > 0
-        ? maxStudents
+      typeof rawMaxStudents === 'number' && Number.isInteger(rawMaxStudents) && rawMaxStudents > 0
+        ? rawMaxStudents
         : null,
     tags,
     visibility,
-    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
-    registrationAlertDays: integerOrNull('registrationAlertDays'),
+    invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours', 'invitation_link_ttl_hours'),
+    registrationAlertDays: integerOrNull('registrationAlertDays', 'registration_alert_days'),
     gitOrganization,
   };
 }

@@ -20,6 +20,7 @@ import {
   CourseCohortResponse,
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
 
@@ -149,6 +150,17 @@ class CoursesServiceStub {
 
   deactivateCourseCohort(_id: string): Observable<void> {
     return of(undefined);
+  }
+
+  getCohortById(id: string): Observable<CourseCohortDetail> {
+    return of({
+      id,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-15',
+    });
   }
 
   getMyCohortsResource(

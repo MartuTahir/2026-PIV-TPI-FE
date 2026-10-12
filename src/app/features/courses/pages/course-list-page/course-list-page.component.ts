@@ -24,6 +24,7 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -31,6 +32,7 @@ import {
   CourseCohortItem,
   CourseCohortResponse,
   CreateCourseCohortRequest,
+  MyCohortSummary,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
@@ -370,9 +372,11 @@ export class CourseListPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
+  private readonly enrichedCohorts = signal<Map<string, CourseCohortDetail>>(new Map());
+
   /**
    * Courses of the student variant: active and archived cohorts of the authenticated user,
-   * enriched with accounting / gamification stats.
+   * enriched with accounting / gamification stats and cohort detail settings.
    */
   readonly studentCourses = computed(() => {
     if (!this.isStudentView()) {
@@ -386,16 +390,25 @@ export class CourseListPageComponent {
     });
 
     const currentUser = this.auth.currentUser();
+    const details = this.enrichedCohorts();
 
     return cohorts
       .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
       .map(cohort => {
-        const acc = courseAccountingMap.get(cohort.id) ?? {
-          lives: 5,
-          maxLives: 5,
-          coins: 0,
+        const detail = details.get(cohort.id);
+        const mergedCohort: MyCohortSummary = {
+          ...cohort,
+          courseBaseName:
+            cohort.courseBaseName.length > 0
+              ? cohort.courseBaseName
+              : (detail?.courseBaseName ?? ''),
+          settings: {
+            ...(detail?.settings ?? {}),
+            ...(cohort.settings ?? {}),
+          },
         };
-        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(mergedCohort, acc, undefined, undefined, currentUser);
       });
   });
 
@@ -428,6 +441,26 @@ export class CourseListPageComponent {
         this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
         this.facade.setTab('ALL');
       }
+    });
+
+    effect(() => {
+      if (!this.isStudentView()) return;
+      const cohorts = this.facade.cohorts();
+      const currentMap = this.enrichedCohorts();
+      const missing = cohorts.filter(c => !currentMap.has(c.id));
+      if (missing.length === 0) return;
+
+      missing.forEach(cohort => {
+        this.service.getCohortById(cohort.id).subscribe({
+          next: detail => {
+            this.enrichedCohorts.update(map => {
+              const next = new Map(map);
+              next.set(cohort.id, detail);
+              return next;
+            });
+          },
+        });
+      });
     });
   }
 

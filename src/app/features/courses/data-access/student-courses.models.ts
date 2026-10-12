@@ -1,3 +1,4 @@
+import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
 import { CohortStatus, MyCohortSummary } from './course-cohort.models';
 
@@ -90,30 +91,13 @@ export function toStudentCourse(
   sections?: readonly StudentSectionPreview[],
   currentUser?: CurrentUserIdentity | null,
 ): StudentCourse {
-  const settings = cohort.settings;
+  const parsedSettings = readCohortSettings(cohort.settings);
   const description =
-    typeof settings?.['description'] === 'string' && settings['description'].trim().length > 0
-      ? settings['description'].trim()
-      : undefined;
-  const color =
-    typeof settings?.['color'] === 'string' && settings['color'].trim().length > 0
-      ? settings['color'].trim()
-      : undefined;
-  const modality =
-    typeof settings?.['modality'] === 'string' && settings['modality'].trim().length > 0
-      ? settings['modality'].trim()
-      : undefined;
-
-  const displayName =
-    typeof settings?.['displayName'] === 'string' && settings['displayName'].trim().length > 0
-      ? settings['displayName'].trim()
-      : typeof settings?.['display_name'] === 'string' && settings['display_name'].trim().length > 0
-        ? settings['display_name'].trim()
-        : cohort.courseBaseName;
-
-  const tags: readonly string[] | undefined = Array.isArray(settings?.['tags'])
-    ? (settings['tags'] as unknown[]).filter((t): t is string => typeof t === 'string')
-    : undefined;
+    parsedSettings.description.length > 0 ? parsedSettings.description : undefined;
+  const color = parsedSettings.color.length > 0 ? parsedSettings.color : undefined;
+  const modality = parsedSettings.modality.length > 0 ? parsedSettings.modality : undefined;
+  const displayName = parsedSettings.displayName || cohort.courseBaseName;
+  const tags = parsedSettings.tags.length > 0 ? parsedSettings.tags : undefined;
 
   const stats: StudentCourseStats | undefined = accounting
     ? {
@@ -128,8 +112,8 @@ export function toStudentCourse(
 
   const mappedProfessors: readonly StudentProfessor[] | undefined =
     professors ??
-    (settings?.['professors']
-      ? extractTutorsList(settings, currentUser).map(t => ({
+    (cohort.settings?.['professors']
+      ? extractTutorsList(cohort.settings, currentUser).map(t => ({
           ...(t.id !== undefined ? { id: t.id } : {}),
           name: t.name,
           ...(t.email !== undefined ? { email: t.email } : {}),
@@ -140,8 +124,8 @@ export function toStudentCourse(
 
   const mappedSections: readonly StudentSectionPreview[] | undefined =
     sections ??
-    (Array.isArray(settings?.['sections'])
-      ? (settings['sections'] as readonly StudentSectionPreview[])
+    (Array.isArray(cohort.settings?.['sections'])
+      ? (cohort.settings['sections'] as readonly StudentSectionPreview[])
       : undefined);
 
   return {
