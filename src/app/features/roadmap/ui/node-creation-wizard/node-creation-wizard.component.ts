@@ -17,10 +17,19 @@ import {
   GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
+  type GenericSelectOption,
+  GenericSpinner,
   GenericStepper,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import {
+  challengePoolTypeOf,
+  emptyChallengePoolCatalog,
+  type ChallengePoolCatalog,
+  type ChallengePoolChoices,
+  type ChallengePoolType,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
   Difficulty,
   NewActivity,
@@ -99,6 +108,7 @@ const NAME_MAX = 80;
     GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
+    GenericSpinner,
     GenericStepper,
     GenericTextarea,
   ],
@@ -197,12 +207,45 @@ const NAME_MAX = 80;
               [(checked)]="isMandatory"
             />
           } @else {
-            <generic-input
-              label="Desafío del Motor"
-              placeholder="UUID del desafío en el catálogo…"
-              [(value)]="challengeId"
-              [error]="challengeError()"
-            />
+            @switch (challengePoolChoices().status) {
+              @case ('loading') {
+                <div aria-live="polite" role="status">
+                  <generic-spinner size="sm" label="Cargando los desafíos del Motor" />
+                </div>
+              }
+              @case ('error') {
+                <div aria-live="polite" role="status">
+                  <generic-callout tone="danger" title="No se pudieron cargar los desafíos">
+                    El Motor no respondió. Volvé a intentar para poder elegir un desafío.
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      Reintentar
+                    </generic-button>
+                  </generic-callout>
+                </div>
+              }
+              @case ('empty') {
+                <div aria-live="polite" role="status">
+                  <generic-callout tone="warning" title="Sin desafíos disponibles">
+                    El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor para
+                    poder vincularlo.
+                  </generic-callout>
+                </div>
+              }
+              @default {
+                <generic-select
+                  label="Desafío del Motor"
+                  placeholder="Elegí el desafío…"
+                  [options]="challengeOptions()"
+                  [(value)]="challengeId"
+                  [error]="challengeError()"
+                />
+              }
+            }
             <generic-select
               label="Dificultad"
               [options]="difficultyOptions()"
@@ -343,11 +386,17 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
 
+  /** Motor challenges of both modalities a challenge node can link to (HU-47). */
+  readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
+
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
   /** The teacher closed without saving. */
   readonly cancelled = output<void>();
+
+  /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
+  readonly retryChallengePool = output<void>();
 
   private readonly activeStep = signal<NodeWizardStepId>('section');
   readonly activeStepId = this.activeStep.asReadonly();
@@ -418,6 +467,32 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly challengeError = computed(() =>
     this.isChallenge() && !this.challengeId().trim() ? 'El desafío del Motor es obligatorio.' : '',
   );
+
+  /** Modality of the Motor catalog the current node type reads (HU-47). */
+  readonly challengePoolType = computed<ChallengePoolType | undefined>(() =>
+    challengePoolTypeOf(this.nodeType()),
+  );
+
+  /** Loading/empty/error/ready state of the pool for the current node type (HU-47). */
+  readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
+    const type = this.challengePoolType();
+    return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /** Options of the challenge selector: the challenges of the current modality (HU-47). */
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
+      challenge => ({
+        value: challenge.challengeId,
+        label: challenge.title || challenge.challengeId,
+      }),
+    );
+    const current = this.challengeId();
+    if (current && !options.some(option => option.value === current)) {
+      options.unshift({ value: current, label: 'Desafío actual (no está en el catálogo)' });
+    }
+    return options;
+  });
 
   readonly difficultyOptions = computed(() =>
     DIFFICULTIES.map(d => ({

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 
@@ -9,6 +10,33 @@ const READY: MaterialChoices = {
     { contentId: 'mat-1', title: 'Guía de lectura' },
     { contentId: 'mat-2', title: 'Apunte teórico' },
   ],
+};
+
+const CHALLENGE_POOL: ChallengePoolCatalog = {
+  PRACTICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '11111111-1111-1111-1111-111111111111',
+        type: 'PRACTICAL',
+        title: 'Práctica de punteros',
+        difficulty: 'MEDIUM',
+        authorId: 'author-1',
+      },
+    ],
+  },
+  THEORETICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '22222222-2222-2222-2222-222222222222',
+        type: 'THEORETICAL',
+        title: 'Quiz de memoria',
+        difficulty: 'BASIC',
+        authorId: 'author-1',
+      },
+    ],
+  },
 };
 
 describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', () => {
@@ -196,6 +224,113 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
     select.dispatchEvent(new Event('change'));
 
     expect(component.biome()).toBe('meadow');
+  });
+});
+
+describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders the dialog for a challenge node and waits for the initial values to be applied. */
+  async function openChallenge(
+    pool: ChallengePoolCatalog,
+    nodeType: 'practical-challenge' | 'theoretical-challenge' = 'theoretical-challenge',
+    initialChallengeId = '',
+  ): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', nodeType);
+    fixture.componentRef.setInput('initialChallengeId', initialChallengeId);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+  });
+
+  it('offers the challenges of the modality of the selected node type', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(text()).toContain('Desafío del Motor');
+    expect(text()).toContain('Quiz de memoria');
+  });
+
+  it('saves the chosen challenge', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+
+    expect(saved().challengeId).toBe('22222222-2222-2222-2222-222222222222');
+  });
+
+  it('keeps a linked challenge the catalog no longer lists', async () => {
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'challenge-gone');
+
+    expect(component.challengeOptions()[0]).toEqual({
+      value: 'challenge-gone',
+      label: 'Desafío actual (no está en el catálogo)',
+    });
+    expect(saved().challengeId).toBe('challenge-gone');
+  });
+
+  it('announces the loading, empty and error states with aria-live', async () => {
+    await openChallenge({
+      PRACTICAL: { status: 'loading', challenges: [] },
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
+    ).toBeTruthy();
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text()).toContain('Sin desafíos disponibles');
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'error', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text()).toContain('No se pudieron cargar los desafíos');
+  });
+
+  it('asks to read the challenge pool again from the error message', async () => {
+    await openChallenge({
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'error', challenges: [] },
+    });
+    let retries = 0;
+    component.retryChallengePool.subscribe(() => retries++);
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+
+    expect(retries).toBe(1);
   });
 });
 

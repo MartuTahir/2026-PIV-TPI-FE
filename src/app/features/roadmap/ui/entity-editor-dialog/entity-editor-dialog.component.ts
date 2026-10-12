@@ -11,6 +11,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import {
+  challengePoolTypeOf,
+  emptyChallengePoolCatalog,
+  type ChallengePoolCatalog,
+  type ChallengePoolChoices,
+  type ChallengePoolType,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
   IconKey,
   LivesPolicy,
@@ -99,6 +106,8 @@ export class EntityEditorDialogComponent {
   readonly initialContentId = input<string | undefined>(undefined);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
   readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
+  /** Motor challenges of both modalities a challenge node can link to (HU-47). */
+  readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
@@ -108,6 +117,8 @@ export class EntityEditorDialogComponent {
   cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
+  /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
+  readonly retryChallengePool = output<void>();
 
   readonly title = signal('');
   readonly description = signal('');
@@ -145,6 +156,36 @@ export class EntityEditorDialogComponent {
       ? 'Archivos de la sección de esta unidad en Materias.'
       : 'Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.',
   );
+
+  /** Modality of the Motor catalog the current node type reads (HU-47). */
+  readonly challengePoolType = computed<ChallengePoolType | undefined>(() =>
+    challengePoolTypeOf(this.nodeType()),
+  );
+
+  /** Loading/empty/error/ready state of the pool for the current node type (HU-47). */
+  readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
+    const type = this.challengePoolType();
+    return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /**
+   * Options of the challenge selector: the challenges of the current modality and, when the linked
+   * challenge is no longer in the catalog, an entry for it so opening the dialog does not unlink it.
+   */
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
+      challenge => ({
+        value: challenge.challengeId,
+        label: challenge.title || challenge.challengeId,
+      }),
+    );
+    const current = this.challengeId();
+    if (current && !options.some(option => option.value === current)) {
+      options.unshift({ value: current, label: 'Desafío actual (no está en el catálogo)' });
+    }
+    return options;
+  });
+
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;

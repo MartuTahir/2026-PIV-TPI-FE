@@ -4,12 +4,40 @@ import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
 } from './node-creation-wizard.component';
+import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
 
 const UNITS: Section[] = [
   { id: 'u1', name: 'Unidad 1', xpThreshold: 0, order: 1, activities: [] },
   { id: 'u2', name: 'Unidad 2', xpThreshold: 0, order: 2, activities: [] },
 ];
+
+const POOL: ChallengePoolCatalog = {
+  PRACTICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '11111111-1111-1111-1111-111111111111',
+        type: 'PRACTICAL',
+        title: 'Práctica de punteros',
+        difficulty: 'MEDIUM',
+        authorId: 'author-1',
+      },
+    ],
+  },
+  THEORETICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '22222222-2222-2222-2222-222222222222',
+        type: 'THEORETICAL',
+        title: 'Quiz de memoria',
+        difficulty: 'BASIC',
+        authorId: 'author-1',
+      },
+    ],
+  },
+};
 
 describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   async function create(
@@ -20,6 +48,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
+    fixture.componentRef.setInput('challengePool', POOL);
     fixture.detectChanges();
     return fixture;
   }
@@ -64,6 +93,76 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
 
     expect(text(fixture)).toContain('Desafío del Motor');
     expect(text(fixture)).toContain('250 XP');
+  });
+
+  it('offers the challenges of the selected modality', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.goToStep('detail');
+    fixture.detectChanges();
+
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(text(fixture)).toContain('Quiz de memoria');
+  });
+
+  it('announces the loading, empty and error states with aria-live', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    component.goToStep('detail');
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'loading', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
+    ).toBeTruthy();
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('Sin desafíos disponibles');
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'error', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text(fixture)).toContain('No se pudieron cargar los desafíos');
+  });
+
+  it('asks to read the challenge pool again from the error message', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.goToStep('type');
+    component.nodeTypeValue = 'practical-challenge';
+    component.goToStep('detail');
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'error', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+
+    let retries = 0;
+    component.retryChallengePool.subscribe(() => retries++);
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+
+    expect(retries).toBe(1);
   });
 
   it('keeps the review locked until the name is valid', async () => {

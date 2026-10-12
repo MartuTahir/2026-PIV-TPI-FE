@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
   IconKey,
@@ -368,7 +369,9 @@ function linesFor(s: string): string[] {
           [initialIconKey]="d.iconKey"
           [initialContentId]="d.contentId"
           [materials]="store.materialChoicesOf(d.sectionId ?? '')"
+          [challengePool]="challengePoolCatalog()"
           (retryMaterials)="store.loadMaterials()"
+          (retryChallengePool)="challengePoolStore.load(store.courseCohortId())"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -566,6 +569,8 @@ function linesFor(s: string): string[] {
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   readonly store = inject(RoadmapStore);
+  /** Motor challenge pool (HU-47) read for the node dialog. */
+  readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);
@@ -706,13 +711,23 @@ export class CourseMapPageComponent {
       .join('|'),
   );
 
+  /** Both challenge modalities the node dialog can offer (HU-47). */
+  readonly challengePoolCatalog = computed(() =>
+    this.challengePoolStore.catalog(this.store.courseCohortId()),
+  );
+
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.store.open(id);
     this.refreshProgress();
-    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog.
+    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog. The Motor
+    // challenge pool (HU-47) is read once per course alongside them.
     effect(() => {
-      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
+      if (this.unitsKey())
+        untracked(() => {
+          this.store.loadMaterials();
+          this.challengePoolStore.load(this.store.courseCohortId());
+        });
     });
   }
 
