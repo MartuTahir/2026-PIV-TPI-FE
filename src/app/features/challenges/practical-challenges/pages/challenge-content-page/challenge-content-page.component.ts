@@ -159,7 +159,7 @@ const buildFileContent = (kind: TemplateFileKind): string => {
     ].join('\n');
   }
   return [
-    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'public') + ';',
+    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'visible') + ';',
     '',
     'import static org.junit.jupiter.api.Assertions.assertEquals;',
     '',
@@ -196,7 +196,7 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
     return buildFileContent(kind);
   }
   return [
-    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'public') + ';',
+    'package ar.edu.utn.' + (kind === 'test-private' ? 'hidden' : 'visible') + ';',
     '',
     'import static org.junit.jupiter.api.Assertions.assertEquals;',
     '',
@@ -620,6 +620,7 @@ const writeEditorHeight = (key: string, height: number): void => {
           <h2>{{ 'contentPage.addProjectFileTitle' | t }}</h2>
           <form [formGroup]="addForm" (ngSubmit)="addFile()" class="add">
             <div class="add__row">
+              <label for="kind">Tipo de archivo</label>
               <select id="kind" formControlName="kind" (change)="onKindChange()">
                 <option value="readme">{{ 'contentPage.kindReadme' | t }}</option>
                 <option value="pom">{{ 'contentPage.kindPom' | t }}</option>

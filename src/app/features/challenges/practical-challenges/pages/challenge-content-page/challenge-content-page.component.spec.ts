@@ -448,6 +448,53 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
+  it('keeps root template files loaded from the template editable', () => {
+    seedReady([
+      { path: 'README.md', content: '# Base' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+    ]);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.codeFiles().map(file => file.path)).toEqual([
+      'README.md',
+      'pom.xml',
+      'src/main/java/ar/edu/utn/Main.java',
+    ]);
+    component.onFileContent('README.md', '# Editado');
+    component.onFileContent('pom.xml', '<project><name>Editado</name></project>');
+    component.onFileContent('src/main/java/ar/edu/utn/Main.java', 'class Main { int x; }');
+
+    expect(component.draft()).toEqual([
+      { path: 'README.md', content: '# Editado' },
+      { path: 'pom.xml', content: '<project><name>Editado</name></project>' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
+    ]);
+  });
+
+  it('uses the visible Java package for a public test source', () => {
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.addForm.controls.kind.setValue('test-public');
+    component.onKindChange();
+    component.addForm.controls.name.setValue('visible-test');
+    component.addFile();
+
+    expect(component.draft()[0]?.content).toContain('package ar.edu.utn.visible;');
+    expect(component.draft()[0]?.content).not.toContain('package ar.edu.utn.public;');
+  });
+
+  it('gives the file kind selector an accessible Spanish name', () => {
+    seedReady([]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const kind = host.querySelector('#kind');
+    const label = host.querySelector('label[for="kind"]');
+    expect(kind).not.toBeNull();
+    expect(label?.textContent?.trim()).toBe('Tipo de archivo');
+  });
   it('adds an optional public test under the Maven public package as a JUnit source', () => {
     fixture.detectChanges();
 
@@ -569,6 +616,8 @@ describe('ChallengeContentPageComponent', () => {
     const content = fixture.componentInstance.addForm.controls.content.value;
     expect(content).toContain('class SumaParesTest');
     expect(content).toContain('assertEquals');
+    expect(content).toContain('package ar.edu.utn.visible;');
+    expect(content).not.toContain('package ar.edu.utn.public;');
   });
 
   it('does not add a file whose path already exists', () => {
