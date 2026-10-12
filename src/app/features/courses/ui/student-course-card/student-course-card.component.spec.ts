@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { AppearanceService } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from './student-course-card.component';
@@ -48,6 +50,32 @@ describe('StudentCourseCardComponent', () => {
     expect(element().querySelector('[role="button"]')).toBeNull();
     expect(element().querySelectorAll('button').length).toBe(2);
   });
+
+  for (const appearance of ['arcade', 'sober'] as const) {
+    describe(`in the ${appearance} appearance`, () => {
+      beforeEach(() => {
+        TestBed.inject(AppearanceService).set(appearance);
+        fixture.componentRef.setInput('course', { ...course, color: '#3b82f6' });
+        fixture.detectChanges();
+      });
+
+      afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
+
+      it('frames the card and the row the same way, with the color only as an accent', () => {
+        const card = element().querySelector<HTMLElement>('.grid-card');
+        expect(card?.classList).toContain('tile-card');
+        expect(card?.classList).toContain('tpi-card');
+        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3b82f6');
+
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+        const row = element().querySelector('.row-card');
+        expect(row?.classList).toContain('tile-card');
+        expect(row?.classList).toContain('tpi-card');
+        expect(element().querySelector('.row-action .arrow-icon')).not.toBeNull();
+      });
+    });
+  }
 
   it('emits the cohort id once when continuing from the grid', () => {
     const opened: string[] = [];
@@ -119,12 +147,22 @@ describe('StudentCourseCardComponent', () => {
     expect(element().textContent).toContain('Nivel 3');
     expect(element().textContent).toContain('120/300 XP');
 
-    // Professors team (natural chips/pills, no raw table)
+    // Professors team: condensed in the square card, full chips in the row (no raw table)
     expect(element().querySelector('table')).toBeNull();
+    expect(element().querySelector('.team-summary')?.textContent).toBe(
+      'Prof. Casamayor, Prof. Almada',
+    );
+    expect(element().querySelector('.tile-team')?.getAttribute('title')).toBe(
+      'Prof. Casamayor, Prof. Almada',
+    );
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
     expect(element().textContent).toContain('Equipo docente');
     expect(element().textContent).toContain('Prof. Casamayor');
     expect(element().textContent).toContain('(Titular)');
     expect(element().textContent).toContain('Prof. Almada');
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.detectChanges();
 
     // Tags
     expect(element().textContent).toContain('#Angular');
