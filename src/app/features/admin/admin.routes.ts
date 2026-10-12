@@ -129,7 +129,10 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/providers',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/consumption-providers-page/consumption-providers-page.component').then(
+            m => m.ConsumptionProvidersPageComponent,
+          ),
         data: { sectionTitle: 'Saldo por proveedor' },
       },
       {

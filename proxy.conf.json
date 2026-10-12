@@ -131,6 +131,13 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
+  "/api/llm": {
+    "_tema": "Tema 07 - Evaluación LLM (Consumo y costo de IA - Backoffice)",
+    "target": "http://localhost:8007",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  },
 
   "/api/v1/bank": {
     "_tema": "Tema 08 - Banco (Ledger Contable, Monedas, XP, Vidas)",
