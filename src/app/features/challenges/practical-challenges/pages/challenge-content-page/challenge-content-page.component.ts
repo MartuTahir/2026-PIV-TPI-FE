@@ -1741,7 +1741,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
    */
   private describeEnsureError(error: unknown): string {
     if (error instanceof ChallengeAuthoringWriteError) {
-      const details = describeWriteHttpError(error, 'No se pudo preparar el desafío');
+      const details = describeWriteHttpError(this.i18n, error, 'No se pudo preparar el desafío');
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
       }
@@ -1754,7 +1754,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       return details ?? `No se pudo preparar el desafío (HTTP ${error.status}).`;
     }
     return (
-      describeWriteHttpResponseError(error, 'preparar el desafío') ??
+      describeWriteHttpResponseError(this.i18n, error, 'preparar el desafío') ??
       'No se pudo preparar el desafío. Revisá tu conexión e intentá de nuevo.'
     );
   }
@@ -1770,7 +1770,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       if (error.type?.includes('incomplete-challenge-content')) {
         return this.describeIncompleteContent(error, action);
       }
-      const details = describeWriteHttpError(error, `No se pudo ${action}`);
+      const details = describeWriteHttpError(this.i18n, error, `No se pudo ${action}`);
       if (details && (error.title || error.detail || error.type || error.retryAfter)) {
         return details;
       }
@@ -1780,7 +1780,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       return details ?? `No se pudo ${action} (HTTP ${error.status}).`;
     }
     return (
-      describeWriteHttpResponseError(error, action) ??
+      describeWriteHttpResponseError(this.i18n, error, action) ??
       `No se pudo ${action}. Revisá tu conexión e intentá de nuevo.`
     );
   }

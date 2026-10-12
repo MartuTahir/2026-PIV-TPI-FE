@@ -4617,5 +4617,72 @@
         "remedy": "El código vence a los 5 minutos y sirve una sola vez. Pedí otro código acá y escribilo en el campo de la app: no hace falta volver a ejecutar el comando."
       }
     }
+  },
+  "attemptWorkspace": {
+    "invalidNoticeTitle": "Aviso de apertura inválido",
+    "invalidNoticeBody": "No pudimos abrir el intento porque falta información del aviso. Abrí el desafío práctico desde la plataforma para generar un aviso válido.",
+    "loading": "Cargando el intento...",
+    "attemptNotFoundTitle": "No se pudo recuperar la resolución",
+    "attemptNotFoundDescription": "El intento no existe o ya no está disponible.",
+    "challengeNotFoundTitle": "No se pudo iniciar la resolución",
+    "challengeNotFoundDescription": "El desafío asociado a este intento no está disponible.",
+    "incompleteTitle": "Contenido incompleto",
+    "incompleteBody": "El desafío no tiene la información necesaria para iniciar la resolución.",
+    "unsupportedTitle": "Modalidad no disponible",
+    "unsupportedBody": "Esta modalidad de desafío práctico todavía no está disponible para resolverse en la plataforma.",
+    "errorTitle": "No se pudo cargar el intento",
+    "errorBody": "Ocurrió un problema temporal al recuperar el intento. Volvé a intentarlo.",
+    "retry": "Reintentar",
+    "evaluationRegisteredTitle": "Entrega registrada",
+    "retryEvaluation": "Reintentar evaluación",
+    "saveFailedTitle": "No se pudo guardar",
+    "submitFailedTitle": "No se pudo entregar",
+    "resetFailedTitle": "No se pudieron restablecer los originales",
+    "savedTitle": "Guardado",
+    "lastSaved": "Último guardado: {{ time }}",
+    "unsavedTitle": "Cambios sin guardar",
+    "unsavedBody": "Modificaste la resolución y todavía no la guardaste. Guardá para conservar una versión.",
+    "viewUnsaved": "Ver cambios sin guardar",
+    "openTutor": "Abrir tutor IA",
+    "diffSubtitle": "Comparación entre tu borrador local y la última versión guardada.",
+    "cancel": "Cancelar",
+    "tutorWelcome": "Puedo ayudarte a razonar sobre el desafío. Contame en qué parte estás trabado.",
+    "tutorUnavailable": "El tutor no está disponible en este momento. Intentá más tarde.",
+    "tutorBlocked": "La consulta fue bloqueada por las políticas de moderación.",
+    "tutorSessionNotReady": "La sesión del tutor todavía no está disponible para este intento.",
+    "tutorConnection": "Revisá tu conexión e intentá enviar la consulta nuevamente.",
+    "resetFailed": "No se pudieron recuperar los archivos originales del desafío.",
+    "saveBusy": "Otro guardado está en curso. Esperá unos segundos y volvé a intentar.",
+    "saveFailedAction": "No se pudo guardar",
+    "saveFailedFallback": "No se pudo guardar. Revisá tu conexión e intentá de nuevo.",
+    "actionSave": "guardar",
+    "submitBeforeSave": "Guardá los cambios antes de entregar la resolución.",
+    "submitAlready": "El intento ya fue entregado.",
+    "submitFailedAction": "No se pudo entregar",
+    "submitFailedFallback": "No se pudo entregar. Revisá tu conexión e intentá de nuevo.",
+    "actionSubmit": "entregar",
+    "evaluationStartFailed": "La entrega quedó registrada, pero no se pudo iniciar la evaluación. Reintentá en unos minutos.",
+    "pending": {
+      "reset": {
+        "title": "¿Restablecer los archivos originales?",
+        "subtitle": "Vas a volver a los archivos iniciales del desafío.",
+        "message": "El editor va a mostrar los archivos originales del desafío y se descartan los cambios locales sin guardar. La versión guardada no se modifica hasta que guardes.",
+        "confirm": "Restablecer originales"
+      },
+      "discard": {
+        "title": "¿Descartar los cambios sin guardar?",
+        "subtitle": "Vas a volver a la última versión guardada.",
+        "message": "Se van a perder los cambios locales que todavía no guardaste. La versión guardada no se modifica.",
+        "confirm": "Descartar cambios"
+      }
+    }
+  },
+  "writeError": {
+    "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
+    "httpFallback": "Error HTTP {{ status }}",
+    "type": " Tipo: {{ type }}.",
+    "retryAfter": " Retry-After: {{ value }}.",
+    "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
+    "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
   }
 }

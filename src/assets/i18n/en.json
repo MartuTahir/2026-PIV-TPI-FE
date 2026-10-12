@@ -4617,5 +4617,72 @@
         "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
       }
     }
+  },
+  "attemptWorkspace": {
+    "invalidNoticeTitle": "Invalid opening notice",
+    "invalidNoticeBody": "We could not open the attempt because information is missing from the notice. Open the practical challenge from the platform to generate a valid notice.",
+    "loading": "Loading the attempt...",
+    "attemptNotFoundTitle": "The solution could not be retrieved",
+    "attemptNotFoundDescription": "The attempt does not exist or is no longer available.",
+    "challengeNotFoundTitle": "The solution could not be started",
+    "challengeNotFoundDescription": "The challenge linked to this attempt is not available.",
+    "incompleteTitle": "Incomplete content",
+    "incompleteBody": "The challenge does not have the information needed to start the solution.",
+    "unsupportedTitle": "Modality not available",
+    "unsupportedBody": "This practical challenge modality cannot be solved on the platform yet.",
+    "errorTitle": "The attempt could not be loaded",
+    "errorBody": "A temporary problem occurred while retrieving the attempt. Please try again.",
+    "retry": "Retry",
+    "evaluationRegisteredTitle": "Submission recorded",
+    "retryEvaluation": "Retry evaluation",
+    "saveFailedTitle": "Could not save",
+    "submitFailedTitle": "Could not submit",
+    "resetFailedTitle": "The original files could not be restored",
+    "savedTitle": "Saved",
+    "lastSaved": "Last saved: {{ time }}",
+    "unsavedTitle": "Unsaved changes",
+    "unsavedBody": "You changed the solution and have not saved it yet. Save to keep a version.",
+    "viewUnsaved": "View unsaved changes",
+    "openTutor": "Open AI tutor",
+    "diffSubtitle": "Comparison between your local draft and the last saved version.",
+    "cancel": "Cancel",
+    "tutorWelcome": "I can help you think through the challenge. Tell me where you are stuck.",
+    "tutorUnavailable": "The tutor is not available right now. Try again later.",
+    "tutorBlocked": "The question was blocked by the moderation policies.",
+    "tutorSessionNotReady": "The tutor session is not available yet for this attempt.",
+    "tutorConnection": "Check your connection and try sending the question again.",
+    "resetFailed": "The original files of the challenge could not be retrieved.",
+    "saveBusy": "Another save is in progress. Wait a few seconds and try again.",
+    "saveFailedAction": "Could not save",
+    "saveFailedFallback": "Could not save. Check your connection and try again.",
+    "actionSave": "save",
+    "submitBeforeSave": "Save your changes before submitting the solution.",
+    "submitAlready": "The attempt was already submitted.",
+    "submitFailedAction": "Could not submit",
+    "submitFailedFallback": "Could not submit. Check your connection and try again.",
+    "actionSubmit": "submit",
+    "evaluationStartFailed": "The submission was recorded, but the evaluation could not be started. Try again in a few minutes.",
+    "pending": {
+      "reset": {
+        "title": "Restore the original files?",
+        "subtitle": "You will go back to the challenge's initial files.",
+        "message": "The editor will show the challenge's original files and unsaved local changes are discarded. The saved version is not modified until you save.",
+        "confirm": "Restore originals"
+      },
+      "discard": {
+        "title": "Discard the unsaved changes?",
+        "subtitle": "You will go back to the last saved version.",
+        "message": "Local changes you have not saved yet will be lost. The saved version is not modified.",
+        "confirm": "Discard changes"
+      }
+    }
+  },
+  "writeError": {
+    "http": "{{ action }}: {{ explanation }} (HTTP {{ status }}).",
+    "httpFallback": "HTTP error {{ status }}",
+    "type": " Type: {{ type }}.",
+    "retryAfter": " Retry-After: {{ value }}.",
+    "emptyBody": "Could not {{ action }}: the server responded without the expected content.",
+    "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   }
 }
