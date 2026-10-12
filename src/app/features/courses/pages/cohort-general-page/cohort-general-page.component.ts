@@ -12,7 +12,6 @@ import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -21,11 +20,11 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
-
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import {
   RestrictionCondition,
@@ -86,12 +85,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   return requestErrorMessage(error, 'Revisá que el backend esté activo.');
 }
 
-/** Professor overview with a temporary section UI and real restriction persistence. */
+/** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
 @Component({
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -107,15 +105,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   ],
   template: `
     <section class="general-page-container" aria-label="Sección General del Curso">
-      <div class="course-banner">
-        <div class="banner-title-row">
-          <div>
-            <span class="eyebrow">Aula virtual</span>
-            <h2>{{ courseBaseName() }}</h2>
-          </div>
-          <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
-            {{ roleLabel() }}
-          </generic-badge>
+      @if (canWrite() || isGestor()) {
+        <div class="staff-actions-bar" aria-label="Acciones de gestión">
           @if (isGestor() && cohortId() && !isArchived()) {
             <generic-button
               variant="primary"
@@ -126,16 +117,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               Asignar profesores
             </generic-button>
           }
-          @if (cohortId() && !isArchived()) {
+          @if (canWrite() && cohortId() && !isArchived()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
               Gestionar vitrina
             </generic-button>
           }
         </div>
-        <p class="banner-subtitle">
-          Organizá los bloques del curso y definí quién puede acceder y en qué momento.
-        </p>
-      </div>
+      }
 
       <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
 
@@ -161,6 +149,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           [candidates]="candidates()"
           [loading]="rosterResource.isLoading()"
           [error]="rosterError()"
+          [currentUserId]="currentUserId()"
         />
       }
 
@@ -308,41 +297,22 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       flex-direction: column;
       gap: 1.5rem;
     }
-    .course-banner,
+    .staff-actions-bar {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
     .sections-workspace {
       background: var(--tpi-surface);
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
     }
-    .course-banner {
-      padding: 1.5rem;
-      border-left: 5px solid var(--tpi-secondary);
-    }
-    .banner-title-row,
     .workspace-header,
     .workspace-title {
       display: flex;
       align-items: center;
       gap: 0.75rem;
-    }
-    .banner-title-row h2 {
-      margin: 0.2rem 0 0;
-      color: var(--tpi-text);
-      font-size: clamp(1.35rem, 3vw, 1.8rem);
-    }
-    .banner-title-row > generic-badge {
-      margin-left: auto;
-    }
-    .eyebrow {
-      color: var(--tpi-secondary);
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-    }
-    .banner-subtitle {
-      margin: 0.75rem 0 0;
-      color: var(--tpi-text-secondary);
     }
     .workspace-header {
       justify-content: space-between;
@@ -416,8 +386,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
       padding: 0.75rem;
       gap: 0.65rem;
     }
+
     @media (max-width: 560px) {
-      .banner-title-row,
       .workspace-header {
         align-items: flex-start;
         flex-direction: column;
@@ -433,14 +403,18 @@ export class CohortGeneralPageComponent {
   private readonly router = inject(Router);
   private readonly logger = inject(LoggerService);
   private readonly facade = inject(CohortContextFacade);
+  private readonly authService = inject(AuthService);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
+  readonly currentUserId = computed(() => this.authService.currentUser()?.id ?? null);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
+  readonly isStudent = this.facade.isStudent;
   readonly isArchived = this.facade.isArchived;
   readonly roleLabel = this.facade.roleLabel;
+  readonly cohortSettings = computed(() => readCohortSettings(this.cohort()?.settings));
   readonly courseBaseName = computed(() => {
     const cohort = this.cohort();
     return cohort ? cohortDisplayName(cohort) : 'Curso';
@@ -741,10 +715,20 @@ export class CohortGeneralPageComponent {
     ]);
   }
 
+  openSectionDetail(section: SectionResponse): void {
+    this.openSectionView(section);
+  }
+
   openSectionView(section: SectionResponse): void {
     const cohortId = this.cohortId();
     if (!cohortId) return;
     void this.router.navigate(['/courses', cohortId, 'sections', section.id]);
+  }
+
+  openSectionInRoadmap(section: SectionResponse): void {
+    const cohortId = this.cohortId();
+    if (!cohortId) return;
+    void this.router.navigate(['/roadmap/play', cohortId, section.id]);
   }
 
   openSectionResources(section: SectionResponse): void {

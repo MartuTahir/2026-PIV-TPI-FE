@@ -32,6 +32,12 @@ describe('TheoryBankTableComponent', () => {
     expect(row['version']).toBe('v2 de 3');
   });
 
+  it('lists the text of a statement without the code that closes it', () => {
+    const [row] = toBankRows([item({ statement: '¿Qué imprime?\n\n```java\nprint(1);\n```' })]);
+
+    expect(row['statement']).toBe('¿Qué imprime?');
+  });
+
   it('never shows the correction key or the payload in the listing', () => {
     const [row] = toBankRows([item()]);
 

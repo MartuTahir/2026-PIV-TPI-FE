@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
@@ -13,7 +13,7 @@ interface NavTab {
 }
 
 /**
- * Presentational navigation bar for the professor cohort layout.
+ * Presentational navigation bar for the professor and student cohort layout.
  * Keyboard accessible, with semantic navigation links and active route highlighting.
  */
 @Component({
@@ -24,7 +24,7 @@ interface NavTab {
     <nav class="cohort-nav" aria-label="Navegación de la cohorte">
       <div class="nav-container">
         <ul class="nav-list" role="menubar">
-          @for (tab of navTabs; track tab.id) {
+          @for (tab of navTabs(); track tab.id) {
             <li role="none" class="nav-item">
               <a
                 class="nav-link"
@@ -139,8 +139,9 @@ interface NavTab {
 export class CohortProfessorNavComponent {
   readonly cohortId = input.required<string>();
   readonly canWrite = input<boolean>(true);
+  readonly isStudent = input<boolean>(false);
 
-  readonly navTabs: NavTab[] = [
+  private readonly allNavTabs: NavTab[] = [
     { id: 'general', label: 'General', path: 'general', icon: 'folder' },
     { id: 'chat', label: 'Chat', path: 'chat', icon: 'chat' },
     { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
@@ -156,4 +157,11 @@ export class CohortProfessorNavComponent {
     { id: 'groups', label: 'Grupos', path: 'groups', icon: 'user', isGroupIcon: true },
     { id: 'settings', label: 'Configuración', path: 'settings', icon: 'lock' },
   ];
+
+  readonly navTabs = computed(() => {
+    if (this.isStudent()) {
+      return this.allNavTabs.filter(tab => tab.id === 'general');
+    }
+    return this.allNavTabs;
+  });
 }

@@ -1,0 +1,283 @@
+@if (open()) {
+  <generic-modal
+    [(open)]="open"
+    title="Diseñador de El Rosco"
+    subtitle="Configurá las preguntas interactivas de respuesta corta para cada letra de la rueda"
+    size="xl"
+  >
+    <div class="rosco-creator-container">
+      <!-- Toolbar: Progress, Timer Control, Demo actions -->
+      <div class="creator-toolbar">
+        <div class="status-summary">
+          <generic-badge
+            [tone]="configuredCount() >= 5 ? 'success' : 'gold'"
+            appearance="solid"
+            size="md"
+          >
+            {{ configuredCount() }} de {{ enabledCount() }} letras activas listas
+          </generic-badge>
+          @if (configuredCount() < 5) {
+            <span class="minimum-hint">Se requieren al menos 5 letras activas para El Rosco</span>
+          }
+        </div>
+
+        <!-- Timer control -->
+        <div class="timer-control-bar">
+          <span class="timer-control-label">⏱️ Tiempo:</span>
+          <div class="timer-presets-group" role="group" aria-label="Presets de tiempo">
+            @for (t of timePresets; track t) {
+              <generic-button
+                size="sm"
+                [variant]="timeLimitSeconds() === t ? 'primary' : 'ghost'"
+                (click)="setTimeLimit(t)"
+              >
+                {{ t }}s
+              </generic-button>
+            }
+          </div>
+          <div class="timer-custom-field">
+            <input
+              type="number"
+              min="30"
+              max="1800"
+              step="10"
+              class="timer-input"
+              [value]="timeLimitSeconds()"
+              (input)="onCustomTimeLimitChange($any($event.target).value)"
+              aria-label="Tiempo límite en segundos"
+            />
+            <span class="timer-sec-label">seg</span>
+          </div>
+        </div>
+
+        <div class="toolbar-actions">
+          <generic-button variant="quiet" size="sm" (click)="loadDemoData()">
+            ⚡ Demo (Informática)
+          </generic-button>
+          <generic-button variant="quiet" size="sm" (click)="clearAll()">
+            Limpiar todo
+          </generic-button>
+        </div>
+      </div>
+
+      <!-- Main Layout: Circular Wheel Navigator + Active Letter Editor -->
+      <div class="creator-workspace">
+        <!-- Left: 360-Degree Circular Rosco Wheel -->
+        <div class="letters-wheel-panel">
+          <div class="wheel-panel-header">
+            <span class="panel-title">Rueda de El Rosco</span>
+            <span class="panel-subtitle">Hacé clic en una letra para seleccionarla</span>
+          </div>
+
+          <div class="wheel-canvas-wrap">
+            <div class="wheel-stage" role="tablist" aria-label="Rueda circular de El Rosco">
+              <!-- Circular Track Ring Background -->
+              <div class="wheel-perimeter-ring" aria-hidden="true"></div>
+
+              <!-- 27 Circular Letter Nodes positioned along perimeter -->
+              @for (node of wheelNodes(); track node.letter) {
+                <button
+                  type="button"
+                  class="wheel-node-btn"
+                  [class.selected]="node.isSelected"
+                  [class.complete]="node.isComplete"
+                  [class.disabled]="!node.enabled"
+                  [style.left.px]="node.x"
+                  [style.top.px]="node.y"
+                  (click)="selectLetter(node.letter)"
+                  [attr.aria-label]="
+                    'Letra ' +
+                    node.letter +
+                    (node.enabled
+                      ? node.isComplete
+                        ? ' (configurada)'
+                        : ' (pendiente)'
+                      : ' (excluida)')
+                  "
+                >
+                  <span class="node-char">{{ node.letter }}</span>
+                  @if (node.enabled && node.isComplete) {
+                    <span class="node-badge-ok" aria-hidden="true">✓</span>
+                  } @else if (!node.enabled) {
+                    <span class="node-badge-off" aria-hidden="true">✕</span>
+                  }
+                </button>
+              }
+
+              <!-- Circular Centerpiece Hub -->
+              <div class="wheel-center-hub">
+                <span class="hub-letter">{{ selectedLetter() }}</span>
+                <span
+                  class="hub-status-text"
+                  [class.status-ready]="currentDraft().enabled && isCurrentComplete()"
+                  [class.status-disabled]="!currentDraft().enabled"
+                >
+                  {{
+                    !currentDraft().enabled
+                      ? 'Excluida'
+                      : isCurrentComplete()
+                        ? 'Configurada'
+                        : 'Pendiente'
+                  }}
+                </span>
+                <generic-button
+                  size="sm"
+                  [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
+                  (click)="toggleLetterEnabled(selectedLetter())"
+                  [attr.aria-label]="
+                    (currentDraft().enabled ? 'Excluir' : 'Activar') + ' letra ' + selectedLetter()
+                  "
+                >
+                  {{ currentDraft().enabled ? '✓ Activa' : '+ Activar' }}
+                </generic-button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Wheel Legend -->
+          <div class="wheel-legend">
+            <div class="legend-item">
+              <span class="legend-swatch swatch-complete"></span>
+              <span>Lista</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-pending"></span>
+              <span>Pendiente</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-disabled"></span>
+              <span>Excluida</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Active Letter Editor Form -->
+        <div class="letter-editor-panel">
+          <div class="editor-header">
+            <div class="active-letter-badge">
+              <span class="badge-letter">{{ selectedLetter() }}</span>
+              <div class="badge-info">
+                <span class="badge-status-text">
+                  {{
+                    !currentDraft().enabled
+                      ? 'Letra excluida de este Rosco'
+                      : isCurrentComplete()
+                        ? 'Letra configurada'
+                        : 'Pendiente de configurar'
+                  }}
+                </span>
+                <generic-button
+                  size="sm"
+                  [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
+                  (click)="toggleLetterEnabled(selectedLetter())"
+                >
+                  {{ currentDraft().enabled ? '✓ Letra activa' : '✕ Excluida (inactiva)' }}
+                </generic-button>
+              </div>
+            </div>
+
+            <!-- Mode Toggle -->
+            <div class="mode-toggle-group" role="group" aria-label="Condición de la letra">
+              <generic-button
+                size="sm"
+                [variant]="currentDraft().mode === 'STARTS_WITH' ? 'primary' : 'ghost'"
+                (click)="setMode('STARTS_WITH')"
+              >
+                Empieza con "{{ selectedLetter() }}"
+              </generic-button>
+              <generic-button
+                size="sm"
+                [variant]="currentDraft().mode === 'CONTAINS' ? 'primary' : 'ghost'"
+                (click)="setMode('CONTAINS')"
+              >
+                Contiene la "{{ selectedLetter() }}"
+              </generic-button>
+            </div>
+          </div>
+
+          @if (!currentDraft().enabled) {
+            <div class="letter-excluded-notice">
+              <span>
+                ⚠️ Esta letra está marcada como
+                <strong>no activa</strong>
+                y será excluida del desafío final.
+              </span>
+              <generic-button
+                size="sm"
+                variant="quiet"
+                (click)="toggleLetterEnabled(selectedLetter())"
+              >
+                Habilitar esta letra
+              </generic-button>
+            </div>
+          }
+
+          <!-- Statement / Clue -->
+          <div class="form-field">
+            <generic-textarea
+              label="Consigna / Definición"
+              placeholder="Escribí la pista o definición técnica que escuchará/leerá el alumno..."
+              [rows]="3"
+              [value]="currentDraft().statement"
+              (valueChange)="updateStatement($event)"
+            />
+          </div>
+
+          <!-- Accepted Answer(s) -->
+          <div class="form-field">
+            <generic-input
+              label="Respuesta(s) correcta(s)"
+              placeholder="Ej: Algoritmo (o sinónimos separados por coma: Array, Vector)"
+              [value]="currentDraft().answersText"
+              (valueChange)="updateAnswersText($event)"
+            />
+            <p class="field-hint">
+              💡
+              <em>
+                El corrector tolerará errores tipográficos leves de forma adaptativa según la
+                longitud de la palabra (HU75).
+              </em>
+            </p>
+          </div>
+
+          <!-- Live Clue Preview -->
+          @if (currentDraft().statement.trim(); as clue) {
+            <div class="clue-preview-card">
+              <div class="preview-tag">
+                {{ currentDraft().mode === 'STARTS_WITH' ? 'EMPIEZA CON' : 'CONTIENE LA' }} "{{
+                  selectedLetter()
+                }}"
+              </div>
+              <p class="preview-clue">{{ clue }}</p>
+              @if (currentDraft().answersText.trim(); as ans) {
+                <div class="preview-answer">
+                  <strong>Respuesta:</strong>
+                  {{ ans }}
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Step navigation -->
+          <div class="editor-nav-row">
+            <generic-button variant="quiet" size="sm" (click)="saveAndNext()">
+              Siguiente letra &rarr;
+            </generic-button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="creator-footer">
+        <generic-button variant="ghost" (click)="open.set(false)">Cancelar</generic-button>
+        <generic-button
+          variant="primary"
+          [disabled]="configuredCount() < 5"
+          (click)="confirmAndEmit()"
+        >
+          Crear desafío y volcar {{ configuredCount() }} preguntas al cuestionario
+        </generic-button>
+      </div>
+    </div>
+  </generic-modal>
+}

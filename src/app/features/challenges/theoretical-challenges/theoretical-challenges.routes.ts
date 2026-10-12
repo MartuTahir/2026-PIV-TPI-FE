@@ -32,6 +32,24 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // HU85: el profesor pide preguntas al generador de LLM (Tema 07) y sigue el pedido.
+    path: 'generator',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/question-generator-page/question-generator-page.component').then(
+        m => m.QuestionGeneratorPageComponent,
+      ),
+  },
+  {
+    // HU86/HU87: revisar el borrador de un pedido y pasar las aprobadas al banco.
+    path: 'generator/:cohortId/requests/:requestId',
+    canActivate: [localRoleGuard('PROFESSOR')],
+    loadComponent: () =>
+      import('./pages/draft-review-page/draft-review-page.component').then(
+        m => m.DraftReviewPageComponent,
+      ),
+  },
+  {
     path: 'questions/new',
     canActivate: [localRoleGuard('PROFESSOR')],
     loadComponent: () =>
@@ -79,6 +97,15 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
     canActivate: [localRoleGuard('STUDENT')],
     loadComponent: () =>
       import('./pages/attempt-page/attempt-page.component').then(m => m.AttemptPageComponent),
+  },
+  {
+    // HU74: el alumno repasa lo que respondio y como salio cada pregunta, ya entregado el intento.
+    path: 'attempts/:attemptId/review',
+    canActivate: [localRoleGuard('STUDENT')],
+    loadComponent: () =>
+      import('./pages/attempt-review-page/attempt-review-page.component').then(
+        m => m.AttemptReviewPageComponent,
+      ),
   },
   {
     // HU36/HU56: la cola de correccion manual del profesor, sin datos del alumno.

@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
@@ -45,15 +47,23 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
       } @else if (cohort(); as currentCohort) {
         <app-cohort-professor-header
           [cohort]="currentCohort"
+          [currentUser]="currentUser()"
+          [studentStats]="studentStats()"
           [canWrite]="canWrite()"
+          [isStudent]="isStudent()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
+          (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
-        <app-cohort-professor-nav [cohortId]="currentCohort.id" [canWrite]="canWrite()" />
+        <app-cohort-professor-nav
+          [cohortId]="currentCohort.id"
+          [canWrite]="canWrite()"
+          [isStudent]="isStudent()"
+        />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
@@ -64,7 +74,7 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
                   modificar.
                 </p>
               </generic-callout>
-            } @else if (isReadOnly()) {
+            } @else if (isReadOnly() && !isStudent()) {
               <generic-callout tone="neutral" title="Acceso de solo lectura">
                 <p>
                   Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
@@ -122,6 +132,8 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
 })
 export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly accounting = inject(AccountingService);
   readonly facade = inject(CohortContextFacade);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -132,11 +144,27 @@ export class CohortLayoutPageComponent {
   readonly isLoading = this.facade.isLoading;
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
+  readonly isStudent = this.facade.isStudent;
   readonly roleLabel = this.facade.roleLabel;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
+
+  readonly currentUser = computed(() => this.auth.currentUser());
+
+  readonly studentStats = computed(() => {
+    if (!this.isStudent()) return null;
+    const id = this.cohort()?.id;
+    if (!id) return null;
+    const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
+    if (!balance) return null;
+    return {
+      lives: balance.lives,
+      maxLives: balance.maxLives,
+      coins: balance.coins,
+    };
+  });
 
   constructor() {
     effect(() => {
@@ -157,5 +185,9 @@ export class CohortLayoutPageComponent {
 
   goBack(): void {
     void this.router.navigate(['/courses']);
+  }
+
+  openRoadmap(cohortId: string): void {
+    void this.router.navigate(['/roadmap/play', cohortId]);
   }
 }

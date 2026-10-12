@@ -8,6 +8,15 @@ import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
+  buildOcean,
+  OCEAN_Y,
+  pickWanderTarget,
+  pickWanderTargetArc,
+  stepShipToward,
+  WANDER_ARC_SWING,
+  type Ocean,
+} from './ocean-3d';
+import {
   buildDeadTree,
   buildFallenTrunk,
   buildFire,
@@ -276,6 +285,43 @@ const CEMETERY_FLAME_HEIGHT: Record<string, number> = {
   [`${CEMETERY}/lightpost_single.glb`]: 1.05,
   [`${CEMETERY}/lantern_candle.glb`]: 0.22,
 };
+// Pirate kit (Quaternius) runs bigger than the hexagon pack, like the space kit:
+// palms come out ~2.6-3.6u tall, the chest ~1.4u wide. A model without an entry
+// keeps its raw size (PIRATE_DEFAULT_SCALE).
+const PIRATE = `${G}/decoration/pirate`;
+const PIRATE_DEFAULT_SCALE = 1.0;
+const PIRATE_SCALE: Record<string, number> = {
+  [`${PIRATE}/palm_tree.glb`]: 0.6,
+  [`${PIRATE}/palm_tree_a6ckjyfsib.glb`]: 0.6,
+  [`${PIRATE}/palm_tree_p0tgwyxbgr.glb`]: 0.6,
+  [`${PIRATE}/rock.glb`]: 0.75,
+  [`${PIRATE}/chest_closed.glb`]: 0.7,
+  [`${PIRATE}/cannon.glb`]: 0.8,
+  [`${PIRATE}/dock.glb`]: 0.53, // width 2.18u matches one hex face (2/sqrt(3))
+  [`${PIRATE}/small_ship.glb`]: 0.55,
+  [`${PIRATE}/ship.glb`]: 0.61, // same shrink factor as the small ship (0.55/0.9)
+  [`${PIRATE}/tentacle.glb`]: 0.3,
+};
+const isPirateProp = (m: string): boolean => m.startsWith(`${PIRATE}/`);
+/** Absolute Y drop per model (world units, not scaled): piles sink into the shore. */
+const PIRATE_SINK: Record<string, number> = {
+  [`${PIRATE}/dock.glb`]: -0.14,
+};
+const PIRATE_SHIP = `${PIRATE}/small_ship.glb`;
+const PIRATE_SHIP_BIG = `${PIRATE}/ship.glb`;
+const PIRATE_CAPTAIN = `${PIRATE}/pirate_captain.glb`;
+const PIRATE_TENTACLE = `${PIRATE}/tentacle.glb`;
+const PIRATE_TENTACLE_Y = -0.25; // arms rise from just below the ocean surface
+const PIRATE_PRINT_Y = 0.05; // decals float above the sand tiles, polygon offset as backup
+const PIRATE_SHIP_SPEED = 1.1; // world units per second
+const PIRATE_SHIP_BIG_SPEED = 0.9; // the large ship drifts slower
+// The model sails bow-first toward +Z after this correction (flip sign if a
+// browser pass shows it stern-first).
+const PIRATE_SHIP_YAW = Math.PI / 2;
+/** Hull clearance above the ocean surface. */
+const PIRATE_SHIP_FLOAT = 0.08;
+/** Outer wander ring stays inside the ocean plane and the fog. */
+const PIRATE_WANDER_MAX_R = 65;
 /** Flickering lights at most (each one is a real point light: kept low for performance). */
 const CEMETERY_LIGHTS_MAX = 3;
 const CEMETERY_LIGHT_INTENSITY = 2.2;
@@ -408,6 +454,8 @@ const BIOME_STYLE: Record<
     road: 0x2e2a26,
     water: 0x1f3a3d,
   },
+  // Pirate island: bright sky, palm green light, beach sand, wooden path, turquoise water
+  pirate: { sky: 0x7fd4f2, hemiGround: 0x6fae7f, sand: 0xe8d8a0, road: 0x8a5a2b, water: 0x1fb6c9 },
   cyberpunk: {
     sky: CYBER_NEON.sky,
     hemiGround: CYBER_NEON.hemiGround,
@@ -464,6 +512,8 @@ export class World3dService {
   private accentLight1: THREE.PointLight | null = null;
   private accentLight2: THREE.PointLight | null = null;
   private environmentGroup: THREE.Group | null = null;
+  /** Open ocean replacing the store table under the pirate map. */
+  private ocean: Ocean | null = null;
 
   private sx = 2;
   private sz = 1.73;
@@ -519,6 +569,37 @@ export class World3dService {
   private rippleMat: THREE.Material | null = null;
   private nextFishJump = 0;
   private waterCoastData: WaterCoastSpot[] = [];
+  /** Pirate ships wandering the open ocean (single ambient prop each, no lights). */
+  private pirateShips: {
+    mesh: THREE.Group;
+    heading: number;
+    speed: number;
+    targetX: number;
+    targetZ: number;
+    cx: number;
+    cz: number;
+    minR: number;
+    maxR: number;
+  }[] = [];
+  /** Kraken arms emerging from the pirate water (rigid sway, the kit has no clips). */
+  private pirateTentacles: { mesh: THREE.Group; seed: number }[] = [];
+  /** Foam rings pool on the pirate water (expanding, fading). */
+  private pirateFoam: {
+    mesh: THREE.Mesh;
+    active: boolean;
+    t: number;
+    maxT: number;
+    maxScale: number;
+  }[] = [];
+  private pirateFoamGeo: THREE.BufferGeometry | null = null;
+  private pirateFoamMat: THREE.MeshBasicMaterial | null = null;
+  private nextFoam = 0;
+  /** Footprints pool on the pirate sand (dark soft ellipses, fading). */
+  private piratePrints: { mesh: THREE.Mesh; active: boolean; t: number; maxT: number }[] = [];
+  private piratePrintGeo: THREE.BufferGeometry | null = null;
+  private piratePrintMat: THREE.MeshBasicMaterial | null = null;
+  private lastPrint: { x: number; z: number } | null = null;
+  private printSide = 1;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
   private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
@@ -1327,6 +1408,17 @@ export class World3dService {
       if (!on) r.mesh.visible = false;
       else if (r.active) r.mesh.visible = true;
     }
+    for (const ship of this.pirateShips) ship.mesh.visible = on;
+    for (const arm of this.pirateTentacles) arm.mesh.visible = on;
+    for (const f of this.pirateFoam) {
+      if (!on) f.mesh.visible = false;
+      else if (f.active) f.mesh.visible = true;
+    }
+    for (const p of this.piratePrints) {
+      if (!on) p.mesh.visible = false;
+      else if (p.active) p.mesh.visible = true;
+    }
+    if (this.ocean) this.ocean.mesh.visible = on;
     for (const c of this.campfires) this.applyCampfireFx(c);
     for (const z of this.zombieActors) this.applyZombieFx(z);
   }
@@ -1361,7 +1453,7 @@ export class World3dService {
 
   /**
    * Applies the biome atmosphere without overriding the background (the store image is kept),
-   * except in space: the board floats in its own sky (`startSpaceSky`), with no table under it.
+   * except in space and pirate: the board floats in its own sky, with no table under it.
    */
   private applyBiome(): void {
     const style = BIOME_STYLE[this.biome];
@@ -1370,6 +1462,12 @@ export class World3dService {
       if (this.environmentGroup) this.environmentGroup.visible = false;
       this.scene.background = new THREE.Color(SPACE_SKY_COLOR);
       this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
+      this.hemiLight?.groundColor.setHex(style.hemiGround);
+      return;
+    }
+    if (this.biome === 'pirate') {
+      this.scene.background = new THREE.Color(style.sky);
+      this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
       return;
     }
@@ -2076,13 +2174,15 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      // In space, zombie, cyberpunk and japan the sky or room model is the background
+      // In space, zombie, cyberpunk, pirate and japan the sky or room model is the background:
+      // the store image arrives later and must not cover it
       if (
         this.currentTheme === 'tabletop' &&
         this.biome !== 'space' &&
         this.biome !== 'zombie' &&
         this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan'
+        this.biome !== 'japan' &&
+        this.biome !== 'pirate'
       )
         this.scene.background = tex;
     });
@@ -2096,7 +2196,8 @@ export class World3dService {
         this.biome !== 'space' &&
         this.biome !== 'zombie' &&
         this.biome !== 'cyberpunk' &&
-        this.biome !== 'japan'
+        this.biome !== 'japan' &&
+        this.biome !== 'pirate'
       )
         this.scene.background = tex;
     });
@@ -2171,6 +2272,7 @@ export class World3dService {
     const zombie = this.biome === 'zombie';
     const cemetery = this.biome === 'cemetery';
     const cyber = this.biome === 'cyberpunk';
+    const pirate = this.biome === 'pirate';
     const tinted =
       this.biome === 'desert' ||
       snow ||
@@ -2179,6 +2281,7 @@ export class World3dService {
       zombie ||
       cemetery ||
       cyber ||
+      pirate ||
       this.biome === 'japan';
     const style = BIOME_STYLE[this.biome];
 
@@ -2472,6 +2575,9 @@ export class World3dService {
         if (flame !== undefined) flames.push(new THREE.Vector3(x, flame * g.scale.x, z));
       } else if (isJapanProp(d.model)) {
         this.normalizeJapanProp(g, d.model);
+      } else if (isPirateProp(d.model)) {
+        g.scale.multiplyScalar(PIRATE_SCALE[d.model] ?? PIRATE_DEFAULT_SCALE);
+        g.position.y += PIRATE_SINK[d.model] ?? 0;
       } else if (snow && d.model.includes('rock_single_')) {
         this.snowcap(g);
       } else if (lava && d.model.includes('rock_single_')) {
@@ -2496,9 +2602,11 @@ export class World3dService {
       // The marker model is the one that asks for the avatar-built librarian; any other model
       // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
       const [model, clips] =
-        spot.model === ADVENTURER_NPC_MODEL
-          ? await this.buildLibrarian()
-          : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
+        this.biome === 'pirate' && spot.role === 'librarian'
+          ? await this.buildPirateCaptain()
+          : spot.model === ADVENTURER_NPC_MODEL
+            ? await this.buildLibrarian()
+            : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
       const baseScale = this.npcBaseScale(kind, spot.model);
       if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
       if (tint !== undefined) this.tintNpc(model, tint);
@@ -2583,6 +2691,11 @@ export class World3dService {
     // Meadow fauna: little fish jumping in the water and a flock of birds
     if (this.biome === 'meadow') {
       this.initMeadowWildlife(layout);
+    }
+
+    // Pirate seas: a small ship looping the open coastal water
+    if (this.biome === 'pirate') {
+      await this.initPirateSeas(layout);
     }
 
     // Fluffy, volumetric and organic war fog (strictly confined to the playable road)
@@ -2679,6 +2792,7 @@ export class World3dService {
       });
       this.environmentGroup = null;
     }
+    this.stopOcean();
 
     // 2. Instantiate a new environment according to the theme
     if (theme === 'arcade') {
@@ -2713,6 +2827,12 @@ export class World3dService {
         this.accentLight2.intensity = 2.2;
         this.accentLight2.visible = true;
       }
+    } else if (this.biome === 'pirate') {
+      // Pirate seas replace the store table: open ocean to the horizon.
+      // Background and fog follow in applyBiome, mirroring the space biome.
+      const ocean = buildOcean();
+      this.ocean = ocean;
+      this.scene.add(ocean.mesh);
     } else {
       this.environmentGroup = TabletopBuilder.buildTabletopEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
@@ -2985,6 +3105,19 @@ export class World3dService {
     return [g, clipSets.flat()];
   }
 
+  /**
+   * Archibaldo's pirate skin: the kit captain as-is (the file carries no
+   * clips, so it stands and turns without animation). Sized like the student
+   * with the same formula as the mage. Pirate biome only.
+   */
+  private async buildPirateCaptain(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+    const g = await this.assets.load(PIRATE_CAPTAIN);
+    g.updateMatrixWorld(true);
+    const h = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()).y || 1;
+    g.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+    return [g, await this.assets.loadClips(PIRATE_CAPTAIN).catch(() => [])];
+  }
+
   /** Multiplies a color over a character's texture (materials cloned: SkeletonUtils shares them). */
   private tintNpc(model: THREE.Object3D, tint: number): void {
     const color = new THREE.Color(tint);
@@ -3197,6 +3330,12 @@ export class World3dService {
         }
         if (this.meadowFish.length || this.meadowBirds.length) {
           this.updateMeadowWildlife(t, dt);
+        }
+        if (this.biome === 'pirate') {
+          this.updatePirateSeas(t, dt, char.position);
+        }
+        if (this.biome === 'pirate' && this.ocean && !this.reducedMotion) {
+          this.ocean.update(t);
         }
         // Space: the starfield turns very slowly and twinkles; planets spin and bob; the void,
         // the sky and the Earth animate; dust rises at the student's feet. With reduced motion
@@ -4649,6 +4788,406 @@ export class World3dService {
     return new THREE.CanvasTexture(c);
   }
 
+  /**
+   * Open-water spots with room around them, from the layout's own water tiles
+   * (no generator change): shared by the meadow fish and the pirate seas.
+   */
+  private computeWaterCoast(layout: WorldLayout): WaterCoastSpot[] {
+    const landKeys = new Set<string>();
+    const landPts: [number, number][] = [];
+
+    for (const t of layout.tiles) {
+      landKeys.add(`${t.q},${t.r}`);
+      landPts.push(this.ax(t.q, t.r));
+    }
+    for (const r of layout.roads) {
+      landKeys.add(`${r.q},${r.r}`);
+      landPts.push(this.ax(r.q, r.r));
+    }
+    for (const i of layout.islets) {
+      landKeys.add(`${i.q},${i.r}`);
+      landPts.push(this.ax(i.q, i.r));
+    }
+    if (layout.castle) {
+      landKeys.add(`${layout.castle.q},${layout.castle.r}`);
+      landPts.push(this.ax(layout.castle.q, layout.castle.r));
+    }
+    for (const m of layout.modules) {
+      landKeys.add(`${m.q},${m.r}`);
+      landPts.push(this.ax(m.q, m.r));
+    }
+    for (const a of layout.attachments) {
+      landKeys.add(`${a.q},${a.r}`);
+      landPts.push(this.ax(a.q, a.r));
+    }
+    for (const h of layout.hqs) {
+      landKeys.add(`${h.q},${h.r}`);
+      landPts.push(this.ax(h.q, h.r));
+    }
+
+    const roadPts: [number, number][] = [];
+    for (const r of layout.roads) {
+      roadPts.push(this.ax(r.q, r.r));
+    }
+
+    const NB_DIRS: readonly (readonly [number, number])[] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    const coast: WaterCoastSpot[] = [];
+    for (const w of layout.waters) {
+      // 1. Exclude if the coordinate coincides with any land, road or building tile
+      if (landKeys.has(`${w.q},${w.r}`)) continue;
+
+      const [wx, wz] = this.ax(w.q, w.r);
+
+      // 2. Distance to the nearest road: must be more than 3.2u away (far from the playable road)
+      let minDistToRoadSq = Infinity;
+      for (const [rx, rz] of roadPts) {
+        const dSq = (wx - rx) * (wx - rx) + (wz - rz) * (wz - rz);
+        if (dSq < minDistToRoadSq) minDistToRoadSq = dSq;
+      }
+      if (minDistToRoadSq < 3.2 * 3.2) continue;
+
+      // 3. Open coastal water only: discard interior gaps with more than 2 land neighbors
+      let landNeighbors = 0;
+      for (const [dq, dr] of NB_DIRS) {
+        if (landKeys.has(`${w.q + dq},${w.r + dr}`)) landNeighbors++;
+      }
+      if (landNeighbors > 2) continue;
+
+      let minDistSq = Infinity;
+      let closestLx = wx;
+      let closestLz = wz;
+      for (const [lx, lz] of landPts) {
+        const dSq = (wx - lx) * (wx - lx) + (wz - lz) * (wz - lz);
+        if (dSq < minDistSq) {
+          minDistSq = dSq;
+          closestLx = lx;
+          closestLz = lz;
+        }
+      }
+      const distToLand = Math.sqrt(minDistSq);
+      // Must be separated from the center of the adjacent land (minimum 1.7u)
+      if (distToLand < 1.7) continue;
+
+      const dx = wx - closestLx;
+      const dz = wz - closestLz;
+      const len = Math.hypot(dx, dz);
+      const nx = len > 0.001 ? dx / len : 1;
+      const nz = len > 0.001 ? dz / len : 0;
+      const tx = -nz;
+      const tz = nx;
+      coast.push({ wx, wz, nx, nz, tx, tz });
+    }
+    return coast;
+  }
+
+  /**
+   * Pirate seas: two ships wandering the open ocean bow-first (random
+   * waypoints on the outer ring, away from playable water and hexagons;
+   * the generator is untouched).
+   */
+  private async initPirateSeas(layout: WorldLayout): Promise<void> {
+    this.stopPirateSeas();
+    const coast = this.computeWaterCoast(layout);
+    if (!coast.length) return; // landlocked sections get no seas
+    // Wander ring around the coast centroid, clear of the playable map.
+    const cx = coast.reduce((n, s) => n + s.wx, 0) / coast.length;
+    const cz = coast.reduce((n, s) => n + s.wz, 0) / coast.length;
+    const coastMax = Math.max(...coast.map(s => Math.hypot(s.wx - cx, s.wz - cz)));
+    const maxR = Math.min(coastMax + 22, PIRATE_WANDER_MAX_R);
+    const minR = Math.min(coastMax + 10, maxR);
+    const defs = [
+      { model: PIRATE_SHIP, speed: PIRATE_SHIP_SPEED },
+      { model: PIRATE_SHIP_BIG, speed: PIRATE_SHIP_BIG_SPEED },
+    ];
+    for (const def of defs) {
+      const [tx, tz] = pickWanderTarget(cx, cz, minR, maxR, Math.random);
+      const mesh = await this.assets.load(def.model);
+      mesh.scale.multiplyScalar(PIRATE_SCALE[def.model] ?? PIRATE_DEFAULT_SCALE);
+      mesh.visible = this.effectsOn;
+      this.scene.add(mesh);
+      mesh.position.set(tx, OCEAN_Y + PIRATE_SHIP_FLOAT, tz);
+      this.pirateShips.push({
+        mesh,
+        heading: Math.random() * Math.PI * 2,
+        speed: def.speed,
+        targetX: tx,
+        targetZ: tz,
+        cx,
+        cz,
+        minR,
+        maxR,
+      });
+    }
+
+    // Kraken arms emerging from the open water, spread along the coast.
+    const arms = Math.min(3, coast.length);
+    for (let i = 0; i < arms; i++) {
+      const spot = coast[Math.floor((i * coast.length) / arms)];
+      const arm = await this.assets.load(PIRATE_TENTACLE);
+      arm.scale.multiplyScalar(PIRATE_SCALE[PIRATE_TENTACLE] ?? PIRATE_DEFAULT_SCALE);
+      arm.rotation.y = Math.random() * Math.PI * 2;
+      arm.position.set(spot.wx, PIRATE_TENTACLE_Y, spot.wz);
+      arm.visible = this.effectsOn;
+      this.scene.add(arm);
+      this.pirateTentacles.push({ mesh: arm, seed: Math.random() });
+    }
+
+    // Foam rings pool (expanding, fading white rings on the water).
+    const geo = new THREE.PlaneGeometry(1, 1);
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.pirateFoamTexture(),
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.pirateFoamGeo = geo;
+    this.pirateFoamMat = mat;
+    for (let i = 0; i < 8; i++) {
+      const ring = new THREE.Mesh(geo, mat.clone());
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      this.scene.add(ring);
+      this.pirateFoam.push({ mesh: ring, active: false, t: 0, maxT: 2.0, maxScale: 2.2 });
+    }
+
+    // Footprint decals pool (one shared ellipse texture, polygon offset so the
+    // decals win the depth test against the sand at any camera distance).
+    const pgeo = new THREE.PlaneGeometry(0.4, 0.28);
+    const pmat = new THREE.MeshBasicMaterial({
+      map: this.pirateFootprintTexture(),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.piratePrintGeo = pgeo;
+    this.piratePrintMat = pmat;
+    for (let i = 0; i < 24; i++) {
+      const print = new THREE.Mesh(pgeo, pmat.clone());
+      print.rotation.x = -Math.PI / 2;
+      print.visible = false;
+      this.scene.add(print);
+      this.piratePrints.push({ mesh: print, active: false, t: 0, maxT: 5 });
+    }
+  }
+
+  /** Wanders the pirate ships bow-first on the open ocean (frozen under reduced motion). */
+  private updatePirateSeas(t: number, dt: number, pos: THREE.Vector3): void {
+    if (!this.pirateShips.length || this.reducedMotion) return;
+    for (const ship of this.pirateShips) {
+      const step = stepShipToward(
+        ship.mesh.position.x,
+        ship.mesh.position.z,
+        ship.heading,
+        ship.targetX,
+        ship.targetZ,
+        ship.speed,
+        dt,
+      );
+      if (step.arrived) {
+        const cur = Math.atan2(ship.mesh.position.x - ship.cx, ship.mesh.position.z - ship.cz);
+        const [tx, tz] = pickWanderTargetArc(
+          ship.cx,
+          ship.cz,
+          ship.minR,
+          ship.maxR,
+          cur,
+          WANDER_ARC_SWING,
+          Math.random,
+        );
+        ship.targetX = tx;
+        ship.targetZ = tz;
+      } else {
+        ship.heading = step.heading;
+        ship.mesh.position.set(
+          step.x,
+          OCEAN_Y + PIRATE_SHIP_FLOAT + Math.sin(t * 1.1) * 0.12,
+          step.z,
+        );
+      }
+      ship.mesh.rotation.set(0, ship.heading + PIRATE_SHIP_YAW, Math.sin(t * 0.9) * 0.04);
+    }
+
+    // Kraken arms: slow rigid sway around their base (frozen under reduced motion).
+    if (!this.reducedMotion) {
+      for (const arm of this.pirateTentacles) {
+        arm.mesh.rotation.x = Math.sin(t * 0.5 + arm.seed * 6.28) * 0.08;
+        arm.mesh.rotation.z = Math.cos(t * 0.4 + arm.seed * 6.28) * 0.08;
+        arm.mesh.position.y = PIRATE_TENTACLE_Y + Math.sin(t * 0.7 + arm.seed * 6.28) * 0.1;
+      }
+    }
+
+    // Foam rings on the open water every few seconds, trailing the lead stern.
+    if (!this.reducedMotion) {
+      this.nextFoam -= dt;
+      const lead = this.pirateShips[0];
+      if (this.nextFoam <= 0 && lead) {
+        const bx = lead.mesh.position.x - Math.sin(lead.heading) * 1.2;
+        const bz = lead.mesh.position.z - Math.cos(lead.heading) * 1.2;
+        this.spawnPirateFoam(bx, bz);
+        this.nextFoam = 2 + Math.random() * 2;
+      }
+    }
+
+    for (const f of this.pirateFoam) {
+      if (!f.active) continue;
+      f.t += dt;
+      const progress = f.t / f.maxT;
+      if (progress >= 1 || !this.effectsOn) {
+        f.active = false;
+        f.mesh.visible = false;
+      } else {
+        const sc = 0.3 + progress * f.maxScale;
+        f.mesh.scale.set(sc, sc, 1);
+        (f.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - progress);
+      }
+    }
+
+    // Footprints where the avatar walks (frozen, like everything else, under reduced motion).
+    // The avatar never leaves walkable ground, so every step lands on sand: no tile query needed.
+    if (!this.reducedMotion) {
+      const last = this.lastPrint;
+      const dx = pos.x - (last?.x ?? pos.x);
+      const dz = pos.z - (last?.z ?? pos.z);
+      const step = Math.hypot(dx, dz);
+      if (step > 0.35 && step < 2 && this.effectsOn) {
+        this.printSide = -this.printSide;
+        this.spawnPiratePrint(
+          pos.x + (-dz / step) * 0.09 * this.printSide,
+          pos.z + (dx / step) * 0.09 * this.printSide,
+          Math.atan2(dx, dz),
+        );
+        this.lastPrint = { x: pos.x, z: pos.z };
+      } else if (step >= 2) {
+        // Teleport (tower travel): move the reference without streaking prints.
+        this.lastPrint = { x: pos.x, z: pos.z };
+      }
+    }
+
+    for (const p of this.piratePrints) {
+      if (!p.active) continue;
+      p.t += dt;
+      const progress = p.t / p.maxT;
+      if (progress >= 1 || !this.effectsOn) {
+        p.active = false;
+        p.mesh.visible = false;
+      } else {
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - progress);
+      }
+    }
+  }
+
+  /** Removes the pirate ocean; geometry and material are owned here. */
+  private stopOcean(): void {
+    if (!this.ocean) return;
+    this.scene.remove(this.ocean.mesh);
+    this.ocean.mesh.geometry.dispose();
+    (this.ocean.mesh.material as THREE.Material).dispose();
+    this.ocean = null;
+  }
+
+  /** Removes the pirate seas (ships, arms, foam); cached models stay owned by the asset cache. */
+  private stopPirateSeas(): void {
+    for (const ship of this.pirateShips) this.scene.remove(ship.mesh);
+    this.pirateShips = [];
+    for (const arm of this.pirateTentacles) this.scene.remove(arm.mesh);
+    this.pirateTentacles = [];
+    for (const f of this.pirateFoam) {
+      this.scene.remove(f.mesh);
+      (f.mesh.material as THREE.Material).dispose();
+    }
+    this.pirateFoam = [];
+    this.pirateFoamGeo?.dispose();
+    this.pirateFoamGeo = null;
+    if (this.pirateFoamMat) {
+      this.pirateFoamMat.map?.dispose();
+      this.pirateFoamMat.dispose();
+      this.pirateFoamMat = null;
+    }
+    this.nextFoam = 0;
+    for (const p of this.piratePrints) {
+      this.scene.remove(p.mesh);
+      (p.mesh.material as THREE.Material).dispose();
+    }
+    this.piratePrints = [];
+    this.piratePrintGeo?.dispose();
+    this.piratePrintGeo = null;
+    if (this.piratePrintMat) {
+      this.piratePrintMat.map?.dispose();
+      this.piratePrintMat.dispose();
+      this.piratePrintMat = null;
+    }
+    this.lastPrint = null;
+  }
+
+  /** Translucent white texture for the foam rings on the pirate water. */
+  private pirateFoamTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(64, 64, 50, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(64, 64, 32, 0, Math.PI * 2);
+    ctx.stroke();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Foam ring on the pirate water (pool of 8, expanding and fading). */
+  private spawnPirateFoam(x: number, z: number): void {
+    const ring = this.pirateFoam.find(f => !f.active);
+    if (!ring) return;
+    ring.active = true;
+    ring.t = 0;
+    ring.mesh.position.set(x, OCEAN_Y + 0.02, z);
+    ring.mesh.visible = this.effectsOn;
+  }
+
+  /** Dark soft ellipse for footprints on the pirate sand. */
+  private pirateFootprintTexture(): THREE.Texture {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0, 'rgba(101, 67, 33, 0.9)');
+    g.addColorStop(0.7, 'rgba(101, 67, 33, 0.55)');
+    g.addColorStop(1, 'rgba(101, 67, 33, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(32, 32, 28, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** Footprint decal on the pirate sand (pool of 24, fading). */
+  private spawnPiratePrint(x: number, z: number, heading: number): void {
+    const print = this.piratePrints.find(p => !p.active);
+    if (!print) return;
+    print.active = true;
+    print.t = 0;
+    print.mesh.position.set(x, PIRATE_PRINT_Y, z);
+    print.mesh.rotation.z = heading;
+    print.mesh.visible = this.effectsOn;
+  }
+
   /** Initializes the fauna of the Meadow biome: coastal little fish in blue water and a V-formation flock. */
   private initMeadowWildlife(layout: WorldLayout): void {
     // 1. Multicolor variety of little fish (pool of 10 fish)
@@ -4707,101 +5246,7 @@ export class World3dService {
       });
     }
 
-    // 3. Precompute the coast coordinates with normal vectors toward the open sea
-    // Strict filter: discards cells that coincide with land/roads/buildings,
-    // cells close to the road layout (< 3.2u) and closed pockets of land.
-    const landKeys = new Set<string>();
-    const landPts: [number, number][] = [];
-
-    for (const t of layout.tiles) {
-      landKeys.add(`${t.q},${t.r}`);
-      landPts.push(this.ax(t.q, t.r));
-    }
-    for (const r of layout.roads) {
-      landKeys.add(`${r.q},${r.r}`);
-      landPts.push(this.ax(r.q, r.r));
-    }
-    for (const i of layout.islets) {
-      landKeys.add(`${i.q},${i.r}`);
-      landPts.push(this.ax(i.q, i.r));
-    }
-    if (layout.castle) {
-      landKeys.add(`${layout.castle.q},${layout.castle.r}`);
-      landPts.push(this.ax(layout.castle.q, layout.castle.r));
-    }
-    for (const m of layout.modules) {
-      landKeys.add(`${m.q},${m.r}`);
-      landPts.push(this.ax(m.q, m.r));
-    }
-    for (const a of layout.attachments) {
-      landKeys.add(`${a.q},${a.r}`);
-      landPts.push(this.ax(a.q, a.r));
-    }
-    for (const h of layout.hqs) {
-      landKeys.add(`${h.q},${h.r}`);
-      landPts.push(this.ax(h.q, h.r));
-    }
-
-    const roadPts: [number, number][] = [];
-    for (const r of layout.roads) {
-      roadPts.push(this.ax(r.q, r.r));
-    }
-
-    const NB_DIRS: readonly (readonly [number, number])[] = [
-      [1, 0],
-      [1, -1],
-      [0, -1],
-      [-1, 0],
-      [-1, 1],
-      [0, 1],
-    ];
-
-    this.waterCoastData = [];
-    for (const w of layout.waters) {
-      // 1. Exclude if the coordinate coincides with any land, road or building tile
-      if (landKeys.has(`${w.q},${w.r}`)) continue;
-
-      const [wx, wz] = this.ax(w.q, w.r);
-
-      // 2. Distance to the nearest road: must be more than 3.2u away (far from the playable road)
-      let minDistToRoadSq = Infinity;
-      for (const [rx, rz] of roadPts) {
-        const dSq = (wx - rx) * (wx - rx) + (wz - rz) * (wz - rz);
-        if (dSq < minDistToRoadSq) minDistToRoadSq = dSq;
-      }
-      if (minDistToRoadSq < 3.2 * 3.2) continue;
-
-      // 3. Open coastal water only: discard interior gaps with more than 2 land neighbors
-      let landNeighbors = 0;
-      for (const [dq, dr] of NB_DIRS) {
-        if (landKeys.has(`${w.q + dq},${w.r + dr}`)) landNeighbors++;
-      }
-      if (landNeighbors > 2) continue;
-
-      let minDistSq = Infinity;
-      let closestLx = wx;
-      let closestLz = wz;
-      for (const [lx, lz] of landPts) {
-        const dSq = (wx - lx) * (wx - lx) + (wz - lz) * (wz - lz);
-        if (dSq < minDistSq) {
-          minDistSq = dSq;
-          closestLx = lx;
-          closestLz = lz;
-        }
-      }
-      const distToLand = Math.sqrt(minDistSq);
-      // Must be separated from the center of the adjacent land (minimum 1.7u)
-      if (distToLand < 1.7) continue;
-
-      const dx = wx - closestLx;
-      const dz = wz - closestLz;
-      const len = Math.hypot(dx, dz);
-      const nx = len > 0.001 ? dx / len : 1;
-      const nz = len > 0.001 ? dz / len : 0;
-      const tx = -nz;
-      const tz = nx;
-      this.waterCoastData.push({ wx, wz, nx, nz, tx, tz });
-    }
+    this.waterCoastData = this.computeWaterCoast(layout);
 
     // 4. Flock of birds in V formation ("the typical V formation")
     const BIRD_PALETTES = [
@@ -5071,6 +5516,7 @@ export class World3dService {
       this.scene.remove(this.birdFlockRoot);
       this.birdFlockRoot = null;
     }
+    this.stopPirateSeas();
     this.meadowBirds = [];
     for (const r of this.meadowRipples) {
       this.scene.remove(r.mesh);
@@ -5100,6 +5546,7 @@ export class World3dService {
     this.arcadeBg = null;
     this.environmentGroup = null;
     this.resetJapanState();
+    this.stopOcean();
     this.assets.dispose();
     this.renderer?.dispose();
     this.renderer = null;
@@ -5114,6 +5561,7 @@ export class World3dService {
     this.stopMist();
     this.stopWisps();
     this.stopGraveLights();
+    this.stopPirateSeas();
     this.planets = [];
     this.volcanoSmoke = [];
     this.magmaMats = [];

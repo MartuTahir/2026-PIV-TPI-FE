@@ -1,8 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+import { DEV_ATTEMPT_LINKS, DEV_GATE } from '../../data-access/dev-attempts';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { ContentPage, ContentSummary } from '../../data-access/content-catalog.models';
 import { MyQuizzesPageComponent, DEV_CHALLENGE_ID } from './my-quizzes-page.component';
@@ -30,6 +31,8 @@ describe('MyQuizzesPageComponent', () => {
     return { fixture, component: fixture.componentInstance };
   };
 
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     pageValue.set(undefined);
     pageLoading.set(false);
@@ -39,6 +42,14 @@ describe('MyQuizzesPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: ContentCatalogService, useValue: catalogStub }],
     });
+  });
+
+  it('shows the title alone, without a subtitle that repeats it', () => {
+    const { fixture } = render();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('Mis cuestionarios');
+    expect(root.querySelector('generic-subtitle')).toBeNull();
   });
 
   it('renders spinner when contents are loading', () => {
@@ -76,9 +87,9 @@ describe('MyQuizzesPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
-    expect(emptyState?.getAttribute('title')).toBe('Todavia no armaste ningun cuestionario');
+    expect(emptyState?.getAttribute('title')).toBe('Todavía no armaste ningún cuestionario');
     expect(emptyState?.getAttribute('description')).toBe(
-      'Elegi preguntas de tu banco y arma tu primer cuestionario.',
+      'Elegí preguntas de tu banco y armá tu primer cuestionario.',
     );
   });
 
@@ -113,13 +124,15 @@ describe('MyQuizzesPageComponent', () => {
     );
   });
 
-  it('renders development attempt link pointing to dev attempt (HU70 #3473)', () => {
+  it('offers no test attempt link, not even in development mode', () => {
+    vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(true);
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
-    const devAttemptLink = root.querySelector<HTMLAnchorElement>('.dev-attempt-link');
 
-    expect(devAttemptLink).toBeTruthy();
-    expect(devAttemptLink?.getAttribute('href')).toBe('/challenges/theoretical/attempts/dev');
+    for (const link of DEV_ATTEMPT_LINKS) {
+      expect(root.textContent).not.toContain(link.label);
+    }
+    expect(root.querySelector('a[href^="/challenges/theoretical/attempts/"]')).toBeNull();
   });
 
   it('renders quiz list table when items exist', () => {

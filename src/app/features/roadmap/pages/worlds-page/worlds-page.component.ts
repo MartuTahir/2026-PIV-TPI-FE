@@ -931,6 +931,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'zombie') return '#5d634f';
     if (b === 'cyberpunk') return '#2b0a4a';
     if (b === 'cemetery') return '#4f5d58';
+    if (b === 'pirate') return '#0891b2';
     return this.section(id)?.color ?? '#22c55e';
   }
 
@@ -943,6 +944,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'japan') return '#fecdd3';
     if (b === 'zombie') return '#4d5242';
     if (b === 'cemetery') return '#6f7480';
+    if (b === 'pirate') return '#ead9a0';
     return '#fde68a';
   }
 
@@ -968,6 +970,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'zombie') return '🧟';
     if (biome === 'cyberpunk') return '🌃';
     if (biome === 'cemetery') return '🪦';
+    if (biome === 'pirate') return '🏝️';
     return '🌿';
   }
 
@@ -980,6 +983,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'zombie') return 'Zombie';
     if (biome === 'cyberpunk') return 'Cyberpunk';
     if (biome === 'cemetery') return 'Cementerio';
+    if (biome === 'pirate') return 'Isla pirata';
     return 'Pradera';
   }
 

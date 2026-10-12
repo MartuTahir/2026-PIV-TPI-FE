@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericInput, GenericDrawer, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { CORRECTION_EXPIRED_MESSAGE } from '../../data-access/correction-deadline';
 import {
   CorrectionHistoryEntry,
   PendingByContent,
@@ -32,6 +33,7 @@ const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection =
   points: 25,
   answer: 'La herencia permite\nreusar comportamiento',
   gradeScale: 100,
+  dueSoon: false,
   ...overrides,
 });
 
@@ -118,8 +120,8 @@ describe('ManualCorrectionPageComponent', () => {
   it('HU36 CA1: shows each pending answer with its statement, instructions, rubric and full answer', () => {
     pendingValue.set([answer(), answer({ correctionId: 'corr-2', statement: 'Defina interfaz' })]);
     countValue.set([
-      { contentId: 'content-1', pending: 1 },
-      { contentId: 'content-2', pending: 1 },
+      { contentId: 'content-1', pending: 1, nextDueAt: null },
+      { contentId: 'content-2', pending: 1, nextDueAt: null },
     ]);
 
     const fixture = render();
@@ -132,6 +134,16 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('Menciona polimorfismo');
     expect(text(fixture)).toContain('La herencia permite\nreusar comportamiento');
     expect(text(fixture)).toContain('2 respuestas en 2 cuestionarios');
+  });
+
+  it('shows the professor the code the question asked about, to grade the answer', () => {
+    pendingValue.set([answer({ statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' })]);
+
+    const fixture = render();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('[data-correction]');
+
+    expect(card?.querySelector('generic-code-block')).not.toBeNull();
+    expect(card?.textContent).not.toContain('```');
   });
 
   it('HU56: never shows who wrote the answer, even if the response carried it', () => {
@@ -245,6 +257,66 @@ describe('ManualCorrectionPageComponent', () => {
 
     expect(text(fixture)).toContain('Esa respuesta ya no está en tu cola');
     expect(text(fixture)).toContain('la correccion es de un contenido ajeno');
+    expect(service.reload).toHaveBeenCalled();
+  });
+
+  it('HU82 CA4: marks the answers that are due soon with text, not only color', () => {
+    pendingValue.set([
+      answer({ correctionId: 'soon', dueSoon: true }),
+      answer({ correctionId: 'later', statement: 'Defina interfaz' }),
+    ]);
+
+    const fixture = render();
+    const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-correction]');
+
+    expect(cards[0]?.textContent).toContain('Vence pronto');
+    expect(cards[1]?.textContent).not.toContain('Vence pronto');
+  });
+
+  it('HU82 CA4: tells when the closest correction expires, from the counts by content', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-11T12:00:00Z'));
+    try {
+      pendingValue.set([answer()]);
+      countValue.set([
+        { contentId: 'content-1', pending: 1, nextDueAt: '2026-10-12T17:00:00Z' },
+        { contentId: 'content-2', pending: 3, nextDueAt: '2026-10-11T17:00:00Z' },
+      ]);
+
+      const fixture = render();
+
+      expect(text(fixture)).toContain('La próxima corrección vence en 5 h');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('HU82 CA4: says nothing about deadlines when no content has one', () => {
+    pendingValue.set([answer()]);
+    countValue.set([{ contentId: 'content-1', pending: 1, nextDueAt: null }]);
+
+    expect(text(render())).not.toContain('La próxima corrección vence');
+  });
+
+  it('HU82 CA7: a grade sent after the deadline is explained as an alert and the queue reloads', () => {
+    pendingValue.set([answer()]);
+    service.settle.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { message: CORRECTION_EXPIRED_MESSAGE },
+          }),
+      ),
+    );
+
+    const fixture = render();
+    typeGrade(fixture, '10');
+    clickSettle(fixture);
+
+    expect(text(fixture)).toContain('Venció el plazo de corrección');
+    expect(text(fixture)).not.toContain('Esa respuesta ya no está en tu cola');
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
     expect(service.reload).toHaveBeenCalled();
   });
 

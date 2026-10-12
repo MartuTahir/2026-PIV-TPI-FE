@@ -35,6 +35,7 @@ export function worldBiomeOf(biome: Biome | undefined): WorldBiome {
   if (biome === 'Zombie') return 'zombie';
   if (biome === 'Cyberpunk') return 'cyberpunk';
   if (biome === 'Cemetery') return 'cemetery';
+  if (biome === 'pirate') return 'pirate';
   return 'meadow';
 }
 

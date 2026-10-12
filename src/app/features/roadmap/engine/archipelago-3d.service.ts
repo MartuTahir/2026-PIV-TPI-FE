@@ -1142,7 +1142,9 @@ export class Archipelago3dService {
                     ? 0xfde68a
                     : biome === 'japan'
                       ? 0xfecdd3 // Sakura beach
-                      : 0xfae8b0;
+                      : biome === 'pirate'
+                        ? 0xe8d8a0
+                        : 0xfae8b0;
 
     const cliffColor =
       biome === 'zombie'
@@ -1161,7 +1163,9 @@ export class Archipelago3dService {
                     ? 0x2b2f38 // Cold night rock
                     : biome === 'japan'
                       ? 0x8a7065 // Japanese stone cliff
-                      : 0x1c1917; // Volcanic basalt
+                      : biome === 'pirate'
+                        ? 0xb98a5a // Sandy rock
+                        : 0x1c1917; // Volcanic basalt
 
     const plateColor =
       biome === 'zombie'
@@ -1180,7 +1184,9 @@ export class Archipelago3dService {
                     ? 0x4f5d58 // Withered grass
                     : biome === 'japan'
                       ? 0xded7c8 // Sand floor / Zen garden
-                      : 0x18181b; // Dark volcanic soil
+                      : biome === 'pirate'
+                        ? 0x43a06b // Palm green
+                        : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1569,6 +1575,16 @@ export class Archipelago3dService {
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.12), stoneMat);
         arm.position.set(x, y + 2.42, z);
         group.add(arm);
+      } else if (biome === 'pirate') {
+        // Sandy mound with a palm instead of a volcano
+        const mound = new THREE.Mesh(
+          new THREE.ConeGeometry(1.1, 1.6, 7),
+          new THREE.MeshStandardMaterial({ color: 0xe8d8a0, flatShading: true, roughness: 0.9 }),
+        );
+        mound.position.set(x, y + 0.8, z);
+        mound.castShadow = true;
+        group.add(mound);
+        this.addKenneyPalm(group, x, y + 1.6, z, 1.0);
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1623,6 +1639,8 @@ export class Archipelago3dService {
         this.addKenneyPine(group, x - 0.4, y, z - 0.3, 1.2);
         this.addKenneyRoundTree(group, x + 0.4, y, z + 0.2, 1.0);
       } else if (biome === 'desert') {
+        this.addKenneyPalm(group, x, y, z, 1.15);
+      } else if (biome === 'pirate') {
         this.addKenneyPalm(group, x, y, z, 1.15);
       } else if (biome === 'snow') {
         this.addKenneyPine(group, x - 0.3, y, z - 0.2, 1.2, true);
@@ -1742,7 +1760,9 @@ export class Archipelago3dService {
                   ? 0x69584b
                   : biome === 'cemetery'
                     ? 0x2e2a26
-                    : 0x78350f,
+                    : biome === 'pirate'
+                      ? 0x8a5a2b
+                      : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });
