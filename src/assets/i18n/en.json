@@ -2324,14 +2324,14 @@
         "unexpected": "Something unexpected went wrong. Try again later."
       },
       "domains": {
-        "tutor": "AI tutor",
-        "agent": "Agent",
+        "tutor": "Tutor",
+        "agent": "Mention/Agent",
         "personalizedChallenge": "Personalized challenges",
         "evaluator": "Evaluator",
-        "rag": "Course material search (RAG)",
-        "moderation": "Moderation",
-        "generator": "Content generator",
-        "openAnswerGrader": "Open answer grading",
+        "rag": "Rag",
+        "moderation": "Moderator",
+        "generator": "Theoretical challenge generator",
+        "openAnswerGrader": "Theoretical challenge grader",
         "platform": "Platform",
         "unattributed": "No domain reported"
       },

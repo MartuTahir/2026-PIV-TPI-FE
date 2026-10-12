@@ -2324,14 +2324,14 @@
         "unexpected": "Ocurrió un error inesperado. Probá de nuevo más tarde."
       },
       "domains": {
-        "tutor": "Tutor IA",
-        "agent": "Agente",
+        "tutor": "Tutor",
+        "agent": "Mencion/Agent",
         "personalizedChallenge": "Desafíos personalizados",
         "evaluator": "Evaluador",
-        "rag": "Búsqueda en materiales (RAG)",
-        "moderation": "Moderación",
-        "generator": "Generador de contenidos",
-        "openAnswerGrader": "Corrección de respuestas abiertas",
+        "rag": "Rag",
+        "moderation": "Moderador",
+        "generator": "Generador de desafíos teóricos",
+        "openAnswerGrader": "Corrector de desafíos teóricos",
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
       },
