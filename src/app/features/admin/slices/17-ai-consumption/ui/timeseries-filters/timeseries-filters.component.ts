@@ -26,13 +26,19 @@ import { TPipe } from '../../../../../../core/i18n';
       role="group"
       [attr.aria-label]="'adminAiConsumption.timeseries.filters.label' | t"
     >
-      <generic-segmented
-        class="granularity"
-        [label]="'adminAiConsumption.timeseries.filters.granularity' | t"
-        [options]="granularityOptions()"
-        [value]="granularity()"
-        (valueChange)="granularityChange.emit($event)"
-      />
+      <!-- GenericSegmented only names its group for screen readers; the visible label, styled like
+           the other fields (kit .tpi-field), keeps the four filters aligned on one row. -->
+      <div class="tpi-field granularity">
+        <span aria-hidden="true">
+          {{ 'adminAiConsumption.timeseries.filters.granularity' | t }}
+        </span>
+        <generic-segmented
+          [label]="'adminAiConsumption.timeseries.filters.granularity' | t"
+          [options]="granularityOptions()"
+          [value]="granularity()"
+          (valueChange)="granularityChange.emit($event)"
+        />
+      </div>
       <generic-select
         class="domain"
         [label]="'adminAiConsumption.timeseries.filters.domain' | t"
@@ -66,16 +72,22 @@ import { TPipe } from '../../../../../../core/i18n';
     </div>
   `,
   styles: `
+    /* Granularity, domain, from and to share one row; the checkbox goes below. */
     .filters {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      grid-template-columns: auto repeat(3, minmax(10rem, 1fr));
       gap: 1rem;
       align-items: start;
     }
 
-    .granularity,
     .non-ai {
       grid-column: 1 / -1;
+    }
+
+    @media (max-width: 56rem) {
+      .filters {
+        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

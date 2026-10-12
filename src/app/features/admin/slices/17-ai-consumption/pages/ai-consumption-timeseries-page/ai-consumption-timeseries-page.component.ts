@@ -4,7 +4,6 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericChartPoint,
   GenericSegmentedOption,
   GenericSelectOption,
   GenericSpinner,
@@ -31,7 +30,10 @@ import {
   toChartValue,
 } from '../../data-access/timeseries-format';
 import { defaultRange, validateRange } from '../../data-access/timeseries-range';
-import { TimeseriesChartComponent } from '../../ui/timeseries-chart/timeseries-chart.component';
+import {
+  TimeseriesBar,
+  TimeseriesChartComponent,
+} from '../../ui/timeseries-chart/timeseries-chart.component';
 import { TimeseriesFiltersComponent } from '../../ui/timeseries-filters/timeseries-filters.component';
 import {
   TimeseriesTableComponent,
@@ -172,7 +174,7 @@ export class AiConsumptionTimeseriesPageComponent {
   );
 
   /** One bar per period; the running one says "(parcial)" in its label, not only in a color. */
-  readonly chartPoints = computed<GenericChartPoint[]>(() => {
+  readonly chartBars = computed<TimeseriesBar[]>(() => {
     const locale = this.locale();
     const granularity = this.response()?.granularity ?? this.granularity();
     const partial = this.i18n.t('adminAiConsumption.timeseries.partialSuffix');
@@ -181,6 +183,8 @@ export class AiConsumptionTimeseriesPageComponent {
         ? `${periodLabel(point, granularity, locale)} ${partial}`
         : periodLabel(point, granularity, locale),
       value: toChartValue(point.costUsd),
+      amount: formatUsd(point.costUsd, locale),
+      isPartial: point.isPartial,
     }));
   });
 

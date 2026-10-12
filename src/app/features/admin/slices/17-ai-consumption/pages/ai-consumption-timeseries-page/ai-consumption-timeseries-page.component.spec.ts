@@ -151,8 +151,14 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('marks the running period as partial in the chart labels, not only with color', async () => {
     await respond(WEEK_BODY);
 
-    const labels = fixture.componentInstance.chartPoints().map(point => point.label);
-    expect(labels).toEqual(['28/09', '05/10 (parcial)']);
+    const rows = Array.from(host().querySelectorAll('app-timeseries-chart .bar-row')).map(row => [
+      row.querySelector('.bar-label')?.textContent?.trim(),
+      row.querySelector('.bar-amount')?.textContent?.trim(),
+    ]);
+    expect(rows).toEqual([
+      ['28/09', 'US$ 1,80'],
+      ['05/10 (parcial)', 'US$ 3,20'],
+    ]);
   });
 
   it('tells the time zone, the domain shown and that amounts are estimated', async () => {
