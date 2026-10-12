@@ -680,11 +680,29 @@
       "cards": "Cards",
       "list": "List"
     },
+    "copy": {
+      "button": "Copy",
+      "ariaLabel": "Copy challenge",
+      "requesting": "Requesting the copy…",
+      "requestingDetail": "We are reserving your independent copy.",
+      "pending": "Copy in progress…",
+      "pendingDetail": "The content is being duplicated. This page will tell you when it finishes.",
+      "completed": "Copy created",
+      "completedDetail": "You now have an independent copy as a draft.",
+      "openDraft": "Open the draft",
+      "failed": "Could not copy",
+      "forbidden": "Only professors can copy challenges from the marketplace.",
+      "notFound": "The challenge is no longer available in the marketplace.",
+      "conflict": "The copy could not be completed with these data. Try again.",
+      "unavailable": "The content service is unavailable. Try again in a few minutes.",
+      "generic": "Something went wrong while copying the challenge. Try again."
+    },
     "columns": {
       "challenge": "Challenge",
       "author": "Author",
       "sharedAt": "Published",
-      "version": "Version"
+      "version": "Version",
+      "actions": "Actions"
     },
     "difficulties": {
       "BASIC": "Basic",
