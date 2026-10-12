@@ -127,4 +127,14 @@ describe('CohortSectionDetailPageComponent', () => {
     component.openInRoadmap();
     expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
   });
+
+  it('toggles subsection disclosure state', () => {
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+
+    component.setSubsectionOpen('subsection-1', false);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(false);
+
+    component.setSubsectionOpen('subsection-1', true);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+  });
 });

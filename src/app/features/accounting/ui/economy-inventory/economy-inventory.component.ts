@@ -52,6 +52,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             >
               {{ group.section.labelKey | t }}
             </generic-badge>
+            @if (group.section.unsupported) {
+              <p class="meta">{{ group.section.descriptionKey | t }}</p>
+            }
             <div class="slots">
               @for (item of group.items; track item.id) {
                 <app-accounting-item-slot [item]="item" [quantity]="item.quantity" size="sm" />
@@ -126,8 +129,8 @@ export class EconomyInventoryComponent {
   protected readonly sections = computed(() =>
     ITEM_SCOPE_SECTIONS.filter(
       section =>
-        section.scope !== 'UNSPECIFIED' ||
-        this.course().unlockedItems.some(item => item.scope === 'UNSPECIFIED'),
+        section.scope !== 'OTHER' ||
+        this.course().unlockedItems.some(item => item.scope === 'OTHER'),
     ),
   );
 

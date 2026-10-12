@@ -18,7 +18,7 @@ describe('accounting stock', () => {
   };
   const mystery: AccountingItem = {
     id: 'mystery',
-    scope: 'UNSPECIFIED',
+    scope: 'NO_EXAMS',
     name: 'Misterio',
     icon: 'scroll',
     quantity: 1,
@@ -35,8 +35,14 @@ describe('accounting stock', () => {
     expect(groups.map(g => [g.section.scope, g.items.map(i => i.id)])).toEqual([
       ['ALL', ['shield']],
       ['THEORETICAL_ONLY', ['book']],
-      ['UNSPECIFIED', ['mystery']],
+      ['NO_EXAMS', ['mystery']],
     ]);
+  });
+
+  it('keeps the items of an unknown scope in a group of their own, last', () => {
+    const other: AccountingItem = { ...mystery, id: 'other', scope: 'OTHER' };
+
+    expect(groupByScope([other, shield]).map(g => g.section.scope)).toEqual(['ALL', 'OTHER']);
   });
 
   it('filters by name ignoring case and spaces', () => {

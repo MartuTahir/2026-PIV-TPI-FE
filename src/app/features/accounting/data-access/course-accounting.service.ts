@@ -113,12 +113,13 @@ export class CourseAccountingService {
 
   /**
    * Equipment summary of the signed-in student in the course `courseId` names, from
-   * Accounting `equip-summary` (the student may only ask for their own id). Must be called
-   * in an injection context.
+   * Accounting `equip-summary` (the student may only ask for their own id). Like the course
+   * accounting, it is only asked for a course the student is enrolled in, so a stale or
+   * unrelated id never reaches Accounting. Must be called in an injection context.
    */
   equipSummary(courseId: () => string | undefined): EquipSummaryRef {
     const summary = this.api.studentEquipSummaryResource(() => {
-      const id = courseId();
+      const id = this.courses().find(c => c.courseId === courseId())?.courseId;
       const studentId = this.studentId();
       return id && studentId ? { courseId: id, studentId } : undefined;
     });

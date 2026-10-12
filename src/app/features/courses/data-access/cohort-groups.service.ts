@@ -32,7 +32,7 @@ export class CohortGroupsService {
   /** Lists one role of the cohort. Professors and students both come from this endpoint. */
   listByRole(
     cohortId: () => string | undefined,
-    role: () => 'STUDENT' | 'PROFESSOR' | 'TEACHER',
+    role: () => 'STUDENT' | 'PROFESSOR',
     search: () => string,
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
