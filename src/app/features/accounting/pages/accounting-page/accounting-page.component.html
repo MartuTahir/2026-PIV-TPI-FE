@@ -61,6 +61,8 @@
             [truncatedAt]="truncatedAt()"
             [(resource)]="resourceFilter"
             [(period)]="period"
+            [(rangeFrom)]="rangeFrom"
+            [(rangeTo)]="rangeTo"
             (retry)="reloadMovements()"
           />
           <app-wallet-inventory-panel

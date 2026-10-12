@@ -2434,7 +2434,14 @@
       "periods": {
         "1": "Último mes",
         "3": "Últimos 3 meses",
-        "12": "Último año"
+        "12": "Último año",
+        "custom": "Personalizado"
+      },
+      "rangeFrom": "Desde",
+      "rangeTo": "Hasta",
+      "range": {
+        "incomplete": "Elegí las dos fechas para ver los movimientos del rango.",
+        "invalid": "La fecha \"desde\" tiene que ser anterior o igual a la fecha \"hasta\"."
       },
       "inPeriod": "En este período:",
       "coinsUnit": "monedas",
@@ -2446,6 +2453,13 @@
       "emptyDescription": "No hay movimientos con estos filtros en el período elegido.",
       "today": "Hoy",
       "yesterday": "Ayer",
+      "pagination": {
+        "noun": "movimientos",
+        "nav": "Paginación de",
+        "previous": "Página anterior",
+        "next": "Página siguiente",
+        "page": "Página"
+      },
       "units": {
         "coinOne": "moneda",
         "coinOther": "monedas",

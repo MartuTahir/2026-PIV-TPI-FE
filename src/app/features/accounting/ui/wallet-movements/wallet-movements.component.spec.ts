@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericInput, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericPagination, GenericSelect } from '@2026-p4-fe/ui';
 
 import type {
   BackendCoinsMovement,
@@ -112,6 +112,103 @@ describe('WalletMovementsComponent', () => {
 
     emit(GenericSelect, 0, 'gems');
     expect(fixture.componentInstance.resource()).toBe('coins');
+  });
+
+  describe('pagination', () => {
+    const many = (count: number): BackendCoinsMovement[] =>
+      Array.from({ length: count }, (_, i) => coin(`c${i}`, 1, `Quiz ${i}`));
+    const pager = (): GenericPagination | undefined =>
+      fixture.debugElement.query(By.directive(GenericPagination))?.componentInstance as
+        GenericPagination | undefined;
+    const goTo = (page: number): void => {
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', page);
+      fixture.detectChanges();
+    };
+
+    it('shows one page of 20 and pages the rest', () => {
+      show(many(25));
+
+      expect(rows()).toBe(20);
+      expect(pager()?.total()).toBe(25);
+
+      goTo(1);
+
+      expect(rows()).toBe(5);
+    });
+
+    it('keeps the period totals while paging', () => {
+      show(many(25));
+      goTo(1);
+
+      expect(summary()).toContain('+25');
+    });
+
+    it('has no pager when everything fits in one page', () => {
+      show(many(20));
+
+      expect(rows()).toBe(20);
+      expect(pager()).toBeUndefined();
+    });
+
+    it('goes back to the first page when a filter changes', () => {
+      show(many(45));
+      goTo(2);
+
+      emit(GenericInput, 0, 'quiz');
+
+      expect(pager()?.page()).toBe(0);
+      expect(rows()).toBe(20);
+    });
+  });
+
+  describe('custom range', () => {
+    const pickCustom = (): void => emit(GenericSelect, 1, 'custom');
+    const dateInputs = (): number =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericInput))
+        .filter(input => (input.componentInstance as GenericInput).type() === 'date').length;
+
+    it('offers a custom period with "from" and "to" days', () => {
+      show([coin('a', 20, 'Quiz')]);
+      expect(dateInputs()).toBe(0);
+
+      pickCustom();
+
+      expect(dateInputs()).toBe(2);
+    });
+
+    it('asks for both days before showing anything', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+
+      expect(host.querySelector('.notice')?.textContent).toContain('Elegí las dos fechas');
+      expect(rows()).toBe(0);
+      expect(host.querySelector('.summary')).toBeNull();
+    });
+
+    it('explains an inverted range', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      emit(GenericInput, 1, '2026-10-02');
+      emit(GenericInput, 2, '2026-10-01');
+
+      expect(host.querySelector('.notice')?.textContent).toContain('anterior o igual');
+      expect(rows()).toBe(0);
+    });
+
+    it('shows the movements of a valid range', () => {
+      show([coin('a', 20, 'Quiz')]);
+      pickCustom();
+      emit(GenericInput, 1, '2026-10-01');
+      emit(GenericInput, 2, '2026-10-07');
+
+      expect(fixture.componentInstance.rangeFrom()).toBe('2026-10-01');
+      expect(fixture.componentInstance.rangeTo()).toBe('2026-10-07');
+      expect(host.querySelector('.notice')).toBeNull();
+      expect(rows()).toBe(1);
+    });
   });
 
   describe('truncation notice', () => {

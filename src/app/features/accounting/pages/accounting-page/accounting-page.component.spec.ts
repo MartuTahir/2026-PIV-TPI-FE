@@ -26,6 +26,7 @@ import {
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
@@ -508,6 +509,42 @@ describe('AccountingPageComponent', () => {
 
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+    });
+
+    it('asks both ledgers for the custom range once both days are picked', async () => {
+      const { asked, harness } = await open('/accounting');
+      const wallet = harness.fixture.debugElement.query(By.directive(WalletMovementsComponent))
+        .componentInstance as WalletMovementsComponent;
+
+      wallet.period.set('custom');
+      harness.detectChanges();
+      expect(asked.coins()).toBeUndefined();
+      expect(asked.lives()).toBeUndefined();
+
+      wallet.rangeFrom.set('2026-09-01');
+      wallet.rangeTo.set('2026-09-30');
+      harness.detectChanges();
+
+      expect(asked.coins()).toEqual({
+        courseId: first.courseId,
+        size: 100,
+        from: new Date(2026, 8, 1).toISOString(),
+        to: new Date(2026, 9, 1).toISOString(),
+      });
+      expect(asked.lives()).toEqual(asked.coins());
+    });
+
+    it('asks for nothing while the custom range is inverted', async () => {
+      const { asked, harness } = await open('/accounting');
+      const wallet = harness.fixture.debugElement.query(By.directive(WalletMovementsComponent))
+        .componentInstance as WalletMovementsComponent;
+
+      wallet.period.set('custom');
+      wallet.rangeFrom.set('2026-10-02');
+      wallet.rangeTo.set('2026-10-01');
+      harness.detectChanges();
+
+      expect(asked.coins()).toBeUndefined();
     });
 
     it('reloads both ledgers from the retry of a failed movements request', async () => {

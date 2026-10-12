@@ -22,7 +22,9 @@ import { map } from 'rxjs';
 
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
 import {
+  CUSTOM_PERIOD,
   MOVEMENT_PERIODS,
+  customWindow,
   periodStart,
   toWalletMovements,
 } from '../../data-access/accounting-movements';
@@ -109,6 +111,9 @@ export class AccountingPageComponent {
       : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
   protected readonly period = signal('3');
+  /** Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. */
+  protected readonly rangeFrom = signal('');
+  protected readonly rangeTo = signal('');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
@@ -167,12 +172,20 @@ export class AccountingPageComponent {
     this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
   );
 
+  /** Window of the picked period; undefined while a custom range is incomplete or invalid. */
+  private readonly movementsWindow = computed(() => {
+    if (this.period() === CUSTOM_PERIOD) {
+      const window = customWindow(this.rangeFrom(), this.rangeTo());
+      return typeof window === 'string' ? undefined : window;
+    }
+    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
+    return { from: periodStart(months) };
+  });
+
   private readonly movementsQuery = computed(() => {
     const courseId = this.courseId();
-    const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
-    return courseId
-      ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
-      : undefined;
+    const window = this.movementsWindow();
+    return courseId && window ? { courseId, size: MOVEMENTS_PAGE_SIZE, ...window } : undefined;
   });
 
   private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());

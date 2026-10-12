@@ -5,6 +5,7 @@ import type {
   BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import {
+  customWindow,
   filterMovements,
   groupMovementsByDay,
   periodStart,
@@ -139,5 +140,31 @@ describe('periodStart', () => {
 
   it('clamps a leap day when the target year has no 29th of February', () => {
     expect(ymd(periodStart(12, new Date(2024, 1, 29, 12)))).toEqual([2023, 2, 28]);
+  });
+});
+
+describe('customWindow', () => {
+  it('includes both days: from the start of the first to the start of the day after the last', () => {
+    expect(customWindow('2026-09-01', '2026-09-30')).toEqual({
+      from: new Date(2026, 8, 1).toISOString(),
+      to: new Date(2026, 9, 1).toISOString(),
+    });
+  });
+
+  it('accepts a single day', () => {
+    expect(customWindow('2026-02-28', '2026-02-28')).toEqual({
+      from: new Date(2026, 1, 28).toISOString(),
+      to: new Date(2026, 2, 1).toISOString(),
+    });
+  });
+
+  it('is incomplete while a day is missing or is not a real day', () => {
+    expect(customWindow('', '2026-09-30')).toBe('incomplete');
+    expect(customWindow('2026-09-01', '')).toBe('incomplete');
+    expect(customWindow('2026-02-30', '2026-03-01')).toBe('incomplete');
+  });
+
+  it('is invalid when "from" is after "to"', () => {
+    expect(customWindow('2026-10-02', '2026-10-01')).toBe('invalid');
   });
 });

@@ -44,6 +44,36 @@ export const MOVEMENT_PERIODS = [
   { value: '12', labelKey: 'accounting.movements.periods.12', months: 12 },
 ] as const;
 
+/** Period value of the "from/to" range the student picks day by day. */
+export const CUSTOM_PERIOD = 'custom';
+
+/** Time window of a movements query, ISO-8601: `from` inclusive, `to` exclusive. */
+export interface MovementWindow {
+  from: string;
+  to: string;
+}
+
+/** Why a custom range cannot be asked for yet: a day is missing, or "from" is after "to". */
+export type CustomRangeProblem = 'incomplete' | 'invalid';
+
+/**
+ * Window of a custom range of local days (`yyyy-mm-dd`, as a date input gives them). Both days
+ * are included, so `to` is the start of the day after `toDay`, matching the exclusive bound of
+ * the backend.
+ */
+export function customWindow(fromDay: string, toDay: string): MovementWindow | CustomRangeProblem {
+  const start = localDay(fromDay);
+  const end = localDay(toDay);
+  if (!start || !end) {
+    return 'incomplete';
+  }
+  if (start > end) {
+    return 'invalid';
+  }
+  end.setDate(end.getDate() + 1);
+  return { from: start.toISOString(), to: end.toISOString() };
+}
+
 /** i18n key of the kind of each coins movement (`accounting.movements.kinds.coins.*`). */
 const coinKindKey = (type: BackendCoinsMovement['movementType']): string =>
   `accounting.movements.kinds.coins.${type}`;
@@ -194,6 +224,17 @@ export function groupMovementsByDay(
 function descriptionOr(description: string | null, fallback: string): string {
   const text = description?.trim();
   return text === undefined || text === '' ? fallback : text;
+}
+
+/** Local midnight of a `yyyy-mm-dd` day, or undefined when the text is not a real day. */
+function localDay(text: string): Date | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) {
+    return undefined;
+  }
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
 }
 
 function dayKey(date: Date): string {
