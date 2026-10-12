@@ -1132,15 +1132,17 @@ export class Archipelago3dService {
           ? 0x9ca3af // Moon dust
           : biome === 'cyberpunk'
             ? 0x00e5ff
-            : biome === 'lava'
-              ? 0x2e2a27
-              : biome === 'snow'
-                ? 0xcfe6f6
-                : biome === 'desert'
-                  ? 0xfde68a
-                  : biome === 'japan'
-                    ? 0xfecdd3 // Sakura beach
-                    : 0xfae8b0;
+            : biome === 'cemetery'
+              ? 0x6f7480 // Grey gravel shore
+              : biome === 'lava'
+                ? 0x2e2a27
+                : biome === 'snow'
+                  ? 0xcfe6f6
+                  : biome === 'desert'
+                    ? 0xfde68a
+                    : biome === 'japan'
+                      ? 0xfecdd3 // Sakura beach
+                      : 0xfae8b0;
 
     const cliffColor =
       biome === 'zombie'
@@ -1155,9 +1157,11 @@ export class Archipelago3dService {
                 ? 0x374151 // Lunar bedrock
                 : biome === 'cyberpunk'
                   ? 0x1a0b3d // Neon-lit deck
-                  : biome === 'japan'
-                    ? 0x8a7065 // Japanese stone cliff
-                    : 0x1c1917; // Volcanic basalt
+                  : biome === 'cemetery'
+                    ? 0x2b2f38 // Cold night rock
+                    : biome === 'japan'
+                      ? 0x8a7065 // Japanese stone cliff
+                      : 0x1c1917; // Volcanic basalt
 
     const plateColor =
       biome === 'zombie'
@@ -1172,9 +1176,11 @@ export class Archipelago3dService {
                 ? 0xc7c9d1 // Lunar regolith
                 : biome === 'cyberpunk'
                   ? 0xff2bd6 // Neon magenta
-                  : biome === 'japan'
-                    ? 0xded7c8 // Sand floor / Zen garden
-                    : 0x18181b; // Dark volcanic soil
+                  : biome === 'cemetery'
+                    ? 0x4f5d58 // Withered grass
+                    : biome === 'japan'
+                      ? 0xded7c8 // Sand floor / Zen garden
+                      : 0x18181b; // Dark volcanic soil
 
     const beachMat = new THREE.MeshStandardMaterial({
       color: beachColor,
@@ -1529,6 +1535,40 @@ export class Archipelago3dService {
           roof.castShadow = true;
           group.add(roof);
         }
+      } else if (biome === 'cemetery') {
+        // Stone crypt with a gabled roof and a cross on top
+        const stoneMat = new THREE.MeshStandardMaterial({
+          color: 0x8a8f9c,
+          roughness: 0.9,
+          flatShading: true,
+        });
+        const crypt = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.9), stoneMat);
+        crypt.position.set(x, y + 0.65, z);
+        crypt.castShadow = true;
+        group.add(crypt);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(1.35, 0.7, 4),
+          new THREE.MeshStandardMaterial({ color: 0x3d4450, flatShading: true }),
+        );
+        roof.position.set(x, y + 1.65, z);
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+        group.add(roof);
+
+        const door = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.8, 0.06),
+          new THREE.MeshStandardMaterial({ color: 0x1c1917, flatShading: true }),
+        );
+        door.position.set(x, y + 0.4, z + 0.96);
+        group.add(door);
+
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), stoneMat);
+        post.position.set(x, y + 2.3, z);
+        group.add(post);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.12), stoneMat);
+        arm.position.set(x, y + 2.42, z);
+        group.add(arm);
       } else {
         // Lava island volcano with the hexagon map's volcano.glb asset
         const volHolder = new THREE.Group();
@@ -1658,6 +1698,24 @@ export class Archipelago3dService {
         lantern.position.set(x + 0.35, y + 0.25, z + 0.25);
         lantern.castShadow = true;
         group.add(lantern);
+      } else if (biome === 'cemetery') {
+        // Three gravestones, the last one leaning
+        const graveMat = new THREE.MeshStandardMaterial({
+          color: 0x9aa0ab,
+          roughness: 0.9,
+          flatShading: true,
+        });
+        for (const [dx, dz, h, tilt] of [
+          [-0.4, -0.15, 0.6, 0],
+          [0.15, 0.3, 0.5, 0],
+          [0.5, -0.3, 0.45, 0.25],
+        ]) {
+          const grave = new THREE.Mesh(new THREE.BoxGeometry(0.36, h, 0.12), graveMat);
+          grave.position.set(x + dx, y + h / 2, z + dz);
+          grave.rotation.z = tilt;
+          grave.castShadow = true;
+          group.add(grave);
+        }
       } else {
         // Basalt rocks
         const rock = new THREE.Mesh(
@@ -1682,7 +1740,9 @@ export class Archipelago3dService {
                 ? 0x6b7280
                 : biome === 'japan'
                   ? 0x69584b
-                  : 0x78350f,
+                  : biome === 'cemetery'
+                    ? 0x2e2a26
+                    : 0x78350f,
         roughness: 0.9,
         flatShading: true,
       });

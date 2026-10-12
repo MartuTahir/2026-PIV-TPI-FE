@@ -205,6 +205,7 @@ describe('roadmap-mapper', () => {
       'Space',
       'Japan',
       'Cyberpunk',
+      'Cemetery',
     ] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
     }
@@ -217,6 +218,8 @@ describe('roadmap-mapper', () => {
     expect(toBackendBiome('Sandstone')).toBe('MEADOW');
     expect(toBackendBiome('Zombie')).toBe('ZOMBIE');
     expect(fromBackendBiome('ZOMBIE')).toBe('Zombie');
+    expect(toBackendBiome('Cemetery')).toBe('CEMETERY');
+    expect(fromBackendBiome('CEMETERY')).toBe('Cemetery');
     expect(toBackendBiome(undefined)).toBeNull();
     expect(fromBackendBiome(null)).toBeUndefined();
     expect(fromBackendBiome(undefined)).toBeUndefined();

@@ -10,4 +10,5 @@ export type Biome =
   | 'Space'
   | 'Japan'
   | 'Cyberpunk'
-  | 'Zombie';
+  | 'Zombie'
+  | 'Cemetery';
