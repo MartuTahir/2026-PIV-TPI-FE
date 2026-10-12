@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, inject, model, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -198,6 +207,11 @@ export class ProviderFundsDrawerComponent {
   private readonly aiService = inject(AiConsumptionService);
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.clearRetryTimer());
+  }
 
   readonly open = model<boolean>(false);
   readonly provider = model<ProviderConsumption | null>(null);
@@ -235,11 +249,12 @@ export class ProviderFundsDrawerComponent {
     this.open.set(true);
   }
 
-  protected drawerTitle(): string {
+  protected readonly drawerTitle = computed<string>(() => {
+    this.i18n.lang();
     const p = this.provider();
     const name = p ? p.displayName : '';
     return this.i18n.t('admin.aiConsumption.drawer.title', { provider: name });
-  }
+  });
 
   protected formatAmount(amount: string): string {
     return formatUsd(amount, this.i18n.locale());
@@ -333,7 +348,7 @@ export class ProviderFundsDrawerComponent {
     if (problem.code === 'invalid_amount') {
       const msg = this.i18n.t(described.messageKey, described.params);
       this.amountError.set(msg);
-      this.generalError.set(msg);
+      this.generalError.set('');
     } else if (problem.code === 'invalid_parameter') {
       const msg = this.i18n.t(described.messageKey, described.params);
       this.generalError.set(msg);

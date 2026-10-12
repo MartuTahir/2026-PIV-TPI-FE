@@ -11,6 +11,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericCheckbox,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -66,6 +67,7 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericCheckbox,
     GenericTable,
     GenericTableCell,
     GenericViewToggle,
@@ -102,15 +104,11 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
         role="search"
         [attr.aria-label]="'admin.aiConsumption.providers.filtersAria' | t"
       >
-        <label class="checkbox-label">
-          <input
-            type="checkbox"
-            class="checkbox-control"
-            [checked]="includeNonAi()"
-            (change)="onIncludeNonAiChange($event)"
-          />
-          <span>{{ 'admin.aiConsumption.providers.includeNonAi' | t }}</span>
-        </label>
+        <generic-checkbox
+          [label]="'admin.aiConsumption.providers.includeNonAi' | t"
+          [checked]="includeNonAi()"
+          (checkedChange)="onIncludeNonAiChange($event)"
+        />
       </div>
 
       <app-consumption-state
@@ -301,23 +299,6 @@ export function writeConsumptionProvidersViewPreference(mode: ViewMode): void {
       border-radius: 6px;
     }
 
-    .checkbox-label {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.875rem;
-      color: var(--tpi-text, #f8fafc);
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .checkbox-control {
-      cursor: pointer;
-      accent-color: var(--tpi-primary, #60a5fa);
-      width: 1rem;
-      height: 1rem;
-    }
-
     .table-container {
       margin-top: 1rem;
     }
@@ -442,53 +423,56 @@ export class ConsumptionProvidersPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  readonly columns = computed<GenericTableColumn[]>(() => [
-    {
-      key: 'provider',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.provider'),
-      width: '24%',
-    },
-    {
-      key: 'funded',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.funded'),
-      align: 'right',
-      width: '13%',
-    },
-    {
-      key: 'consumed',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.consumed'),
-      align: 'right',
-      width: '13%',
-    },
-    {
-      key: 'remaining',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.remaining'),
-      align: 'right',
-      width: '13%',
-    },
-    {
-      key: 'consumedPct',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.consumedPct'),
-      align: 'right',
-      width: '11%',
-    },
-    {
-      key: 'status',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.status'),
-      width: '12%',
-    },
-    {
-      key: 'lastUpdate',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.lastUpdate'),
-      width: '13%',
-    },
-    {
-      key: 'actions',
-      header: this.i18n.t('admin.aiConsumption.providers.columns.actions'),
-      align: 'right',
-      width: '1%',
-    },
-  ]);
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'provider',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.provider'),
+        width: '24%',
+      },
+      {
+        key: 'funded',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.funded'),
+        align: 'right',
+        width: '13%',
+      },
+      {
+        key: 'consumed',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.consumed'),
+        align: 'right',
+        width: '13%',
+      },
+      {
+        key: 'remaining',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.remaining'),
+        align: 'right',
+        width: '13%',
+      },
+      {
+        key: 'consumedPct',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.consumedPct'),
+        align: 'right',
+        width: '11%',
+      },
+      {
+        key: 'status',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.status'),
+        width: '12%',
+      },
+      {
+        key: 'lastUpdate',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.lastUpdate'),
+        width: '13%',
+      },
+      {
+        key: 'actions',
+        header: this.i18n.t('admin.aiConsumption.providers.columns.actions'),
+        align: 'right',
+        width: '1%',
+      },
+    ];
+  });
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const locale = this.i18n.locale();
@@ -514,8 +498,7 @@ export class ConsumptionProvidersPageComponent {
     writeConsumptionProvidersViewPreference(mode);
   }
 
-  protected onIncludeNonAiChange(event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
+  onIncludeNonAiChange(checked: boolean): void {
     this.includeNonAi.set(checked);
   }
 

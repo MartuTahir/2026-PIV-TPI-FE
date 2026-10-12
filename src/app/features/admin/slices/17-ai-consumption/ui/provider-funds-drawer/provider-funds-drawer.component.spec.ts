@@ -1,18 +1,28 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ProviderConsumption } from '../../data-access/ai-consumption.models';
+import { ProviderConsumption, ProviderFundsRequest } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { ProviderFundsDrawerComponent } from './provider-funds-drawer.component';
 
 describe('ProviderFundsDrawerComponent', () => {
   let component: ProviderFundsDrawerComponent;
   let fixture: ComponentFixture<ProviderFundsDrawerComponent>;
-  let aiServiceMock: { updateProviderFunds: ReturnType<typeof vi.fn> };
+  let aiServiceMock: {
+    updateProviderFunds: ReturnType<
+      typeof vi.fn<
+        (
+          providerKey: string,
+          payload: ProviderFundsRequest,
+          idempotencyKey: string,
+        ) => Observable<ProviderConsumption>
+      >
+    >;
+  };
   let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
 
   const mockProvider: ProviderConsumption = {
@@ -28,7 +38,14 @@ describe('ProviderFundsDrawerComponent', () => {
 
   beforeEach(async () => {
     aiServiceMock = {
-      updateProviderFunds: vi.fn(),
+      updateProviderFunds:
+        vi.fn<
+          (
+            providerKey: string,
+            payload: ProviderFundsRequest,
+            idempotencyKey: string,
+          ) => Observable<ProviderConsumption>
+        >(),
     };
     toastServiceMock = {
       success: vi.fn(),
@@ -184,5 +201,65 @@ describe('ProviderFundsDrawerComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('reuses idempotency key on retry with the exact same payload', () => {
+    aiServiceMock.updateProviderFunds.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    component.openFor(mockProvider);
+    component.amount.set('700.00');
+    component.reason.set('Retry test');
+
+    component.submit();
+    const firstCallKey = aiServiceMock.updateProviderFunds.mock.calls[0][2];
+
+    // Retry with identical amount and reason
+    component.submit();
+    const secondCallKey = aiServiceMock.updateProviderFunds.mock.calls[1][2];
+
+    expect(secondCallKey).toBe(firstCallKey);
+  });
+
+  it('generates a new idempotency key when payload changes', () => {
+    aiServiceMock.updateProviderFunds.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    component.openFor(mockProvider);
+    component.amount.set('700.00');
+    component.reason.set('Initial attempt');
+
+    component.submit();
+    const firstCallKey = aiServiceMock.updateProviderFunds.mock.calls[0][2];
+
+    // Change reason
+    component.reason.set('Modified reason');
+    component.submit();
+    const secondCallKey = aiServiceMock.updateProviderFunds.mock.calls[1][2];
+
+    expect(secondCallKey).not.toBe(firstCallKey);
+  });
+
+  it('resets idempotency tracker when switching provider in openFor', () => {
+    aiServiceMock.updateProviderFunds.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+
+    component.openFor(mockProvider);
+    component.amount.set('700.00');
+    component.reason.set('Provider 1 attempt');
+    component.submit();
+    const firstCallKey = aiServiceMock.updateProviderFunds.mock.calls[0][2];
+
+    const otherProvider = { ...mockProvider, providerKey: 'anthropic', displayName: 'Anthropic' };
+    component.openFor(otherProvider);
+    component.amount.set('700.00');
+    component.reason.set('Provider 1 attempt');
+    component.submit();
+    const secondCallKey = aiServiceMock.updateProviderFunds.mock.calls[1][2];
+
+    expect(secondCallKey).not.toBe(firstCallKey);
   });
 });
