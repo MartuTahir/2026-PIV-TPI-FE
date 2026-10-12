@@ -2492,16 +2492,14 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      const isCustomModel = spot.model && spot.model !== ADVENTURER_NPC_MODEL;
+      // The marker model is the one that asks for the avatar-built librarian; any other model
+      // (the Japan panda is an adventurer with its own glTF) is loaded like a kit character
       const [model, clips] =
-        !isCustomModel && (kind === 'adventurer' || spot.model === ADVENTURER_NPC_MODEL)
+        spot.model === ADVENTURER_NPC_MODEL
           ? await this.buildLibrarian()
           : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
-      if (spot.model.endsWith('panda.glb')) {
-        model.scale.setScalar(0.0038 * (size ?? 1));
-      } else if (kind !== 'adventurer') {
-        model.scale.setScalar(NPC_SCALE[kind] * (size ?? 1));
-      }
+      const baseScale = this.npcBaseScale(kind, spot.model);
+      if (baseScale !== undefined) model.scale.setScalar(baseScale * (size ?? 1));
       if (tint !== undefined) this.tintNpc(model, tint);
       shadowed(model);
       const [ax, az] = this.ax(spot.q, spot.r);
@@ -3792,6 +3790,12 @@ export class World3dService {
       }
     });
     owned.forEach(m => m.dispose());
+  }
+
+  /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
+  private npcBaseScale(kind: NpcKind, model: string): number | undefined {
+    if (isJapanProp(model)) return japanFitOf(model).s;
+    return kind === 'adventurer' ? undefined : NPC_SCALE[kind];
   }
 
   /**

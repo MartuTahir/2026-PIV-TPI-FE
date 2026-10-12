@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { AssetCacheService } from './asset-cache.service';
+import { JAPAN_KIT, JAPAN_FIT } from '../domain/world-gen/japan-kit';
+import { ADVENTURER_NPC_MODEL } from '../domain/world-gen/world-gen';
+import type { NpcKind } from '../domain/npc/npc-dialogue';
 import { AvatarModularService } from './avatar-modular.service';
 import { World3dService } from './world-3d.service';
 
@@ -15,6 +18,7 @@ interface JapanInternals {
   japanApartmentGroup: THREE.Group | null;
   addDistantCities(cx: number, cz: number, islandR: number): Promise<void>;
   resetJapanState(): void;
+  npcBaseScale(kind: NpcKind, model: string): number | undefined;
 }
 
 function setup(load: () => Promise<THREE.Group>) {
@@ -114,5 +118,15 @@ describe('World3dService Japan scenery', () => {
     expect(internals.lastNearMarketId).toBeNull();
     expect(internals.japanApartmentGroup).toBeNull();
     expect(internals.japanCityGroup).toBeNull();
+  });
+
+  it('takes the panda scale from the Japan kit and leaves the librarian rig alone', () => {
+    const { internals } = setup(() => Promise.resolve(new THREE.Group()));
+
+    expect(internals.npcBaseScale('adventurer', JAPAN_KIT.panda)).toBe(
+      JAPAN_FIT[JAPAN_KIT.panda].s,
+    );
+    expect(internals.npcBaseScale('adventurer', ADVENTURER_NPC_MODEL)).toBeUndefined();
+    expect(internals.npcBaseScale('alien', 'assets/space/alien.glb')).toBe(0.38);
   });
 });
