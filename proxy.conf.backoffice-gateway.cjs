@@ -6,7 +6,8 @@
 // session cookie and injects the identity itself.
 //
 // The gateway only exposes the Backoffice under /api/backoffice/**, which is the prefix
-// every Backoffice screen calls.
+// every Backoffice screen calls. The AI usage screens also call the llm-service (Tema 07)
+// under /api/llm/**.
 //
 // It targets the local gateway (http://localhost:8080, same as the /api fallback of
 // proxy.conf.json). Set GATEWAY_URL to use another gateway host.
@@ -31,9 +32,16 @@ const toGateway = pathRewrite => ({
   ...(pathRewrite ? { pathRewrite } : {}),
 });
 
-// Only existing keys are overridden, so their order is kept and the /api fallback stays last.
+// The /api fallback is taken out and put back last: existing keys keep their order when they are
+// overridden, but a new key (like /api/llm) would land after the fallback and never be reached.
+const { '/api': fallback, ...routes } = base;
+
 module.exports = {
-  ...base,
+  ...routes,
   '/api/users': toGateway(),
   '/api/backoffice': toGateway(),
+  // llm-service (Tema 07): the AI usage screens of the Backoffice call /api/llm/admin/**, which the
+  // gateway alone exposes and authorizes (ADMIN).
+  '/api/llm': toGateway(),
+  '/api': fallback,
 };

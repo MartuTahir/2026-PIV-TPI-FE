@@ -90,6 +90,45 @@ export const GROUPS: readonly BackofficeGroup[] = [
     ],
   },
   {
+    // AI usage and cost (T07 llm-service). Its own group so its five screens are the tabs, not a
+    // second row of tabs nested inside "IA".
+    id: 'ai-usage',
+    labelKey: 'admin.backoffice.groups.aiUsage',
+    icon: 'coin',
+    sections: [
+      {
+        id: 'ai-summary',
+        labelKey: `${NAV}.aiSummary`,
+        route: '/admin/ai-consumption',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-providers',
+        labelKey: `${NAV}.aiProviders`,
+        route: '/admin/ai-consumption/providers',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-domains',
+        labelKey: `${NAV}.aiDomains`,
+        route: '/admin/ai-consumption/domains',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-timeseries',
+        labelKey: `${NAV}.aiTimeseries`,
+        route: '/admin/ai-consumption/timeseries',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-users',
+        labelKey: `${NAV}.aiUsers`,
+        route: '/admin/ai-consumption/users',
+        capability: 'editGlobalConfig',
+      },
+    ],
+  },
+  {
     id: 'monitoring',
     labelKey: 'admin.backoffice.groups.monitoring',
     icon: 'eye',
@@ -149,12 +188,14 @@ export const SECTIONS: readonly BackofficeSection[] = [
 /**
  * Screens that hang from a section: where they live (a segment starting with a colon takes any value),
  * the section they belong to and the translation key of the name of the screen, which receives the
- * value of that segment as `name`.
+ * value of that segment as `name`. With `paramLabelPrefix`, the value is a code with a translated
+ * name under that prefix (in camelCase) and the screen receives that name instead of the raw code.
  */
 export const SUB_SCREENS: readonly {
   segments: readonly string[];
   sectionId: string;
   labelKey: string;
+  paramLabelPrefix?: string;
 }[] = [
   {
     segments: ['admin', 'parameters', ':key', 'history'],
@@ -170,6 +211,12 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
     sectionId: 'calibration',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
+  },
+  {
+    segments: ['admin', 'ai-consumption', 'domains', ':domain'],
+    sectionId: 'ai-domains',
+    labelKey: 'admin.backoffice.screens.aiDomain',
+    paramLabelPrefix: 'admin.aiConsumption.domains',
   },
   {
     segments: ['admin', 'reports', 'teacher', ':courseId'],

@@ -174,6 +174,7 @@ describe('biome round trip (editor <-> roadmap)', () => {
       'snow',
       'lava',
       'space',
+      'japan',
       'cyberpunk',
       'zombie',
       'cemetery',
@@ -185,6 +186,11 @@ describe('biome round trip (editor <-> roadmap)', () => {
   it('maps the space biome to the roadmap Space folder', () => {
     expect(toRoadmapBiome('space')).toBe('Space');
     expect(toEditorBiome('Space')).toBe('space');
+  });
+
+  it('maps the japan biome to the roadmap Japan folder', () => {
+    expect(toRoadmapBiome('japan')).toBe('Japan');
+    expect(toEditorBiome('Japan')).toBe('japan');
   });
 
   it('maps the zombie biome to the roadmap Zombie folder', () => {

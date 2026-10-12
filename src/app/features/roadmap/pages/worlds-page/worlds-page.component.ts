@@ -927,6 +927,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'snow') return '#e0f2fe';
     if (b === 'lava') return '#1f242d';
     if (b === 'space') return '#475569';
+    if (b === 'japan') return '#f43f5e';
     if (b === 'zombie') return '#5d634f';
     if (b === 'cyberpunk') return '#2b0a4a';
     if (b === 'cemetery') return '#4f5d58';
@@ -940,6 +941,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (b === 'space') return '#9ca3af';
     if (b === 'cyberpunk') return '#00e5ff';
     if (b === 'snow') return '#bae6fd';
+    if (b === 'japan') return '#fecdd3';
     if (b === 'zombie') return '#4d5242';
     if (b === 'cemetery') return '#6f7480';
     if (b === 'pirate') return '#ead9a0';
@@ -964,6 +966,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'snow') return '❄️';
     if (biome === 'lava') return '🌋';
     if (biome === 'space') return '🚀';
+    if (biome === 'japan') return '⛩️';
     if (biome === 'zombie') return '🧟';
     if (biome === 'cyberpunk') return '🌃';
     if (biome === 'cemetery') return '🪦';
@@ -976,6 +979,7 @@ export class WorldsPageComponent implements OnDestroy {
     if (biome === 'snow') return 'Snow';
     if (biome === 'lava') return 'Lava';
     if (biome === 'space') return 'Moon';
+    if (biome === 'japan') return 'Japón';
     if (biome === 'zombie') return 'Zombie';
     if (biome === 'cyberpunk') return 'Cyberpunk';
     if (biome === 'cemetery') return 'Cementerio';

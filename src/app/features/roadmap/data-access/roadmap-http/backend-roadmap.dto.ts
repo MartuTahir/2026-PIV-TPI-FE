@@ -23,6 +23,7 @@ export type BackendBiome =
   | 'SNOW'
   | 'LAVA'
   | 'SPACE'
+  | 'JAPAN'
   | 'ZOMBIE'
   | 'CYBERPUNK'
   | 'CEMETERY'
