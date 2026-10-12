@@ -11,7 +11,8 @@
       <generic-button
         variant="ghost"
         size="md"
-        [disabled]="isEvaluating() || isLoading()"
+        [disabled]="isEvaluationDisabled()"
+        [title]="evaluationButtonTitle()"
         (click)="triggerEvaluation()"
       >
         @if (isEvaluating()) {
@@ -67,10 +68,7 @@
             (delete)="requestDeleteThreshold($event)"
           />
           @if (isModalOpen()) {
-            <aside
-              class="side-panel-area"
-              [attr.aria-label]="selectedThreshold() ? 'Edición de umbral' : 'Nuevo umbral'"
-            >
+            <aside class="side-panel-area">
               <app-alert-threshold-modal
                 [isOpen]="true"
                 [isSaving]="isMutating()"

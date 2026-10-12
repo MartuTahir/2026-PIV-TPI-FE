@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import {
@@ -84,6 +85,25 @@ export class AlertsPageComponent {
   /** Evaluation in progress */
   readonly isEvaluating = signal<boolean>(false);
 
+  /** Whether at least one threshold is currently enabled for evaluation. */
+  readonly hasEnabledThresholds = computed<boolean>(() => this.thresholds().some(t => t.enabled));
+
+  /** Whether the evaluation action is disabled. */
+  readonly isEvaluationDisabled = computed<boolean>(
+    () => this.isEvaluating() || this.isLoading() || !this.hasEnabledThresholds(),
+  );
+
+  /** Descriptive tooltip / accessible title explaining why evaluation is disabled. */
+  readonly evaluationButtonTitle = computed<string | undefined>(() => {
+    if (this.isEvaluating() || this.isLoading()) {
+      return undefined;
+    }
+    if (!this.hasEnabledThresholds()) {
+      return 'No hay umbrales habilitados para evaluar.';
+    }
+    return undefined;
+  });
+
   /** Modal control */
   readonly isModalOpen = signal<boolean>(false);
   readonly selectedThreshold = signal<AlertThreshold | null>(null);
@@ -154,8 +174,7 @@ export class AlertsPageComponent {
       },
       error: (err: unknown) => {
         this.isMutating.set(false);
-        const status = (err as { status?: number })?.status;
-        if (status === 409) {
+        if (err instanceof HttpErrorResponse && err.status === 409) {
           this.feedbackError.set('Ya existe un umbral configurado para ese indicador y curso.');
         } else {
           this.feedbackError.set('Ocurrió un error al guardar el umbral de alerta.');

@@ -15,7 +15,7 @@
       (closed)="modalClosed.emit()"
     >
       <div class="threshold-form">
-        @if (validationError(); as error) {
+        @if (showErrors() && globalError(); as error) {
           <generic-callout tone="danger">
             {{ error }}
           </generic-callout>
@@ -23,7 +23,7 @@
 
         <generic-select
           label="Indicador a monitorear"
-          [options]="indicatorOptions"
+          [options]="indicatorOptions()"
           [disabled]="isEditing()"
           [value]="indicator()"
           (valueChange)="onIndicatorChange($event)"
@@ -38,7 +38,7 @@
           [disabled]="isEditing()"
           [error]="courseIdError()"
           [value]="courseId()"
-          (valueChange)="courseId.set($event)"
+          (valueChange)="onCourseIdChange($event)"
         />
 
         <div class="form-row">

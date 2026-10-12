@@ -325,4 +325,170 @@ describe('AlertThresholdModalComponent', () => {
     // THEN
     expect(submitBtn?.textContent?.trim()).toBe('Guardar');
   });
+
+  it('validate_infinityMinValue_returnsError', () => {
+    // GIVEN
+    component.minValue.set(Infinity);
+
+    // WHEN
+    const error = component.validationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+    expect(component.minError()).toBe('Ingresá un número válido.');
+  });
+
+  it('validate_negativeInfinityMinValue_returnsError', () => {
+    // GIVEN
+    component.minValue.set(-Infinity);
+
+    // WHEN
+    const error = component.validationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+    expect(component.minError()).toBe('Ingresá un número válido.');
+  });
+
+  it('validate_infinityMaxValue_returnsError', () => {
+    // GIVEN
+    component.maxValue.set(Infinity);
+
+    // WHEN
+    const error = component.validationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+    expect(component.maxError()).toBe('Ingresá un número válido.');
+  });
+
+  it('validate_exponential1e999_returnsError', () => {
+    // GIVEN
+    component.onMinChange('1e999');
+
+    // WHEN
+    const error = component.validationError();
+
+    // THEN
+    expect(error).toBe('Ingresá un número válido.');
+    expect(component.minError()).toBe('Ingresá un número válido.');
+  });
+
+  it('onMinChange_commaDecimal_normalizesToDotNumber', () => {
+    // GIVEN / WHEN
+    component.onMinChange('0,5');
+
+    // THEN
+    expect(component.minValue()).toBe(0.5);
+    expect(component.minError()).toBe('');
+  });
+
+  it('onMinChange_dotDecimal_preservesMinTextWithoutGlitch', () => {
+    // GIVEN / WHEN
+    component.onMinChange('0.');
+
+    // THEN
+    expect(component.minText()).toBe('0.');
+    expect(component.minValue()).toBe(0);
+    expect(component.minError()).toBe('');
+  });
+
+  it('duplicateDetection_caseInsensitiveCourse_returnsError', () => {
+    // GIVEN
+    const existing: AlertThreshold[] = [
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: 'CURS-2W2',
+        minValue: 0,
+        maxValue: 30,
+        enabled: true,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ];
+    fixture.componentRef.setInput('existingThresholds', existing);
+    fixture.componentRef.setInput('initialThreshold', null);
+    component.indicator.set('FAILURE_RATE');
+    component.courseId.set('curs-2w2');
+    component.minValue.set(5);
+
+    // WHEN
+    const error = component.duplicateError();
+
+    // THEN
+    expect(error).toBe(
+      'Ya existe un umbral para el indicador "Tasa de reprobación" en el curso "curs-2w2".',
+    );
+  });
+
+  it('showErrors_initiallyFalseOnModalOpen_calloutNotRendered', () => {
+    // GIVEN
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('initialThreshold', null);
+    fixture.detectChanges();
+
+    // WHEN / THEN
+    expect(component.showErrors()).toBe(false);
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout).toBeNull();
+  });
+
+  it('showErrors_afterSubmitAttempt_rendersCalloutForGlobalError', () => {
+    // GIVEN
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('initialThreshold', null);
+    fixture.detectChanges();
+
+    // WHEN
+    component.onSave();
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.showErrors()).toBe(true);
+    const callout = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(callout).toBeTruthy();
+    expect(callout?.textContent?.trim()).toContain(
+      'Debés especificar al menos un límite (mínimo o máximo).',
+    );
+  });
+
+  it('indicatorOptions_creationMode_excludesIndicatorsWithoutOperationalTelemetry', () => {
+    // GIVEN
+    fixture.componentRef.setInput('initialThreshold', null);
+
+    // WHEN
+    const options = component.indicatorOptions();
+    const values = options.map(o => o.value);
+
+    // THEN
+    expect(values).toEqual(['FAILURE_RATE', 'INACTIVITY_DAYS', 'HIGH_RISK_STUDENTS_RATE']);
+    expect(values).not.toContain('DROPOUT_RATE');
+    expect(values).not.toContain('CSAT_SATISFACTION');
+    expect(values).not.toContain('CSAT_DETRACTORS');
+  });
+
+  it('indicatorOptions_editMode_includesAllIndicatorsForHistoricalPreservation', () => {
+    // GIVEN
+    const existing: AlertThreshold = {
+      id: 'th-hist',
+      indicator: 'DROPOUT_RATE',
+      courseId: null,
+      minValue: 0,
+      maxValue: 15,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    };
+    fixture.componentRef.setInput('initialThreshold', existing);
+
+    // WHEN
+    const options = component.indicatorOptions();
+    const values = options.map(o => o.value);
+
+    // THEN
+    expect(values).toContain('DROPOUT_RATE');
+    expect(values).toContain('CSAT_SATISFACTION');
+    expect(values).toContain('CSAT_DETRACTORS');
+  });
 });
