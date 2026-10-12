@@ -103,10 +103,25 @@ describe('ChatService', () => {
     expect(request.context).toBeUndefined();
   });
 
+  it('queries the course group channel by courseId', () => {
+    service.courseChannel(() => 'course-1');
+    const request = httpStub.capturedRequestFns.at(-1)?.() as HttpResourceRequest;
+
+    expect(request.url).toBe('/notifications/chat/courses/course-1/channel');
+    expect(request.context).toBeUndefined();
+  });
+
+  it('leaves the course channel idle without a courseId', () => {
+    service.courseChannel(() => undefined);
+    const request = httpStub.capturedRequestFns.at(-1)?.();
+
+    expect(request).toBeUndefined();
+  });
+
   it('posts the directory and opens one offered conversation in camelCase', () => {
     const directoryRequest: DirectoryRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      people: [{ id: 'teacher-1', role: 'TEACHER' }],
+      people: [{ id: 'teacher-1', role: 'PROFESSOR' }],
       courses: [
         {
           id: 'course-1',
@@ -118,12 +133,8 @@ describe('ChatService', () => {
     };
     const openRequest: OpenConversationRequest = {
       actor: { id: 'student-1', role: 'STUDENT' },
-      offer: {
-        kind: 'STUDENT_TEACHER',
-        courseId: 'course-1',
-        peerId: 'teacher-1',
-        access: 'OPEN',
-      },
+      peer: { id: 'teacher-1', role: 'PROFESSOR' },
+      course: directoryRequest.courses[0],
     };
 
     service.directory(directoryRequest).subscribe();

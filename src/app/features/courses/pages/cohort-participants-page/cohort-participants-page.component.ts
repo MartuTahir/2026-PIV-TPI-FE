@@ -34,10 +34,14 @@ import {
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
 import { CoursesService } from '../../data-access/courses.service';
-import { CsvImportResult, CSV_TEMPLATE_FILE_NAME } from '../../data-access/csv-import.models';
-import { CsvImportService } from '../../data-access/csv-import.service';
+import {
+  buildRosterTemplateCsv,
+  CsvImportResult,
+  CSV_TEMPLATE_FILE_NAME,
+} from '../../data-access/csv-import.models';
 import { EnrollmentResponse, EnrollmentStatus } from '../../data-access/enrollment.models';
 import { RosterUploadOutcome } from '../../data-access/roster-upload.models';
+import { RosterUploadService } from '../../data-access/roster-upload.service';
 import { CohortParticipantsTableComponent } from '../../ui/cohort-participants-table/cohort-participants-table.component';
 import { CsvImportSummaryComponent } from '../../ui/csv-import-summary/csv-import-summary.component';
 import {
@@ -123,7 +127,7 @@ export class CohortParticipantsPageComponent {
   private readonly participantsService = inject(CohortParticipantsService);
   private readonly coursesService = inject(CoursesService);
   private readonly cohortGroupsService = inject(CohortGroupsService);
-  private readonly csvImportService = inject(CsvImportService);
+  private readonly rosterUploadService = inject(RosterUploadService);
   private readonly blobSaver = inject(BLOB_SAVER);
   private readonly toast = inject(ToastService);
   private readonly tokenStore = inject(TokenStoreService);
@@ -1105,25 +1109,14 @@ export class CohortParticipantsPageComponent {
   }
 
   downloadTemplate(): void {
-    const id = this.effectiveCohortId();
-    if (!id) {
-      return;
+    try {
+      const blob = buildRosterTemplateCsv();
+      this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
+      this.toast.show('Plantilla CSV descargada.', { tone: 'green' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'No se pudo generar la plantilla CSV.';
+      this.importErrorMessage.set(msg);
     }
-    this.isImporting.set(true);
-    this.importErrorMessage.set('');
-    this.csvImportService
-      .downloadTemplate(id)
-      .pipe(finalize(() => this.isImporting.set(false)))
-      .subscribe({
-        next: (blob: Blob) => {
-          this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
-          this.toast.show('Plantilla CSV descargada.', { tone: 'green' });
-        },
-        error: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'No se pudo descargar la plantilla CSV.';
-          this.importErrorMessage.set(msg);
-        },
-      });
   }
 
   submitRoster(file: File): void {
@@ -1133,8 +1126,8 @@ export class CohortParticipantsPageComponent {
     }
     this.isImporting.set(true);
     this.importErrorMessage.set('');
-    this.csvImportService
-      .importRoster(id, file)
+    this.rosterUploadService
+      .importCsv(id, file)
       .pipe(finalize(() => this.isImporting.set(false)))
       .subscribe({
         next: (result: CsvImportResult) => {

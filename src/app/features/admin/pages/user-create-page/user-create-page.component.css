@@ -1,4 +1,11 @@
+:host {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .page {
+  width: 100%;
   max-width: 32rem;
   margin: 0 auto;
 }
@@ -61,4 +68,17 @@
 .submit {
   width: 100%;
   margin-top: 0.5rem;
+}
+
+/* Embedded: the form wraps the whole panel so the footer button submits it. */
+.panel-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+app-side-panel .lead {
+  margin-top: 0;
+  margin-bottom: 1rem;
 }

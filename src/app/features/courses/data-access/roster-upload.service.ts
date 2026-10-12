@@ -5,7 +5,12 @@ import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { ApiError } from '../../../core/models/problem-details.model';
 
-import { CsvImportResult, RawStudentRosterUploadSummaryDto } from './csv-import.models';
+import {
+  CsvImportResult,
+  CSV_IMPORT_ENDPOINT,
+  normalizeCsvImportResult,
+  RawStudentRosterUploadSummaryDto,
+} from './csv-import.models';
 import {
   MANUAL_DUPLICATE_MESSAGE,
   MANUAL_ENROLLMENT_ENDPOINT,
@@ -50,16 +55,15 @@ function toRosterUploadErrorMessage(error: unknown, fallback: string): string {
 
 /** Message carried by the backend error body, when it has one. */
 function backendMessageOf(error: unknown): string | undefined {
-  if (error instanceof ApiError) {
-    return error.problem.detail || error.problem.title;
-  }
   if (error instanceof HttpErrorResponse) {
     const body: unknown = error.error;
     if (typeof body === 'object' && body !== null) {
+      // RFC 7807 Problem Details carry the reason in `detail`; legacy handlers
+      // use `message`. Both are checked so the duplicate is told apart either way.
       if ('detail' in body && typeof body.detail === 'string' && body.detail) {
         return body.detail;
       }
-      if ('message' in body && typeof body.message === 'string' && body.message) {
+      if ('message' in body && typeof body.message === 'string') {
         return body.message;
       }
     }
@@ -75,13 +79,6 @@ function backendMessageOf(error: unknown): string | undefined {
  * message is what distinguishes the two.
  */
 function isDuplicateError(error: unknown): boolean {
-  if (error instanceof ApiError) {
-    return (
-      error.problem.status === 400 &&
-      (error.problem.detail === MANUAL_DUPLICATE_MESSAGE ||
-        error.problem.title === MANUAL_DUPLICATE_MESSAGE)
-    );
-  }
   return (
     error instanceof HttpErrorResponse &&
     error.status === 400 &&
@@ -157,50 +154,29 @@ export class RosterUploadService {
       );
   }
 
-  /** Imports a completed CSV roster file for the cohort. */
+  /**
+   * Imports a completed CSV roster file for the cohort.
+   *
+   * The backend processes the file and answers 200 with the upload summary, but
+   * the body is normalized here because a stripped or empty payload (a proxy, a
+   * 204 from an intermediary) must still surface as a zeroed summary instead of
+   * crashing the modal. The same normalizer is used by the standalone import
+   * page, so both CSV entry points read the wire the same way.
+   */
   importCsv(cohortId: string, file: File): Observable<CsvImportResult> {
     if (!cohortId) {
       return throwError(() => new Error('Falta el identificador de la cohorte.'));
     }
+    const endpoint = CSV_IMPORT_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
     const formData = new FormData();
     formData.append('file', file, file.name);
-    return this.httpService
-      .post<RawStudentRosterUploadSummaryDto>(
-        `/course/course-cohorts/${encodeURIComponent(cohortId)}/student-template`,
-        formData,
-      )
-      .pipe(
-        map(raw => {
-          if (!raw) {
-            return {
-              processedCount: 0,
-              addedCount: 0,
-              duplicateCount: 0,
-              duplicatesCount: 0,
-              rejectedCount: 0,
-              errors: [],
-            };
-          }
-          return {
-            processedCount: raw.processedCount ?? 0,
-            addedCount: raw.addedCount ?? 0,
-            duplicateCount: raw.duplicateCount ?? raw.duplicatesCount ?? 0,
-            ...(raw.duplicatesCount !== undefined ? { duplicatesCount: raw.duplicatesCount } : {}),
-            rejectedCount: raw.rejectedCount ?? 0,
-            errors: (raw.errors ?? []).map(err => ({
-              row: err.rowNumber ?? err.row ?? 0,
-              ...(err.rowNumber !== undefined ? { rowNumber: err.rowNumber } : {}),
-              field: err.field,
-              message: err.message,
-            })),
-          };
-        }),
-        catchError(error =>
-          throwError(
-            () =>
-              new Error(toRosterUploadErrorMessage(error, 'No se pudo procesar el archivo CSV.')),
-          ),
+    return this.httpService.post<RawStudentRosterUploadSummaryDto>(endpoint, formData).pipe(
+      map(raw => normalizeCsvImportResult(raw)),
+      catchError(error =>
+        throwError(
+          () => new Error(toRosterUploadErrorMessage(error, 'No se pudo procesar el archivo CSV.')),
         ),
-      );
+      ),
+    );
   }
 }

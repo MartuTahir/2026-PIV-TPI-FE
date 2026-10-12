@@ -1,26 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericSpinner,
   GenericTitle,
-  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
-import {
-  HistoryUser,
-  HistoryVersionView,
-  ParameterHistoryEntry,
-} from '../../data-access/parameter-history.model';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
-import { formatHistoryAuthor } from '../../data-access/parameter-history.view';
+import { historyAuthorIds, withHistoryAuthors } from '../../data-access/parameter-history.view';
+import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/parameter-history-list.component';
 
 /**
  * Change history of a single parameter (Slice 04, HU01). The `key` route
@@ -31,62 +25,48 @@ import { formatHistoryAuthor } from '../../data-access/parameter-history.view';
   selector: 'app-parameter-history-page',
   standalone: true,
   imports: [
-    DatePipe,
     RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericSpinner,
     GenericTitle,
-    GenericTooltip,
-    ParameterValueComponent,
+    ParameterHistoryListComponent,
   ],
+  providers: [UserLookupService],
   templateUrl: './parameter-history-page.component.html',
   styleUrl: './parameter-history-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ParameterHistoryPageComponent {
   private readonly historyService = inject(ParameterHistoryService);
+  private readonly userLookup = inject(UserLookupService);
 
   /** Parameter key from the `parameters/:key/history` route. */
   readonly key = input('');
 
   readonly historyResource = this.historyService.historyResource(() => this.key());
-  readonly usersResource = this.historyService.usersDirectoryResource();
 
-  readonly historyEntries = computed<ParameterHistoryEntry[]>(
-    () => this.historyResource.value() ?? [],
+  // value() throws while a resource is in error, so it is only read once hasValue() says so.
+  readonly historyEntries = computed<ParameterHistoryEntry[]>(() =>
+    this.historyResource.hasValue() ? (this.historyResource.value() ?? []) : [],
   );
-
-  private readonly userMap = computed(() => {
-    const users = this.usersResource.hasValue() ? (this.usersResource.value() ?? []) : [];
-    const map = new Map<string, HistoryUser>();
-    for (const u of users) {
-      const name = [u.firstNames, u.lastNames].filter(Boolean).join(' ').trim();
-      map.set(u.id, {
-        fullName: name || u.email,
-        email: u.email,
-      });
-    }
-    return map;
+  /**
+   * Asks users-service only for the authors of this history, one id each, instead of the whole
+   * directory. The lookup skips the ids it already asked for, so a reload or another key only
+   * sends what is new. It is optional: an author that cannot be read keeps its identifier.
+   */
+  private readonly lookUpAuthors = effect(() => {
+    this.userLookup.request(historyAuthorIds(this.historyEntries()));
   });
 
-  /**
-   * Newest version first; the first one is the value in force. Each version carries its
-   * resolved author, so the template reads it instead of calling a function per row.
-   */
-  readonly versions = computed<HistoryVersionView[]>(() =>
-    [...this.historyEntries()]
-      .sort((a, b) => b.version - a.version)
-      .map(entry => ({
-        ...entry,
-        author: formatHistoryAuthor(
-          entry.changedBy,
-          this.userMap(),
-          this.usersResource.isLoading(),
-        ),
-      })),
+  /** Newest version first with its author resolved; the first one is the value in force. */
+  readonly versions = computed(() =>
+    withHistoryAuthors(this.historyEntries(), {
+      users: this.userLookup.users(),
+      unknown: this.userLookup.unknown(),
+      failed: this.userLookup.failed(),
+    }),
   );
 
   readonly subtitle = computed(() => {
@@ -105,7 +85,12 @@ export class ParameterHistoryPageComponent {
       : 'No se pudo cargar el historial del parámetro.';
   });
 
+  /**
+   * Reads the history again. The names already resolved are kept; the authors whose lookup failed
+   * (e.g. a network error) are asked for again, so a transient failure does not leave them by id.
+   */
   reload(): void {
     this.historyResource.reload();
+    this.userLookup.retryFailed();
   }
 }

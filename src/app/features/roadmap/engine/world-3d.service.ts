@@ -7,6 +7,16 @@ import { NpcController, type NpcReaction } from './npc-controller';
 import type { AvatarBuild } from './avatar-modular.service';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
+import {
+  buildDeadTree,
+  buildFallenTrunk,
+  buildFire,
+  buildWreckedCar,
+  disposeSmokeTexture,
+  seededRand,
+  type Rand,
+} from './zombie-props';
+import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
 import {
   ATTACHMENT_EMOJI,
@@ -22,6 +32,21 @@ import {
 import { AvatarModularService } from './avatar-modular.service';
 import { sanitizeConfigModular } from './avatar-config';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
+import {
+  ZOMBIE_CAMPFIRE,
+  ZOMBIE_DEAD_TREE,
+  ZOMBIE_TRUNK,
+  ZOMBIE_WRECK,
+  ZOMBIE_WRECK_FIRE,
+  ZOMBIE_CITY_LOW,
+  ZOMBIE_CITY_TALL,
+  ZOMBIE_CONTAINER_STACK,
+  ZOMBIE_MODELS,
+  isZombieBuilding,
+  isZombieCharacter,
+  zombieFitOf,
+  type ZombieFit,
+} from '../domain/world-gen/zombie-assets';
 import type { TileRef } from '../domain/world-gen/hex-math';
 import { hexPath } from '../domain/world-gen/hex-path';
 import { insideAny, standSpot, type GroundPoint } from '../domain/world-gen/stand-spot';
@@ -44,6 +69,52 @@ interface VolcanoState {
     uTime: { value: number };
     uEruptionIntensity: { value: number };
   };
+}
+
+/** A rooted zombie: idles in place and reaches for the player when they walk past. */
+interface ZombieActor {
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer;
+  idle: THREE.AnimationAction;
+  reach: THREE.AnimationAction;
+  baseYaw: number;
+  near: boolean;
+  /** Walkers only: they pace back and forth along their heading while the player is away. */
+  patrol?: ZombiePatrol;
+}
+
+/** Back-and-forth stretch of a walking zombie: start point, unit heading, length and position. */
+interface ZombiePatrol {
+  x0: number;
+  z0: number;
+  dx: number;
+  dz: number;
+  len: number;
+  /** Distance already walked from the start point, and the way it is going (1 or -1). */
+  t: number;
+  dir: 1 | -1;
+}
+
+/** Anything three.js can release from the GPU (geometries, materials, textures). */
+interface Disposable {
+  dispose(): void;
+}
+
+/** Resting intensity of a campfire's light (it flickers around it). */
+const CAMPFIRE_LIGHT = 7;
+
+/** Walking speed of a patrolling zombie (world units per second). */
+const ZOMBIE_WALK_SPEED = 0.55;
+
+/** Animated campfire: flickering flames, a warm light and rising sparks. */
+interface Campfire {
+  flames: THREE.Mesh[];
+  light?: THREE.PointLight;
+  sparks: THREE.Points;
+  smoke?: THREE.Points;
+  phase: number;
+  /** Group that owns it (the backdrop), so a rebuild can drop its fires. */
+  owner?: THREE.Object3D;
 }
 
 interface LavaBomb {
@@ -103,6 +174,11 @@ const TILE_WATER = `${G}/tiles/base/hex_water.gltf`;
 const TUMBLEWEED = `${G}/decoration/nature/tumbleweed_lowpoly.glb`;
 const TUMBLEWEED_SCALE = 0.2;
 // Scales normalized to equal height (~1.2u = 60% of the previous proportion)
+/** Faded paint jobs for the ruined city blocks (brick, mustard, teal, slate blue, olive...). */
+const ZOMBIE_PAINT = [
+  0xa5604f, 0xb8964f, 0x5c8c90, 0x7487aa, 0x869a5c, 0xb06e4e, 0x94739a, 0xa3a8a0,
+];
+
 const CACTUS_SCALE: Record<string, number> = {
   [`${G}/decoration/nature/cactus_1.glb`]: 0.06,
   [`${G}/decoration/nature/cactus_2.glb`]: 0.06,
@@ -180,12 +256,19 @@ const CEMETERY_SCALE: Record<string, number> = {
   [`${CEMETERY}/trunk.glb`]: 1.0,
   [`${CEMETERY}/urn_round.glb`]: 1.3,
   [`${CEMETERY}/shovel_dirt.glb`]: 1.1,
+  // Node buildings: the crypt with its roof is 1.5u wide and 1.74u tall, the tombs 1.12u long
+  [`${CEMETERY}/crypt_small.glb`]: 0.8,
+  [`${CEMETERY}/crypt_a.glb`]: 1.2,
+  [`${CEMETERY}/crypt_b.glb`]: 1.2,
+  [`${CEMETERY}/altar_stone.glb`]: 1.1,
 };
 // The pines have their base below the origin (min y = -0.10): they must be lifted
 const CEMETERY_LIFT: Record<string, number> = {
   [`${CEMETERY}/pine_fall.glb`]: 0.1,
   [`${CEMETERY}/pine_fall_crooked.glb`]: 0.1,
 };
+/** Kit pieces that sit on top of their building instead of sharing its origin (the crypt's roof). */
+const CEMETERY_ROOFS: ReadonlySet<string> = new Set([`${CEMETERY}/crypt_small_roof.glb`]);
 const isCemeteryProp = (m: string): boolean => m.startsWith(`${CEMETERY}/`);
 /** Lit props of the cemetery and the height of their flame in the model (before scaling). */
 const CEMETERY_FLAME_HEIGHT: Record<string, number> = {
@@ -312,6 +395,8 @@ const BIOME_STYLE: Record<
   snow: { sky: 0xdcecf5, hemiGround: 0xb9c8d4, sand: 0xeef3f6, road: 0x6b7280, water: 0xa8cdea },
   lava: { sky: 0x2b0f0a, hemiGround: 0x7a2d12, sand: 0x2e2a28, road: 0x5a514d, water: 0xff5a1a },
   space: { sky: 0x0b1026, hemiGround: 0x3a3f4b, sand: 0xb8b8c0, road: 0x5c5f6b, water: 0x24124a },
+  // Ruined city: muddy olive ground, light cracked-concrete trail and grass field instead of water.
+  zombie: { sky: 0x5b6b4f, hemiGround: 0x4a5240, sand: 0x5d634f, road: 0x959380, water: 0x6e8560 },
   // Night graveyard: withered grass, dark earth path and murky water
   cemetery: {
     sky: 0x232838,
@@ -353,6 +438,7 @@ export class World3dService {
   private ngZone = inject(NgZone);
   private assets = inject(AssetCacheService);
   private avatarModular = inject(AvatarModularService);
+  private logger = inject(LoggerService);
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene();
@@ -360,6 +446,13 @@ export class World3dService {
   private charController: CharacterController | null = null;
 
   private currentTheme: EnvironmentTheme = 'tabletop';
+  private zombieSkyline: THREE.Group | null = null;
+  /** GPU resources the current zombie backdrop built itself (never the shared model cache's). */
+  private zombieOwned = new Set<Disposable>();
+  /** Time uniform of the storm sky shader, advanced by the render loop. */
+  private stormSkyTime: THREE.IUniform<number> | null = null;
+  /** Island the current skyline was built around (center and radius), to skip useless rebuilds. */
+  private zombieSkylineKey = '';
   private tabletopBg: THREE.Texture | null = null;
   private arcadeBg: THREE.Texture | null = null;
 
@@ -406,6 +499,8 @@ export class World3dService {
     [];
   private volcanoes: VolcanoState[] = [];
   private lavaBombs: LavaBomb[] = [];
+  private zombieActors: ZombieActor[] = [];
+  private campfires: Campfire[] = [];
   private bombGeo: THREE.BufferGeometry | null = null;
   private bombMat: THREE.Material | null = null;
   private eruptionSparks: THREE.Points | null = null;
@@ -503,9 +598,26 @@ export class World3dService {
   }
 
   /** Narrow path over a flat base: remaps by luminance (dark→path, light→base). */
-  private trailRoad(g: THREE.Group, baseHex: number, darkHex: number): void {
-    const toVec = (h: number): string =>
-      `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
+  private trailRoad(
+    g: THREE.Group,
+    baseHex: number,
+    darkHex: number,
+    linear = false,
+    byHue = false,
+  ): void {
+    // The shader writes linear values: `linear` converts the sRGB hexes so a dark biome stays dark.
+    // `byHue` tells the trail (tan: red above green) from the hex body (green) instead of by
+    // luminance, which does not separate them once the colors are remapped to a dark palette.
+    const kExpr = byHue
+      ? 'float k = 1.0 - smoothstep(0.0, 0.08, diffuseColor.r - diffuseColor.g);'
+      : 'float k = smoothstep(0.32, 0.42, lum);';
+    const toVec = (h: number): string => {
+      if (linear) {
+        const c = new THREE.Color(h);
+        return `vec3(${c.r}, ${c.g}, ${c.b})`;
+      }
+      return `vec3(${((h >> 16) & 255) / 255}, ${((h >> 8) & 255) / 255}, ${(h & 255) / 255})`;
+    };
     g.traverse(o => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -522,7 +634,7 @@ export class World3dService {
             vec3 baseC = ${toVec(baseHex)};
             vec3 darkC = ${toVec(darkHex)};
             float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-            float k = smoothstep(0.32, 0.42, lum);
+            ${kExpr}
             diffuseColor.rgb = mix(darkC, baseC, k);
           }`,
         );
@@ -560,6 +672,24 @@ export class World3dService {
     const f = cyberFitOf(model);
     g.scale.multiplyScalar(f.s);
     g.position.y += f.lift;
+  }
+
+  /** Graveyard kit buildings (crypt, tombs): scaled to fit a tile like the medieval ones. */
+  private fitCemetery(g: THREE.Group, model: string): void {
+    if (!isCemeteryProp(model)) return;
+    g.scale.multiplyScalar(CEMETERY_SCALE[model] ?? CEMETERY_DEFAULT_SCALE);
+  }
+
+  /**
+   * Kit pieces that snap onto a building, as children so its scale carries them along. A roof is
+   * seated on top of what is already there, measured from the model (not a copied height).
+   */
+  private async addParts(g: THREE.Group, parts: string[]): Promise<void> {
+    for (const part of parts) {
+      const piece = await this.assets.load(part);
+      if (CEMETERY_ROOFS.has(part)) piece.position.y += new THREE.Box3().setFromObject(g).max.y;
+      g.add(piece);
+    }
   }
 
   /** Magma rivers: dark base + pulsing orange emissive (see loop). */
@@ -628,6 +758,19 @@ export class World3dService {
             '#include <emissivemap_fragment>\ntotalEmissiveRadiance += voidSky(vVoidPos.xz) * uVoidOn;',
           );
       };
+      mat.needsUpdate = true;
+      mesh.material = mat;
+    });
+  }
+
+  /** Paints a model with a faded `hex` (cloned materials; keeps the texture detail). */
+  private ruin(g: THREE.Group, hex: number): void {
+    const paint = new THREE.Color(hex);
+    g.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mat.color.copy(paint);
       mat.needsUpdate = true;
       mesh.material = mat;
     });
@@ -761,8 +904,60 @@ export class World3dService {
     });
   }
 
+  /**
+   * Loads a model for the world. Models of the zombie pack come from another kit, so they are
+   * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
+   */
+  private async loadModel(model: string): Promise<THREE.Group> {
+    if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
+    const g = await this.assets.load(model);
+    const fit = zombieFitOf(model);
+    return fit ? this.fitToHex(g, model, fit) : g;
+  }
+
+  private fitToHex(g: THREE.Group, model: string, fit: ZombieFit): THREE.Group {
+    if (isZombieCharacter(model)) {
+      // Rigged meshes report a bogus rest-pose bounds: never cull them.
+      g.traverse(o => {
+        o.frustumCulled = false;
+      });
+    }
+    g.updateMatrixWorld(true);
+    const dim = new THREE.Box3().setFromObject(g, true).getSize(new THREE.Vector3());
+    const ref = fit.byHeight ? dim.y : Math.max(dim.x, dim.y, dim.z);
+    g.scale.setScalar(fit.size / (ref || 1));
+    g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g, true);
+    const center = box.getCenter(new THREE.Vector3());
+    g.position.set(-center.x, -box.min.y + (fit.lift ?? 0), -center.z);
+    const wrap = new THREE.Group();
+    wrap.add(g);
+    return wrap;
+  }
+
+  /** Challenge "tower" of the zombie biome: two shipping containers stacked crosswise. */
+  private async buildContainerStack(): Promise<THREE.Group> {
+    const bottom = await this.loadModel(ZOMBIE_MODELS.containerGreen);
+    const top = await this.loadModel(ZOMBIE_MODELS.containerRed);
+    const height = new THREE.Box3().setFromObject(bottom).getSize(new THREE.Vector3()).y;
+    top.position.set(0, height, 0);
+    top.rotation.y = Math.PI / 2;
+    const stack = new THREE.Group();
+    stack.add(bottom, top);
+    return stack;
+  }
+
+  /** Same seed for the same piece of decor on every visit: its tile, offset and model. */
+  private decorSeed(d: { q: number; r: number; ox?: number; oz?: number; model: string }): number {
+    let h = Math.imul(d.q, 73856093) ^ Math.imul(d.r, 19349663);
+    h ^= Math.imul(Math.round((d.ox ?? 0) * 1000), 83492791);
+    h ^= Math.imul(Math.round((d.oz ?? 0) * 1000), 2654435761);
+    for (let i = 0; i < d.model.length; i++) h = Math.imul(h ^ d.model.charCodeAt(i), 16777619);
+    return h;
+  }
+
   /** Procedural vegetation (`proc:` models — no assets). */
-  private buildProcedural(model: string): THREE.Group {
+  private buildProcedural(model: string, rand: Rand = Math.random): THREE.Group {
     const g = new THREE.Group();
     if (model === 'proc:palmera') {
       // palm: segmented trunk with a curve + crown of flat leaves
@@ -799,6 +994,41 @@ export class World3dService {
         leaf.rotation.x = -0.45;
         g.add(leaf);
       }
+    } else if (model === ZOMBIE_WRECK || model === ZOMBIE_WRECK_FIRE) {
+      const car = buildWreckedCar(rand, model === ZOMBIE_WRECK_FIRE);
+      car.scale.setScalar(1.5);
+      g.add(car);
+    } else if (model === ZOMBIE_DEAD_TREE) {
+      const tree = buildDeadTree(rand);
+      tree.scale.setScalar(1.3 + rand() * 0.6);
+      g.add(tree);
+    } else if (model === ZOMBIE_TRUNK) {
+      g.add(buildFallenTrunk(rand));
+    } else if (model === ZOMBIE_CAMPFIRE) {
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x55595a,
+        flatShading: true,
+        roughness: 1,
+      });
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.13, 0), stoneMat);
+        stone.position.set(Math.cos(a) * 0.42, 0.07, Math.sin(a) * 0.42);
+        stone.scale.set(1, 0.7, 1);
+        g.add(stone);
+      }
+      const logMat = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 });
+      for (let i = 0; i < 3; i++) {
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.7, 6), logMat);
+        log.rotation.z = Math.PI / 2;
+        log.rotation.y = (i / 3) * Math.PI;
+        log.position.y = 0.1;
+        g.add(log);
+      }
+      // The fire itself is the shared one (flames, warm light and sparks) set on the logs
+      const fire = buildFire(1, true, false);
+      fire.position.y = 0.12;
+      g.add(fire);
     } else if (model === 'proc:huesos') {
       // skeleton: ivory skull + ribs, low profile over the sand
       const boneMat = new THREE.MeshStandardMaterial({
@@ -845,6 +1075,145 @@ export class World3dService {
       g.add(rim);
     }
     return g;
+  }
+
+  /**
+   * Gives a zombie its idle loop and the arms-out reach used when the player is near. With a
+   * `wander` length it paces that far along its heading instead (Walk clip) and stops to reach
+   * when the player comes close.
+   */
+  private async rootZombie(
+    root: THREE.Group,
+    model: string,
+    yaw: number,
+    wander?: number,
+  ): Promise<void> {
+    const clips = await this.assets.loadClips(model);
+    const find = (...names: string[]): THREE.AnimationClip | undefined =>
+      clips.find(c => names.includes(c.name.split('|').pop() ?? ''));
+    const idleClip = (wander ? find('Walk') : undefined) ?? find('Idle') ?? clips[0];
+    // The half-zombie has no attack clip: it drags itself toward you (Crawl) instead.
+    const reachClip = find('Idle_Attack', 'Crawl') ?? idleClip;
+    if (!idleClip || !reachClip || this.isDestroyed) return;
+    const mixer = new THREE.AnimationMixer(root);
+    const idle = mixer.clipAction(idleClip);
+    const reach = mixer.clipAction(reachClip);
+    idle.play();
+    // Desynchronize the idle loops so the pack does not sway in unison.
+    idle.time = Math.random() * idleClip.duration;
+    const actor: ZombieActor = { root, mixer, idle, reach, baseYaw: yaw, near: false };
+    if (wander) {
+      // Start where it was placed, in the middle of its stretch, heading along its yaw.
+      const dx = Math.sin(yaw);
+      const dz = Math.cos(yaw);
+      actor.patrol = {
+        x0: root.position.x - (dx * wander) / 2,
+        z0: root.position.z - (dz * wander) / 2,
+        dx,
+        dz,
+        len: wander,
+        t: wander / 2,
+        dir: 1,
+      };
+    }
+    this.zombieActors.push(actor);
+    this.applyZombieFx(actor);
+  }
+
+  private updateZombies(dt: number, px: number, pz: number): void {
+    // Reduced motion: the pack stays in its rest pose, like the rest of the animated scenery
+    if (!this.effectsOn || this.reducedMotion) return;
+    for (const z of this.zombieActors) {
+      const dx = px - z.root.position.x;
+      const dz = pz - z.root.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 45) continue; // far away: not worth animating
+      const wasNear = z.near;
+      z.near = d < (wasNear ? 6.5 : 4.5); // hysteresis: no flicker at the edge
+      if (z.near !== wasNear) {
+        const [from, to] = z.near ? [z.idle, z.reach] : [z.reach, z.idle];
+        to.reset().play();
+        from.crossFadeTo(to, 0.25, false);
+      }
+      const patrol = z.patrol;
+      if (patrol && !z.near) {
+        patrol.t += patrol.dir * ZOMBIE_WALK_SPEED * dt;
+        if (patrol.t >= patrol.len) [patrol.t, patrol.dir] = [patrol.len, -1];
+        else if (patrol.t <= 0) [patrol.t, patrol.dir] = [0, 1];
+        z.root.position.x = patrol.x0 + patrol.dx * patrol.t;
+        z.root.position.z = patrol.z0 + patrol.dz * patrol.t;
+      }
+      // Turn toward the player (fixed feet), face the way it paces, or settle back to its pose.
+      const heading = patrol
+        ? Math.atan2(patrol.dx * patrol.dir, patrol.dz * patrol.dir)
+        : z.baseYaw;
+      const target = z.near ? Math.atan2(dx, dz) : heading;
+      let diff = target - z.root.rotation.y;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      z.root.rotation.y += diff * Math.min(1, dt * (z.near ? 6 : 2));
+      z.mixer.update(dt);
+    }
+  }
+
+  private registerCampfire(g: THREE.Object3D, owner?: THREE.Object3D): void {
+    const flames: THREE.Mesh[] = [];
+    let light: THREE.PointLight | undefined;
+    let sparks: THREE.Points | undefined;
+    let smoke: THREE.Points | undefined;
+    g.traverse(o => {
+      if (o.userData['flame']) flames.push(o as THREE.Mesh);
+      if ((o as THREE.PointLight).isPointLight) light = o as THREE.PointLight;
+      if (o.userData['sparks']) sparks = o as THREE.Points;
+      if (o.userData['smoke']) smoke = o as THREE.Points;
+    });
+    // Flames and sparks are emissive: they must not cast or receive shadows.
+    for (const f of flames) f.castShadow = false;
+    if (sparks) {
+      const fire: Campfire = { flames, light, sparks, smoke, phase: Math.random() * 10, owner };
+      this.campfires.push(fire);
+      this.applyCampfireFx(fire);
+    }
+  }
+
+  private updateCampfires(t: number, dt: number): void {
+    if (!this.effectsOn || this.reducedMotion) return;
+    for (const c of this.campfires) {
+      const n = Math.sin(t * 13 + c.phase) * 0.5 + Math.sin(t * 7.3 + c.phase * 2) * 0.5;
+      c.flames.forEach((f, i) => {
+        const k = 1 + n * 0.22 + Math.sin(t * (9 + i * 3) + i) * 0.18;
+        f.scale.set(1 - n * 0.08, k, 1 - n * 0.08);
+        f.rotation.y += dt * (1.5 + i);
+      });
+      if (c.light) c.light.intensity = CAMPFIRE_LIGHT + n * 2.2;
+      const sc = (c.sparks.userData['scale'] as number | undefined) ?? 1;
+      const attr = c.sparks.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i + 1] += dt * (0.7 + (i % 5) * 0.12) * sc;
+        arr[i] += Math.sin(t * 3 + i) * dt * 0.15;
+        if (arr[i + 1] > 2.2 * sc) {
+          arr[i] = (Math.random() - 0.5) * 0.3 * sc;
+          arr[i + 1] = 0.45 * sc;
+          arr[i + 2] = (Math.random() - 0.5) * 0.3 * sc;
+        }
+      }
+      attr.needsUpdate = true;
+      if (c.smoke) {
+        const ssc = (c.smoke.userData['scale'] as number | undefined) ?? 1;
+        const sAttr = c.smoke.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const sArr = sAttr.array as Float32Array;
+        for (let i = 0; i < sArr.length; i += 3) {
+          sArr[i + 1] += dt * (0.9 + (i % 4) * 0.15) * ssc;
+          sArr[i] += dt * 0.35 * ssc; // the wind leans the column over
+          if (sArr[i + 1] > 4 * ssc) {
+            sArr[i] = (Math.random() - 0.5) * 0.4 * ssc;
+            sArr[i + 1] = 0.5 * ssc;
+            sArr[i + 2] = (Math.random() - 0.5) * 0.4 * ssc;
+          }
+        }
+        sAttr.needsUpdate = true;
+      }
+    }
   }
 
   private twMinX = 0;
@@ -946,6 +1315,36 @@ export class World3dService {
       if (!on) r.mesh.visible = false;
       else if (r.active) r.mesh.visible = true;
     }
+    for (const c of this.campfires) this.applyCampfireFx(c);
+    for (const z of this.zombieActors) this.applyZombieFx(z);
+  }
+
+  /** Fires, their sparks, smoke and glow only exist with the effects on (logs and stones stay). */
+  private applyCampfireFx(c: Campfire): void {
+    const on = this.effectsOn;
+    for (const f of c.flames) f.visible = on;
+    c.sparks.visible = on;
+    if (c.smoke) c.smoke.visible = on;
+    // Intensity instead of `visible`: hiding a light changes the light count and recompiles shaders
+    if (c.light) c.light.intensity = on ? CAMPFIRE_LIGHT : 0;
+  }
+
+  /** With the effects off the zombies freeze in their rest pose, facing where they were placed. */
+  private applyZombieFx(z: ZombieActor): void {
+    if (this.effectsOn) return;
+    z.near = false;
+    z.reach.stop();
+    z.idle.reset().play();
+    z.mixer.update(0);
+    z.root.rotation.y = z.baseYaw;
+    const patrol = z.patrol;
+    if (patrol) {
+      // Back to the placed spot (the middle of the stretch), facing the way it was placed.
+      patrol.t = patrol.len / 2;
+      patrol.dir = 1;
+      z.root.position.x = patrol.x0 + patrol.dx * patrol.t;
+      z.root.position.z = patrol.z0 + patrol.dz * patrol.t;
+    }
   }
 
   /**
@@ -966,6 +1365,7 @@ export class World3dService {
       this.biome === 'desert' ||
       this.biome === 'snow' ||
       this.biome === 'lava' ||
+      this.biome === 'zombie' ||
       this.biome === 'cemetery'
     ) {
       const fog = this.scene.fog as THREE.Fog | null;
@@ -1003,6 +1403,597 @@ export class World3dService {
         this.accentLight2.visible = true;
       }
     }
+    if (this.biome === 'zombie') this.applyZombieBackdrop();
+  }
+
+  /** Center and radius (world units) of the board: the tiles and the roads, from their mean. */
+  private islandBounds(): { cx: number; cz: number; radius: number } {
+    const layout = this.layout;
+    const pts = layout ? [...layout.tiles, ...layout.roads].map(t => this.ax(t.q, t.r)) : [];
+    if (!pts.length) return { cx: 0, cz: 0, radius: 14 * this.sx };
+    const cx = pts.reduce((n, [x]) => n + x, 0) / pts.length;
+    const cz = pts.reduce((n, [, z]) => n + z, 0) / pts.length;
+    return { cx, cz, radius: Math.max(...pts.map(([x, z]) => Math.hypot(x - cx, z - cz))) };
+  }
+
+  /**
+   * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
+   * standing on a dark plain around the island (the store image does not fit the apocalypse).
+   */
+  private applyZombieBackdrop(): void {
+    const haze = 0x6f7873;
+    this.scene.background = new THREE.Color(0x2a302e);
+    if (this.environmentGroup) this.environmentGroup.visible = false;
+    // Centered on the island itself: boundR is measured from the spawn, which is off to one side
+    // of a long island, so a ring sized from it left the blocks very far from the other edge.
+    const { cx, cz, radius: islandR } = this.islandBounds();
+    const radius = islandR + 60;
+    this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
+    // A theme change resets the background and fog above, but the skyline does not depend on the
+    // theme: keep it unless the island it surrounds changed.
+    const key = `${cx}|${cz}|${islandR}`;
+    if (this.zombieSkyline && this.zombieSkylineKey === key) return;
+    this.disposeZombieBackdrop();
+    this.zombieSkylineKey = key;
+    const root = new THREE.Group();
+    root.position.set(cx, 0, cz);
+    this.zombieSkyline = root;
+    const owned = new Set<Disposable>();
+    this.zombieOwned = owned;
+    this.scene.add(root);
+    root.add(this.buildStormSky(owned));
+    // Fire and forget, but never unhandled: a model that fails to load must not leave a rejection.
+    this.buildZombieSkyline(root, radius, islandR, owned).catch((err: unknown) => {
+      this.logger.error('Zombie skyline could not be built', err);
+    });
+  }
+
+  /** Marks `item` as built by the zombie backdrop, so its teardown releases it. */
+  private ownZombie<T extends Disposable>(owned: Set<Disposable>, item: T): T {
+    owned.add(item);
+    return item;
+  }
+
+  /** Marks the geometry and materials of every mesh and point cloud under `obj` as owned. */
+  private ownZombieTree(owned: Set<Disposable>, obj: THREE.Object3D): void {
+    obj.traverse(o => {
+      if (!(o as THREE.Mesh).isMesh && !(o as THREE.Points).isPoints) return;
+      const m = o as THREE.Mesh | THREE.Points;
+      owned.add(m.geometry);
+      if (Array.isArray(m.material)) m.material.forEach(mat => owned.add(mat));
+      else owned.add(m.material);
+    });
+  }
+
+  /**
+   * Removes the zombie backdrop (skyline, sky, fires) and releases what it built: the canvas
+   * textures, the cloned materials, the procedural props and the fires' particles and lights.
+   * Cached model geometries are shared with the asset cache, which releases them on its own.
+   */
+  private disposeZombieBackdrop(): void {
+    const old = this.zombieSkyline;
+    if (old) {
+      for (const c of this.campfires) if (c.owner === old) this.disposeCampfire(c);
+      this.campfires = this.campfires.filter(c => c.owner !== old);
+      this.scene.remove(old);
+      this.zombieSkyline = null;
+    }
+    this.stormSkyTime = null;
+    this.zombieSkylineKey = '';
+    for (const item of this.zombieOwned) item.dispose();
+    this.zombieOwned = new Set<Disposable>();
+  }
+
+  /** Releases a campfire's flames, particles and light (the animation loop stops with it). */
+  private disposeCampfire(c: Campfire): void {
+    const parts: (THREE.Mesh | THREE.Points)[] = [...c.flames, c.sparks];
+    if (c.smoke) parts.push(c.smoke);
+    for (const p of parts) {
+      p.geometry.dispose();
+      const mats = Array.isArray(p.material) ? p.material : [p.material];
+      mats.forEach(mat => mat.dispose());
+      p.parent?.remove(p);
+    }
+    if (c.light) {
+      c.light.parent?.remove(c.light);
+      c.light.dispose();
+    }
+  }
+
+  /** Stops every zombie's animation and frees the mixer's cached bindings. */
+  private disposeZombieActors(): void {
+    for (const z of this.zombieActors) {
+      z.mixer.stopAllAction();
+      z.mixer.uncacheRoot(z.root);
+    }
+    this.zombieActors = [];
+  }
+
+  /** Overcast storm sky: dark slate overhead, pale haze at the horizon, drifting clouds. */
+  private buildStormSky(owned: Set<Disposable>): THREE.Mesh {
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: { uTime: { value: 0 } },
+      vertexShader: `varying vec3 vDir;
+        void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec3 vDir; uniform float uTime;
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p) {
+          vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+        }
+        float fbm(vec2 p) { float v = 0.0; float a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
+        void main() {
+          float h = clamp(vDir.y, 0.0, 1.0);
+          vec3 zenith = vec3(0.10, 0.12, 0.12);
+          vec3 horizon = vec3(0.44, 0.47, 0.45);
+          vec3 col = mix(horizon, zenith, pow(h, 0.45));
+          vec2 uv = vDir.xz / (h + 0.28) * 1.4 + vec2(uTime * 0.004, 0.0);
+          float c = smoothstep(0.35, 0.8, fbm(uv));
+          vec3 cloudDark = vec3(0.07, 0.08, 0.08);
+          vec3 cloudLight = vec3(0.50, 0.53, 0.51);
+          vec3 cloud = mix(cloudDark, cloudLight, fbm(uv * 1.7 + 4.0));
+          col = mix(col, cloud, c * smoothstep(0.0, 0.18, h) * 0.9);
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    });
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(250, 32, 16), mat);
+    sky.renderOrder = -1;
+    sky.frustumCulled = false;
+    this.ownZombie(owned, sky.geometry);
+    this.ownZombie(owned, mat);
+    this.stormSkyTime = mat.uniforms['uTime'] as THREE.IUniform<number>;
+    return sky;
+  }
+
+  /** Small canvas-drawn texture (the zombie backdrop is procedural: no extra image assets). */
+  private canvasTexture(
+    w: number,
+    h: number,
+    draw: (ctx: CanvasRenderingContext2D) => void,
+    repeat?: [number, number],
+  ): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) draw(ctx);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) {
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat[0], repeat[1]);
+    }
+    return tex;
+  }
+
+  private async buildZombieSkyline(
+    root: THREE.Group,
+    radius: number,
+    islandR: number,
+    owned: Set<Disposable>,
+  ): Promise<void> {
+    const own = <T extends Disposable>(item: T): T => this.ownZombie(owned, item);
+    const aborted = (): boolean => this.isDestroyed || this.zombieSkyline !== root;
+    /** The backdrop was replaced or the world closed while loading: free what this build made. */
+    const release = (): void => {
+      for (const item of owned) item.dispose();
+    };
+    // Deterministic jitter (no Math.random): the skyline looks the same on every visit.
+    const jitter = (i: number, k: number): number => {
+      const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    const GROUND_Y = -0.3;
+    const canvasTex = (
+      w: number,
+      h: number,
+      draw: (ctx: CanvasRenderingContext2D) => void,
+      repeat?: [number, number],
+    ): THREE.CanvasTexture => own(this.canvasTexture(w, h, draw, repeat));
+
+    // Cracked asphalt instead of a flat plane
+    const asphalt = canvasTex(
+      512,
+      512,
+      ctx => {
+        ctx.fillStyle = '#45494a';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 2600; i++) {
+          const g = 55 + Math.floor(jitter(i, 11) * 40);
+          ctx.fillStyle = `rgba(${g},${g + 3},${g},0.55)`;
+          ctx.fillRect(jitter(i, 12) * 512, jitter(i, 13) * 512, 2, 2);
+        }
+        ctx.strokeStyle = 'rgba(15,17,16,0.7)';
+        ctx.lineWidth = 1.5;
+        for (let c = 0; c < 14; c++) {
+          let x = jitter(c, 21) * 512;
+          let y = jitter(c, 22) * 512;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          for (let s = 0; s < 7; s++) {
+            x += (jitter(c * 9 + s, 23) - 0.5) * 70;
+            y += (jitter(c * 9 + s, 24) - 0.5) * 70;
+            ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+      },
+      [26, 26],
+    );
+    const plain = new THREE.Mesh(
+      own(new THREE.CircleGeometry(radius * 3, 48)),
+      own(new THREE.MeshStandardMaterial({ map: asphalt, roughness: 1 })),
+    );
+    plain.rotation.x = -Math.PI / 2;
+    plain.position.y = GROUND_Y;
+    plain.receiveShadow = true;
+    root.add(plain);
+
+    // Avenues running from the island out to the skyline: they tie ground and buildings together
+    const avenueAngles = [0.45, 0.45 + Math.PI / 2, 0.45 + Math.PI, 0.45 + (3 * Math.PI) / 2];
+    const avenueTex = canvasTex(
+      64,
+      256,
+      ctx => {
+        ctx.fillStyle = '#2b2e2e';
+        ctx.fillRect(0, 0, 64, 256);
+        ctx.fillStyle = '#9a9a82';
+        ctx.fillRect(2, 0, 3, 256);
+        ctx.fillRect(59, 0, 3, 256);
+        ctx.fillStyle = '#b8b07a';
+        for (let y = 0; y < 256; y += 64) ctx.fillRect(30, y, 4, 32);
+      },
+      [1, radius / 10],
+    );
+    const r0 = radius * 0.3;
+    const r1 = radius * 2.4;
+    const avenueMat = own(new THREE.MeshStandardMaterial({ map: avenueTex, roughness: 1 }));
+    const avenueGeo = own(new THREE.PlaneGeometry(7, r1 - r0));
+    for (const ang of avenueAngles) {
+      const road = new THREE.Mesh(avenueGeo, avenueMat);
+      road.rotation.x = -Math.PI / 2;
+      road.rotation.z = Math.PI / 2 - ang;
+      road.position.set(
+        (Math.cos(ang) * (r0 + r1)) / 2,
+        GROUND_Y + 0.02,
+        (Math.sin(ang) * (r0 + r1)) / 2,
+      );
+      road.receiveShadow = true;
+      root.add(road);
+    }
+
+    // Contact shadow: soft dark pool under every building
+    const shadowTex = canvasTex(128, 128, ctx => {
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, 'rgba(0,0,0,0.85)');
+      g.addColorStop(0.6, 'rgba(0,0,0,0.5)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    });
+
+    // The pieces repeated at every block (shadow pools, rubble, snapped slabs and rebar) are
+    // collected as matrices and drawn as four instanced meshes instead of ~1,800 loose ones.
+    const poolMatrices: THREE.Matrix4[] = [];
+    const rockMatrices: THREE.Matrix4[] = [];
+    const slabMatrices: THREE.Matrix4[] = [];
+    const rebarMatrices: THREE.Matrix4[] = [];
+    const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+
+    const nudge = (a0: number): number => {
+      let a = a0;
+      for (const av of avenueAngles) {
+        const d = Math.atan2(Math.sin(a - av), Math.cos(a - av));
+        if (Math.abs(d) < 0.09) a = av + Math.sign(d || 1) * 0.09;
+      }
+      return a;
+    };
+
+    // Models that cannot be loaded (network error, 404, damaged file) are skipped, not fatal
+    const failed = new Set<string>();
+    const loadSafe = async (model: string): Promise<THREE.Group | null> => {
+      if (failed.has(model)) return null;
+      try {
+        return await this.loadModel(model);
+      } catch (err) {
+        failed.add(model);
+        this.logger.warn(`Zombie skyline model skipped: ${model}`, err);
+        return null;
+      }
+    };
+
+    /** Places one city block: leaning and/or snapped, with a shadow pool and rubble at its base. */
+    const addBlock = async (
+      model: string,
+      x: number,
+      z: number,
+      scale: number,
+      yaw: number,
+      seed: number,
+      damage: number,
+    ): Promise<void> => {
+      const rnd = seededRand(seed);
+      const b = await loadSafe(model);
+      if (!b || aborted()) return;
+      const local = new THREE.Box3().setFromObject(b).getSize(new THREE.Vector3());
+      const lh = local.y;
+      const sunk = rnd() < damage * 0.5 ? 0.25 + rnd() * 0.5 : 0;
+      b.position.set(x, GROUND_Y - sunk, z);
+      b.rotation.order = 'YXZ';
+      b.rotation.y = yaw;
+      if (rnd() < damage) {
+        // leaning: it settled badly when the neighbours fell
+        b.rotation.x = (rnd() - 0.5) * 0.2;
+        b.rotation.z = (rnd() - 0.5) * 0.2;
+      }
+      b.scale.setScalar(scale);
+      this.ruin(b, ZOMBIE_PAINT[Math.floor(rnd() * ZOMBIE_PAINT.length)]);
+      // ruin() cloned the materials: they are ours to release (the geometry is the cache's)
+      b.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) own(mesh.material as THREE.Material);
+      });
+      b.updateMatrix();
+      root.add(b);
+
+      if (rnd() < damage) {
+        // snapped: clip the top off, cap it with a dark slab and bristle it with rebar
+        const frac = 0.45 + rnd() * 0.4;
+        const cutWorld = b.position.y + lh * scale * frac;
+        const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), cutWorld);
+        b.traverse(o => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh) return;
+          const mat = m.material as THREE.MeshStandardMaterial;
+          mat.clippingPlanes = [plane];
+          mat.clipShadows = true;
+          mat.side = THREE.DoubleSide;
+        });
+        slabMatrices.push(
+          new THREE.Matrix4().multiplyMatrices(
+            b.matrix,
+            new THREE.Matrix4().compose(
+              new THREE.Vector3(0, lh * frac - 0.02, 0),
+              new THREE.Quaternion(),
+              new THREE.Vector3(local.x * 0.9, 0.06, local.z * 0.9),
+            ),
+          ),
+        );
+        for (let k = 0; k < 6; k++) {
+          const h = 0.25 + rnd() * 0.5;
+          const pos = new THREE.Vector3(
+            (rnd() - 0.5) * local.x * 0.8,
+            lh * frac + h / 2,
+            (rnd() - 0.5) * local.z * 0.8,
+          );
+          const tilt = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler((rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5),
+          );
+          rebarMatrices.push(
+            new THREE.Matrix4().multiplyMatrices(
+              b.matrix,
+              new THREE.Matrix4().compose(pos, tilt, new THREE.Vector3(1, h, 1)),
+            ),
+          );
+        }
+      }
+
+      const foot = Math.max(local.x, local.z) * scale;
+      poolMatrices.push(
+        new THREE.Matrix4().compose(
+          new THREE.Vector3(x, GROUND_Y + 0.03, z),
+          flat,
+          new THREE.Vector3(foot * 2.2, foot * 2.2, 1),
+        ),
+      );
+      for (let k = 0; k < 7; k++) {
+        const ra = rnd() * Math.PI * 2;
+        const rr = foot * (0.55 + rnd() * 0.35);
+        const s = 0.25 + rnd() * 0.5;
+        rockMatrices.push(
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(x + Math.cos(ra) * rr, GROUND_Y + s * 0.35, z + Math.sin(ra) * rr),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(ra, ra * 2, 0)),
+            new THREE.Vector3(s, s * 0.6, s),
+          ),
+        );
+      }
+    };
+
+    const junk = [
+      ZOMBIE_MODELS.wheelsStack,
+      ZOMBIE_MODELS.trafficBarrier,
+      ZOMBIE_MODELS.plasticBarrier,
+      ZOMBIE_MODELS.containerRed,
+      ZOMBIE_MODELS.trashBags,
+      ZOMBIE_MODELS.bloodSplat,
+      ZOMBIE_MODELS.damagedCouch,
+      ZOMBIE_MODELS.palletBroken,
+      ZOMBIE_MODELS.trafficCone,
+      ZOMBIE_MODELS.barrel,
+    ];
+    const pool = [...ZOMBIE_CITY_LOW, ...ZOMBIE_CITY_TALL];
+
+    // Fetch every distinct model once, in parallel: the ~200 placements below then clone from the
+    // cache instead of waiting on the network one by one, and a failed model only drops itself.
+    const distinct = [...new Set([...pool, ...junk, ZOMBIE_MODELS.streetLight])];
+    const loads = await Promise.allSettled(distinct.map(m => this.assets.load(m)));
+    loads.forEach((res, i) => {
+      if (res.status === 'rejected') {
+        failed.add(distinct[i]);
+        this.logger.warn(`Zombie skyline model skipped: ${distinct[i]}`, res.reason);
+      }
+    });
+    if (aborted()) return release();
+
+    // Skyline in depth: a far ring of towers, a middle ring that mixes towers and blocks, and a
+    // near ring of low, heavily damaged blocks. Each ring is smaller and denser than the one
+    // behind it, so the blocks overlap and the haze (fog) separates them like real distance.
+    const count = 46;
+    for (let i = 0; i < count; i++) {
+      const model = pool[Math.floor(jitter(i, 1) * pool.length)];
+      const a = nudge((i / count) * Math.PI * 2 + (jitter(i, 2) - 0.5) * 0.12);
+      const r = islandR + 50 + jitter(i, 3) * 55;
+      await addBlock(
+        model,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        2.4 + jitter(i, 5) * 2.4,
+        -a + Math.PI / 2 + (jitter(i, 4) - 0.5) * 0.4,
+        100 + i,
+        0.4,
+      );
+      if (aborted()) return release();
+    }
+    const midCount = 36;
+    for (let i = 0; i < midCount; i++) {
+      const model = pool[Math.floor(jitter(i, 51) * pool.length)];
+      const a = nudge((i / midCount) * Math.PI * 2 + (jitter(i, 52) - 0.5) * 0.2);
+      const r = islandR + 26 + jitter(i, 53) * 26;
+      await addBlock(
+        model,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        1.8 + jitter(i, 55) * 1.8,
+        -a + Math.PI / 2 + (jitter(i, 54) - 0.5) * 0.5,
+        300 + i,
+        0.5,
+      );
+      if (aborted()) return release();
+    }
+    const innerCount = 34;
+    for (let i = 0; i < innerCount; i++) {
+      const model = ZOMBIE_CITY_LOW[Math.floor(jitter(i, 41) * ZOMBIE_CITY_LOW.length)];
+      const a = nudge((i / innerCount) * Math.PI * 2 + (jitter(i, 42) - 0.5) * 0.25);
+      const r = islandR + 12 + jitter(i, 43) * 12;
+      await addBlock(
+        model,
+        Math.cos(a) * r,
+        Math.sin(a) * r,
+        1.4 + jitter(i, 45) * 1.4,
+        -a + Math.PI / 2 + (jitter(i, 44) - 0.5) * 0.6,
+        500 + i,
+        0.65,
+      );
+      if (aborted()) return release();
+    }
+
+    // Wasteland dressing: wrecks, dead trees, fallen poles and junk, along the avenues and loose
+    let burning = 0;
+    for (let j = 0; j < 82; j++) {
+      const rnd = seededRand(900 + j);
+      let x: number;
+      let z: number;
+      if (rnd() < 0.45) {
+        // beside / on an avenue
+        const av = avenueAngles[Math.floor(rnd() * avenueAngles.length)];
+        const t = r0 + 6 + rnd() * (r1 * 0.75 - r0);
+        const lat = (rnd() - 0.5) * 6;
+        x = Math.cos(av) * t - Math.sin(av) * lat;
+        z = Math.sin(av) * t + Math.cos(av) * lat;
+      } else {
+        const a = rnd() * Math.PI * 2;
+        const rr = islandR * 1.2 + rnd() * (radius * 1.35 - islandR * 1.2);
+        x = Math.cos(a) * rr;
+        z = Math.sin(a) * rr;
+      }
+      if (Math.hypot(x, z) < islandR * 1.15) continue;
+      const kind = rnd();
+      let prop: THREE.Group | null;
+      if (kind < 0.3) {
+        const burn = burning < 7 && rnd() < 0.5;
+        if (burn) burning++;
+        prop = buildWreckedCar(rnd, burn, burn && burning <= 2);
+        prop.scale.setScalar(1.7);
+        this.ownZombieTree(owned, prop);
+        if (burn) this.registerCampfire(prop, root);
+      } else if (kind < 0.5) {
+        prop = rnd() < 0.75 ? buildDeadTree(rnd) : buildFallenTrunk(rnd);
+        prop.scale.setScalar(1.6 + rnd() * 1.2);
+        this.ownZombieTree(owned, prop);
+      } else if (kind < 0.62) {
+        // fallen lamp post: the pack's street light, lying down
+        prop = await loadSafe(ZOMBIE_MODELS.streetLight);
+        if (prop) {
+          prop.rotation.z = 1.38 + rnd() * 0.12;
+          prop.rotation.y = rnd() * Math.PI * 2;
+        }
+      } else {
+        prop = await loadSafe(junk[Math.floor(rnd() * junk.length)]);
+        if (prop) {
+          prop.rotation.y = rnd() * Math.PI * 2;
+          prop.scale.setScalar(1.2 + rnd() * 0.8);
+        }
+      }
+      if (aborted()) return release();
+      if (!prop) continue;
+      prop.position.set(x, GROUND_Y, z);
+      root.add(prop);
+    }
+
+    // One instanced mesh per repeated piece (see the matrix lists above)
+    const addInstanced = (
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      matrices: THREE.Matrix4[],
+    ): void => {
+      if (!matrices.length) return;
+      const mesh = own(new THREE.InstancedMesh(own(geo), own(mat), matrices.length));
+      matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      root.add(mesh);
+    };
+    addInstanced(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+      poolMatrices,
+    );
+    addInstanced(
+      new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshStandardMaterial({ color: 0x5a5d58, flatShading: true, roughness: 1 }),
+      rockMatrices,
+    );
+    addInstanced(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({ color: 0x232524, roughness: 1 }),
+      slabMatrices,
+    );
+    addInstanced(
+      new THREE.CylinderGeometry(0.012, 0.012, 1, 4),
+      new THREE.MeshStandardMaterial({ color: 0x5a3b2a, roughness: 0.9 }),
+      rebarMatrices,
+    );
+
+    // Low ground mist hugging the base of the skyline (hides where buildings meet the plain)
+    const mistTex = canvasTex(8, 128, ctx => {
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, 'rgba(150,160,155,0)');
+      g.addColorStop(0.55, 'rgba(150,160,155,0.35)');
+      g.addColorStop(1, 'rgba(150,160,155,0.75)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 8, 128);
+    });
+    const mistMat = own(
+      new THREE.MeshBasicMaterial({
+        map: mistTex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      }),
+    );
+    for (const k of [1.1, 1.45, 1.85]) {
+      const mist = new THREE.Mesh(
+        own(new THREE.CylinderGeometry(radius * k, radius * k, 8, 48, 1, true)),
+        mistMat,
+      );
+      mist.position.y = GROUND_Y + 4;
+      root.add(mist);
+    }
   }
 
   async init(
@@ -1030,6 +2021,8 @@ export class World3dService {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setSize(w, h);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Snapped zombie-city buildings are cut with clipping planes: no other biome pays for it
+    this.renderer.localClippingEnabled = this.biome === 'zombie';
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -1069,9 +2062,14 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.tabletopBg = tex;
-      // In space and cyberpunk the sky is the background: the store image arrives later and must
-      // not cover it
-      if (this.currentTheme === 'tabletop' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+      // In space, zombie and cyberpunk the sky is the background: the store image arrives later
+      // and must not cover it
+      if (
+        this.currentTheme === 'tabletop' &&
+        this.biome !== 'space' &&
+        this.biome !== 'zombie' &&
+        this.biome !== 'cyberpunk'
+      )
         this.scene.background = tex;
     });
 
@@ -1079,7 +2077,12 @@ export class World3dService {
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       this.arcadeBg = tex;
-      if (this.currentTheme === 'arcade' && this.biome !== 'space' && this.biome !== 'cyberpunk')
+      if (
+        this.currentTheme === 'arcade' &&
+        this.biome !== 'space' &&
+        this.biome !== 'zombie' &&
+        this.biome !== 'cyberpunk'
+      )
         this.scene.background = tex;
     });
 
@@ -1093,7 +2096,6 @@ export class World3dService {
 
     // Apply the initial theme (table, lighting and accessories)
     this.applyTheme(initialTheme);
-    this.applyBiome();
 
     this.charController = new CharacterController(this.assets, this.sx, this.sz);
     this.charController.bindInput();
@@ -1151,9 +2153,10 @@ export class World3dService {
     const snow = this.biome === 'snow';
     const lava = this.biome === 'lava';
     const space = this.biome === 'space';
+    const zombie = this.biome === 'zombie';
     const cemetery = this.biome === 'cemetery';
     const cyber = this.biome === 'cyberpunk';
-    const tinted = this.biome === 'desert' || snow || lava || space || cemetery || cyber;
+    const tinted = this.biome === 'desert' || snow || lava || space || zombie || cemetery || cyber;
     const style = BIOME_STYLE[this.biome];
 
     for (const t of layout.tiles) {
@@ -1169,10 +2172,13 @@ export class World3dService {
 
     for (const t of layout.waters) {
       const [x, z] = this.ax(t.q, t.r);
-      const m = await this.assets.load(TILE_WATER);
-      m.position.set(x, -0.15, z);
+      // Zombie: a field of real grass tiles instead of water (same level as the island).
+      const m = await this.assets.load(zombie ? TILE_GRASS : TILE_WATER);
+      m.position.set(x, zombie ? -0.04 : -0.15, z);
       if (lava) this.magma(m);
       else if (this.biome === 'space') this.starryVoid(m);
+      else if (zombie)
+        this.sand(m, style.water, false); // real grass texture, darkened
       else if (cyber) this.neon(m, style.water, CYBER_NEON.waterGlow, 0.18);
       else if (tinted) this.sand(m, style.water, true);
       shadowed(m);
@@ -1199,13 +2205,19 @@ export class World3dService {
     }[] = [];
     for (const p of layout.ridge) {
       const [x, z] = this.ax(p.q, p.r, p.ox, p.oz);
-      const m = await this.assets.load(p.model);
+      const m = zombie ? await this.loadModel(p.model) : await this.assets.load(p.model);
       m.position.set(x, 0, z);
       m.rotation.y = p.rotY;
       if (p.s) m.scale.setScalar(p.s);
       if (isSpaceProp(p.model)) this.normalizeSpaceProp(m, p.model);
       this.fitCyber(m, p.model);
       if (snow) this.snowcap(m);
+      if (zombie) {
+        // Dead skyline: city blocks wear faded paint; backdrop mountains get soot, not snow
+        if (isZombieBuilding(p.model))
+          this.ruin(m, ZOMBIE_PAINT[Math.abs(p.q * 7 + p.r * 13) % ZOMBIE_PAINT.length]);
+        else this.snowcap(m, 0x3f4538);
+      }
       if (cemetery) this.sand(m, 0x8a8f9c, false); // cold, darker rock under the night sky
       if (lava) {
         const isVolcano = (layout.volcanoes ?? []).some(v => v.q === p.q && v.r === p.r);
@@ -1236,7 +2248,9 @@ export class World3dService {
       const m = await this.assets.load(t.model);
       m.position.set(x, tinted ? 0.02 : 0, z);
       m.rotation.y = t.rotY;
-      if (tinted) this.trailRoad(m, style.sand, style.road);
+      // Zombie: light trail over the dark ground (the trail is the darker part of the road tile).
+      if (zombie) this.trailRoad(m, style.sand, style.road, true, true);
+      else if (tinted) this.trailRoad(m, style.sand, style.road);
       shadowed(m);
       this.scene.add(m);
       this.groupAdd(this.groupKey(t.group ?? '__start'), m);
@@ -1264,6 +2278,16 @@ export class World3dService {
       for (const c of this.skylineClouds) c.visible = this.effectsOn;
     }
 
+    // Street pieces laid over the field (zombie): the junk and barricades stand on them.
+    for (const st of layout.streets ?? []) {
+      const [x, z] = this.ax(st.q, st.r, st.ox, st.oz);
+      const m = await this.loadModel(st.model);
+      m.position.set(x, 0, z);
+      m.rotation.y = st.rotY;
+      shadowed(m);
+      this.scene.add(m);
+    }
+
     const solid = async (
       q: number,
       r: number,
@@ -1275,7 +2299,7 @@ export class World3dService {
       scale = 1,
     ): Promise<void> => {
       const [x, z] = this.ax(q, r, ox, oz);
-      const m = await this.assets.load(model);
+      const m = await this.loadModel(model);
       m.position.set(x, 0, z);
       m.rotation.y = rot;
       if (scale !== 1) m.scale.setScalar(scale);
@@ -1309,16 +2333,17 @@ export class World3dService {
       // Space: a theoretical challenge is its keeper character, standing on this tile instead
       if (this.isNpcChallenge(m)) continue;
       const [x, z] = this.ax(m.q, m.r, m.ox, m.oz);
-      const g = await this.assets.load(m.model);
+      const g = await this.loadModel(m.model);
       // Kit pieces that snap onto the building (moon radar tower): children in the kit's own
       // units, so the building's normalization scales them along
-      for (const part of m.parts ?? []) g.add(await this.assets.load(part));
+      await this.addParts(g, m.parts ?? []);
       if (isSpaceProp(m.model)) this.normalizeSpaceProp(g, m.model);
       g.position.x = x;
       g.position.z = z;
       g.rotation.y = m.rotY;
       if (m.s) g.scale.setScalar(m.s);
       this.fitCyber(g, m.model);
+      this.fitCemetery(g, m.model);
       shadowed(g);
       this.scene.add(g);
       if (!m.moduleId.startsWith('__flag')) {
@@ -1365,10 +2390,11 @@ export class World3dService {
         this.groupAdd(x.moduleId, prop);
         continue;
       }
-      const g = await this.assets.load(x.model);
+      const g = await this.loadModel(x.model);
       g.position.set(px, 0, pz);
       g.rotation.y = x.rotY;
       this.fitCyber(g, x.model);
+      this.fitCemetery(g, x.model);
       shadowed(g);
       this.scene.add(g);
       g.traverse(o => {
@@ -1395,8 +2421,8 @@ export class World3dService {
     for (const d of layout.decor) {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
       const g = d.model.startsWith('proc:')
-        ? this.buildProcedural(d.model)
-        : await this.assets.load(d.model);
+        ? this.buildProcedural(d.model, seededRand(this.decorSeed(d)))
+        : await this.loadModel(d.model);
       g.position.set(x, 0, z);
       g.rotation.y = d.rotY;
       if (d.s) g.scale.setScalar(d.s);
@@ -1423,6 +2449,9 @@ export class World3dService {
       }
       shadowed(g);
       this.scene.add(g);
+      if (isZombieCharacter(d.model)) await this.rootZombie(g, d.model, d.rotY, d.wander);
+      else if (d.model === ZOMBIE_CAMPFIRE || d.model === ZOMBIE_WRECK_FIRE)
+        this.registerCampfire(g);
     }
 
     // In the tabletop role-playing board aesthetic over a store table, exterior sky clouds are omitted
@@ -2049,6 +3078,10 @@ export class World3dService {
 
       this.camController.update(dt, char);
       this.charController.tickFx(t, dt);
+      this.updateZombies(dt, char.position.x, char.position.z);
+      this.updateCampfires(t, dt);
+      // Storm sky: the clouds drift (still with the effects off or reduced motion)
+      if (this.stormSkyTime && this.effectsOn && !this.reducedMotion) this.stormSkyTime.value = t;
 
       // Environmental elements
       const maxR = layout.boundR * this.sx;
@@ -3776,6 +4809,11 @@ export class World3dService {
       this.scene.remove(b.mesh);
     }
     this.lavaBombs = [];
+    this.disposeZombieActors();
+    for (const c of this.campfires) this.disposeCampfire(c);
+    this.campfires = [];
+    this.disposeZombieBackdrop();
+    disposeSmokeTexture();
     this.bombGeo?.dispose();
     this.bombGeo = null;
     if (this.bombMat) {

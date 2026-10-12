@@ -1,5 +1,5 @@
-/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100). */
-export const AUDIT_PAGE_SIZE = 20;
+/** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): 8 rows fit the screen without scrolling. */
+export const AUDIT_PAGE_SIZE = 8;
 
 /** Page size of the export requests: the largest one the backend accepts. */
 export const AUDIT_EXPORT_PAGE_SIZE = 100;

@@ -1,5 +1,4 @@
 import { CsvImportResult } from './csv-import.models';
-import { RosterOriginChannel, RosterStatus } from './roster.models';
 
 /** Channel the professor used to add a student to the cohort roster. */
 export type RosterUploadChannel = 'MANUAL' | 'CSV';
@@ -46,10 +45,6 @@ export interface ManualEnrollmentResult {
   rejectedCount: number;
   /** Detail of the rows that were not added; empty on this channel. */
   errors: RosterUploadRowError[];
-  /** Status the record was created with; null when nothing was written. */
-  status?: RosterStatus | null;
-  /** Channel the request entered through. */
-  originChannel?: RosterOriginChannel | null;
 }
 
 /**

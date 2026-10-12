@@ -1,4 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
+import { formatDate, formatNumber } from '@angular/common';
 import { ApplicationInitStatus } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TRANSLOCO_LOADER, Translation } from '@jsverse/transloco';
@@ -71,5 +72,19 @@ describe('provideI18n initializer', () => {
     localStorage.setItem('tpi.lang', 'en');
 
     await expect(setup(['en'])).resolves.toBeDefined();
+  });
+
+  it('registers the es-AR locale so numbers and dates follow the Spanish language', async () => {
+    const i18n = await setup();
+    TestBed.tick();
+
+    expect(formatNumber(1234.5, i18n.locale(), '1.1-1')).toBe('1.234,5');
+    expect(formatDate('2026-10-10T12:00:00Z', 'dd/MM/yyyy', i18n.locale(), 'UTC')).toBe(
+      '10/10/2026',
+    );
+
+    await i18n.setLang('en');
+
+    expect(formatNumber(1234.5, i18n.locale(), '1.1-1')).toBe('1,234.5');
   });
 });

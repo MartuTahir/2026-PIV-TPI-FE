@@ -1,4 +1,9 @@
-import { EVENT_TYPE_OPTIONS, eventLabel, eventTone } from './audit-event-types';
+import {
+  EVENT_TYPE_OPTIONS,
+  GROUPED_EVENT_CATEGORIES,
+  eventLabel,
+  eventTone,
+} from './audit-event-types';
 
 describe('audit event types', () => {
   it('eventLabel_knownType_returnsTheSpanishName', () => {
@@ -13,5 +18,14 @@ describe('audit event types', () => {
 
   it('options_startWithTheNoFilterChoice', () => {
     expect(EVENT_TYPE_OPTIONS[0]).toEqual({ value: '', label: 'Todos' });
+  });
+
+  it('groupedCategories_containsExpectedSections', () => {
+    expect(GROUPED_EVENT_CATEGORIES.map(category => category.name)).toEqual([
+      'Parámetros',
+      'Seguridad y accesos',
+      'Credenciales',
+      'Sistema y DLT',
+    ]);
   });
 });

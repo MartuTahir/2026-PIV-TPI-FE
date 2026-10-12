@@ -31,6 +31,15 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    path: 'marketplace',
+    canMatch: [permissionGuard('authorChallenges')],
+    title: () => inject(I18nPort).t('challengeMarketplace.title'),
+    loadComponent: () =>
+      import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
+        m => m.ChallengeMarketplacePageComponent,
+      ),
+  },
+  {
     path: 'practical',
     loadChildren: () =>
       import('./practical-challenges/practical-challenges.routes').then(
@@ -51,14 +60,6 @@ export const CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/submission-tracking-page/submission-tracking-page.component').then(
         m => m.SubmissionTrackingPageComponent,
-      ),
-  },
-  {
-    path: ':challengeId/versions',
-    canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
-      import('./pages/challenge-history-page/challenge-history-page.component').then(
-        m => m.ChallengeHistoryPageComponent,
       ),
   },
   { path: ':challengeId', component: ChallengeDetailPageComponent },

@@ -16,55 +16,50 @@ describe('AdminAuditExportComponent', () => {
     fixture.componentInstance.exportRequested.subscribe(format => requested.push(format));
   });
 
-  function buttons(): HTMLElement[] {
-    return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('generic-button'),
-    );
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
   }
 
-  it('render_enabled_showsBothFormatsAndTheCap', () => {
+  function pickFormat(label: string): void {
+    host().querySelector<HTMLButtonElement>('generic-dropdown button')?.click();
+    fixture.detectChanges();
+    Array.from(host().querySelectorAll<HTMLButtonElement>('generic-dropdown [role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  it('render_enabled_showsOneExportMenuAndNamesTheCap', () => {
     // GIVEN / WHEN
     fixture.detectChanges();
 
     // THEN
-    const labels = buttons().map(button => button.textContent?.trim());
-    expect(labels).toEqual(['Exportar JSON', 'Exportar CSV']);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+    expect(host().querySelector('generic-dropdown')?.textContent).toContain('Exportar');
+    expect(host().querySelector('[role=group]')?.getAttribute('aria-label')).toContain(
       `hasta ${MAX_EXPORT_ROWS} registros`,
     );
   });
 
-  function innerButtons(): HTMLButtonElement[] {
-    return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
-        'generic-button button',
-      ),
-    );
-  }
-
-  it('click_eachButton_emitsItsOwnFormat', () => {
+  it('pick_eachFormat_emitsItsOwnFormat', () => {
     // GIVEN
     fixture.detectChanges();
-    const [json, csv] = innerButtons();
 
     // WHEN
-    csv.click();
-    json.click();
+    pickFormat('CSV');
+    pickFormat('JSON');
 
     // THEN
     expect(requested).toEqual(['csv', 'json']);
   });
 
-  it('click_disabled_emitsNothing', () => {
-    // GIVEN
+  it('render_disabled_showsADisabledButtonInsteadOfTheMenu', () => {
+    // GIVEN / WHEN
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
 
-    // WHEN
-    innerButtons().forEach(button => button.click());
-
     // THEN
-    expect(requested).toEqual([]);
+    expect(host().querySelector('generic-dropdown')).toBeNull();
+    expect(host().querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(true);
   });
 
   it('request_enabled_emitsThePickedFormat', () => {
@@ -101,6 +96,6 @@ describe('AdminAuditExportComponent', () => {
 
     // THEN
     expect(requested).toEqual([]);
-    expect(buttons().every(button => button.textContent?.trim() === 'Exportando...')).toBe(true);
+    expect(host().querySelector('generic-button')?.textContent?.trim()).toBe('Exportando...');
   });
 });

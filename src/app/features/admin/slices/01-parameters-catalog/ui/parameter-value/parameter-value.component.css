@@ -1,75 +1,71 @@
 :host {
   display: block;
+
+  /* Label row height, so single values rest on the same line as the numbers of labelled ones. */
+  --label-row: calc(0.75rem * 1.2 + 0.1875rem);
 }
 
 .value-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 6rem);
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
 }
 
 .value-item {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control, 4px);
-  background: var(--bg-surface-alt);
-  user-select: text;
-  transition: border-color 0.15s ease;
-}
-
-.value-item:hover {
-  border-color: var(--border-highlight);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-width: 0;
 }
 
 .value-item dt {
+  overflow: hidden;
   margin: 0;
   font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--text-muted);
-  font-family: var(--font-arcade);
-  user-select: text;
+  line-height: 1.2;
+  color: var(--tpi-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .value-item dd,
 .value-scalar {
   margin: 0;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  color: var(--text-primary);
-  font-family: var(--font-arcade);
-  user-select: text;
+  color: var(--tpi-text);
+  white-space: nowrap;
 }
 
-.value-scalar {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.55rem;
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control, 4px);
+.value-scalar,
+.value-empty {
+  display: block;
+  padding-top: var(--label-row);
+}
+
+.unit {
+  margin-left: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--tpi-text-secondary);
 }
 
 .value-empty {
-  color: var(--text-muted);
-  font-family: var(--font-arcade);
-  user-select: text;
+  color: var(--tpi-text-secondary);
 }
 
 .value-raw summary {
   cursor: pointer;
   font-size: 0.8rem;
-  color: var(--accent-secondary);
-  font-family: var(--font-arcade);
-  user-select: text;
+  color: var(--tpi-primary);
 }
 
 .value-raw summary:hover {
-  color: var(--text-primary);
+  color: var(--tpi-text);
 }
 
 .value-raw pre {
@@ -78,12 +74,11 @@
   padding: 0.5rem;
   overflow: auto;
   border-radius: var(--radius-control, 4px);
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  font-family: var(--font-arcade), monospace;
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  color: var(--tpi-text);
+  font-family: monospace;
   font-size: 0.8rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  user-select: text;
 }

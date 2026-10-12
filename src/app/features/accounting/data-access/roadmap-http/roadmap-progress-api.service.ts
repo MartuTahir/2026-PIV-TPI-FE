@@ -1,3 +1,4 @@
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable, map } from 'rxjs';
@@ -14,6 +15,12 @@ export interface BackendRoadmapCourseXp {
   studentId: string;
   courseId: string;
   xpTotal: number;
+}
+
+/** One student in one course, as Roadmap identifies a progress. */
+export interface RoadmapStudentRef {
+  courseId: string;
+  studentId: string;
 }
 
 /**
@@ -36,5 +43,19 @@ export class RoadmapProgressApiService {
     return this.http
       .get<ApiResponse<BackendRoadmapCourseXp>>(roadmapProgressEndpoint(courseId, studentId))
       .pipe(map(response => response.data.xpTotal));
+  }
+
+  /**
+   * Signal-based query of the XP of a student in one course; skips the call while `ref`
+   * returns `undefined`. Must be called in an injection context.
+   */
+  courseXpResource(ref: () => RoadmapStudentRef | undefined): HttpResourceRef<number | undefined> {
+    return this.http.resource<number>(
+      () => {
+        const value = ref();
+        return value ? roadmapProgressEndpoint(value.courseId, value.studentId) : undefined;
+      },
+      { parse: raw => (raw as ApiResponse<BackendRoadmapCourseXp>).data.xpTotal },
+    );
   }
 }

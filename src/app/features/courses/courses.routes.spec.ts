@@ -4,13 +4,14 @@ import { Route } from '@angular/router';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
-import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
+import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
 import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort-settings-page.component';
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
+import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
 
 function routeAt(path: string): Route {
   const route = COURSES_ROUTES.find(candidate => candidate.path === path);
@@ -35,6 +36,7 @@ describe('COURSES_ROUTES', () => {
       'import',
       'pending-requests',
       'groups',
+      'invitations',
       'settings',
     ]) {
       expect(childPaths).toContain(section);
@@ -131,6 +133,18 @@ describe('COURSES_ROUTES', () => {
     expect(importRoute?.pathMatch).toBe('full');
     expect(pending?.redirectTo).toBe('participants');
     expect(pending?.pathMatch).toBe('full');
+  });
+
+  it('lazy loads the invitations panel for the invitations section', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const invitations = children.find(child => child.path === 'invitations');
+    if (!invitations?.loadComponent) {
+      throw new Error('invitations is not lazy loaded');
+    }
+
+    expect((await invitations.loadComponent()) as Type<unknown>).toBe(
+      CohortInvitationsPageComponent,
+    );
   });
 
   it('lazy loads the settings page for the settings section', async () => {

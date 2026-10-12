@@ -21,16 +21,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { BLOB_SAVER } from '../../data-access/blob-saver';
+
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CSV_FILE_EXTENSION,
   CSV_MAX_SIZE_BYTES,
   CSV_MIME_TYPES,
-  CSV_TEMPLATE_FILE_NAME,
   CsvImportResult,
 } from '../../data-access/csv-import.models';
-import { CsvImportService } from '../../data-access/csv-import.service';
 import {
   ManualEnrollmentResult,
   RosterUploadChannel,
@@ -56,6 +54,7 @@ type ChannelState = 'idle' | 'success' | 'error';
   selector: 'app-roster-upload-modal',
   standalone: true,
   imports: [
+    OverlayFocusDirective,
     CsvImportSummaryComponent,
     GenericButton,
     GenericCallout,
@@ -63,14 +62,12 @@ type ChannelState = 'idle' | 'success' | 'error';
     GenericModal,
     GenericSpinner,
     GenericTabs,
-    OverlayFocusDirective,
   ],
   template: `
     <generic-modal
-      [open]="!csvSummary()"
+      [open]="true"
       title="Cargar padrón de alumnos"
       subtitle="Elegí cómo querés sumar alumnos a esta cohorte."
-      tone="cyan"
       size="lg"
       [dismissable]="!isAnyLoading()"
       (closed)="cancelled.emit()"
@@ -82,7 +79,7 @@ type ChannelState = 'idle' | 'success' | 'error';
           @case ('MANUAL') {
             <form class="panel" (submit)="submitManual($event)" novalidate>
               @if (manualState() === 'error' && manualError()) {
-                <generic-callout tone="red" title="No se pudo agregar el alumno">
+                <generic-callout tone="danger" title="No se pudo agregar el alumno">
                   <p>{{ manualError() }}</p>
                 </generic-callout>
               }
@@ -120,7 +117,7 @@ type ChannelState = 'idle' | 'success' | 'error';
                 >
                   Cancelar
                 </generic-button>
-                <generic-button type="submit" variant="cyan" [disabled]="isManualLoading()">
+                <generic-button type="submit" variant="primary" [disabled]="isManualLoading()">
                   {{ isManualLoading() ? 'Agregando...' : 'Agregar alumno' }}
                 </generic-button>
               </div>
@@ -129,32 +126,13 @@ type ChannelState = 'idle' | 'success' | 'error';
 
           @case ('CSV') {
             <div class="panel">
-              <div class="template-bar">
-                <span class="template-label">Plantilla oficial:</span>
-                <generic-button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  [disabled]="isCsvLoading() || isDownloadingTemplate()"
-                  (click)="downloadTemplate()"
-                >
-                  {{ isDownloadingTemplate() ? 'Descargando...' : 'Descargar plantilla CSV' }}
-                </generic-button>
-              </div>
-
-              @if (templateError()) {
-                <generic-callout tone="red" title="Error al descargar plantilla">
-                  <p>{{ templateError() }}</p>
-                </generic-callout>
-              }
-
               @if (csvState() === 'error' && csvError()) {
-                <generic-callout tone="red" title="No se pudo procesar el archivo">
+                <generic-callout tone="danger" title="No se pudo procesar el archivo">
                   <p>{{ csvError() }}</p>
                 </generic-callout>
               }
               @if (csvState() === 'success') {
-                <generic-callout tone="green" title="Archivo procesado">
+                <generic-callout tone="success" title="Archivo procesado">
                   <p>{{ csvSuccess() }}</p>
                 </generic-callout>
               }
@@ -163,27 +141,23 @@ type ChannelState = 'idle' | 'success' | 'error';
                 class="dropzone"
                 [class.dragging]="isDragging()"
                 [class.has-file]="selectedFile() !== null"
-                tabindex="0"
-                (keydown.enter)="fileInput.click()"
-                (keydown.space)="$event.preventDefault(); fileInput.click()"
+                (dragover)="onDragOver($event)"
+                (dragleave)="isDragging.set(false)"
+                (drop)="onDropped($event)"
               >
                 <input
-                  #fileInput
+                  class="sr-only"
                   type="file"
-                  class="sr-only-input"
                   [accept]="csvAccept"
                   [disabled]="isCsvLoading()"
                   (change)="onFilePicked($event)"
-                  (dragover)="onDragOver($event)"
-                  (dragleave)="isDragging.set(false)"
-                  (drop)="onDropped($event)"
                 />
                 @if (selectedFile(); as file) {
                   <strong>{{ file.name }}</strong>
                   <span>{{ fileSizeLabel(file) }}</span>
                 } @else {
                   <strong>Arrastrá el archivo CSV acá</strong>
-                  <span>o hacé clic para elegirlo. Solo se aceptan archivos .csv (máx 5 MB).</span>
+                  <span>o hacé clic para elegirlo. Solo se aceptan archivos .csv.</span>
                 }
               </label>
 
@@ -203,7 +177,7 @@ type ChannelState = 'idle' | 'success' | 'error';
                   Cancelar
                 </generic-button>
                 <generic-button
-                  variant="cyan"
+                  variant="primary"
                   [disabled]="isCsvLoading() || !selectedFile()"
                   (click)="submitCsv()"
                 >
@@ -235,44 +209,30 @@ type ChannelState = 'idle' | 'success' | 'error';
       display: grid;
       gap: 1rem;
     }
-    .template-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.5rem 0.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
-      background: var(--bg-surface-alt, var(--bg-surface));
-    }
-    .template-label {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
     .dropzone {
+      position: relative;
       display: grid;
       justify-items: center;
       gap: 0.35rem;
       padding: 1.5rem 1rem;
-      border: 2px dashed var(--border-subtle);
+      border: 2px dashed var(--tpi-border);
       border-radius: 8px;
-      background: var(--bg-surface-alt, var(--bg-surface));
+      background: var(--tpi-surface-alt);
       text-align: center;
       cursor: pointer;
-      position: relative;
-    }
-    .dropzone:focus-visible,
-    .dropzone:focus-within {
-      outline: 2px solid var(--accent-primary, #62ddbd);
-      outline-offset: 2px;
     }
     .dropzone.dragging {
-      border-color: var(--accent-secondary);
+      border-color: var(--tpi-secondary);
     }
     .dropzone.has-file {
       border-style: solid;
-      border-color: var(--accent-primary, #62ddbd);
+      border-color: var(--tpi-primary);
     }
-    .sr-only-input {
+    .dropzone:focus-within {
+      outline: 2px solid var(--tpi-primary);
+      outline-offset: 2px;
+    }
+    .dropzone input.sr-only {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -284,7 +244,7 @@ type ChannelState = 'idle' | 'success' | 'error';
       border: 0;
     }
     .dropzone span {
-      color: var(--text-muted);
+      color: var(--tpi-text-secondary);
       font-size: 0.82rem;
     }
     .actions {
@@ -307,9 +267,7 @@ type ChannelState = 'idle' | 'success' | 'error';
 })
 export class RosterUploadModalComponent {
   private readonly uploadService = inject(RosterUploadService);
-  private readonly csvImportService = inject(CsvImportService, { optional: true });
-  private readonly facade = inject(CohortContextFacade, { optional: true });
-  private readonly blobSaver = inject(BLOB_SAVER, { optional: true });
+  private readonly facade = inject(CohortContextFacade);
 
   /** Cohort the students will be added to; falls back to the active context. */
   readonly cohortId = input<string>();
@@ -347,10 +305,6 @@ export class RosterUploadModalComponent {
   readonly csvSuccess = signal('');
   readonly isDragging = signal(false);
 
-  /** Template download states */
-  readonly isDownloadingTemplate = signal(false);
-  readonly templateError = signal('');
-
   /**
    * Metrics of the last completed CSV import, shown in the summary modal.
    *
@@ -368,17 +322,15 @@ export class RosterUploadModalComponent {
   /** Restricts the picker to CSV files, as the DoD requires. */
   readonly csvAccept = CSV_MIME_TYPES;
 
-  readonly isReadOnly = computed(() => this.facade?.isReadOnly() ?? false);
-  readonly isAnyLoading = computed(
-    () => this.isManualLoading() || this.isCsvLoading() || this.isDownloadingTemplate(),
-  );
+  readonly isReadOnly = this.facade.isReadOnly;
+  readonly isAnyLoading = computed(() => this.isManualLoading() || this.isCsvLoading());
 
   /** Whether the last manual enrollment was skipped as a duplicate. */
   readonly wasManualDuplicate = computed(() => (this.manualResult()?.duplicateCount ?? 0) > 0);
 
   /** A duplicate is informative rather than successful, so it warns instead. */
-  readonly manualCalloutTone = computed<'green' | 'gold'>(() =>
-    this.wasManualDuplicate() ? 'gold' : 'green',
+  readonly manualCalloutTone = computed<'success' | 'gold'>(() =>
+    this.wasManualDuplicate() ? 'gold' : 'success',
   );
 
   readonly manualCalloutTitle = computed(() =>
@@ -386,7 +338,7 @@ export class RosterUploadModalComponent {
   );
 
   private get effectiveCohortId(): string {
-    return this.cohortId() ?? this.facade?.cohort()?.id ?? '';
+    return this.cohortId() ?? this.facade.cohort()?.id ?? '';
   }
 
   setChannel(channel: string): void {
@@ -397,29 +349,6 @@ export class RosterUploadModalComponent {
   setEmail(value: string): void {
     this.email.set(value);
     if (this.emailError()) this.emailError.set('');
-  }
-
-  downloadTemplate(): void {
-    const id = this.effectiveCohortId;
-    if (!id || !this.csvImportService || this.isDownloadingTemplate()) return;
-
-    this.isDownloadingTemplate.set(true);
-    this.templateError.set('');
-
-    this.csvImportService
-      .downloadTemplate(id)
-      .pipe(finalize(() => this.isDownloadingTemplate.set(false)))
-      .subscribe({
-        next: blob => {
-          if (this.blobSaver) {
-            this.blobSaver(blob, CSV_TEMPLATE_FILE_NAME);
-          }
-        },
-        error: (err: unknown) => {
-          const msg = err instanceof Error ? err.message : 'No se pudo descargar la plantilla CSV.';
-          this.templateError.set(msg);
-        },
-      });
   }
 
   /** Client-side guard so an obvious typo never becomes a request. */
@@ -565,6 +494,5 @@ export class RosterUploadModalComponent {
    */
   closeCsvSummary(): void {
     this.csvSummary.set(null);
-    this.cancelled.emit();
   }
 }

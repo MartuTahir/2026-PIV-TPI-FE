@@ -1,6 +1,13 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+
+import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
 import { ParameterHistoryEntry } from '../../data-access/parameter-history.model';
 import { ParameterHistoryService } from '../../data-access/parameter-history.service';
@@ -16,6 +23,10 @@ interface FakeResource<T> {
   hasValue?: () => boolean;
 }
 
+/** users-service lookup of one account; the history never reads the whole directory. */
+const PROFILE_URL = '/api/users/profile/';
+const USERS_URL = '/api/users';
+
 const entry: ParameterHistoryEntry = {
   version: 2,
   value: 12,
@@ -28,7 +39,9 @@ const entry: ParameterHistoryEntry = {
 describe('ParameterHistoryPageComponent', () => {
   let fixture: ComponentFixture<ParameterHistoryPageComponent>;
   let resource: FakeResource<ParameterHistoryEntry[]>;
-  let usersResource: FakeResource<AdminUser[]>;
+  let http: HttpTestingController;
+  /** Every author lookup the page sent, in order. */
+  let lookups: TestRequest[];
   let capturedKey: (() => string) | undefined;
 
   async function createFixture(state: {
@@ -36,8 +49,10 @@ describe('ParameterHistoryPageComponent', () => {
     isLoading?: boolean;
     error?: unknown;
     users?: AdminUser[];
+    /** Leaves the author lookups unanswered. */
     usersLoading?: boolean;
-    usersError?: unknown;
+    /** Makes every author lookup fail. */
+    usersError?: boolean;
   }): Promise<void> {
     resource = {
       value: (): ParameterHistoryEntry[] | undefined => state.value,
@@ -49,14 +64,6 @@ describe('ParameterHistoryPageComponent', () => {
       },
       reloadCalls: 0,
       hasValue: (): boolean => state.value !== undefined,
-    };
-    usersResource = {
-      value: (): AdminUser[] | undefined => state.users,
-      isLoading: (): boolean => state.usersLoading ?? false,
-      error: (): unknown => state.usersError ?? null,
-      reload: (): boolean => true,
-      reloadCalls: 0,
-      hasValue: (): boolean => state.users !== undefined,
     };
     await TestBed.configureTestingModule({
       imports: [ParameterHistoryPageComponent],
@@ -70,24 +77,56 @@ describe('ParameterHistoryPageComponent', () => {
               capturedKey = key;
               return resource as unknown as HttpResourceRef<ParameterHistoryEntry[] | undefined>;
             },
-            usersDirectoryResource: (): HttpResourceRef<AdminUser[] | undefined> =>
-              usersResource as unknown as HttpResourceRef<AdminUser[] | undefined>,
           },
         },
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([]),
       ],
     }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    lookups = [];
     fixture = TestBed.createComponent(ParameterHistoryPageComponent);
     fixture.componentRef.setInput('key', 'PAR-13');
     fixture.detectChanges();
+    if (!state.usersLoading) {
+      answerLookups(state.usersError ? 500 : (state.users ?? []));
+    }
   }
+
+  /**
+   * Answers every author lookup that is open: with the account of that id, with a 404 when
+   * `users` does not have it, or with the given error status for all of them.
+   */
+  function answerLookups(users: AdminUser[] | number): void {
+    let open = http.match(request => request.url.startsWith(PROFILE_URL));
+    while (open.length > 0) {
+      for (const request of open) {
+        lookups.push(request);
+        const user =
+          typeof users === 'number'
+            ? undefined
+            : users.find(candidate => request.request.url === PROFILE_URL + candidate.id);
+        if (user) {
+          request.flush(user);
+        } else {
+          const status = typeof users === 'number' ? users : 404;
+          request.flush({ message: 'x' }, { status, statusText: 'x' });
+        }
+      }
+      open = http.match(request => request.url.startsWith(PROFILE_URL));
+    }
+    fixture.detectChanges();
+  }
+
+  const lookedUpUrls = (): string[] => lookups.map(request => request.request.url);
 
   function element(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
   function authorName(): HTMLElement | null {
-    return element().querySelector<HTMLElement>('.version-meta strong[tabindex]');
+    return element().querySelector<HTMLElement>('.version-actor strong[tabindex]');
   }
 
   it('should query the history of the key from the route and follow its changes', async () => {
@@ -109,10 +148,8 @@ describe('ParameterHistoryPageComponent', () => {
   it('should show the previous and the new value with the unit of the parameter', async () => {
     await createFixture({ value: [entry] });
 
-    const values = Array.from(element().querySelectorAll('.value-box app-parameter-value'), node =>
-      node.textContent?.trim(),
-    );
-    expect(values).toEqual(['10 intentos', '12 intentos']);
+    expect(element().querySelector('.change .before')?.textContent?.trim()).toBe('10 intentos');
+    expect(element().querySelector('.change .after')?.textContent?.trim()).toBe('12 intentos');
   });
 
   it('should show object values as labelled values instead of JSON', async () => {
@@ -128,16 +165,19 @@ describe('ParameterHistoryPageComponent', () => {
     fixture.componentRef.setInput('key', 'PAR-01');
     fixture.detectChanges();
 
-    expect(element().querySelectorAll('.value-box dl').length).toBe(2);
-    expect(element().querySelector('.value-box')?.textContent).not.toContain('{');
+    const labels = Array.from(element().querySelectorAll('.change-label'), node =>
+      node.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Fácil', 'Medio', 'Difícil']);
+    expect(element().querySelector('.changes')?.textContent).not.toContain('{');
     expect(element().querySelector('pre')).toBeNull();
   });
 
   it('should show only the initial value for the first version', async () => {
     await createFixture({ value: [{ ...entry, version: 1, previousValue: null }] });
 
-    expect(element().querySelector('.diff-col.previous')).toBeNull();
-    expect(element().querySelectorAll('.value-box app-parameter-value').length).toBe(1);
+    expect(element().querySelector('.before')).toBeNull();
+    expect(element().querySelectorAll('.after').length).toBe(1);
   });
 
   it('should show the backend message and reload on retry', async () => {
@@ -172,13 +212,30 @@ describe('ParameterHistoryPageComponent', () => {
     expect(items[1].textContent).not.toContain('Vigente');
   });
 
+  it('should show only the options that changed and name the ones that did not', async () => {
+    await createFixture({
+      value: [
+        {
+          ...entry,
+          value: { easy: 100, hard: 500, medium: 250 },
+          previousValue: { easy: 80, hard: 500, medium: 250 },
+        },
+      ],
+    });
+    fixture.componentRef.setInput('key', 'PAR-01');
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('.change').length).toBe(1);
+    expect(element().querySelector('.unchanged')?.textContent).toContain('Medio, Difícil');
+  });
+
   it('should count the versions in the subtitle', async () => {
     await createFixture({ value: [entry] });
 
     expect(element().textContent).toContain('1 versión');
   });
 
-  it('should render the author full name, email and tooltip when found in users directory', async () => {
+  it('should render the author full name, email and tooltip when users-service knows the account', async () => {
     await createFixture({
       value: [entry],
       users: [
@@ -193,7 +250,7 @@ describe('ParameterHistoryPageComponent', () => {
       ],
     });
 
-    const meta = element().querySelector('.version-meta');
+    const meta = element().querySelector('.version-actor');
     expect(meta?.textContent).toContain('Luciano Paz');
     expect(meta?.textContent).toContain('(lpaz@example.com)');
     expect(authorName()?.textContent?.trim()).toBe('Luciano Paz');
@@ -270,7 +327,7 @@ describe('ParameterHistoryPageComponent', () => {
     });
   });
 
-  it('should resolve every author of the history once the users directory arrives', async () => {
+  it('should resolve every author of the history once the lookups answer', async () => {
     await createFixture({
       value: [entry, { ...entry, version: 1, previousValue: null, changedBy: 'SYSTEM_SEED' }],
       users: [
@@ -285,39 +342,187 @@ describe('ParameterHistoryPageComponent', () => {
       ],
     });
 
-    const names = Array.from(element().querySelectorAll('.version-meta strong[tabindex]'), node =>
+    const names = Array.from(element().querySelectorAll('.version-actor strong[tabindex]'), node =>
       node.textContent?.trim(),
     );
     expect(names).toEqual(['Luciano Paz', 'Sistema']);
   });
 
-  it('should fallback to changedBy when author is not in users directory', async () => {
+  it('should fallback to changedBy when users-service does not know the author', async () => {
     await createFixture({
       value: [entry],
       users: [],
     });
 
-    const meta = element().querySelector('.version-meta');
+    const meta = element().querySelector('.version-actor');
     expect(meta?.textContent).toContain('usr-admin-1');
   });
 
-  it('should show a loading label instead of the raw identifier while the directory loads', async () => {
+  it('should show a loading label instead of the raw identifier while the author is looked up', async () => {
     await createFixture({ value: [entry], users: undefined, usersLoading: true });
 
-    expect(element().querySelector('.version-meta')?.textContent).toContain('Cargando autor…');
-    expect(element().querySelector('.version-meta')?.textContent).not.toContain('usr-admin-1');
+    expect(element().querySelector('.version-actor')?.textContent).toContain('Cargando autor…');
+    expect(element().querySelector('.version-actor')?.textContent).not.toContain('usr-admin-1');
   });
 
-  it('should keep the author identifier and show no error when the directory fails', async () => {
+  it('should keep the author identifier and show no error when the lookup fails', async () => {
     await createFixture({
       value: [entry],
       users: undefined,
-      usersError: new HttpErrorResponse({ status: 500, error: { message: 'Caída' } }),
+      usersError: true,
     });
 
-    expect(element().querySelector('.version-meta')?.textContent).toContain('usr-admin-1');
+    expect(element().querySelector('.version-actor')?.textContent).toContain('usr-admin-1');
     expect(element().querySelector('generic-callout')).toBeNull();
     expect(element().textContent).toContain('Ajuste por calibración');
+  });
+
+  describe('author lookups', () => {
+    const luciano: AdminUser = {
+      id: 'usr-admin-1',
+      firstNames: 'Luciano',
+      lastNames: 'Paz',
+      email: 'lpaz@example.com',
+      role: 'ADMIN',
+      accountStatus: 'ACTIVE',
+    };
+    const mateo: AdminUser = { ...luciano, id: 'usr-admin-2', firstNames: 'Mateo', lastNames: 'C' };
+
+    const authorNames = (): (string | undefined)[] =>
+      Array.from(element().querySelectorAll('.version-actor strong[tabindex]'), node =>
+        node.textContent?.trim(),
+      );
+
+    it('should ask users-service only for the authors of the history, never for the directory', async () => {
+      await createFixture({
+        value: [
+          { ...entry, version: 2, changedBy: 'usr-admin-2' },
+          { ...entry, version: 1, changedBy: 'usr-admin-1' },
+        ],
+        users: [luciano, mateo],
+      });
+
+      expect(lookedUpUrls().sort()).toEqual([
+        `${PROFILE_URL}usr-admin-1`,
+        `${PROFILE_URL}usr-admin-2`,
+      ]);
+      expect(lookups.every(request => request.request.method === 'GET')).toBe(true);
+      http.expectNone(USERS_URL);
+      expect(authorNames()).toEqual(['Mateo C', 'Luciano Paz']);
+    });
+
+    it('should ask once for an author who wrote several versions', async () => {
+      await createFixture({
+        value: [
+          { ...entry, version: 3 },
+          { ...entry, version: 2 },
+          { ...entry, version: 1 },
+        ],
+        users: [luciano],
+      });
+
+      expect(lookedUpUrls()).toEqual([`${PROFILE_URL}usr-admin-1`]);
+      expect(authorNames()).toEqual(['Luciano Paz', 'Luciano Paz', 'Luciano Paz']);
+    });
+
+    it('should not ask users-service for system actors', async () => {
+      await createFixture({
+        value: [
+          { ...entry, version: 3, changedBy: 'SYSTEM_ALIGN' },
+          { ...entry, version: 2, changedBy: 'SYSTEM_SEED' },
+          { ...entry, version: 1, changedBy: 'SYSTEM' },
+        ],
+      });
+
+      expect(lookedUpUrls()).toEqual([]);
+      http.expectNone(() => true);
+      expect(authorNames()).toEqual(['Sistema', 'Sistema', 'Sistema']);
+    });
+
+    it('should mark every lookup as optional so a failure raises no global toast', async () => {
+      await createFixture({
+        value: [entry, { ...entry, version: 1, changedBy: 'usr-admin-2' }],
+        users: [luciano, mateo],
+      });
+
+      expect(lookups.length).toBe(2);
+      expect(lookups.every(request => request.request.context.get(SKIP_ERROR_TOAST))).toBe(true);
+    });
+
+    it('should keep the id of an author whose lookup fails and still name the others', async () => {
+      await createFixture({
+        value: [entry, { ...entry, version: 1, changedBy: 'usr-gone-9' }],
+        users: [luciano],
+      });
+
+      expect(authorNames()).toEqual(['Luciano Paz', 'usr-gone-9']);
+      expect(element().querySelector('generic-callout')).toBeNull();
+    });
+
+    it('should name each author as its own lookup answers, without waiting for the rest', async () => {
+      await createFixture({
+        value: [entry, { ...entry, version: 1, changedBy: 'usr-admin-2' }],
+        usersLoading: true,
+      });
+      expect(authorNames()).toEqual(['Cargando autor…', 'Cargando autor…']);
+
+      http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
+      fixture.detectChanges();
+
+      expect(authorNames()).toEqual(['Luciano Paz', 'Cargando autor…']);
+      http.expectOne(`${PROFILE_URL}usr-admin-2`).flush({}, { status: 403, statusText: 'x' });
+      fixture.detectChanges();
+      expect(authorNames()).toEqual(['Luciano Paz', 'usr-admin-2']);
+    });
+
+    it('should name an author whose account comes back with its id in another letter case', async () => {
+      await createFixture({ value: [entry], usersLoading: true });
+
+      // users-service normalizes the id: the answer does not carry the one that was asked for.
+      http.expectOne(`${PROFILE_URL}usr-admin-1`).flush({ ...luciano, id: 'USR-ADMIN-1' });
+      fixture.detectChanges();
+
+      expect(authorNames()).toEqual(['Luciano Paz']);
+    });
+
+    it('should ask again for the authors whose lookup failed when the history is reloaded', async () => {
+      await createFixture({
+        value: [entry, { ...entry, version: 1, changedBy: 'usr-admin-2' }],
+        usersLoading: true,
+      });
+      http.expectOne(`${PROFILE_URL}usr-admin-1`).flush(luciano);
+      http.expectOne(`${PROFILE_URL}usr-admin-2`).flush({}, { status: 503, statusText: 'x' });
+      fixture.detectChanges();
+      expect(authorNames()).toEqual(['Luciano Paz', 'usr-admin-2']);
+
+      fixture.componentInstance.reload();
+      fixture.detectChanges();
+
+      // Only the failed author is asked for again; the resolved one keeps its name.
+      expect(resource.reloadCalls).toBe(1);
+      http.expectNone(`${PROFILE_URL}usr-admin-1`);
+      expect(authorNames()).toEqual(['Luciano Paz', 'Cargando autor…']);
+      http.expectOne(`${PROFILE_URL}usr-admin-2`).flush(mateo);
+      fixture.detectChanges();
+      expect(authorNames()).toEqual(['Luciano Paz', 'Mateo C']);
+    });
+
+    it('should not ask again for an author users-service does not know when the history is reloaded', async () => {
+      await createFixture({ value: [entry], users: [] });
+      expect(authorNames()).toEqual(['usr-admin-1']);
+
+      fixture.componentInstance.reload();
+      fixture.detectChanges();
+
+      http.expectNone(request => request.url.startsWith(PROFILE_URL));
+      expect(authorNames()).toEqual(['usr-admin-1']);
+    });
+
+    it('should encode an author identifier that is not a plain id', async () => {
+      await createFixture({ value: [{ ...entry, changedBy: 'a/b c' }] });
+
+      expect(lookedUpUrls()).toEqual([`${PROFILE_URL}a%2Fb%20c`]);
+    });
   });
 
   it('should display Sistema when changedBy is SYSTEM or SYSTEM_SEED', async () => {
@@ -325,7 +530,7 @@ describe('ParameterHistoryPageComponent', () => {
       value: [{ ...entry, changedBy: 'SYSTEM_SEED' }],
     });
 
-    const meta = element().querySelector('.version-meta');
+    const meta = element().querySelector('.version-actor');
     expect(meta?.textContent).toContain('Sistema');
   });
 });

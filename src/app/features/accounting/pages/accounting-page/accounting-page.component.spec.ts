@@ -1,4 +1,5 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -15,21 +16,37 @@ import type {
   BackendHistoryPage,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
-import { USER_ACCOUNTING_MOCK } from '../../data-access/accounting.mock';
-import type { CourseAccounting, UserAccounting } from '../../data-access/accounting.models';
-import { AccountingService } from '../../data-access/accounting.service';
+import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
+import type { CourseAccounting } from '../../data-access/accounting.models';
+import {
+  CourseAccountingRef,
+  CourseAccountingService,
+  EquipSummaryRef,
+  PendingPurchasesRef,
+} from '../../data-access/course-accounting.service';
+import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 interface State {
   loading?: boolean;
   error?: boolean;
+  /** What the failed request threw; a generic error when not set. */
+  failure?: unknown;
 }
+
+const failureOf = (state: State | undefined): unknown =>
+  state?.error ? (state.failure ?? new Error('boom')) : undefined;
+
+/** An Accounting `ErrorApi` answer, already in camelCase as the interceptor leaves it. */
+const apiError = (status: number, error: string, requestId?: string): HttpErrorResponse =>
+  new HttpErrorResponse({ status, error: { status, error, requestId } });
 
 const stubResource = <T>(value: T | undefined, state: State = {}): HttpResourceRef<T | undefined> =>
   ({
     value: () => value,
     isLoading: () => state.loading ?? false,
-    error: () => (state.error ? new Error('boom') : undefined),
+    error: () => failureOf(state),
     reload: vi.fn<() => void>(),
   }) as unknown as HttpResourceRef<T | undefined>;
 
@@ -59,6 +76,9 @@ type LivesPage = BackendHistoryPage<BackendLivesMovement>;
 interface Options {
   coins?: CoinsPage;
   lives?: LivesPage;
+  /** State of the enrollments request, the list of courses. */
+  enrollments?: State;
+  /** State of the picked course request. */
   accounting?: State;
   /** State of the coins ledger request. */
   coinsState?: State;
@@ -75,27 +95,72 @@ interface Opened {
   host: HTMLElement;
   asked: Asked;
   harness: RouterTestingHarness;
-  accounting: HttpResourceRef<UserAccounting | undefined>;
+  enrollments: HttpResourceRef<BackendCourseEnrollment[] | undefined>;
+  accounting: CourseAccountingRef;
   coins: HttpResourceRef<CoinsPage | undefined>;
   lives: HttpResourceRef<LivesPage | undefined>;
+  /** Course the equipment summary is asked for; `undefined` while it is not asked. */
+  summaryCourse: () => string | undefined;
+  summary: EquipSummaryRef;
+  /** Course the purchases in progress are asked for; `undefined` while they are not asked. */
+  purchasesCourse: () => string | undefined;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
   const asked = {} as Asked;
-  const accounting = stubResource<UserAccounting>(
-    options.accounting?.error
-      ? undefined
-      : { ...USER_ACCOUNTING_MOCK, courses: options.courses ?? USER_ACCOUNTING_MOCK.courses },
-    options.accounting,
-  );
+  const courses = options.courses ?? COURSES_FIXTURE;
+  const listed = !options.enrollments?.loading && !options.enrollments?.error;
+  const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
+  const loaded = !options.accounting?.loading && !options.accounting?.error;
+  let accounting = {} as CourseAccountingRef;
+  const purchasesAsked: (() => string | undefined)[] = [];
+  const pendingPurchases = (courseId: () => string | undefined): PendingPurchasesRef => {
+    purchasesAsked.push(courseId);
+    return {
+      value: computed(() => (courseId() ? [] : undefined)),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn<() => void>(),
+    };
+  };
+  const summaryAsked: (() => string | undefined)[] = [];
+  let summary = {} as EquipSummaryRef;
+  const equipSummary = (courseId: () => string | undefined): EquipSummaryRef => {
+    summaryAsked.push(courseId);
+    summary = {
+      value: computed(() =>
+        courseId() ? { currentLives: 3, reservedLives: 1, equipped: [], reserved: [] } : undefined,
+      ),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn<() => void>(),
+    };
+    return summary;
+  };
+  const courseAccounting = (courseId: () => string | undefined): CourseAccountingRef => {
+    accounting = {
+      value: computed(() => (loaded ? courses.find(c => c.courseId === courseId()) : undefined)),
+      isLoading: signal(options.accounting?.loading ?? false),
+      error: signal(failureOf(options.accounting)),
+      reload: vi.fn<() => void>(),
+    };
+    return accounting;
+  };
   const coins = stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
   const lives = stubResource(options.lives ?? movementsPage([], 0));
   TestBed.configureTestingModule({
     providers: [
+      provideSpanishI18n(),
       provideRouter([{ path: 'accounting', children: ACCOUNTING_ROUTES }]),
       {
-        provide: AccountingService,
-        useValue: { userAccounting: accounting, equipItem: vi.fn(), unequipItem: vi.fn() },
+        provide: CourseAccountingService,
+        useValue: {
+          enrollments,
+          courses: signal(listed ? courses : []),
+          courseAccounting,
+          equipSummary,
+          pendingPurchases,
+        },
       },
       {
         provide: AccountingApiService,
@@ -119,12 +184,23 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const harness = await RouterTestingHarness.create();
   await harness.navigateByUrl(url, AccountingPageComponent);
   harness.detectChanges();
-  return { host: harness.routeNativeElement!, asked, harness, accounting, coins, lives };
+  return {
+    host: harness.routeNativeElement!,
+    asked,
+    harness,
+    enrollments,
+    accounting,
+    coins,
+    lives,
+    summaryCourse: () => summaryAsked[0]?.(),
+    summary,
+    purchasesCourse: () => purchasesAsked[0]?.(),
+  };
 }
 
 describe('AccountingPageComponent', () => {
   describe('picked course', () => {
-    const [first, second, third] = USER_ACCOUNTING_MOCK.courses;
+    const [first, second, third] = COURSES_FIXTURE;
     const crumb = (host: HTMLElement): string =>
       host.querySelector('app-economy-breadcrumb')?.textContent ?? '';
     const link = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
@@ -170,7 +246,7 @@ describe('AccountingPageComponent', () => {
       const { host, harness } = await open(`/accounting?course=${second.courseId}`);
 
       Array.from(host.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Equipar ítems'))
+        .find(button => button.textContent?.includes('Ver inventario'))
         ?.click();
       await settle(harness);
 
@@ -255,7 +331,7 @@ describe('AccountingPageComponent', () => {
   });
 
   describe('sections and states', () => {
-    const [first] = USER_ACCOUNTING_MOCK.courses;
+    const [first] = COURSES_FIXTURE;
     const DAY = 24 * 60 * 60 * 1000;
     const daysAgo = (iso: string | undefined): number =>
       (Date.now() - new Date(iso ?? '').getTime()) / DAY;
@@ -283,23 +359,127 @@ describe('AccountingPageComponent', () => {
       const { host } = await open('/accounting/inventory');
 
       expect(host.querySelector('generic-subtitle')?.textContent).not.toContain('Tocá');
-      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain('Arrastrá');
+      expect(host.querySelector('app-economy-inventory .hint')?.textContent).toContain(
+        'todavía no está disponible',
+      );
     });
 
-    it('shows a spinner while the economy loads', async () => {
-      const { host } = await open('/accounting', { accounting: { loading: true } });
+    it('shows the equipment summary of the picked course in the inventory', async () => {
+      const { host, summaryCourse } = await open('/accounting/inventory');
+
+      expect(summaryCourse()).toBe(first.courseId);
+      expect(host.querySelector('app-equip-summary')?.textContent).toContain('Vidas');
+    });
+
+    it('shows the purchases in progress of the picked course in the wallet', async () => {
+      const { host, purchasesCourse } = await open('/accounting');
+
+      expect(purchasesCourse()).toBe(first.courseId);
+      expect(host.querySelector('app-pending-purchases')?.textContent).toContain(
+        'No tenés compras en curso',
+      );
+    });
+
+    it('does not ask for the purchases in progress in the inventory', async () => {
+      const { host, purchasesCourse } = await open('/accounting/inventory');
+
+      expect(purchasesCourse()).toBeUndefined();
+      expect(host.querySelector('app-pending-purchases')).toBeNull();
+    });
+
+    it('does not ask for the equipment summary in the wallet', async () => {
+      const { host, summaryCourse } = await open('/accounting');
+
+      expect(summaryCourse()).toBeUndefined();
+      expect(host.querySelector('app-equip-summary')).toBeNull();
+    });
+
+    it('shows a spinner while the courses load', async () => {
+      const { host } = await open('/accounting', { enrollments: { loading: true } });
 
       expect(host.querySelector('generic-spinner')).not.toBeNull();
       expect(host.querySelector('app-economy-nav')).toBeNull();
     });
 
-    it('offers a retry when the economy fails to load', async () => {
+    it('offers a retry when the courses fail to load, without sample courses', async () => {
+      const { host, enrollments } = await open('/accounting', {
+        enrollments: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE') },
+      });
+
+      expect(host.textContent).toContain('El servicio no está disponible');
+      expect(host.querySelector('generic-tabs')).toBeNull();
+      button(host, 'Reintentar')?.click();
+
+      expect(enrollments.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the course tabs while the picked course loads', async () => {
+      const { host } = await open('/accounting', { accounting: { loading: true } });
+
+      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats')).toBeNull();
+    });
+
+    it('offers a retry when the picked course fails, without sample data', async () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
+      expect(host.querySelector('generic-tabs')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reloads the equipment summary too from the retry of a failed course', async () => {
+      const { host, accounting, summary } = await open('/accounting/inventory', {
+        accounting: { error: true },
+      });
+
+      button(host, 'Reintentar')?.click();
+
+      expect(accounting.reload).toHaveBeenCalledTimes(1);
+      expect(summary.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the account does not exist yet on a 404 ACCOUNT_NOT_FOUND', async () => {
+      const { host, accounting } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(404, 'ACCOUNT_NOT_FOUND') },
+      });
+
+      expect(host.textContent).toContain('Todavía no tenés cuenta en este curso');
+      button(host, 'Reintentar')?.click();
+      expect(accounting.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a bare 404 as an unavailable service, not as a missing account', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: new HttpErrorResponse({ status: 404 }) },
+      });
+
+      expect(host.textContent).toContain('El servicio no está disponible');
+      expect(host.textContent).not.toContain('Todavía no tenés cuenta');
+    });
+
+    it('explains a 403 without offering a retry', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(403, 'ACCESS_FORBIDDEN') },
+      });
+
+      expect(host.textContent).toContain('solo para los alumnos del curso');
+      expect(button(host, 'Reintentar')).toBeUndefined();
+    });
+
+    it('shows the request id of a 503 so the case can be found in the logs', async () => {
+      const { host } = await open('/accounting', {
+        accounting: { error: true, failure: apiError(503, 'DEPENDENCY_UNAVAILABLE', 'req-7') },
+      });
+
+      expect(host.textContent).toContain('El servicio no está disponible');
+      expect(host.querySelector('app-accounting-load-error .reference')?.textContent).toContain(
+        'req-7',
+      );
     });
 
     it('says so when the student has no courses', async () => {

@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -27,6 +28,7 @@ const SECTION: SectionResponse = {
 
 class FacadeStub {
   readonly cohort = signal<{ id: string } | null>({ id: 'cohort-1' });
+  readonly canWrite = signal(true);
 }
 
 class SectionsServiceStub {
@@ -41,6 +43,19 @@ class SectionsServiceStub {
       error: this.error,
       reload: () => true,
     } as unknown as HttpResourceRef<SectionResponse | undefined>;
+  }
+
+  listCohortSections(): HttpResourceRef<{ content: SectionResponse[] }> {
+    return {
+      value: signal({ content: [SECTION] }),
+      isLoading: signal(false),
+      error: signal<unknown>(undefined),
+      reload: () => true,
+    } as unknown as HttpResourceRef<{ content: SectionResponse[] }>;
+  }
+
+  createSection(): Observable<SectionResponse> {
+    return of(SECTION);
   }
 }
 
@@ -71,7 +86,10 @@ describe('CohortSectionDetailPageComponent', () => {
   it('renders the section detail on success', () => {
     expect(compiled.querySelector('.detail-title')?.textContent).toContain('Unidad 1');
     expect(compiled.textContent).toContain('Contenido inicial');
-    expect(compiled.textContent).toContain('4');
+    expect(compiled.textContent).not.toContain('Orden');
+    expect(compiled.textContent).not.toContain('Actividades activas');
+    expect(compiled.textContent).not.toContain('Visibilidad');
+    expect(compiled.textContent).toContain('Añadir contenido');
   });
 
   it('shows the loading spinner', () => {
@@ -96,5 +114,15 @@ describe('CohortSectionDetailPageComponent', () => {
 
     component.goBack();
     expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+  });
+
+  it('toggles subsection disclosure state', () => {
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+
+    component.setSubsectionOpen('subsection-1', false);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(false);
+
+    component.setSubsectionOpen('subsection-1', true);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
   });
 });

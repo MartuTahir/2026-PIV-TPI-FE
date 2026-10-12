@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
-import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CsvImportResult } from './csv-import.models';
 import { MANUAL_DUPLICATE_MESSAGE, ManualEnrollmentResult } from './roster-upload.models';
@@ -136,36 +135,57 @@ describe('RosterUploadService', () => {
     ).toBeTruthy();
   });
 
-  it('returns the parsed CSV result untouched', () => {
-    const result: CsvImportResult = {
-      processedCount: 2,
-      addedCount: 2,
-      duplicateCount: 0,
-      rejectedCount: 0,
-      errors: [],
-    };
-    http.postResponse = of(result);
-
-    let received: CsvImportResult | undefined;
-    service.importCsv('c', new File(['x'], 'p.csv')).subscribe(value => (received = value));
-
-    expect(received).toEqual(result);
-  });
-
-  it('normalizes duplicatesCount and rowNumber from backend DTO', () => {
+  it('normalizes the CSV summary into the counters the UI reads', () => {
     http.postResponse = of({
-      processedCount: 5,
-      addedCount: 2,
-      duplicatesCount: 2,
-      rejectedCount: 1,
-      errors: [{ rowNumber: 4, field: 'email', message: 'duplicado' }],
+      processedCount: 2,
+      addedCount: 1,
+      duplicateCount: 1,
+      rejectedCount: 0,
+      errors: [{ rowNumber: 4, field: 'institutional_email', message: 'duplicado' }],
     });
 
     let received: CsvImportResult | undefined;
     service.importCsv('c', new File(['x'], 'p.csv')).subscribe(value => (received = value));
 
-    expect(received?.duplicateCount).toBe(2);
-    expect(received?.errors[0].row).toBe(4);
+    expect(received).toEqual({
+      processedCount: 2,
+      addedCount: 1,
+      duplicateCount: 1,
+      rejectedCount: 0,
+      errors: [{ rowNumber: 4, field: 'institutional_email', message: 'duplicado' }],
+    });
+  });
+
+  it('turns an empty body into a zeroed summary instead of crashing', () => {
+    // The backend answers 200, but a stripped payload or a 204 from an
+    // intermediary must not blow up `result.processedCount` in the modal.
+    http.postResponse = of(undefined);
+
+    let received: CsvImportResult | undefined;
+    service.importCsv('c', new File(['x'], 'p.csv')).subscribe(value => (received = value));
+
+    expect(received).toEqual({
+      processedCount: 0,
+      addedCount: 0,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
+  });
+
+  it('defaults a partial summary counter to zero', () => {
+    http.postResponse = of({ addedCount: 3 });
+
+    let received: CsvImportResult | undefined;
+    service.importCsv('c', new File(['x'], 'p.csv')).subscribe(value => (received = value));
+
+    expect(received).toEqual({
+      processedCount: 0,
+      addedCount: 3,
+      duplicateCount: 0,
+      rejectedCount: 0,
+      errors: [],
+    });
   });
 
   describe('manual alta metrics', () => {
@@ -213,40 +233,19 @@ describe('RosterUploadService', () => {
       expect(received?.errors).toEqual([]);
     });
 
-    it('recognizes duplicate when error body provides detail instead of message', () => {
+    it('recognises a duplicate reported as an RFC 7807 detail', () => {
       http.postResponse = new Observable(subscriber =>
         subscriber.error(
           new HttpErrorResponse({
             status: 400,
             statusText: 'Bad Request',
-            error: { detail: MANUAL_DUPLICATE_MESSAGE },
-          }),
-        ),
-      );
-
-      let received: ManualEnrollmentResult | undefined;
-      service
-        .enrollManually('c', { institutionalEmail: 'a@alumnos.frc.utn.edu.ar' })
-        .subscribe(value => (received = value));
-
-      expect(received?.addedCount).toBe(0);
-      expect(received?.duplicateCount).toBe(1);
-    });
-
-    it('recognizes duplicate when error is an ApiError', () => {
-      http.postResponse = new Observable(subscriber =>
-        subscriber.error(
-          new ApiError(
-            {
+            error: {
               type: 'about:blank',
-              title: MANUAL_DUPLICATE_MESSAGE,
+              title: 'Bad Request',
               status: 400,
               detail: MANUAL_DUPLICATE_MESSAGE,
-              instance: '/endpoint',
-              requestId: 'req-1',
             },
-            null,
-          ),
+          }),
         ),
       );
 

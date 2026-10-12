@@ -28,62 +28,8 @@
       No se registran cambios históricos adicionales para el parámetro {{ key() }}.
     </generic-callout>
   } @else {
-    <ol class="version-list">
-      @for (entry of versions(); track entry.version; let first = $first) {
-        <li>
-          <generic-card padding="md">
-            <div class="version">
-              <generic-badge [tone]="first ? 'primary' : 'neutral'" size="sm">
-                v{{ entry.version }}
-              </generic-badge>
-              <div class="version-meta">
-                <span>
-                  @if (first) {
-                    <strong>Vigente</strong>
-                    ·
-                  }
-                  Cargó
-                  <!-- TODO(ui-kit#63): drop the manual aria-describedby once GenericTooltip describes the focused element and closes with Esc -->
-                  <generic-tooltip #authorTip [text]="entry.author.tooltip" position="top">
-                    <strong
-                      tabindex="0"
-                      [attr.aria-describedby]="authorTip.visible() ? authorTip.tooltipId : null"
-                    >
-                      {{ entry.author.displayName }}
-                    </strong>
-                  </generic-tooltip>
-                  @if (entry.author.email) {
-                    <span class="author-email">({{ entry.author.email }})</span>
-                  }
-                </span>
-                <span class="when">{{ entry.changedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
-              </div>
-              <p class="version-reason">{{ entry.reason }}</p>
-              <div class="version-diff">
-                @if (entry.version > 1) {
-                  <div class="diff-row">
-                    <span class="k">Valor</span>
-                    <div class="value-box diff-col previous diff-old">
-                      <app-parameter-value [value]="entry.previousValue" [parameterKey]="key()" />
-                    </div>
-                    <span aria-hidden="true">→</span>
-                    <div class="value-box diff-col current diff-new">
-                      <app-parameter-value [value]="entry.value" [parameterKey]="key()" />
-                    </div>
-                  </div>
-                } @else {
-                  <div class="diff-row">
-                    <span class="k">Valor inicial</span>
-                    <div class="value-box diff-col current diff-new">
-                      <app-parameter-value [value]="entry.value" [parameterKey]="key()" />
-                    </div>
-                  </div>
-                }
-              </div>
-            </div>
-          </generic-card>
-        </li>
-      }
-    </ol>
+    <div class="versions-scroll">
+      <app-parameter-history-list [versions]="versions()" [parameterKey]="key()" />
+    </div>
   }
 </section>

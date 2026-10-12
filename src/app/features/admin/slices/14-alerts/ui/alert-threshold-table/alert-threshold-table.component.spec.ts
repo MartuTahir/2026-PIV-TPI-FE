@@ -57,7 +57,17 @@ describe('AlertThresholdTableComponent', () => {
     expect(rows.length).toBe(2);
   });
 
-  it('emits edit event when clicking edit button', () => {
+  /** Opens the three-dots menu of the first row and picks an item by its label. */
+  function pickRowAction(label: string): void {
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('tbody tr app-row-actions-menu button')!.click();
+    fixture.detectChanges();
+    Array.from(root.querySelectorAll<HTMLElement>('tbody tr [role="menuitem"]'))
+      .find(item => item.textContent?.trim() === label)!
+      .click();
+  }
+
+  it('emits edit event when picking Editar in the row menu', () => {
     fixture.componentRef.setInput('thresholds', mockThresholds);
     fixture.detectChanges();
 
@@ -66,10 +76,22 @@ describe('AlertThresholdTableComponent', () => {
       editedThreshold = th;
     });
 
-    const root = fixture.nativeElement as HTMLElement;
-    const editBtn = root.querySelector<HTMLButtonElement>('tbody tr generic-button button')!;
-    editBtn.click();
+    pickRowAction('Editar');
 
     expect(editedThreshold).toEqual(mockThresholds[0]);
+  });
+
+  it('emits delete event when picking Eliminar in the row menu', () => {
+    fixture.componentRef.setInput('thresholds', mockThresholds);
+    fixture.detectChanges();
+
+    let deletedThreshold: AlertThreshold | undefined;
+    component.delete.subscribe((th: AlertThreshold) => {
+      deletedThreshold = th;
+    });
+
+    pickRowAction('Eliminar');
+
+    expect(deletedThreshold).toEqual(mockThresholds[0]);
   });
 });
