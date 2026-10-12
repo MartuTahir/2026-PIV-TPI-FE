@@ -1828,7 +1828,10 @@ export class CourseCohortFormModalComponent {
     const descVal = this.description().trim() || undefined;
     const colorVal = this.color() || undefined;
     const visVal = this.visibility() || undefined;
-    const dispNameVal = this.displayName().trim() || undefined;
+    const selectedCourseBase = this.courseBases().find(c => c.id === this.courseBaseId());
+    const enteredDisplayName = this.displayName().trim();
+    const dispNameVal =
+      enteredDisplayName.length > 0 ? enteredDisplayName : (selectedCourseBase?.name ?? undefined);
     const gitOrg = this.gitOrganization().trim() || undefined;
     const tagsList = this.tags()
       .split(',')
@@ -1837,6 +1840,12 @@ export class CourseCohortFormModalComponent {
     const maxStudentsNum = this.maxStudents().trim()
       ? Number(this.maxStudents().trim())
       : undefined;
+    const profsList = assigned.map(p => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      role: p.role ?? 'Profesor',
+    }));
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
       ...(dispNameVal ? { displayName: dispNameVal } : {}),
@@ -1851,6 +1860,7 @@ export class CourseCohortFormModalComponent {
       ...(maxStudentsNum ? { maxStudents: maxStudentsNum } : {}),
       ...(enrollStart ? { enrollmentStartDate: enrollStart } : {}),
       ...(deadline ? { enrollmentDeadline: deadline } : {}),
+      ...(profsList.length > 0 ? { professors: profsList } : {}),
     };
 
     this.submitted.emit({

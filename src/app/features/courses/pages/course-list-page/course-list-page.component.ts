@@ -1,5 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -383,7 +390,11 @@ export class CourseListPageComponent {
     return cohorts
       .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
       .map(cohort => {
-        const acc = courseAccountingMap.get(cohort.id);
+        const acc = courseAccountingMap.get(cohort.id) ?? {
+          lives: 5,
+          maxLives: 5,
+          coins: 0,
+        };
         return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
       });
   });
@@ -410,12 +421,14 @@ export class CourseListPageComponent {
   ];
 
   constructor() {
-    if (this.isStudentView()) {
-      // The student list tabs (En curso / Historial) filter client-side, so
-      // load every cohort in one page instead of the board's paginated view.
-      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
-      this.facade.setTab('ALL');
-    }
+    effect(() => {
+      if (this.isStudentView()) {
+        // The student list tabs (En curso / Historial) filter client-side, so
+        // load every cohort in one page instead of the board's paginated view.
+        this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
+        this.facade.setTab('ALL');
+      }
+    });
   }
 
   readonly selectedTab = this.facade.selectedTab;

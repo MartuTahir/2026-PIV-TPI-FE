@@ -160,11 +160,26 @@ describe('CourseCohortFormModalComponent', () => {
       professorIds: ['prof-1', 'prof-2'],
       settings: {
         modality: 'HYBRID',
+        displayName: 'Programación IV',
         startTime: '18:30',
         endTime: '22:30',
         classroom: 'Aula 304',
         maxStudents: 45,
         enrollmentDeadline: '2027-04-15',
+        professors: [
+          {
+            id: 'prof-1',
+            name: 'Prof. Casamayor',
+            email: 'casamayor@utn.edu.ar',
+            role: 'Profesor',
+          },
+          {
+            id: 'prof-2',
+            name: 'Prof. Martín González',
+            email: 'mgonzalez@utn.edu.ar',
+            role: 'Profesor',
+          },
+        ],
         visibility: 'PRIVATE',
       },
       aiEnabled: true,
