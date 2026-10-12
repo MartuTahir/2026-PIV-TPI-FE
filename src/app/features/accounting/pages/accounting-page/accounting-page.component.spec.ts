@@ -22,6 +22,7 @@ import {
   CourseAccountingRef,
   CourseAccountingService,
   EquipSummaryRef,
+  PendingPurchasesRef,
 } from '../../data-access/course-accounting.service';
 import type { BackendCourseEnrollment } from '../../data-access/course-http/course-enrollments-api.service';
 import { AccountingPageComponent } from './accounting-page.component';
@@ -100,6 +101,8 @@ interface Opened {
   lives: HttpResourceRef<LivesPage | undefined>;
   /** Course the equipment summary is asked for; `undefined` while it is not asked. */
   summaryCourse: () => string | undefined;
+  /** Course the purchases in progress are asked for; `undefined` while they are not asked. */
+  purchasesCourse: () => string | undefined;
 }
 
 async function open(url: string, options: Options = {}): Promise<Opened> {
@@ -109,6 +112,16 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const enrollments = stubResource<BackendCourseEnrollment[]>([], options.enrollments);
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
+  const purchasesAsked: (() => string | undefined)[] = [];
+  const pendingPurchases = (courseId: () => string | undefined): PendingPurchasesRef => {
+    purchasesAsked.push(courseId);
+    return {
+      value: computed(() => (courseId() ? [] : undefined)),
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn<() => void>(),
+    };
+  };
   const summaryAsked: (() => string | undefined)[] = [];
   const equipSummary = (courseId: () => string | undefined): EquipSummaryRef => {
     summaryAsked.push(courseId);
@@ -143,6 +156,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           courses: signal(listed ? courses : []),
           courseAccounting,
           equipSummary,
+          pendingPurchases,
         },
       },
       {
@@ -176,6 +190,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     coins,
     lives,
     summaryCourse: () => summaryAsked[0]?.(),
+    purchasesCourse: () => purchasesAsked[0]?.(),
   };
 }
 
@@ -350,6 +365,22 @@ describe('AccountingPageComponent', () => {
 
       expect(summaryCourse()).toBe(first.courseId);
       expect(host.querySelector('app-equip-summary')?.textContent).toContain('Vidas');
+    });
+
+    it('shows the purchases in progress of the picked course in the wallet', async () => {
+      const { host, purchasesCourse } = await open('/accounting');
+
+      expect(purchasesCourse()).toBe(first.courseId);
+      expect(host.querySelector('app-pending-purchases')?.textContent).toContain(
+        'No tenés compras en curso',
+      );
+    });
+
+    it('does not ask for the purchases in progress in the inventory', async () => {
+      const { host, purchasesCourse } = await open('/accounting/inventory');
+
+      expect(purchasesCourse()).toBeUndefined();
+      expect(host.querySelector('app-pending-purchases')).toBeNull();
     });
 
     it('does not ask for the equipment summary in the wallet', async () => {

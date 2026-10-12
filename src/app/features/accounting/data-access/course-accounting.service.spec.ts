@@ -243,4 +243,42 @@ describe('CourseAccountingService', () => {
       expect(summary.value()).toBeUndefined();
     });
   });
+
+  describe('pendingPurchases', () => {
+    const HOLDS_URL = '/api/accounting/courses/c-1/accounts/me/coin-holds';
+
+    it('reads the own PENDING coin holds of the course', async () => {
+      currentUser.set(STUDENT);
+      const purchases = TestBed.runInInjectionContext(() =>
+        service().pendingPurchases(() => 'c-1'),
+      );
+      await settle();
+      http.expectOne(ENROLLMENTS_URL).flush([]);
+
+      http.expectOne(HOLDS_URL).flush({
+        activeHolds: [
+          {
+            holdId: 'h-1',
+            orderId: 'o-1',
+            orderType: 'DIRECT_PURCHASE',
+            amount: 50,
+            expiresAt: '2026-10-12T15:30:00Z',
+          },
+        ],
+      });
+      await settle();
+
+      expect(purchases.value()?.map(p => [p.holdId, p.amount])).toEqual([['h-1', 50]]);
+    });
+
+    it('asks nothing while nobody is signed in or no course is picked', async () => {
+      const purchases = TestBed.runInInjectionContext(() =>
+        service().pendingPurchases(() => 'c-1'),
+      );
+      await settle();
+
+      http.expectNone(r => r.url.includes('coin-holds'));
+      expect(purchases.value()).toBeUndefined();
+    });
+  });
 });

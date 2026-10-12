@@ -200,6 +200,7 @@ export class EntityEditorDialogComponent {
     if (val === 'space') return 'space';
     if (val === 'zombie') return 'zombie';
     if (val === 'cyberpunk') return 'cyberpunk';
+    if (val === 'cemetery') return 'cemetery';
     return 'meadow';
   }
 

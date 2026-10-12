@@ -58,7 +58,13 @@ const snapshot = (overrides: Partial<TrackingSnapshot> = {}): TrackingSnapshot =
   attempts: [attempt()],
   enrollments: [enrollment()],
   roster: [
-    { studentNumber: '40510', firstName: 'Test', lastName: 'Student', institutionalEmail: '' },
+    {
+      studentNumber: '40510',
+      firstName: 'Test',
+      lastName: 'Student',
+      institutionalEmail: '',
+      status: 'ENROLLED',
+    },
   ],
   failedStudentIds: [],
   rosterUnavailable: false,

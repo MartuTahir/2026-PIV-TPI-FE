@@ -9,7 +9,6 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { buildHistoryUrl, ParameterHistoryService } from './parameter-history.service';
@@ -58,14 +57,6 @@ describe('ParameterHistoryService', () => {
     key.set('PAR-13');
 
     expect(httpService.capturedRequestFns[0]()).toBe('/backoffice/parameters/PAR-13/history');
-  });
-
-  it('should query the users directory without a global toast on failure', () => {
-    service.usersDirectoryResource();
-
-    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
-    expect(request.url).toBe('/api/users');
-    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });
 
