@@ -455,6 +455,7 @@
     "remove": "Eliminar",
     "loadContent": "Cargar contenido",
     "create": "Crear desafío",
+    "marketplace": "Marketplace",
     "theoreticalBank": "Desafíos teóricos",
     "loading": "Cargando desafíos…",
     "errorTitle": "Error al cargar desafíos",
@@ -2494,6 +2495,60 @@
       "BASIC": "Básico",
       "MEDIUM": "Intermedio",
       "ADVANCED": "Avanzado"
+    },
+    "preview": {
+      "open": "Vista previa",
+      "openNamed": "Vista previa de {{ title }}",
+      "title": "Vista previa del desafío",
+      "close": "Cerrar vista previa",
+      "loading": "Cargando la vista previa…",
+      "errorTitle": "No pudimos cargar la vista previa",
+      "retry": "Reintentar",
+      "contentLabel": "Contenido visible del desafío",
+      "totalPoints": "Puntaje total",
+      "staleTitle": "El contenido cambió desde la publicación",
+      "staleRevision": "No mostramos las preguntas actuales porque todavía no están compartidas. El autor debe volver a publicar el desafío para actualizar la vista previa y permitir copias.",
+      "settingsTitle": "Configuración del cuestionario",
+      "settingsSummary": "Cómo se presenta y se corrige el contenido.",
+      "correctionLabel": "Corrección",
+      "gradeScale": "Escala de nota",
+      "quizModeLabel": "Modo de cuestionario",
+      "presentationModeLabel": "Presentación",
+      "navigationLabel": "Navegación",
+      "levelKindLabel": "Tipo de nivel",
+      "questionsTitle": "Preguntas",
+      "points": "{{ points }} puntos",
+      "optionsLabel": "Opciones de respuesta visibles",
+      "unknownQuestionType": "Tipo de pregunta no disponible",
+      "noQuestions": "Este desafío no tiene preguntas para mostrar",
+      "noQuestionsDetail": "El autor podrá agregar preguntas y volver a publicar el desafío.",
+      "correction": {
+        "IMMEDIATE": "Corrección inmediata",
+        "DEFERRED": "Corrección diferida"
+      },
+      "quizMode": {
+        "STANDARD": "Estándar",
+        "WIZARD": "Cuestionario del mago"
+      },
+      "presentationMode": {
+        "CLASSIC": "Clásica",
+        "ARCADE": "Arcade"
+      },
+      "navigation": {
+        "FREE": "Libre",
+        "FORWARD_ONLY": "Solo hacia adelante"
+      },
+      "levelKind": {
+        "WALKWAY": "Pasarela",
+        "TOWER": "Torre"
+      },
+      "errors": {
+        "gone": "Este desafío ya no está compartido.",
+        "noContent": "Teóricos ya no tiene el contenido de este desafío.",
+        "unavailable": "Teóricos no está disponible. Probá de nuevo en unos minutos.",
+        "forbidden": "Solo los profesores pueden ver el marketplace de desafíos.",
+        "generic": "No se pudo cargar la vista previa. Probá de nuevo."
+      }
     }
   },
   "admin": {

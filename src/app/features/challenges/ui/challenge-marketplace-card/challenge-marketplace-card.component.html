@@ -50,6 +50,14 @@
       >
         {{ 'challengeMarketplace.copy.button' | t }}
       </button>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        [ariaLabel]="'challengeMarketplace.preview.openNamed' | t: { title: challenge().title }"
+        (click)="previewRequested.emit(challenge())"
+      >
+        {{ 'challengeMarketplace.preview.open' | t }}
+      </generic-button>
     </div>
   </article>
 </generic-card>
