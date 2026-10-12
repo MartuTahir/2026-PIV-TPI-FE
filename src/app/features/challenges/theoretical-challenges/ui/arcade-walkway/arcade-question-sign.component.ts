@@ -1,0 +1,59 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+import { StatementViewComponent } from '../statement-view/statement-view.component';
+
+export interface ArcadeQuestionSignView {
+  readonly index: number;
+  readonly statement: string;
+  readonly content:
+    | {
+        readonly kind: 'choices';
+        readonly entries: readonly {
+          readonly letter: string;
+          readonly label: string;
+          readonly near: boolean;
+          readonly chosen: boolean;
+        }[];
+      }
+    | {
+        readonly kind: 'delivery';
+        readonly entries: readonly {
+          readonly letter: string;
+          readonly label: string;
+          readonly carried: string;
+          readonly near: boolean;
+          readonly chosen: boolean;
+        }[];
+      }
+    | {
+        readonly kind: 'order';
+        readonly entries: readonly { readonly item: string; readonly collected: boolean }[];
+      }
+    | {
+        readonly kind: 'bridge';
+        readonly segments: readonly {
+          readonly before: string;
+          readonly gap: string | null;
+          readonly near: boolean;
+        }[];
+      }
+    | {
+        readonly kind: 'cloze';
+        readonly segments: readonly {
+          readonly before: string;
+          readonly gap: string | null;
+          readonly near: boolean;
+        }[];
+      };
+}
+
+@Component({
+  selector: 'app-arcade-question-sign',
+  imports: [StatementViewComponent],
+  templateUrl: './arcade-question-sign.component.html',
+  styleUrl: './arcade-question-sign.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ArcadeQuestionSignComponent {
+  readonly view = input.required<ArcadeQuestionSignView>();
+}

@@ -1,0 +1,14 @@
+<h3 id="finish-sign-title" class="finish-title">¡Cuestionario completado!</h3>
+<p class="finish-score">{{ score() }} de {{ total() }} correctas</p>
+@if (grade(); as gradeLabel) {
+  <p class="finish-grade">Nota {{ gradeLabel }}</p>
+}
+<!-- Enter and space must press the button, not reach the scene, which talks with them. -->
+<button
+  type="button"
+  class="pixel-button finish-detail"
+  (keydown)="$event.stopPropagation()"
+  (click)="detail.emit()"
+>
+  Ver detalle
+</button>

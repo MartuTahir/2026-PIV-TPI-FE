@@ -1,0 +1,65 @@
+<app-statement-view
+  class="sign-statement"
+  [prefix]="view().index + 1 + '. '"
+  [statement]="view().statement"
+/>
+@let content = view().content;
+@switch (content.kind) {
+  @case ('choices') {
+    <ul class="sign-choices">
+      @for (entry of content.entries; track $index) {
+        <li [class.near]="entry.near" [class.chosen]="entry.chosen">
+          <span class="sign-letter">{{ entry.letter }}</span>
+          {{ entry.label }}
+          @if (entry.chosen) {
+            <span class="sign-mark">(tu elección)</span>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @case ('delivery') {
+    <ul class="sign-choices">
+      @for (entry of content.entries; track $index) {
+        <li [class.near]="entry.near" [class.chosen]="entry.chosen">
+          <span class="sign-letter">{{ entry.letter }}</span>
+          {{ entry.label }}
+          <span class="sign-mark">← {{ entry.carried }}</span>
+        </li>
+      }
+    </ul>
+  }
+  @case ('order') {
+    <ol class="sign-order">
+      @for (entry of content.entries; track entry.item; let n = $index) {
+        <li [class.pending]="!entry.collected">
+          <span class="sign-letter">{{ n + 1 }}</span>
+          {{ entry.item }}
+          @if (!entry.collected) {
+            <span class="sign-mark">(sin juntar)</span>
+          }
+        </li>
+      }
+    </ol>
+  }
+  @case ('bridge') {
+    <p class="sign-text">
+      @for (segment of content.segments; track $index; let g = $index) {
+        {{ segment.before }}
+        @if (segment.gap !== null) {
+          <span class="sign-gap" [class.near]="segment.near">{{ segment.gap }}</span>
+        }
+      }
+    </p>
+  }
+  @case ('cloze') {
+    <p class="sign-text">
+      @for (segment of content.segments; track $index) {
+        <span>{{ segment.before }}</span>
+        @if (segment.gap !== null) {
+          <span class="sign-gap" [class.near]="segment.near" [textContent]="segment.gap"></span>
+        }
+      }
+    </p>
+  }
+}
