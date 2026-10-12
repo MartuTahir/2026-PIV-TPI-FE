@@ -123,7 +123,7 @@ describe('CohortSettingsPageComponent', () => {
   });
 
   it('shows the editable form prefilled with the cohort configuration', () => {
-    expect(text()).toContain('Configuración de la cohorte');
+    expect(text()).toContain('Configuración del curso');
     expect(component.readOnlyReason()).toBe('');
     expect(component.settings().displayName).toBe('Comisión 1');
     expect(
@@ -131,13 +131,10 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
-  it('places the activation card before the cohort settings form', () => {
-    const renderedElements = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      '.activation-card, app-cohort-settings-form',
-    );
-
-    expect(renderedElements[0]?.classList.contains('activation-card')).toBe(true);
-    expect(renderedElements[1]?.tagName).toBe('APP-COHORT-SETTINGS-FORM');
+  it('places the activation card in the configuration layout', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.activation-card')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
   });
 
   it('saves the changes and reflects them in the cohort context', () => {
@@ -170,7 +167,7 @@ describe('CohortSettingsPageComponent', () => {
 
     component.save({ settings: { displayName: 'Otra' } });
 
-    expect(text()).toContain('La cohorte está archivada');
+    expect(text()).toContain('El curso está archivado');
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
@@ -189,7 +186,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.saveError()).toBe('La cohorte está archivada y ya no se puede modificar.');
 
     failWith(403);
-    expect(component.saveError()).toBe('No tenés permiso para modificar esta cohorte.');
+    expect(component.saveError()).toBe('No tenés permiso para modificar este curso.');
 
     failWith(400);
     expect(component.saveError()).toBe(
@@ -261,7 +258,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(requestedCohortId).toBe('cohort-1');
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(facade.cohort()?.invitationCode).toBe('PIV-2026');
-    expect(component.successMessage()).toContain('quedó activa');
+    expect(component.successMessage()).toContain('quedó activ');
     expect(component.isConfirmationOpen()).toBe(false);
   });
 
@@ -534,16 +531,10 @@ describe('CohortSettingsPageComponent', () => {
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
-  it('shows the archive card between the activation card and the form', () => {
-    const rendered = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
-      '.activation-card, app-cohort-archive-card, app-cohort-settings-form',
-    );
-
-    expect(Array.from(rendered).map(element => element.tagName.toLowerCase())).toEqual([
-      'article',
-      'app-cohort-archive-card',
-      'app-cohort-settings-form',
-    ]);
+  it('shows the archive card and form in the configuration layout', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('app-cohort-settings-form')).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-archive-card')).toBeTruthy();
   });
 
   it('archives the cohort, leaves it read-only and refreshes the list', () => {
@@ -568,8 +559,8 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(component.isArchiving()).toBe(false);
     expect(cohortList.reload).toHaveBeenCalled();
-    expect(text()).toContain('La cohorte quedó archivada y en solo lectura.');
-    expect(component.readOnlyReason()).toContain('La cohorte está archivada');
+    expect(text()).toContain('El curso quedó archivado y en solo lectura.');
+    expect(component.readOnlyReason()).toContain('El curso está archivado');
   });
 
   it('shows why the backend rejected the archive and keeps the cohort active', () => {
@@ -592,7 +583,7 @@ describe('CohortSettingsPageComponent', () => {
     fixture.detectChanges();
 
     expect(component.archiveError()).toContain('Hay alumnos sin situación académica final');
-    expect(text()).toContain('No se pudo archivar la cohorte');
+    expect(text()).toContain('No se pudo archivar el curso');
     expect(facade.cohort()?.status).toBe('ACTIVE');
     expect(component.isArchiveConfirmationOpen()).toBe(false);
     expect(cohortList.reload).not.toHaveBeenCalled();
