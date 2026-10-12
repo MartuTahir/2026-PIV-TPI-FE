@@ -3287,8 +3287,6 @@
       "subtitle": "Visualizá y gestioná las materias y cursos a los que estás asociado según tus permisos.",
       "createSubject": "Crear materia",
       "createCourse": "Crear curso",
-      "institutionError": "No se pudo cargar la institución",
-      "subjectsError": "No se pudieron cargar las materias",
       "subjectCreatedTitle": "Materia creada",
       "subjectCreatedBody": "La materia “{{ name }}” se creó correctamente.",
       "courseCreatedTitle": "Curso creado exitosamente",
@@ -3336,7 +3334,10 @@
         "createSubject": "Revisá que el backend esté activo y que la institución exista.",
         "loadSubjects": "No se pudieron cargar los cursos bases. Revisá que el backend esté activo.",
         "createCourse": "Revisá que el backend esté activo y que los datos de la cohorte sean válidos.",
-        "cloneCourse": "No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos."
+        "cloneCourse": "No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos.",
+        "createCourseForbidden": "Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.",
+        "createSubjectForbidden": "Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.",
+        "deactivateDraftForbidden": "No tenés permisos para dar de baja este borrador."
       }
     },
     "card": {

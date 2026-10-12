@@ -3287,8 +3287,6 @@
       "subtitle": "View and manage the subjects and courses you are associated with according to your permissions.",
       "createSubject": "Create subject",
       "createCourse": "Create course",
-      "institutionError": "Couldn't load the institution",
-      "subjectsError": "Couldn't load the subjects",
       "subjectCreatedTitle": "Subject created",
       "subjectCreatedBody": "The subject “{{ name }}” was created successfully.",
       "courseCreatedTitle": "Course created successfully",
@@ -3336,7 +3334,10 @@
         "createSubject": "Check that the backend is running and that the institution exists.",
         "loadSubjects": "Couldn't load the subjects. Check that the backend is running.",
         "createCourse": "Check that the backend is running and that the course data is valid.",
-        "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid."
+        "cloneCourse": "Couldn't clone the course. Check that the backend is running and the data is valid.",
+        "createCourseForbidden": "Your role can't create courses. Ask a manager at your institution to do it.",
+        "createSubjectForbidden": "Your role can't create subjects. Ask a manager at your institution to do it.",
+        "deactivateDraftForbidden": "You don't have permission to remove this draft."
       }
     },
     "card": {
