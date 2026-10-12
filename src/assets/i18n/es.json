@@ -1,15 +1,4 @@
 {
-  "common": {
-    "pagination": {
-      "showing": "Mostrando",
-      "of": "de",
-      "pageSize": "Por página",
-      "nav": "Paginación de",
-      "previous": "Página anterior",
-      "next": "Página siguiente",
-      "page": "Página"
-    }
-  },
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
@@ -2643,7 +2632,6 @@
         "domainScope": "Dominio: {{ domain }}",
         "allDomains": "Todos los dominios",
         "resultsLabel": "Resultados",
-        "loading": "Cargando la evolución del consumo…",
         "refreshing": "Actualizando con los filtros nuevos…",
         "fixRange": "Corregí el rango de fechas para ver la evolución.",
         "empty": "No hay consumo en el rango",
@@ -2664,9 +2652,19 @@
         },
         "periodsNoun": "períodos",
         "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+        "pagination": {
+          "showing": "Mostrando",
+          "of": "de",
+          "pageSize": "Por página",
+          "nav": "Paginación de",
+          "previous": "Página anterior",
+          "next": "Página siguiente",
+          "page": "Página"
+        },
         "suffix": {
           "partial": "(parcial)",
-          "clipped": "(recortado)"
+          "clipped": "(recortado)",
+          "upcoming": "(por venir)"
         },
         "summary": {
           "label": "Totales del rango",
@@ -2697,8 +2695,9 @@
           "granularity": "Agrupar por",
           "domain": "Dominio",
           "from": "Desde",
+          "fromHint": "Fecha en UTC.",
           "to": "Hasta",
-          "rangeHint": "Fechas en UTC. Rango de hasta 12 meses.",
+          "rangeHint": "Fecha en UTC. Rango de hasta 12 meses.",
           "includeNonAi": "Incluir cursos sin IA",
           "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
         },
@@ -2711,6 +2710,7 @@
         },
         "status": {
           "partial": "Parcial",
+          "upcoming": "Por venir",
           "clipped": "Recortado",
           "closed": "Cerrado"
         }

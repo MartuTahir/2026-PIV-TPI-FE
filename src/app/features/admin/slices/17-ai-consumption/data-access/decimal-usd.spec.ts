@@ -72,6 +72,12 @@ describe('decimal-usd', () => {
       expect(formatUsd('1.8', 'es-AR', 4)).toBe('US$ 1,8000');
       expect(formatUsd('16', 'es-AR', 4)).toBe('US$ 16,0000');
     });
+
+    it('drops the sign of an amount that rounds to zero', () => {
+      expect(formatUsd('-0.001', 'es-AR', 2)).toBe('US$ 0,00');
+      expect(formatUsd('-0.0000', 'en')).toBe('US$ 0.00');
+      expect(formatUsd('-0.006', 'es-AR', 2)).toBe('-US$ 0,01');
+    });
   });
 
   describe('sumUsd', () => {
@@ -95,6 +101,12 @@ describe('decimal-usd', () => {
       expect(averageUsd('5.0000', 412)).toBe('0.0121');
       expect(averageUsd('1.0000', 3)).toBe('0.3333');
       expect(averageUsd('2.0000', 3)).toBe('0.6667');
+    });
+
+    it('rounds a negative amount like its positive, away from zero', () => {
+      expect(averageUsd('-2.0000', 3)).toBe('-0.6667');
+      expect(averageUsd('-1.0000', 3)).toBe('-0.3333');
+      expect(averageUsd('-0.0001', 2)).toBe('-0.0001');
     });
 
     it('is null without a count', () => {

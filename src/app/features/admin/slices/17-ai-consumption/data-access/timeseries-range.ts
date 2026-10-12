@@ -43,8 +43,21 @@ function parseIsoDate(value: IsoDate): CivilDate | null {
   return date;
 }
 
+/**
+ * A civil date at 00:00 UTC. `Date.UTC` reads the years 0–99 as 1900–1999 (0002 would be 1902),
+ * so the year is set with `setUTCFullYear`, which takes it as written. Month and day may overflow,
+ * as in `Date.UTC`.
+ *
+ * @param monthIndex Zero-based month.
+ */
+export function utcDateOf(year: number, monthIndex: number, day: number): Date {
+  const date = new Date(0);
+  date.setUTCFullYear(year, monthIndex, day);
+  return date;
+}
+
 function daysInMonth(year: number, month: number): number {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return utcDateOf(year, month, 0).getUTCDate();
 }
 
 function toIso({ year, month, day }: CivilDate): IsoDate {
@@ -63,7 +76,7 @@ function plusMonths(date: CivilDate, months: number): CivilDate {
 }
 
 function plusDays(date: CivilDate, days: number): CivilDate {
-  const shifted = new Date(Date.UTC(date.year, date.month - 1, date.day + days));
+  const shifted = utcDateOf(date.year, date.month - 1, date.day + days);
   return {
     year: shifted.getUTCFullYear(),
     month: shifted.getUTCMonth() + 1,
@@ -154,8 +167,8 @@ export function previousRange(from: IsoDate, to: IsoDate): { from: IsoDate; to: 
     return null;
   }
   const days = Math.round(
-    (Date.UTC(end.year, end.month - 1, end.day) -
-      Date.UTC(start.year, start.month - 1, start.day)) /
+    (utcDateOf(end.year, end.month - 1, end.day).getTime() -
+      utcDateOf(start.year, start.month - 1, start.day).getTime()) /
       86_400_000,
   );
   const previousEnd = plusDays(start, -1);
@@ -165,18 +178,31 @@ export function previousRange(from: IsoDate, to: IsoDate): { from: IsoDate; to: 
 }
 
 /**
- * Range the screen opens with: the last three calendar months up to today, both in UTC. It fits in
- * the 12-month limit and shows a few weeks or months whatever the granularity.
+ * Range the screen opens with: the last three calendar months up to today. It fits in the 12-month
+ * limit and shows a few weeks or months whatever the granularity.
  *
- * @param now Current instant; the date is taken in UTC, as the server cuts its periods.
- * @returns `from` (first day of the month two months back) and `to` (today).
+ * "Today" is the date on the admin's calendar, not the UTC one: at 22:00 in Buenos Aires it is
+ * already tomorrow in UTC, and "Hasta" would open on a day that has not come yet. The range is
+ * still sent and cut in UTC, as the hints of the date fields say.
+ *
+ * @param now Current instant.
+ * @returns `from` (first day of the month two months back) and `to` (today, local calendar).
  */
 export function defaultRange(now: Date): { from: IsoDate; to: IsoDate } {
-  const today: CivilDate = {
-    year: now.getUTCFullYear(),
-    month: now.getUTCMonth() + 1,
-    day: now.getUTCDate(),
-  };
+  const today = localCivilDate(now);
   const start = plusMonths({ ...today, day: 1 }, -2);
   return { from: toIso(start), to: toIso(today) };
+}
+
+/**
+ * Today on the admin's calendar, as an ISO date: a period that starts after it has not come yet.
+ *
+ * @param now Current instant.
+ */
+export function localToday(now: Date): IsoDate {
+  return toIso(localCivilDate(now));
+}
+
+function localCivilDate(now: Date): CivilDate {
+  return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
 }

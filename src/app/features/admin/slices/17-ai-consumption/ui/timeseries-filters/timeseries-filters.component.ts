@@ -50,6 +50,7 @@ import { TPipe } from '../../../../../../core/i18n';
         class="date"
         type="date"
         [label]="'admin.aiConsumption.timeseries.filters.from' | t"
+        [hint]="'admin.aiConsumption.timeseries.filters.fromHint' | t"
         [value]="from()"
         [error]="fromError()"
         (valueChange)="fromChange.emit($event)"

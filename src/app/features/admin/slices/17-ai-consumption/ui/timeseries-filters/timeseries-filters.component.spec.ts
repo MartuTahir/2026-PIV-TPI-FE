@@ -37,10 +37,25 @@ describe('TimeseriesFiltersComponent', () => {
     expect(group?.getAttribute('aria-label')).toBe('Filtros de la evolución');
   });
 
-  it('shows the range in date fields with their labels and the UTC hint', () => {
+  it('shows the range in date fields, each one saying it is in UTC', () => {
     const dates = host().querySelectorAll<HTMLInputElement>('input[type="date"]');
     expect(Array.from(dates).map(input => input.value)).toEqual(['2026-08-01', '2026-10-12']);
-    expect(host().textContent).toContain('Fechas en UTC. Rango de hasta 12 meses.');
+    const hints = Array.from(host().querySelectorAll('generic-input.date')).map(field =>
+      field.querySelector('.tpi-hint')?.textContent?.trim(),
+    );
+    expect(hints).toEqual(['Fecha en UTC.', 'Fecha en UTC. Rango de hasta 12 meses.']);
+  });
+
+  it('reports the granularity the admin picks', () => {
+    const picked: string[] = [];
+    fixture.componentInstance.granularityChange.subscribe(value => picked.push(value));
+
+    const day = Array.from(
+      host().querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(button => button.textContent?.trim() === 'Día');
+    day!.click();
+
+    expect(picked).toEqual(['day']);
   });
 
   it('reports the domain the admin picks', () => {
@@ -52,6 +67,33 @@ describe('TimeseriesFiltersComponent', () => {
     select!.dispatchEvent(new Event('change'));
 
     expect(picked).toEqual(['tutor']);
+  });
+
+  it('reports each date on its own output, not crossed', () => {
+    const from: string[] = [];
+    const to: string[] = [];
+    fixture.componentInstance.fromChange.subscribe(value => from.push(value));
+    fixture.componentInstance.toChange.subscribe(value => to.push(value));
+
+    const [fromInput, toInput] = Array.from(
+      host().querySelectorAll<HTMLInputElement>('input[type="date"]'),
+    );
+    fromInput.value = '2026-01-01';
+    fromInput.dispatchEvent(new Event('input'));
+    toInput.value = '2026-03-31';
+    toInput.dispatchEvent(new Event('input'));
+
+    expect(from).toEqual(['2026-01-01']);
+    expect(to).toEqual(['2026-03-31']);
+  });
+
+  it('reports when the admin checks "Incluir cursos sin IA"', () => {
+    const checked: boolean[] = [];
+    fixture.componentInstance.includeNonAiChange.subscribe(value => checked.push(value));
+
+    host().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')!.click();
+
+    expect(checked).toEqual([true]);
   });
 
   it('shows a range problem on the date field it is about', () => {

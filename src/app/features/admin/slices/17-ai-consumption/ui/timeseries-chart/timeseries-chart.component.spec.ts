@@ -1,8 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
-
-import { GenericProgress } from '@2026-p4-fe/ui';
 
 import { TimeseriesBar, TimeseriesChartComponent } from './timeseries-chart.component';
 
@@ -101,6 +98,17 @@ describe('TimeseriesChartComponent', () => {
       expect(toggles()[1].textContent?.trim()).toBe('Ocultar detalle');
     });
 
+    it('gives each detail a unique id, ready for the aria-controls of its button', () => {
+      toggles()[0].click();
+      toggles()[1].click();
+      fixture.detectChanges();
+
+      const ids = Array.from(host().querySelectorAll('.bar-detail')).map(detail => detail.id);
+      expect(ids).toHaveLength(2);
+      expect(ids[0]).toMatch(/^timeseries-detail-\d+-2026-09-28$/);
+      expect(new Set(ids).size).toBe(2);
+    });
+
     it('closes it again with the same button', () => {
       toggles()[0].click();
       fixture.detectChanges();
@@ -127,20 +135,44 @@ describe('TimeseriesChartComponent', () => {
     expect(host().querySelector('generic-progress')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  /** Scale and drawn length (percent of the track) of every bar, as rendered. */
+  const drawnBars = (): { max: string | null; width: number }[] =>
+    Array.from(host().querySelectorAll<HTMLElement>('[role="progressbar"]')).map(progress => ({
+      max: progress.getAttribute('aria-valuemax'),
+      width: parseFloat(progress.querySelector<HTMLElement>('span')?.style.width ?? ''),
+    }));
+
   it('measures the bars against the scale it is given, so a page keeps the whole-range scale', () => {
     fixture.componentRef.setInput('bars', [bar({ value: 3 })]);
     fixture.componentRef.setInput('scale', 12);
     fixture.detectChanges();
 
-    const progress = fixture.debugElement.query(By.directive(GenericProgress))
-      .componentInstance as GenericProgress;
-    expect(progress.max()).toBe(12);
+    expect(drawnBars()).toEqual([{ max: '12', width: 25 }]);
   });
 
-  it('scales every bar against the most expensive period and survives all zeros', () => {
-    fixture.componentRef.setInput('bars', [bar({ value: 0 }), bar({ label: '05/10', value: 0 })]);
+  it('scales every bar against the most expensive period when no scale is given', () => {
+    fixture.componentRef.setInput('bars', [
+      bar({ value: 1 }),
+      bar({ key: '2026-10-05', label: '05/10', value: 4 }),
+    ]);
     fixture.detectChanges();
 
-    expect(rows()).toHaveLength(2);
+    expect(drawnBars()).toEqual([
+      { max: '4', width: 25 },
+      { max: '4', width: 100 },
+    ]);
+  });
+
+  it('draws empty bars against a scale of one when every period is zero', () => {
+    fixture.componentRef.setInput('bars', [
+      bar({ value: 0 }),
+      bar({ key: '2026-10-05', label: '05/10', value: 0 }),
+    ]);
+    fixture.detectChanges();
+
+    expect(drawnBars()).toEqual([
+      { max: '1', width: 0 },
+      { max: '1', width: 0 },
+    ]);
   });
 });

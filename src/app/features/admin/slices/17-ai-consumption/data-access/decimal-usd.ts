@@ -62,9 +62,11 @@ export function formatUsd(amount: DecimalUsd, locale: string, fractionDigits?: n
     fractionDigits === undefined
       ? [digits, fraction.padEnd(MIN_DECIMALS, '0').replace(/0+$/, '').padEnd(MIN_DECIMALS, '0')]
       : roundDecimals(digits, fraction, fractionDigits);
-  const grouped = new Intl.NumberFormat(locale, { useGrouping: true }).format(BigInt(integer));
+  const grouped = groupingFormatOf(locale).format(BigInt(integer));
   const separator = decimals ? decimalSeparatorOf(locale) : '';
-  return `${sign}${USD_PREFIX}${grouped}${separator}${decimals}`;
+  // An amount that rounds to zero carries no sign: `-0.001` reads `US$ 0,00`, not `-US$ 0,00`.
+  const shownSign = /^0+$/.test(integer + decimals) ? '' : sign;
+  return `${shownSign}${USD_PREFIX}${grouped}${separator}${decimals}`;
 }
 
 /**
@@ -80,7 +82,8 @@ export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd {
 
 /**
  * Average of an amount over a count (the cost per call), rounded half up to `USD_SCALE` decimals
- * on integers.
+ * on integers. As in `formatUsd`, half up applies to the magnitude: a negative amount rounds away
+ * from zero like its positive, instead of being truncated toward zero.
  *
  * @param total amount to share out.
  * @param count how many parts.
@@ -92,7 +95,9 @@ export function averageUsd(total: DecimalUsd, count: number): DecimalUsd | null 
     return null;
   }
   const divisor = BigInt(count);
-  return fromUnits((units * 2n + divisor) / (divisor * 2n));
+  const magnitude = units < 0n ? -units : units;
+  const average = (magnitude * 2n + divisor) / (divisor * 2n);
+  return fromUnits(units < 0n ? -average : average);
 }
 
 /**
@@ -180,6 +185,22 @@ function fromUnits(units: bigint): DecimalUsd {
   return `${sign}${digits.slice(0, -USD_SCALE)}.${digits.slice(-USD_SCALE)}`;
 }
 
+/** Grouping formatters by locale: a screen formats hundreds of amounts with the same one. */
+const GROUPING_FORMATS = new Map<string, Intl.NumberFormat>();
+
+/** Decimal separators by locale, read once from `Intl`. */
+const DECIMAL_SEPARATORS = new Map<string, string>();
+
+/** Formatter that groups the integer part of an amount in the locale, created once per locale. */
+function groupingFormatOf(locale: string): Intl.NumberFormat {
+  let format = GROUPING_FORMATS.get(locale);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { useGrouping: true });
+    GROUPING_FORMATS.set(locale, format);
+  }
+  return format;
+}
+
 /**
  * Decimal separator of a locale.
  *
@@ -187,8 +208,12 @@ function fromUnits(units: bigint): DecimalUsd {
  * @returns the separator, a dot when the locale does not report one.
  */
 function decimalSeparatorOf(locale: string): string {
-  return (
-    new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')?.value ??
-    '.'
-  );
+  let separator = DECIMAL_SEPARATORS.get(locale);
+  if (separator === undefined) {
+    separator =
+      new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === 'decimal')
+        ?.value ?? '.';
+    DECIMAL_SEPARATORS.set(locale, separator);
+  }
+  return separator;
 }

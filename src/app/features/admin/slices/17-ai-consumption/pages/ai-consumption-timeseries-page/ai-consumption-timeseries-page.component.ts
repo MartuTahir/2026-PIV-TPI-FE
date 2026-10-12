@@ -6,10 +6,10 @@ import {
   effect,
   inject,
   linkedSignal,
-  signal,
   viewChild,
 } from '@angular/core';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericPagination,
@@ -48,6 +48,7 @@ import {
 } from '../../data-access/timeseries-format';
 import {
   defaultRange,
+  localToday,
   previousRange,
   rangeProblemField,
   validateRange,
@@ -91,19 +92,38 @@ function isGranularity(value: string): value is Granularity {
   return (GRANULARITIES as readonly string[]).includes(value);
 }
 
+/** Two requests with the same filters: the comparison is not asked again for them. */
+function sameQuery(a: TimeseriesQuery | undefined, b: TimeseriesQuery | undefined): boolean {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.granularity === b.granularity &&
+      a.from === b.from &&
+      a.to === b.to &&
+      a.includeNonAi === b.includeNonAi &&
+      a.domain === b.domain)
+  );
+}
+
 /** Why a period does not count all its days, or `null` when it is complete. */
-type IncompleteReason = 'partial' | 'clipped' | null;
+type IncompleteReason = 'partial' | 'upcoming' | 'clipped' | null;
 
 /**
- * A running period is partial; a closed one that starts before `from` or ends after `to` is cut by
- * the range (an ISO week that began before the 1st), so it only adds the days inside the range.
+ * A running period is partial; one that starts after today has not come yet (a `to` in the future),
+ * so its zero is not a closed result; a closed one that starts before `from` or ends after `to` is
+ * cut by the range (an ISO week that began before the 1st), so it only adds the days inside it.
  */
 function incompleteReason(
   point: TimeseriesPoint,
   response: ConsumptionTimeseries,
+  today: string,
 ): IncompleteReason {
   if (point.isPartial) {
     return 'partial';
+  }
+  if (point.periodStart > today) {
+    return 'upcoming';
   }
   const { from, to } = response.period;
   return point.periodStart < from || point.periodEnd > to ? 'clipped' : null;
@@ -116,7 +136,8 @@ function incompleteReason(
  * dropped here. The totals of the range lead, compared with the range of the same length right
  * before. Below, one row per period ({@link PERIODS_PER_PAGE} per page) with its cost; the exact
  * figures of a period open inline under its row, on demand, instead of a second table that repeated
- * every period. The filters live in the URL, so a view survives a reload and can be shared.
+ * every period. The filters live in the URL, both ways: a view survives a reload, can be shared,
+ * and follows the URL when it changes under the screen (Back/Forward, a clean link of the menu).
  *
  * Built on the base of the slice: `AiConsumptionService` for the request, its models and domain
  * labels, `consumption-error` and `ConsumptionStateComponent` for the loading, error and empty
@@ -152,32 +173,67 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   private readonly initialRange = defaultRange(new Date());
-  private readonly initialParams: ParamMap = this.route.snapshot.queryParamMap;
 
-  readonly granularity = signal<Granularity>(this.initialGranularity());
+  /** Today on the admin's calendar: a period that starts after it has not come yet. */
+  private readonly today = localToday(new Date());
+
+  /** Filters in the URL, read again on every navigation that changes them. */
+  private readonly params = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  /*
+   * Each filter starts from its URL parameter and goes back to it whenever that parameter changes
+   * (Back/Forward, a clean link of the menu); in between it holds what the admin picks or types. The
+   * source is the text of the parameter, not the whole map: the URL this screen writes for itself
+   * changes nothing, so a date being typed (not written yet, see `syncUrl`) is not overwritten.
+   */
+  readonly granularity = linkedSignal<string | null, Granularity>({
+    source: () => this.params().get(QUERY_KEYS.granularity),
+    computation: value => (value && isGranularity(value) ? value : DEFAULT_GRANULARITY),
+  });
+
   /** Selected domain; `''` shows the total of every domain. */
-  readonly domain = signal<AiDomain | ''>(this.initialDomain());
-  readonly from = signal(this.initialParams.get(QUERY_KEYS.from) ?? this.initialRange.from);
-  readonly to = signal(this.initialParams.get(QUERY_KEYS.to) ?? this.initialRange.to);
-  readonly includeNonAi = signal(this.initialParams.get(QUERY_KEYS.includeNonAi) === 'true');
+  readonly domain = linkedSignal<string | null, AiDomain | ''>({
+    source: () => this.params().get(QUERY_KEYS.domain),
+    computation: value => (value && isAiDomain(value) ? value : ''),
+  });
+
+  readonly from = linkedSignal<string | null, string>({
+    source: () => this.params().get(QUERY_KEYS.from),
+    computation: value => value ?? this.initialRange.from,
+  });
+
+  readonly to = linkedSignal<string | null, string>({
+    source: () => this.params().get(QUERY_KEYS.to),
+    computation: value => value ?? this.initialRange.to,
+  });
+
+  readonly includeNonAi = linkedSignal<string | null, boolean>({
+    source: () => this.params().get(QUERY_KEYS.includeNonAi),
+    computation: value => value === 'true',
+  });
 
   /** Problem of the range, checked before asking: an invalid range sends no request. */
   readonly rangeProblem = computed(() => validateRange(this.from(), this.to()));
 
   /** Filters of the request, or `undefined` while the range is invalid. */
-  readonly query = computed<TimeseriesQuery | undefined>(() => {
-    if (this.rangeProblem()) {
-      return undefined;
-    }
-    const domain = this.domain();
-    return {
-      granularity: this.granularity(),
-      from: this.from(),
-      to: this.to(),
-      includeNonAi: this.includeNonAi(),
-      ...(domain ? { domain } : {}),
-    };
-  });
+  readonly query = computed<TimeseriesQuery | undefined>(
+    () => {
+      if (this.rangeProblem()) {
+        return undefined;
+      }
+      const domain = this.domain();
+      return {
+        granularity: this.granularity(),
+        from: this.from(),
+        to: this.to(),
+        includeNonAi: this.includeNonAi(),
+        ...(domain ? { domain } : {}),
+      };
+    },
+    { equal: sameQuery },
+  );
 
   readonly timeseries = this.service.timeseriesResource(() => this.query());
 
@@ -188,21 +244,56 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   /**
-   * Same filters over the previous range, by months since only its total is read. It is asked only
-   * once the current series has arrived, so a change of filters sends one request at a time and an
-   * invalid or failed series asks for nothing more.
-   * TODO(llm-service): a total of the previous range in the timeseries answer would save this request.
+   * Request of the previous range the current filters call for. Only its total is read, so it is
+   * asked by months whatever the granularity: switching day, week or month asks nothing new.
    */
-  readonly previousTimeseries = this.service.timeseriesResource(() => {
-    const query = this.query();
-    const period = this.previousPeriod();
-    const currentArrived = this.timeseries.status() === 'resolved';
-    return query && period && currentArrived
-      ? { ...query, ...period, granularity: 'month' as const }
-      : undefined;
+  private readonly wantedComparison = computed<TimeseriesQuery | undefined>(
+    () => {
+      const query = this.query();
+      const period = this.previousPeriod();
+      return query && period ? { ...query, ...period, granularity: 'month' as const } : undefined;
+    },
+    { equal: sameQuery },
+  );
+
+  /**
+   * Request of the previous range actually sent. It moves to the wanted one only once the current
+   * series has arrived, so a change of filters sends one request at a time; until then it keeps the
+   * last one, so its answer stays on screen (dimmed, with the totals it belongs to) instead of
+   * blinking to "no comparison" on every change of filters or retry.
+   */
+  readonly comparedQuery = linkedSignal<
+    { wanted: TimeseriesQuery | undefined; arrived: boolean },
+    TimeseriesQuery | undefined
+  >({
+    source: () => ({
+      wanted: this.wantedComparison(),
+      arrived: this.timeseries.status() === 'resolved',
+    }),
+    computation: ({ wanted, arrived }, previous) => (arrived ? wanted : previous?.value),
+    equal: sameQuery,
   });
 
+  /**
+   * Same filters over the previous range, by months.
+   * TODO(llm-service): a total of the previous range in the timeseries answer would save this request.
+   */
+  readonly previousTimeseries = this.service.timeseriesResource(() => this.comparedQuery());
+
   private readonly locale = computed(() => this.i18n.locale());
+
+  /** Number formatters of the active locale, built once per locale instead of on every recount. */
+  private readonly formats = computed(() => {
+    const locale = this.locale();
+    return {
+      count: new Intl.NumberFormat(locale),
+      compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }),
+      percent: new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 1,
+        signDisplay: 'exceptZero',
+      }),
+    };
+  });
 
   /**
    * Last answer of the server, or `undefined`. Read through `hasValue()`: `value()` throws while the
@@ -287,24 +378,36 @@ export class AiConsumptionTimeseriesPageComponent {
     computation: () => 0,
   });
 
-  /** Range of periods on screen, read by the live region after a page change. */
-  readonly pageAnnouncement = signal('');
+  /**
+   * Range of periods on screen, read by the live region after a page change. It is emptied with the
+   * page when the filters change, so going back to the same page later says it again: a live region
+   * only speaks when its text changes.
+   */
+  readonly pageAnnouncement = linkedSignal<TimeseriesQuery | undefined, string>({
+    source: () => this.query(),
+    computation: () => '',
+  });
 
   protected readonly periodsPerPage = PERIODS_PER_PAGE;
 
   /** The periods do not fit in one page, so the pager is shown. */
   readonly hasPages = computed(() => this.points().length > PERIODS_PER_PAGE);
 
-  /** Bars of the current page; their length is measured against every period of the range. */
-  readonly pageBars = computed(() => this.pageOf(this.chartBars()));
-
-  /** Most expensive period of the whole range, so a bar keeps its length on every page. */
-  readonly chartScale = computed(() => Math.max(0, ...this.chartBars().map(bar => bar.value)) || 1);
+  /**
+   * Most expensive period of the whole range, so a bar keeps its length on every page. Read from the
+   * amounts directly: only the bars of the page on screen are built.
+   */
+  readonly chartScale = computed(
+    () => Math.max(0, ...this.points().map(point => toChartValue(point.costUsd))) || 1,
+  );
 
   /** Some period on screen is cut by the range, so the note says what "recortado" means. */
   readonly hasClippedPeriods = computed(() => {
     const response = this.shown();
-    return !!response && response.points.some(p => incompleteReason(p, response) === 'clipped');
+    return (
+      !!response &&
+      response.points.some(p => incompleteReason(p, response, this.today) === 'clipped')
+    );
   });
 
   readonly totalCost = computed(() => sumUsd(this.points().map(point => point.costUsd)));
@@ -312,11 +415,7 @@ export class AiConsumptionTimeseriesPageComponent {
   /** Totals of the range: cost (with the comparison), calls, cost per call and tokens. */
   readonly summaryItems = computed<TimeseriesSummaryItem[]>(() => {
     const locale = this.locale();
-    const count = new Intl.NumberFormat(locale);
-    const compact = new Intl.NumberFormat(locale, {
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    });
+    const { count, compact } = this.formats();
     const points = this.points();
     const calls = points.reduce((total, point) => total + point.calls, 0);
     const tokensIn = points.reduce((total, point) => total + point.tokensIn, 0);
@@ -352,21 +451,23 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   /**
-   * One bar per period; an incomplete one says why in its label, not only in a color. Each bar
-   * carries the exact figures of its period (every decimal the server sends), shown under its row
-   * only when the admin opens its detail.
+   * One bar per period of the page on screen (a range of days has up to 366, only
+   * {@link PERIODS_PER_PAGE} are shown); its length is measured against {@link chartScale}. An
+   * incomplete period says why in its label, not only in a color. Each bar carries the exact figures
+   * of its period (every decimal the server sends), shown under its row only when the admin opens
+   * its detail.
    */
-  readonly chartBars = computed<TimeseriesBar[]>(() => {
+  readonly pageBars = computed<TimeseriesBar[]>(() => {
     const response = this.shown();
     if (!response) {
       return [];
     }
     const locale = this.locale();
-    const count = new Intl.NumberFormat(locale);
+    const { count } = this.formats();
     const term = (key: string): string =>
       this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
-    return response.points.map(point => {
-      const reason = incompleteReason(point, response);
+    return this.pageOf(response.points).map(point => {
+      const reason = incompleteReason(point, response, this.today);
       const label = periodLabel(point, response.granularity, locale);
       const average = averageUsd(point.costUsd, point.calls);
       return {
@@ -478,44 +579,34 @@ export class AiConsumptionTimeseriesPageComponent {
       : '';
   }
 
-  /** Line under the total cost: the change against the previous range, or why there is none. */
+  /**
+   * Line under the total cost: the change against the previous range, or why there is none. While
+   * the comparison loads it says so; while new filters load it keeps the last one, which belongs to
+   * the dimmed totals still on screen.
+   */
   private comparisonHint(): string {
     const t = (key: string, params?: I18nParams): string => this.summaryText(key, params);
-    const period = this.previousPeriod();
-    if (!period) {
-      return t('noComparison');
-    }
-    if (this.previousTimeseries.isLoading()) {
+    const compared = this.comparedQuery();
+    if (this.previousTimeseries.isLoading() || (!compared && this.timeseries.isLoading())) {
       return t('comparing');
     }
-    if (!this.previousTimeseries.hasValue() || !this.previousTimeseries.value()) {
+    const previousAnswer = this.previousTimeseries.hasValue()
+      ? this.previousTimeseries.value()
+      : undefined;
+    if (!compared?.from || !compared.to || !previousAnswer) {
       return t('noComparison');
     }
     const locale = this.locale();
-    const range = `${formatUtcDate(period.from, locale)}–${formatUtcDate(period.to, locale)}`;
-    const previous = sumUsd(this.previousTimeseries.value()?.points.map(p => p.costUsd) ?? []);
+    const range = `${formatUtcDate(compared.from, locale)}–${formatUtcDate(compared.to, locale)}`;
+    const previous = sumUsd(previousAnswer.points.map(point => point.costUsd));
     const change = percentChange(this.totalCost(), previous);
     if (change === null) {
       return t('noPreviousCost', { range });
     }
-    const percent = new Intl.NumberFormat(locale, {
-      maximumFractionDigits: 1,
-      signDisplay: 'exceptZero',
-    }).format(change);
-    return t('change', { percent, range });
+    return t('change', { percent: this.formats().percent.format(change), range });
   }
 
   private summaryText(key: string, params?: I18nParams): string {
     return this.i18n.t(`admin.aiConsumption.timeseries.summary.${key}`, params);
-  }
-
-  private initialGranularity(): Granularity {
-    const value = this.route.snapshot.queryParamMap.get(QUERY_KEYS.granularity) ?? '';
-    return isGranularity(value) ? value : DEFAULT_GRANULARITY;
-  }
-
-  private initialDomain(): AiDomain | '' {
-    const value = this.route.snapshot.queryParamMap.get(QUERY_KEYS.domain) ?? '';
-    return isAiDomain(value) ? value : '';
   }
 }

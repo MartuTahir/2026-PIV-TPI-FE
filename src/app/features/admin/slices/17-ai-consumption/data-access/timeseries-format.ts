@@ -1,5 +1,6 @@
 import { Granularity, TimeseriesPoint } from './ai-consumption.models';
 import { DecimalUsd } from './decimal-usd';
+import { utcDateOf } from './timeseries-range';
 
 const ZERO_USD = /^-?0+(?:\.0+)?$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -18,12 +19,37 @@ export function toChartValue(amount: DecimalUsd): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+/** Shapes of the dates of the screen: full date, day and month, month and year. */
+type DateShape = 'date' | 'dayMonth' | 'monthYear';
+
+const DATE_SHAPES: Record<DateShape, Intl.DateTimeFormatOptions> = {
+  date: { day: '2-digit', month: '2-digit', year: 'numeric' },
+  dayMonth: { day: '2-digit', month: '2-digit' },
+  monthYear: { month: 'short', year: 'numeric' },
+};
+
+/**
+ * Date formatters by locale and shape, created once: a range of days formats hundreds of dates
+ * and an `Intl.DateTimeFormat` is costly to build.
+ */
+const DATE_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatOf(locale: string, shape: DateShape): Intl.DateTimeFormat {
+  const key = `${locale}|${shape}`;
+  let format = DATE_FORMATS.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { ...DATE_SHAPES[shape], timeZone: 'UTC' });
+    DATE_FORMATS.set(key, format);
+  }
+  return format;
+}
+
 /**
  * Formats a UTC date with two-digit day and month in the order of the locale. Some locales (es-AR)
  * ignore `2-digit` for the month when the year is left out, so the numeric parts are padded here.
  */
-function formatUtcParts(date: Date, locale: string, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
+function formatUtcParts(date: Date, locale: string, shape: DateShape): string {
+  return dateFormatOf(locale, shape)
     .formatToParts(date)
     .map(part =>
       (part.type === 'day' || part.type === 'month') && /^\d$/.test(part.value)
@@ -35,9 +61,7 @@ function formatUtcParts(date: Date, locale: string, options: Intl.DateTimeFormat
 
 function utcDate(iso: string): Date | null {
   const match = ISO_DATE.exec(iso);
-  return match
-    ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-    : null;
+  return match ? utcDateOf(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
 }
 
 /**
@@ -50,9 +74,7 @@ function utcDate(iso: string): Date | null {
  */
 export function formatUtcDate(iso: string, locale: string): string {
   const date = utcDate(iso);
-  return date
-    ? formatUtcParts(date, locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
-    : iso;
+  return date ? formatUtcParts(date, locale, 'date') : iso;
 }
 
 /**
@@ -73,8 +95,8 @@ export function periodLabel(
     return point.periodStart;
   }
   return granularity === 'month'
-    ? formatUtcParts(date, locale, { month: 'short', year: 'numeric' })
-    : formatUtcParts(date, locale, { day: '2-digit', month: '2-digit' });
+    ? formatUtcParts(date, locale, 'monthYear')
+    : formatUtcParts(date, locale, 'dayMonth');
 }
 
 /**

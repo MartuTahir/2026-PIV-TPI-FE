@@ -27,14 +27,17 @@ export interface TimeseriesBar {
   readonly details: readonly TimeseriesBarDetail[];
 }
 
-// TODO(ui-kit): GenericChart draws every label and value at a fixed size in a 300×160 viewBox, so
-// they overlap from about eight bars on (weeks over three months, any range of days). Until it can
-// thin or rotate labels and format or hide values (issue drafted for the UI kit: column chart with
-// a value axis), the cost per period is drawn as one row per period composed with GenericProgress,
-// which scales to any number of periods.
-// TODO(ui-kit): GenericButton has no input for aria-expanded/aria-controls, so the open state of a
-// detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); bind them once the
-// kit exposes them. GenericDisclosure is not used per row: it draws a card with an h2 per item.
+/** Counter that makes the ids of each chart instance unique. */
+let nextChartId = 0;
+
+// TODO(ui-kit#84): GenericChart draws every label and value at a fixed size in a 300×160 viewBox,
+// so they overlap from about eight bars on (weeks over three months, any range of days). Until it
+// can thin or rotate labels and format or hide values, the cost per period is drawn as one row per
+// period composed with GenericProgress, which scales to any number of periods.
+// TODO(ui-kit#83): GenericButton has no input for aria-expanded/aria-controls, so the open state of
+// a detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); once the kit
+// exposes them, bind `[ariaExpanded]="isOpen"` and `[ariaControls]="detailId(bar.key)"` (the id the
+// detail already carries). GenericDisclosure is not used per row: it draws a card with an h2 per item.
 /**
  * Horizontal bar chart of the cost per period: one row per period with its label, a bar sized
  * against `scale` and the amount rounded to the cent. Each row has its own "Ver detalle" that opens
@@ -76,7 +79,7 @@ export interface TimeseriesBar {
               {{ isOpen ? hideDetailLabel() : showDetailLabel() }}
             </generic-button>
             @if (isOpen) {
-              <dl class="bar-detail">
+              <dl class="bar-detail" [id]="detailId(bar.key)">
                 @for (detail of bar.details; track detail.term) {
                   <div class="detail-item">
                     <dt>{{ detail.term }}</dt>
@@ -233,6 +236,14 @@ export class TimeseriesChartComponent {
   protected readonly max = computed(
     () => (this.scale() ?? Math.max(0, ...this.bars().map(bar => bar.value))) || 1,
   );
+
+  /** Prefix of the ids of the details, unique per chart so two charts on a page do not clash. */
+  private readonly idPrefix = `timeseries-detail-${++nextChartId}`;
+
+  /** Id of the detail of a period, for the `aria-controls` of its button (see ui-kit#83). */
+  protected detailId(key: string): string {
+    return `${this.idPrefix}-${key}`;
+  }
 
   /** Opens or closes the detail of one period; the others stay as they are. */
   protected toggle(key: string): void {

@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   defaultRange,
   lastAllowedTo,
+  localToday,
   previousRange,
   rangeProblemField,
+  utcDateOf,
   validateRange,
 } from './timeseries-range';
 
@@ -47,6 +49,21 @@ describe('validateRange', () => {
     expect(validateRange('1999-12-31', '2000-01-10')).toBe('yearOutOfRange');
     expect(validateRange('2100-12-01', '2101-01-01')).toBe('yearOutOfRange');
   });
+
+  it('reads the years 0-99 as written, not as 1900-1999', () => {
+    // Year 0 is a leap year; read as 1900 its 29th of February would not exist.
+    expect(validateRange('0000-02-29', '2026-10-01')).toBe('yearOutOfRange');
+    expect(rangeProblemField('0000-02-29', '2026-10-01', 'yearOutOfRange')).toBe('from');
+    expect(validateRange('2026-10-01', '0002-10-12')).toBe('yearOutOfRange');
+    expect(rangeProblemField('2026-10-01', '0002-10-12', 'yearOutOfRange')).toBe('to');
+  });
+});
+
+describe('utcDateOf', () => {
+  it('keeps a year below 100 instead of moving it to the 1900s', () => {
+    expect(utcDateOf(2, 9, 12).getUTCFullYear()).toBe(2);
+    expect(utcDateOf(2026, 9, 12).toISOString()).toBe('2026-10-12T00:00:00.000Z');
+  });
 });
 
 describe('lastAllowedTo', () => {
@@ -56,27 +73,29 @@ describe('lastAllowedTo', () => {
 });
 
 describe('defaultRange', () => {
-  it('covers the last three calendar months up to today, in UTC', () => {
-    expect(defaultRange(new Date('2026-10-12T15:00:00Z'))).toEqual({
+  // Local instants (month is zero-based), so the tests read the same in any time zone.
+  it('covers the last three calendar months up to today', () => {
+    expect(defaultRange(new Date(2026, 9, 12, 15, 0))).toEqual({
       from: '2026-08-01',
       to: '2026-10-12',
     });
   });
 
-  it('takes the date in UTC, not in the browser time zone', () => {
-    // 01:00 UTC on the 12th is still the 11th in Buenos Aires; the server counts the 12th.
-    expect(defaultRange(new Date('2026-10-12T01:00:00Z')).to).toBe('2026-10-12');
+  it("ends on today's date of the admin's calendar, not tomorrow in UTC", () => {
+    // 22:00 in Buenos Aires is already the 13th in UTC; "Hasta" must not open on tomorrow.
+    expect(defaultRange(new Date(2026, 9, 12, 22, 0)).to).toBe('2026-10-12');
+    expect(localToday(new Date(2026, 9, 12, 23, 59))).toBe('2026-10-12');
   });
 
   it('goes back across the year', () => {
-    expect(defaultRange(new Date('2026-01-15T12:00:00Z'))).toEqual({
+    expect(defaultRange(new Date(2026, 0, 15, 12, 0))).toEqual({
       from: '2025-11-01',
       to: '2026-01-15',
     });
   });
 
   it('always fits in the 12-month limit', () => {
-    const { from, to } = defaultRange(new Date('2026-03-31T12:00:00Z'));
+    const { from, to } = defaultRange(new Date(2026, 2, 31, 12, 0));
     expect(validateRange(from, to)).toBeNull();
   });
 });

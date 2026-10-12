@@ -91,19 +91,19 @@
                   [pageSizeOptions]="[]"
                   [total]="points().length"
                   [noun]="'admin.aiConsumption.timeseries.periodsNoun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
+                  [showingLabel]="'admin.aiConsumption.timeseries.pagination.showing' | t"
+                  [ofLabel]="'admin.aiConsumption.timeseries.pagination.of' | t"
+                  [pageSizeLabel]="'admin.aiConsumption.timeseries.pagination.pageSize' | t"
+                  [navLabel]="'admin.aiConsumption.timeseries.pagination.nav' | t"
+                  [previousLabel]="'admin.aiConsumption.timeseries.pagination.previous' | t"
+                  [nextLabel]="'admin.aiConsumption.timeseries.pagination.next' | t"
+                  [pageLabel]="'admin.aiConsumption.timeseries.pagination.page' | t"
                 />
               </div>
             }
           </section>
 
-          <p class="sr-only" aria-live="polite">{{ pageAnnouncement() }}</p>
+          <p class="tpi-sr-only" aria-live="polite">{{ pageAnnouncement() }}</p>
         </div>
       </app-consumption-state>
     }

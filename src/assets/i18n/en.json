@@ -1,15 +1,4 @@
 {
-  "common": {
-    "pagination": {
-      "showing": "Showing",
-      "of": "of",
-      "pageSize": "Per page",
-      "nav": "Pagination of",
-      "previous": "Previous page",
-      "next": "Next page",
-      "page": "Page"
-    }
-  },
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
@@ -2643,7 +2632,6 @@
         "domainScope": "Domain: {{ domain }}",
         "allDomains": "All domains",
         "resultsLabel": "Results",
-        "loading": "Loading the consumption over time…",
         "refreshing": "Updating with the new filters…",
         "fixRange": "Fix the date range to see the consumption over time.",
         "empty": "No consumption in the range",
@@ -2664,9 +2652,19 @@
         },
         "periodsNoun": "periods",
         "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
+        "pagination": {
+          "showing": "Showing",
+          "of": "of",
+          "pageSize": "Per page",
+          "nav": "Pagination of",
+          "previous": "Previous page",
+          "next": "Next page",
+          "page": "Page"
+        },
         "suffix": {
           "partial": "(partial)",
-          "clipped": "(clipped)"
+          "clipped": "(clipped)",
+          "upcoming": "(upcoming)"
         },
         "summary": {
           "label": "Totals of the range",
@@ -2697,8 +2695,9 @@
           "granularity": "Group by",
           "domain": "Domain",
           "from": "From",
+          "fromHint": "Date in UTC.",
           "to": "To",
-          "rangeHint": "Dates in UTC. Range of up to 12 months.",
+          "rangeHint": "Date in UTC. Range of up to 12 months.",
           "includeNonAi": "Include courses without AI",
           "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
         },
@@ -2711,6 +2710,7 @@
         },
         "status": {
           "partial": "Partial",
+          "upcoming": "Upcoming",
           "clipped": "Clipped",
           "closed": "Closed"
         }
