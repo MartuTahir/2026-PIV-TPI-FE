@@ -38,6 +38,7 @@ describe('shell navigation', () => {
       '/dashboard',
       '/courses',
       '/challenges',
+      '/roadmap',
       '/ranking',
       '/marketplace',
     ]);
@@ -56,6 +57,7 @@ describe('shell navigation', () => {
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
       '/courses',
       '/challenges',
+      '/roadmap',
     ]);
   });
 
