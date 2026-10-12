@@ -84,7 +84,8 @@ describe('ChannelMessageItemComponent', () => {
       from: 'me',
       authorRole: 'STUDENT',
       status: 'BLOCKED',
-      displayMessage: 'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
+      displayMessage:
+        'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.',
     });
 
     expect(element.textContent).toContain('incumple las normas');
