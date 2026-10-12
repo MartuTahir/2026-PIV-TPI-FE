@@ -1,0 +1,67 @@
+import { PaginatedResponse } from '../../../core/models/api-response.model';
+import { TrackingAttempt, trackingState } from './submission-tracking.models';
+
+export const ATTEMPT_STATUSES = [
+  'PROVISIONING',
+  'STARTED',
+  'SUBMITTED',
+  'EVALUATING',
+  'PENDING_MANUAL',
+  'COMPLETED',
+  'FAILED',
+] as const;
+export type AttemptStatus = (typeof ATTEMPT_STATUSES)[number];
+export type AttemptType = 'THEORETICAL' | 'PRACTICAL';
+
+export interface MyAttempt {
+  challengeId: string;
+  courseId: string;
+  title: string | null;
+  type: AttemptType | null;
+  detail: Omit<TrackingAttempt, 'challengeId' | 'courseId' | 'studentId'> & {
+    durationMinutes: number | null;
+  };
+}
+
+/** Engine page after the shared snake_case interceptor. */
+export interface MyAttemptsWirePage {
+  content: MyAttempt[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export type MyAttemptsPage = Pick<PaginatedResponse<MyAttempt>, 'data' | 'pagination'>;
+
+export interface MyAttemptsQuery {
+  page: number;
+  size: number;
+  search: string;
+  status: AttemptStatus | '';
+  type: AttemptType | '';
+}
+
+export function myAttemptState(attempt: MyAttempt): string {
+  if (attempt.detail.closureReason === 'TIMEOUT') return 'expired';
+  return trackingState({
+    ...attempt.detail,
+    challengeId: attempt.challengeId,
+    courseId: attempt.courseId,
+    studentId: '',
+  });
+}
+
+/** Only offer actions backed by an existing student route. */
+export function myAttemptAction(attempt: MyAttempt): { url: string; key: string } | null {
+  const id = encodeURIComponent(attempt.detail.attemptId);
+  const slice = attempt.type === 'THEORETICAL' ? 'theoretical' : 'practical';
+  if (!attempt.type) return null;
+  if (attempt.detail.status === 'STARTED' || attempt.detail.status === 'PROVISIONING') {
+    return { url: `/challenges/${slice}/attempts/${id}`, key: 'myAttempts.continue' };
+  }
+  if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
+    return { url: `/challenges/theoretical/attempts/${id}/review`, key: 'myAttempts.review' };
+  }
+  return null;
+}

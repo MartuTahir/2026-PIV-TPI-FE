@@ -23,7 +23,13 @@ describe('shell navigation', () => {
   });
 
   it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses', '/ranking', '/accounting']);
+    expect(primaryPaths('STUDENT')).toEqual([
+      '/dashboard',
+      '/courses',
+      '/challenges/attempts',
+      '/ranking',
+      '/accounting',
+    ]);
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 

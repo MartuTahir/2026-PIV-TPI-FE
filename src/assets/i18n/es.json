@@ -1,4 +1,70 @@
 {
+  "myAttempts": {
+    "title": "Mis intentos",
+    "noun": "intentos",
+    "search": "Buscar desafío",
+    "searchPlaceholder": "Nombre del desafío",
+    "clearSearch": "Limpiar búsqueda",
+    "allStatuses": "Todos los estados",
+    "allTypes": "Todos los tipos",
+    "continue": "Continuar",
+    "review": "Revisar respuestas",
+    "actionNamed": "{{ action }}: {{ title }}, intento {{ number }}",
+    "unknownTitle": "Desafío sin título disponible",
+    "notAvailable": "No disponible",
+    "pendingScore": "Sin nota disponible",
+    "originalScore": "Nota original",
+    "late": "Entrega tardía",
+    "loading": "Cargando tus intentos...",
+    "range": "Mostrando {{ from }}–{{ to }} de {{ total }} intentos",
+    "errorTitle": "No pudimos cargar tus intentos",
+    "errorBody": "Volvé a intentarlo. Tus filtros se conservan.",
+    "retry": "Reintentar",
+    "filteredTitle": "No hay intentos con estos filtros",
+    "filteredBody": "Probá con otro nombre, tipo o estado.",
+    "emptyTitle": "Todavía no tenés intentos",
+    "emptyBody": "Tus intentos aparecerán acá cuando empieces un desafío.",
+    "clearFilters": "Limpiar filtros",
+    "goToCourses": "Ir a mis cursos",
+    "columns": {
+      "title": "Desafío",
+      "course": "Curso / comisión",
+      "type": "Tipo",
+      "number": "Intento",
+      "date": "Inicio",
+      "status": "Estado",
+      "score": "Nota efectiva",
+      "action": "Acción"
+    },
+    "types": {
+      "THEORETICAL": "Teórico",
+      "PRACTICAL": "Práctico",
+      "unknown": "Tipo no disponible"
+    },
+    "statuses": {
+      "PROVISIONING": "Preparando",
+      "STARTED": "Resolviendo",
+      "SUBMITTED": "Entregado",
+      "EVALUATING": "En corrección",
+      "PENDING_MANUAL": "Pendiente de corrección manual",
+      "COMPLETED": "Finalizado",
+      "FAILED": "Cerrado sin resultado"
+    },
+    "view": {
+      "label": "Vista de intentos",
+      "cards": "Tarjetas",
+      "list": "Tabla"
+    },
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
+    }
+  },
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
