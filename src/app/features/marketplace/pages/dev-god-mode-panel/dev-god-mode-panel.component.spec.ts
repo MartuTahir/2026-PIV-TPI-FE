@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -18,6 +19,7 @@ describe('DevGodModePanelComponent', () => {
     TestBed.configureTestingModule({
       imports: [DevGodModePanelComponent],
       providers: [
+        provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: DEV_GOD_MODE_ENABLED, useValue: enabled },

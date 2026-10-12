@@ -13,6 +13,8 @@ import { Observable } from 'rxjs';
 
 import { GenericButton, GenericInput } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
+
 import { MockBankBalance } from '../../data-access/dev-mock-bank.models';
 import { DEV_GOD_MODE_ENABLED, DevMockBankService } from '../../data-access/dev-mock-bank.service';
 import { marketErrorMessage, marketProblemOf } from '../../data-access/market-api-error';
@@ -166,6 +168,7 @@ export const NOT_MOCK_MESSAGE = 'El back no está en modo mock';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DevGodModePanelComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly bank = inject(DevMockBankService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -200,7 +203,7 @@ export class DevGodModePanelComponent {
     const error = this.error();
     return error === undefined || error === null
       ? null
-      : marketErrorMessage(error, 'No pudimos actualizar el saldo.');
+      : marketErrorMessage(this.i18n, error, 'No pudimos actualizar el saldo.');
   });
 
   protected readonly balanceLabel = computed(() => {

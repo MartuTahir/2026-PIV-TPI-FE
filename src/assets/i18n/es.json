@@ -1878,6 +1878,321 @@
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
+    },
+    "errors": {
+      "purchase": {
+        "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
+        "GENERIC": "No pudimos procesar la compra.",
+        "ROLE_NOT_ALLOWED": "Tu rol no puede comprar en la vitrina de alumnos.",
+        "OFFER_GONE": "Esta oferta ya no está disponible.",
+        "OFFER_INACTIVE": "Esta oferta ya no está publicada.",
+        "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
+        "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
+        "OFFER_EXPIRED": "Esta oferta ya venció.",
+        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora."
+      },
+      "enrollment": {
+        "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
+        "NOT_ENROLLED_DESCRIPTION": "El mercado está reservado exclusivamente para estudiantes matriculados en este curso. No es posible realizar compras ni consultar ofertas sin cursar la materia.",
+        "NOT_ENROLLED_COURSE": "No estás cursando la materia \"{{ course }}\". El mercado de este curso está reservado únicamente para sus alumnos matriculados.",
+        "UNAVAILABLE_TITLE": "No se pudo verificar tu matrícula",
+        "UNAVAILABLE_DESCRIPTION": "El servicio de Cursos no respondió a tiempo. No se realizó ningún cargo ni reserva. Por favor, intentá nuevamente en unos momentos.",
+        "RETRY": "Reintentar verificación"
+      },
+      "market": {
+        "connect": "No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.",
+        "status": "La solicitud falló (estado {{ status }})."
+      },
+      "closedNotice": {
+        "title": "Curso cerrado",
+        "student": "La cursada terminó. Podés seguir viendo la vitrina y tus compras anteriores, pero ya no se pueden hacer compras nuevas.",
+        "professor": "La cursada terminó. El catálogo y las ventas quedan en solo lectura: no se pueden publicar ni editar ofertas."
+      },
+      "forbidden": {
+        "title": "No tenés permisos para gestionar esta vitrina",
+        "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
+        "back": "Volver al Mercado"
+      }
+    },
+    "catalog": {
+      "types": {
+        "ALL": "Todo",
+        "SHIELD": "Escudos",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Monedas",
+        "LIFE": "Vidas"
+      },
+      "error": {
+        "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
+        "serviceUnavailable": "Mercado no está disponible en este momento. Probá más tarde.",
+        "generic": "No pudimos abrir la vitrina. Volvé a intentarlo."
+      },
+      "thisCourse": "este curso",
+      "chooseCourseTitle": "Elegí un curso para abrir su vitrina",
+      "chooseCourseBody": "Cada curso tiene su propio mercado. Elegí uno para ver su vitrina.",
+      "chooseCourse": "Elegir curso",
+      "heroTitle": "Equipate para tu próxima misión",
+      "heroBody": "Explorá las recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.",
+      "searchLabel": "Buscar recompensas",
+      "searchPlaceholder": "Buscá por nombre o efecto",
+      "opening": "Abriendo la vitrina...",
+      "openFailedTitle": "No pudimos abrir la vitrina",
+      "retry": "Reintentar",
+      "emptyTitle": "La vitrina de {{ name }} está vacía.",
+      "emptyDescription": "Cuando tu profesor publique recompensas, vas a verlas acá.",
+      "rewardOne": "recompensa",
+      "rewardMany": "recompensas",
+      "affordable": "· te alcanza para",
+      "typeLabel": "Tipo de recompensa",
+      "viewLabel": "Vista de las recompensas",
+      "noMatch": "Nada coincide con esa búsqueda.",
+      "clear": "Limpiar filtros",
+      "noun": "recompensas"
+    },
+    "manage": {
+      "category": {
+        "all": "Todas",
+        "SHIELD": "Escudos",
+        "BOOST_XP": "Potenciadores de XP",
+        "BOOST_COINS": "Potenciadores de monedas",
+        "LIFE": "Vidas extra"
+      },
+      "status": {
+        "ALL": "Todas",
+        "ACTIVE": "Activas",
+        "INACTIVE": "Pausadas",
+        "EXPIRED": "Vencidas"
+      },
+      "subtitle": "Escudos, potenciadores y vidas que tus alumnos pueden comprar con sus monedas.",
+      "readOnlySubtitle": "Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.",
+      "closedSubtitle": "Estás viendo la vitrina de una cursada terminada, en solo lectura.",
+      "heading": "Catálogo",
+      "backToShowcases": "Vitrinas",
+      "publish": "Publicar oferta",
+      "loadingOffers": "Cargando ofertas...",
+      "loadFailedTitle": "No pudimos cargar el catálogo",
+      "retry": "Reintentar",
+      "emptyTitle": "Esta vitrina está vacía.",
+      "emptyDescription": "Tus alumnos todavía no tienen nada para comprar.",
+      "publishFirst": "Publicar la primera oferta",
+      "statOffers": "Ofertas",
+      "statActive": "Activas",
+      "statSold": "Unidades vendidas",
+      "statCoins": "Monedas gastadas",
+      "searchPlaceholder": "Buscá por nombre o efecto",
+      "statusLabel": "Estado de la oferta",
+      "viewLabel": "Vista de las ofertas",
+      "noMatch": "Ninguna oferta coincide con esos filtros.",
+      "clear": "Limpiar filtros",
+      "noun": "ofertas",
+      "countOne": "1 oferta",
+      "countMany": "{{ count }} ofertas",
+      "loadCatalogFallback": "No pudimos cargar el catálogo del curso.",
+      "toggleFallback": "No pudimos actualizar la oferta.",
+      "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
+      "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
+      "cohortFallback": "la cohorte",
+      "publishTitle": "Publicar oferta",
+      "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
+      "publishFailedTitle": "No pudimos publicar la oferta",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyPublish": "Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.",
+      "cohortFailedTitle": "No pudimos cargar la cohorte",
+      "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
+      "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
+      "loadingTemplates": "Cargando plantillas...",
+      "loadingCohort": "Cargando la cohorte...",
+      "templatesFailedTitle": "No pudimos cargar las plantillas",
+      "templatesFallback": "No pudimos cargar las plantillas base.",
+      "publishFallback": "No pudimos publicar la oferta.",
+      "inCohort": " de {{ name }}",
+      "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
+      "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
+      "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
+      "editTitle": "Editar oferta",
+      "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
+      "editFailedTitle": "No pudimos guardar los cambios",
+      "readOnlyEdit": "Sos profesor de solo lectura de esta cohorte: solo el titular puede editar ofertas.",
+      "loadingOffer": "Cargando oferta...",
+      "offerLoadFailedTitle": "No pudimos cargar la oferta",
+      "offerNotFoundTitle": "No encontramos la oferta",
+      "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
+      "saveFallback": "No pudimos guardar los cambios.",
+      "saved": "Guardaste los cambios de \"{{ name }}\"."
+    },
+    "misc": {
+      "list": {
+        "defaultHeading": "Vitrinas",
+        "defaultSubtitle": "Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.",
+        "studentHeading": "Economía",
+        "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
+        "market": "Mercado",
+        "scopeActive": "Activas",
+        "scopeAll": "Todas",
+        "scopeLabel": "Qué cohortes mostrar",
+        "viewCohorts": "Vista de las cohortes",
+        "viewCourses": "Vista de los cursos",
+        "nounCourses": "cursos",
+        "nounCohorts": "cohortes",
+        "loadingAria": "Cargando tus {{ noun }}",
+        "loadFailedTitle": "No pudimos cargar tus {{ noun }}",
+        "loadFailedDescription": "Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar",
+        "noCoursesTitle": "No tenés cursos activos",
+        "noCoursesDescription": "Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá.",
+        "toMyClasses": "Ir a mis clases",
+        "noActiveTitle": "No tenés cohortes activas",
+        "noActiveDescription": "Las cohortes en borrador o archivadas siguen disponibles en la lista completa.",
+        "seeAll": "Ver todas las cohortes",
+        "noCohortsTitle": "No tenés cohortes asociadas",
+        "noCohortsDescription": "Todavía no tenés ninguna cohorte para gestionar.",
+        "toMyCourses": "Ir a mis cursos",
+        "regionEnter": "Cursos para entrar al mercado",
+        "regionManage": "Cohortes disponibles para gestionar",
+        "paginationAria": "Paginación de {{ noun }}",
+        "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
+        "previousAria": "Página anterior",
+        "previous": "Anterior",
+        "nextAria": "Página siguiente",
+        "next": "Siguiente",
+        "statusCourseOne": "{{ total }} curso",
+        "statusCourseMany": "{{ total }} cursos"
+      },
+      "vitrina": {
+        "status": {
+          "ACTIVE": "Activa",
+          "DRAFT": "Borrador",
+          "ARCHIVED": "Archivada"
+        },
+        "readOnly": "Solo lectura",
+        "activeOfferOne": "oferta activa",
+        "activeOfferMany": "ofertas activas",
+        "pausedOne": "pausada o vencida",
+        "pausedMany": "pausadas o vencidas",
+        "noOffers": "Todavía no publicaste ofertas",
+        "summaryUnavailable": "Resumen no disponible",
+        "progressAria": "Avance de la cursada",
+        "build": "Armar vitrina",
+        "manage": "Gestionar vitrina",
+        "view": "Ver vitrina",
+        "courseFinished": "Cursada terminada",
+        "startsOn": "Arranca el {{ date }}",
+        "role": {
+          "GESTOR": "Gestor",
+          "PROFESSOR": "Profesor",
+          "PROFESSOR_READ_ONLY": "Profesor · lectura"
+        },
+        "timeline": {
+          "finished": "Finalizada",
+          "startsTomorrow": "Empieza mañana",
+          "startsIn": "Empieza en {{ days }} días",
+          "endsToday": "En curso · termina hoy",
+          "oneDayLeft": "En curso · falta 1 día",
+          "daysLeft": "En curso · faltan {{ days }} días"
+        },
+        "updated": {
+          "today": "Actualizada hoy",
+          "yesterday": "Actualizada ayer",
+          "daysAgo": "Actualizada hace {{ days }} días",
+          "on": "Actualizada el {{ date }}"
+        },
+        "block": {
+          "ARCHIVED": "Archivado",
+          "READ_ONLY": "Solo lectura"
+        },
+        "shop": {
+          "affordable": "Te alcanza para",
+          "affordableOf": "de {{ total }}",
+          "cheapest": "La más barata cuesta",
+          "publishedOne": "recompensa publicada",
+          "publishedMany": "recompensas publicadas",
+          "empty": "Sin recompensas publicadas",
+          "unavailable": "Recompensas no disponibles",
+          "balanceUnavailable": "Saldo no disponible",
+          "enter": "Entrar al mercado",
+          "see": "Ver mercado",
+          "ofCourse": "de {{ name }}",
+          "coinOne": "moneda",
+          "coinMany": "monedas"
+        }
+      },
+      "header": {
+        "market": "Mercado",
+        "subtitle": "Lo que compres acá se usa solo en este curso.",
+        "walletTitle": "Ver movimientos en el Banco",
+        "sectionsAria": "Secciones del mercado del curso",
+        "course": "Curso",
+        "coinOne": "moneda",
+        "coinMany": "monedas",
+        "section": {
+          "showcase": "Vitrina",
+          "auctions": "Subastas",
+          "goals": "Metas colaborativas",
+          "inventory": "Mi inventario"
+        }
+      },
+      "comingSoon": {
+        "auctionsTitle": "No hay subastas abiertas en este curso.",
+        "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
+        "goalsTitle": "Todavía no hay metas colaborativas.",
+        "goalsDescription": "Son objetivos que la cohorte completa en equipo, juntando monedas entre todos.",
+        "defaultTitle": "Próximamente en este curso",
+        "defaultDescription": "Esta sección del mercado todavía no está disponible."
+      },
+      "inventory": {
+        "unavailableTitle": "Inventario no disponible",
+        "unavailableDescription": "Esta sección es exclusiva para alumnos inscriptos en el curso.",
+        "toShowcase": "Ir a la vitrina",
+        "loading": "Cargando tu inventario...",
+        "loadFailedTitle": "No pudimos cargar tu inventario",
+        "loadFailedDescription": "Volvé a intentarlo en unos segundos.",
+        "retry": "Reintentar",
+        "emptyTitle": "Todavía no tenés ítems en este curso",
+        "emptyDescription": "Lo que compres en la vitrina del curso aparece acá.",
+        "listAria": "Ítems de tu inventario en este curso",
+        "boughtOn": "· comprado el {{ date }}",
+        "type": {
+          "SHIELD": "Escudo",
+          "BOOST_XP": "Potenciador de XP",
+          "BOOST_COINS": "Potenciador de monedas",
+          "LIFE": "Vida extra",
+          "LOOT_CHEST": "Cofre"
+        },
+        "status": {
+          "AVAILABLE": "Disponible",
+          "EQUIPPED": "Equipado",
+          "RESERVED": "Reservado",
+          "CONSUMED": "Consumido"
+        }
+      },
+      "offerPage": {
+        "unavailableTitle": "Oferta no disponible",
+        "unavailableDescription": "Esta oferta no existe o ya no se encuentra disponible.",
+        "backToShowcase": "Volver a la vitrina",
+        "noAccessTitle": "Sin acceso",
+        "noAccess": "No tenés acceso a esta oferta.",
+        "errorTitle": "Error",
+        "loadFailed": "No pudimos cargar la oferta.",
+        "retry": "Reintentar",
+        "loading": "Cargando la oferta…"
+      },
+      "statusToggle": {
+        "confirmTitle": "¿Desactivar esta oferta?",
+        "expired": "Vencida",
+        "active": "Activa",
+        "inactive": "Inactiva",
+        "deactivate": "Desactivar",
+        "activate": "Activar",
+        "deactivating": "Desactivando la oferta…",
+        "activating": "Activando la oferta…",
+        "expiredHint": "Publicá una oferta nueva para volver a venderla.",
+        "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
+        "cancel": "Cancelar",
+        "confirm": "Sí, desactivar"
+      },
+      "templatePicker": {
+        "aria": "Tipo de ítem"
+      }
     }
   },
   "chat": {

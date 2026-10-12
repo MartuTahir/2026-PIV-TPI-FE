@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ describe('CourseEnrollmentNoticeComponent (US-1036 · Task #1041)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CourseEnrollmentNoticeComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CourseEnrollmentNoticeComponent);

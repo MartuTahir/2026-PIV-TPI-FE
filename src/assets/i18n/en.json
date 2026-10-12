@@ -1878,6 +1878,321 @@
       },
       "perExamAttemptsOne": "By exam ({{ n }} attempt)",
       "perExamAttemptsMany": "By exam ({{ n }} attempts)"
+    },
+    "errors": {
+      "purchase": {
+        "CONNECTION": "We could not reach the market. Try again in a few seconds.",
+        "GENERIC": "We could not process the purchase.",
+        "ROLE_NOT_ALLOWED": "Your role cannot buy in the student storefront.",
+        "OFFER_GONE": "This offer is no longer available.",
+        "OFFER_INACTIVE": "This offer is no longer published.",
+        "OUT_OF_STOCK": "This offer is out of stock.",
+        "COURSE_CLOSED": "The course has ended: purchases are no longer possible in this course.",
+        "OFFER_EXPIRED": "This offer has expired.",
+        "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now."
+      },
+      "enrollment": {
+        "NOT_ENROLLED_TITLE": "You are not taking this subject",
+        "NOT_ENROLLED_DESCRIPTION": "The market is reserved exclusively for students enrolled in this course. You cannot buy or browse offers without taking the subject.",
+        "NOT_ENROLLED_COURSE": "You are not taking the subject \"{{ course }}\". The market of this course is reserved only for its enrolled students.",
+        "UNAVAILABLE_TITLE": "Your enrollment could not be verified",
+        "UNAVAILABLE_DESCRIPTION": "The Courses service did not respond in time. No charge or reservation was made. Please try again in a few moments.",
+        "RETRY": "Retry verification"
+      },
+      "market": {
+        "connect": "We could not reach the Market. Try again in a few moments.",
+        "status": "The request failed (status {{ status }})."
+      },
+      "closedNotice": {
+        "title": "Course closed",
+        "student": "The course has ended. You can still see the storefront and your previous purchases, but new purchases are no longer possible.",
+        "professor": "The course has ended. The catalog and the sales are read-only: offers can no longer be published or edited."
+      },
+      "forbidden": {
+        "title": "You do not have permission to manage this storefront",
+        "description": "Only course teachers, managers and administrators can manage its catalog.",
+        "back": "Back to the Market"
+      }
+    },
+    "catalog": {
+      "types": {
+        "ALL": "All",
+        "SHIELD": "Shields",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Coins",
+        "LIFE": "Lives"
+      },
+      "error": {
+        "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
+        "serviceUnavailable": "The Market is not available right now. Try again later.",
+        "generic": "We could not open the storefront. Please try again."
+      },
+      "thisCourse": "this course",
+      "chooseCourseTitle": "Choose a course to open its storefront",
+      "chooseCourseBody": "Each course has its own market. Choose one to see its storefront.",
+      "chooseCourse": "Choose course",
+      "heroTitle": "Gear up for your next mission",
+      "heroBody": "Explore the rewards, compare their effects and choose how to power up your journey.",
+      "searchLabel": "Search rewards",
+      "searchPlaceholder": "Search by name or effect",
+      "opening": "Opening the storefront...",
+      "openFailedTitle": "We could not open the storefront",
+      "retry": "Retry",
+      "emptyTitle": "The storefront of {{ name }} is empty.",
+      "emptyDescription": "When your teacher publishes rewards, you will see them here.",
+      "rewardOne": "reward",
+      "rewardMany": "rewards",
+      "affordable": "· you can afford",
+      "typeLabel": "Reward type",
+      "viewLabel": "Rewards view",
+      "noMatch": "Nothing matches that search.",
+      "clear": "Clear filters",
+      "noun": "rewards"
+    },
+    "manage": {
+      "category": {
+        "all": "All",
+        "SHIELD": "Shields",
+        "BOOST_XP": "XP boosters",
+        "BOOST_COINS": "Coin boosters",
+        "LIFE": "Extra lives"
+      },
+      "status": {
+        "ALL": "All",
+        "ACTIVE": "Active",
+        "INACTIVE": "Paused",
+        "EXPIRED": "Expired"
+      },
+      "subtitle": "Shields, boosters and lives your students can buy with their coins.",
+      "readOnlySubtitle": "You are viewing the storefront as a read-only teacher. Only the owner can publish or edit offers.",
+      "closedSubtitle": "You are viewing the storefront of a finished course, read-only.",
+      "heading": "Catalog",
+      "backToShowcases": "Storefronts",
+      "publish": "Publish offer",
+      "loadingOffers": "Loading offers...",
+      "loadFailedTitle": "We could not load the catalog",
+      "retry": "Retry",
+      "emptyTitle": "This storefront is empty.",
+      "emptyDescription": "Your students have nothing to buy yet.",
+      "publishFirst": "Publish the first offer",
+      "statOffers": "Offers",
+      "statActive": "Active",
+      "statSold": "Units sold",
+      "statCoins": "Coins spent",
+      "searchPlaceholder": "Search by name or effect",
+      "statusLabel": "Offer status",
+      "viewLabel": "Offers view",
+      "noMatch": "No offer matches those filters.",
+      "clear": "Clear filters",
+      "noun": "offers",
+      "countOne": "1 offer",
+      "countMany": "{{ count }} offers",
+      "loadCatalogFallback": "We could not load the course catalog.",
+      "toggleFallback": "We could not update the offer.",
+      "backInStore": "\"{{ name }}\" is back in the shop.",
+      "removedFromStore": "\"{{ name }}\" was taken off the shop. Those who already bought it keep it.",
+      "cohortFallback": "the cohort",
+      "publishTitle": "Publish offer",
+      "publishSubtitle": "Add a new offer to the storefront of {{ name }}.",
+      "publishFailedTitle": "We could not publish the offer",
+      "readOnlyTitle": "Read-only",
+      "readOnlyPublish": "You are a read-only teacher of this cohort: only the owner can publish offers.",
+      "cohortFailedTitle": "We could not load the cohort",
+      "cohortFailedPublish": "Without it we do not know whether you can publish offers here.",
+      "cohortFailedEdit": "Without it we do not know whether you can edit offers here.",
+      "loadingTemplates": "Loading templates...",
+      "loadingCohort": "Loading the cohort...",
+      "templatesFailedTitle": "We could not load the templates",
+      "templatesFallback": "We could not load the base templates.",
+      "publishFallback": "We could not publish the offer.",
+      "inCohort": " of {{ name }}",
+      "savedUnpublished": "\"{{ name }}\" was saved in the storefront{{ cohort }}, unpublished.",
+      "pauseFailed": "We published \"{{ name }}\", but could not pause it. Pause it from the catalog.",
+      "published": "\"{{ name }}\" is now in the storefront{{ cohort }}.",
+      "editTitle": "Edit offer",
+      "editSubtitle": "Changes show up in the shop of {{ name }} as soon as you save.",
+      "editFailedTitle": "We could not save the changes",
+      "readOnlyEdit": "You are a read-only teacher of this cohort: only the owner can edit offers.",
+      "loadingOffer": "Loading offer...",
+      "offerLoadFailedTitle": "We could not load the offer",
+      "offerNotFoundTitle": "We could not find the offer",
+      "offerNotFoundDescription": "There is no offer with id {{ id }} in the course catalog.",
+      "saveFallback": "We could not save the changes.",
+      "saved": "You saved the changes to \"{{ name }}\"."
+    },
+    "misc": {
+      "list": {
+        "defaultHeading": "Storefronts",
+        "defaultSubtitle": "What each cohort can buy with its coins. Choose one to publish or edit offers.",
+        "studentHeading": "Economy",
+        "studentSubtitle": "Each course has its own storefront and its own coins. Choose where you want to spend.",
+        "market": "Market",
+        "scopeActive": "Active",
+        "scopeAll": "All",
+        "scopeLabel": "Which cohorts to show",
+        "viewCohorts": "Cohorts view",
+        "viewCourses": "Courses view",
+        "nounCourses": "courses",
+        "nounCohorts": "cohorts",
+        "loadingAria": "Loading your {{ noun }}",
+        "loadFailedTitle": "We could not load your {{ noun }}",
+        "loadFailedDescription": "Check your connection and try again.",
+        "retry": "Retry",
+        "noCoursesTitle": "You have no active courses",
+        "noCoursesDescription": "When you are enrolled in a course, you will be able to enter its market from here.",
+        "toMyClasses": "Go to my classes",
+        "noActiveTitle": "You have no active cohorts",
+        "noActiveDescription": "Draft or archived cohorts are still available in the full list.",
+        "seeAll": "See all cohorts",
+        "noCohortsTitle": "You have no associated cohorts",
+        "noCohortsDescription": "You do not have any cohort to manage yet.",
+        "toMyCourses": "Go to my courses",
+        "regionEnter": "Courses to enter the market",
+        "regionManage": "Cohorts available to manage",
+        "paginationAria": "Pagination of {{ noun }}",
+        "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} {{ noun }})",
+        "previousAria": "Previous page",
+        "previous": "Previous",
+        "nextAria": "Next page",
+        "next": "Next",
+        "statusCourseOne": "{{ total }} course",
+        "statusCourseMany": "{{ total }} courses"
+      },
+      "vitrina": {
+        "status": {
+          "ACTIVE": "Active",
+          "DRAFT": "Draft",
+          "ARCHIVED": "Archived"
+        },
+        "readOnly": "Read-only",
+        "activeOfferOne": "active offer",
+        "activeOfferMany": "active offers",
+        "pausedOne": "paused or expired",
+        "pausedMany": "paused or expired",
+        "noOffers": "You have not published any offers yet",
+        "summaryUnavailable": "Summary not available",
+        "progressAria": "Course progress",
+        "build": "Build storefront",
+        "manage": "Manage storefront",
+        "view": "View storefront",
+        "courseFinished": "Course finished",
+        "startsOn": "Starts on {{ date }}",
+        "role": {
+          "GESTOR": "Manager",
+          "PROFESSOR": "Teacher",
+          "PROFESSOR_READ_ONLY": "Teacher · read-only"
+        },
+        "timeline": {
+          "finished": "Finished",
+          "startsTomorrow": "Starts tomorrow",
+          "startsIn": "Starts in {{ days }} days",
+          "endsToday": "In progress · ends today",
+          "oneDayLeft": "In progress · 1 day left",
+          "daysLeft": "In progress · {{ days }} days left"
+        },
+        "updated": {
+          "today": "Updated today",
+          "yesterday": "Updated yesterday",
+          "daysAgo": "Updated {{ days }} days ago",
+          "on": "Updated on {{ date }}"
+        },
+        "block": {
+          "ARCHIVED": "Archived",
+          "READ_ONLY": "Read-only"
+        },
+        "shop": {
+          "affordable": "You can afford",
+          "affordableOf": "of {{ total }}",
+          "cheapest": "The cheapest costs",
+          "publishedOne": "reward published",
+          "publishedMany": "rewards published",
+          "empty": "No rewards published",
+          "unavailable": "Rewards not available",
+          "balanceUnavailable": "Balance not available",
+          "enter": "Enter the market",
+          "see": "See the market",
+          "ofCourse": "of {{ name }}",
+          "coinOne": "coin",
+          "coinMany": "coins"
+        }
+      },
+      "header": {
+        "market": "Market",
+        "subtitle": "What you buy here is only used in this course.",
+        "walletTitle": "See movements in the Bank",
+        "sectionsAria": "Sections of the course market",
+        "course": "Course",
+        "coinOne": "coin",
+        "coinMany": "coins",
+        "section": {
+          "showcase": "Storefront",
+          "auctions": "Auctions",
+          "goals": "Collaborative goals",
+          "inventory": "My inventory"
+        }
+      },
+      "comingSoon": {
+        "auctionsTitle": "There are no open auctions in this course.",
+        "auctionsDescription": "When your teacher opens one, you will be able to bid your coins here.",
+        "goalsTitle": "There are no collaborative goals yet.",
+        "goalsDescription": "They are goals the whole cohort completes as a team, pooling coins together.",
+        "defaultTitle": "Coming soon to this course",
+        "defaultDescription": "This section of the market is not available yet."
+      },
+      "inventory": {
+        "unavailableTitle": "Inventory not available",
+        "unavailableDescription": "This section is exclusive to students enrolled in the course.",
+        "toShowcase": "Go to the storefront",
+        "loading": "Loading your inventory...",
+        "loadFailedTitle": "We could not load your inventory",
+        "loadFailedDescription": "Try again in a few seconds.",
+        "retry": "Retry",
+        "emptyTitle": "You have no items in this course yet",
+        "emptyDescription": "What you buy in the course storefront appears here.",
+        "listAria": "Items of your inventory in this course",
+        "boughtOn": "· bought on {{ date }}",
+        "type": {
+          "SHIELD": "Shield",
+          "BOOST_XP": "XP booster",
+          "BOOST_COINS": "Coin booster",
+          "LIFE": "Extra life",
+          "LOOT_CHEST": "Chest"
+        },
+        "status": {
+          "AVAILABLE": "Available",
+          "EQUIPPED": "Equipped",
+          "RESERVED": "Reserved",
+          "CONSUMED": "Consumed"
+        }
+      },
+      "offerPage": {
+        "unavailableTitle": "Offer not available",
+        "unavailableDescription": "This offer does not exist or is no longer available.",
+        "backToShowcase": "Back to the storefront",
+        "noAccessTitle": "No access",
+        "noAccess": "You do not have access to this offer.",
+        "errorTitle": "Error",
+        "loadFailed": "We could not load the offer.",
+        "retry": "Retry",
+        "loading": "Loading the offer…"
+      },
+      "statusToggle": {
+        "confirmTitle": "Deactivate this offer?",
+        "expired": "Expired",
+        "active": "Active",
+        "inactive": "Inactive",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "deactivating": "Deactivating the offer…",
+        "activating": "Activating the offer…",
+        "expiredHint": "Publish a new offer to sell it again.",
+        "confirmBody": "«{{ name }}» will stop showing in your students' storefront and cannot be bought. Nothing is deleted: you can activate it again whenever you want, with the same configuration.",
+        "cancel": "Cancel",
+        "confirm": "Yes, deactivate"
+      },
+      "templatePicker": {
+        "aria": "Item type"
+      }
     }
   },
   "chat": {
