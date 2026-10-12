@@ -5,6 +5,7 @@ function course(partial: Partial<StudentCourse> & { id: string }): StudentCourse
     name: partial.id,
     period: '01/03/2026 – 30/06/2026',
     active: true,
+    status: 'ACTIVE',
     ...partial,
   };
 }
@@ -24,6 +25,14 @@ describe('toStudentCourse', () => {
       name: 'Programación IV',
       period: '1/3/2026 – 30/6/2026',
       active: true,
+      status: 'ACTIVE',
+      description: undefined,
+      color: undefined,
+      modality: undefined,
+      tags: undefined,
+      stats: undefined,
+      professors: undefined,
+      sections: undefined,
     });
   });
 
@@ -37,6 +46,50 @@ describe('toStudentCourse', () => {
     });
 
     expect(archived.active).toBe(false);
+    expect(archived.status).toBe('ARCHIVED');
+  });
+
+  it('maps accounting stats, custom display name and settings correctly', () => {
+    const mapped = toStudentCourse(
+      {
+        id: 'c-10',
+        courseBaseName: 'Base Name',
+        status: 'ACTIVE',
+        startDate: '2026-03-01',
+        endDate: '2026-06-30',
+        settings: {
+          displayName: 'Custom Course Name',
+          description: 'A rich course description',
+          color: '#3b82f6',
+          modality: 'VIRTUAL',
+          professors: [{ name: 'Prof. Casamayor', email: 'casa@utn.edu.ar' }],
+          sections: [{ id: 'sec-1', title: 'Unidad 1', activitiesCount: 5 }],
+        },
+      },
+      {
+        lives: 3,
+        maxLives: 5,
+        coins: 1250,
+        level: 4,
+        currentXp: 350,
+        levelXp: 500,
+      },
+    );
+
+    expect(mapped.name).toBe('Custom Course Name');
+    expect(mapped.description).toBe('A rich course description');
+    expect(mapped.color).toBe('#3b82f6');
+    expect(mapped.modality).toBe('VIRTUAL');
+    expect(mapped.stats).toEqual({
+      lives: 3,
+      maxLives: 5,
+      coins: 1250,
+      level: 4,
+      currentXp: 350,
+      levelXp: 500,
+    });
+    expect(mapped.professors).toEqual([{ name: 'Prof. Casamayor', email: 'casa@utn.edu.ar' }]);
+    expect(mapped.sections).toEqual([{ id: 'sec-1', title: 'Unidad 1', activitiesCount: 5 }]);
   });
 
   it('keeps an unparseable date as received', () => {
@@ -59,7 +112,7 @@ describe('filterStudentCourses', () => {
     course({ id: 'o', name: 'Curso Viejo', active: false }),
   ];
 
-  const ids = (list: StudentCourse[]) => list.map(item => item.id);
+  const ids = (list: readonly StudentCourse[]): string[] => list.map(item => item.id);
 
   it('keeps active courses on the En curso tab', () => {
     expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);

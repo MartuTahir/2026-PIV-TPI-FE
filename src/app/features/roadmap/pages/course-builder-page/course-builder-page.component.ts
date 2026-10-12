@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { Biome } from '../../data-access/roadmap/biomes';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
   IconKey,
@@ -144,6 +145,31 @@ const NODE_ICON: Record<NodeType, string> = {
               Reintentar
             </generic-button>
           }
+        </generic-callout>
+      }
+
+      @let retired = store.retiredUnits();
+      @if (retired.length > 0) {
+        <generic-callout
+          class="retired-units"
+          tone="warning"
+          title="Unidades dadas de baja en Materias"
+        >
+          <p>
+            Ya no se ven en el recorrido, junto con sus nodos. Los alumnos conservan el progreso que
+            tenían en ellas, y si la unidad se reactiva en Materias vuelve con sus nodos.
+          </p>
+          <ul class="retired-list">
+            @for (unit of retired; track unit.id) {
+              <li>
+                {{ unit.name }} —
+                {{ unit.nodeCount === 1 ? '1 nodo' : unit.nodeCount + ' nodos' }}
+              </li>
+            }
+          </ul>
+          <generic-button action variant="ghost" size="sm" (click)="store.dismissRetiredUnits()">
+            Entendido
+          </generic-button>
         </generic-callout>
       }
 
@@ -293,10 +319,12 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialIconKey]="e.iconKey"
           [initialContentId]="e.contentId"
           [materials]="store.materialChoicesOf(e.sectionId)"
+          [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
+          (retryChallengePool)="challengePoolStore.reload()"
           (saveResult)="onSave($event)"
         />
       }
@@ -305,7 +333,9 @@ const NODE_ICON: Record<NodeType, string> = {
         <app-node-creation-wizard
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
+          [challengePool]="challengePoolStore.catalog()"
           (cancelled)="closeWizard()"
+          (retryChallengePool)="challengePoolStore.reload()"
           (completed)="onWizardSave($event)"
         />
       }
@@ -350,9 +380,14 @@ const NODE_ICON: Record<NodeType, string> = {
       font-size: 0.875rem;
       opacity: 0.7;
     }
-    .sync-error {
+    .sync-error,
+    .retired-units {
       display: block;
       margin-top: 0.75rem;
+    }
+    .retired-list {
+      margin: 0.5rem 0 0;
+      padding-left: 1.25rem;
     }
     .section-row {
       display: flex;
@@ -449,6 +484,8 @@ export class CourseBuilderPageComponent {
   protected readonly sectionColor = SECTION_COLOR;
   readonly store = inject(RoadmapStore);
   private readonly challenges = inject(ChallengesService);
+  /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
+  readonly challengePoolStore = inject(ChallengePoolStore);
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
   readonly rulesNodeId = signal<string | null>(null);

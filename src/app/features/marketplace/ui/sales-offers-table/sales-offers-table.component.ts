@@ -1,0 +1,107 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+
+import {
+  GenericPagination,
+  GenericSearchField,
+  GenericTable,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { offerDisplayName, salesNumberFormat } from '../../data-access/sales-summary.format';
+import { SalesSummaryOffer } from '../../data-access/sales-summary.models';
+
+/**
+ * Presentational table of the units sold and coins spent per offer. It shows the
+ * page it is given and a pager (hidden when everything fits one page); the
+ * container owns the page.
+ */
+@Component({
+  selector: 'app-sales-offers-table',
+  imports: [GenericPagination, GenericSearchField, GenericTable, TPipe],
+  template: `
+    <section class="offers" aria-labelledby="sales-offers-title">
+      <h2 id="sales-offers-title">{{ 'salesSummary.offers.title' | t }}</h2>
+      <generic-search-field
+        class="search"
+        [label]="'salesSummary.offers.search.label' | t"
+        [placeholder]="'salesSummary.offers.search.placeholder' | t"
+        [clearLabel]="'salesSummary.offers.search.clear' | t"
+        [value]="search()"
+        (valueChange)="searchChange.emit($event)"
+      />
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [pageSize]="pageSize()"
+        [searchable]="false"
+        [emptyMessage]="emptyMessage()"
+      />
+      @if (total() > pageSize()) {
+        <generic-pagination
+          [total]="total()"
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="noPageSizeChoices"
+          [noun]="'salesSummary.offers.pager.noun' | t"
+          [navLabel]="'salesSummary.offers.pager.nav' | t"
+          [showingLabel]="'salesSummary.offers.pager.showing' | t"
+          [ofLabel]="'salesSummary.offers.pager.of' | t"
+          [previousLabel]="'salesSummary.offers.pager.previous' | t"
+          [nextLabel]="'salesSummary.offers.pager.next' | t"
+          [pageLabel]="'salesSummary.offers.pager.page' | t"
+          (pageChange)="pageChange.emit($event)"
+        />
+      }
+    </section>
+  `,
+  styleUrl: './sales-offers-table.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SalesOffersTableComponent {
+  private readonly i18n = inject(I18nPort);
+
+  /** The offers of the current page only. */
+  readonly offers = input.required<readonly SalesSummaryOffer[]>();
+  /** How many offers there are in all pages, after the search. */
+  readonly total = input.required<number>();
+  /** Zero-based current page. */
+  readonly page = input(0);
+  readonly pageSize = input.required<number>();
+  readonly pageChange = output<number>();
+  /** Search term typed by the user; the container filters all offers with it. */
+  readonly search = input('');
+  readonly searchChange = output<string>();
+
+  /** A search with no results is not the same as a period without sales. */
+  readonly emptyMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.search().trim() ? 'salesSummary.offers.noMatch' : 'salesSummary.offers.empty',
+    );
+  });
+
+  readonly noPageSizeChoices: number[] = [];
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'offer', header: this.i18n.t('salesSummary.offers.offer') },
+      { key: 'unitsSold', header: this.i18n.t('salesSummary.offers.unitsSold'), align: 'right' },
+      { key: 'coinsSpent', header: this.i18n.t('salesSummary.offers.coinsSpent'), align: 'right' },
+    ];
+  });
+
+  readonly rows = computed<GenericTableRow[]>(() => {
+    const format = salesNumberFormat(this.i18n.lang());
+    return this.offers().map(offer => ({
+      offer:
+        offer.offerName === null
+          ? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId })
+          : offerDisplayName(offer.offerName),
+      unitsSold: format.format(offer.unitsSold),
+      coinsSpent: format.format(offer.coinsSpent),
+    }));
+  });
+}

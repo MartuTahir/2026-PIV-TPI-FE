@@ -50,7 +50,7 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
   template: `
     <section class="timeline" aria-labelledby="timeline-heading">
       <div class="timeline-head">
-        <generic-title [level]="2" id="timeline-heading">Línea de tiempo</generic-title>
+        <generic-title [level]="3" id="timeline-heading">Línea de tiempo</generic-title>
         @if (activities().length > 0) {
           <div class="timeline-toolbar">
             <generic-select
@@ -103,7 +103,7 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
                   <p class="timeline-course">{{ activity.courseName }}</p>
                   <p class="timeline-reward">{{ activity.reward }}</p>
                   <div class="timeline-foot">
-                    <generic-button variant="primary" size="sm" routerLink="/challenges">
+                    <generic-button variant="primary" size="sm" routerLink="/courses">
                       {{ activity.actionLabel }}
                     </generic-button>
                   </div>

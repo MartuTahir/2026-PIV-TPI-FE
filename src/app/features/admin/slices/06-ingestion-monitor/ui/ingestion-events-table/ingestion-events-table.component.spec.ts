@@ -63,9 +63,11 @@ describe('IngestionEventsTableComponent', () => {
     expect(String(row['occurredAt']) < String(row['receivedAt'])).toBe(true);
   });
 
-  it('columns_sourceTeam_isNotFilterableBecauseThePageFiltersIt', () => {
+  it('columns_oneSourcePerTable_doNotRepeatTheSourceOrItsProducer', () => {
     // THEN
-    expect(component.columns.find(column => column.key === 'sourceTeam')?.filterable).toBeFalsy();
+    const keys = component.columns.map(column => column.key);
+    expect(keys).not.toContain('sourceTeam');
+    expect(keys).not.toContain('producer');
   });
 
   it('render_eventsGiven_showsTableInsteadOfEmptyState', () => {

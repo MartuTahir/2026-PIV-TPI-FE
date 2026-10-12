@@ -1,31 +1,26 @@
 <section class="page">
   <app-economy-breadcrumb
     [section]="section()"
-    [course]="course()?.courseName ?? null"
-    [courseId]="course()?.courseId ?? null"
+    [course]="selected()?.courseName ?? null"
+    [courseId]="selected()?.courseId ?? null"
   />
 
   <header class="page-header">
-    <generic-title [level]="1">Economía</generic-title>
+    <generic-title [level]="1">{{ 'accounting.page.title' | t }}</generic-title>
     <generic-subtitle>
       @if (isInventory()) {
-        Equipá ítems en la maleta de cada curso. Los generales entran en cualquier ranura.
+        {{ 'accounting.page.inventorySubtitle' | t }}
       } @else {
-        Tus vidas, monedas, XP e ítems en cada curso, con el detalle de cada movimiento.
+        {{ 'accounting.page.walletSubtitle' | t }}
       }
     </generic-subtitle>
   </header>
 
-  @if (accounting.isLoading()) {
-    <generic-spinner label="Cargando tu economía..." />
-  } @else if (accounting.error()) {
-    <generic-callout tone="danger" title="Error">
-      <p>No pudimos cargar tu economía.</p>
-      <generic-button variant="ghost" size="sm" (click)="accounting.reload()">
-        Reintentar
-      </generic-button>
-    </generic-callout>
-  } @else if (course(); as current) {
+  @if (enrollments.isLoading()) {
+    <generic-spinner [label]="'accounting.page.loadingCourses' | t" />
+  } @else if (coursesError(); as failure) {
+    <app-accounting-load-error [error]="failure" (retry)="enrollments.reload()" />
+  } @else if (selected(); as current) {
     <app-economy-nav
       [current]="isInventory() ? 'inventory' : 'wallet'"
       [course]="current.courseId"
@@ -39,35 +34,49 @@
       />
     </div>
 
-    @if (isInventory()) {
-      <app-economy-inventory
-        [course]="current"
-        (equip)="accountingService.equipItem($event)"
-        (unequip)="accountingService.unequipItem($event)"
-      />
+    @if (courseError(); as failure) {
+      <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
+    } @else if (course(); as loaded) {
+      @if (isInventory()) {
+        <app-equip-summary
+          [summary]="equipSummary.value()"
+          [loading]="equipSummary.isLoading()"
+          [error]="equipSummaryError()"
+          (retry)="equipSummary.reload()"
+        />
+        <app-economy-inventory [course]="loaded" />
+      } @else {
+        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <app-pending-purchases
+          [purchases]="pendingPurchases.value()"
+          [loading]="pendingPurchases.isLoading()"
+          [error]="pendingPurchasesError()"
+          (retry)="pendingPurchases.reload()"
+        />
+        <div class="wallet">
+          <app-wallet-movements
+            [movements]="movements()"
+            [loading]="movementsLoading()"
+            [error]="movementsError()"
+            [truncatedAt]="truncatedAt()"
+            [(resource)]="resourceFilter"
+            [(period)]="period"
+            (retry)="reloadMovements()"
+          />
+          <app-wallet-inventory-panel
+            [course]="loaded"
+            (manage)="goToInventory()"
+            (market)="goToMarket()"
+          />
+        </div>
+      }
     } @else {
-      <app-economy-stats [course]="current" (filter)="filterBy($event)" />
-      <div class="wallet">
-        <app-wallet-movements
-          [movements]="movements()"
-          [loading]="movementsLoading()"
-          [error]="movementsError()"
-          [truncatedAt]="truncatedAt()"
-          [(resource)]="resourceFilter"
-          [(period)]="period"
-          (retry)="reloadMovements()"
-        />
-        <app-wallet-inventory-panel
-          [course]="current"
-          (manage)="goToInventory()"
-          (market)="goToMarket()"
-        />
-      </div>
+      <generic-spinner [label]="'accounting.page.loadingEconomy' | t" />
     }
   } @else {
     <generic-empty-state
-      title="Sin cursos"
-      description="Cuando te matricules en un curso vas a ver acá su economía."
+      [title]="'accounting.page.noCoursesTitle' | t"
+      [description]="'accounting.page.noCoursesDescription' | t"
     />
   }
 </section>

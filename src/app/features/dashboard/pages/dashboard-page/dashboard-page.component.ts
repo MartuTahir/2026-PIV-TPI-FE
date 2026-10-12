@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TimelineActivity, toRecentCourseCard } from '../../data-access/dashboard-home.models';
 import { DashboardService } from '../../data-access/dashboard.service';
@@ -57,11 +58,6 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
           <generic-button variant="ghost" size="sm" routerLink="/courses">
             Ver Mis Cursos
           </generic-button>
-          @if (isStudent()) {
-            <generic-button variant="primary" size="sm" routerLink="/challenges">
-              Ir a Desafíos
-            </generic-button>
-          }
         </div>
       </header>
 
@@ -91,22 +87,21 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
     }
 
     .home {
       display: grid;
-      gap: 2rem;
-      max-width: 78rem;
-      margin: 0 auto;
+      gap: 1.5rem;
     }
 
     .home-head {
       display: flex;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 1.5rem;
       flex-wrap: wrap;
+      padding-bottom: 0.75rem;
+      border-bottom: var(--border-width) solid var(--tpi-border);
     }
 
     .home-titles {
@@ -126,15 +121,19 @@ export class DashboardPageComponent {
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   /** Session claims (`STUDENT`), not the legacy `AuthService.roles()` names. */
   readonly isStudent = computed(() => this.tokenStore.hasAnyRole(['STUDENT']));
 
   readonly cohortsResource = inject(DashboardService).activeCohorts(this.isStudent);
 
-  readonly recentCourses = computed(() =>
-    (this.cohortsResource.value()?.content ?? []).map(toRecentCourseCard),
-  );
+  readonly recentCourses = computed(() => {
+    const cohorts = this.cohortsResource.value()?.content ?? [];
+    // Read lazily so only students trigger the accounting load.
+    const stats = this.isStudent() ? this.injector.get(CourseStatsService).statsByCourse() : null;
+    return cohorts.map(c => toRecentCourseCard(c, stats?.get(c.id) ?? null));
+  });
 
   /** No deadlines contract yet: the timeline renders its empty state. */
   readonly timeline: readonly TimelineActivity[] = [];

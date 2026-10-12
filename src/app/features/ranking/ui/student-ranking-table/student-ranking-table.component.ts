@@ -38,7 +38,7 @@ function isIdentified(f: ListRow): f is RankingRow {
     @if (!view().cutoffs) {
       <div class="rk-divider">
         <span class="rk-divider__bar"></span>
-        <span class="rk-divider__label">PERCENTILES INACTIVOS (RF-RNK-09)</span>
+        <span class="rk-divider__label">PERCENTILES INACTIVOS</span>
         <span class="rk-divider__bar"></span>
       </div>
     }
@@ -80,7 +80,7 @@ function isIdentified(f: ListRow): f is RankingRow {
             } @else if (inRisk(f)) {
               <span class="rk-tag rk-tag--risk">RIESGO</span>
             }
-            @if (isMe(f)) {
+            @if (fileNumber(f)) {
               <span class="ui-font" style="font-size:0.7rem;opacity:0.7;display:block">
                 Legajo {{ fileNumber(f) }}
               </span>
@@ -88,7 +88,7 @@ function isIdentified(f: ListRow): f is RankingRow {
           </span>
         </span>
         <span class="rk-row__cell">P{{ f.percentile }}</span>
-        <span class="rk-row__cell rk-row__lv">Lv {{ f.nodeLevel }}</span>
+        <span class="rk-row__cell rk-row__lv">Lv {{ f.nodeLevel ?? '—' }}</span>
         <span class="rk-row__xp tabular">{{ f.xpTotal }}</span>
       </div>
     }

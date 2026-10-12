@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,6 +8,9 @@ import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Roadmap, Section } from '../../data-access/roadmap/roadmap.models';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
@@ -27,6 +31,11 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        provideSpanishI18n(),
+        {
+          provide: ChallengePoolStore,
+          useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+        },
         {
           provide: ChallengesService,
           useValue: {
@@ -654,6 +663,71 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       const fixture = await create(NEW_COURSE);
 
       expect(button(fixture, 'Sincronizar con Materias')).toBeDefined();
+    });
+
+    describe('units retired in Courses (T-37.3)', () => {
+      const NOTICE = 'Unidades dadas de baja en Materias';
+
+      /** Syncs to an answer of Courses that only keeps the first unit; returns the ones gone. */
+      function syncRetiringAllButFirst(fixture: Fixture): Section[] {
+        const current = fixture.componentInstance.store.roadmap();
+        if (!current || current.sections.length < 2) {
+          throw new Error('The seed course needs two units');
+        }
+        const [kept, ...gone] = current.sections;
+        vi.spyOn(TestBed.inject(RoadmapDataPort), 'syncSections').mockReturnValue(
+          of({ ...current, sections: [kept] }),
+        );
+        click(fixture, 'Sincronizar con Materias');
+        return gone.filter(s => s.activities.length > 0);
+      }
+
+      function notice(fixture: Fixture): HTMLElement | null {
+        return (fixture.nativeElement as HTMLElement).querySelector('.retired-units');
+      }
+
+      it('shows no notice before syncing', async () => {
+        const fixture = await create(COURSE_SEED_ID);
+
+        expect(notice(fixture)).toBeNull();
+      });
+
+      it('warns about every retired unit that had nodes, with how many', async () => {
+        const fixture = await create(COURSE_SEED_ID);
+
+        const gone = syncRetiringAllButFirst(fixture);
+
+        expect(gone.length).toBeGreaterThan(0);
+        expect(notice(fixture)?.textContent).toContain(NOTICE);
+        const items = Array.from(notice(fixture)?.querySelectorAll('li') ?? []).map(li =>
+          li.textContent?.replace(/\s+/g, ' ').trim(),
+        );
+        expect(items).toEqual(
+          gone.map(s => {
+            const count = s.activities.length;
+            return `${s.name} — ${count === 1 ? '1 nodo' : `${count} nodos`}`;
+          }),
+        );
+        expect(fixture.componentInstance.counts().sections).toBe(1);
+      });
+
+      it('shows no notice when the sync retires nothing', async () => {
+        const fixture = await create(COURSE_SEED_ID);
+
+        click(fixture, 'Sincronizar con Materias');
+
+        expect(notice(fixture)).toBeNull();
+      });
+
+      it('closes the notice with «Entendido»', async () => {
+        const fixture = await create(COURSE_SEED_ID);
+        syncRetiringAllButFirst(fixture);
+
+        click(fixture, 'Entendido');
+
+        expect(notice(fixture)).toBeNull();
+        expect(text(fixture)).not.toContain(NOTICE);
+      });
     });
   });
 

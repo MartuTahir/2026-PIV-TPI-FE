@@ -6,7 +6,9 @@ function entryTexts(view: ParameterValueView): string[] {
   if (view.kind !== 'entries') {
     throw new Error(`Expected an entries view but got ${view.kind}`);
   }
-  return view.entries.map(entry => `${entry.label} ${entry.text}`);
+  return view.entries.map(
+    entry => `${entry.label} ${entry.text}${entry.unit ? ` ${entry.unit}` : ''}`,
+  );
 }
 
 describe('buildParameterValueView', () => {
@@ -22,11 +24,19 @@ describe('buildParameterValueView', () => {
 
   describe('single values', () => {
     it('should add the sign and unit of the parameter to a number', () => {
-      expect(buildParameterValueView('PAR-04', 15)).toEqual({ kind: 'scalar', text: '±15 %' });
+      expect(buildParameterValueView('PAR-04', 15)).toEqual({
+        kind: 'scalar',
+        text: '±15',
+        unit: '%',
+      });
     });
 
     it('should add only the unit when the parameter has no sign', () => {
-      expect(buildParameterValueView('PAR-16', 5)).toEqual({ kind: 'scalar', text: '5 años' });
+      expect(buildParameterValueView('PAR-16', 5)).toEqual({
+        kind: 'scalar',
+        text: '5',
+        unit: 'años',
+      });
     });
 
     it('should show a bare number when the parameter has no documented unit', () => {
@@ -50,7 +60,11 @@ describe('buildParameterValueView', () => {
     });
 
     it('should show zero, not an empty value', () => {
-      expect(buildParameterValueView('PAR-08', 0)).toEqual({ kind: 'scalar', text: '0 XP' });
+      expect(buildParameterValueView('PAR-08', 0)).toEqual({
+        kind: 'scalar',
+        text: '0',
+        unit: 'XP',
+      });
     });
 
     it('should show a negative number with its sign', () => {
@@ -58,9 +72,11 @@ describe('buildParameterValueView', () => {
     });
 
     it('should format big numbers with the Argentine locale', () => {
-      const expected = `${(10000).toLocaleString('es-AR')} XP`;
-
-      expect(buildParameterValueView('PAR-08', 10000)).toEqual({ kind: 'scalar', text: expected });
+      expect(buildParameterValueView('PAR-08', 10000)).toEqual({
+        kind: 'scalar',
+        text: (10000).toLocaleString('es-AR'),
+        unit: 'XP',
+      });
     });
   });
 
@@ -93,6 +109,12 @@ describe('buildParameterValueView', () => {
     });
 
     it('should show the lives of PAR-12 without a unit', () => {
+      const view = buildParameterValueView('PAR-12', { initial_lives: 3, max_lives: 3 });
+
+      expect(entryTexts(view)).toEqual(['Vidas iniciales 3', 'Vidas máximas 3']);
+    });
+
+    it('should still label the legacy camelCase keys of PAR-12', () => {
       const view = buildParameterValueView('PAR-12', { initialLives: 3, maxLives: 3 });
 
       expect(entryTexts(view)).toEqual(['Vidas iniciales 3', 'Vidas máximas 3']);
@@ -131,6 +153,26 @@ describe('buildParameterValueView', () => {
       const view = buildParameterValueView('PAR-01', { easy: null, medium: 250 });
 
       expect(entryTexts(view)).toEqual(['Fácil —', 'Medio 250 XP']);
+    });
+
+    it('should split the unit from the number of every entry', () => {
+      const view = buildParameterValueView('PAR-01', { easy: 100, medium: 250 });
+
+      expect(
+        view.kind === 'entries' && view.entries.map(entry => [entry.text, entry.unit]),
+      ).toEqual([
+        ['100', 'XP'],
+        ['250', 'XP'],
+      ]);
+    });
+
+    it('should give a null property no unit', () => {
+      const view = buildParameterValueView('PAR-01', { easy: null, medium: 250 });
+
+      expect(view.kind === 'entries' && view.entries.map(entry => entry.unit)).toEqual([
+        undefined,
+        'XP',
+      ]);
     });
 
     it('should keep the original key of every entry', () => {

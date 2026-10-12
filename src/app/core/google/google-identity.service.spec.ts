@@ -1,0 +1,57 @@
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+import { environment } from '../../../environments/environment';
+import { GoogleIdentityService } from './google-identity.service';
+
+describe('GoogleIdentityService.render', () => {
+  const originalClientId = environment.googleClientId;
+  let resize: () => void = () => undefined;
+  let renderButton: Mock<(parent: HTMLElement, options: Record<string, unknown>) => void>;
+  let host: HTMLElement;
+  let width = 300;
+
+  beforeEach(() => {
+    environment.googleClientId = 'test-client-id';
+    renderButton = vi.fn<(parent: HTMLElement, options: Record<string, unknown>) => void>();
+    window.google = { accounts: { id: { initialize: vi.fn(), renderButton } } };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    host = document.createElement('div');
+    Object.defineProperty(host, 'clientWidth', { get: () => width });
+  });
+
+  afterEach(() => {
+    environment.googleClientId = originalClientId;
+    window.google = undefined;
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
+
+  it("draws Google's button again when the button it covers changes width", async () => {
+    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+    expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ width: 300 }));
+
+    width = 220;
+    resize();
+
+    expect(renderButton).toHaveBeenCalledTimes(2);
+    expect(renderButton).toHaveBeenLastCalledWith(host, expect.objectContaining({ width: 220 }));
+  });
+
+  it('does not draw it again when the width is the same', async () => {
+    await TestBed.inject(GoogleIdentityService).render(host, 'continue_with', () => undefined);
+
+    resize();
+
+    expect(renderButton).toHaveBeenCalledTimes(1);
+  });
+});

@@ -93,12 +93,13 @@ export class ReportExportPanelComponent {
     label: option.label,
   }));
 
-  /** Formats as options of the radio group; the ones the server cannot generate are disabled. */
-  readonly formatOptions: GenericRadioOption[] = REPORT_EXPORT_FORMATS.map(option => ({
-    value: option.format,
-    label: option.label,
-    disabled: !option.available,
-  }));
+  /**
+   * Formats the server generates, as options of the radio group. A format it cannot generate yet is
+   * not offered at all, and with a single one left there is nothing to choose: the picker is hidden.
+   */
+  readonly formatOptions: GenericRadioOption[] = REPORT_EXPORT_FORMATS.filter(
+    option => option.available,
+  ).map(option => ({ value: option.format, label: option.label }));
 
   /** Format selected in the form. */
   readonly selectedFormat = signal<ReportExportFormat>('CSV');

@@ -51,8 +51,14 @@ export const PARAMETER_VALUE_DISPLAY: Readonly<Record<string, ParameterValueDisp
   },
   'PAR-10': { unit: '%' },
   'PAR-11': { unit: '%' },
+  // Backoffice V31 renamed the keys to snake_case; initialLives/maxLives stay for older history rows.
   'PAR-12': {
-    entryLabels: { initialLives: 'Vidas iniciales', maxLives: 'Vidas máximas' },
+    entryLabels: {
+      initial_lives: 'Vidas iniciales',
+      max_lives: 'Vidas máximas',
+      initialLives: 'Vidas iniciales',
+      maxLives: 'Vidas máximas',
+    },
   },
   'PAR-13': { unit: 'intentos' },
   // Skill Hub names the average key `average`; `promedio` is the legacy name of V2.
@@ -86,6 +92,10 @@ export function ownValue<T>(record: Readonly<Record<string, T>>, key: string): T
  * Spanish label for that property.
  */
 export function humanizeEntryKey(key: string): string {
+  const level = /^level_(\d+)$/.exec(key);
+  if (level) {
+    return `Nivel ${level[1]}`;
+  }
   const words = key
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')

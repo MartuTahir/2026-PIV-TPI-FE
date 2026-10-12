@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
+import { courseChatGuard } from './data-access/course-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
@@ -27,13 +28,26 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
+    path: ':cohortId/chat',
+    canActivate: [courseChatGuard],
+    loadComponent: () =>
+      import('../chat/pages/course-people-page/course-people-page.component').then(
+        m => m.CoursePeoplePageComponent,
+      ),
+    data: {
+      title: 'Chat del curso',
+      description: 'Personas del curso con las que se puede abrir una conversación.',
+    },
+  },
+  {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard, cohortProfessorGuard],
+    canActivate: [cohortMembershipGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'general/sections/:sectionId/settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,
@@ -50,6 +64,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'roster',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-roster-page/cohort-roster-page.component').then(
             m => m.CohortRosterPageComponent,
@@ -61,6 +76,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'import',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/csv-import-page/csv-import-page.component').then(
             m => m.CsvImportPageComponent,
@@ -71,7 +87,20 @@ export const COURSES_ROUTES: Routes = [
         },
       },
       {
+        path: 'invitations',
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
+            m => m.CohortInvitationsPageComponent,
+          ),
+        data: {
+          title: 'Invitaciones',
+          description: 'Estado, reenvío y exportación de las invitaciones de la cohorte.',
+        },
+      },
+      {
         path: 'pending-requests',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/pending-requests-page/pending-requests-page.component').then(
             m => m.PendingRequestsPageComponent,
@@ -83,6 +112,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'attendance',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
@@ -94,6 +124,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'grades',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
@@ -105,6 +136,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'groups',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-groups-page/cohort-groups-page.component').then(
             m => m.CohortGroupsPageComponent,
@@ -116,6 +148,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,

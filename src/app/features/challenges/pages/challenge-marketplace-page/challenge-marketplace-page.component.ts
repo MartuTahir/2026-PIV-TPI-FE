@@ -1,0 +1,451 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink } from '@angular/router';
+
+import {
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericEmptyState,
+  GenericPagination,
+  GenericSearchField,
+  GenericSelect,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericSpinner,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+  GenericTitle,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ChallengeMarketplaceCopyService } from '../../data-access/challenge-marketplace-copy.service';
+import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
+import {
+  MARKETPLACE_DIFFICULTIES,
+  MarketplaceChallenge,
+  MarketplaceDifficultyFilter,
+  MarketplacePage,
+} from '../../types/challenge-marketplace';
+import {
+  CopyFlowPhase,
+  CopyFlowState,
+  CopyOperation,
+} from '../../types/challenge-marketplace-copy';
+import { ChallengeMarketplaceCardComponent } from '../../ui/challenge-marketplace-card/challenge-marketplace-card.component';
+
+/** `localStorage` key of the cards/list preference of this screen (list-views skill). */
+export const MARKETPLACE_VIEW_KEY = 'tpi.view.challenges.marketplace';
+
+/** Page size of the marketplace catalog; the engine accepts up to 100. */
+export const MARKETPLACE_PAGE_SIZE = 12;
+
+/** Search debounce, so typing a title does not send one request per keystroke. */
+export const MARKETPLACE_SEARCH_DEBOUNCE_MS = 350;
+
+/** Pause between polls of a pending copy operation (G09-HU46, slice F3). */
+export const MARKETPLACE_COPY_POLL_MS = 1500;
+
+/**
+ * Professors' challenge marketplace catalog (G09-HU46, slice F1).
+ *
+ * Lists the theoretical challenges colleagues shared, newest first, with server-side
+ * title and difficulty filters and explicit server pagination. The default layout is
+ * `cards` (browsing content); the cards/list choice is remembered per screen.
+ * Publishing and preview are separate slices; slice F3 adds the copy flow: one
+ * logical attempt per button click, polling the operation until it finishes.
+ */
+@Component({
+  selector: 'app-challenge-marketplace-page',
+  imports: [
+    TPipe,
+    ChallengeMarketplaceCardComponent,
+    GenericBreadcrumb,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericEmptyState,
+    GenericPagination,
+    GenericSearchField,
+    GenericSelect,
+    GenericSkeleton,
+    GenericSpinner,
+    GenericTable,
+    GenericTableCell,
+    GenericTitle,
+    GenericViewToggle,
+    RouterLink,
+  ],
+  templateUrl: './challenge-marketplace-page.component.html',
+  styleUrl: './challenge-marketplace-page.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ChallengeMarketplacePageComponent {
+  private readonly service = inject(ChallengeMarketplaceService);
+  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
+  private readonly heading = viewChild<unknown, ElementRef<HTMLElement>>('heading', {
+    read: ElementRef,
+  });
+  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly copyService = inject(ChallengeMarketplaceCopyService);
+  private readonly destroyRef = inject(DestroyRef);
+  private copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Copy flow of the challenge being copied; only one attempt runs at a time. */
+  readonly copyState = signal<CopyFlowState | undefined>(undefined);
+
+  readonly pageSize = MARKETPLACE_PAGE_SIZE;
+  /** Zero-based server page. */
+  readonly page = signal(0);
+  /** Text the professor is typing in the search field. */
+  readonly query = signal('');
+  /** Title filter actually sent to the server, after the debounce. */
+  readonly appliedTitle = signal('');
+  readonly difficulty = signal<MarketplaceDifficultyFilter>('ALL');
+  /** Cards by default; the professor's last choice survives later visits. */
+  readonly viewMode = signal<ViewMode>(readViewMode());
+
+  readonly resource = this.service.getMarketplaceResource(() => ({
+    page: this.page(),
+    size: this.pageSize,
+    title: this.appliedTitle(),
+    difficulty: this.difficulty(),
+  }));
+
+  /** Last page that loaded, so a refresh never blanks the list or the pager. */
+  readonly snapshot = signal<MarketplacePage | undefined>(undefined);
+  readonly items = computed(() => this.snapshot()?.content ?? []);
+  readonly hasFilters = computed(() => this.appliedTitle() !== '' || this.difficulty() !== 'ALL');
+
+  readonly tableRows = computed<GenericTableRow[]>(() =>
+    this.items().map(item => ({ id: item.id })),
+  );
+  private readonly itemMap = computed(() => new Map(this.items().map(item => [item.id, item])));
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return ['challenge', 'author', 'sharedAt', 'version', 'actions'].map(key => ({
+      key,
+      header: this.i18n.t('challengeMarketplace.columns.' + key),
+    }));
+  });
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'ALL', label: this.i18n.t('challengeMarketplace.allDifficulties') },
+      ...MARKETPLACE_DIFFICULTIES.map(value => ({ value, label: this.difficultyLabel(value) })),
+    ];
+  });
+  readonly breadcrumbs = computed<GenericBreadcrumbItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'catalog', label: this.i18n.t('challengeMarketplace.catalog') },
+      { id: 'marketplace', label: this.i18n.t('challengeMarketplace.breadcrumb') },
+    ];
+  });
+  readonly errorKey = computed(() => {
+    const error = this.resource.error();
+    return error instanceof HttpErrorResponse && error.status === 403
+      ? 'challengeMarketplace.forbidden'
+      : 'challengeMarketplace.loadError';
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => clearTimeout(this.copyTimer));
+    effect(() => {
+      if (this.resource.hasValue() && !this.resource.error()) {
+        this.snapshot.set(this.resource.value());
+      }
+    });
+    afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /** Domain item behind a table row. */
+  itemFor(row: GenericTableRow): MarketplaceChallenge {
+    return this.itemMap().get(String(row['id']))!;
+  }
+
+  difficultyLabel(difficulty: string): string {
+    return (MARKETPLACE_DIFFICULTIES as readonly string[]).includes(difficulty)
+      ? this.i18n.t('challengeMarketplace.difficulties.' + difficulty)
+      : this.i18n.t('challengeMarketplace.unavailable');
+  }
+
+  /** Publication date in the active language; an unparsable value shows a dash. */
+  sharedAtText(value: string): string {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? '—'
+      : new Intl.DateTimeFormat(this.i18n.lang() === 'es' ? 'es-AR' : 'en-GB', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }).format(date);
+  }
+
+  /** Debounces the title search and restarts from the first page once it is applied. */
+  onQueryChange(value: string): void {
+    this.query.set(value);
+    clearTimeout(this.searchTimer);
+    this.searchTimer = setTimeout(() => this.applySearch(), MARKETPLACE_SEARCH_DEBOUNCE_MS);
+  }
+
+  /** Applies the typed title right away (Enter, clear button or the debounce). */
+  applySearch(): void {
+    clearTimeout(this.searchTimer);
+    const title = this.query().trim();
+    if (title === this.appliedTitle()) {
+      return;
+    }
+    this.appliedTitle.set(title);
+    this.page.set(0);
+  }
+
+  onDifficultyChange(value: string): void {
+    const difficulty = isDifficultyFilter(value) ? value : 'ALL';
+    if (difficulty === this.difficulty()) {
+      return;
+    }
+    this.difficulty.set(difficulty);
+    this.page.set(0);
+  }
+
+  clearFilters(): void {
+    clearTimeout(this.searchTimer);
+    this.query.set('');
+    this.appliedTitle.set('');
+    this.difficulty.set('ALL');
+    this.page.set(0);
+  }
+
+  /** Moves to another server page; ignores out-of-range pages and clicks while loading. */
+  changePage(page: number): void {
+    const snapshot = this.snapshot();
+    if (
+      !snapshot ||
+      this.resource.isLoading() ||
+      !Number.isInteger(page) ||
+      page < 0 ||
+      page >= snapshot.totalPages
+    ) {
+      return;
+    }
+    this.page.set(page);
+  }
+
+  /** Switching the layout keeps the filters, the page and the loaded data. */
+  setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    try {
+      localStorage.setItem(MARKETPLACE_VIEW_KEY, mode);
+    } catch {
+      // The layout still works when browser storage is unavailable.
+    }
+  }
+
+  /** Copy phase of one challenge; every other card stays idle. */
+  phaseFor(challengeId: string): CopyFlowPhase {
+    const state = this.copyState();
+    return state?.challengeId === challengeId ? state.phase : 'idle';
+  }
+
+  /**
+   * Starts one logical copy attempt. Each click generates a fresh idempotency
+   * key, so a deliberate new attempt never replays an old operation (G09-HU46).
+   */
+  copyChallenge(item: MarketplaceChallenge): void {
+    const phase = this.copyState()?.phase;
+    if (phase === 'requesting' || phase === 'pending') {
+      return;
+    }
+    clearTimeout(this.copyTimer);
+    this.copyState.set({ challengeId: item.id, phase: 'requesting' });
+    this.sendCopyRequest(item.id, item.sharingId, crypto.randomUUID());
+  }
+
+  /**
+   * Sends one logical attempt. An ambiguous outcome (timeout, network drop or 5xx)
+   * must not start a new attempt: the same key is replayed, so the engine returns
+   * the very same operation instead of creating a second one. Only a definitive
+   * rejection ends the attempt and lets the professor start a fresh one.
+   */
+  private sendCopyRequest(challengeId: string, sharingId: string, idempotencyKey: string): void {
+    this.copyService
+      .requestCopy(challengeId, sharingId, idempotencyKey)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: operation => this.applyOperation(challengeId, operation),
+        error: (error: unknown) => {
+          if (isTransientCopyError(error)) {
+            this.schedulePostRetry(challengeId, sharingId, idempotencyKey);
+          } else {
+            this.failCopy(challengeId, error);
+          }
+        },
+      });
+  }
+
+  /** Replays the same key after the pause; the engine recovers the same operation. */
+  private schedulePostRetry(challengeId: string, sharingId: string, idempotencyKey: string): void {
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      if (this.copyState()?.phase !== 'requesting') {
+        return;
+      }
+      this.sendCopyRequest(challengeId, sharingId, idempotencyKey);
+    }, MARKETPLACE_COPY_POLL_MS);
+  }
+
+  /** Moves the flow to the state the engine reported, polling while pending. */
+  private applyOperation(challengeId: string, operation: CopyOperation): void {
+    if (operation.status === 'COMPLETED') {
+      clearTimeout(this.copyTimer);
+      this.copyState.set({
+        challengeId,
+        phase: 'completed',
+        operationId: operation.operationId,
+        copyChallengeId: operation.challengeId,
+      });
+      return;
+    }
+    if (operation.status === 'FAILED') {
+      clearTimeout(this.copyTimer);
+      this.copyState.set({
+        challengeId,
+        phase: 'failed',
+        operationId: operation.operationId,
+        errorCode: operation.errorCode ?? 'COPY_FAILED',
+      });
+      return;
+    }
+    this.copyState.set({ challengeId, phase: 'pending', operationId: operation.operationId });
+    this.schedulePoll(operation.operationId);
+  }
+
+  /** Asks for the operation again after the pause; the engine keeps it pending until it settles. */
+  private schedulePoll(operationId: string): void {
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => {
+      if (this.copyState()?.phase !== 'pending') {
+        return;
+      }
+      this.copyService
+        .getOperation(operationId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: operation => {
+            const current = this.copyState();
+            if (current?.phase === 'pending') {
+              this.applyOperation(current.challengeId, operation);
+            }
+          },
+          error: (error: unknown) => {
+            // A transient failure must not end the attempt: the operation keeps
+            // running on the engine, so the same one is queried again.
+            const current = this.copyState();
+            if (current?.phase !== 'pending') {
+              return;
+            }
+            if (isTransientCopyError(error)) {
+              this.schedulePoll(operationId);
+            } else {
+              this.failCopy(current.challengeId, error);
+            }
+          },
+        });
+    }, MARKETPLACE_COPY_POLL_MS);
+  }
+
+  /** Ends the flow with the sanitized problem+json code, or `http_<status>`. */
+  private failCopy(challengeId: string, error: unknown): void {
+    clearTimeout(this.copyTimer);
+    let errorCode = 'COPY_FAILED';
+    if (error instanceof HttpErrorResponse) {
+      errorCode = readProblemCode(error.error) ?? `http_${error.status}`;
+    }
+    this.copyState.set({ challengeId, phase: 'failed', errorCode });
+  }
+
+  /** Translation key of the copy failure, derived from the sanitized code. */
+  readonly copyErrorKey = computed(() => {
+    const code = this.copyState()?.errorCode ?? '';
+    if (code.startsWith('http_401') || code.startsWith('http_403')) {
+      return 'challengeMarketplace.copy.forbidden';
+    }
+    if (
+      code === 'MARKETPLACE_COPY_NOT_FOUND' ||
+      code === 'THEORETICAL_COPY_ORIGIN_INVALID' ||
+      code.startsWith('http_404')
+    ) {
+      return 'challengeMarketplace.copy.notFound';
+    }
+    if (
+      code === 'MARKETPLACE_COPY_KEY_CONFLICT' ||
+      code === 'MARKETPLACE_COPY_INCONSISTENT_PUBLICATION' ||
+      code === 'MARKETPLACE_COPY_NOT_SUPPORTED' ||
+      code === 'THEORETICAL_COPY_CONFLICT' ||
+      code.startsWith('http_400') ||
+      code.startsWith('http_409')
+    ) {
+      return 'challengeMarketplace.copy.conflict';
+    }
+    if (code.startsWith('http_5') || code.startsWith('THEORETICAL_COPY_')) {
+      return 'challengeMarketplace.copy.unavailable';
+    }
+    return 'challengeMarketplace.copy.generic';
+  });
+
+  onBreadcrumbClick(item: GenericBreadcrumbItem): void {
+    if (item.id === 'catalog') {
+      void this.router.navigate(['/challenges']);
+    }
+  }
+}
+
+function readViewMode(): ViewMode {
+  try {
+    return localStorage.getItem(MARKETPLACE_VIEW_KEY) === 'list' ? 'list' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+/**
+ * Whether a copy error left the outcome unknown (timeout, network drop or 5xx).
+ * Definitive 4xx rejections are the only ones that end the logical attempt.
+ */
+function isTransientCopyError(error: unknown): boolean {
+  // Status 0 is a dropped connection or timeout: the outcome is still unknown.
+  return !(error instanceof HttpErrorResponse) || error.status === 0 || error.status >= 500;
+}
+
+/** Reads the stable `code` member of a problem+json body without trusting its shape. */
+function readProblemCode(body: unknown): string | undefined {
+  if (typeof body === 'object' && body !== null && 'code' in body) {
+    const code = (body as { code?: unknown }).code;
+    return typeof code === 'string' ? code : undefined;
+  }
+  return undefined;
+}
+
+function isDifficultyFilter(value: string): value is MarketplaceDifficultyFilter {
+  return value === 'ALL' || (MARKETPLACE_DIFFICULTIES as readonly string[]).includes(value);
+}

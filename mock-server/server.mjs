@@ -10,9 +10,9 @@
  *
  * Request/response bodies use snake_case keys on purpose: the app's
  * `caseConverterInterceptor` converts outgoing bodies to snake_case and
- * incoming ones back to camelCase automatically. Error bodies are the
- * exception — they must already be camelCase `ProblemDetails`, since that
- * interceptor only rewrites successful (2xx) responses.
+ * incoming ones back to camelCase automatically, including error bodies. A
+ * problem+json therefore uses the same wire keys as the real service
+ * (`request_id`, not `requestId`).
  *
  * State lives in memory only, seeded from db.json on startup: anything
  * created/deleted through the app (new admins, whitelist entries, role
@@ -87,7 +87,7 @@ function sendProblem(res, status, slug, detail) {
     status,
     detail,
     instance: '',
-    requestId: randomUUID(),
+    request_id: randomUUID(),
   });
 }
 
@@ -189,8 +189,334 @@ app.get('/api/users/me', (req, res) => {
   res.status(200).json(toMeResponse(user));
 });
 
+// DEC-GL-11/14: the tour only closes the gate when a provider is linked too.
+app.patch('/api/users/me/onboarding', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  if (req.body?.tour_ok !== true) {
+    sendProblem(res, 400, 'validation', 'tour_ok must be true.');
+    return;
+  }
+  user.guided_tour_completed = true;
+  if (gitLinksOf(user).length > 0) user.first_login = false;
+  res.status(204).end();
+});
+
+// --- Git provider linking (U8 development fixtures) -----------------------
+// GET /me/git-links answers 200 even while onboarding is pending: the
+// onboarding step shows the linked state and lets the person link another
+// account. `start` loops back to this same front so the whole OAuth return can
+// be exercised without GitHub; the `code` selects the outcome. To see the
+// error cases, open the callback manually while logged in:
+//   /vinculacion/callback?code=mismatch&state=dev.GITHUB
+//   /vinculacion/callback?code=taken&state=dev.GITHUB
+//   /vinculacion/callback?code=linked&state=dev.GITHUB
+const GIT_LINK_SUCCESS_CODE = 'dev';
+const GIT_LINK_MISMATCH_CODE = 'mismatch';
+const GIT_LINK_TAKEN_CODE = 'taken';
+const GIT_LINK_ALREADY_LINKED_CODE = 'linked';
+/** userId -> [{ provider, username, linked_at }] */
+const gitLinks = new Map();
+
+function gitLinksOf(user) {
+  return gitLinks.get(user.id) ?? [];
+}
+
+function maskEmail(email) {
+  const [local, domain] = String(email ?? '').split('@');
+  if (!local || !domain) return '***';
+  return `${local[0]}***@${domain}`;
+}
+
+app.get('/api/users/me/git-links', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  res.status(200).json(gitLinksOf(user));
+});
+
+app.post('/api/users/me/git-links/:provider/start', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const provider = req.params.provider;
+  res.status(200).json({
+    authorization_url: `http://localhost:4200/vinculacion/callback?code=${GIT_LINK_SUCCESS_CODE}&state=${user.id}.${provider}`,
+  });
+});
+
+app.post('/api/users/me/git-links/:provider/callback', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  const provider = req.params.provider;
+  const code = String(req.body?.code ?? '');
+  if (code === GIT_LINK_MISMATCH_CODE) {
+    res.status(409).json({
+      type: 'https://tpi.utn.edu.ar/errors/github-email-mismatch',
+      title: 'github-email-mismatch',
+      status: 409,
+      detail: 'El mail verificado de tu GitHub no coincide con el de tu cuenta.',
+      instance: '',
+      request_id: randomUUID(),
+      provider: 'GITHUB',
+      provider_username: 'octocat-demo',
+      provider_email: 'o***@gmail.com',
+      account_email: maskEmail(user.email),
+    });
+    return;
+  }
+  if (code === GIT_LINK_TAKEN_CODE) {
+    sendProblem(res, 409, 'provider-account-taken', 'Ese GitHub ya está usado por otra cuenta.');
+    return;
+  }
+  if (code === GIT_LINK_ALREADY_LINKED_CODE) {
+    sendProblem(
+      res,
+      409,
+      'provider-already-linked',
+      'Ya tenés una cuenta de GitHub vinculada a esta cuenta.',
+    );
+    return;
+  }
+  const username = provider === 'GITHUB' ? 'octocat-demo' : 'bitbucket-demo';
+  const links = gitLinksOf(user);
+  if (!links.some(link => link.provider === provider)) {
+    links.push({ provider, username, linked_at: new Date().toISOString() });
+    gitLinks.set(user.id, links);
+  }
+  if (provider === 'GITHUB') user.github_username = username;
+  // DEC-GL-14: a successful link clears first_login (the tour may still be pending).
+  user.first_login = false;
+  res.status(200).json({ provider, username });
+});
+
+app.delete('/api/users/me/git-links/:provider', (req, res) => {
+  const user = requireSession(req, res);
+  if (!user) return;
+  gitLinks.set(
+    user.id,
+    gitLinksOf(user).filter(link => link.provider !== req.params.provider),
+  );
+  res.status(204).end();
+});
+
 app.get('/api/users/public/legal/terms', (_req, res) => {
   res.status(200).json(db.terms);
+});
+
+// --- Public cohort invitations (development fixtures) --------------------
+// Three fixed magic-link tokens cover the three classifications. Open
+// http://localhost:4200/invitation#token=<token> while `npm run dev` and
+// `npm run mock:auth` are running.
+const INVITATION_TOKENS = new Map(
+  [
+    [
+      'invite-new',
+      {
+        kind: 'NEW',
+        email: 'nuevo.alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'REGISTER',
+      },
+    ],
+    [
+      'invite-existing',
+      {
+        kind: 'EXISTING',
+        email: 'alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'REDEEM',
+      },
+    ],
+    [
+      'invite-resume',
+      {
+        kind: 'RESUME',
+        email: 'retoma.alumno@frc.utn.edu.ar',
+        courseName: 'Programación IV',
+        nextStep: 'OTP',
+      },
+    ],
+  ].map(([token, invitation]) => [
+    token,
+    { ...invitation, consumed: false, locked: false, otp: null, codeAttempts: 0 },
+  ]),
+);
+const INVITATION_OTP_BYPASS = '000000';
+const INVITATION_COURSE_CODE = 'PIV-2026';
+const MAX_CODE_ATTEMPTS = 5;
+const DUPLICATE_LEGAJO = '9999';
+
+function invitationByToken(req, res) {
+  const token = req.body?.token;
+  const invitation = token ? INVITATION_TOKENS.get(token) : undefined;
+  if (!invitation || invitation.consumed || invitation.locked) {
+    sendProblem(res, 404, 'invalid-invitation', 'La invitación no es válida o ya venció.');
+    return null;
+  }
+  return invitation;
+}
+
+function generateInvitationOtp(invitation) {
+  invitation.otp = String(Math.floor(100000 + Math.random() * 900000));
+  console.log(`🔐 invitation OTP generated (bypass ${INVITATION_OTP_BYPASS})`);
+}
+
+// POST peek: reads the invitation without consuming the token.
+app.post('/api/users/public/invitations/peek', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  res.status(200).json({
+    kind: invitation.kind,
+    email: invitation.email,
+    course_name: invitation.courseName,
+    next_step: invitation.nextStep,
+  });
+});
+
+// POST avatar-upload: answers a fake presigned url served by this same mock.
+app.post('/api/users/public/invitations/avatar-upload', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  const { content_type: contentType, size } = req.body ?? {};
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
+    sendProblem(res, 400, 'validation', 'El tipo de imagen no está permitido.');
+    return;
+  }
+  if (typeof size !== 'number' || size <= 0 || size > 5 * 1024 * 1024) {
+    sendProblem(res, 400, 'validation', 'La imagen supera el tamaño máximo de 5 MB.');
+    return;
+  }
+  const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
+  const key = `pending/invitation/${randomUUID()}/${randomUUID()}.${extension}`;
+  res.status(200).json({
+    url: `http://localhost:${PORT}/mock-storage/${key}`,
+    key,
+    expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+  });
+});
+
+// The presigned url is cross-origin (it points at the mock port), so the browser
+// sends a preflight before the PUT and needs CORS headers on both.
+app.options('/mock-storage/*splat', (req, res) => {
+  res.set({
+    'Access-Control-Allow-Origin': req.get('Origin') ?? '*',
+    'Access-Control-Allow-Methods': 'PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+  });
+  res.status(204).end();
+});
+
+// PUT mock-storage: swallows the presigned upload bytes.
+app.put('/mock-storage/*splat', (req, res) => {
+  res.set('Access-Control-Allow-Origin', req.get('Origin') ?? '*');
+  req.on('data', () => undefined);
+  req.on('end', () => res.status(200).end());
+});
+
+// POST register: OTP_SENT for a new account, READY_FOR_CODE when the account
+// already exists or only has to redeem the code.
+app.post('/api/users/public/invitations/register', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  if (invitation.kind === 'EXISTING' || invitation.nextStep === 'REDEEM') {
+    res.status(200).json({ status: 'READY_FOR_CODE' });
+    return;
+  }
+  const {
+    first_names: firstNames,
+    last_names: lastNames,
+    legajo,
+    password,
+    terms_version: termsVersion,
+  } = req.body ?? {};
+  if (!firstNames || !lastNames || !legajo || !password || !termsVersion) {
+    sendProblem(res, 400, 'validation', 'Faltan datos obligatorios del registro.');
+    return;
+  }
+  if (String(legajo).trim() === DUPLICATE_LEGAJO) {
+    sendProblem(res, 409, 'duplicate-legajo', 'Ya existe una cuenta con ese legajo.');
+    return;
+  }
+  generateInvitationOtp(invitation);
+  res.status(200).json({ status: 'OTP_SENT' });
+});
+
+// POST verify-otp: the mailed code or the fixed bypass.
+app.post('/api/users/public/invitations/verify-otp', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  const code = String(req.body?.code ?? '');
+  if (code === invitation.otp || code === INVITATION_OTP_BYPASS) {
+    invitation.otp = null;
+    res.status(200).json({ status: 'VERIFIED' });
+    return;
+  }
+  sendProblem(res, 400, 'invalid-code', 'El código de verificación es incorrecto o venció.');
+});
+
+// POST resend-otp: regenerates the code without resetting attempts.
+app.post('/api/users/public/invitations/resend-otp', (req, res) => {
+  const invitation = invitationByToken(req, res);
+  if (!invitation) return;
+  generateInvitationOtp(invitation);
+  res.status(200).json({ status: 'OTP_SENT' });
+});
+
+// POST redeem: PIV-2026 emits a real session for the mock user.
+app.post('/api/users/public/invitations/redeem', (req, res) => {
+  const token = req.body?.token;
+  const invitation = token ? INVITATION_TOKENS.get(token) : undefined;
+  if (!invitation || invitation.consumed) {
+    sendProblem(res, 404, 'invalid-invitation', 'La invitación no es válida o ya venció.');
+    return;
+  }
+  if (invitation.locked) {
+    sendProblem(res, 409, 'invitation-locked', 'Se agotaron los intentos para ingresar el código.');
+    return;
+  }
+  const code = String(req.body?.invitation_code ?? '').trim();
+  if (code !== INVITATION_COURSE_CODE) {
+    invitation.codeAttempts += 1;
+    if (invitation.codeAttempts >= MAX_CODE_ATTEMPTS) {
+      invitation.locked = true;
+      sendProblem(
+        res,
+        409,
+        'invitation-locked',
+        'Se agotaron los intentos para ingresar el código.',
+      );
+      return;
+    }
+    sendProblem(
+      res,
+      400,
+      'invalid-code',
+      `Código incorrecto. Quedan ${MAX_CODE_ATTEMPTS - invitation.codeAttempts} intentos.`,
+    );
+    return;
+  }
+
+  let user = db.users.find(candidate => candidate.email === invitation.email);
+  if (!user) {
+    user = {
+      id: randomUUID(),
+      email: invitation.email,
+      password: null,
+      first_names: 'Alumno',
+      last_names: 'Invitado',
+      role: 'STUDENT',
+      account_status: 'ACTIVE',
+      must_change_password: false,
+      first_login: true,
+      guided_tour_completed: false,
+      email_verified: true,
+      legajo: null,
+      created_at: new Date().toISOString(),
+    };
+    db.users.push(user);
+  }
+  invitation.consumed = true;
+  issueSession(res, user.id);
+  res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 });
 
 app.get('/api/users/profile/:id', (req, res) => {
@@ -374,4 +700,14 @@ app.listen(PORT, () => {
   console.log('   admin@utn.edu.ar / admin123 · profesor@utn.edu.ar / profesor123');
   console.log('   gestor@utn.edu.ar / gestor123 · alumno@frc.utn.edu.ar / alumno123');
   console.log(`   2FA bypass code: ${BYPASS_2FA_CODE}`);
+  console.log('   Invitation links (front on :4200):');
+  console.log('     NEW      http://localhost:4200/invitation#token=invite-new');
+  console.log('     EXISTING http://localhost:4200/invitation#token=invite-existing');
+  console.log('     RESUME   http://localhost:4200/invitation#token=invite-resume');
+  console.log(
+    `   Invitation OTP bypass: ${INVITATION_OTP_BYPASS} · course code: ${INVITATION_COURSE_CODE} · duplicate legajo: ${DUPLICATE_LEGAJO}`,
+  );
+  console.log(
+    `   Git-link dev codes: '${GIT_LINK_SUCCESS_CODE}' links · open /vinculacion/callback?code=${GIT_LINK_MISMATCH_CODE}&state=dev.GITHUB, ?code=${GIT_LINK_TAKEN_CODE} or ?code=${GIT_LINK_ALREADY_LINKED_CODE} to see the errors`,
+  );
 });

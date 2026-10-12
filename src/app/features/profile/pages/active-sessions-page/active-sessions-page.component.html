@@ -72,10 +72,6 @@
                 <dd>{{ locationLabel(session) }}</dd>
               </div>
               <div>
-                <dt>{{ 'profile.sessions.ip' | t }}</dt>
-                <dd>{{ session.ipAddress || ('profile.sessions.unavailable' | t) }}</dd>
-              </div>
-              <div>
                 <dt>{{ 'profile.sessions.startedAt' | t }}</dt>
                 <dd>{{ formatDateTime(session.startedAt) }}</dd>
               </div>

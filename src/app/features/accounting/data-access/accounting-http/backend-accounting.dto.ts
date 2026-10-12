@@ -17,6 +17,9 @@ export interface BackendAccountState {
   isActive: boolean;
 }
 
+/** Challenges an item applies to (`ApplicableChallengeScope`). */
+export type BackendChallengeScope = 'NO_EXAMS' | 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY';
+
 /** Lifecycle of one item instance (`ItemStatus`). */
 export type BackendItemStatus = 'AVAILABLE' | 'EQUIPPED' | 'RESERVED' | 'CONSUMED';
 
@@ -30,6 +33,17 @@ export interface BackendInventoryItem {
   itemType: string;
   status: BackendItemStatus;
   createdDatetime: string;
+  // Sent by Accounting since tpi-accounting#173; optional so readers written before stay valid.
+  /** Id of the item in the Mercado catalog. */
+  catalogItemId?: string;
+  /** What the item does, e.g. `ABSORB_FAILURE`; open catalog value. */
+  itemEffect?: string | null;
+  /** Challenges the item applies to; `null` when Accounting does not know it. */
+  applicableChallengeScope?: BackendChallengeScope | null;
+  /** Uses each instance was created with. */
+  maxCharges?: number;
+  /** Uses left before the instance is consumed. */
+  remainingUses?: number;
 }
 
 /** Inventory of one student in one course (`InventoryResponse`). */
@@ -37,18 +51,21 @@ export interface BackendInventory {
   items: BackendInventoryItem[];
 }
 
-/** One item instance of the equipment summary (`EquipSummaryItem`). */
-export interface BackendEquipSummaryItem {
-  itemInstanceId: string;
-  itemName: string;
-  itemType: string;
-  status: BackendItemStatus;
-}
+/**
+ * One item instance of the equipment summary (`EquipSummaryItem`): the same fields as the
+ * inventory, without the creation date.
+ */
+export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
 
-/** Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). */
+/**
+ * Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). It stays in
+ * camelCase on the wire until Roadmap accepts snake_case. The response also carries the
+ * balance, which the screen reads from `/me` instead.
+ */
 export interface BackendEquipSummary {
   currentLives: number;
   reservedLives: number;
+  /** Every item instance of the account, in any state. */
   items: BackendEquipSummaryItem[];
 }
 
@@ -111,4 +128,23 @@ export interface BackendItemHistoryEntry {
   consumedChallengeId: string | null;
   consumedDatetime: string | null;
   createdDatetime: string;
+}
+
+/** Kind of Market order a coin hold backs (`HoldOrderType`). */
+export type BackendHoldOrderType = 'DIRECT_PURCHASE' | 'AUCTION_BID';
+
+/** One PENDING coin hold of the student (`ActiveCoinHoldView`). */
+export interface BackendActiveCoinHold {
+  holdId: string;
+  orderId: string;
+  orderType: BackendHoldOrderType;
+  /** Coins held. */
+  amount: number;
+  /** When the reservation expires, ISO-8601 UTC. */
+  expiresAt: string;
+}
+
+/** PENDING coin holds of the student, soonest expiration first (`ActiveCoinHoldsResponse`). */
+export interface BackendActiveCoinHolds {
+  activeHolds: BackendActiveCoinHold[];
 }

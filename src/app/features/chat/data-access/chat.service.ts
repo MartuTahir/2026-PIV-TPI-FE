@@ -10,12 +10,14 @@ import {
   ChatMessageDto,
   ChatRoom,
   Conversation,
+  ConversationOffer,
+  CourseChannel,
   DirectoryRequest,
   OpenConversationRequest,
   SendChatMessageRequest,
 } from './chat.models';
 
-const CHAT_API = '/chat';
+const CHAT_API = '/notifications/chat';
 
 /**
  * Data-access for Tema 11 chat.
@@ -25,7 +27,7 @@ const CHAT_API = '/chat';
 export class ChatService {
   private readonly http = inject(HttpGenericService);
 
-  /** Reactive query for `GET /api/chat/channels`. */
+  /** Reactive query for `GET /api/notifications/chat/channels`. */
   readonly rooms = this.http.resource<ChatRoom[]>(() => ({
     url: `${CHAT_API}/channels`,
   }));
@@ -37,6 +39,20 @@ export class ChatService {
   readonly conversations = this.http.resource<Conversation[]>(() => ({
     url: `${CHAT_API}/conversations`,
   }));
+
+  /**
+   * The single group channel of a course, with its state and members.
+   * The backend hides a DRAFT channel from students.
+   */
+  courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
+    return this.http.resource<CourseChannel>(() => {
+      const id = courseId();
+      if (!id) {
+        return undefined;
+      }
+      return { url: `${CHAT_API}/courses/${id}/channel` };
+    });
+  }
 
   /**
    * Newest-first history of one channel the caller belongs to.
@@ -77,9 +93,9 @@ export class ChatService {
     });
   }
 
-  /** Rooms the caller may open, from a roster the caller already has. */
-  directory(request: DirectoryRequest): Observable<Conversation[]> {
-    return this.http.post<Conversation[], DirectoryRequest>(`${CHAT_API}/directory`, request);
+  /** People the caller may open a room with. This does not create the room. */
+  directory(request: DirectoryRequest): Observable<ConversationOffer[]> {
+    return this.http.post<ConversationOffer[], DirectoryRequest>(`${CHAT_API}/directory`, request);
   }
 
   /** Opens one offered room and returns it. */

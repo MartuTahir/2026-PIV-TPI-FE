@@ -10,8 +10,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
-  GenericButton,
-  GenericCallout,
   GenericEmptyState,
   GenericSpinner,
   GenericSubtitle,
@@ -33,14 +31,19 @@ import type {
   MovementResourceFilter,
 } from '../../data-access/accounting-movements';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
-import type { CourseAccounting } from '../../data-access/accounting.models';
-import { AccountingService } from '../../data-access/accounting.service';
+import { toAccountingLoadError } from '../../data-access/accounting-error';
+import type { CourseRef } from '../../data-access/accounting.models';
+import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyBreadcrumbComponent } from '../../../../core/layout/economy-breadcrumb/economy-breadcrumb.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
+import { PendingPurchasesComponent } from '../../ui/pending-purchases/pending-purchases.component';
+import { EquipSummaryComponent } from '../../ui/equip-summary/equip-summary.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** Most movements requested per ledger; the list filters and groups them locally. */
 const MOVEMENTS_PAGE_SIZE = 200;
@@ -58,9 +61,9 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 @Component({
   selector: 'app-accounting-page',
   imports: [
-    GenericButton,
-    GenericCallout,
+    TPipe,
     GenericEmptyState,
+    AccountingLoadErrorComponent,
     GenericSpinner,
     GenericSubtitle,
     GenericTabs,
@@ -69,6 +72,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     EconomyInventoryComponent,
     EconomyNavComponent,
     EconomyStatsComponent,
+    EquipSummaryComponent,
+    PendingPurchasesComponent,
     WalletInventoryPanelComponent,
     WalletMovementsComponent,
   ],
@@ -77,12 +82,14 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccountingPageComponent {
-  protected readonly accountingService = inject(AccountingService);
+  private readonly data = inject(CourseAccountingService);
   private readonly api = inject(AccountingApiService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
-  readonly accounting = this.accountingService.userAccounting;
+  /** Enrollments of the student in Course: the list of courses the page offers. */
+  protected readonly enrollments = this.data.enrollments;
 
   private readonly viewData = toSignal(
     this.route.data.pipe(map(data => data['view'] === 'inventory')),
@@ -95,8 +102,8 @@ export class AccountingPageComponent {
   protected readonly isInventory = this.viewData;
   protected readonly section = computed(() =>
     this.isInventory()
-      ? { label: 'Inventario', href: '/accounting/inventory' }
-      : { label: 'Billetera', href: '/accounting' },
+      ? { label: this.label('accounting.page.inventory'), href: '/accounting/inventory' }
+      : { label: this.label('accounting.page.wallet'), href: '/accounting' },
   );
   protected readonly period = signal('3');
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
@@ -106,13 +113,46 @@ export class AccountingPageComponent {
   );
 
   /** The course named by the URL, or the first one while none is named (or it disappeared). */
-  protected readonly course = computed((): CourseAccounting | undefined => {
-    const courses = this.accounting.value()?.courses ?? [];
+  protected readonly selected = computed((): CourseRef | undefined => {
+    const courses = this.data.courses();
     return courses.find(c => c.courseId === this.courseParam()) ?? courses[0];
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
-  private readonly courseId = computed(() => this.course()?.courseId);
+  private readonly courseId = computed(() => this.selected()?.courseId);
+
+  /** Accounting of the picked course, read from Accounting and Roadmap. */
+  protected readonly accounting = this.data.courseAccounting(() => this.courseId());
+  protected readonly course = this.accounting.value;
+
+  /** Equipment summary of the picked course; only asked for in the inventory view. */
+  protected readonly equipSummary = this.data.equipSummary(() =>
+    this.isInventory() ? this.courseId() : undefined,
+  );
+  protected readonly equipSummaryError = computed(() => {
+    const error = this.equipSummary.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
+
+  /** Coins reserved by Market orders in progress; only asked for in the wallet view. */
+  protected readonly pendingPurchases = this.data.pendingPurchases(() =>
+    this.isInventory() ? undefined : this.courseId(),
+  );
+  protected readonly pendingPurchasesError = computed(() => {
+    const error = this.pendingPurchases.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
+
+  /** Why the list of courses could not be read, explained without the backend message. */
+  protected readonly coursesError = computed(() => {
+    const error = this.enrollments.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
+  /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
+  protected readonly courseError = computed(() => {
+    const error = this.accounting.error();
+    return error ? toAccountingLoadError(error) : undefined;
+  });
 
   /** Narrowed by the stats shortcuts; goes back to "all" whenever the course changes, however it changed. */
   protected readonly resourceFilter = linkedSignal<string | undefined, MovementResourceFilter>({
@@ -121,11 +161,11 @@ export class AccountingPageComponent {
   });
 
   protected readonly courseTabs = computed<GenericTabItem[]>(() =>
-    (this.accounting.value()?.courses ?? []).map(c => ({ id: c.courseId, label: c.courseName })),
+    this.data.courses().map(c => ({ id: c.courseId, label: c.courseName })),
   );
 
   private readonly movementsQuery = computed(() => {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     const months = MOVEMENT_PERIODS.find(p => p.value === this.period())?.months ?? 3;
     return courseId
       ? { courseId, size: MOVEMENTS_PAGE_SIZE, from: periodStart(months) }
@@ -139,6 +179,7 @@ export class AccountingPageComponent {
     toWalletMovements(
       this.coinsResource.value()?.content ?? [],
       this.livesResource.value()?.content ?? [],
+      key => this.label(key),
     ),
   );
   /** The count received when either ledger was cut, so the list states how many were shown. */
@@ -158,15 +199,21 @@ export class AccountingPageComponent {
     () => !!this.coinsResource.error() || !!this.livesResource.error(),
   );
 
+  /** Translation that follows the active language. */
+  private label(key: string): string {
+    this.i18n.lang();
+    return this.i18n.t(key);
+  }
+
   protected goToInventory(): void {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     void this.router.navigate(['/accounting/inventory'], {
       queryParams: courseId ? { course: courseId } : undefined,
     });
   }
 
   protected goToMarket(): void {
-    const courseId = this.course()?.courseId;
+    const courseId = this.courseId();
     if (courseId) {
       void this.router.navigate(['/marketplace/course', courseId]);
     }
@@ -178,6 +225,14 @@ export class AccountingPageComponent {
       queryParams: { course: tab.id },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /** Retry of the picked course: the summary is read from the same course, so it goes too. */
+  protected reloadCourse(): void {
+    this.accounting.reload();
+    if (this.isInventory()) {
+      this.equipSummary.reload();
+    }
   }
 
   protected filterBy(resource: MovementResource): void {

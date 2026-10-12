@@ -1,9 +1,10 @@
-import type { WritableSignal } from '@angular/core';
+import { ApplicationRef, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, Observable, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RankingDataPort } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -11,6 +12,7 @@ import type {
   StaffRankingView,
   StudentRankingView,
 } from '../../data-access/ranking.models';
+import { PERCENTILE_HELP } from '../../domain/ranking.rules';
 import { RankingPageComponent } from './ranking-page.component';
 
 function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
@@ -40,6 +42,7 @@ function create(view: StaffRankingView | null): HTMLElement {
     imports: [RankingPageComponent],
     providers: [
       provideRouter([]),
+      provideSpanishI18n(),
       {
         provide: RankingDataPort,
         useValue: { getRanking: (): Observable<StaffRankingView | null> => of(view) },
@@ -72,11 +75,157 @@ describe('RankingPageComponent', () => {
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(3);
   });
 
+  it('explains the percentile with a keyboard-reachable tooltip on its column header', () => {
+    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
+    const tip = el.querySelector('th generic-tooltip');
+    const trigger = tip?.querySelector('[tabindex="0"]');
+
+    expect(trigger?.textContent?.trim()).toBe('Percentil');
+    trigger?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    TestBed.inject(ApplicationRef).tick();
+    expect(el.textContent).toContain(PERCENTILE_HELP);
+  });
+
+  it('shows under the name which criterion settled each XP tie (HU-25)', () => {
+    const rows = [
+      row(1, { xpTotal: 900, tiebreak: 'badges' }),
+      row(2, { xpTotal: 900, tiebreak: 'badges' }),
+      row(3, { xpTotal: 700, tiebreak: 'lostLives' }),
+      row(4, { xpTotal: 700, tiebreak: 'lostLives' }),
+      row(5, { xpTotal: 500, tiebreak: 'completedExercises' }),
+      row(6, { xpTotal: 500, tiebreak: 'completedExercises' }),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 6 });
+    const notes = [...el.querySelectorAll('tbody .tiebreak')].map(note => note.textContent?.trim());
+
+    expect(notes).toEqual([
+      'Desempate por insignias',
+      'Desempate por insignias',
+      'Desempate por vidas perdidas',
+      'Desempate por vidas perdidas',
+      'Desempate por ejercicios',
+      'Desempate por ejercicios',
+    ]);
+  });
+
+  it('shows no tiebreak text on rows that are not tied on XP', () => {
+    const rows = [row(1, { tiebreak: null }), row(2), row(3, { tiebreak: 'badges' })];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const bodyRows = [...el.querySelectorAll('tbody tr:not(.zone)')];
+
+    expect(bodyRows[0].querySelector('.tiebreak')).toBeNull();
+    expect(bodyRows[1].querySelector('.tiebreak')).toBeNull();
+    expect(bodyRows[2].querySelector('.tiebreak')?.textContent).toContain(
+      'Desempate por insignias',
+    );
+  });
+
+  it('renders both rows of a shared position, each one saying it is shared', () => {
+    const rows = [
+      row(1, { studentId: 'a', lastName: 'Uno', xpTotal: 900, tiebreak: 'shared' }),
+      row(1, { studentId: 'b', lastName: 'Dos', xpTotal: 900, tiebreak: 'shared' }),
+      row(3),
+    ];
+    const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 3 });
+    const bodyRows = [...el.querySelectorAll('tbody tr:not(.zone)')];
+
+    expect(bodyRows).toHaveLength(3);
+    expect(bodyRows[0].textContent).toContain('Ana Uno');
+    expect(bodyRows[1].textContent).toContain('Ana Dos');
+    expect(el.querySelectorAll('tbody .tiebreak')).toHaveLength(2);
+    expect(bodyRows[1].querySelector('.tiebreak')?.textContent).toContain('Puesto compartido');
+  });
+
+  it('shows the tiebreak text on the anonymous rows and on the own row of the student view', () => {
+    const anon = (i: number, over: Partial<RankingRow> = {}): RankingAnonRow => {
+      const { studentId, name, lastName, fileNumber, ...rest } = row(i, over);
+      void [studentId, name, lastName, fileNumber];
+      return { ...rest, pseudonym: `Estudiante #0${i}` };
+    };
+    const me = row(2, { xpTotal: 900, tiebreak: 'completedExercises' });
+    const view: StudentRankingView = {
+      role: 'STUDENT',
+      me,
+      top3: [],
+      bottom3: [],
+      cutoffs: null,
+      list: [anon(1, { xpTotal: 900, tiebreak: 'completedExercises' }), me, anon(3)],
+      totalEnrolled: 3,
+    };
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        {
+          provide: RankingDataPort,
+          useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    fixture.detectChanges();
+    const bodyRows = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:not(.zone)'),
+    ];
+
+    expect(bodyRows[0].textContent).toContain('Estudiante #01');
+    expect(bodyRows[0].querySelector('.tiebreak')?.textContent).toContain(
+      'Desempate por ejercicios',
+    );
+    expect(bodyRows[1].classList.contains('me')).toBe(true);
+    expect(bodyRows[1].querySelector('.tiebreak')?.textContent).toContain(
+      'Desempate por ejercicios',
+    );
+    expect(bodyRows[2].querySelector('.tiebreak')).toBeNull();
+  });
+
+  it('explains the tiebreak order below the table', () => {
+    const el = create({ role: 'TEACHER', rows: [row(1)], cutoffs: null, totalEnrolled: 1 });
+
+    expect(el.textContent).toContain('más insignias, menos vidas perdidas y más ejercicios');
+  });
+
   it('paginates by 10 rows', () => {
     const rows = Array.from({ length: 12 }, (_, i) => row(i + 1));
     const el = create({ role: 'TEACHER', rows, cutoffs: null, totalEnrolled: 12 });
 
     expect(el.querySelectorAll('tbody tr:not(.zone)').length).toBe(10);
+  });
+
+  it('shows a table skeleton, announced once, while the ranking loads', () => {
+    const ranking = new Subject<StaffRankingView>();
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: RankingDataPort, useValue: { getRanking: () => ranking } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+
+    expect(el.querySelector('generic-spinner')).toBeNull();
+    expect(el.querySelectorAll('tbody tr')).toHaveLength(10);
+    expect(el.querySelector('tbody generic-skeleton')).not.toBeNull();
+    expect(el.querySelector('[aria-busy="true"] [role="status"]')?.textContent).toContain(
+      'Cargando el ranking',
+    );
+    expect(el.querySelector('table')?.closest('[aria-hidden="true"]')).not.toBeNull();
+
+    ranking.next({
+      role: 'TEACHER',
+      rows: [row(1), row(2), row(3)],
+      cutoffs: null,
+      totalEnrolled: 3,
+    });
+    fixture.detectChanges();
+
+    expect(el.querySelector('generic-skeleton')).toBeNull();
+    expect(el.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(el.querySelectorAll('tbody tr:not(.zone)')).toHaveLength(3);
   });
 
   it('shows the error state when the fetch fails', () => {
@@ -105,6 +254,7 @@ describe('RankingPageComponent', () => {
       imports: [RankingPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
@@ -136,7 +286,11 @@ describe('RankingPageComponent', () => {
       .mockReturnValue(of(ok));
     TestBed.configureTestingModule({
       imports: [RankingPageComponent],
-      providers: [provideRouter([]), { provide: RankingDataPort, useValue: { getRanking } }],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        { provide: RankingDataPort, useValue: { getRanking } },
+      ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
     const el = fixture.nativeElement as HTMLElement;
@@ -170,6 +324,7 @@ describe('RankingPageComponent', () => {
       imports: [RankingPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         {
           provide: RankingDataPort,
           useValue: { getRanking: (): Observable<StudentRankingView> => of(view) },

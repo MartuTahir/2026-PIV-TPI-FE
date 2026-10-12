@@ -1,0 +1,97 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+
+import en from '../../../assets/i18n/en.json';
+import es from '../../../assets/i18n/es.json';
+import { I18nPort } from '../../core/i18n';
+import { FakeI18nPort } from '../../core/i18n/i18n-testing';
+import type { AccountingLoadErrorKind } from './data-access/accounting-error';
+import type {
+  BackendCoinMovementType,
+  BackendItemStatus,
+  BackendLifeMovementType,
+} from './data-access/accounting-http/backend-accounting.dto';
+import { COURSES_FIXTURE } from './data-access/accounting.fixtures';
+import { ITEM_SCOPE_SECTIONS } from './data-access/accounting.models';
+import type { PurchaseKind } from './data-access/accounting.models';
+import { EconomyStatsComponent } from './ui/economy-stats/economy-stats.component';
+
+/** Flattens a nested dictionary into dot-separated keys, e.g. `accounting.page.title`. */
+function flatten(node: unknown, prefix = ''): Record<string, string> {
+  if (typeof node !== 'object' || node === null) return { [prefix]: String(node) };
+  return Object.entries(node).reduce<Record<string, string>>(
+    (flat, [key, value]) => ({ ...flat, ...flatten(value, prefix ? `${prefix}.${key}` : key) }),
+    {},
+  );
+}
+
+const ES = flatten(es);
+const EN = flatten(en);
+
+/** Every code the backend sends that the feature names: each one needs its translation. */
+const ERROR_KINDS: AccountingLoadErrorKind[] = [
+  'no-account',
+  'forbidden',
+  'unavailable',
+  'unknown',
+];
+const ITEM_STATUSES: BackendItemStatus[] = ['AVAILABLE', 'EQUIPPED', 'RESERVED', 'CONSUMED'];
+const COIN_TYPES: BackendCoinMovementType[] = [
+  'CHALLENGE_CREDIT',
+  'DIRECT_PURCHASE_DEBIT',
+  'AUCTION_WIN_DEBIT',
+  'COINS_REVERSAL',
+];
+const LIFE_TYPES: BackendLifeMovementType[] = [
+  'INITIAL_CREDIT',
+  'CHALLENGE_DEDUCT',
+  'CHALLENGE_RECOVERY_CREDIT',
+  'LIFE_PURCHASE_CREDIT',
+  'LIFE_REVERSAL',
+];
+
+const PURCHASE_KINDS: PurchaseKind[] = ['DIRECT_PURCHASE', 'AUCTION_BID'];
+
+const keysBuiltInCode = (): string[] => [
+  ...ITEM_SCOPE_SECTIONS.flatMap(section => [section.labelKey, section.descriptionKey]),
+  ...ERROR_KINDS.flatMap(kind => [
+    `accounting.errors.${kind}.title`,
+    `accounting.errors.${kind}.description`,
+  ]),
+  ...ITEM_STATUSES.map(status => `accounting.itemStatus.${status}`),
+  ...COIN_TYPES.map(type => `accounting.movements.kinds.coins.${type}`),
+  ...LIFE_TYPES.map(type => `accounting.movements.kinds.lives.${type}`),
+  ...PURCHASE_KINDS.map(kind => `accounting.purchases.kinds.${kind}`),
+];
+
+describe('accounting translations', () => {
+  it('has the same accounting keys in Spanish and English', () => {
+    const accountingKeys = (dictionary: Record<string, string>): string[] =>
+      Object.keys(dictionary)
+        .filter(key => key.startsWith('accounting.'))
+        .sort();
+
+    expect(accountingKeys(EN)).toEqual(accountingKeys(ES));
+  });
+
+  it('translates every code the backend sends, in both languages', () => {
+    const missing = keysBuiltInCode().filter(key => !(key in ES) || !(key in EN));
+
+    expect(missing).toEqual([]);
+  });
+
+  it('shows the copy and the numbers in English once the user picks it', async () => {
+    const i18n = new FakeI18nPort(EN);
+    TestBed.configureTestingModule({ providers: [{ provide: I18nPort, useValue: i18n }] });
+    await i18n.setLang('en');
+    const fixture = TestBed.createComponent(EconomyStatsComponent);
+    fixture.componentRef.setInput('course', { ...COURSES_FIXTURE[0], coins: 1234 });
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Lives');
+    expect(text).toContain('Filter movements');
+    expect(text).toContain('1,234');
+    expect(text).not.toContain('Vidas');
+  });
+});

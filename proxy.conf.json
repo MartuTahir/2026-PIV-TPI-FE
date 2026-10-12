@@ -148,7 +148,7 @@
   },
 
   "/api/accounting": {
-    "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es el userId del mock de accounting. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto el front sigue mostrando el mock.",
+    "_tema": "Tema 08 - Accounting (tpi-accounting: saldo, vidas, inventario e historiales). Igual que /api/roadmap, es el prefijo real del gateway (accounting-service -> /api/accounting/**, sin /v1). Apunta directo al micro en :8090 (hay que publicar ese puerto del contenedor) con headers fijos mientras no haya Gateway local. X-User-Id es un alumno fijo de prueba. Los endpoints responden recien con APP_ACCOUNTS_QUERIES_ENABLED, APP_INVENTORY_QUERIES_ENABLED, APP_COINS_HISTORY_ENABLED y APP_LIVES_HISTORY_ENABLED en true; mientras tanto la pantalla de Accounting muestra el error de cada consulta, nunca el mock.",
     "target": "http://localhost:8090",
     "secure": false,
     "changeOrigin": true,
@@ -193,34 +193,10 @@
     "logLevel": "debug"
   },
 
-  "/ws": {
-    "_tema": "Tema 11 - alias viejo del socket. El cliente usa /api/chat/ws en el mismo proceso (8080).",
-    "target": "http://localhost:8080",
-    "pathRewrite": { "^/ws": "/api/chat/ws" },
-    "ws": true,
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-
-  "/api/chat": {
-    "_tema": "Tema 11 - Chat y campana viven en notificaciones (8080). HTTP /api/chat y STOMP /api/chat/ws.",
-    "target": "http://localhost:8080",
-    "ws": true,
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
-  "/api/v1/chat": {
-    "_tema": "Tema 11 - alias legado. El contrato real del módulo chat es /api/chat (sin /v1).",
-    "target": "http://localhost:8080",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
   "/api/notifications": {
-    "_tema": "Tema 11 - Campana in-app (historial, no leídas, stream SSE) en el mismo proceso que el chat.",
+    "_tema": "Tema 11 - Chat y campana en el mismo proceso (8080). proxy.conf.cjs agrega X-Principal-Type, X-User-Id y X-User-Roles desde la cookie de la sesion, tambien en el WebSocket y el SSE.",
     "target": "http://localhost:8080",
+    "ws": true,
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"

@@ -8,12 +8,15 @@ import {
   GenericButton,
   GenericCallout,
   GenericEmptyState,
+  GenericPagination,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -62,6 +65,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericButton,
     GenericCallout,
     GenericEmptyState,
+    GenericPagination,
     GenericSpinner,
     GenericTabs,
   ],
@@ -86,6 +90,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [courses]="studentCourses()"
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
+            (chatOpened)="openCourseChat($event)"
+            (homeClicked)="onHomeClicked()"
           />
         }
       </section>
@@ -196,6 +202,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               @for (cohort of cohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
+                  [currentUser]="currentUser()"
                   (viewCohort)="onViewCohort($event)"
                   (manageCohort)="onManageCohort($event)"
                   (cloneCohort)="onCloneCohort($event)"
@@ -205,31 +212,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             </div>
 
             @if (totalPages() > 1) {
-              <nav class="pagination-bar" aria-label="Paginación de cohortes">
-                <span class="pagination-info">
-                  Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cohortes)
-                </span>
-                <div class="pagination-buttons">
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() === 0"
-                    aria-label="Página anterior"
-                    (click)="prevPage()"
-                  >
-                    Anterior
-                  </generic-button>
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="page() >= totalPages() - 1"
-                    aria-label="Página siguiente"
-                    (click)="nextPage()"
-                  >
-                    Siguiente
-                  </generic-button>
-                </div>
-              </nav>
+              <generic-pagination
+                class="pagination"
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="[]"
+                [total]="totalElements()"
+                noun="cohortes"
+              />
             }
           }
         </main>
@@ -263,17 +254,12 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
   styles: `
     :host {
       display: block;
-      padding: 1.5rem;
-      background-color: var(--bg-app);
-      min-height: 100vh;
       color: var(--tpi-text);
     }
 
     .course-page {
       display: grid;
       gap: 1.75rem;
-      max-width: 78rem;
-      margin: 0 auto;
     }
 
     .page-header {
@@ -346,31 +332,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       align-items: stretch;
     }
 
-    .pagination-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 1.5rem;
+    .pagination {
+      display: block;
       margin-top: 1.5rem;
-      border-top: 1px solid var(--tpi-border);
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
-    }
-
-    .pagination-buttons {
-      display: flex;
-      gap: 0.5rem;
     }
 
     @media (max-width: 40rem) {
       .page-header {
         align-items: stretch;
         flex-direction: column;
-      }
-
-      .pagination-bar {
-        flex-direction: column;
-        gap: 0.75rem;
       }
     }
   `,
@@ -381,7 +351,9 @@ export class CourseListPageComponent {
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
+  private readonly accounting = inject(AccountingService);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -392,11 +364,29 @@ export class CourseListPageComponent {
   );
 
   /**
-   * Courses of the student variant: the cohorts of the authenticated user,
-   * from the same `/me` response the facade already loads. The gamified
-   * extras (progress, level, lives, pending) have no contract yet.
+   * Courses of the student variant: active and archived cohorts of the authenticated user,
+   * enriched with accounting / gamification stats.
    */
-  readonly studentCourses = computed(() => this.facade.cohorts().map(toStudentCourse));
+  readonly studentCourses = computed(() => {
+    if (!this.isStudentView()) {
+      return [];
+    }
+    const cohorts = this.facade.cohorts();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseBalance>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
+
+    const currentUser = this.auth.currentUser();
+
+    return cohorts
+      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .map(cohort => {
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
+      });
+  });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
   readonly enterLabel = computed(() =>
@@ -430,6 +420,7 @@ export class CourseListPageComponent {
 
   readonly selectedTab = this.facade.selectedTab;
   readonly page = this.facade.page;
+  readonly pageSize = this.facade.pageSize;
   readonly cohorts = this.facade.cohorts;
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
@@ -463,21 +454,27 @@ export class CourseListPageComponent {
     this.facade.setTab(tabId as CohortStatus | 'ALL');
   }
 
-  nextPage(): void {
-    this.facade.nextPage();
-  }
-
-  prevPage(): void {
-    this.facade.prevPage();
+  goToPage(page: number): void {
+    this.facade.goToPage(page);
   }
 
   reloadCohorts(): void {
     this.facade.reload();
   }
 
-  /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
+  /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    void this.router.navigate(['/courses', cohortId]);
+  }
+
+  /** Opens the people of this course the student can talk to. */
+  openCourseChat(cohortId: string): void {
+    void this.router.navigate(['/courses', cohortId, 'chat']);
+  }
+
+  /** Navigates home/dashboard from student breadcrumb. */
+  onHomeClicked(): void {
+    void this.router.navigate(['/dashboard']);
   }
 
   /** Navigates to the cohort detail overview page. */

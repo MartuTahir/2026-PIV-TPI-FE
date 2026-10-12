@@ -9,7 +9,9 @@ export const WORLD_BIOMES: readonly Biome[] = [
   'snow',
   'lava',
   'space',
+  'zombie',
   'cemetery',
+  'cyberpunk',
 ];
 
 /** Narrows free text (e.g. a query param) to a world biome. */
@@ -44,6 +46,19 @@ export const ATTACHMENT_EMOJI: Record<AttachmentType, string> = {
 
 import { type TileRef, NB, faceDoor, key, dist, hash, rng } from './hex-math';
 import { G, getRoadModelAndRot } from './auto-tiler';
+import {
+  ZOMBIE_CAMPFIRE,
+  ZOMBIE_CHARACTER_POOL,
+  ZOMBIE_CITY_LOW,
+  ZOMBIE_CITY_TALL,
+  ZOMBIE_CONTAINER_STACK,
+  ZOMBIE_JUNK,
+  ZOMBIE_MODELS,
+  ZOMBIE_PATROL,
+  ZOMBIE_WALKERS_MAX,
+  ZOMBIE_WASTELAND,
+} from './zombie-assets';
+import { CYBER, cyberDeckY } from './cyberpunk-kit';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
 // The kit is 4-8x bigger than the hexagon pack: world-3d.service.ts normalizes it (SPACE_SCALE).
@@ -101,7 +116,7 @@ const CEMETERY_MARKET_PROPS = cemeteryModels('coffin_old', 'urn_round', 'pumpkin
  */
 export interface BiomeBuildings {
   /** Challenge tower, plus kit pieces that snap onto it (drawn with the same transform). */
-  tower?: { model: string; parts?: string[] };
+  tower?: { model: string; parts?: string[]; byColor?: Partial<Record<string, string>> };
   /** Building at each annex spot, in turn (on the moon only scenery: the keepers hand annexes). */
   annexes?: string[];
 }
@@ -118,6 +133,19 @@ export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
       `${SPACE_DIR}/round_rover_1.glb`,
       `${SPACE_DIR}/solar_panel_structure_1.glb`,
     ],
+  },
+  // Floating platform in the section's colour (the engine scales it, cyberFitOf) and kit machinery
+  cyberpunk: {
+    tower: { model: CYBER.towers.blue, byColor: CYBER.towers },
+    annexes: [...CYBER.homes],
+  },
+  // Walled crypt with its roof (the engine lifts it onto the walls) and tombs for the annexes
+  cemetery: {
+    tower: {
+      model: `${CEMETERY_DIR}/crypt_small.glb`,
+      parts: [`${CEMETERY_DIR}/crypt_small_roof.glb`],
+    },
+    annexes: cemeteryModels('crypt_a', 'crypt_b', 'altar_stone'),
   },
 };
 /** Model of a cast member (aliens, astronauts and mechs of the kit, all animated). */
@@ -139,6 +167,9 @@ export interface Placed extends TileRef {
   s?: number; // scale (mountain ring)
   /** Extra kit pieces drawn with the same transform (e.g. stilts and roof of a moon tower). */
   parts?: string[];
+  /** Zombie only: length in world units of the stretch the engine paces it along (its heading). */
+  wander?: number;
+  y?: number; // extra height (cyberpunk robots on a deck)
 }
 export interface SectionHq extends Placed {
   sectionId: string;
@@ -193,6 +224,7 @@ export interface WorldLayout {
   clouds: Cloud[];
   islets: TileRef[]; // grass bases of the islets (outside walk and clamp)
   ridge: Placed[]; // background mountain ring
+  streets: Placed[]; // road pieces laid over the field (zombie only)
   volcanoes: TileRef[]; // ring mountains with an active crater (lava only)
   npcs: NpcSpot[]; // the librarian (every biome) plus a keeper per challenge (space)
   /**
@@ -213,6 +245,32 @@ export function colorFor(color: string | undefined): BuildingColor {
   return 'blue';
 }
 
+/**
+ * Rows of the ground field with the longest straight run of free tiles, far enough apart
+ * (>= 3 rows) to take up to two streets across it.
+ */
+function pickStreetRows(field: TileRef[]): { r: number; from: number; len: number }[] {
+  const byRow = new Map<number, number[]>();
+  for (const t of field) byRow.set(t.r, [...(byRow.get(t.r) ?? []), t.q]);
+  const runs = [...byRow].map(([r, qs]) => {
+    qs.sort((a, b) => a - b);
+    let best = { r, from: qs[0], len: 1 };
+    let cur = { r, from: qs[0], len: 1 };
+    for (let i = 1; i < qs.length; i++) {
+      cur = qs[i] === qs[i - 1] + 1 ? { ...cur, len: cur.len + 1 } : { r, from: qs[i], len: 1 };
+      if (cur.len > best.len) best = cur;
+    }
+    return best;
+  });
+  runs.sort((a, b) => b.len - a.len || a.r - b.r);
+  const picked: typeof runs = [];
+  for (const run of runs) {
+    if (run.len < 4 || picked.length === 2) break;
+    if (picked.every(p => Math.abs(p.r - run.r) >= 3)) picked.push(run);
+  }
+  return picked;
+}
+
 export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const rand = rng(hash(`${subjectId}:${u.id}`));
   const color = colorFor(u.color);
@@ -223,7 +281,9 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const snow = biome === 'snow';
   const lava = biome === 'lava';
   const space = biome === 'space';
+  const zombie = biome === 'zombie';
   const cemetery = biome === 'cemetery';
+  const cyber = biome === 'cyberpunk';
   const VOLCANO = `${G}/decoration/nature/volcano.glb`;
   const tiles = new Map<string, TileRef>();
   const put = (q: number, r: number): void => {
@@ -258,7 +318,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   modules.push({
     q: spawn.q,
     r: spawn.r,
-    model: `${G}/decoration/props/flag_${color}.gltf`,
+    model: cyber ? CYBER.flag : `${G}/decoration/props/flag_${color}.gltf`,
     ox: 0.3,
     oz: 0,
     rotY: 0,
@@ -276,7 +336,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   modules.push({
     q: mkSpot.q,
     r: mkSpot.r,
-    model: `${G}/buildings/${color}/building_market_${color}.gltf`,
+    model: zombie
+      ? ZOMBIE_MODELS.containerRed
+      : cyber
+        ? CYBER.market
+        : `${G}/buildings/${color}/building_market_${color}.gltf`,
     ox: 0,
     oz: 0,
     rotY: faceDoor(mkSpot.q, mkSpot.r, mkDoor.q, mkDoor.r),
@@ -353,8 +417,12 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     modules.push({
       q: towerSpot.q,
       r: towerSpot.r,
-      model: buildings?.tower?.model ?? `${G}/buildings/${color}/building_tower_A_${color}.gltf`,
-      ...(buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
+      model: zombie
+        ? ZOMBIE_CONTAINER_STACK
+        : (buildings?.tower?.byColor?.[color] ??
+          buildings?.tower?.model ??
+          `${G}/buildings/${color}/building_tower_A_${color}.gltf`),
+      ...(!zombie && buildings?.tower?.parts ? { parts: buildings.tower.parts } : {}),
       ox: 0,
       oz: 0,
       rotY: faceDoor(towerSpot.q, towerSpot.r, towerDoor.q, towerDoor.r),
@@ -363,6 +431,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       title: m.title,
       iconKey: m.iconKey,
       ...(m.challenge ? { challenge: m.challenge } : {}),
+      ...(cyber ? { s: 1.7 } : {}),
     });
 
     // Attachments: organic tentacles toward clearings in the landscape
@@ -393,7 +462,13 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       attachments.push({
         q: attachmentSpot.q,
         r: attachmentSpot.r,
-        model: annexes ? annexes[attachments.length % annexes.length] : medieval,
+        model: zombie
+          ? x.type === 'exercise'
+            ? ZOMBIE_MODELS.containerRed
+            : ZOMBIE_MODELS.containerGreen
+          : annexes
+            ? annexes[attachments.length % annexes.length]
+            : medieval,
         ox: 0,
         oz: 0,
         rotY: faceDoor(attachmentSpot.q, attachmentSpot.r, attachmentDoor.q, attachmentDoor.r),
@@ -550,7 +625,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const isletDecor: Placed[] = [];
   const mounts = space
     ? SPACE_MOUNTS
-    : (desert || snow || lava || cemetery
+    : (desert || snow || lava || zombie || cemetery || cyber
         ? ['mountain_A', 'mountain_B', 'mountain_C']
         : [
             'mountain_A',
@@ -569,17 +644,24 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   const SZ = [3, 5, 7];
   const clearOf = (q: number, r: number): boolean =>
     !NB.some(([dq, dr]) => tiles.has(key(q + dq, r + dr)));
-  const isletTreeModels = space
-    ? [...SPACE_ROCKS, ...SPACE_PLANTS]
-    : cemetery
-      ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
-      : desert || snow || lava
-        ? [`${G}/decoration/nature/rock_single_A.gltf`, `${G}/decoration/nature/rock_single_B.gltf`]
-        : [
-            `${G}/decoration/nature/tree_single_A.gltf`,
-            `${G}/decoration/nature/tree_single_B.gltf`,
-            `${G}/decoration/nature/trees_A_medium.gltf`,
-          ];
+  const isletTreeModels = zombie
+    ? [ZOMBIE_MODELS.wheelsStack, ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trashBags]
+    : cyber
+      ? [...CYBER.isletProps]
+      : space
+        ? [...SPACE_ROCKS, ...SPACE_PLANTS]
+        : cemetery
+          ? [...CEMETERY_ROCKS, ...CEMETERY_TREES]
+          : desert || snow || lava
+            ? [
+                `${G}/decoration/nature/rock_single_A.gltf`,
+                `${G}/decoration/nature/rock_single_B.gltf`,
+              ]
+            : [
+                `${G}/decoration/nature/tree_single_A.gltf`,
+                `${G}/decoration/nature/tree_single_B.gltf`,
+                `${G}/decoration/nature/trees_A_medium.gltf`,
+              ];
 
   for (let i = 0; i < nR; i++) {
     let center: TileRef | null = null;
@@ -648,9 +730,16 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.8 + rand() * 0.5,
       });
     });
+    // Zombie: most of the backdrop is a ruined skyline; every third block stays a sooty mountain
+    const skyline = zombie && i % 3 !== 2;
+    const skylinePool = size >= 5 ? ZOMBIE_CITY_TALL : [...ZOMBIE_CITY_LOW, ...ZOMBIE_CITY_TALL];
     ridge.push({
       ...center,
-      model: mounts[Math.floor(rand() * mounts.length)],
+      model: skyline
+        ? skylinePool[Math.floor(rand() * skylinePool.length)]
+        : cyber
+          ? CYBER.platforms[Math.floor(rand() * CYBER.platforms.length)]
+          : mounts[Math.floor(rand() * mounts.length)],
       ox: 0,
       oz: 0,
       rotY: rand() * Math.PI * 2,
@@ -702,34 +791,38 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     `${G}/decoration/nature/pine_snow.glb`,
     `${G}/decoration/nature/tree_snow.glb`,
   ];
-  const decorModels = space
-    ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
-    : cemetery
-      ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
-      : desert
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-          ]
-        : snow
-          ? [
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
-            ]
-          : lava
+  const decorModels = zombie
+    ? [...ZOMBIE_JUNK]
+    : cyber
+      ? [...CYBER.decor]
+      : space
+        ? [...SPACE_ROCKS, ...SPACE_PLANTS, SPACE_SOLAR_PANEL]
+        : cemetery
+          ? [...CEMETERY_GRAVES, ...CEMETERY_TREES, ...CEMETERY_ROCKS]
+          : desert
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...CACTUS,
               ]
-            : [
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-              ];
+            : snow
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                  ...SNOW,
+                ]
+              : lava
+                ? [
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ]
+                : [
+                    `${G}/decoration/nature/trees_A_medium.gltf`,
+                    `${G}/decoration/nature/tree_single_A.gltf`,
+                    `${G}/decoration/nature/tree_single_B.gltf`,
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ];
   const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
     ...t,
     model: decorModels[i % decorModels.length],
@@ -747,45 +840,49 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }));
 
   const TUMBLEWEED = `${G}/decoration/nature/tumbleweed_lowpoly.glb`;
-  const blobDecor = space
-    ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
-    : cemetery
-      ? [
-          ...CEMETERY_LANDMARKS,
-          ...CEMETERY_LIGHTS,
-          ...CEMETERY_PROPS,
-          ...CEMETERY_GRAVES.slice(0, 3),
-          ...CEMETERY_TREES,
-        ]
-      : desert
-        ? [
-            `${G}/decoration/nature/rock_single_A.gltf`,
-            `${G}/decoration/nature/rock_single_B.gltf`,
-            ...CACTUS,
-            TUMBLEWEED,
-            'proc:huesos',
-          ]
-        : snow
+  const blobDecor = zombie
+    ? [...ZOMBIE_JUNK]
+    : cyber
+      ? [...CYBER.decor]
+      : space
+        ? [SPACE_ROCKS[0], SPACE_ROCKS[2], SPACE_SOLAR_PANEL, ...SPACE_LANDMARKS, ...SPACE_PLANTS]
+        : cemetery
           ? [
-              `${G}/decoration/nature/rock_single_A.gltf`,
-              `${G}/decoration/nature/rock_single_B.gltf`,
-              ...SNOW,
+              ...CEMETERY_LANDMARKS,
+              ...CEMETERY_LIGHTS,
+              ...CEMETERY_PROPS,
+              ...CEMETERY_GRAVES.slice(0, 3),
+              ...CEMETERY_TREES,
             ]
-          : lava
+          : desert
             ? [
                 `${G}/decoration/nature/rock_single_A.gltf`,
                 `${G}/decoration/nature/rock_single_B.gltf`,
+                ...CACTUS,
+                TUMBLEWEED,
+                'proc:huesos',
               ]
-            : [
-                `${G}/decoration/nature/tree_single_A.gltf`,
-                `${G}/decoration/nature/tree_single_B.gltf`,
-                `${G}/decoration/nature/trees_A_medium.gltf`,
-                `${G}/decoration/nature/rock_single_A.gltf`,
-                `${G}/decoration/nature/rock_single_B.gltf`,
-                `${G}/decoration/props/tent.gltf`,
-                `${G}/decoration/props/barrel.gltf`,
-                `${G}/decoration/props/crate_A_small.gltf`,
-              ];
+            : snow
+              ? [
+                  `${G}/decoration/nature/rock_single_A.gltf`,
+                  `${G}/decoration/nature/rock_single_B.gltf`,
+                  ...SNOW,
+                ]
+              : lava
+                ? [
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                  ]
+                : [
+                    `${G}/decoration/nature/tree_single_A.gltf`,
+                    `${G}/decoration/nature/tree_single_B.gltf`,
+                    `${G}/decoration/nature/trees_A_medium.gltf`,
+                    `${G}/decoration/nature/rock_single_A.gltf`,
+                    `${G}/decoration/nature/rock_single_B.gltf`,
+                    `${G}/decoration/props/tent.gltf`,
+                    `${G}/decoration/props/barrel.gltf`,
+                    `${G}/decoration/props/crate_A_small.gltf`,
+                  ];
   blobTiles.forEach((t, i) => {
     if (i % 2 !== 0) return;
     decor.push({
@@ -845,6 +942,52 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
   }
   decor.push(...isletDecor);
 
+  // Zombies: a handful rooted on the grass right beside the road (they reach out as you pass,
+  // the engine animates them in place), plus a few campfires a little further out.
+  if (zombie) {
+    const nearRoad = (t: TileRef, d: number): boolean =>
+      roads.some(rd => dist(t.q - rd.q, t.r - rd.r) === d);
+    const taken = (t: TileRef): boolean => decor.some(d => d.q === t.q && d.r === t.r);
+    const picked: TileRef[] = [];
+    const pick = (cands: TileRef[], max: number, gap: number): void => {
+      for (const t of cands) {
+        if (picked.length >= max) break;
+        if (taken(t) || picked.some(o => dist(t.q - o.q, t.r - o.r) < gap)) continue;
+        picked.push(t);
+      }
+    };
+    pick(
+      free.filter(t => nearRoad(t, 1)),
+      6,
+      3,
+    );
+    if (picked.length < 4)
+      pick(
+        free.filter(t => nearRoad(t, 2)),
+        6,
+        2,
+      );
+    picked.forEach((spot, i) => {
+      decor.push({
+        ...spot,
+        model: ZOMBIE_CHARACTER_POOL[i % ZOMBIE_CHARACTER_POOL.length],
+        ox: (rand() - 0.5) * 0.3,
+        oz: (rand() - 0.5) * 0.3,
+        rotY: rand() * Math.PI * 2,
+      });
+    });
+    const fires: TileRef[] = [];
+    for (const t of free.filter(f => nearRoad(f, 2) || nearRoad(f, 3))) {
+      if (fires.length >= 3) break;
+      if (taken(t) || picked.some(o => dist(t.q - o.q, t.r - o.r) < 2)) continue;
+      if (fires.some(o => dist(t.q - o.q, t.r - o.r) < 4)) continue;
+      fires.push(t);
+    }
+    for (const spot of fires) {
+      decor.push({ ...spot, model: ZOMBIE_CAMPFIRE, ox: 0, oz: 0, rotY: rand() * Math.PI * 2 });
+    }
+  }
+
   // Desert bones: 2 skeletons on random free tiles (deterministic, without filling)
   if (desert) {
     for (let i = 0; i < 2; i++) {
@@ -876,18 +1019,22 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       });
     }
   }
-  // Props only next to the market: barrels and crates (desert, snow and lava), supply crates
-  // (space), a coffin and urns (cemetery)
-  if (desert || snow || lava || space || cemetery) {
-    const marketProps = space
-      ? [SPACE_CRATE, SPACE_SOLAR_PANEL, SPACE_CRATE]
-      : cemetery
-        ? CEMETERY_MARKET_PROPS
-        : [
-            `${G}/decoration/props/barrel.gltf`,
-            `${G}/decoration/props/crate_A_small.gltf`,
-            `${G}/decoration/props/crate_open.gltf`,
-          ];
+  // Props only next to the market: barrels and crates (desert, snow, lava and zombie), supply
+  // crates (space), a coffin and urns (cemetery), loot and cables (cyberpunk)
+  if (desert || snow || lava || space || zombie || cemetery || cyber) {
+    const marketProps = zombie
+      ? [ZOMBIE_MODELS.barrel, ZOMBIE_MODELS.trafficCone, ZOMBIE_MODELS.trashBags]
+      : cyber
+        ? [...CYBER.marketProps]
+        : space
+          ? [SPACE_CRATE, SPACE_SOLAR_PANEL, SPACE_CRATE]
+          : cemetery
+            ? CEMETERY_MARKET_PROPS
+            : [
+                `${G}/decoration/props/barrel.gltf`,
+                `${G}/decoration/props/crate_A_small.gltf`,
+                `${G}/decoration/props/crate_open.gltf`,
+              ];
     const nearMarket = free
       .filter(
         t =>
@@ -930,7 +1077,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       modules.push({
         q: librarySpot.q,
         r: librarySpot.r,
-        model: `${G}/buildings/${color}/building_church_${color}.gltf`,
+        model: cyber ? CYBER.library : `${G}/buildings/${color}/building_church_${color}.gltf`,
         ox: 0,
         oz: 0,
         rotY: faceDoor(librarySpot.q, librarySpot.r, door.q, door.r),
@@ -1070,9 +1217,119 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     if (reserved.has(key(decor[i].q, decor[i].r))) decor.splice(i, 1);
   }
 
+  // Cyberpunk: each challenge tower is a platform guarded by robots (around it, one hovering and
+  // one standing on its deck).
+  if (cyber) {
+    const pick = <T>(a: readonly T[]): T => a[Math.floor(rand() * a.length)];
+    const used = new Set(decor.map(d => key(d.q, d.r)));
+    for (const m of modules.filter(x => !x.moduleId.startsWith('__'))) {
+      const near = free
+        .filter(t => dist(t.q - m.q, t.r - m.r) <= 2 && !used.has(key(t.q, t.r)))
+        .sort((a, b) => dist(a.q - m.q, a.r - m.r) - dist(b.q - m.q, b.r - m.r));
+      const guards = [
+        pick(CYBER.robots.ground),
+        pick(CYBER.robots.ground),
+        pick(CYBER.robots.flying),
+      ];
+      near.slice(0, guards.length).forEach((t, i) => {
+        used.add(key(t.q, t.r));
+        decor.push({ ...t, model: guards[i], ox: 0, oz: 0, rotY: faceDoor(t.q, t.r, m.q, m.r) });
+      });
+      decor.push({
+        q: m.q,
+        r: m.r,
+        model: pick(CYBER.robots.ground),
+        ox: 0.12,
+        oz: 0,
+        rotY: rand() * Math.PI * 2,
+        s: 0.4,
+        y: cyberDeckY(m.model),
+      });
+    }
+  }
+
   // Final water cleanup to ensure no water cell coincides with land, roads, islets or buildings
   const finalLand = new Set<string>([...tiles.keys(), ...roadKeySet, ...isletSeen, ...taken]);
   const finalWaters = waters.filter(w => !finalLand.has(key(w.q, w.r)));
+
+  // Zombie: the "water" is a grass field; run a street across it (pack street pieces) with
+  // barricades and wrecks standing on it, and scatter junk on the rest of the field.
+  const streets: Placed[] = [];
+  if (zombie) {
+    // Widen the field by two rings so a street fits across it
+    const taken2 = new Set<string>([...finalLand, ...finalWaters.map(w => key(w.q, w.r))]);
+    for (let ring = 0; ring < 2; ring++) {
+      for (const t of [...finalWaters]) {
+        for (const [dq, dr] of NB) {
+          const k = key(t.q + dq, t.r + dr);
+          if (taken2.has(k)) continue;
+          taken2.add(k);
+          finalWaters.push({ q: t.q + dq, r: t.r + dr });
+        }
+      }
+    }
+    const streetRows = pickStreetRows(finalWaters);
+    const onStreet = new Set(streetRows.map(s => s.r));
+    for (const row of streetRows) {
+      const pieces = Math.floor(row.len / 1.8);
+      for (let i = 0; i < pieces; i++) {
+        const center = row.from - 0.5 + 0.9 + i * 1.8;
+        const q = Math.floor(center);
+        const piece = { q, r: row.r, ox: center - q, oz: 0, rotY: Math.PI / 2 };
+        const mid = Math.floor(pieces / 2);
+        streets.push({
+          ...piece,
+          model:
+            i === mid
+              ? ZOMBIE_MODELS.crosswalk
+              : i % 3 === 1
+                ? ZOMBIE_MODELS.streetCracked
+                : ZOMBIE_MODELS.streetStraight,
+        });
+        if (i % 4 === 2) {
+          decor.push({ ...piece, model: ZOMBIE_MODELS.trafficBarrier, oz: 0.15, rotY: 0.2 });
+        } else if (i % 4 === 0 && i > 0) {
+          decor.push({ ...piece, model: ZOMBIE_MODELS.containerRed, oz: -0.35, rotY: 0.1 });
+        }
+      }
+    }
+    finalWaters
+      .filter((t, i) => !onStreet.has(t.r) && i % 5 === 0)
+      .slice(0, 24)
+      .forEach((t, i) => {
+        decor.push({
+          ...t,
+          model: ZOMBIE_WASTELAND[i % ZOMBIE_WASTELAND.length],
+          ox: (rand() - 0.5) * 0.4,
+          oz: (rand() - 0.5) * 0.4,
+          rotY: rand() * Math.PI * 2,
+        });
+      });
+
+    // Walkers: a few zombies shamble up and down the street (the engine paces them along their
+    // heading). They take the lane beside the barricades and stay on the pieces between them,
+    // so they never walk through the junk. No rand() here: the rest of the layout is unchanged.
+    const walkerModels = [ZOMBIE_MODELS.zombieGreen, ZOMBIE_MODELS.zombieBlue];
+    let walkers = 0;
+    for (const row of streetRows) {
+      streets
+        .filter(s => s.r === row.r)
+        .forEach((piece, i) => {
+          if (i % 4 !== 1 || walkers >= ZOMBIE_WALKERS_MAX) return;
+          const east = walkers % 2 === 0;
+          decor.push({
+            q: piece.q,
+            r: piece.r,
+            ox: piece.ox,
+            oz: east ? 0.38 : -0.38,
+            model: walkerModels[walkers % walkerModels.length],
+            rotY: east ? Math.PI / 2 : -Math.PI / 2,
+            wander: ZOMBIE_PATROL,
+          });
+          walkers++;
+        });
+    }
+  }
 
   return {
     tiles: [...tiles.values()],
@@ -1081,7 +1338,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     castle: {
       q: endQ,
       r: endR,
-      model: `${G}/buildings/${color}/building_castle_${color}.gltf`,
+      model: zombie
+        ? ZOMBIE_MODELS.waterTower
+        : cyber
+          ? CYBER.castle
+          : `${G}/buildings/${color}/building_castle_${color}.gltf`,
       ox: 0,
       oz: 0,
       rotY: faceDoor(endQ, endR, castleDoor.q, castleDoor.r),
@@ -1094,6 +1355,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
     clouds,
     islets,
     ridge,
+    streets,
     volcanoes,
     npcs,
     annexesByNpc: space,

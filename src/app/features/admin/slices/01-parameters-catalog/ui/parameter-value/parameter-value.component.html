@@ -2,13 +2,23 @@
   @if (current.kind === 'empty') {
     <span class="value-empty">—</span>
   } @else if (current.kind === 'scalar') {
-    <span class="value-scalar">{{ current.text }}</span>
+    <span class="value-scalar">
+      {{ current.text }}
+      @if (current.unit) {
+        <span class="unit">{{ current.unit }}</span>
+      }
+    </span>
   } @else if (current.kind === 'entries') {
     <dl class="value-list">
       @for (entry of current.entries; track entry.key) {
         <div class="value-item">
-          <dt>{{ entry.label }}</dt>
-          <dd>{{ entry.text }}</dd>
+          <dt [title]="entry.label">{{ entry.label }}</dt>
+          <dd>
+            {{ entry.text }}
+            @if (entry.unit) {
+              <span class="unit">{{ entry.unit }}</span>
+            }
+          </dd>
         </div>
       }
     </dl>

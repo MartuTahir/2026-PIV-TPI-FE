@@ -1,34 +1,75 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
+
+import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
+  GenericDropdown,
   GenericIcon,
+  GenericMenuItem,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { VisibilityConfig, visibilityConfig } from '../../data-access/section.models';
+import {
+  CreateSectionRequest,
+  SectionResponse,
+  visibilityConfig,
+} from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
+import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
+import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
+import {
+  SectionFormModalComponent,
+  SectionFormValue,
+} from '../../ui/section-form-modal/section-form-modal.component';
 
 /**
- * Container page showing the detail of a single cohort section (US #2197 — T1).
+ * Container page showing the detail and materials of a single cohort section.
  *
- * Consumes the real API (GET /course-sections/{id}) and renders
- * loading/error/success states. Read-only for every role in T1 (no write actions).
+ * Consumes GET /course-sections/{id} and sections list to render:
+ * - Section header, title, badges, order, and rich content
+ * - Subsections and activities / resources
+ * - Navigation back to course general view and cross-jump to 3D Roadmap
  */
 @Component({
   selector: 'app-cohort-section-detail-page',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericIcon, GenericSpinner],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDisclosure,
+    GenericDropdown,
+    GenericIcon,
+    GenericSpinner,
+    SectionFormModalComponent,
+    SectionResourcesContainerComponent,
+  ],
   template: `
     <section class="detail-page">
-      <nav class="detail-breadcrumb" aria-label="Navegación de secciones">
+      <nav class="detail-top-nav" aria-label="Navegación de secciones">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Volver a Secciones
+          ← Volver a General
         </generic-button>
+
+        @if (section()) {
+          <generic-button
+            variant="primary"
+            size="sm"
+            aria-label="Abrir esta sección en el Roadmap 3D"
+            (click)="openInRoadmap()"
+          >
+            <span class="btn-content">
+              <generic-icon name="star" [size]="14" />
+              <span>Ver en Roadmap 3D</span>
+            </span>
+          </generic-button>
+        }
       </nav>
 
       <main class="detail-body" aria-live="polite">
@@ -49,7 +90,6 @@ import { SectionsService } from '../../data-access/sections.service';
           <article class="section-detail">
             <header class="detail-header">
               <div class="header-main">
-                <span class="order-index" aria-hidden="true">#{{ current.orderIndex + 1 }}</span>
                 <h1 class="detail-title">{{ current.title }}</h1>
               </div>
               <generic-badge
@@ -65,26 +105,58 @@ import { SectionsService } from '../../data-access/sections.service';
               </generic-badge>
             </header>
 
-            <dl class="detail-fields">
-              <div class="field">
-                <dt>Descripción</dt>
-                <dd [class.empty]="!current.description">
-                  {{ current.description || 'Sin descripción.' }}
-                </dd>
+            <div
+              class="section-description"
+              [innerHTML]="
+                current.description || current.settings.content.html || 'Sin descripción.'
+              "
+            ></div>
+            <app-section-resources-container
+              [courseCohortId]="current.courseCohortId"
+              [courseSectionId]="current.id"
+            />
+            @if (subsections().length > 0) {
+              <section class="subsections" aria-labelledby="subsections-title">
+                <h2 id="subsections-title">Subsecciones</h2>
+                <div class="subsection-list">
+                  @for (subsection of subsections(); track subsection.id) {
+                    <generic-disclosure
+                      class="subsection-card"
+                      [title]="subsection.title"
+                      [open]="isSubsectionOpen(subsection.id)"
+                      (openChange)="setSubsectionOpen(subsection.id, $event)"
+                    >
+                      @if (subsection.description) {
+                        <div
+                          class="subsection-description"
+                          [innerHTML]="subsection.description"
+                        ></div>
+                      }
+                      <app-section-resources-container
+                        [courseCohortId]="subsection.courseCohortId"
+                        [courseSectionId]="subsection.id"
+                      />
+                      @if (canWrite()) {
+                        <generic-dropdown
+                          label="+ Añadir una actividad o recurso"
+                          [items]="contentActionItems(false)"
+                          (itemSelect)="handleContentAction(subsection, $event)"
+                        />
+                      }
+                    </generic-disclosure>
+                  }
+                </div>
+              </section>
+            }
+            @if (canWrite()) {
+              <div class="content-actions">
+                <generic-dropdown
+                  label="+ Añadir contenido"
+                  [items]="contentActionItems(true)"
+                  (itemSelect)="handleContentAction(current, $event)"
+                />
               </div>
-              <div class="field">
-                <dt>Orden</dt>
-                <dd>{{ current.orderIndex + 1 }}</dd>
-              </div>
-              <div class="field">
-                <dt>Actividades activas</dt>
-                <dd>{{ current.activeActivityCount }}</dd>
-              </div>
-              <div class="field">
-                <dt>Visibilidad</dt>
-                <dd>{{ visibility().label }}</dd>
-              </div>
-            </dl>
+            }
           </article>
         } @else {
           <generic-callout tone="gold" title="Sección no disponible">
@@ -93,6 +165,16 @@ import { SectionsService } from '../../data-access/sections.service';
         }
       </main>
     </section>
+    @if (isCreateSubsectionOpen()) {
+      <app-section-form-modal
+        mode="create"
+        entityKind="subsection"
+        [submitting]="isCreatingSubsection()"
+        [requestError]="subsectionCreateError()"
+        (submitted)="createSubsection($event)"
+        (cancelled)="closeCreateSubsection()"
+      />
+    }
   `,
   styles: `
     :host {
@@ -104,8 +186,18 @@ import { SectionsService } from '../../data-access/sections.service';
       gap: 1.25rem;
     }
 
-    .detail-breadcrumb {
+    .detail-top-nav {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .detail-body {
@@ -137,8 +229,7 @@ import { SectionsService } from '../../data-access/sections.service';
       align-items: flex-start;
       justify-content: space-between;
       gap: 0.75rem;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 0;
     }
 
     .header-main {
@@ -146,12 +237,6 @@ import { SectionsService } from '../../data-access/sections.service';
       align-items: baseline;
       gap: 0.5rem;
       min-width: 0;
-    }
-
-    .order-index {
-      font-family: var(--font-retro), monospace;
-      color: var(--text-muted);
-      font-weight: 700;
     }
 
     .detail-title {
@@ -167,33 +252,38 @@ import { SectionsService } from '../../data-access/sections.service';
       gap: 0.35rem;
     }
 
-    .detail-fields {
+    .subsections {
+      display: grid;
+      gap: 0.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .subsections h2 {
+      margin: 0;
+      font-size: 1rem;
+    }
+
+    .section-description,
+    .subsection-description {
+      color: var(--text-primary);
+      line-height: 1.6;
+    }
+
+    .section-description {
+      padding: 0.5rem 0 1rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .subsection-list {
       display: grid;
       gap: 1rem;
-      margin: 0;
     }
 
-    .field {
-      display: grid;
-      gap: 0.25rem;
-    }
-
-    .field dt {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      font-weight: 600;
-    }
-
-    .field dd {
-      margin: 0;
-      color: var(--text-primary);
-    }
-
-    .field dd.empty {
-      color: var(--text-muted);
-      font-style: italic;
+    .content-actions {
+      display: flex;
+      justify-content: center;
+      padding-top: 0.25rem;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -205,16 +295,105 @@ export class CohortSectionDetailPageComponent {
 
   /** Section identifier bound from the route parameter `:sectionId`. */
   readonly sectionId = input<string>();
+  readonly canWrite = this.facade.canWrite;
 
   private readonly resource = this.service.getSectionById(() => this.sectionId());
+  private readonly sectionsResource = this.service.listCohortSections(
+    () => this.section()?.courseCohortId,
+    () => 0,
+    () => 50,
+  );
 
   readonly section = this.resource.value;
   readonly isLoading = this.resource.isLoading;
   readonly error = this.resource.error;
+  readonly visibility = computed(() => visibilityConfig(this.section()?.isVisible ?? false));
+  readonly subsections = computed<readonly SectionResponse[]>(() => {
+    const parentId = this.section()?.id;
+    if (!parentId || this.sectionsResource.error()) return [];
+    return (this.sectionsResource.value()?.content ?? [])
+      .filter(section => section.parentSectionId === parentId)
+      .sort((left, right) => left.orderIndex - right.orderIndex);
+  });
+  readonly isCreateSubsectionOpen = signal(false);
+  readonly isCreatingSubsection = signal(false);
+  readonly subsectionCreateError = signal('');
+  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
 
-  readonly visibility = computed<VisibilityConfig>(() =>
-    visibilityConfig(this.section()?.isVisible ?? false),
-  );
+  isSubsectionOpen(subsectionId: string): boolean {
+    return !this.collapsedSubsections().has(subsectionId);
+  }
+
+  setSubsectionOpen(subsectionId: string, open: boolean): void {
+    const collapsed = new Set(this.collapsedSubsections());
+    if (open) {
+      collapsed.delete(subsectionId);
+    } else {
+      collapsed.add(subsectionId);
+    }
+    this.collapsedSubsections.set(collapsed);
+  }
+
+  readonly contentActionItems = contentActionItems;
+
+  handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
+    if (item.id === 'add-resource') {
+      this.openResourceUpload(section);
+      return;
+    }
+    if (item.id === 'add-subsection' && !section.parentSectionId) {
+      this.openCreateSubsection();
+    }
+  }
+
+  openCreateSubsection(): void {
+    if (!this.canWrite() || !this.section()) return;
+    this.subsectionCreateError.set('');
+    this.isCreateSubsectionOpen.set(true);
+  }
+
+  closeCreateSubsection(): void {
+    if (!this.isCreatingSubsection()) this.isCreateSubsectionOpen.set(false);
+  }
+
+  createSubsection(value: SectionFormValue): void {
+    const parent = this.section();
+    if (!parent || this.isCreatingSubsection()) return;
+    const payload: CreateSectionRequest = {
+      title: value.title,
+      description: value.description,
+      isVisible: value.isVisible,
+      parentSectionId: parent.id,
+    };
+    this.isCreatingSubsection.set(true);
+    this.subsectionCreateError.set('');
+    this.service
+      .createSection(parent.courseCohortId, payload)
+      .pipe(finalize(() => this.isCreatingSubsection.set(false)))
+      .subscribe({
+        next: () => {
+          this.isCreateSubsectionOpen.set(false);
+          this.sectionsResource.reload();
+        },
+        error: () =>
+          this.subsectionCreateError.set('No se pudo crear la subsección. Intentá nuevamente.'),
+      });
+  }
+
+  openResourceUpload(section: SectionResponse): void {
+    void this.router.navigate(
+      ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
+      { queryParams: { tab: 'resources' } },
+    );
+  }
+
+  openInRoadmap(): void {
+    const sec = this.section();
+    const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
+    if (cohortId && sec) {
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+    }
+  }
 
   reload(): void {
     this.resource.reload();
