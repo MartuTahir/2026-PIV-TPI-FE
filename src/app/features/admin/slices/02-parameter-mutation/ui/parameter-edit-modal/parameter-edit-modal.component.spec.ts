@@ -362,8 +362,8 @@ describe('ParameterEditModalComponent', () => {
     });
 
     describe('warning about a difficulty with less XP than the easiest one', () => {
-      const low = 'Revisar el valor';
-      const accept = 'Sí, aplicar el cambio';
+      const low = 'Revisar el número';
+      const accept = 'Sí, guardar así';
 
       function addUltraWith(xp: string): void {
         openParameter(difficulties);
@@ -377,16 +377,36 @@ describe('ParameterEditModalComponent', () => {
         return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
-      it('asks before saving and names both difficulties with their XP', () => {
+      it('asks before saving and names every base difficulty it is below, with its XP', () => {
         addUltraWith('50');
 
         submitForm();
 
         expect(confirmed).toEqual([]);
-        expect(dialogText()).toContain('Ultra');
-        expect(dialogText()).toContain('50');
-        expect(dialogText()).toContain('Fácil');
-        expect(dialogText()).toContain('100');
+        expect(dialogText()).toContain('“Ultra” da 50 XP, menos que');
+        expect(dialogText()).toContain('“Fácil” (100 XP)');
+        expect(dialogText()).toContain('“Medio” (250 XP)');
+        expect(dialogText()).toContain('“Difícil” (500 XP)');
+      });
+
+      it('names only the base difficulties it is below when it sits between them', () => {
+        addUltraWith('150');
+
+        submitForm();
+
+        expect(dialogText()).toContain('“Medio” (250 XP)');
+        expect(dialogText()).toContain('“Difícil” (500 XP)');
+        expect(dialogText()).not.toContain('“Fácil”');
+      });
+
+      it('asks even when it is only below the hardest base difficulty', () => {
+        addUltraWith('300');
+
+        submitForm();
+
+        expect(dialogText()).toContain('menos que “Difícil” (500 XP)');
+        expect(dialogText()).not.toContain('“Medio”');
+        expect(confirmed).toEqual([]);
       });
 
       it('saves the value once the admin accepts', () => {
@@ -415,8 +435,8 @@ describe('ParameterEditModalComponent', () => {
         expect(reasonField().value).toBe(validReason);
       });
 
-      it('does not ask when the new difficulty grants more than the easiest one does', () => {
-        addUltraWith('150');
+      it('does not ask when the new difficulty grants more than every base difficulty', () => {
+        addUltraWith('600');
 
         submitForm();
 
@@ -523,7 +543,7 @@ describe('ParameterEditModalComponent', () => {
       it('unlocks the form when the admin goes back, keeping what was typed', () => {
         askAboutUltra();
 
-        buttonWithText('Revisar el valor').click();
+        buttonWithText('Revisar el número').click();
         fixture.detectChanges();
 
         expect(formBody().hasAttribute('inert')).toBe(false);
@@ -544,7 +564,7 @@ describe('ParameterEditModalComponent', () => {
       it('sends the focus to the XP that raised the question when the admin goes back', () => {
         askAboutUltra();
 
-        buttonWithText('Revisar el valor').click();
+        buttonWithText('Revisar el número').click();
         fixture.detectChanges();
         TestBed.flushEffects();
 
@@ -556,7 +576,7 @@ describe('ParameterEditModalComponent', () => {
 
       it('ignores an Escape that something else already used', () => {
         askAboutUltra();
-        buttonWithText('Revisar el valor').click();
+        buttonWithText('Revisar el número').click();
         fixture.detectChanges();
 
         const used = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
@@ -606,7 +626,7 @@ describe('ParameterEditModalComponent', () => {
         expect(ran).toBe(0);
         expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
 
-        buttonWithText('Descartar cambios').click();
+        buttonWithText('Salir sin guardar').click();
         fixture.detectChanges();
 
         expect(ran).toBe(1);
@@ -635,13 +655,50 @@ describe('ParameterEditModalComponent', () => {
         expect(host.querySelector('[role="alertdialog"]')).toBeNull();
       });
 
+      it('turns the click into the discard question while the low-XP question is open', () => {
+        fixture.componentInstance.dialog.set({
+          kind: 'low-xp',
+          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
+        });
+        fixture.detectChanges();
+        expect(host.textContent).toContain('¿Seguro de estos puntos?');
+
+        leave();
+
+        expect(ran).toBe(0);
+        expect(host.textContent).toContain('Tus cambios todavía no están guardados');
+        expect(host.textContent).not.toContain('¿Seguro de estos puntos?');
+
+        buttonWithText('Salir sin guardar').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(1);
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('goes back to the form, without the low-XP question, when the admin keeps editing', () => {
+        fixture.componentInstance.dialog.set({
+          kind: 'low-xp',
+          items: [{ key: 'ultra', xp: 50, lowerThan: [{ key: 'easy', xp: 100 }] }],
+        });
+        fixture.detectChanges();
+        leave();
+
+        buttonWithText('Seguir editando').click();
+        fixture.detectChanges();
+
+        expect(ran).toBe(0);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(host.querySelector('.form-body')?.hasAttribute('inert')).toBe(false);
+      });
+
       it('keeps the latest click when the admin clicks again while the question is open', () => {
         removeTest();
         let second = 0;
         leave();
 
         fixture.componentInstance.requestLeave(() => second++);
-        buttonWithText('Descartar cambios').click();
+        buttonWithText('Salir sin guardar').click();
         fixture.detectChanges();
 
         expect(ran).toBe(0);
@@ -667,7 +724,7 @@ describe('ParameterEditModalComponent', () => {
         const describedBy = question?.getAttribute('aria-describedby') ?? '';
 
         expect(document.getElementById(describedBy)?.textContent).toContain(
-          'Todavía no guardaste este cambio',
+          'todavía no los guardaste',
         );
       });
     });
@@ -679,7 +736,7 @@ describe('ParameterEditModalComponent', () => {
         version: 1,
       };
       const keepEditing = 'Seguir editando';
-      const discard = 'Descartar cambios';
+      const discard = 'Salir sin guardar';
 
       function removeTest(): void {
         host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
@@ -704,11 +761,11 @@ describe('ParameterEditModalComponent', () => {
 
       it('reminds the admin of the reason while a removal is pending, before closing', () => {
         openParameter(withTest);
-        expect(host.textContent).not.toContain('Cambio sin guardar');
+        expect(host.textContent).not.toContain('Falta guardar el cambio');
 
         removeTest();
 
-        expect(host.textContent).toContain('Cambio sin guardar');
+        expect(host.textContent).toContain('Falta guardar el cambio');
         expect(host.textContent).toContain('Escribí el motivo');
       });
 
@@ -718,7 +775,7 @@ describe('ParameterEditModalComponent', () => {
 
         typeInto(reasonField(), validReason);
 
-        expect(host.textContent).not.toContain('Cambio sin guardar');
+        expect(host.textContent).not.toContain('Falta guardar el cambio');
       });
 
       it('asks before closing with Cancelar after removing an option', () => {

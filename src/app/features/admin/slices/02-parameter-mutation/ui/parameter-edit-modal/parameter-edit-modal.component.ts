@@ -142,7 +142,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           }
 
           <generic-callout tone="warning" title="Este cambio no es retroactivo">
-            <p>Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.</p>
+            <p>
+              La modificación entrará en vigencia a partir de su guardado y no afectará registros
+              históricos.
+            </p>
           </generic-callout>
 
           <!-- Current parameter value presentation -->
@@ -326,8 +329,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             }
 
             @if (showPendingNotice()) {
-              <generic-callout tone="info" title="Cambio sin guardar">
-                <p>Escribí el motivo del cambio y presioná «Guardar cambio» para aplicarlo.</p>
+              <generic-callout tone="info" title="Falta guardar el cambio">
+                <p>
+                  Escribí el motivo de la modificación y seleccioná «Guardar cambio» para aplicarla.
+                </p>
               </generic-callout>
             }
           </div>
@@ -347,9 +352,9 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         @if (dialog(); as pending) {
           @if (pending.kind === 'low-xp') {
             <app-parameter-confirm-dialog
-              title="XP menor que la dificultad más baja"
-              confirmLabel="Sí, aplicar el cambio"
-              cancelLabel="Revisar el valor"
+              title="¿Seguro de estos puntos?"
+              confirmLabel="Sí, guardar así"
+              cancelLabel="Revisar el número"
               (confirmed)="acceptLowXp()"
               (cancelled)="dismissDialog()"
             >
@@ -357,13 +362,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 <p>{{ line }}</p>
               }
               <p>
-                Es poco habitual y suele ser un error de carga. ¿Querés aplicar el cambio igual?
+                Esta dificultad otorga menos experiencia que los niveles base predeterminados.
+                Verificá si el valor ingresado es correcto antes de continuar. ¿Querés guardarla de
+                todos modos?
               </p>
             </app-parameter-confirm-dialog>
           } @else {
             <app-parameter-confirm-dialog
-              title="Hay cambios sin guardar"
-              confirmLabel="Descartar cambios"
+              title="Tus cambios todavía no están guardados"
+              confirmLabel="Salir sin guardar"
               cancelLabel="Seguir editando"
               confirmVariant="danger"
               (confirmed)="discardChanges()"
@@ -971,7 +978,7 @@ export class ParameterEditModalComponent {
    */
   readonly showPendingNotice = computed(() => this.hasValueChanged() && !this.isReasonValid());
 
-  /** One sentence per added difficulty that grants less XP than the lowest base one. */
+  /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
     const pending = this.dialog();
     if (pending?.kind !== 'low-xp') return [];
@@ -980,17 +987,17 @@ export class ParameterEditModalComponent {
     const name = (key: string): string =>
       rowLabels.get(key) ?? ownValue(labels, key) ?? humanizeEntryKey(key);
     const amount = (xp: number): string => `${this.prefixLabel()}${xp} ${this.unitLabel()}`.trim();
-    return pending.items.map(
-      item =>
-        `«${name(item.key)}» otorga ${amount(item.xp)}, menos que «${name(item.baseKey)}» (${amount(item.baseXp)}).`,
-    );
+    return pending.items.map(item => {
+      const bases = item.lowerThan.map(base => `“${name(base.key)}” (${amount(base.xp)})`);
+      return `“${name(item.key)}” da ${amount(item.xp)}, menos que ${joinNames(bases)}.`;
+    });
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
   readonly discardMessage = computed(() =>
     this.isReasonValid()
-      ? 'Todavía no guardaste este cambio y se perdería. Elegí «Seguir editando» y presioná «Guardar cambio» para aplicarlo.'
-      : 'Todavía no guardaste este cambio y se perdería. Elegí «Seguir editando», escribí el motivo y presioná «Guardar cambio» para aplicarlo.',
+      ? 'Modificaste valores que todavía no los guardaste. Si salís ahora, se perderán. Para conservarlos, seleccioná «Seguir editando» y luego «Guardar cambio».'
+      : 'Modificaste valores que todavía no los guardaste. Si salís ahora, se perderán. Para conservarlos, seleccioná «Seguir editando», escribí el motivo y luego «Guardar cambio».',
   );
 
   submit(event: SubmitEvent): void {
@@ -1037,14 +1044,12 @@ export class ParameterEditModalComponent {
    * @param next What the admin wanted to do.
    */
   requestLeave(next: () => void): void {
-    // The admin clicked something else while the discard question was open: that is now what
-    // they want to do once they discard, instead of ignoring the click.
-    if (this.dialog()?.kind === 'discard') {
-      this.dialog.set({ kind: 'discard', then: next });
-      return;
-    }
-    if (this.isLocked()) return;
-    if (this.hasUnsavedWork()) {
+    // A change is being sent: nothing can be left until it ends.
+    if (this.submitting()) return;
+    // Another question is already open (the discard one, or the low-XP one), or there are
+    // changes that were not saved. Either way leaving would lose them, so the click becomes
+    // what the admin wants once they agree to discard; it is never ignored without a word.
+    if (this.dialog() !== null || this.hasUnsavedWork()) {
       this.dialog.set({ kind: 'discard', then: next });
       return;
     }
@@ -1118,6 +1123,14 @@ export class ParameterEditModalComponent {
       reason: this.reason().trim(),
     });
   }
+}
+
+/** Joins names the Spanish way: "A", "A y B", "A, B y C". */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) {
+    return names.join('');
+  }
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
 /** Number of a level key such as "level_3"; 0 for any other key. */

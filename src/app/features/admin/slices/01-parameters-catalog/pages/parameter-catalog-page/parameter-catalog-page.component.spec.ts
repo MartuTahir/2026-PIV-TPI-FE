@@ -491,7 +491,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Hay cambios sin guardar');
+      expect(question()?.textContent).toContain('Tus cambios todavía no están guardados');
     });
 
     it('should open the other parameter once the admin agrees to discard', async () => {
@@ -499,7 +499,7 @@ describe('ParameterCatalogPageComponent', () => {
       pickAction('PAR-19', 'Editar');
       fixture.detectChanges();
 
-      answer('Descartar cambios');
+      answer('Salir sin guardar');
 
       expect(modal()?.parameter().key).toBe('PAR-19');
       expect(question()).toBeNull();
@@ -524,7 +524,7 @@ describe('ParameterCatalogPageComponent', () => {
       expect(modal()).not.toBeNull();
       expect(question()).not.toBeNull();
 
-      answer('Descartar cambios');
+      answer('Salir sin guardar');
       expect(modal()).toBeNull();
       expect(element().querySelector('app-parameter-history-panel')).not.toBeNull();
     });
@@ -537,6 +537,28 @@ describe('ParameterCatalogPageComponent', () => {
 
       expect(question()).not.toBeNull();
       expect(modal()?.draftValue()).toBe(20);
+    });
+
+    it('should not ignore the click while the low-XP question is open', async () => {
+      await createFixture();
+      pickAction('PAR-01', 'Editar');
+      fixture.detectChanges();
+      modal()?.dialog.set({
+        kind: 'low-xp',
+        items: [{ key: 'ultra', xp: 5, lowerThan: [{ key: 'easy', xp: 10 }] }],
+      });
+      fixture.detectChanges();
+
+      pickAction('PAR-19', 'Editar');
+      fixture.detectChanges();
+
+      expect(modal()?.parameter().key).toBe('PAR-01');
+      expect(question()?.textContent).toContain('Tus cambios todavía no están guardados');
+
+      answer('Salir sin guardar');
+
+      expect(modal()?.parameter().key).toBe('PAR-19');
+      expect(question()).toBeNull();
     });
 
     it('should not ask when the panel has nothing unsaved', async () => {
