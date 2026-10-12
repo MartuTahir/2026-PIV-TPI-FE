@@ -114,9 +114,17 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
         <app-domain-cost-share-chart [items]="items()" />
 
         @if (viewMode() === 'list') {
-          <app-domains-ranking-table [items]="items()" [filters]="filters()" />
+          <app-domains-ranking-table
+            [items]="items()"
+            [filters]="filters()"
+            [viewMode]="viewMode()"
+          />
         } @else {
-          <app-domains-ranking-cards [items]="items()" [filters]="filters()" />
+          <app-domains-ranking-cards
+            [items]="items()"
+            [filters]="filters()"
+            [viewMode]="viewMode()"
+          />
         }
       </app-consumption-state>
     </section>

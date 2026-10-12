@@ -68,5 +68,6 @@ describe('DomainsRankingCardsComponent', () => {
     expect(link?.getAttribute('href')).toContain('/admin/ai-consumption/domains/tutor');
     expect(link?.getAttribute('href')).toContain('from=2026-09-01');
     expect(link?.getAttribute('href')).toContain('to=2026-09-30');
+    expect(link?.getAttribute('href')).toContain('view=cards');
   });
 });

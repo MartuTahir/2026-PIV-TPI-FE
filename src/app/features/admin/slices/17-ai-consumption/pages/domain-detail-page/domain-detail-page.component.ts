@@ -275,6 +275,7 @@ export class DomainDetailPageComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly domain = input<string | undefined>(undefined);
+  readonly view = input<string | undefined>(undefined);
 
   private readonly paramMap = this.route.paramMap ? toSignal(this.route.paramMap) : undefined;
   private readonly queryParamMap = this.route.queryParamMap
@@ -314,7 +315,12 @@ export class DomainDetailPageComponent {
   });
 
   readonly queryParams = computed(() => {
-    return toFilterParams(this.filters());
+    const view =
+      this.view() ?? (this.queryParamMap?.() ?? this.route.snapshot?.queryParamMap)?.get('view');
+    return {
+      ...toFilterParams(this.filters()),
+      ...(view ? { view } : {}),
+    };
   });
 
   readonly backUrl = computed(() => {

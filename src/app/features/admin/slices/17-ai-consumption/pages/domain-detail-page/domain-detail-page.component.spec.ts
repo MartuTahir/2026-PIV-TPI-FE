@@ -147,6 +147,32 @@ describe('DomainDetailPageComponent', () => {
     });
   });
 
+  it('preserves view parameter on back button click when arriving from cards view', () => {
+    createComponent('tutor', {
+      from: '2026-10-01',
+      to: '2026-10-10',
+      include_non_ai: 'false',
+      view: 'cards',
+    });
+
+    const host = fixture.nativeElement as HTMLElement;
+    const backLink = host.querySelector<HTMLAnchorElement>('.back-nav generic-back-link');
+    expect(backLink).not.toBeNull();
+
+    backLink?.dispatchEvent(new MouseEvent('click', { cancelable: true }));
+
+    expect(navigatedCalls.length).toBe(1);
+    expect(navigatedCalls[0].path).toEqual(['/admin/ai-consumption/domains']);
+    expect(navigatedCalls[0].extras).toEqual({
+      queryParams: {
+        from: '2026-10-01',
+        to: '2026-10-10',
+        include_non_ai: false,
+        view: 'cards',
+      },
+    });
+  });
+
   it('renders error state with retry button when service fails', () => {
     createComponent(
       'tutor',

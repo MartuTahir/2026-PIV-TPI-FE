@@ -6,6 +6,7 @@ import {
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -146,6 +147,7 @@ export interface DomainsRankingRow extends GenericTableRow {
 export class DomainsRankingTableComponent {
   readonly items = input.required<readonly DomainConsumption[]>();
   readonly filters = input<ConsumptionFilters>({ includeNonAi: false });
+  readonly viewMode = input<ViewMode>('list');
 
   private readonly i18n = inject(I18nPort);
 
@@ -160,7 +162,13 @@ export class DomainsRankingTableComponent {
   ]);
 
   protected readonly queryParams = computed(() => {
-    return toFilterParams(this.filters());
+    const params: Record<string, string | number | boolean> = {
+      ...toFilterParams(this.filters()),
+    };
+    if (this.viewMode() === 'cards') {
+      params['view'] = 'cards';
+    }
+    return params;
   });
 
   protected readonly rows = computed<DomainsRankingRow[]>(() => {

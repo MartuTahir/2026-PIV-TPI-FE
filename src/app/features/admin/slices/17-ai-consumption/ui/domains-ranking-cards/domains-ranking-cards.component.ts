@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { GenericCard } from '@2026-p4-fe/ui';
+import { GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -148,11 +148,18 @@ import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 export class DomainsRankingCardsComponent {
   readonly items = input.required<readonly DomainConsumption[]>();
   readonly filters = input<ConsumptionFilters>({ includeNonAi: false });
+  readonly viewMode = input<ViewMode>('cards');
 
   private readonly i18n = inject(I18nPort);
 
   protected readonly queryParams = computed(() => {
-    return toFilterParams(this.filters());
+    const params: Record<string, string | number | boolean> = {
+      ...toFilterParams(this.filters()),
+    };
+    if (this.viewMode() === 'cards') {
+      params['view'] = 'cards';
+    }
+    return params;
   });
 
   protected readonly cards = computed(() => {
