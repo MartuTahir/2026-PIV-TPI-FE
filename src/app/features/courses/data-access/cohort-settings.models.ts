@@ -34,6 +34,14 @@ export const MIN_REGISTRATION_ALERT_DAYS = 1;
 /** Highest alert delay a cohort may configure. */
 export const MAX_REGISTRATION_ALERT_DAYS = 60;
 
+/** General external link configured for a course (e.g. Discord, Drive, WhatsApp). */
+export interface CourseGeneralLink {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+}
+
 /**
  * Configurable data of a Course Cohort stored by the backend in its `settings`.
  * Missing texts are represented as empty strings and a missing limit as null.
@@ -41,6 +49,8 @@ export const MAX_REGISTRATION_ALERT_DAYS = 60;
 export interface CohortSettings {
   displayName: string;
   description: string;
+  shortDescription: string;
+  longDescription: string;
   color: string;
   modality: CohortModality | '';
   startTime: string;
@@ -56,6 +66,7 @@ export interface CohortSettings {
   /** Days before the professor is alerted about an unfinished invitation (1–60, default 7). */
   registrationAlertDays: number | null;
   gitOrganization: string;
+  generalLinks: CourseGeneralLink[];
 }
 
 /**
@@ -148,9 +159,32 @@ export function readCohortSettings(
     text('organization') ||
     text('githubOrganization') ||
     text('git_organization');
+  const rawLinks = settings?.['generalLinks'];
+  let generalLinks: CourseGeneralLink[] = [];
+  if (Array.isArray(rawLinks)) {
+    generalLinks = rawLinks
+      .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+      .map(item => ({
+        id: typeof item['id'] === 'string' ? item['id'] : '',
+        name: typeof item['name'] === 'string' ? item['name'] : '',
+        description: typeof item['description'] === 'string' ? item['description'] : '',
+        url:
+          typeof item['url'] === 'string'
+            ? item['url']
+            : typeof item['link'] === 'string'
+              ? item['link']
+              : '',
+      }))
+      .filter(l => l.name.trim().length > 0 || l.url.trim().length > 0);
+  }
+  const description = text('description');
+  const shortDescription = text('shortDescription') || description;
+  const longDescription = text('longDescription') || description;
   return {
     displayName: text('displayName'),
-    description: text('description'),
+    description,
+    shortDescription,
+    longDescription,
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
     startTime: text('startTime'),
@@ -167,6 +201,7 @@ export function readCohortSettings(
     invitationLinkTtlHours: integerOrNull('invitationLinkTtlHours'),
     registrationAlertDays: integerOrNull('registrationAlertDays'),
     gitOrganization,
+    generalLinks,
   };
 }
 
