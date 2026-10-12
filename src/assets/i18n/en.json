@@ -675,6 +675,60 @@
       "BASIC": "Basic",
       "MEDIUM": "Intermediate",
       "ADVANCED": "Advanced"
+    },
+    "preview": {
+      "open": "Preview",
+      "openNamed": "Preview {{ title }}",
+      "title": "Challenge preview",
+      "close": "Close preview",
+      "loading": "Loading preview…",
+      "errorTitle": "We couldn't load the preview",
+      "retry": "Try again",
+      "contentLabel": "Visible challenge content",
+      "totalPoints": "Total points",
+      "staleTitle": "The content changed after publication",
+      "staleRevision": "We are hiding the current questions because they have not been shared. The author must publish the challenge again to refresh the preview and allow copies.",
+      "settingsTitle": "Quiz settings",
+      "settingsSummary": "How the content is presented and graded.",
+      "correctionLabel": "Grading",
+      "gradeScale": "Grade scale",
+      "quizModeLabel": "Quiz mode",
+      "presentationModeLabel": "Presentation",
+      "navigationLabel": "Navigation",
+      "levelKindLabel": "Level type",
+      "questionsTitle": "Questions",
+      "points": "{{ points }} points",
+      "optionsLabel": "Visible answer options",
+      "unknownQuestionType": "Question type unavailable",
+      "noQuestions": "This challenge has no questions to preview",
+      "noQuestionsDetail": "The author can add questions and publish the challenge again.",
+      "correction": {
+        "IMMEDIATE": "Immediate grading",
+        "DEFERRED": "Deferred grading"
+      },
+      "quizMode": {
+        "STANDARD": "Standard",
+        "WIZARD": "Wizard quiz"
+      },
+      "presentationMode": {
+        "CLASSIC": "Classic",
+        "ARCADE": "Arcade"
+      },
+      "navigation": {
+        "FREE": "Free",
+        "FORWARD_ONLY": "Forward only"
+      },
+      "levelKind": {
+        "WALKWAY": "Walkway",
+        "TOWER": "Tower"
+      },
+      "errors": {
+        "gone": "This challenge is no longer shared.",
+        "noContent": "Theoretical no longer has this challenge's content.",
+        "unavailable": "Theoretical is unavailable. Try again in a few minutes.",
+        "forbidden": "Only professors can view the challenge marketplace.",
+        "generic": "We couldn't load the preview. Try again."
+      }
     }
   },
   "challengeHistory": {
@@ -1784,6 +1838,7 @@
       "multiple": "Multiple correct answers"
     },
     "types": {
+      "SINGLE_CHOICE": "Single choice",
       "MULTIPLE_CHOICE": "Multiple choice",
       "TRUE_FALSE": "True or false",
       "MATCHING": "Matching",

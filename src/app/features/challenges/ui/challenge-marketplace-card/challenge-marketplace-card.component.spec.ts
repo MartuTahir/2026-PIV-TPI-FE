@@ -73,4 +73,17 @@ describe('ChallengeMarketplaceCardComponent', () => {
     expect(heading.getAttribute('aria-level')).toBe('2');
     expect(heading.textContent).toContain('Recursión básica');
   });
+
+  it('emits the challenge from its translated, named preview action', () => {
+    let requested: MarketplaceChallenge | undefined;
+    fixture.componentInstance.previewRequested.subscribe(value => (requested = value));
+    const previewButton = root.querySelector<HTMLButtonElement>(
+      'button[aria-label="Vista previa de Recursión básica"]',
+    );
+
+    expect(previewButton).not.toBeNull();
+    previewButton?.click();
+
+    expect(requested).toEqual(challenge);
+  });
 });

@@ -142,6 +142,18 @@ generic-table {
   white-space: nowrap;
 }
 
+.preview-content,
+.preview-error {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.preview-loading {
+  display: grid;
+  gap: 1rem;
+}
+
 @media (width <= 40rem) {
   .toolbar {
     grid-template-columns: minmax(0, 1fr);

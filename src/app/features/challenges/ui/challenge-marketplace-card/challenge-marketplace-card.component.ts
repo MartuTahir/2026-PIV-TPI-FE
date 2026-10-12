@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericTitle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { MarketplaceChallenge } from '../../types/challenge-marketplace';
@@ -12,7 +12,7 @@ import { MarketplaceChallenge } from '../../types/challenge-marketplace';
  */
 @Component({
   selector: 'app-challenge-marketplace-card',
-  imports: [TPipe, GenericBadge, GenericCard, GenericTitle],
+  imports: [TPipe, GenericBadge, GenericButton, GenericCard, GenericTitle],
   templateUrl: './challenge-marketplace-card.component.html',
   styleUrl: './challenge-marketplace-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +26,8 @@ export class ChallengeMarketplaceCardComponent {
   readonly sharedAtText = input.required<string>();
   /** Heading level inside the page outline; cards sit under the page `h1` and list `h2`. */
   readonly headingLevel = input<2 | 3>(3);
+  /** Requests the preview for this challenge from the containing page. */
+  readonly previewRequested = output<MarketplaceChallenge>();
   /** Translation key of the challenge type badge. */
   readonly typeKey = computed(() =>
     this.challenge().type === 'PRACTICAL'

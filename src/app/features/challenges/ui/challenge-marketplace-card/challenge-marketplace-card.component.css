@@ -46,3 +46,9 @@ generic-card {
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
 }
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.25rem;
+}
