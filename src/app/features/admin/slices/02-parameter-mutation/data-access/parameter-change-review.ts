@@ -78,7 +78,9 @@ function lowestBase(
 
 /**
  * Deep equality of JSON-like values; the order of the keys of an object does not matter, the
- * order of the items of an array does (a level curve can be saved as a list).
+ * order of the items of an array does (a level curve can be saved as a list). The values come
+ * from a JSON body or the edit form, so they never hold cycles or sparse arrays. Scalars are
+ * compared with `Object.is`, so a `NaN` equals itself.
  */
 function isSameValue(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
@@ -91,7 +93,7 @@ function isSameValue(a: unknown, b: unknown): boolean {
       keys.every(key => key in b && isSameValue(a[key], b[key]))
     );
   }
-  return a === b;
+  return Object.is(a, b);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -113,44 +113,53 @@ describe('hasUnsavedChanges', () => {
     expect(hasUnsavedChanges(3, undefined, '')).toBe(true);
   });
 
-  it('compares a level curve saved as a list by its items, not by reference', () => {
+  describe('with a level curve saved as a list', () => {
     const curve = [0, 250, 600];
 
-    expect(hasUnsavedChanges(curve, [0, 250, 600], '')).toBe(false);
-    expect(hasUnsavedChanges(curve, [0, 300, 600], '')).toBe(true);
-    expect(hasUnsavedChanges(curve, [0, 250], '')).toBe(true);
-    expect(hasUnsavedChanges(curve, [0, 600, 250], '')).toBe(true);
-  });
+    it('is false when the items are the same', () => {
+      expect(hasUnsavedChanges(curve, [0, 250, 600], '')).toBe(false);
+    });
 
-  it('compares a list of level objects by their content', () => {
-    const curve = [
-      { level: 1, xp: 0 },
-      { level: 2, xp: 250 },
-    ];
+    it('is true when an item changed', () => {
+      expect(hasUnsavedChanges(curve, [0, 300, 600], '')).toBe(true);
+    });
 
-    expect(
-      hasUnsavedChanges(
-        curve,
-        [
-          { level: 1, xp: 0 },
-          { level: 2, xp: 250 },
-        ],
-        '',
-      ),
-    ).toBe(false);
-    expect(
-      hasUnsavedChanges(
-        curve,
-        [
-          { level: 1, xp: 0 },
-          { level: 2, xp: 300 },
-        ],
-        '',
-      ),
-    ).toBe(true);
+    it('is true when an item was removed', () => {
+      expect(hasUnsavedChanges(curve, [0, 250], '')).toBe(true);
+    });
+
+    it('is true when the same items come in another order', () => {
+      expect(hasUnsavedChanges(curve, [0, 600, 250], '')).toBe(true);
+    });
+
+    it('is false when the same level objects come again', () => {
+      const levels = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 250 },
+      ];
+
+      expect(hasUnsavedChanges(levels, structuredClone(levels), '')).toBe(false);
+    });
+
+    it('is true when the XP of a level object changed', () => {
+      const levels = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 250 },
+      ];
+      const next = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 300 },
+      ];
+
+      expect(hasUnsavedChanges(levels, next, '')).toBe(true);
+    });
   });
 
   it('never treats a list and an object as the same value', () => {
     expect(hasUnsavedChanges([0, 250], { 0: 0, 1: 250 }, '')).toBe(true);
+  });
+
+  it('is false when an unchanged value holds NaN', () => {
+    expect(hasUnsavedChanges([0, Number.NaN], [0, Number.NaN], '')).toBe(false);
   });
 });
