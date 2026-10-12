@@ -40,7 +40,7 @@ interface NavTab {
                     <generic-icon name="user" [size]="12" label="" />
                   </span>
                 } @else {
-                  <generic-icon [name]="tab.icon" [size]="16" />
+                  <generic-icon [name]="tab.icon" [size]="16" [label]="tab.label" />
                 }
                 <span class="nav-label">{{ tab.label }}</span>
               </a>
@@ -142,16 +142,9 @@ export class CohortProfessorNavComponent {
   readonly isStudent = input<boolean>(false);
 
   private readonly allNavTabs: NavTab[] = [
-    { id: 'general', label: 'General', path: 'general', icon: 'folder' },
+    { id: 'general', label: 'General', path: 'general', icon: 'folder', exact: true },
     { id: 'chat', label: 'Chat', path: 'chat', icon: 'chat' },
-    { id: 'roster', label: 'Padrón de Alumnos', path: 'roster', icon: 'user' },
-    { id: 'invitations', label: 'Invitaciones', path: 'invitations', icon: 'bell' },
-    {
-      id: 'pending-requests',
-      label: 'Solicitudes Pendientes',
-      path: 'pending-requests',
-      icon: 'clock',
-    },
+    { id: 'participants', label: 'Participantes', path: 'participants', icon: 'user' },
     { id: 'attendance', label: 'Asistencias', path: 'attendance', icon: 'check' },
     { id: 'grades', label: 'Calificaciones', path: 'grades', icon: 'star' },
     { id: 'groups', label: 'Grupos', path: 'groups', icon: 'user', isGroupIcon: true },

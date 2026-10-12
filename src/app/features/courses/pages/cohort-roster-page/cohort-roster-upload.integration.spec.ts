@@ -141,7 +141,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: new CohortContextFacadeStub() },
         { provide: CoursesService, useValue: new CoursesServiceStub() },
-        { provide: BLOB_SAVER, useValue: { save: () => undefined } },
+        { provide: BLOB_SAVER, useValue: { save: (): void => undefined } },
       ],
     }).compileComponents();
 

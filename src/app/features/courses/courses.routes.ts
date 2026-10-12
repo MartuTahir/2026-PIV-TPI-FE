@@ -63,28 +63,26 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
-        path: 'roster',
+        path: 'participants',
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-roster-page/cohort-roster-page.component').then(
-            m => m.CohortRosterPageComponent,
+          import('./pages/cohort-participants-page/cohort-participants-page.component').then(
+            m => m.CohortParticipantsPageComponent,
           ),
         data: {
-          title: 'Padrón de Alumnos',
-          description: 'Gestión y padrón de alumnos matriculados en la cohorte.',
+          title: 'Participantes',
+          description: 'Nómina completa de alumnos y equipo docente de la cohorte.',
         },
       },
       {
+        path: 'roster',
+        redirectTo: 'participants',
+        pathMatch: 'full',
+      },
+      {
         path: 'import',
-        canActivate: [cohortProfessorGuard],
-        loadComponent: () =>
-          import('./pages/csv-import-page/csv-import-page.component').then(
-            m => m.CsvImportPageComponent,
-          ),
-        data: {
-          title: 'Importar padrón CSV',
-          description: 'Carga masiva de alumnos matriculados mediante archivo CSV.',
-        },
+        redirectTo: 'participants',
+        pathMatch: 'full',
       },
       {
         path: 'invitations',
@@ -100,15 +98,8 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'pending-requests',
-        canActivate: [cohortProfessorGuard],
-        loadComponent: () =>
-          import('./pages/pending-requests-page/pending-requests-page.component').then(
-            m => m.PendingRequestsPageComponent,
-          ),
-        data: {
-          title: 'Solicitudes Pendientes',
-          description: 'Gestión de excepciones e inscripciones de alumnos fuera de padrón.',
-        },
+        redirectTo: 'participants',
+        pathMatch: 'full',
       },
       {
         path: 'attendance',
