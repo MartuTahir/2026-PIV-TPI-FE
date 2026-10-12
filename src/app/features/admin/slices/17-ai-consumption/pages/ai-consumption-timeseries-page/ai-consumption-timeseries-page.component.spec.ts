@@ -175,7 +175,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
   // --- The filters, used through the template of app-timeseries-filters, as the admin does. ---
 
-  const filters = (): HTMLElement => host().querySelector('app-timeseries-filters') as HTMLElement;
+  const filters = (): HTMLElement => host().querySelector('app-timeseries-filters')!;
 
   function pickGranularity(label: string): void {
     const option = Array.from(
