@@ -319,12 +319,12 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialIconKey]="e.iconKey"
           [initialContentId]="e.contentId"
           [materials]="store.materialChoicesOf(e.sectionId)"
-          [challengePool]="challengePoolCatalog()"
+          [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
-          (retryChallengePool)="challengePoolStore.load(store.courseCohortId())"
+          (retryChallengePool)="challengePoolStore.reload()"
           (saveResult)="onSave($event)"
         />
       }
@@ -333,9 +333,9 @@ const NODE_ICON: Record<NodeType, string> = {
         <app-node-creation-wizard
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
-          [challengePool]="challengePoolCatalog()"
+          [challengePool]="challengePoolStore.catalog()"
           (cancelled)="closeWizard()"
-          (retryChallengePool)="challengePoolStore.load(store.courseCohortId())"
+          (retryChallengePool)="challengePoolStore.reload()"
           (completed)="onWizardSave($event)"
         />
       }
@@ -512,23 +512,13 @@ export class CourseBuilderPageComponent {
       .join('|'),
   );
 
-  /** Both challenge modalities the node dialog and the assistant can offer (HU-47). */
-  readonly challengePoolCatalog = computed(() =>
-    this.challengePoolStore.catalog(this.store.courseCohortId()),
-  );
-
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.store.open(id);
     // The Courses files each unit can link (HU-04, T-04.3) depend only on the units, not on
-    // their nodes: editing a node does not read them again. The Motor challenge pool (HU-47) is
-    // read once per course alongside them.
+    // their nodes: editing a node does not read them again.
     effect(() => {
-      if (this.unitsKey())
-        untracked(() => {
-          this.store.loadMaterials();
-          this.challengePoolStore.load(this.store.courseCohortId());
-        });
+      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
     });
   }
 

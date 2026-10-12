@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import {
   GenericButton,
@@ -10,6 +10,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
 import {
   challengePoolTypeOf,
@@ -83,6 +84,7 @@ export interface EditorResult {
     GenericSelect,
     GenericSpinner,
     Icon3dComponent,
+    TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
@@ -119,6 +121,8 @@ export class EntityEditorDialogComponent {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
+
+  private readonly i18n = inject(I18nPort);
 
   readonly title = signal('');
   readonly description = signal('');
@@ -173,15 +177,22 @@ export class EntityEditorDialogComponent {
    * challenge is no longer in the catalog, an entry for it so opening the dialog does not unlink it.
    */
   readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
     const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
       challenge => ({
         value: challenge.challengeId,
         label: challenge.title || challenge.challengeId,
       }),
     );
+    // Only the challenge the node was saved with: a choice of the other modality is cleared by
+    // changeNodeType, so it can never come back here.
     const current = this.challengeId();
-    if (current && !options.some(option => option.value === current)) {
-      options.unshift({ value: current, label: 'Desafío actual (no está en el catálogo)' });
+    if (
+      current &&
+      current === this.initialChallengeId() &&
+      !options.some(option => option.value === current)
+    ) {
+      options.unshift({ value: current, label: this.i18n.t('challengePool.currentMissing') });
     }
     return options;
   });
@@ -216,6 +227,15 @@ export class EntityEditorDialogComponent {
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
   isChallengeType(): boolean {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
+  }
+
+  /**
+   * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
+   * challenge; going back to the saved type restores the saved one.
+   */
+  changeNodeType(type: NodeType): void {
+    this.nodeType.set(type);
+    this.challengeId.set(type === this.initialNodeType() ? this.initialChallengeId() : '');
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */

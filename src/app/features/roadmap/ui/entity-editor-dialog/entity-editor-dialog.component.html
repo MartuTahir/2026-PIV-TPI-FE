@@ -79,7 +79,7 @@
         Tipo de nodo
         <select
           [value]="nodeType()"
-          (change)="nodeType.set(inputNodeType($event))"
+          (change)="changeNodeType(inputNodeType($event))"
           class="field-input"
         >
           @for (t of nodeTypes; track t) {
@@ -130,36 +130,43 @@
           @switch (challengePoolChoices().status) {
             @case ('loading') {
               <div aria-live="polite" role="status">
-                <generic-spinner size="sm" label="Cargando los desafíos del Motor" />
+                <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
               </div>
             }
             @case ('error') {
               <div aria-live="polite" role="status">
-                <generic-callout tone="danger" title="No se pudieron cargar los desafíos">
-                  El Motor no respondió. El desafío vinculado no se modifica hasta que se carguen.
+                <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+                  {{ 'challengePool.errorKeep' | t }}
                   <generic-button
                     action
                     variant="ghost"
                     size="sm"
                     (click)="retryChallengePool.emit()"
                   >
-                    Reintentar
+                    {{ 'challengePool.retry' | t }}
                   </generic-button>
                 </generic-callout>
               </div>
             }
             @case ('empty') {
               <div aria-live="polite" role="status">
-                <generic-callout tone="warning" title="Sin desafíos disponibles">
-                  El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor para
-                  poder vincularlo.
+                <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                  {{ 'challengePool.emptyBody' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.reload' | t }}
+                  </generic-button>
                 </generic-callout>
               </div>
             }
             @default {
               <generic-select
-                label="Desafío del Motor"
-                placeholder="Elegí el desafío…"
+                [label]="'challengePool.label' | t"
+                [placeholder]="'challengePool.placeholder' | t"
                 [options]="challengeOptions()"
                 [(value)]="challengeId"
               />

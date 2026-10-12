@@ -1,122 +1,141 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { ChallengePoolDataPort } from './challenge-pool-data.port';
-import type { ChallengePoolItem, ChallengePoolType } from './challenge-pool.models';
+import { RoadmapStore } from '../roadmap/roadmap.store';
+import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
+import type { ChallengePoolType } from './challenge-pool.models';
 import { ChallengePoolStore } from './challenge-pool.store';
 
-const PRACTICAL_ITEM: ChallengePoolItem = {
-  challengeId: 'ch-prac',
-  type: 'PRACTICAL',
-  title: 'Práctica',
+const item = (challengeId: string, type: ChallengePoolType): BackendChallengePoolItem => ({
+  challengeId,
+  type,
+  title: `Desafío ${challengeId}`,
   difficulty: 'MEDIUM',
   authorId: 'a-1',
-};
+});
 
-const THEORETICAL_ITEM: ChallengePoolItem = {
-  challengeId: 'ch-teo',
-  type: 'THEORETICAL',
-  title: 'Quiz',
-  difficulty: 'BASIC',
-  authorId: 'a-1',
-};
+const envelope = (data: BackendChallengePoolItem[]): object => ({
+  data,
+  success: true,
+  timestamp: '2026-10-11T00:00:00Z',
+});
 
-class FakeChallengePoolPort extends ChallengePoolDataPort {
-  readonly calls: ChallengePoolType[] = [];
-  private readonly handlers = new Map<ChallengePoolType, Observable<ChallengePoolItem[]>>();
-
-  set(type: ChallengePoolType, source: Observable<ChallengePoolItem[]>): void {
-    this.handlers.set(type, source);
-  }
-
-  override listChallengePool(
-    _courseCohortId: string,
-    type: ChallengePoolType,
-  ): Observable<ChallengePoolItem[]> {
-    this.calls.push(type);
-    return this.handlers.get(type) ?? of([]);
-  }
-}
+const poolUrl = (courseId: string, type: ChallengePoolType): string =>
+  `/api/roadmap/courses/${courseId}/challenge-pool?type=${type}`;
 
 describe('ChallengePoolStore', () => {
-  let store: ChallengePoolStore;
-  let port: FakeChallengePoolPort;
+  let http: HttpTestingController;
+  const roadmap = signal<object | null>(null);
+  const courseCohortId = signal('c-1');
+
+  const settle = async (): Promise<void> => {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  };
+
+  const store = (): ChallengePoolStore => TestBed.inject(ChallengePoolStore);
+
+  const answer = (
+    courseId: string,
+    type: ChallengePoolType,
+    data: BackendChallengePoolItem[],
+  ): void => http.expectOne(poolUrl(courseId, type)).flush(envelope(data));
 
   beforeEach(() => {
-    port = new FakeChallengePoolPort();
+    roadmap.set(null);
+    courseCohortId.set('c-1');
     TestBed.configureTestingModule({
-      providers: [ChallengePoolStore, { provide: ChallengePoolDataPort, useValue: port }],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        ChallengePoolStore,
+        { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
+      ],
     });
-    store = TestBed.inject(ChallengePoolStore);
+    http = TestBed.inject(HttpTestingController);
   });
 
-  it('reads both modalities and exposes ready choices', () => {
-    port.set('PRACTICAL', of([PRACTICAL_ITEM]));
-    port.set('THEORETICAL', of([THEORETICAL_ITEM]));
-
-    store.load('c-1');
-
-    expect(store.choicesOf('c-1', 'PRACTICAL')).toEqual({
-      status: 'ready',
-      challenges: [PRACTICAL_ITEM],
-    });
-    expect(store.choicesOf('c-1', 'THEORETICAL').challenges).toEqual([THEORETICAL_ITEM]);
-    expect(store.catalog('c-1').PRACTICAL.status).toBe('ready');
+  it('does not read anything until the roadmap of the course is open', async () => {
+    store();
+    await settle();
+    http.expectNone(() => true);
+    expect(store().catalog().PRACTICAL.status).toBe('loading');
   });
 
-  it('reads an empty catalog as the empty state', () => {
-    port.set('PRACTICAL', of([]));
-    port.set('THEORETICAL', of([]));
+  it('reads both modalities of the open course', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL')]);
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
 
-    store.load('c-1');
-
-    expect(store.choicesOf('c-1', 'PRACTICAL')).toEqual({ status: 'empty', challenges: [] });
+    const catalog = store().catalog();
+    expect(catalog.PRACTICAL.status).toBe('ready');
+    expect(catalog.PRACTICAL.challenges.map(c => c.challengeId)).toEqual(['p-1']);
+    expect(catalog.THEORETICAL.status).toBe('empty');
   });
 
-  it('reports a failure and retries on the next load', () => {
-    port.set(
-      'PRACTICAL',
-      throwError(() => new Error('boom')),
-    );
-    port.set('THEORETICAL', of([]));
+  it('drops challenges of the other modality when the backend ignores the filter', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL'), item('t-1', 'THEORETICAL')]);
+    answer('c-1', 'THEORETICAL', [item('p-1', 'PRACTICAL')]);
+    await settle();
 
-    store.load('c-1');
-    expect(store.choicesOf('c-1', 'PRACTICAL').status).toBe('error');
-
-    port.set('PRACTICAL', of([PRACTICAL_ITEM]));
-    store.load('c-1');
-
-    expect(store.choicesOf('c-1', 'PRACTICAL').status).toBe('ready');
+    expect(
+      store()
+        .catalog()
+        .PRACTICAL.challenges.map(c => c.challengeId),
+    ).toEqual(['p-1']);
+    expect(store().catalog().THEORETICAL.status).toBe('empty');
   });
 
-  it('does not re-read a modality already loaded for the same course', () => {
-    port.set('PRACTICAL', of([PRACTICAL_ITEM]));
-    port.set('THEORETICAL', of([THEORETICAL_ITEM]));
+  it('reports a failure and reads again on reload', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http
+      .expectOne(poolUrl('c-1', 'PRACTICAL'))
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+    expect(store().catalog().PRACTICAL.status).toBe('error');
 
-    store.load('c-1');
-    store.load('c-1');
+    store().reload();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL')]);
+    answer('c-1', 'THEORETICAL', [item('t-1', 'THEORETICAL')]);
+    await settle();
 
-    expect(port.calls.filter(call => call === 'PRACTICAL')).toHaveLength(1);
-    expect(port.calls.filter(call => call === 'THEORETICAL')).toHaveLength(1);
+    expect(store().catalog().PRACTICAL.status).toBe('ready');
+    expect(store().catalog().THEORETICAL.status).toBe('ready');
   });
 
-  it('forgets the previous course and reads the new one', () => {
-    port.set('PRACTICAL', of([PRACTICAL_ITEM]));
-    port.set('THEORETICAL', of([THEORETICAL_ITEM]));
+  it('cancels the read of the previous course, so a late answer never lands', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    const stale = http.expectOne(poolUrl('c-1', 'PRACTICAL'));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL'));
 
-    store.load('c-1');
-    store.load('c-2');
+    courseCohortId.set('c-2');
+    await settle();
 
-    expect(store.choicesOf('c-1', 'PRACTICAL')).toEqual({ status: 'loading', challenges: [] });
-    expect(port.calls).toEqual(['PRACTICAL', 'THEORETICAL', 'PRACTICAL', 'THEORETICAL']);
-  });
-
-  it('ignores a load without a course id', () => {
-    store.load('');
-
-    expect(port.calls).toEqual([]);
-    expect(store.choicesOf('', 'PRACTICAL')).toEqual({ status: 'loading', challenges: [] });
+    expect(stale.cancelled).toBe(true);
+    answer('c-2', 'PRACTICAL', [item('p-2', 'PRACTICAL')]);
+    answer('c-2', 'THEORETICAL', []);
+    await settle();
+    expect(
+      store()
+        .catalog()
+        .PRACTICAL.challenges.map(c => c.challengeId),
+    ).toEqual(['p-2']);
   });
 });

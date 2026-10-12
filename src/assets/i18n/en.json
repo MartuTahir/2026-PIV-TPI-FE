@@ -2481,5 +2481,20 @@
         "AUCTION_BID": "Auction bid"
       }
     }
+  },
+  "challengePool": {
+    "label": "Engine challenge",
+    "placeholder": "Pick the challenge…",
+    "loading": "Loading the Engine challenges",
+    "errorTitle": "The challenges could not be loaded",
+    "errorKeep": "The Engine did not answer. The linked challenge stays unchanged until they load.",
+    "errorRetry": "The Engine did not answer. Try again to pick a challenge.",
+    "retry": "Retry",
+    "emptyTitle": "No challenges available",
+    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "reload": "Search again",
+    "currentMissing": "Current challenge (not in the catalog)",
+    "required": "The Engine challenge is required.",
+    "blocked": "Pick an Engine challenge to continue."
   }
 }

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, ActivatedRoute, RouterLink } from '@angular/router';
@@ -7,7 +8,9 @@ import { CourseBuilderPageComponent } from './course-builder-page.component';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Roadmap, Section } from '../../data-access/roadmap/roadmap.models';
-import { ChallengePoolDataPort } from '../../data-access/challenge-pool/challenge-pool-data.port';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { emptyChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 
@@ -28,7 +31,11 @@ describe('CourseBuilderPageComponent (list editor in nodes)', () => {
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: ChallengePoolDataPort, useValue: { listChallengePool: () => of([]) } },
+        provideSpanishI18n(),
+        {
+          provide: ChallengePoolStore,
+          useValue: { catalog: signal(emptyChallengePoolCatalog()), reload: (): void => undefined },
+        },
         {
           provide: ChallengesService,
           useValue: {

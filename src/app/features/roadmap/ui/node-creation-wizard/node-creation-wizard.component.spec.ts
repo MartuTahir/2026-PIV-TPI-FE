@@ -4,6 +4,7 @@ import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
 } from './node-creation-wizard.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
 
@@ -45,6 +46,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   ): Promise<ComponentFixture<NodeCreationWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', sections);
@@ -108,6 +110,31 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
       '22222222-2222-2222-2222-222222222222',
     ]);
     expect(text(fixture)).toContain('Quiz de memoria');
+  });
+
+  it('drops the chosen challenge when the modality changes', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.sectionId.set('u1');
+    component.nodeTypeValue = 'practical-challenge';
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    component.nodeTypeValue = 'theoretical-challenge';
+
+    expect(component.challengeId()).toBe('');
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(component.challengeError()).toBe('El desafío del Motor es obligatorio.');
+  });
+
+  it('shows the title of the chosen challenge in the review, not its id', async () => {
+    const fixture = await create();
+    const component = fixture.componentInstance;
+    component.nodeTypeValue = 'theoretical-challenge';
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+
+    expect(component.challengeTitle()).toBe('Quiz de memoria');
   });
 
   it('announces the loading, empty and error states with aria-live', async () => {
@@ -207,6 +234,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
   it('preselects the section that opened the assistant', async () => {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', UNITS);

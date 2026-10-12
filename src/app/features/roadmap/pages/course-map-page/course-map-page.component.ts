@@ -369,9 +369,9 @@ function linesFor(s: string): string[] {
           [initialIconKey]="d.iconKey"
           [initialContentId]="d.contentId"
           [materials]="store.materialChoicesOf(d.sectionId ?? '')"
-          [challengePool]="challengePoolCatalog()"
+          [challengePool]="challengePoolStore.catalog()"
           (retryMaterials)="store.loadMaterials()"
-          (retryChallengePool)="challengePoolStore.load(store.courseCohortId())"
+          (retryChallengePool)="challengePoolStore.reload()"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -711,23 +711,13 @@ export class CourseMapPageComponent {
       .join('|'),
   );
 
-  /** Both challenge modalities the node dialog can offer (HU-47). */
-  readonly challengePoolCatalog = computed(() =>
-    this.challengePoolStore.catalog(this.store.courseCohortId()),
-  );
-
   constructor() {
     const id = inject(ActivatedRoute).snapshot.paramMap.get('id') ?? '';
     this.store.open(id);
     this.refreshProgress();
-    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog. The Motor
-    // challenge pool (HU-47) is read once per course alongside them.
+    // Courses files the reading nodes can link (HU-04, T-04.3), for the node dialog.
     effect(() => {
-      if (this.unitsKey())
-        untracked(() => {
-          this.store.loadMaterials();
-          this.challengePoolStore.load(this.store.courseCohortId());
-        });
+      if (this.unitsKey()) untracked(() => this.store.loadMaterials());
     });
   }
 

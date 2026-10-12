@@ -1,6 +1,11 @@
-import { inject, Injectable, signal } from '@angular/core';
+import type { HttpResourceRef } from '@angular/common/http';
+import { computed, inject, Injectable } from '@angular/core';
 
-import { ChallengePoolDataPort } from './challenge-pool-data.port';
+import { HttpGenericService } from '../../../../core/http/http-generic.service';
+import type { ApiResponse } from '../../../../core/models/api-response.model';
+import { RoadmapStore } from '../roadmap/roadmap.store';
+import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
+import { backendChallengePoolToItems } from './challenge-pool-mapper';
 import type {
   ChallengePoolCatalog,
   ChallengePoolChoices,
@@ -8,79 +13,66 @@ import type {
   ChallengePoolType,
 } from './challenge-pool.models';
 
-interface TypeState {
-  status: 'idle' | 'loading' | 'ready' | 'error';
-  items: ChallengePoolItem[];
-}
-
-const IDLE: TypeState = { status: 'idle', items: [] };
+type PoolResource = HttpResourceRef<ChallengePoolItem[] | undefined>;
 
 /**
- * Loads the Motor challenge pool (HU-47) once per course and exposes it as the choices the editor
- * needs. Same pattern as the materials read of `RoadmapStore`, but keyed by challenge modality:
- * the node type can change inside the dialog, so both are read together.
+ * Motor challenge pool (HU-47) of the course whose roadmap is open, read with one `httpResource`
+ * per modality: the node type can change inside the dialog, so both are read together. Changing
+ * course cancels the request in flight, so a late answer of the previous course never lands.
+ *
+ * Not `providedIn: 'root'`: it reads `RoadmapStore`, so it lives in the roadmap route injector.
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class ChallengePoolStore {
-  private readonly port = inject(ChallengePoolDataPort);
-  private readonly _courseCohortId = signal('');
-  private readonly _byType = signal<Record<ChallengePoolType, TypeState>>({
-    PRACTICAL: IDLE,
-    THEORETICAL: IDLE,
-  });
+  private readonly http = inject(HttpGenericService);
+  private readonly roadmapStore = inject(RoadmapStore);
 
-  /**
-   * Reads both modalities for a course. Opening another course resets the cache; for the same
-   * course it is a no-op while a read is in flight or already done, and retries after a failure.
-   */
-  load(courseCohortId: string): void {
-    if (!courseCohortId) return;
-    if (this._courseCohortId() !== courseCohortId) {
-      this._courseCohortId.set(courseCohortId);
-      this._byType.set({ PRACTICAL: IDLE, THEORETICAL: IDLE });
-    }
-    this.loadType('PRACTICAL');
-    this.loadType('THEORETICAL');
-  }
+  /** Course to read, once its roadmap is open: nothing is fetched for the seed course id. */
+  private readonly courseCohortId = computed(() =>
+    this.roadmapStore.roadmap() ? this.roadmapStore.courseCohortId() : '',
+  );
 
-  private loadType(type: ChallengePoolType): void {
-    const courseCohortId = this._courseCohortId();
-    const status = this._byType()[type].status;
-    if (!courseCohortId || status === 'loading' || status === 'ready') return;
-    this.setType(type, { status: 'loading', items: [] });
-    this.port.listChallengePool(courseCohortId, type).subscribe({
-      next: items => {
-        if (this._courseCohortId() !== courseCohortId) return;
-        this.setType(type, { status: 'ready', items });
-      },
-      error: () => {
-        if (this._courseCohortId() !== courseCohortId) return;
-        this.setType(type, { status: 'error', items: [] });
-      },
-    });
-  }
-
-  private setType(type: ChallengePoolType, state: TypeState): void {
-    this._byType.update(current => ({ ...current, [type]: state }));
-  }
-
-  /** Challenges the editor can offer for a modality of a course, with its loading/empty/error state. */
-  choicesOf(courseCohortId: string, type: ChallengePoolType): ChallengePoolChoices {
-    if (this._courseCohortId() !== courseCohortId) return { status: 'loading', challenges: [] };
-    const state = this._byType()[type];
-    if (state.status === 'ready') {
-      return state.items.length > 0
-        ? { status: 'ready', challenges: state.items }
-        : { status: 'empty', challenges: [] };
-    }
-    return { status: state.status === 'error' ? 'error' : 'loading', challenges: [] };
-  }
+  private readonly practical = this.poolOf('PRACTICAL');
+  private readonly theoretical = this.poolOf('THEORETICAL');
 
   /** Both modalities at once, for the dialog and the wizard. */
-  catalog(courseCohortId: string): ChallengePoolCatalog {
-    return {
-      PRACTICAL: this.choicesOf(courseCohortId, 'PRACTICAL'),
-      THEORETICAL: this.choicesOf(courseCohortId, 'THEORETICAL'),
-    };
+  readonly catalog = computed<ChallengePoolCatalog>(() => ({
+    PRACTICAL: choicesOf(this.practical),
+    THEORETICAL: choicesOf(this.theoretical),
+  }));
+
+  /** Reads both modalities again: after a failure, or to pick up challenges created in the Motor. */
+  reload(): void {
+    this.practical.reload();
+    this.theoretical.reload();
   }
+
+  private poolOf(type: ChallengePoolType): PoolResource {
+    return this.http.resource<ChallengePoolItem[]>(
+      () => {
+        const id = this.courseCohortId();
+        return id
+          ? { url: `/roadmap/courses/${encodeURIComponent(id)}/challenge-pool`, params: { type } }
+          : undefined;
+      },
+      {
+        // The selector must never offer a challenge of the other modality, even if the backend
+        // ignores the `type` filter.
+        parse: raw =>
+          backendChallengePoolToItems(raw as ApiResponse<BackendChallengePoolItem[]>).filter(
+            item => item.type === type,
+          ),
+      },
+    );
+  }
+}
+
+/** Loading/empty/error/ready state the editor shows for one modality. */
+function choicesOf(pool: PoolResource): ChallengePoolChoices {
+  if (pool.error()) return { status: 'error', challenges: [] };
+  const items = pool.isLoading() ? undefined : pool.value();
+  if (!items) return { status: 'loading', challenges: [] };
+  return items.length > 0
+    ? { status: 'ready', challenges: items }
+    : { status: 'empty', challenges: [] };
 }

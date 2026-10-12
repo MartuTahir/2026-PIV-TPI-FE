@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
@@ -69,7 +70,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers no material plus the files of the unit, with the linked one selected', async () => {
@@ -184,7 +188,10 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers the zombie biome next to the others', async () => {
@@ -261,7 +268,10 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers the challenges of the modality of the selected node type', async () => {
@@ -290,6 +300,33 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
       label: 'Desafío actual (no está en el catálogo)',
     });
     expect(saved().challengeId).toBe('challenge-gone');
+  });
+
+  it('drops the challenge when the node changes modality, and restores it when it goes back', async () => {
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'challenge-gone');
+
+    component.changeNodeType('practical-challenge');
+
+    expect(component.challengeId()).toBe('');
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '11111111-1111-1111-1111-111111111111',
+    ]);
+
+    component.changeNodeType('theoretical-challenge');
+
+    expect(component.challengeId()).toBe('challenge-gone');
+  });
+
+  it('never offers a challenge picked for the other modality as the current one', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    component.changeNodeType('theoretical-challenge');
+
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(saved().challengeId).toBe('');
   });
 
   it('announces the loading, empty and error states with aria-live', async () => {
@@ -365,7 +402,10 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers the cemetery biome next to the others', async () => {
