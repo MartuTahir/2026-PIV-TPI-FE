@@ -27,7 +27,6 @@ import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/go
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
-import { AiConsumptionLayoutComponent } from './slices/17-ai-consumption/pages/ai-consumption-layout/ai-consumption-layout.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -57,6 +56,13 @@ const REAL_ROUTE_PATHS = [
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
+  // 17-ai-consumption: each owner moves their line to REAL_ROUTE_PATHS when the screen lands.
+  ['ai-consumption', 'Resumen'],
+  ['ai-consumption/providers', 'Saldo por proveedor'],
+  ['ai-consumption/domains/:domain', 'Detalle del dominio'],
+  ['ai-consumption/domains', 'Dominios'],
+  ['ai-consumption/timeseries', 'Evolución del costo'],
+  ['ai-consumption/users', 'Usuarios y cursos'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -203,6 +209,13 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/runs',
       'reports/kpis',
       'ingestion',
+      // T07 llm-service answers /api/llm/admin/** to ADMIN only.
+      'ai-consumption',
+      'ai-consumption/providers',
+      'ai-consumption/domains/:domain',
+      'ai-consumption/domains',
+      'ai-consumption/timeseries',
+      'ai-consumption/users',
     ];
 
     /** Only the slice of TokenStoreService that permissionGuard and PermissionsService read. */
@@ -306,83 +319,6 @@ describe('ADMIN_ROUTES', () => {
 
     expect(shadowedPaths).toEqual([]);
   });
-});
-
-describe('AI usage routes (17-ai-consumption)', () => {
-  const consumptionRoute = (): Route => {
-    const route = BACKOFFICE_ROUTES.find(candidate => candidate.path === 'ai-consumption');
-    if (!route) {
-      throw new Error('Expected the Backoffice routes to contain "ai-consumption"');
-    }
-    return route;
-  };
-
-  const SCREENS: readonly (readonly [string, string])[] = [
-    ['', 'Resumen del consumo de IA'],
-    ['providers', 'Saldo por proveedor'],
-    ['domains/:domain', 'Detalle del dominio'],
-    ['domains', 'Consumo por dominio'],
-    ['timeseries', 'Evolución del consumo'],
-    ['users', 'Consumo por usuario y curso'],
-  ];
-
-  afterEach(() => TestBed.resetTestingModule());
-
-  it('lazy-loads the layout with the sub-tabs inside the Backoffice shell', async () => {
-    expect(await consumptionRoute().loadComponent?.()).toBe(AiConsumptionLayoutComponent);
-  });
-
-  for (const [path, title] of SCREENS) {
-    it(`declares "${path}" as a screen of the tab, a placeholder until its owner swaps it`, async () => {
-      const screen = consumptionRoute().children?.find(child => child.path === path);
-
-      expect(await screen?.loadComponent?.()).toBe(AdminRoutePlaceholderComponent);
-      expect(screen?.data?.['sectionTitle']).toBe(title);
-    });
-  }
-
-  it('declares only the five screens of the tab and the detail of a domain', () => {
-    expect(consumptionRoute().children?.map(child => child.path)).toEqual(
-      SCREENS.map(([path]) => path),
-    );
-  });
-
-  it('lets an ADMIN in, since every endpoint behind the tab is ADMIN-only', () => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: TokenStoreService, useValue: stubStoreForGuards(true, ['ADMIN']) },
-      ],
-    });
-    const guards = (consumptionRoute().canMatch ?? []) as CanMatchFn[];
-
-    const results = guards.map(guard =>
-      TestBed.runInInjectionContext(() =>
-        guard(consumptionRoute(), [], {} as PartialMatchRouteSnapshot),
-      ),
-    );
-
-    expect(results).toEqual([true]);
-  });
-
-  for (const role of ['GESTOR', 'PROFESSOR'] as const) {
-    it(`sends a ${role} away to /dashboard`, () => {
-      TestBed.configureTestingModule({
-        providers: [
-          provideRouter([]),
-          { provide: TokenStoreService, useValue: stubStoreForGuards(true, [role]) },
-        ],
-      });
-      const [guard] = (consumptionRoute().canMatch ?? []) as CanMatchFn[];
-
-      const result = TestBed.runInInjectionContext(() =>
-        guard(consumptionRoute(), [], {} as PartialMatchRouteSnapshot),
-      );
-
-      expect(result).toBeInstanceOf(UrlTree);
-      expect((result as UrlTree).toString()).toBe('/dashboard');
-    });
-  }
 });
 
 /** Routes whose `canMatch` guard must stay pinned (05-N3, guard specs). */

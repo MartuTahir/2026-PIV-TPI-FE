@@ -27,6 +27,7 @@ const NO_EXTENSIONS = {
       (retry)="retries = retries + 1"
     >
       <p class="data">Datos del consumo</p>
+      <a stateAction class="way-out" href="/admin/ai-consumption/domains">Volver a Dominios</a>
     </app-consumption-state>
   `,
 })
@@ -141,6 +142,43 @@ describe('ConsumptionStateComponent', () => {
 
     expect(element().textContent).toContain('No tenés permisos');
     expect(retryButton()).toBeNull();
+  });
+
+  it('names the lowest amount accepted, written in the locale', () => {
+    host.problem.set({
+      ...NO_EXTENSIONS,
+      status: 422,
+      code: 'invalid_amount',
+      minimumUsd: '3.2500',
+    });
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('no puede ser menor a US$ 3,25');
+    expect(element().textContent).toContain('No se pudo cargar el consumo');
+  });
+
+  it('titles a denied access apart from a load that failed', () => {
+    host.problem.set({ ...NO_EXTENSIONS, status: 403, code: 'forbidden' });
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('No tenés acceso al consumo de IA');
+    expect(element().textContent).not.toContain('No se pudo cargar el consumo');
+  });
+
+  it('offers the way out the screen projects, next to the error', () => {
+    host.problem.set({ ...NO_EXTENSIONS, status: 404, code: 'not_found' });
+    fixture.detectChanges();
+
+    expect(element().querySelector('[action] .way-out')?.textContent).toContain(
+      'Volver a Dominios',
+    );
+  });
+
+  it('keeps the way out hidden while there is no failure', () => {
+    fixture.detectChanges();
+
+    expect(element().querySelector('.way-out')).toBeNull();
+    expect(element().querySelector('.data')).not.toBeNull();
   });
 
   it('gives the failure priority over the empty state', () => {

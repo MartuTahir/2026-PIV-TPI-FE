@@ -2295,14 +2295,6 @@
       }
     },
     "aiConsumption": {
-      "nav": {
-        "label": "AI usage screens",
-        "summary": "Summary",
-        "providers": "Balance per provider",
-        "domains": "Domains",
-        "timeseries": "Trend",
-        "users": "Users and courses"
-      },
       "estimated": {
         "title": "Estimated amounts",
         "body": "Costs are computed from tokens and a price table, so they may differ from the provider invoice."
@@ -2310,6 +2302,7 @@
       "state": {
         "loading": "Loading AI usage…",
         "errorTitle": "AI usage could not be loaded",
+        "deniedTitle": "You have no access to AI usage",
         "retry": "Retry",
         "retryAfter": "You can retry in {{ seconds }} seconds.",
         "emptyTitle": "No usage to show",
@@ -2319,9 +2312,12 @@
         "forbidden": "You are not allowed to see AI usage.",
         "notFound": "We could not find what you were looking for.",
         "invalidParameter": "Check the filters: one of them is not valid.",
-        "invalidAmount": "The amount is not valid. Use a positive number with up to 4 decimals.",
+        "invalidParameterNamed": "Check the “{{ parameter }}” filter: it is not valid.",
+        "invalidAmount": "The amount is not valid. Use 0 or more, with up to 4 decimals.",
+        "invalidAmountMinimum": "The amount cannot be lower than {{ minimum }}, what is already consumed or allocated.",
         "idempotencyConflict": "That submission was already recorded with other data. Check it and send it again.",
         "budgetExceeded": "The amount exceeds what is available in the course.",
+        "budgetExceededAvailable": "The amount exceeds what is available in the course: {{ available }} left.",
         "dependencyUnavailable": "The AI service is not responding right now.",
         "unauthenticated": "Your session expired. Sign in again.",
         "network": "There is no connection to the server.",
@@ -2350,6 +2346,7 @@
         "accounts": "Accounts",
         "config": "Configuration",
         "ai": "AI",
+        "aiUsage": "AI usage",
         "monitoring": "Monitoring",
         "reports": "Reports and audit"
       },
@@ -2360,7 +2357,11 @@
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
-        "consumption": "AI usage",
+        "aiSummary": "Summary",
+        "aiProviders": "Balance per provider",
+        "aiDomains": "Domains",
+        "aiTimeseries": "Cost trend",
+        "aiUsers": "Users and courses",
         "alerts": "Alerts and thresholds",
         "ingestion": "Data monitor",
         "teacherPanel": "Teacher panel",
@@ -2372,11 +2373,7 @@
         "parameterHistory": "History of {{ name }}",
         "goldenSetRuns": "Calibration runs",
         "goldenSetCases": "Golden set cases",
-        "consumptionProviders": "Balance per provider",
-        "consumptionDomains": "Domains",
-        "consumptionDomain": "{{ name }}",
-        "consumptionTimeseries": "Trend",
-        "consumptionUsers": "Users and courses",
+        "aiDomain": "{{ name }}",
         "course": "Course {{ name }}",
         "userCreate": "New administrator",
         "userRole": "Change role"

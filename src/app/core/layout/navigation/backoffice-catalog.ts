@@ -87,11 +87,43 @@ export const GROUPS: readonly BackofficeGroup[] = [
         match: '/admin/llm/golden-set',
         capability: 'editGlobalConfig',
       },
+    ],
+  },
+  {
+    // AI usage and cost (T07 llm-service). Its own group so its five screens are the tabs, not a
+    // second row of tabs nested inside "IA".
+    id: 'ai-usage',
+    labelKey: 'admin.backoffice.groups.aiUsage',
+    icon: 'coin',
+    sections: [
       {
-        id: 'consumption',
-        labelKey: `${NAV}.consumption`,
+        id: 'ai-summary',
+        labelKey: `${NAV}.aiSummary`,
         route: '/admin/ai-consumption',
-        match: '/admin/ai-consumption',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-providers',
+        labelKey: `${NAV}.aiProviders`,
+        route: '/admin/ai-consumption/providers',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-domains',
+        labelKey: `${NAV}.aiDomains`,
+        route: '/admin/ai-consumption/domains',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-timeseries',
+        labelKey: `${NAV}.aiTimeseries`,
+        route: '/admin/ai-consumption/timeseries',
+        capability: 'editGlobalConfig',
+      },
+      {
+        id: 'ai-users',
+        labelKey: `${NAV}.aiUsers`,
+        route: '/admin/ai-consumption/users',
         capability: 'editGlobalConfig',
       },
     ],
@@ -181,30 +213,10 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
-    segments: ['admin', 'ai-consumption', 'providers'],
-    sectionId: 'consumption',
-    labelKey: 'admin.backoffice.screens.consumptionProviders',
-  },
-  {
-    segments: ['admin', 'ai-consumption', 'domains'],
-    sectionId: 'consumption',
-    labelKey: 'admin.backoffice.screens.consumptionDomains',
-  },
-  {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
-    sectionId: 'consumption',
-    labelKey: 'admin.backoffice.screens.consumptionDomain',
+    sectionId: 'ai-domains',
+    labelKey: 'admin.backoffice.screens.aiDomain',
     paramLabelPrefix: 'admin.aiConsumption.domains',
-  },
-  {
-    segments: ['admin', 'ai-consumption', 'timeseries'],
-    sectionId: 'consumption',
-    labelKey: 'admin.backoffice.screens.consumptionTimeseries',
-  },
-  {
-    segments: ['admin', 'ai-consumption', 'users'],
-    sectionId: 'consumption',
-    labelKey: 'admin.backoffice.screens.consumptionUsers',
   },
   {
     segments: ['admin', 'reports', 'teacher', ':courseId'],

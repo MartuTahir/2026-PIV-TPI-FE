@@ -4,7 +4,9 @@ import { ApiError, ProblemDetails } from '../../../../../core/models/problem-det
 
 import {
   CONSUMPTION_ERROR_KEYS,
+  ConsumptionProblem,
   consumptionErrorKey,
+  describeConsumptionError,
   toConsumptionProblem,
 } from './consumption-error';
 
@@ -128,6 +130,68 @@ describe('consumption-error', () => {
       expect(consumptionErrorKey({ ...base, status: 500, code: null })).toBe(
         'admin.aiConsumption.errors.unexpected',
       );
+    });
+  });
+
+  describe('describeConsumptionError', () => {
+    const failure = (overrides: Partial<ConsumptionProblem>): ConsumptionProblem => ({
+      status: 422,
+      code: null,
+      retryAfterSeconds: null,
+      minimumUsd: null,
+      availableUsd: null,
+      parameter: null,
+      ...overrides,
+    });
+    const asUsd = (amount: string): string => `US$ ${amount}`;
+
+    it('names the lowest amount accepted instead of a generic invalid amount', () => {
+      expect(
+        describeConsumptionError(failure({ code: 'invalid_amount', minimumUsd: '3.2500' }), asUsd),
+      ).toEqual({
+        titleKey: 'admin.aiConsumption.state.errorTitle',
+        messageKey: 'admin.aiConsumption.errors.invalidAmountMinimum',
+        params: { minimum: 'US$ 3.2500' },
+      });
+    });
+
+    it('keeps the generic invalid amount when the service sends no minimum', () => {
+      expect(describeConsumptionError(failure({ code: 'invalid_amount' }), asUsd).messageKey).toBe(
+        CONSUMPTION_ERROR_KEYS.invalid_amount,
+      );
+    });
+
+    it('names the amount still available when the budget is exceeded', () => {
+      const text = describeConsumptionError(
+        failure({ status: 409, code: 'budget_exceeded', availableUsd: '1.5000' }),
+        asUsd,
+      );
+
+      expect(text.messageKey).toBe('admin.aiConsumption.errors.budgetExceededAvailable');
+      expect(text.params).toEqual({ available: 'US$ 1.5000' });
+    });
+
+    it('names the parameter the service refused', () => {
+      const text = describeConsumptionError(
+        failure({ code: 'invalid_parameter', parameter: 'to' }),
+        asUsd,
+      );
+
+      expect(text.messageKey).toBe('admin.aiConsumption.errors.invalidParameterNamed');
+      expect(text.params).toEqual({ parameter: 'to' });
+    });
+
+    it('titles a denied access differently from a load that failed', () => {
+      expect(
+        describeConsumptionError(failure({ status: 403, code: 'forbidden' }), asUsd).titleKey,
+      ).toBe('admin.aiConsumption.state.deniedTitle');
+      expect(describeConsumptionError(failure({ status: 401 }), asUsd).titleKey).toBe(
+        'admin.aiConsumption.state.deniedTitle',
+      );
+      expect(
+        describeConsumptionError(failure({ status: 503, code: 'dependency_unavailable' }), asUsd)
+          .titleKey,
+      ).toBe('admin.aiConsumption.state.errorTitle');
     });
   });
 });
