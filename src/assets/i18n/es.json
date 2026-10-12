@@ -2481,5 +2481,20 @@
         "AUCTION_BID": "Oferta en una subasta"
       }
     }
+  },
+  "challengePool": {
+    "label": "Desafío del Motor",
+    "placeholder": "Elegí el desafío…",
+    "loading": "Cargando los desafíos del Motor",
+    "errorTitle": "No se pudieron cargar los desafíos",
+    "errorKeep": "El Motor no respondió. El desafío vinculado no se modifica hasta que se carguen.",
+    "errorRetry": "El Motor no respondió. Volvé a intentar para poder elegir un desafío.",
+    "retry": "Reintentar",
+    "emptyTitle": "Sin desafíos disponibles",
+    "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
+    "reload": "Volver a buscar",
+    "currentMissing": "Desafío actual (no está en el catálogo)",
+    "required": "El desafío del Motor es obligatorio.",
+    "blocked": "Elegí un desafío del Motor para continuar."
   }
 }

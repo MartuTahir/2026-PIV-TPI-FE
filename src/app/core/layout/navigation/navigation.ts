@@ -76,6 +76,7 @@ const challenges: NavItem = {
   labelKey: 'navbar.items.challenges',
   icon: 'swords',
 };
+const roadmap: NavItem = { path: '/roadmap', labelKey: 'navbar.items.roadmap', icon: 'map' };
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
 /** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
@@ -118,7 +119,7 @@ export function backofficeNavigation(can: (capability: Capability) => boolean): 
       section => section.match ?? section.route,
     ),
   };
-  return { primary: [overview, ...groupItems], secondary: [courses, challenges] };
+  return { primary: [overview, ...groupItems], secondary: [courses, challenges, roadmap] };
 }
 
 /** Everything the Backoffice offers, for a role that may open it all. */
@@ -144,6 +145,7 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
       dashboard,
       courses,
       challenges,
+      roadmap,
       { path: '/ranking', labelKey: 'navbar.items.gamification', icon: 'trophy' },
       marketplace,
     ],
