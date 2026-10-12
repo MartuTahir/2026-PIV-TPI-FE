@@ -2021,7 +2021,7 @@
       "errorGeneric": "Could not send the request. Try again."
     },
     "courseChannel": {
-      "title": "Course channel",
+      "title": "Group room",
       "statusActive": "Active",
       "statusDraft": "Draft",
       "statusReadOnly": "Read only",

@@ -2021,7 +2021,7 @@
       "errorGeneric": "No se pudo enviar el pedido. Intentá nuevamente."
     },
     "courseChannel": {
-      "title": "Canal del curso",
+      "title": "Sala grupal",
       "statusActive": "Activo",
       "statusDraft": "Borrador",
       "statusReadOnly": "Solo lectura",

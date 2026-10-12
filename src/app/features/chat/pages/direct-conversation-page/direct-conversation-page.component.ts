@@ -39,6 +39,7 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
   imports: [DirectConversationViewComponent, ChatAppealDockComponent],
   template: `
     <app-direct-conversation-view
+      [title]="peerTitle()"
       [messages]="messages()"
       [institutional]="institutional()"
       [readOnly]="readOnly()"
@@ -65,12 +66,14 @@ export class DirectConversationPageComponent {
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly conversationId = input<string | undefined>(
-    this.route?.snapshot.paramMap.get('conversationId') ?? undefined,
-  );
+  readonly conversationId = input<string | undefined>(undefined);
 
-  readonly accessResource = this.chat.access(() => this.conversationId());
-  readonly historyResource = this.chat.history(() => this.conversationId());
+  private readonly routeId = signal<string | undefined>(this.readRouteId());
+
+  readonly roomId = computed((): string | undefined => this.conversationId() || this.routeId());
+
+  readonly accessResource = this.chat.access(() => this.roomId());
+  readonly historyResource = this.chat.history(() => this.roomId());
 
   readonly actorId = computed<string | null>(() => this.auth.currentUser()?.id ?? null);
   readonly viewerRole = computed(() => this.auth.currentUser()?.role ?? null);
@@ -79,6 +82,13 @@ export class DirectConversationPageComponent {
   readonly sendError = signal<string | null>(null);
 
   readonly institutional = computed(() => this.accessResource.value()?.kind === 'STUDENT_TEACHER');
+
+  readonly peerTitle = computed(() => {
+    const room = this.accessResource.value();
+    const self = this.actorId();
+    const peerId = room?.memberIds.find(id => id !== self);
+    return (peerId && this.people.nameOf(peerId)) || 'Chat';
+  });
 
   readonly readOnly = computed(
     () => this.accessResource.value()?.canWrite === false || this.forcedReadOnly(),
@@ -105,7 +115,7 @@ export class DirectConversationPageComponent {
       authorName: this.people.nameOf(message.authorId),
       courseAccent:
         this.roleFor(message.authorId) === 'PROFESSOR'
-          ? courseAccent(this.accessResource.value()?.courseId ?? this.conversationId() ?? '')
+          ? courseAccent(this.accessResource.value()?.courseId ?? this.roomId() ?? '')
           : null,
       status: message.status,
       displayMessage: message.displayMessage,
@@ -114,15 +124,19 @@ export class DirectConversationPageComponent {
   );
 
   constructor() {
+    this.route?.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.routeId.set(params.get('conversationId') ?? params.get('channelId') ?? undefined);
+    });
+
     effect(() => {
-      const id = this.conversationId();
+      const id = this.roomId();
       if (id) {
         this.channelState.initializeChannel(id);
       }
     });
 
     effect(() => {
-      const id = this.conversationId();
+      const id = this.roomId();
       const viewerId = this.actorId();
       const page = this.historyResource.value();
       if (id && viewerId && page) {
@@ -136,9 +150,14 @@ export class DirectConversationPageComponent {
       .subscribe(raw => this.handleRealtimeError(raw));
   }
 
+  private readRouteId(): string | undefined {
+    const params = this.route?.snapshot.paramMap;
+    return params?.get('conversationId') ?? params?.get('channelId') ?? undefined;
+  }
+
   send(text: string): void {
     const actorId = this.actorId();
-    if (!actorId || !this.conversationId()) {
+    if (!actorId || !this.roomId()) {
       return;
     }
     this.sendError.set(null);
@@ -157,6 +176,17 @@ export class DirectConversationPageComponent {
     }
     if (authorId === actorId) {
       return this.viewerRole();
+    }
+    const remembered = this.people.roleOf(authorId);
+    if (remembered) {
+      return remembered;
+    }
+    const kind = this.accessResource.value()?.kind;
+    if (kind === 'STUDENT_PAIR') {
+      return 'STUDENT';
+    }
+    if (kind === 'STAFF') {
+      return 'PROFESSOR';
     }
     const viewer = this.viewerRole();
     if (viewer === 'STUDENT') {

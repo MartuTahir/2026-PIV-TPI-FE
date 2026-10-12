@@ -31,9 +31,7 @@ export const COURSES_ROUTES: Routes = [
     path: ':cohortId/chat',
     canActivate: [courseChatGuard],
     loadComponent: () =>
-      import('../chat/pages/course-people-page/course-people-page.component').then(
-        m => m.CoursePeoplePageComponent,
-      ),
+      import('../chat/pages/chat-desk/chat-desk.component').then(m => m.ChatDeskComponent),
     data: {
       title: 'Chat del curso',
       description: 'Personas del curso con las que se puede abrir una conversación.',

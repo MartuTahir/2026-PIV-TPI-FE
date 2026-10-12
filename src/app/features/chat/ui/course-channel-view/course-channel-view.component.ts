@@ -111,14 +111,21 @@ import {
   `,
   styles: `
     :host {
-      display: block;
-      padding: 1.5rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      width: 100%;
+      min-height: 100%;
+      padding: 0.75rem 1rem 1rem;
     }
 
     .channel {
-      display: grid;
-      gap: 1rem;
-      max-width: 48rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: calc(100vh - 8rem);
     }
 
     .channel__header {
@@ -133,8 +140,10 @@ import {
 
     .channel__feed {
       display: grid;
+      flex: 1 1 auto;
+      align-content: start;
       gap: 0.75rem;
-      max-height: 60vh;
+      min-height: 16rem;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);

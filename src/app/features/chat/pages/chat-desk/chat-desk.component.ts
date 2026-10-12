@@ -8,10 +8,17 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ActivatedRoute,
+  NavigationEnd,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, filter, map, startWith, switchMap } from 'rxjs/operators';
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -29,6 +36,7 @@ import {
 } from '../../data-access/chat-people-directory';
 import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
+import { CourseChannelPageComponent } from '../course-channel-page/course-channel-page.component';
 import type { CourseChatPerson, RosterPerson } from '../../data-access/course-people.logic';
 import {
   chatRole,
@@ -54,21 +62,24 @@ interface DeskCourse {
 @Component({
   selector: 'app-chat-desk',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, GenericBadge, GenericButton, GenericSpinner],
+  imports: [
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    GenericBadge,
+    GenericButton,
+    GenericSpinner,
+    CourseChannelPageComponent,
+  ],
   template: `
     <div class="desk">
-      <aside class="rail" aria-label="Personas y salas">
+      <aside class="rail" aria-label="Cursos y personas">
         <header class="rail__header">
-          <p class="rail__kicker">Arcade</p>
           <h2 class="rail__title">Chat</h2>
         </header>
 
         @if (showAppeals()) {
-          <a
-            class="rail__appeals"
-            routerLink="/chat/appeals"
-            routerLinkActive="rail__appeals--active"
-          >
+          <a class="rail__appeals" [routerLink]="appealsLink()" routerLinkActive="rail__appeals--active">
             <span>Bandeja de apelaciones</span>
             <generic-badge tone="red" size="sm">{{ pendingAppeals() }}</generic-badge>
           </a>
@@ -77,42 +88,44 @@ interface DeskCourse {
         @if (loading()) {
           <generic-spinner label="Cargando personas" />
         } @else {
-          @for (course of courses(); track course.id) {
+          <section class="rail__course">
+            <h3 class="rail__course-name">Mis cursos</h3>
+            @for (course of courses(); track course.id) {
+              <generic-button
+                [variant]="selectedCourse()?.id === course.id ? 'primary' : 'secondary'"
+                size="sm"
+                type="button"
+                (click)="selectCourse(course)"
+              >
+                {{ course.name }}
+              </generic-button>
+            }
+          </section>
+
+          @if (selectedCourse(); as course) {
             <section class="rail__course">
               <h3 class="rail__course-name">
                 <span class="rail__swatch" [style.background]="course.accent"></span>
                 {{ course.name }}
               </h3>
-              <button type="button" class="rail__person rail__person--room" (click)="openRoom(course)">
+              <generic-button variant="primary" size="sm" type="button" (click)="openRoom(course)">
                 Sala grupal
-              </button>
-              @if (!isProfessor()) {
-                @for (person of teachersOf(course); track person.userId) {
-                  <button type="button" class="rail__person" (click)="openPerson(course, person)">
-                    <span class="rail__name">{{ person.name }}</span>
-                    <span class="rail__role">Docente</span>
-                  </button>
-                }
+              </generic-button>
+              @for (person of teachersOf(course); track person.userId) {
+                <generic-button variant="secondary" size="sm" type="button" (click)="openPerson(course, person)">
+                  {{ person.name }} · Docente
+                </generic-button>
               }
               @for (person of studentsOf(course); track person.userId) {
-                <button type="button" class="rail__person" (click)="openPerson(course, person)">
-                  <span class="rail__name">{{ person.name }}</span>
-                  <span class="rail__role">Alumno</span>
-                </button>
+                <generic-button variant="secondary" size="sm" type="button" (click)="openPerson(course, person)">
+                  {{ person.name }} · Alumno
+                </generic-button>
               }
             </section>
-          }
-
-          @if (teachers().length > 0 && isProfessor()) {
-            <section class="rail__course">
-              <h3 class="rail__course-name">Docentes</h3>
-              @for (person of teachers(); track person.userId) {
-                <button type="button" class="rail__person" (click)="openTeacher(person)">
-                  <span class="rail__name">{{ person.name }}</span>
-                  <span class="rail__role">Docente</span>
-                </button>
-              }
-            </section>
+          } @else if (courses().length === 0) {
+            <p class="rail__empty">No tenés cursos activos para chatear.</p>
+          } @else {
+            <p class="rail__empty">Elegí un curso para ver con quién podés hablar.</p>
           }
 
           @if (isProfessor() || isAdmin()) {
@@ -122,10 +135,9 @@ interface DeskCourse {
                 <p class="rail__empty">No hay administradores para abrir un chat.</p>
               }
               @for (person of admins(); track person.userId) {
-                <button type="button" class="rail__person" (click)="openAdmin(person)">
-                  <span class="rail__name">{{ person.name }}</span>
-                  <span class="rail__role">Admin</span>
-                </button>
+                <generic-button variant="secondary" size="sm" type="button" (click)="openAdmin(person)">
+                  {{ person.name }} · Admin
+                </generic-button>
               }
             </section>
           }
@@ -140,7 +152,11 @@ interface DeskCourse {
       </aside>
 
       <section class="stage">
-        <router-outlet />
+        @if (cohortParam(); as courseId) {
+          <app-course-channel-page [courseId]="courseId" />
+        } @else {
+          <router-outlet />
+        }
       </section>
     </div>
   `,
@@ -148,51 +164,54 @@ interface DeskCourse {
     :host {
       display: block;
       min-height: calc(100vh - 4.5rem);
-      background:
-        radial-gradient(circle at 0 0, rgba(56, 189, 248, 0.18), transparent 26rem),
-        radial-gradient(circle at 100% 100%, rgba(168, 85, 247, 0.16), transparent 24rem),
-        #070b16;
+      background: var(--bg-app, var(--tpi-bg));
+      color: var(--text-primary, var(--tpi-text));
+      font-family: var(--font-ui, var(--tpi-font-family, inherit));
     }
 
     .desk {
       display: grid;
-      grid-template-columns: minmax(17rem, 22rem) minmax(0, 1fr);
-      gap: 1rem;
+      grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+      gap: 0.75rem;
       min-height: calc(100vh - 4.5rem);
-      padding: 1rem;
+      padding: 0.75rem;
     }
 
     .rail,
     .stage {
       min-width: 0;
-      border-radius: 1.25rem;
-      background: rgba(10, 16, 32, 0.92);
-      box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.35),
-        inset 0 0 0 1px rgba(125, 211, 252, 0.28);
+      border: 1px solid var(--border-subtle, var(--tpi-border));
+      border-radius: var(--tpi-radius-lg, 12px);
+      background: var(--bg-surface, var(--tpi-surface));
+      color: var(--text-primary, var(--tpi-text));
+      box-shadow: 0 10px 28px rgb(0 0 0 / 12%);
     }
 
     .rail {
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
-      max-height: calc(100vh - 6.5rem);
+      max-height: calc(100vh - 6rem);
       overflow: auto;
       padding: 1rem;
-      color: #e2e8f0;
+    }
+
+    .rail generic-button {
+      display: block;
+      width: 100%;
     }
 
     .stage {
+      display: flex;
+      flex-direction: column;
       overflow: auto;
-      color: #e2e8f0;
     }
 
-    .rail__kicker {
-      margin: 0;
-      color: #7dd3fc;
-      font-size: 0.75rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
+    .stage > :not(router-outlet) {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
     }
 
     .rail__title,
@@ -202,6 +221,7 @@ interface DeskCourse {
     }
 
     .rail__title {
+      color: var(--text-primary, var(--tpi-text));
       font-size: 1.4rem;
     }
 
@@ -211,15 +231,15 @@ interface DeskCourse {
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.8rem 0.9rem;
-      border-radius: 0.9rem;
-      background: #3f1218;
-      box-shadow: 0 8px 20px rgba(190, 18, 60, 0.25);
-      color: #fecdd3;
+      border: 1px solid color-mix(in srgb, var(--accent-primary, #be123c) 35%, transparent);
+      border-radius: var(--tpi-radius-md, 6px);
+      background: color-mix(in srgb, var(--accent-primary, #be123c) 14%, var(--bg-surface, transparent));
+      color: var(--text-primary, var(--tpi-text));
       text-decoration: none;
     }
 
     .rail__appeals--active {
-      outline: 2px solid #fb7185;
+      outline: 2px solid var(--accent-primary, var(--focus-glow));
     }
 
     .rail__course {
@@ -231,7 +251,7 @@ interface DeskCourse {
       display: flex;
       align-items: center;
       gap: 0.45rem;
-      color: #f8fafc;
+      color: var(--text-primary, var(--tpi-text));
       font-size: 0.95rem;
     }
 
@@ -242,35 +262,9 @@ interface DeskCourse {
       box-shadow: 0 0 10px currentColor;
     }
 
-    .rail__person {
-      display: flex;
-      justify-content: space-between;
-      gap: 0.5rem;
-      width: 100%;
-      padding: 0.65rem 0.75rem;
-      border: 0;
-      border-radius: 0.85rem;
-      background: #111827;
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
-      color: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .rail__person--room {
-      background: linear-gradient(180deg, #1e3a8a, #172554);
-    }
-
-    .rail__name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .rail__role,
     .rail__empty {
-      color: #94a3b8;
-      font-size: 0.75rem;
+      color: var(--text-muted, var(--tpi-text-secondary));
+      font-size: 0.85rem;
     }
 
     @media (max-width: 60rem) {
@@ -295,8 +289,28 @@ export class ChatDeskComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly directory = inject(ChatPeopleDirectory);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly path = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  readonly cohortParam = toSignal(
+    this.route.paramMap.pipe(map(params => params.get('cohortId'))),
+    { initialValue: this.route.snapshot.paramMap.get('cohortId') },
+  );
+  private readonly pickedCourseId = signal<string | null>(null);
+  private readonly directId = computed(() => {
+    const match = /\/chat\/direct\/([0-9a-f-]{36})/i.exec(this.path());
+    return match?.[1];
+  });
+  private readonly directAccess = this.chat.access(() => this.directId());
 
   readonly courses = signal<readonly DeskCourse[]>([]);
   readonly admins = signal<readonly CourseChatPerson[]>([]);
@@ -309,17 +323,18 @@ export class ChatDeskComponent {
   readonly isProfessor = computed(() => this.roles().includes('PROFESSOR'));
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
   readonly showAppeals = computed(() => this.isProfessor() || this.isAdmin());
-  readonly teachers = computed(() => {
-    const seen = new Set<string>();
-    const people: CourseChatPerson[] = [];
-    for (const course of this.courses()) {
-      for (const person of course.people) {
-        if (person.role !== 'PROFESSOR' || seen.has(person.userId)) continue;
-        seen.add(person.userId);
-        people.push(person);
-      }
-    }
-    return people;
+  readonly urlCourseId = computed(() => {
+    const match = /\/courses\/([0-9a-f-]{36})/i.exec(this.path());
+    return match?.[1] ?? null;
+  });
+  readonly selectedCourse = computed(() => {
+    const onlyCourse = this.courses().length === 1 ? this.courses()[0].id : null;
+    const id =
+      this.pickedCourseId() ??
+      this.urlCourseId() ??
+      this.directAccess.value()?.courseId ??
+      onlyCourse;
+    return this.courses().find(course => course.id === id) ?? null;
   });
 
   constructor() {
@@ -386,7 +401,25 @@ export class ChatDeskComponent {
     return course.people.filter(person => person.role === 'PROFESSOR');
   }
 
+  appealsLink(): string {
+    const course = this.selectedCourse();
+    return course ? `/chat/courses/${course.id}/appeals` : '/chat/appeals';
+  }
+
+  selectCourse(course: DeskCourse): void {
+    this.pickedCourseId.set(course.id);
+    const url = this.path();
+    if (url.includes('/chat/courses/')) {
+      void this.router.navigate(['/chat/courses', course.id]);
+      return;
+    }
+    if (/\/courses\/[0-9a-f-]{36}\/chat/i.test(url)) {
+      void this.router.navigate(['/courses', course.id, 'chat']);
+    }
+  }
+
   openRoom(course: DeskCourse): void {
+    this.pickedCourseId.set(course.id);
     void this.router.navigate(['/chat/courses', course.id]);
   }
 
@@ -395,11 +428,6 @@ export class ChatDeskComponent {
     if (!actor) return;
     const snapshot = courseSnapshot(course.id, 'ACTIVE', course.roster, actor);
     this.open(openPeopleRequest(actor, person, snapshot, null));
-  }
-
-  openTeacher(person: CourseChatPerson): void {
-    const course = this.courses().find(item => item.people.some(peer => peer.userId === person.userId));
-    if (course) this.openPerson(course, person);
   }
 
   openAdmin(person: CourseChatPerson): void {
@@ -468,10 +496,7 @@ export class ChatDeskComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: conversation => {
-          const kind = conversation.kind;
-          const commands =
-            kind === 'STUDENT_TEACHER' ? ['/chat/direct', conversation.id] : ['/chat', conversation.id];
-          void this.router.navigate(commands);
+          void this.router.navigate(['/chat/direct', conversation.id]);
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 403) {

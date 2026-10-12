@@ -79,19 +79,19 @@ export interface CourseChannelMessage {
       gap: 0.35rem;
       max-width: min(36rem, 85%);
       padding: 0.8rem 1rem;
-      border: 1px solid rgba(148, 163, 184, 0.35);
+      border: 1px solid var(--border-subtle, var(--tpi-border));
       border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
-      background: #111827;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-      color: #e5e7eb;
+      background: var(--bg-surface-alt, var(--tpi-surface));
+      box-shadow: 0 8px 18px rgb(0 0 0 / 12%);
+      color: var(--text-primary, var(--tpi-text));
     }
 
     .message--me {
       border: 0;
       border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
-      background: linear-gradient(180deg, #2563eb, #1e3a8a);
-      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.35);
-      color: #eff6ff;
+      background: var(--accent-primary);
+      box-shadow: 0 8px 18px color-mix(in srgb, var(--accent-primary) 35%, transparent);
+      color: var(--bg-app, #fff);
     }
 
     .message--professor {
@@ -102,9 +102,13 @@ export interface CourseChannelMessage {
     }
 
     .message--blocked {
-      background: #3f1218;
-      box-shadow: 0 12px 28px rgba(190, 18, 60, 0.28);
+      background: color-mix(in srgb, #ef4444 16%, var(--bg-surface, #fff));
+      box-shadow: 0 8px 18px rgb(239 68 68 / 20%);
       color: #fecaca;
+    }
+
+    :host-context([data-theme='light']) .message--blocked {
+      color: #991b1b;
     }
 
     .message__meta {
@@ -131,7 +135,7 @@ export interface CourseChannelMessage {
     }
 
     .message--blocked .message__text {
-      color: #fecaca;
+      color: inherit;
       font-weight: 600;
     }
 

@@ -37,4 +37,8 @@ export class ChatPeopleDirectory {
   nameOf(userId: string): string | null {
     return this.people().get(userId)?.name ?? null;
   }
+
+  roleOf(userId: string): string | null {
+    return this.people().get(userId)?.role ?? null;
+  }
 }
