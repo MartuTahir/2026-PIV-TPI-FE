@@ -2368,14 +2368,18 @@
           "total": "Total",
           "allocated": "Allocated",
           "available": "Available",
-          "course": "Course {{ id }}"
+          "course": "Course {{ id }}",
+          "empty": "There are no course pools on this page.",
+          "setBudget": "Set total",
+          "setBudgetLabel": "Set the total of course {{ id }}"
         },
         "pager": {
           "noun": "users",
           "summary": "Users {{ from }}–{{ to }} of {{ total }}",
           "previous": "Previous page",
           "next": "Next page",
-          "page": "Page {{ number }} of {{ totalPages }}"
+          "page": "Page {{ number }} of {{ totalPages }}",
+          "nav": "Users pagination"
         },
         "setBudget": "Set course total",
         "saving": "Saving…",
@@ -2395,8 +2399,11 @@
           "minimumUsd": "The minimum accepted is {{ minimum }}.",
           "cancel": "Cancel",
           "sending": "Saving…",
-          "save": "Save total"
-        }
+          "save": "Save total",
+          "invalidAmount": "The amount must be a positive number with up to 4 decimals.",
+          "reasonRequired": "Tell us why you change the total."
+        },
+        "setBudgetEmpty": "No course to edit"
       }
     },
     "backoffice": {

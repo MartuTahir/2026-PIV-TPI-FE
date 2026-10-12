@@ -56,7 +56,11 @@ describe('AiConsumptionUsersPageComponent', () => {
   let toast: ReturnType<typeof vi.fn>;
   let usersResourceSpy: ReturnType<typeof vi.fn>;
 
-  async function render(data: UsersConsumption): Promise<void> {
+  async function render(
+    data: UsersConsumption,
+    directory: () => unknown = () =>
+      of([{ id: MOCK_STUDENT.userId, firstNames: 'Maria', lastNames: 'Garcia' }]),
+  ): Promise<void> {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
@@ -73,10 +77,7 @@ describe('AiConsumptionUsersPageComponent', () => {
         provideSpanishI18n(),
         {
           provide: AdminUsersService,
-          useValue: {
-            listUsers: () =>
-              of([{ id: MOCK_STUDENT.userId, firstNames: 'Maria', lastNames: 'Garcia' }]),
-          },
+          useValue: { listUsers: directory },
         },
         {
           provide: AiConsumptionService,
@@ -223,13 +224,23 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(component.rangeTo()).toBe(2);
   });
 
-  it('opens the budget drawer over the first course of the page', async () => {
-    // GIVEN / WHEN
+  it('opens the budget drawer over the course of the pool card the ADMIN picked', async () => {
+    // GIVEN / WHEN: the filter is empty, so the page-wide action falls back to the first pool
     await render(answer());
-    component.openBudget();
+    component.openBudgetFor(COURSE_UUID);
 
     // THEN
     expect(component.budgetOpen()).toBe(true);
+    expect(component.budgetCourse()).toBe(COURSE_UUID);
+  });
+
+  it('falls back to the filtered course when the page-wide action is used', async () => {
+    // GIVEN / WHEN
+    await render(answer());
+    component.courseCohortId.set(COURSE_UUID);
+    component.openBudget();
+
+    // THEN
     expect(component.budgetCourse()).toBe(COURSE_UUID);
   });
 
@@ -306,6 +317,35 @@ describe('AiConsumptionUsersPageComponent', () => {
     // THEN
     const names = component.directoryNames();
     expect(names.get(MOCK_STUDENT.userId)).toBe('Maria Garcia');
+  });
+
+  it('survives a failure of the user directory and still renders the consumption', async () => {
+    // GIVEN: the directory answers a 500; names are an ornament, never a gate
+    await render(answer(), () =>
+      throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Server Error' })),
+    );
+
+    // THEN: no exception, the map stays empty and the page state remains readable
+    expect(component.directoryNames().size).toBe(0);
+    expect(component.isEmpty()).toBe(false);
+    expect(component.problem()).toBeNull();
+  });
+
+  it('drops the pool overlay when a new page is requested', async () => {
+    // GIVEN: a total was fixed, so the overlay holds an update for that course
+    await render(answer());
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
+    expect(component.pools()[0].totalUsd).toBe('60.0000');
+
+    // WHEN: the query changes (page number), the reset effect runs
+    component.setPage(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN: the overlay is dropped, the page answer wins again
+    expect(component.pools()[0].totalUsd).toBe(MOCK_COURSE_POOL.totalUsd);
   });
 });
 

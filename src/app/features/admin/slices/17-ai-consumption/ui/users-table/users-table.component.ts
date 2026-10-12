@@ -7,13 +7,13 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort } from '../../../../../../core/i18n';
 
-import { formatUsd } from '../../data-access/decimal-usd';
 import {
   abbreviateUuid,
   isNotApplicableAmount,
 } from '../../data-access/ai-consumption-users-format';
+import { moneyOf } from '../../data-access/ai-consumption-format';
 import { ConsumptionRole, UserConsumption } from '../../data-access/ai-consumption.models';
 
 /** Longest head of a user id the table shows before abbreviating it. */
@@ -32,7 +32,7 @@ const COLUMN_KEYS = 'admin.aiConsumption.users.columns';
 @Component({
   selector: 'app-users-table',
   standalone: true,
-  imports: [GenericTable, GenericTableCell, TPipe],
+  imports: [GenericTable, GenericTableCell],
   template: `
     <generic-table
       class="users-table"
@@ -100,17 +100,18 @@ export class UsersTableComponent {
 
   /** Rows the generic table renders, with the phrases already translated. */
   readonly rows = computed<GenericTableRow[]>(() => {
-    const lang = this.i18n.lang();
+    this.i18n.lang();
+    const locale = this.i18n.locale();
     const isProfessor = this.role() === 'PROFESSOR';
     return this.users().map(user => ({
       user: this.userLabel(user.userId),
       fullId: this.directoryNames().has(user.userId) ? '' : user.userId,
       id: abbreviateUuid(user.userId, UUID_VISIBLE),
       course: abbreviateUuid(user.courseCohortId, UUID_VISIBLE),
-      allocated: this.moneyCell(user.allocatedUsd, isProfessor, lang),
+      allocated: this.moneyCell(user.allocatedUsd, isProfessor, locale),
       allocatedNoApplicable: isProfessor && isNotApplicableAmount(user.allocatedUsd),
-      consumed: this.moneyCell(user.consumedUsd, false, lang),
-      remaining: this.moneyCell(user.remainingUsd, isProfessor, lang),
+      consumed: this.moneyCell(user.consumedUsd, false, locale),
+      remaining: this.moneyCell(user.remainingUsd, isProfessor, locale),
       remainingNoApplicable: isProfessor && isNotApplicableAmount(user.remainingUsd),
       calls: String(user.calls),
       tokens: String(user.tokens),
@@ -143,10 +144,10 @@ export class UsersTableComponent {
   }
 
   /** Amount to print, honoring the "not applicable" sentinel of a professor. */
-  private moneyCell(amount: string, isProfessor: boolean, lang: string): string {
+  private moneyCell(amount: string, isProfessor: boolean, locale: string): string {
     return isProfessor && isNotApplicableAmount(amount)
       ? this.i18n.t('admin.aiConsumption.users.noApplicable')
-      : formatUsd(amount, localeOf(lang));
+      : moneyOf(amount, locale);
   }
 
   /** Header of a column of the users table. */
@@ -155,15 +156,4 @@ export class UsersTableComponent {
   ): string {
     return this.i18n.t(`${COLUMN_KEYS}.${column}`);
   }
-}
-
-/**
- * Locale of the language read by the screen. The consumption table prints amounts with the
- * separators of this locale; the admin reads money in their own language.
- *
- * @param lang language code of the active session.
- * @returns the BCP 47 locale to format with.
- */
-function localeOf(lang: string): string {
-  return lang === 'en' ? 'en-US' : 'es-AR';
 }

@@ -12,9 +12,6 @@ import { DecimalUsd } from './decimal-usd';
 /** The value the service sends in the fields a professor does not have. */
 export const NOT_APPLICABLE_AMOUNT = '0.0000';
 
-/** Placeholder the screen shows where a professor has no money. */
-export const NOT_APPLICABLE_LABEL = 'No aplica';
-
 /** How many characters of the head of a UUID the abbreviation keeps. */
 const UUID_PREFIX_LENGTH = 8;
 

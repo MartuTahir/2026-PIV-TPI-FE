@@ -1,6 +1,5 @@
 import {
   NOT_APPLICABLE_AMOUNT,
-  NOT_APPLICABLE_LABEL,
   abbreviateUuid,
   isNotApplicableAmount,
 } from './ai-consumption-users-format';
@@ -46,10 +45,10 @@ describe('abbreviateUuid', () => {
 
   it('keeps the whole id reachable through the phrase used by the screen', () => {
     // GIVEN / WHEN
-    const label = `${NOT_APPLICABLE_LABEL} ${abbreviateUuid(UUID)}`;
+    const label = abbreviateUuid(UUID);
 
     // THEN: the head is under the ellipsis, the full id stays an attribute elsewhere
-    expect(label).toContain('No aplica');
+    expect(label).toContain('\u2026');
     expect(abbreviateUuid(UUID)).not.toBe(UUID);
   });
 });

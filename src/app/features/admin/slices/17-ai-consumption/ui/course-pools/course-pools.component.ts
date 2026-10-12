@@ -1,33 +1,45 @@
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
-import { GenericCard } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCard } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { formatUsd } from '../../data-access/decimal-usd';
+import {
+  CONSUMPTION_UUID_VISIBLE,
+  abbreviateUuid,
+  moneyOf,
+} from '../../data-access/ai-consumption-format';
 import { CoursePool } from '../../data-access/ai-consumption.models';
 
 /**
- * Presentational list of the course pools of the current page of the users consumption screen:
- * one card per course with its total, its allocated part and the part still available. The pools
- * come from the same answer as the rows, so they always match what the page shows.
+ * Presentational list of the course pools of the current page: one card per course with its
+ * total, its allocated part and the part still available, plus a "Fijar total" action that names
+ * the course it edits. The pools come from the same answer as the rows, so they always match
+ * what the page shows.
  */
 @Component({
   selector: 'app-course-pools',
   standalone: true,
-  imports: [GenericCard, TPipe],
+  imports: [GenericButton, GenericCard, TPipe],
   template: `
     <section class="pools" aria-labelledby="pools-title">
       <h3 id="pools-title" class="pools-title">
         {{ 'admin.aiConsumption.users.pools.title' | t }}
       </h3>
       @if (pools().length === 0) {
-        <p class="pools-empty">{{ 'admin.aiConsumption.users.emptyDescription' | t }}</p>
+        <p class="pools-empty">{{ 'admin.aiConsumption.users.pools.empty' | t }}</p>
       } @else {
         <div class="pools-grid">
           @for (pool of pools(); track pool.courseCohortId) {
-            <article class="pool-card" [attr.aria-label]="poolLabel(pool)">
-              <p class="pool-course">{{ poolLabel(pool) }}</p>
+            <generic-card class="pool-card" padding="sm" [attr.aria-label]="cardLabel(pool)">
+              <div class="pool-head">
+                <p class="pool-course" [attr.title]="pool.courseCohortId">
+                  {{ courseLabel(pool.courseCohortId) }}
+                </p>
+                <generic-button variant="ghost" size="sm" (click)="fixTotal(pool)">
+                  {{ 'admin.aiConsumption.users.pools.setBudget' | t }}
+                </generic-button>
+              </div>
               <dl class="pool-values">
                 <div>
                   <dt>{{ 'admin.aiConsumption.users.pools.total' | t }}</dt>
@@ -42,7 +54,7 @@ import { CoursePool } from '../../data-access/ai-consumption.models';
                   <dd>{{ availableCell(pool) }}</dd>
                 </div>
               </dl>
-            </article>
+            </generic-card>
           }
         </div>
       }
@@ -67,13 +79,17 @@ import { CoursePool } from '../../data-access/ai-consumption.models';
       gap: 0.75rem;
     }
     .pool-card {
-      padding: 0.75rem 1rem;
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      background: var(--tpi-surface);
+      display: grid;
+      gap: 0.5rem;
+    }
+    .pool-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
     }
     .pool-course {
-      margin: 0 0 0.5rem;
+      margin: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.75rem;
       color: var(--tpi-text-secondary);
@@ -106,33 +122,38 @@ export class CoursePoolsComponent {
   /** Pools of the courses of the current page. */
   readonly pools = input.required<CoursePool[]>();
 
-  /** Visible name of a course in the pool, from the directory when it is known. */
+  /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /** The ADMIN asked to fix the total of a specific course. */
+  readonly fixTotalRequested = output<string>();
+
+  /** Total of a course, printed in the locale of the user. */
   protected readonly totalCell = (pool: CoursePool): string =>
-    courseCell(pool.totalUsd, $localeOf(this.i18n.lang()));
+    moneyOf(pool.totalUsd, this.i18n.locale());
+
+  /** Allocated part of a course, printed in the locale of the user. */
   protected readonly allocatedCell = (pool: CoursePool): string =>
-    courseCell(pool.allocatedUsd, $localeOf(this.i18n.lang()));
+    moneyOf(pool.allocatedUsd, this.i18n.locale());
+
+  /** Available part of a course, printed in the locale of the user. */
   protected readonly availableCell = (pool: CoursePool): string =>
-    courseCell(pool.availableUsd, $localeOf(this.i18n.lang()));
+    moneyOf(pool.availableUsd, this.i18n.locale());
 
-  /** Label of a course: its name, or an abbreviated id. */
-  protected poolLabel(pool: CoursePool): string {
-    const name = this.courseNames().get(pool.courseCohortId);
-    if (name) {
-      return name;
-    }
-    const id = pool.courseCohortId;
-    return id.length <= 12 ? id : `${id.slice(0, 12)}…`;
+  /** Accessible label of a pool card, naming the course it edits. */
+  protected cardLabel(pool: CoursePool): string {
+    return this.i18n.t('admin.aiConsumption.users.pools.setBudgetLabel', {
+      id: this.courseLabel(pool.courseCohortId),
+    });
   }
-}
 
-/** Locale of the pool amounts, from the active language. */
-function $localeOf(lang: string): string {
-  return lang === 'en' ? 'en-US' : 'es-AR';
-}
+  /** Label of a course: its resolved name, or an abbreviated id. */
+  protected courseLabel(courseId: string): string {
+    return this.courseNames().get(courseId) ?? abbreviateUuid(courseId, CONSUMPTION_UUID_VISIBLE);
+  }
 
-/** Money of a course to print, from its exact string. */
-function courseCell(amount: string, locale: string): string {
-  return formatUsd(amount, locale);
+  /** Asks the page to fix the total of the course of this card. */
+  protected fixTotal(pool: CoursePool): void {
+    this.fixTotalRequested.emit(pool.courseCohortId);
+  }
 }

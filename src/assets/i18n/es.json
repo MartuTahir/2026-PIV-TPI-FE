@@ -2368,14 +2368,18 @@
           "total": "Total",
           "allocated": "Asignado",
           "available": "Disponible",
-          "course": "Curso {{ id }}"
+          "course": "Curso {{ id }}",
+          "empty": "No hay bolsas de cursos en esta pagina.",
+          "setBudget": "Fijar total",
+          "setBudgetLabel": "Fijar el total del curso {{ id }}"
         },
         "pager": {
           "noun": "usuarios",
           "summary": "Usuarios {{ from }}–{{ to }} de {{ total }}",
           "previous": "Página anterior",
           "next": "Página siguiente",
-          "page": "Página {{ number }} de {{ totalPages }}"
+          "page": "Página {{ number }} de {{ totalPages }}",
+          "nav": "Paginación de usuarios"
         },
         "setBudget": "Fijar total del curso",
         "saving": "Guardando…",
@@ -2395,8 +2399,11 @@
           "minimumUsd": "El mínimo aceptado es {{ minimum }}.",
           "cancel": "Cancelar",
           "sending": "Guardando…",
-          "save": "Guardar total"
-        }
+          "save": "Guardar total",
+          "invalidAmount": "El monto debe ser un numero positivo con hasta 4 decimales.",
+          "reasonRequired": "Contanos el motivo del cambio."
+        },
+        "setBudgetEmpty": "Sin curso para editar"
       }
     },
     "backoffice": {

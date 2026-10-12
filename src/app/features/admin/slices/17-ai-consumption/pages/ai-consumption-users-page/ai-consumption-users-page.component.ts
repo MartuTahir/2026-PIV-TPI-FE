@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+
+import { catchError, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -107,8 +116,6 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           [directoryNames]="directoryNames()"
         />
 
-        <app-course-pools [pools]="pools()" />
-
         <div class="pager-row" aria-live="polite">
           <p class="pager-summary">
             {{
@@ -118,23 +125,38 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           </p>
           <generic-pagination
             class="pager"
-            noun="users"
+            [noun]="'admin.aiConsumption.users.pager.noun' | t"
             [page]="page()"
             [pageSize]="pageSize"
             [pageSizeOptions]="[]"
             [total]="data.page.totalElements"
-            summaryText=" "
+            [navLabel]="'admin.aiConsumption.users.pager.nav' | t"
+            [previousLabel]="'admin.aiConsumption.users.pager.previous' | t"
+            [nextLabel]="'admin.aiConsumption.users.pager.next' | t"
             (pageChange)="setPage($event)"
           />
         </div>
-
-        <div class="budget-actions">
-          <generic-button variant="primary" size="sm" (click)="openBudget()">
-            {{ 'admin.aiConsumption.users.setBudget' | t }}
-          </generic-button>
-        </div>
       }
     </app-consumption-state>
+
+    <!-- The pools and the fix action stay outside the empty state: a course with no usage yet
+         has no rows but still needs its budget set (Luciano's review point 5). -->
+    <app-course-pools
+      [pools]="pools()"
+      [courseNames]="courseNames()"
+      (fixTotalRequested)="openBudgetFor($event)"
+    />
+
+    <div class="budget-actions">
+      <generic-button
+        variant="primary"
+        size="sm"
+        [disabled]="budgetOpen() || budgetSending()"
+        (click)="openBudget()"
+      >
+        {{ 'admin.aiConsumption.users.setBudget' | t }}
+      </generic-button>
+    </div>
 
     <app-set-course-budget-drawer
       [open]="budgetOpen()"
@@ -239,6 +261,15 @@ export class AiConsumptionUsersPageComponent {
   /** Pools replaced right after the ADMIN fixed a total; an empty map leaves the page answer. */
   private readonly poolsOverlay = signal<ReadonlyMap<string, CoursePool>>(new Map());
 
+  constructor() {
+    // A new page (role, course, page number or a retry) replaces the server answer, so the local
+    // overlay of a fixed total no longer applies to that page: it is dropped on the next request.
+    effect(() => {
+      this.query();
+      this.poolsOverlay.set(new Map());
+    });
+  }
+
   /** The failure of the last request, read for the shared state component. */
   readonly problem = computed<ConsumptionProblem | null>(() => {
     const error = this.usersResource.error();
@@ -261,8 +292,13 @@ export class AiConsumptionUsersPageComponent {
     return directoryNameMap(this.usersByName() ?? [], ids);
   });
 
-  /** Users the directory lists once; shared by every page of the screen. */
-  private readonly usersByName = toSignal(this.adminUsers.listUsers(), { initialValue: [] });
+  /** Users the directory lists once; shared by every page of the screen. A directory failure
+   * (403, 5xx or no network) degrades to an empty list, so the ids keep abbreviations and the
+   * consumption table still renders: names are an ornament, never a gate. */
+  private readonly usersByName = toSignal(
+    this.adminUsers.listUsers().pipe(catchError(() => of([]))),
+    { initialValue: [] },
+  );
 
   /** First row of the page for the pager summary. */
   readonly rangeFrom = computed(() => (this.result() ? this.page() * PAGE_SIZE + 1 : 0));
@@ -300,15 +336,35 @@ export class AiConsumptionUsersPageComponent {
   readonly budgetCourse = signal('');
 
   /**
-   * Opens the drawer over the first course of the current page.
+   * Names the page knows for the pools; the consumption service never returns course names, and
+   * the Courses feature is not wired here yet, so this stays empty and the cards abbreviate ids.
    */
-  openBudget(): void {
-    const data = this.result();
-    const course = data?.coursePools[0]?.courseCohortId ?? data?.items[0]?.courseCohortId ?? '';
-    this.budgetCourse.set(course);
+  readonly courseNames = computed(() => new Map<string, string>());
+
+  /**
+   * Opens the drawer over a course. The ADMIN picks it from its pool card (the card's "Fijar
+   * total" emits the id); the page-wide action falls back to the course of the filter, or the
+   * first pool of the page when there is no filter.
+   *
+   * @param courseId course to edit; omitted picks the filtered or the first one.
+   */
+  openBudget(courseId?: string): void {
+    const chosen = courseId ?? this.courseCohortId() ?? this.firstPoolCourse();
+    this.budgetCourse.set(chosen);
     this.budgetMinimum.set(null);
     this.budgetError.set('');
     this.budgetOpen.set(true);
+  }
+
+  /** Opens the drawer for the course of the pool card the ADMIN clicked. */
+  openBudgetFor(courseId: string): void {
+    this.openBudget(courseId);
+  }
+
+  /** Course of the first pool of the current page, or an empty value when there is none. */
+  private firstPoolCourse(): string {
+    const data = this.result();
+    return data?.coursePools[0]?.courseCohortId ?? '';
   }
 
   closeBudget(): void {

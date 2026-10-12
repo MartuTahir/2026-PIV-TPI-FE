@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -15,15 +16,16 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { isValidUsdAmount } from '../../data-access/decimal-usd';
 import { CourseBudgetRequest } from '../../data-access/ai-consumption.models';
+import { courseLabelOf } from '../../data-access/ai-consumption-format';
 
 /** Highest number of characters the reason accepts. */
 export const REASON_MAX_LENGTH = 500;
 
-/** Message shown when the amount is not the shape the service accepts. */
-export const INVALID_AMOUNT_MESSAGE = 'El monto debe ser un numero positivo con hasta 4 decimales.';
+/** Translation key of the "amount is not a valid shape" message. */
+export const INVALID_AMOUNT_KEY = 'admin.aiConsumption.users.budget.invalidAmount';
 
-/** Message shown when the reason is blank. */
-export const REASON_REQUIRED_MESSAGE = 'Contanos el motivo del cambio.';
+/** Translation key of the "reason is mandatory" message. */
+export const REASON_REQUIRED_KEY = 'admin.aiConsumption.users.budget.reasonRequired';
 
 /** Translation key of the message that tells how low the total may go. */
 export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
@@ -56,14 +58,12 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
     >
       <form
         class="budget-form"
-        aria-label="Fijar el total del curso"
+        [attr.aria-label]="'admin.aiConsumption.users.budget.title' | t"
         (submit)="$event.preventDefault(); submit()"
       >
         <div class="read-only-course">
           <p class="label">{{ 'admin.aiConsumption.users.budget.courseLabel' | t }}</p>
-          <p class="value" [attr.title]="courseId()">
-            {{ courseLabel() }}
-          </p>
+          <p class="value" [attr.title]="courseId()">{{ courseLabel() }}</p>
         </div>
 
         <generic-input
@@ -175,30 +175,42 @@ export class SetCourseBudgetDrawerComponent {
   readonly amount = signal('');
   readonly reason = signal('');
 
+  constructor() {
+    // A drawer keeps the values of the last submission. Reopening it for another course must
+    // start empty, so a leftover total is never sent to a different course by mistake.
+    effect(() => {
+      if (this.open()) {
+        this.amount.set('');
+        this.reason.set('');
+      }
+    });
+  }
+
   readonly amountError = computed(() => {
     const min = this.minimumUsd();
     const value = this.amount();
     if (value && !isValidUsdAmount(value)) {
-      return INVALID_AMOUNT_MESSAGE;
+      return this.i18n.t(INVALID_AMOUNT_KEY);
     }
     return min ? this.i18n.t(MINIMUM_USD_KEY, { minimum: min }) : '';
   });
 
   protected readonly reasonError = computed(() =>
-    this.reason().trim() === '' ? REASON_REQUIRED_MESSAGE : '',
+    this.reason().trim() === '' ? this.i18n.t(REASON_REQUIRED_KEY) : '',
   );
 
   /** Short label of the course, so the drawer does not repeat the whole UUID. */
-  protected readonly courseLabel = computed(() => {
-    const id = this.courseId();
-    return id.length <= 12 ? id : `${id.slice(0, 12)}\u2026`;
-  });
+  protected readonly courseLabel = computed(() => courseLabelOf(this.courseId()));
 
   /**
-   * Emits the payload when the client-side validation passes. The page performs the request, so
-   * the values stay here until a success resets them (the page owns the reset through `open`).
+   * Emits the payload when the client-side validation passes. A submission already in flight is
+   * ignored (the Enter key fires the form while the buttons are disabled), so one request at a
+   * time: without an Idempotency-Key a double submit would mint two budget versions.
    */
   protected submit(): void {
+    if (this.sending()) {
+      return;
+    }
     const value = this.amount().trim();
     if (!isValidUsdAmount(value) || this.reason().trim() === '') {
       return;

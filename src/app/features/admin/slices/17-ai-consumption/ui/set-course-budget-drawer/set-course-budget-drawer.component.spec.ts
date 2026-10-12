@@ -3,9 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import {
-  INVALID_AMOUNT_MESSAGE,
+  INVALID_AMOUNT_KEY,
   REASON_MAX_LENGTH,
-  REASON_REQUIRED_MESSAGE,
+  REASON_REQUIRED_KEY,
   SetCourseBudgetDrawerComponent,
 } from './set-course-budget-drawer.component';
 
@@ -55,7 +55,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
   it('renders the drawer open with the course and the estimated note', () => {
     // THEN
     expect(host().querySelector('generic-drawer')).not.toBeNull();
-    expect(text()).toContain('34f19b88-106\u2026');
+    expect(text()).toContain('34f19b88\u2026');
     expect(text()).toContain('Total del curso');
     expect(text()).toContain('Motivo');
   });
@@ -68,6 +68,38 @@ describe('SetCourseBudgetDrawerComponent', () => {
 
     // THEN
     expect(submitted).toEqual([{ totalUsd: '50.0000', reason: 'Cuatrimestre 2026' }]);
+  });
+
+  it('does not emit again while the mutation is in flight (Enter double submit)', () => {
+    // GIVEN
+    setAmount('50.0000');
+    setReason('Cuatrimestre 2026');
+    fixture.componentRef.setInput('sending', true);
+    fixture.detectChanges();
+
+    // WHEN: the form fires submit too (e.g. Enter on the input)
+    save();
+
+    // THEN: no second payload, one version only
+    expect(submitted).toEqual([]);
+  });
+
+  it('starts empty every time it opens, so a leftover total is never resent', () => {
+    // GIVEN: a previous submission filled the fields
+    setAmount('50.0000');
+    setReason('Cuatrimestre 2026');
+
+    // WHEN: the drawer closes and opens again for another course
+    component.closed.emit();
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    // THEN: the old amount and reason are gone
+    expect(component.amount()).toBe('');
+    expect(component.reason()).toBe('');
   });
 
   it('keeps leading decimals and spaces out of the payload', () => {
@@ -99,7 +131,7 @@ describe('SetCourseBudgetDrawerComponent', () => {
 
     // THEN
     expect(submitted).toEqual([]);
-    expect(text()).toContain(REASON_REQUIRED_MESSAGE);
+    expect(text()).toContain('motivo del cambio');
   });
 
   it('shows the lowest amount accepted when the service refuses the total', () => {
@@ -150,7 +182,9 @@ describe('SetCourseBudgetDrawerComponent', () => {
     // GIVEN / WHEN: an invalid shape is typed
     setAmount('abc');
 
-    // THEN
-    expect(component.amountError()).toBe(INVALID_AMOUNT_MESSAGE);
+    // THEN: the translation of the invalid-amount key
+    expect(component.amountError()).toContain('4 decimales');
+    expect(REASON_REQUIRED_KEY).toContain('reasonRequired');
+    expect(INVALID_AMOUNT_KEY).toContain('invalidAmount');
   });
 });
