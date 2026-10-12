@@ -1,9 +1,11 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { EMPTY, Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
+import { SILENT_AUTH_CHECK } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -114,6 +116,7 @@ export class ChallengeAttemptService {
     return this.http
       .get<ApiResponse<GateDecision>>(
         `/roadmap/courses/${courseId}/students/${studentId}/nodes/${nodeId}/eligibility`,
+        { context: new HttpContext().set(SILENT_AUTH_CHECK, true) },
       )
       .pipe(
         map(response => ({
