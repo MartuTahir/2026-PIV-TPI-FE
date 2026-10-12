@@ -5,7 +5,7 @@ import { Observable, tap } from 'rxjs';
 import { HttpGenericService } from '../../../../core/http';
 
 import {
-  BANK_PAGE_SIZE,
+  BANK_LIST_PAGE_SIZE,
   BANK_SEARCH_MAX_LENGTH,
   BankPage,
   BankSort,
@@ -101,7 +101,7 @@ export class TheoryBankService {
     bankPageRequest({
       type: this.typeFilter(),
       page: this.pageIndex(),
-      size: BANK_PAGE_SIZE,
+      size: BANK_LIST_PAGE_SIZE,
       q: this.searchText(),
       sort: this.sortOrder(),
     }),

@@ -297,6 +297,15 @@ describe('TheoryBankPageComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
   });
 
+  it('keeps the header to the title, the count and the actions', () => {
+    fixture = TestBed.createComponent(TheoryBankPageComponent);
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('Banco de preguntas');
+    expect(pageText()).not.toContain('Las preguntas que cargaste');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-subtitle')).toBeNull();
+  });
+
   it('shows a success banner when created query param is present and lets user dismiss it', () => {
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -305,20 +314,20 @@ describe('TheoryBankPageComponent', () => {
     fixture.componentRef.setInput('created', '42');
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Pregunta creada exitosamente');
-    expect(pageText()).toContain('#42');
+    expect(pageText()).toContain('Pregunta #42 creada');
+    expect(pageText()).not.toContain('ya está guardada');
     expect(resetFilters).toHaveBeenCalled();
     expect(reload).toHaveBeenCalled();
 
     const host = fixture.nativeElement as HTMLElement;
     const dismissBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
-      btn.textContent?.includes('Cerrar aviso'),
+      btn.textContent?.includes('Cerrar'),
     );
     expect(dismissBtn).toBeDefined();
     dismissBtn?.click();
     fixture.detectChanges();
 
-    expect(pageText()).not.toContain('Pregunta creada exitosamente');
+    expect(pageText()).not.toContain('Pregunta #42 creada');
     expect(navigateSpy).toHaveBeenCalledWith([], {
       queryParams: { created: null },
       queryParamsHandling: 'merge',

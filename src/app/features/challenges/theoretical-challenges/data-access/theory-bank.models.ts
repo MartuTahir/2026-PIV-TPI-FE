@@ -86,6 +86,9 @@ export interface TheoryItem extends TheoryItemBase {
 /** Questions per page the bank asks for; the service accepts 1 to 50. */
 export const BANK_PAGE_SIZE = 10;
 
+/** Questions per page of the bank page: eight rows fit the screen without scrolling. */
+export const BANK_LIST_PAGE_SIZE = 8;
+
 /** Longest search text the service accepts for the bank (`q`). */
 export const BANK_SEARCH_MAX_LENGTH = 100;
 
