@@ -4,6 +4,42 @@
   gap: 1.5rem;
 }
 
+/* One column by default: the wrappers do not exist for the layout. */
+.item-form-lead,
+.item-form-answer {
+  display: contents;
+}
+
+/* Question editor: statement on the left, answer on the right, each scrolling on its own if long. */
+:host(.columns) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.25rem;
+  height: 100%;
+  min-height: 0;
+}
+
+:host(.columns) .item-form-lead,
+:host(.columns) .item-form-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (width <= 64rem) {
+  :host(.columns) {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  :host(.columns) .item-form-lead,
+  :host(.columns) .item-form-answer {
+    overflow-y: visible;
+  }
+}
+
 .form-section {
   border: 1px solid var(--tpi-border);
   border-radius: 0.5rem;
@@ -288,4 +324,131 @@
   display: flex;
   gap: 0.75rem;
   padding-top: 0.5rem;
+}
+
+/* CLOZE (HU40): one card per blank, with its subtype, its points and its key */
+.cloze-blank-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px dashed var(--tpi-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.cloze-blank-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.cloze-blank-title {
+  font-weight: 600;
+  align-self: center;
+}
+
+.cloze-blank-type {
+  flex: 1 1 12rem;
+}
+
+.cloze-blank-points {
+  flex: 0 1 7rem;
+}
+
+.cloze-numeric-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.cloze-numeric-row > * {
+  flex: 1 1 10rem;
+}
+
+/* CALCULATED (HU38): one row per variable, its name, its range and its kind */
+.calc-variable-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.calc-variable-row > * {
+  flex: 1 1 8rem;
+}
+
+.calc-variable-row > generic-button {
+  flex: 0 0 auto;
+}
+
+.numeric-fields-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+@media (width <= 44rem) {
+  .numeric-fields-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Missing Word (HU37) */
+.mw-toolbar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mw-gaps-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-top: 1px solid var(--tpi-border);
+  padding-top: 1.25rem;
+}
+
+.mw-gaps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.mw-gap-card {
+  padding: 1rem;
+  border-radius: 0.375rem;
+  background: var(--bg-app);
+  border: 1px solid var(--tpi-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mw-gap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Code under the statement: monospace, and the indentation the professor typed is kept. */
+.code-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.code-toolbar generic-select {
+  flex: 0 1 12rem;
+}
+
+.code-source ::ng-deep textarea {
+  font-family: var(--font-mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
+  font-size: 0.875rem;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.add-code {
+  align-self: flex-start;
 }

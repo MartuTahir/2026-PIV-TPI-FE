@@ -47,6 +47,33 @@ describe('QuizListTableComponent', () => {
     });
   });
 
+  describe('mode column (H7)', () => {
+    it('shows Arcade for an arcade content and Clásico for a classic one', () => {
+      const rows = toQuizRows([
+        summary({ contentId: 'a', presentationMode: 'ARCADE' }),
+        summary({ contentId: 'c', presentationMode: 'CLASSIC' }),
+      ]);
+
+      expect(rows.map(row => row.mode)).toEqual(['Arcade', 'Clásico']);
+    });
+
+    it('reads a content without a mode as classic', () => {
+      const [row] = toQuizRows([summary()]);
+
+      expect(row.mode).toBe('Clásico');
+    });
+
+    it('renders the "Modo" column', () => {
+      const fixture = TestBed.createComponent(QuizListTableComponent);
+      fixture.componentRef.setInput('items', [summary({ presentationMode: 'ARCADE' })]);
+      fixture.detectChanges();
+
+      const shown = (fixture.nativeElement as HTMLElement).textContent?.replace(/s+/g, ' ') ?? '';
+      expect(shown).toContain('Modo');
+      expect(shown).toContain('Arcade');
+    });
+  });
+
   it('renders an "Escala" column with the scale of each content', () => {
     const fixture = TestBed.createComponent(QuizListTableComponent);
     fixture.componentRef.setInput('items', [summary({ gradeScale: 10 })]);

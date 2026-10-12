@@ -58,6 +58,15 @@
   border-top: 1px solid rgb(255 255 255 / 15%);
 }
 
+/*
+ * The global ring (--focus-glow, 35% opaque) comes out at 1.56:1 over the rail, under the 3:1 that
+ * WCAG 2.4.11 and 1.4.11 ask for. The solid accent of the theme reaches 4.5:1 on the same background.
+ */
+.tpi-rail-item:focus-visible {
+  outline: 3px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 /* Keyboard users get the same label tooltip that pointer users get on hover. */
 .tpi-rail-item:focus-visible::after {
   opacity: 1;

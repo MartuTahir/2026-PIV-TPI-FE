@@ -1,0 +1,344 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { TheoryTranslate } from './theory-translate';
+
+import {
+  DifficultyPercent,
+  GenerationDocumentReference,
+  GenerationMaterialDocument,
+  GenerationRequestPayload,
+  GeneratorProblem,
+  TypePercent,
+} from './question-generator.models';
+
+/** Fewest questions a request may ask for. */
+export const MIN_QUESTIONS = 1;
+/** Most questions a request may ask for (`llm.generator.*` default). */
+export const MAX_QUESTIONS = 30;
+/** Most documents a request may use. */
+export const MAX_DOCUMENTS = 5;
+/** Longest focus topic llm-service accepts. */
+export const FOCUS_TOPIC_MAX_LENGTH = 200;
+/** Longest instructions llm-service accepts. */
+export const INSTRUCTIONS_MAX_LENGTH = 1000;
+/** Every split, by type and by difficulty, adds up to this. */
+export const FULL_PERCENT = 100;
+
+/** Wait between status checks during the first minute. */
+export const POLL_FAST_MS = 3_000;
+/** Wait between status checks after the first minute. */
+export const POLL_SLOW_MS = 10_000;
+/** How long the fast checks last. */
+export const POLL_FAST_WINDOW_MS = 60_000;
+
+/** One document chosen in the form, with the page range typed by the professor. */
+export interface GenerationFormDocument {
+  documentId: string;
+  pageFrom: number | null;
+  pageTo: number | null;
+}
+
+/** Everything the professor fills in before asking for a generation. */
+export interface GenerationFormValue {
+  totalQuestions: number;
+  typePercent: TypePercent;
+  difficultyPercent: DifficultyPercent;
+  documents: GenerationFormDocument[];
+  focusTopic: string;
+  instructions: string;
+}
+
+/** Field of the form an error message belongs to. */
+export type GenerationFormField =
+  | 'totalQuestions'
+  | 'typePercent'
+  | 'difficultyPercent'
+  | 'documents'
+  | 'focusTopic'
+  | 'instructions';
+
+/** Messages of the invalid fields; an empty object means the form can be sent. */
+export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
+
+/** The split the form starts with: a mix most professors keep. */
+export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
+  totalQuestions: 10,
+  typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+  difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+  documents: [],
+  focusTopic: '',
+  instructions: '',
+};
+
+const isWholePercent = (value: number): boolean =>
+  Number.isInteger(value) && value >= 0 && value <= FULL_PERCENT;
+
+/**
+ * Checks a split by type or by difficulty.
+ * @param split the percentage of each part
+ * @param what what the split is about, for the message ("tipo", "dificultad")
+ * @returns the message to show, or undefined when it is valid
+ */
+const splitError = (split: object, what: string, t: TheoryTranslate): string | undefined => {
+  const values = Object.values(split) as number[];
+  if (!values.every(isWholePercent)) {
+    return t('theoretical.generator.validation.wholePercent', { field: what });
+  }
+  const total = values.reduce((sum, value) => sum + value, 0);
+  return total === FULL_PERCENT
+    ? undefined
+    : t('theoretical.generator.validation.split', { field: what, total });
+};
+
+/**
+ * Checks the chosen documents against the course material.
+ * @param documents the documents chosen in the form
+ * @param material the documents the generator can read
+ * @returns the message to show, or undefined when they are valid
+ */
+const documentsError = (
+  documents: GenerationFormDocument[],
+  material: GenerationMaterialDocument[],
+  t: TheoryTranslate,
+): string | undefined => {
+  if (documents.length === 0) {
+    return t('theoretical.generator.validation.documentRequired');
+  }
+  if (documents.length > MAX_DOCUMENTS) {
+    return t('theoretical.generator.validation.documentLimit', { max: MAX_DOCUMENTS });
+  }
+  const ids = documents.map(document => document.documentId);
+  if (new Set(ids).size !== ids.length) {
+    return t('theoretical.generator.validation.documentDuplicate');
+  }
+  for (const chosen of documents) {
+    const known = material.find(document => document.id === chosen.documentId);
+    if (!known) {
+      return t('theoretical.generator.validation.documentMissing');
+    }
+    const { pageFrom, pageTo } = chosen;
+    const outOfRange = (page: number | null): boolean =>
+      page !== null && (!Number.isInteger(page) || page < 1 || page > known.pageCount);
+    if (outOfRange(pageFrom) || outOfRange(pageTo)) {
+      return t('theoretical.generator.validation.pages', {
+        name: known.name,
+        count: known.pageCount,
+      });
+    }
+    if (pageFrom !== null && pageTo !== null && pageFrom > pageTo) {
+      return t('theoretical.generator.validation.pageOrder', { name: known.name });
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Checks the form before sending it, so a request is not spent on a 400.
+ * llm-service validates again; its answer is the final word.
+ * @param value what the professor filled in
+ * @param material the documents the generator can read for the cohort
+ * @returns the message of each invalid field
+ */
+export const validateGenerationForm = (
+  value: GenerationFormValue,
+  material: GenerationMaterialDocument[],
+  t: TheoryTranslate = key => key,
+): GenerationFormErrors => {
+  const errors: GenerationFormErrors = {};
+  const total = value.totalQuestions;
+  if (!Number.isInteger(total) || total < MIN_QUESTIONS || total > MAX_QUESTIONS) {
+    errors.totalQuestions = t('theoretical.generator.validation.questionCount', {
+      min: MIN_QUESTIONS,
+      max: MAX_QUESTIONS,
+    });
+  }
+  const typeError = splitError(value.typePercent, t('theoretical.generator.fields.type'), t);
+  if (typeError) {
+    errors.typePercent = typeError;
+  }
+  const difficultyError = splitError(
+    value.difficultyPercent,
+    t('theoretical.generator.fields.difficulty'),
+    t,
+  );
+  if (difficultyError) {
+    errors.difficultyPercent = difficultyError;
+  }
+  const documentError = documentsError(value.documents, material, t);
+  if (documentError) {
+    errors.documents = documentError;
+  }
+  if (value.focusTopic.trim().length > FOCUS_TOPIC_MAX_LENGTH) {
+    errors.focusTopic = t('theoretical.generator.validation.focus', {
+      max: FOCUS_TOPIC_MAX_LENGTH,
+    });
+  }
+  if (value.instructions.trim().length > INSTRUCTIONS_MAX_LENGTH) {
+    errors.instructions = t('theoretical.generator.validation.instructions', {
+      max: INSTRUCTIONS_MAX_LENGTH,
+    });
+  }
+  return errors;
+};
+
+/**
+ * Turns a valid form into the body of E1. Empty optional fields are left out,
+ * so they do not travel as empty strings.
+ * @param value a form that passed {@link validateGenerationForm}
+ * @returns the request body
+ */
+export const toGenerationPayload = (value: GenerationFormValue): GenerationRequestPayload => {
+  const documents = value.documents.map(({ documentId, pageFrom, pageTo }) => {
+    const reference: GenerationDocumentReference = { documentId };
+    if (pageFrom !== null) {
+      reference.pageFrom = pageFrom;
+    }
+    if (pageTo !== null) {
+      reference.pageTo = pageTo;
+    }
+    return reference;
+  });
+  const payload: GenerationRequestPayload = {
+    kind: 'THEORY',
+    totalQuestions: value.totalQuestions,
+    typePercent: { ...value.typePercent },
+    difficultyPercent: { ...value.difficultyPercent },
+    documents,
+  };
+  const focusTopic = value.focusTopic.trim();
+  if (focusTopic) {
+    payload.focusTopic = focusTopic;
+  }
+  const instructions = value.instructions.trim();
+  if (instructions) {
+    payload.instructions = instructions;
+  }
+  return payload;
+};
+
+/**
+ * How long to wait before checking a request again: every 3 s for a minute,
+ * then every 10 s, so a slow generation does not flood the service.
+ * @param elapsedMs time since the professor started following the request
+ * @returns the wait in milliseconds
+ */
+export const nextPollDelay = (elapsedMs: number): number =>
+  elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
+
+/** Message for the professor when a request ends in `FAILED`, by `failure_code`. */
+export const failureMessage = (
+  failureCode: string | undefined,
+  t: TheoryTranslate = key => key,
+): string => {
+  switch (failureCode) {
+    case 'INSUFFICIENT_MATERIAL':
+      return t('theoretical.generator.failure.insufficient');
+    case 'INVALID_REQUEST':
+      return t('theoretical.generator.failure.invalid');
+    case 'ATTEMPTS_EXHAUSTED':
+      return t('theoretical.generator.failure.exhausted');
+    default:
+      return t('theoretical.generator.failure.generic');
+  }
+};
+
+/**
+ * Says a wait in words.
+ * @param seconds the wait in seconds
+ * @returns "N h M min", "M min" or "menos de un minuto"
+ */
+export const formatWait = (seconds: number, t: TheoryTranslate = key => key): string => {
+  const minutes = Math.ceil(seconds / 60);
+  if (minutes <= 1) {
+    return seconds < 60
+      ? t('theoretical.generator.wait.lessThanMinute')
+      : t('theoretical.generator.wait.minute');
+  }
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) {
+    return t('theoretical.generator.wait.minutes', { minutes });
+  }
+  return rest === 0
+    ? t('theoretical.generator.wait.hours', { hours })
+    : t('theoretical.generator.wait.hoursMinutes', { hours, minutes: rest });
+};
+
+/** What the page shows after a failed call to the generator. */
+export interface GeneratorErrorView {
+  message: string;
+  /** Field messages of a `400 validation_error`. */
+  violations: string[];
+  /** Whether the same action can be retried as is. */
+  retryable: boolean;
+}
+
+const problemOf = (error: HttpErrorResponse): GeneratorProblem =>
+  error.error !== null && typeof error.error === 'object' ? (error.error as GeneratorProblem) : {};
+
+const retryAfterSeconds = (
+  error: HttpErrorResponse,
+  problem: GeneratorProblem,
+): number | undefined => {
+  if (typeof problem.retryAfter === 'number') {
+    return problem.retryAfter;
+  }
+  const header = Number(error.headers?.get('Retry-After'));
+  return Number.isFinite(header) && header > 0 ? header : undefined;
+};
+
+/**
+ * Explains a failed call to the generator, deciding by `status` and `error`
+ * (contract with Tema 07, section 6), never by `detail`.
+ * @param error what the call failed with
+ * @returns the message, the field violations and whether it can be retried
+ */
+export const describeGeneratorError = (
+  error: unknown,
+  t: TheoryTranslate = key => key,
+): GeneratorErrorView => {
+  if (!(error instanceof HttpErrorResponse)) {
+    return {
+      message: t('theoretical.generator.errors.unexpected'),
+      violations: [],
+      retryable: true,
+    };
+  }
+  const problem = problemOf(error);
+  const view = (message: string, retryable = false): GeneratorErrorView => ({
+    message,
+    violations: problem.violations ?? [],
+    retryable,
+  });
+  switch (error.status) {
+    case 0:
+      return view(t('theoretical.generator.errors.offline'), true);
+    case 400:
+      return view(t('theoretical.generator.errors.validation'));
+    case 401:
+      return view(t('theoretical.generator.errors.session'));
+    case 403:
+      return view(t('theoretical.generator.errors.forbidden'));
+    case 404:
+      return view(t('theoretical.generator.errors.notFound'));
+    case 422:
+      return view(t('theoretical.generator.errors.reused'), true);
+    case 429: {
+      if (problem.error === 'budget_exceeded') {
+        return view(t('theoretical.generator.errors.budget'));
+      }
+      const wait = retryAfterSeconds(error, problem);
+      return view(
+        wait === undefined
+          ? t('theoretical.generator.errors.limit')
+          : t('theoretical.generator.errors.limitWait', { wait: formatWait(wait, t) }),
+      );
+    }
+    case 503:
+      return view(t('theoretical.generator.errors.unavailable'), true);
+    case 504:
+      return view(t('theoretical.generator.errors.timeout'), true);
+    default:
+      return view(t('theoretical.generator.errors.generic'), true);
+  }
+};

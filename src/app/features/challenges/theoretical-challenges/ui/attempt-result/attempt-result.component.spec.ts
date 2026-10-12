@@ -63,6 +63,43 @@ describe('AttemptResultComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the code of a question as a code block in the detail, never as a raw fence', () => {
+    fixture = TestBed.createComponent(AttemptResultComponent);
+    fixture.componentRef.setInput('result', GRADED);
+    fixture.componentRef.setInput('questions', [
+      question(10, '¿Qué imprime?\n\n```java\nprint(6);\n```'),
+      ...QUESTIONS.slice(1),
+    ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.result-list generic-code-block')).not.toBeNull();
+    expect(host.textContent).not.toContain('```');
+  });
+
+  describe('without the detail (HU74)', () => {
+    const renderWithoutDetail = (value: AttemptResult): HTMLElement => {
+      fixture = TestBed.createComponent(AttemptResultComponent);
+      fixture.componentRef.setInput('result', value);
+      fixture.componentRef.setInput('questions', QUESTIONS);
+      fixture.componentRef.setInput('detail', false);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('shows the grade but not the list of questions, until the student asks for it', () => {
+      const host = renderWithoutDetail(GRADED);
+
+      expect(text(host)).toContain('Tu nota');
+      expect(host.querySelector('.result-list')).toBeNull();
+      expect(text(host)).not.toContain('preguntas correctas');
+    });
+
+    it('shows the list of questions by default', () => {
+      expect(render(GRADED).querySelector('.result-list')).not.toBeNull();
+    });
+  });
+
   describe('states without a grade (CA3)', () => {
     it('shows nothing while the attempt is open', () => {
       expect(text(render(result('OPEN')))).toBe('');
@@ -87,6 +124,14 @@ describe('AttemptResultComponent', () => {
       const shown = text(render(result('NO_ANSWERS')));
 
       expect(shown).toContain('Entregado sin respuestas');
+      expect(shown).not.toContain('Tu nota');
+    });
+
+    it('HU82 CA8: explains that the professor did not grade in time and the attempt closed without a grade', () => {
+      const shown = text(render(result('CORRECTION_EXPIRED', { correction: 'DEFERRED' })));
+
+      expect(shown).toContain('Venció el plazo de corrección');
+      expect(shown).toContain('sin nota');
       expect(shown).not.toContain('Tu nota');
     });
   });
