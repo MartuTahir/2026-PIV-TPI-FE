@@ -88,6 +88,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'invitations',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
             m => m.CohortInvitationsPageComponent,

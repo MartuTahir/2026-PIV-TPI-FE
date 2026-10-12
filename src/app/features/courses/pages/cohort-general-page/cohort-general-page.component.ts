@@ -12,7 +12,6 @@ import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -91,7 +90,6 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,

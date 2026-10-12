@@ -30,6 +30,7 @@ describe('COURSES_ROUTES', () => {
     for (const subroute of [
       'roster',
       'import',
+      'invitations',
       'pending-requests',
       'attendance',
       'grades',
