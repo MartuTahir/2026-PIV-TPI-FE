@@ -20,6 +20,7 @@ import {
   matchScreen,
 } from '../../../../core/layout/navigation/backoffice-catalog';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { snakeToCamel } from '../../../../core/utils/case-converter.util';
 
 import { BackofficeStatusService } from '../07-admin-dashboard-shell/data-access/backoffice-status.service';
 import { AdminNotificationCenterComponent } from './admin-notification-center.component';
@@ -191,12 +192,27 @@ export class BackofficeShellComponent {
     for (const screen of SUB_SCREENS) {
       const param = matchScreen(path, screen.segments);
       if (param !== null && screen.sectionId === section.id) {
-        trail.push({ id: path, label: this.i18n.t(screen.labelKey, { name: param }) });
+        const name = screen.paramLabelPrefix
+          ? this.nameOfCode(screen.paramLabelPrefix, param)
+          : param;
+        trail.push({ id: path, label: this.i18n.t(screen.labelKey, { name }) });
         break;
       }
     }
     return trail;
   });
+
+  /**
+   * Translated name of a code taken from the URL (a snake_case domain such as `open_answer_grader`).
+   *
+   * @param prefix translation prefix of the codes.
+   * @param code code as it is in the URL.
+   * @returns its name, or the code itself when it has none (an unknown code is shown as it came).
+   */
+  private nameOfCode(prefix: string, code: string): string {
+    const key = `${prefix}.${snakeToCamel(code)}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : code;
+  }
 
   /**
    * Goes to a route of the Backoffice from a tab or the breadcrumb.

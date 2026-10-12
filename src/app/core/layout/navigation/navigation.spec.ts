@@ -45,6 +45,7 @@ describe('shell navigation', () => {
       '/admin/users',
       '/admin/parameters',
       '/admin/llm/providers',
+      '/admin/ai-consumption',
       '/admin/alerts',
       '/admin/reports/builder',
     ]);
