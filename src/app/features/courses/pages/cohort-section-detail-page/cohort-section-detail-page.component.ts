@@ -7,6 +7,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericDropdown,
   GenericIcon,
   GenericMenuItem,
@@ -21,6 +22,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourcesContainerComponent } from '../cohort-general-page/section-resources-container.component';
+import { contentActionItems } from '../../ui/section-content-actions/section-content-actions';
 import {
   SectionFormModalComponent,
   SectionFormValue,
@@ -28,10 +30,12 @@ import {
 
 import { TPipe } from '../../../../core/i18n';
 /**
- * Container page showing the detail of a single cohort section (US #2197 — T1).
+ * Container page showing the detail and materials of a single cohort section.
  *
- * Consumes the real API (GET /course-sections/{id}) and renders
- * loading/error/success states. Read-only for every role in T1 (no write actions).
+ * Consumes GET /course-sections/{id} and sections list to render:
+ * - Section header, title, badges, order, and rich content
+ * - Subsections and activities / resources
+ * - Navigation back to course general view and cross-jump to 3D Roadmap
  */
 @Component({
   selector: 'app-cohort-section-detail-page',
@@ -41,6 +45,7 @@ import { TPipe } from '../../../../core/i18n';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericDropdown,
     GenericIcon,
     GenericSpinner,
@@ -50,12 +55,26 @@ import { TPipe } from '../../../../core/i18n';
   template: `
     <section class="detail-page">
       <nav
-        class="detail-breadcrumb"
+        class="detail-top-nav"
         [attr.aria-label]="'courses.sectionDetail.navegacionDeSecciones' | t"
       >
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          {{ 'courses.sectionDetail.volverASecciones' | t }}
+          {{ 'courses.sectionDetail.volverAGeneral' | t }}
         </generic-button>
+
+        @if (section()) {
+          <generic-button
+            variant="primary"
+            size="sm"
+            [attr.aria-label]="'courses.sectionDetail.abrirEstaSeccionEnEl' | t"
+            (click)="openInRoadmap()"
+          >
+            <span class="btn-content">
+              <generic-icon name="star" [size]="14" />
+              <span>{{ 'courses.sectionDetail.verEnRoadmap3d' | t }}</span>
+            </span>
+          </generic-button>
+        }
       </nav>
 
       <main class="detail-body" aria-live="polite">
@@ -94,6 +113,7 @@ import { TPipe } from '../../../../core/i18n';
                 </span>
               </generic-badge>
             </header>
+
             <div
               class="section-description"
               [innerHTML]="
@@ -109,11 +129,12 @@ import { TPipe } from '../../../../core/i18n';
                 <h2 id="subsections-title">{{ 'courses.sectionDetail.subsecciones' | t }}</h2>
                 <div class="subsection-list">
                   @for (subsection of subsections(); track subsection.id) {
-                    <article class="subsection-card">
-                      <header class="subsection-header">
-                        <span class="subsection-chevron" aria-hidden="true">⌄</span>
-                        <h3>{{ subsection.title }}</h3>
-                      </header>
+                    <generic-disclosure
+                      class="subsection-card"
+                      [title]="subsection.title"
+                      [open]="isSubsectionOpen(subsection.id)"
+                      (openChange)="setSubsectionOpen(subsection.id, $event)"
+                    >
                       @if (subsection.description) {
                         <div
                           class="subsection-description"
@@ -131,7 +152,7 @@ import { TPipe } from '../../../../core/i18n';
                           (itemSelect)="handleContentAction(subsection, $event)"
                         />
                       }
-                    </article>
+                    </generic-disclosure>
                   }
                 </div>
               </section>
@@ -174,8 +195,18 @@ import { TPipe } from '../../../../core/i18n';
       gap: 1.25rem;
     }
 
-    .detail-breadcrumb {
+    .detail-top-nav {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
     }
 
     .detail-body {
@@ -224,6 +255,12 @@ import { TPipe } from '../../../../core/i18n';
       overflow-wrap: anywhere;
     }
 
+    .badge-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
     .subsections {
       display: grid;
       gap: 0.75rem;
@@ -252,41 +289,10 @@ import { TPipe } from '../../../../core/i18n';
       gap: 1rem;
     }
 
-    .subsection-card {
-      display: grid;
-      gap: 1rem;
-      padding: 1rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      background: var(--bg-surface);
-    }
-
-    .subsection-header {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-    }
-
-    .subsection-header h3 {
-      flex: 1;
-      margin: 0;
-      font-size: 1.1rem;
-    }
-
     .content-actions {
       display: flex;
       justify-content: center;
       padding-top: 0.25rem;
-    }
-
-    .subsection-chevron {
-      display: grid;
-      place-items: center;
-      width: 1.75rem;
-      height: 1.75rem;
-      border: 1px solid var(--border-subtle);
-      border-radius: 6px;
-      color: var(--text-primary);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -321,13 +327,23 @@ export class CohortSectionDetailPageComponent {
   readonly isCreateSubsectionOpen = signal(false);
   readonly isCreatingSubsection = signal(false);
   readonly subsectionCreateError = signal('');
+  readonly collapsedSubsections = signal<ReadonlySet<string>>(new Set());
 
-  contentActionItems(canAddSubsection: boolean): GenericMenuItem[] {
-    return [
-      { id: 'add-resource', label: 'Actividad o recurso' },
-      ...(canAddSubsection ? [{ id: 'add-subsection', label: 'Subsección' }] : []),
-    ];
+  isSubsectionOpen(subsectionId: string): boolean {
+    return !this.collapsedSubsections().has(subsectionId);
   }
+
+  setSubsectionOpen(subsectionId: string, open: boolean): void {
+    const collapsed = new Set(this.collapsedSubsections());
+    if (open) {
+      collapsed.delete(subsectionId);
+    } else {
+      collapsed.add(subsectionId);
+    }
+    this.collapsedSubsections.set(collapsed);
+  }
+
+  readonly contentActionItems = contentActionItems;
 
   handleContentAction(section: SectionResponse, item: GenericMenuItem): void {
     if (item.id === 'add-resource') {
@@ -378,6 +394,14 @@ export class CohortSectionDetailPageComponent {
       ['/courses', section.courseCohortId, 'general', 'sections', section.id, 'settings'],
       { queryParams: { tab: 'resources' } },
     );
+  }
+
+  openInRoadmap(): void {
+    const sec = this.section();
+    const cohortId = this.facade.cohort()?.id ?? sec?.courseCohortId;
+    if (cohortId && sec) {
+      void this.router.navigate(['/roadmap/play', cohortId, sec.id]);
+    }
   }
 
   reload(): void {

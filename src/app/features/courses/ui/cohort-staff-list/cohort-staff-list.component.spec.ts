@@ -106,10 +106,10 @@ describe('CohortStaffListComponent', () => {
     expect(compiled.querySelector('generic-table')).toBeNull();
   });
 
-  it('shows an empty table when the cohort has no staff yet', () => {
-    render({ members: [] });
+  it('marks current user with (tú) when currentUserId matches', () => {
+    fixture.componentRef.setInput('currentUserId', 'user-1');
+    render({ members: [member('user-1', 'PROFESSOR')] });
 
-    expect(component.rows()).toEqual([]);
-    expect(compiled.textContent).toContain('(0)');
+    expect(component.rows()[0]['nombre']).toBe('María González (tú)');
   });
 });

@@ -94,16 +94,23 @@ export class CohortStaffListComponent {
   readonly candidates = input<ProfessorCandidate[]>([]);
   readonly loading = input(false);
   readonly error = input('');
+  readonly currentUserId = input<string | null>(null);
 
   readonly columns = STAFF_COLUMNS;
 
   readonly rows = computed<GenericTableRow[]>(() => {
     const namesById = new Map(this.candidates().map(user => [user.id, user.fullName]));
-    return this.members().map(member => ({
-      id: member.id,
-      nombre: namesById.get(member.professorId) ?? `Usuario …${member.professorId.slice(-8)}`,
-      permiso: ROLE_LABELS[member.rol] ?? member.rol,
-      incorporado: formatDate(member.createdAt),
-    }));
+    const currentUserId = this.currentUserId();
+    return this.members().map(member => {
+      const isYou = currentUserId && member.professorId === currentUserId;
+      const baseName =
+        namesById.get(member.professorId) ?? `Usuario …${member.professorId.slice(-8)}`;
+      return {
+        id: member.id,
+        nombre: isYou ? `${baseName} (tú)` : baseName,
+        permiso: ROLE_LABELS[member.rol] ?? member.rol,
+        incorporado: formatDate(member.createdAt),
+      };
+    });
   });
 }

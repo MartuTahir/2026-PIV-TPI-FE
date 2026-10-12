@@ -60,11 +60,6 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
           <generic-button variant="ghost" size="sm" routerLink="/courses">
             {{ 'dashboard.viewCourses' | t }}
           </generic-button>
-          @if (isStudent()) {
-            <generic-button variant="primary" size="sm" routerLink="/challenges">
-              {{ 'dashboard.goChallenges' | t }}
-            </generic-button>
-          }
         </div>
       </header>
 

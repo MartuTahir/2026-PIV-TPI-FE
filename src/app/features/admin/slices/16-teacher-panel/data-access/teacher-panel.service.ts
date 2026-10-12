@@ -1,12 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { API } from '../../../../../core/config/api.config';
 import { HttpGenericService } from '../../../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { CourseCohortPageResponse } from '../../../../courses/data-access/course-cohort.models';
-import { AdminUser } from '../../../data-access/admin-users.model';
 import { TeacherPanel, teacherPanelEndpoint } from './teacher-panel.models';
 
 /** Cohorts offered in the course picker: one page, more than a person teaches or runs at once. */
@@ -17,7 +16,8 @@ export const MY_COURSES_ENDPOINT = `/course/course-cohorts/me?page=0&size=${MY_C
 
 /**
  * Data access of the teacher panel (HU12). The backend scopes the answer to the caller: an ADMIN
- * reads any course, and a PROFESSOR only their own (everything else is a 403 with no data).
+ * reads any course, and a PROFESSOR only their own (everything else is a 403 with no data). The
+ * panel carries ids and no names: the page resolves them one id at a time with `UserLookupService`.
  */
 @Injectable({ providedIn: 'root' })
 export class TeacherPanelService {
@@ -30,10 +30,15 @@ export class TeacherPanelService {
    * turns an unhandled error into a toast, so it is only asked for by a role T02 serves
    * (`listOwnCohorts`). Everyone else keeps typing the course id, until T02 lets an ADMIN list the
    * cohorts (tpi-course#75).
+   *
+   * The list is optional: when it cannot be read the form keeps the typed identifier, so the
+   * failure raises no global toast (`SKIP_ERROR_TOAST`).
    */
   myCoursesResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() =>
-      this.permissions.can('listOwnCohorts') ? MY_COURSES_ENDPOINT : undefined,
+      this.permissions.can('listOwnCohorts')
+        ? { url: MY_COURSES_ENDPOINT, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+        : undefined,
     );
   }
 
@@ -49,16 +54,5 @@ export class TeacherPanelService {
       const id = courseId()?.trim();
       return id ? teacherPanelEndpoint(id) : undefined;
     });
-  }
-
-  /**
-   * Users directory of T01, to put a name, an email and a legajo to the ids of the panel. One call
-   * for the whole directory, not one per student. Only an ADMIN or a GESTOR may read it, so for
-   * anyone else it fails and the panel falls back to showing ids.
-   *
-   * @param enabled reactive switch; while false nothing is requested
-   */
-  directoryResource(enabled: () => boolean): HttpResourceRef<AdminUser[] | undefined> {
-    return this.httpService.resource<AdminUser[]>(() => (enabled() ? API.users : undefined));
   }
 }

@@ -57,11 +57,12 @@ describe('TheoryBankService', () => {
 
     expect(service.selectedType()).toBeUndefined();
     expect(service.currentPage()).toBe(0);
-    expect(listing().params).toEqual({ page: 0, size: 10 });
+    // Eight rows fit the bank page without scrolling.
+    expect(listing().params).toEqual({ page: 0, size: 8 });
 
     service.goToPage(2);
     expect(service.currentPage()).toBe(2);
-    expect(listing().params).toEqual({ page: 2, size: 10 });
+    expect(listing().params).toEqual({ page: 2, size: 8 });
   });
 
   it('goes back to the first page when the type filter changes', () => {
@@ -71,11 +72,11 @@ describe('TheoryBankService', () => {
 
     service.filterByType('TRUE_FALSE');
     expect(service.selectedType()).toBe('TRUE_FALSE');
-    expect(listing().params).toEqual({ page: 0, size: 10, type: 'TRUE_FALSE' });
+    expect(listing().params).toEqual({ page: 0, size: 8, type: 'TRUE_FALSE' });
 
     service.goToPage(1);
     service.filterByType(undefined);
-    expect(listing().params).toEqual({ page: 0, size: 10 });
+    expect(listing().params).toEqual({ page: 0, size: 8 });
   });
 
   it('sends the search trimmed and cut to what the backend accepts, and the order as field,dir', () => {
@@ -108,14 +109,14 @@ describe('TheoryBankService', () => {
 
     service.searchStatements('  pila ');
     expect(service.search()).toBe('pila');
-    expect(listing().params).toEqual({ page: 0, size: 10, type: 'ORDERING', q: 'pila' });
+    expect(listing().params).toEqual({ page: 0, size: 8, type: 'ORDERING', q: 'pila' });
 
     service.goToPage(1);
     service.sortBy({ field: 'updated_at', direction: 'desc' });
     expect(service.sort()).toEqual({ field: 'updated_at', direction: 'desc' });
     expect(listing().params).toEqual({
       page: 0,
-      size: 10,
+      size: 8,
       type: 'ORDERING',
       q: 'pila',
       sort: 'updated_at,desc',
@@ -123,7 +124,7 @@ describe('TheoryBankService', () => {
 
     service.sortBy(undefined);
     service.searchStatements('');
-    expect(listing().params).toEqual({ page: 0, size: 10, type: 'ORDERING' });
+    expect(listing().params).toEqual({ page: 0, size: 8, type: 'ORDERING' });
   });
 
   it('ignores a negative page', () => {
@@ -162,5 +163,20 @@ describe('TheoryBankService', () => {
 
     service.deleteItem(42).subscribe();
     expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+  });
+
+  it('resets filters and page to default values', () => {
+    const service = TestBed.inject(TheoryBankService);
+    service.filterByType('TRUE_FALSE');
+    service.goToPage(3);
+    service.searchStatements('algoritmo');
+    service.sortBy({ field: 'statement', direction: 'asc' });
+
+    service.resetFilters();
+
+    expect(service.selectedType()).toBeUndefined();
+    expect(service.currentPage()).toBe(0);
+    expect(service.search()).toBe('');
+    expect(service.sort()).toBeUndefined();
   });
 });

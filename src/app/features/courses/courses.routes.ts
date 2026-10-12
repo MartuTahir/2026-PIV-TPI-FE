@@ -42,11 +42,12 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard, cohortProfessorGuard],
+    canActivate: [cohortMembershipGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'general/sections/:sectionId/settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,
@@ -63,6 +64,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'roster',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-roster-page/cohort-roster-page.component').then(
             m => m.CohortRosterPageComponent,
@@ -74,6 +76,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'import',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/csv-import-page/csv-import-page.component').then(
             m => m.CsvImportPageComponent,
@@ -85,6 +88,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'invitations',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
             m => m.CohortInvitationsPageComponent,
@@ -96,6 +100,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'pending-requests',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/pending-requests-page/pending-requests-page.component').then(
             m => m.PendingRequestsPageComponent,
@@ -107,6 +112,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'attendance',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
@@ -118,6 +124,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'grades',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
@@ -129,6 +136,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'groups',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-groups-page/cohort-groups-page.component').then(
             m => m.CohortGroupsPageComponent,
@@ -140,6 +148,7 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,

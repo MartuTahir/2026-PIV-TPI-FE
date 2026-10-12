@@ -107,7 +107,7 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
                   <p class="timeline-course">{{ activity.courseName }}</p>
                   <p class="timeline-reward">{{ activity.reward }}</p>
                   <div class="timeline-foot">
-                    <generic-button variant="primary" size="sm" routerLink="/challenges">
+                    <generic-button variant="primary" size="sm" routerLink="/courses">
                       {{ activity.actionLabel }}
                     </generic-button>
                   </div>

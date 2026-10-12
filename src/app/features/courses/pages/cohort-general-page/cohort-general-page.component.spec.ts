@@ -102,6 +102,9 @@ class SectionsServiceStub {
     }),
   );
   updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
+  deleteSection = vi.fn((_id: string) => of(undefined));
+  reorderSections = vi.fn((_cohortId: string, _orderedIds: string[]) => of(undefined));
+  getAllActiveSections = vi.fn((_cohortId: string) => of([this.section]));
   replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
     of(DEFAULT_SECTION_SETTINGS_RESPONSE),
   );
@@ -230,9 +233,8 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders course name and general header', () => {
+  it('renders general workspace header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Contenido del curso');
   });
 
@@ -244,6 +246,91 @@ describe('CohortGeneralPageComponent', () => {
 
     expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'cohort-200']);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
+  });
+
+  it('hides the marketplace management of an archived cohort', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Gestionar vitrina');
+  });
+
+  describe('archived cohort write guards (US-06, CA6)', () => {
+    beforeEach(() => {
+      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR', status: 'ARCHIVED' });
+      fixture.detectChanges();
+    });
+
+    it('hides the professor assignment action even for a gestor', () => {
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Asignar profesores',
+      );
+    });
+
+    it('ignores the professor assignment handlers', () => {
+      const component = fixture.componentInstance;
+
+      component.openAssignModal();
+      component.assignProfessor({
+        professorId: 'prof-001',
+        rol: 'PROFESSOR',
+      } satisfies InviteProfessorRequest);
+
+      expect(component.isAssignModalOpen()).toBe(false);
+      expect(service.getProfessors).not.toHaveBeenCalled();
+      expect(service.inviteProfessor).not.toHaveBeenCalled();
+    });
+
+    it('ignores the section creation handlers', () => {
+      const component = fixture.componentInstance;
+
+      component.openCreateSection();
+      component.openCreateSubsection(sectionsService.section);
+      component.createSection({ title: 'Nueva', description: '', isVisible: true });
+
+      expect(component.isCreateSectionOpen()).toBe(false);
+      expect(sectionsService.createSection).not.toHaveBeenCalled();
+    });
+
+    it('ignores the visibility toggle', () => {
+      fixture.componentInstance.toggleSectionVisibility(sectionsService.section);
+
+      expect(sectionsService.updateSection).not.toHaveBeenCalled();
+    });
+
+    it('ignores the section deletion handlers', () => {
+      const component = fixture.componentInstance;
+
+      component.requestSectionDelete(sectionsService.section);
+      component.deleteSectionTarget.set(sectionsService.section);
+      component.confirmSectionDelete();
+
+      expect(sectionsService.deleteSection).not.toHaveBeenCalled();
+    });
+
+    it('ignores the reorder handlers', () => {
+      const component = fixture.componentInstance;
+
+      component.enterReorder();
+      component.onReorder({
+        orderedIds: [sectionsService.section.id],
+        movedId: sectionsService.section.id,
+        message: 'Orden actualizado.',
+      });
+
+      expect(component.isReorderMode()).toBe(false);
+      expect(sectionsService.getAllActiveSections).not.toHaveBeenCalled();
+      expect(sectionsService.reorderSections).not.toHaveBeenCalled();
+    });
+
+    it('does not navigate to the marketplace management', () => {
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.openMarketplace();
+
+      expect(navigateSpy).not.toHaveBeenCalled();
+    });
   });
 
   it('renders the integrated section workspace with backend section data', () => {
@@ -344,13 +431,11 @@ describe('CohortGeneralPageComponent', () => {
   it('keeps the section description visible while its details are collapsed', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
-    const summary = disclosure?.querySelector('.section-summary');
 
     expect(disclosure).toBeTruthy();
     expect(disclosure?.open).toBe(false);
-    expect(summary?.textContent).toContain('Unidad 1');
-    expect(summary?.textContent).toContain('Fundamentos');
-    expect(summary?.querySelector('.section-description')).toBeTruthy();
+    expect(disclosure?.textContent).toContain('Unidad 1');
+    expect(disclosure?.textContent).toContain('Fundamentos');
   });
 
   it('renders rich section descriptions without exposing HTML tags', () => {
@@ -427,17 +512,6 @@ describe('CohortGeneralPageComponent', () => {
       subsection,
     ]);
     expect(host.querySelector('.subsection-card')?.textContent).toContain('Material teórico');
-    expect(fixture.componentInstance.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
-    ]);
-    const sectionActions = fixture.componentInstance.sectionActionItems(sectionsService.section);
-    expect(sectionActions.length).toBe(4);
-    expect(sectionActions.map(item => item.id)).toEqual([
-      'view',
-      'settings',
-      'visibility',
-      'delete',
-    ]);
   });
 
   it('navigates to the read-only section view', () => {

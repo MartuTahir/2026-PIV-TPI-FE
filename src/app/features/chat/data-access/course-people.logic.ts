@@ -44,8 +44,12 @@ export function chatPhase(status: string | null | undefined): 'ACTIVE' | 'INACTI
   return 'ACTIVE';
 }
 
-/** Turns a cohort participant into a chat roster row. Rows without a user id are dropped. */
+/**
+ * Turns a validated cohort participant into a chat roster row.
+ * Pending or otherwise incomplete memberships are not chat participants yet.
+ */
 export function rosterPerson(participant: CohortParticipant): RosterPerson | null {
+  if (participant.status && participant.status !== 'VALIDATED') return null;
   const userId = participant.userId?.trim();
   if (!userId) return null;
   const legajo = readLegajo(participant);

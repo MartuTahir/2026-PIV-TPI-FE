@@ -31,7 +31,10 @@ class CoursesServiceStub {
     return this.cohortByIdResponse;
   }
 
+  regenerateCalls = 0;
+
   regenerateInvitationCode(): Observable<CourseCohortResponse> {
+    this.regenerateCalls++;
     return this.regenerateResponse;
   }
 }
@@ -140,6 +143,22 @@ describe('CohortContextFacade', () => {
     expect(facade.roleLabel()).toBe('Profesor');
   });
 
+  it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+
+    expect(facade.isArchived()).toBe(true);
+    expect(facade.hasWriteRole()).toBe(true);
+    expect(facade.canWrite()).toBe(false);
+    expect(facade.isReadOnly()).toBe(true);
+    expect(facade.roleLabel()).toBe('Profesor');
+  });
+
   it('falls back to the cohort role while no membership is resolved', () => {
     facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
 
@@ -195,6 +214,24 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
     expect(facade.isRegeneratingCode()).toBe(false);
     expect(facade.regenerateCodeError()).toBe('');
+  });
+
+  it('does not request a new invitation code for an archived cohort', () => {
+    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
+
+    facade.regenerateInvitationCode();
+
+    expect(coursesService.regenerateCalls).toBe(0);
+    expect(facade.isRegeneratingCode()).toBe(false);
+    expect(facade.cohort()?.invitationCode).toBe('INV-100');
+  });
+
+  it('does not request a new invitation code for a read-only professor', () => {
+    facade.setCohort({ ...mockCohort, professorRole: 'PROFESSOR_READ_ONLY' });
+
+    facade.regenerateInvitationCode();
+
+    expect(coursesService.regenerateCalls).toBe(0);
   });
 
   it('surfaces the backend detail when regenerating the code fails', () => {

@@ -12,6 +12,8 @@ import {
   ADVENTURER_NPC_MODEL,
   BIOME_BUILDINGS,
   LIBRARY_ID,
+  NB,
+  faceDoor,
   spaceNpcModel,
 } from './world-gen';
 import { LIBRARIAN, castFor } from '../npc/npc-dialogue';
@@ -417,6 +419,38 @@ describe('world-gen v2 (world per section)', () => {
     for (const p of props) expect(dd(p, market)).toBe(1);
   });
 
+  it('pirate dock on the sand/water boundary next to the market, facing the water', () => {
+    const wP = genSectionWorld(section({ biome: 'pirate' }), 'a1');
+    const market = wP.modules.find(m => m.moduleId.startsWith('__market')) as {
+      q: number;
+      r: number;
+    };
+    const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const waterKeys = new Set(wP.waters.map(w => `${w.q},${w.r}`));
+    const docks = wP.decor.filter(d => d.model.endsWith('/dock.glb'));
+    expect(docks).toHaveLength(1);
+    const dock = docks[0];
+    expect(dd(dock, market)).toBe(1);
+    const step = NB.find(([dq, dr]) => waterKeys.has(`${dock.q + dq},${dock.r + dr}`));
+    expect(step).toBeDefined();
+    expect(dock.ox).toBe(step![0] * 0.8);
+    expect(dock.oz).toBe(step![1] * 0.8);
+    expect(dock.rotY).toBe(
+      faceDoor(dock.q, dock.r, dock.q + step![0], dock.r + step![1]) - Math.PI / 2,
+    );
+  });
+
+  it('pirate red X marks centered on their hex', () => {
+    const wP = genSectionWorld(section({ biome: 'pirate' }), 'a1');
+    const marks = wP.decor.filter(d => d.model.endsWith('/red_x.glb'));
+    expect(marks.length).toBeGreaterThan(0);
+    for (const d of marks) {
+      expect(d.ox).toBe(0);
+      expect(d.oz).toBe(0);
+    }
+  });
+
   it('snow: deterministic white biome, no green, with snow props and bare mountains', () => {
     expect(biomeOf({ biome: 'snow' })).toBe('snow');
     const wN1 = genSectionWorld(section({ biome: 'snow' }), 'a1');
@@ -652,8 +686,15 @@ describe('world-gen v2 (world per section)', () => {
     expect(at(wC1.islets)).toEqual(at(wP.islets));
     expect(at(wC1.ridge)).toEqual(at(wP.ridge));
     expect(wC1.roads).toEqual(wP.roads);
-    expect(wC1.modules).toEqual(wP.modules);
-    expect(wC1.attachments).toEqual(wP.attachments);
+    // Node buildings come from the graveyard kit: everything but their model stays the same.
+    // Market, flag and Biblioteca (`__` ids) keep the medieval pack, so those are compared whole.
+    const placed = <T extends { model: string; parts?: string[]; moduleId: string }>(
+      bs: T[],
+      fromKit: (b: T) => boolean,
+    ): unknown[] => bs.map(b => (fromKit(b) ? { ...b, model: '', parts: undefined } : b));
+    const isTower = (m: { moduleId: string }): boolean => !m.moduleId.startsWith('__');
+    expect(placed(wC1.modules, isTower)).toEqual(placed(wP.modules, isTower));
+    expect(placed(wC1.attachments, () => true)).toEqual(placed(wP.attachments, () => true));
     expect(wC1.castle).toEqual(wP.castle);
     expect([wC1.spawn, wC1.boundR]).toEqual([wP.spawn, wP.boundR]);
     // Only the librarian: keepers and annexes by character stay on the moon
@@ -749,6 +790,31 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
+  it('cemetery node buildings: a roofed crypt per challenge and tombs for the annexes, same tiles as meadow', () => {
+    const towersOf = (w: WorldLayout): WorldLayout['modules'] =>
+      w.modules.filter(m => !m.moduleId.startsWith('__'));
+    const graveyard = genSectionWorld(section({ biome: 'cemetery' }), 'a1');
+    const meadow = genSectionWorld(section({ biome: 'meadow' }), 'a1');
+    const kit = BIOME_BUILDINGS.cemetery!;
+    expect(towersOf(graveyard).every(t => t.model === kit.tower!.model)).toBe(true);
+    expect(towersOf(graveyard).every(t => t.parts === kit.tower!.parts)).toBe(true);
+    expect(graveyard.attachments.map(x => x.model)).toEqual(
+      graveyard.attachments.map((_, i) => kit.annexes![i % kit.annexes!.length]),
+    );
+    // Kit files must be lowercase .glb (an uppercase path 404s silently)
+    const kitFiles = [kit.tower!.model, ...kit.tower!.parts!, ...kit.annexes!];
+    expect(kitFiles.every(f => /\/decoration\/cemetery\/[a-z0-9_]+\.glb$/.test(f))).toBe(true);
+    // The annex tombs are not the props scattered as decor, so a chest is told apart from scenery
+    const decor = new Set(graveyard.decor.map(d => d.model));
+    expect(kitFiles.some(f => decor.has(f))).toBe(false);
+    // Same seed, same layout: only the models change with the biome
+    const tiles = (w: WorldLayout): number[][] => [
+      ...towersOf(w).map(t => [t.q, t.r, t.rotY]),
+      ...w.attachments.map(x => [x.q, x.r, x.rotY]),
+    ];
+    expect(tiles(graveyard)).toEqual(tiles(meadow));
+  });
+
   it('the Biblioteca in every biome: its building and the librarian, but keepers only on the moon', () => {
     const hexDist = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
       (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
@@ -775,11 +841,47 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
+  it('japan: deterministic cherry blossom biome with pagoda, train station, torii gates, and red plum trees', () => {
+    expect(biomeOf({ biome: 'japan' })).toBe('japan');
+    const wJ1 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    const wJ2 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    expect(wJ1).toEqual(wJ2);
+    expect(wJ1.biome).toBe('japan');
+
+    // Terminus castle is replaced by Japanese train station
+    expect(wJ1.castle.model).toContain('train_station.glb');
+
+    // Challenge towers are pagodas
+    const challengeTowers = wJ1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(challengeTowers.every(t => t.model.includes('pagoda.glb'))).toBe(true);
+
+    // Torii gates placed on the path leading to each node
+    const toriiGates = wJ1.decor.filter(d => d.model.includes('torii_gate.glb'));
+    expect(toriiGates.length).toBeGreaterThanOrEqual(1);
+
+    // Japan nature decor includes Red Plum trees and Stone Lanterns
+    expect(wJ1.decor.some(d => d.model.includes('Tree_RedPlum.gltf'))).toBe(true);
+    expect(wJ1.decor.some(d => d.model.includes('StoneLantern.gltf'))).toBe(true);
+
+    // Maestro Panda NPC is present as librarian at spawn
+    const pandaNpc = wJ1.npcs.find(n => n.model.includes('panda.glb'));
+    expect(pandaNpc).toBeDefined();
+    expect(pandaNpc?.role).toBe('librarian');
+
+    // Layout structure is identical to meadow (same seed, same tile coordinates)
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wJ1.modules.map(m => [m.q, m.r])).toEqual(wP.modules.map(m => [m.q, m.r]));
+    expect(wJ1.roads.map(r => [r.q, r.r])).toEqual(wP.roads.map(r => [r.q, r.r]));
+  });
+
   it('isWorldBiome narrows only the known world biomes', () => {
     expect(isWorldBiome('space')).toBe(true);
     expect(isWorldBiome('lava')).toBe(true);
     expect(isWorldBiome('cemetery')).toBe(true);
+    expect(isWorldBiome('cyberpunk')).toBe(true);
+    expect(isWorldBiome('japan')).toBe(true);
     expect(isWorldBiome('Space')).toBe(false);
+    expect(isWorldBiome('Japan')).toBe(false);
     expect(isWorldBiome('moon')).toBe(false);
     expect(isWorldBiome(null)).toBe(false);
   });

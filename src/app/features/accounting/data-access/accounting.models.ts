@@ -5,10 +5,10 @@ export type BadgeAppearance = 'solid' | 'outline';
 
 /**
  * Challenges an item applies to, as Accounting reports it (`applicable_challenge_scope`).
- * `UNSPECIFIED` stands for an item whose scope Accounting does not know (the column is
- * nullable), so it is never guessed.
+ * A null scope means the item applies to any challenge, so it is read as `ALL`. `OTHER`
+ * stands for a value this screen does not know yet, so the item is still shown and counted.
  */
-export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'UNSPECIFIED';
+export type ItemScope = 'ALL' | 'PRACTICAL_ONLY' | 'THEORETICAL_ONLY' | 'NO_EXAMS' | 'OTHER';
 
 /**
  * How one item scope is rendered with `generic-badge`, wherever it appears. Label and
@@ -20,6 +20,11 @@ export interface ItemScopeSection {
   tone: ArcadeTone;
   appearance: BadgeAppearance;
   descriptionKey: string;
+  /**
+   * `true` when Accounting does not apply this scope to any challenge yet, so an item of it
+   * is never used even if equipped.
+   */
+  unsupported?: boolean;
 }
 
 /**
@@ -55,13 +60,14 @@ export const ITEM_SCOPE_SECTIONS: readonly ItemScopeSection[] = [
     tone: 'success',
     appearance: 'solid',
     descriptionKey: 'accounting.scopes.NO_EXAMS.description',
+    unsupported: true,
   },
   {
-    scope: 'UNSPECIFIED',
-    labelKey: 'accounting.scopes.UNSPECIFIED.label',
+    scope: 'OTHER',
+    labelKey: 'accounting.scopes.OTHER.label',
     tone: 'neutral',
     appearance: 'outline',
-    descriptionKey: 'accounting.scopes.UNSPECIFIED.description',
+    descriptionKey: 'accounting.scopes.OTHER.description',
   },
 ];
 

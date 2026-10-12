@@ -7,10 +7,11 @@ export interface ParameterHistoryEntry {
   changedAt: string;
 }
 
-/** Name and email of a user of the directory, as the history shows them. */
+/** Name and email of an account, as the history shows them. */
 export interface HistoryUser {
   fullName: string;
-  email: string;
+  /** Null when users-service does not show the email of that account to the caller. */
+  email: string | null;
 }
 
 export interface HistoryAuthorInfo {

@@ -16,7 +16,7 @@
         </div>
       }
     </div>
-    <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="goBack()">
+    <generic-button variant="ghost" [disabled]="isSubmitting() || publishing()" (click)="goBack()">
       {{ 'challengeForm.backToList' | t }}
     </generic-button>
   </header>
@@ -31,7 +31,7 @@
   } @else {
     <app-challenge-form-tabs
       [activeId]="activeTab()"
-      [disabled]="isSubmitting()"
+      [disabled]="isSubmitting() || publishing()"
       [showPublish]="showPublishSection()"
       (activeIdChange)="setTab($event)"
     />
@@ -39,6 +39,11 @@
       @if (errorMessage()) {
         <generic-callout tone="danger" [title]="'challengeForm.saveError' | t" role="alert">
           <p>{{ errorMessage() }}</p>
+        </generic-callout>
+      }
+      @if (publishSuccessMessage()) {
+        <generic-callout tone="success" [title]="'challengeForm.published' | t" role="status">
+          <p>{{ publishSuccessMessage() }}</p>
         </generic-callout>
       }
       @if (successMessage()) {
@@ -64,6 +69,16 @@
           [(value)]="title"
           [error]="titleError()"
           [disabled]="isSubmitting()"
+        />
+        <generic-textarea
+          [label]="'challengeForm.fields.description' | t"
+          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+          [(value)]="description"
+          [error]="descriptionError()"
+          [disabled]="isSubmitting()"
+          [rows]="3"
+          [maxLength]="100"
+          [showCount]="true"
         />
         <div class="form-row">
           <generic-select
@@ -95,38 +110,18 @@
             [error]="approvalThresholdError()"
             [disabled]="isSubmitting()"
           />
-          <generic-switch
-            [label]="'challengeForm.fields.mandatory' | t"
-            [hint]="'challengeForm.fields.mandatoryHint' | t"
-            [checked]="mandatory()"
-            (checkedChange)="mandatory.set($event)"
+          <generic-input
+            type="datetime-local"
+            [label]="'challengeForm.fields.deadline' | t"
+            [(value)]="deadline"
             [disabled]="isSubmitting()"
           />
         </div>
-      </section>
-
-      <section
-        class="form-section"
-        data-form-view="details"
-        [hidden]="activeTab() !== 'details'"
-        role="tabpanel"
-        id="challenge-form-panel-details"
-        aria-labelledby="challenge-form-tab-details"
-      >
-        <generic-textarea
-          [label]="'challengeForm.fields.description' | t"
-          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-          [(value)]="description"
-          [error]="descriptionError()"
-          [disabled]="isSubmitting()"
-          [rows]="3"
-          [maxLength]="100"
-          [showCount]="true"
-        />
-        <generic-input
-          type="datetime-local"
-          [label]="'challengeForm.fields.deadline' | t"
-          [(value)]="deadline"
+        <generic-switch
+          [label]="'challengeForm.fields.mandatory' | t"
+          [hint]="'challengeForm.fields.mandatoryHint' | t"
+          [checked]="mandatory()"
+          (checkedChange)="mandatory.set($event)"
           [disabled]="isSubmitting()"
         />
       </section>
@@ -155,42 +150,15 @@
           role="tabpanel"
           id="challenge-form-panel-publish"
           aria-labelledby="challenge-form-tab-publish"
+          [attr.aria-busy]="publishing()"
         >
           @if (publishError()) {
             <generic-callout tone="danger" [title]="'challengeForm.publishError' | t" role="alert">
               <p>{{ publishError() }}</p>
             </generic-callout>
           }
-          @if (publishSuccessMessage()) {
-            <generic-callout tone="success" [title]="'challengeForm.published' | t" role="status">
-              <p>{{ publishSuccessMessage() }}</p>
-            </generic-callout>
-          }
-          <div class="form-row">
-            <generic-select
-              [label]="'challengeForm.fields.cohort' | t"
-              [placeholder]="'challengeForm.fields.cohortPlaceholder' | t"
-              [required]="true"
-              [options]="cohortOptions()"
-              [(value)]="selectedCohortId"
-              [disabled]="publishing()"
-            />
-            <generic-input
-              type="datetime-local"
-              [label]="'challengeForm.fields.publishDeadline' | t"
-              [required]="true"
-              [(value)]="dueDate"
-              [disabled]="publishing()"
-            />
-          </div>
-          @if (dueDate()) {
-            <app-challenge-publish-message
-              [title]="resolvedChallenge()!.title"
-              [dueDate]="dueDate()"
-              (confirmed)="stagedMessage.set($event)"
-            />
-          }
           <generic-button
+            type="button"
             variant="primary"
             [disabled]="!canPublish()"
             (click)="onPublishChallenge()"
@@ -201,10 +169,14 @@
       }
 
       <footer class="page-actions">
-        <generic-button variant="ghost" [disabled]="isSubmitting()" (click)="goBack()">
+        <generic-button
+          variant="ghost"
+          [disabled]="isSubmitting() || publishing()"
+          (click)="goBack()"
+        >
           {{ 'challengeForm.cancel' | t }}
         </generic-button>
-        <generic-button type="submit" variant="primary" [disabled]="isSubmitting()">
+        <generic-button type="submit" variant="primary" [disabled]="isSubmitting() || publishing()">
           {{ (isSubmitting() ? 'challengeForm.saving' : 'challengeForm.save') | t }}
         </generic-button>
       </footer>

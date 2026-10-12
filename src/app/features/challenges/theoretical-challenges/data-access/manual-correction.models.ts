@@ -18,12 +18,20 @@ export interface PendingCorrection {
   readonly gradeScale: GradeScale;
   /** HU34: The currently settled score out of 100, if this answer was already graded. */
   readonly currentScore?: number | null;
+  /**
+   * HU82: whether its correction deadline is close (12 h by default). The
+   * instant itself is not sent: it would tell answers of the same submission
+   * apart (HU56). What already expired is not in the queue.
+   */
+  readonly dueSoon: boolean;
 }
 
 /** How many answers wait for a grade in one content (HU36 extra). */
 export interface PendingByContent {
   readonly contentId: string;
   readonly pending: number;
+  /** HU82: when the closest correction of this content expires (ISO-8601 UTC), or null. */
+  readonly nextDueAt: string | null;
 }
 
 /** The grade sent to `POST /corrections/{id}`, always out of 100. */

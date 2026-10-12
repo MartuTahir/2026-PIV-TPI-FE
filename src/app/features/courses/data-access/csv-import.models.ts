@@ -1,41 +1,89 @@
 /**
- * Result returned by the CSV roster import endpoint.
+ * Standard metrics DTO returned by the CSV roster upload channel, using the
+ * institutional metric names: the load reports how many rows it read, how
+ * many it stored, how many it skipped as duplicates and how many it rejected.
  * The data-access service normalizes backend keys to camelCase.
  */
 export interface CsvImportResult {
-  /** Total number of rows scanned while processing the template. */
+  /** Total number of rows evaluated, blank rows excluded. */
   processedCount: number;
-  /** Number of rows that were accepted and added as students. */
+  /** Number of rows accepted and added to the roster. */
   addedCount: number;
-  /** Number of rows discarded because they duplicated an existing record. */
-  duplicatesCount: number;
-  /** Number of rows rejected because they were invalid. */
+  /** Number of rows skipped because the email was already held or repeated. */
+  duplicateCount: number;
+  /** Number of rows rejected because of a malformed or non institutional email. */
   rejectedCount: number;
-  /** Row-level errors reported by the backend while processing the CSV file. */
+  /** Row-level detail of every row that was not added. */
   errors: CsvImportRowError[];
 }
 
-/** Row-level error reported by the backend while processing the CSV file. */
+/**
+ * Row-level error reported by the backend while processing the CSV file,
+ * mirroring `StudentRosterCsvError`. `rowNumber` is the backend's only
+ * identifier for the row, so it is not aliased.
+ */
 export interface CsvImportRowError {
-  row: number;
-  rowNumber?: number;
+  /** Number of the row in the source file, starting at 1. */
+  rowNumber: number;
+  /** Column the problem was found in. */
   field?: string;
+  /** Human readable reason the row was skipped. */
   message: string;
 }
 
-/** Wire DTO returned by POST /course/course-cohorts/{cohortId}/student-template */
+/**
+ * Wire shape of `StudentRosterUploadSummaryDto`, the only body the CSV upload
+ * endpoint answers with (200, never 204). The backend keys the metrics in
+ * snake_case and the case-converter interceptor camel-cases them; every field
+ * is optional because a truncated body must still normalize into zero counts
+ * instead of crashing the summary.
+ */
 export interface RawStudentRosterUploadSummaryDto {
   processedCount?: number;
   addedCount?: number;
   duplicateCount?: number;
-  duplicatesCount?: number;
   rejectedCount?: number;
   errors?: {
     rowNumber?: number;
-    row?: number;
     field?: string;
-    message: string;
+    message?: string;
   }[];
+}
+
+/** Zeroed summary used when the backend answers with an empty body. */
+export const EMPTY_CSV_IMPORT_RESULT: CsvImportResult = {
+  processedCount: 0,
+  addedCount: 0,
+  duplicateCount: 0,
+  rejectedCount: 0,
+  errors: [],
+};
+
+/**
+ * Normalizes the upload summary into the counters the UI consumes.
+ *
+ * Reads defensively on purpose: a missing or empty body (a proxy that strips
+ * the payload, a 204 from an intermediary) yields a zeroed result rather than
+ * a runtime error, and every counter falls back to 0 so a partial DTO never
+ * renders `undefined`.
+ */
+export function normalizeCsvImportResult(
+  raw?: RawStudentRosterUploadSummaryDto | null,
+): CsvImportResult {
+  if (!raw) {
+    return { ...EMPTY_CSV_IMPORT_RESULT, errors: [] };
+  }
+  return {
+    processedCount: raw.processedCount ?? 0,
+    addedCount: raw.addedCount ?? 0,
+    duplicateCount: raw.duplicateCount ?? 0,
+    rejectedCount: raw.rejectedCount ?? 0,
+    errors: (raw.errors ?? []).map(error => ({
+      rowNumber: error.rowNumber ?? 0,
+      field: error.field,
+      message: error.message ?? '',
+    })),
+  };
 }
 
 /** Endpoint that ingests the completed CSV roster file. */

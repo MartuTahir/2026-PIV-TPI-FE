@@ -2,14 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
 
-import { AuthService } from '../../../../core/auth/auth.service';
+import { Observable, Subject, of, throwError } from 'rxjs';
+
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
-import { CoursesService } from '../../../courses/data-access/courses.service';
-import { DesafioPublishService } from '../../data-access/desafio-publish.service';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   Challenge,
@@ -19,7 +16,6 @@ import {
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
-import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
 import { ChallengeDetailPageComponent } from './challenge-detail-page.component';
 
 const mockUpdatedChallenge: Challenge = {
@@ -106,6 +102,7 @@ class ChallengesServiceStub {
   lastUpdateStatusId: string | undefined;
   lastUpdateStatus: ChallengeStatus | undefined;
   shouldFailUpdateStatus = false;
+  updateStatusResponse: Observable<Challenge> | undefined;
   updateStatusError: unknown = {
     status: 500,
     error: { detail: 'No se pudo actualizar el estado.' },
@@ -115,100 +112,15 @@ class ChallengesServiceStub {
     this.updateStatusCalls += 1;
     this.lastUpdateStatusId = id;
     this.lastUpdateStatus = status;
+    if (this.updateStatusResponse) {
+      return this.updateStatusResponse;
+    }
 
     if (this.shouldFailUpdateStatus) {
       return throwError(() => this.updateStatusError);
     }
     return of({ ...mockUpdatedChallenge, id, status });
   }
-}
-
-class CoursesServiceStub {
-  readonly myCohorts = signal<CourseCohortPageResponse | undefined>({
-    content: [
-      {
-        id: 'cohort-1',
-        courseBaseName: 'Curso de Prueba',
-        status: 'ACTIVE',
-        startDate: '2026-01-01',
-        endDate: '2026-12-31',
-        professorRole: 'PROFESSOR',
-      },
-    ],
-    page: 0,
-    size: 10,
-    totalElements: 1,
-    totalPages: 1,
-  });
-
-  getMyCohortsResource(): HttpResourceRef<CourseCohortPageResponse | undefined> {
-    return {
-      value: this.myCohorts,
-      isLoading: signal(false),
-      error: signal<unknown>(null),
-      reload: () => undefined,
-    } as unknown as HttpResourceRef<CourseCohortPageResponse | undefined>;
-  }
-}
-
-class DesafioPublishServiceStub {
-  studentIdsToReturn: string[] = ['student-1', 'student-2'];
-  getStudentIdsCalls = 0;
-  lastCohortIdForStudents: string | undefined;
-  shouldFailGetStudentIds = false;
-  getStudentIdsError: unknown = { status: 500, error: { detail: 'Error al obtener alumnos.' } };
-
-  publishCalls = 0;
-  lastPublishDesafioId: string | undefined;
-  lastPublishRequest: PublishDesafioRequest | undefined;
-  publishResponse: PublishDesafioResponse = { eventId: 'event-1', notifiedCount: 2 };
-  shouldFailPublish = false;
-  publishError: unknown = new ApiError(
-    {
-      type: 'https://api.example.com/errors/validation',
-      title: 'Solicitud inválida',
-      status: 400,
-      detail: 'No se pudo publicar el desafío.',
-      instance: '/api/notifications/docente/desafios/test-challenge-id/publish',
-      requestId: 'req-1',
-    },
-    'validation',
-  );
-
-  getValidatedActiveStudentIds(cohortId: string): Observable<string[]> {
-    this.getStudentIdsCalls += 1;
-    this.lastCohortIdForStudents = cohortId;
-    if (this.shouldFailGetStudentIds) {
-      return throwError(() => this.getStudentIdsError);
-    }
-    return of(this.studentIdsToReturn);
-  }
-
-  publish(desafioId: string, request: PublishDesafioRequest): Observable<PublishDesafioResponse> {
-    this.publishCalls += 1;
-    this.lastPublishDesafioId = desafioId;
-    this.lastPublishRequest = request;
-    if (this.shouldFailPublish) {
-      return throwError(() => this.publishError);
-    }
-    return of(this.publishResponse);
-  }
-}
-
-class AuthServiceStub {
-  readonly currentUser = signal<{
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    role: string;
-  } | null>({
-    id: 'docente-1',
-    email: 'docente@test.com',
-    firstName: 'Doc',
-    lastName: 'Ente',
-    role: 'teacher',
-  });
 }
 
 class RouterStub {
@@ -224,25 +136,16 @@ describe('ChallengeDetailPageComponent', () => {
   let fixture: ComponentFixture<ChallengeDetailPageComponent>;
   let serviceStub: ChallengesServiceStub;
   let routerStub: RouterStub;
-  let coursesServiceStub: CoursesServiceStub;
-  let desafioPublishServiceStub: DesafioPublishServiceStub;
-  let authServiceStub: AuthServiceStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     routerStub = new RouterStub();
-    coursesServiceStub = new CoursesServiceStub();
-    desafioPublishServiceStub = new DesafioPublishServiceStub();
-    authServiceStub = new AuthServiceStub();
 
     await TestBed.configureTestingModule({
       imports: [ChallengeDetailPageComponent],
       providers: [
         { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: routerStub },
-        { provide: CoursesService, useValue: coursesServiceStub },
-        { provide: DesafioPublishService, useValue: desafioPublishServiceStub },
-        { provide: AuthService, useValue: authServiceStub },
         provideSpanishI18n(),
       ],
     }).compileComponents();
@@ -438,103 +341,141 @@ describe('ChallengeDetailPageComponent', () => {
     expect(serviceStub.updateCalls).toBe(0);
   });
 
-  describe('Publicar desafío', () => {
-    function setValidPublishInputs(): void {
-      component.selectedCohortId.set('cohort-1');
-      component.dueDate.set('2026-10-05T10:00');
+  describe('publication', () => {
+    it('shows only a publish action, without cohort, deadline or message inputs', async () => {
+      component.setTab('publish');
+      await fixture.whenStable();
+
+      const panel = (fixture.nativeElement as HTMLElement).querySelector(
+        'section[data-form-view="publish"]',
+      );
+      expect(panel?.querySelector('button')?.textContent).toContain('Publicar desafío');
+      expect(panel?.querySelectorAll('input, select, textarea').length).toBe(0);
+    });
+
+    for (const status of ['PUBLISHED', 'ARCHIVED'] as const) {
+      it(`hides the publication panel and tab for ${status} and refuses to publish`, async () => {
+        serviceStub.catalogValue.update(value => (value ? { ...value, status } : value));
+        await fixture.whenStable();
+
+        const root = fixture.nativeElement as HTMLElement;
+        expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
+        expect(root.querySelector('#challenge-form-tab-publish')).toBeNull();
+        component.onPublishChallenge();
+        expect(serviceStub.updateStatusCalls).toBe(0);
+      });
     }
 
-    it('renders the publish section only when the challenge status is DRAFT', () => {
-      const root = fixture.nativeElement as HTMLElement;
-      expect(root.querySelector('section[data-form-view="publish"]')).not.toBeNull();
+    it('does not offer publication without a known lifecycle or challenge identity', async () => {
+      serviceStub.catalogValue.set(undefined);
+      await fixture.whenStable();
+
+      expect(component.showPublishSection()).toBe(false);
+      component.onPublishChallenge();
+      expect(serviceStub.updateStatusCalls).toBe(0);
 
       serviceStub.catalogValue.set({
         id: 'test-challenge-id',
-        status: 'PUBLISHED',
+        status: 'DRAFT',
         currentVersion: 1,
         type: 'PRACTICAL',
       });
-      fixture.detectChanges();
-
-      expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
-    });
-
-    it('gates canPublish() on cohort selection and due date', () => {
-      expect(component.canPublish()).toBe(false);
-
-      component.selectedCohortId.set('cohort-1');
-      expect(component.canPublish()).toBe(false);
-
-      component.dueDate.set('2026-10-05T10:00');
-      expect(component.canPublish()).toBe(true);
-    });
-
-    it('blocks publish and shows an inline message when the cohort has zero validated students, without calling publish', () => {
-      setValidPublishInputs();
-      desafioPublishServiceStub.studentIdsToReturn = [];
+      fixture.componentRef.setInput('challengeId', undefined);
+      await fixture.whenStable();
 
       component.onPublishChallenge();
-
-      expect(desafioPublishServiceStub.getStudentIdsCalls).toBe(1);
-      expect(desafioPublishServiceStub.publishCalls).toBe(0);
       expect(serviceStub.updateStatusCalls).toBe(0);
-      expect(component.publishError()).toBe(
-        'La comisión elegida no tiene alumnos validados para notificar.',
-      );
-      expect(component.publishing()).toBe(false);
     });
 
-    it('publishes successfully: calls publish() then updateChallengeStatus(id, PUBLISHED) and shows notifiedCount', () => {
-      setValidPublishInputs();
-      desafioPublishServiceStub.publishResponse = { eventId: 'event-9', notifiedCount: 2 };
-
-      component.onPublishChallenge();
-
-      expect(desafioPublishServiceStub.publishCalls).toBe(1);
-      expect(desafioPublishServiceStub.lastPublishDesafioId).toBe('test-challenge-id');
-      expect(desafioPublishServiceStub.lastPublishRequest).toEqual({
-        docenteId: 'docente-1',
-        comisionId: 'cohort-1',
-        title: 'Desafío de Algoritmos',
-        dueDate: new Date('2026-10-05T10:00').toISOString(),
-        studentUserIds: ['student-1', 'student-2'],
-      });
+    it('publishes through Motor and hides the action immediately after success', async () => {
+      component.setTab('publish');
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('section[data-form-view="publish"] button')?.click();
+      await fixture.whenStable();
 
       expect(serviceStub.updateStatusCalls).toBe(1);
       expect(serviceStub.lastUpdateStatusId).toBe('test-challenge-id');
       expect(serviceStub.lastUpdateStatus).toBe('PUBLISHED');
-
-      expect(component.publishSuccessMessage()).toContain('2');
-      expect(component.publishing()).toBe(false);
-      expect(component.publishError()).toBeNull();
-    });
-
-    it("sends the staged message's sanitizedText, never composedBody, as customNotificationText", () => {
-      setValidPublishInputs();
-      component.stagedMessage.set({
-        title: 'Desafío de Algoritmos',
-        dueDate: '2026-10-05T10:00',
-        customText: '<b>Dale</b> para adelante',
-        sanitizedText: 'Dale para adelante',
-        composedBody: 'Desafío de Algoritmos — Dale para adelante (Vence: 05/10/2026 10:00)',
-      });
-
-      component.onPublishChallenge();
-
-      expect(desafioPublishServiceStub.lastPublishRequest?.customNotificationText).toBe(
-        'Dale para adelante',
+      expect(serviceStub.reloadCalls).toBe(2);
+      expect(component.resolvedChallenge()?.status).toBe('PUBLISHED');
+      expect(root.querySelector('section[data-form-view="publish"]')).toBeNull();
+      expect(root.querySelector('#challenge-form-tab-publish')).toBeNull();
+      expect(root.querySelector('[role="status"]')?.textContent).toContain(
+        'Desafío publicado correctamente.',
       );
-    });
-
-    it("surfaces the failing publish call's ApiError.problem.detail inline, without flipping the challenge status", () => {
-      setValidPublishInputs();
-      desafioPublishServiceStub.shouldFailPublish = true;
+      expect(component.activeTab()).toBe('basic');
+      expect(document.activeElement).toBe(root.querySelector('#challenge-form-tab-basic'));
 
       component.onPublishChallenge();
+      expect(serviceStub.updateStatusCalls).toBe(1);
+    });
 
-      expect(component.publishError()).toBe('No se pudo publicar el desafío.');
-      expect(serviceStub.updateStatusCalls).toBe(0);
+    it('blocks duplicate publication and saving while the PATCH is pending', async () => {
+      const response = new Subject<Challenge>();
+      serviceStub.updateStatusResponse = response;
+      component.setTab('publish');
+      component.onPublishChallenge();
+      await fixture.whenStable();
+
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        'section[data-form-view="publish"] button',
+      );
+      expect(button?.disabled).toBe(true);
+      expect(button?.textContent).toContain('Publicando...');
+      component.onPublishChallenge();
+      component.onSubmit();
+      expect(serviceStub.updateStatusCalls).toBe(1);
+      expect(serviceStub.updateCalls).toBe(0);
+
+      response.next({ ...mockUpdatedChallenge, status: 'PUBLISHED' });
+      response.complete();
+      await fixture.whenStable();
       expect(component.publishing()).toBe(false);
+      expect(component.showPublishSection()).toBe(false);
+    });
+
+    it('does not publish while changes are being saved', () => {
+      component.isSubmitting.set(true);
+      component.onPublishChallenge();
+
+      expect(serviceStub.updateStatusCalls).toBe(0);
+    });
+
+    it('keeps the draft and shows the PATCH failure inline, allowing a retry', async () => {
+      serviceStub.shouldFailUpdateStatus = true;
+      component.setTab('publish');
+      component.onPublishChallenge();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain(
+        'No se pudo actualizar el estado.',
+      );
+      expect(component.resolvedChallenge()?.status).toBe('DRAFT');
+      expect(component.canPublish()).toBe(true);
+      expect(component.publishing()).toBe(false);
+      expect(serviceStub.reloadCalls).toBe(0);
+
+      serviceStub.shouldFailUpdateStatus = false;
+      component.onPublishChallenge();
+      await fixture.whenStable();
+      expect(serviceStub.updateStatusCalls).toBe(2);
+      expect(component.publishError()).toBeNull();
+      expect(component.showPublishSection()).toBe(false);
+    });
+
+    it('does not open a missing publish panel from a query parameter', async () => {
+      serviceStub.catalogValue.update(value => (value ? { ...value, status: 'PUBLISHED' } : value));
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChallengeDetailPageComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('challengeId', 'test-challenge-id');
+      fixture.componentRef.setInput('tab', 'publish');
+      await fixture.whenStable();
+
+      expect(component.activeTab()).toBe('basic');
+      expect(component.showPublishSection()).toBe(false);
     });
   });
 });
