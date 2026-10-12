@@ -27,5 +27,29 @@
         <dd>{{ challenge().sourceVersion }}</dd>
       </div>
     </dl>
+    <div class="actions">
+      @if (copying()) {
+        <generic-spinner
+          size="sm"
+          [label]="
+            (copyPhase() === 'pending'
+              ? 'challengeMarketplace.copy.pending'
+              : 'challengeMarketplace.copy.requesting'
+            ) | t
+          "
+        />
+      }
+      <button
+        genericButton
+        type="button"
+        variant="secondary"
+        size="sm"
+        [attr.aria-disabled]="copying() || null"
+        (click)="copyRequested.emit()"
+        [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
+      >
+        {{ 'challengeMarketplace.copy.button' | t }}
+      </button>
+    </div>
   </article>
 </generic-card>
