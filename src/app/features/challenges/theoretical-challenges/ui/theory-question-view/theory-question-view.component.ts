@@ -13,6 +13,10 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../statement-view/statement-view.component';
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
@@ -60,11 +64,13 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
+    StatementTextPipe,
+    StatementViewComponent,
   ],
   template: `
     <generic-card padding="md">
       <header class="question-header">
-        <p class="question-statement">{{ statement() }}</p>
+        <app-statement-view class="question-statement" [statement]="statement()" />
         <div class="question-meta">
           <generic-badge tone="cyan" appearance="outline" size="sm">
             {{ typeLabel() }}
@@ -79,8 +85,10 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
 
       @switch (type()) {
         @case ('MULTIPLE_CHOICE') {
+          <!-- The statement names the radio group; the header already shows it. -->
           <generic-multiple-choice
-            [question]="statement()"
+            class="named-choice"
+            [question]="statement() | statementText"
             [options]="multipleChoiceOptions()"
             [disabled]="true"
           />
@@ -213,7 +221,8 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
 
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
           <generic-multiple-choice
-            [question]="statement()"
+            class="named-choice"
+            [question]="statement() | statementText"
             [options]="calculatedOptions()"
             [disabled]="true"
           />
@@ -241,6 +250,16 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
       .question-statement {
         margin: 0;
         font-weight: 600;
+      }
+
+      /* The statement only names the group for assistive technology: the header shows it. */
+      .named-choice ::ng-deep .question {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .question-meta {

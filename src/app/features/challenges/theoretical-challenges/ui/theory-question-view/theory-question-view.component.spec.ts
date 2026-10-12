@@ -124,4 +124,47 @@ describe('TheoryQuestionViewComponent', () => {
       expect(el.querySelector('generic-multiple-choice')).not.toBeNull();
     });
   });
+
+  describe('code the student reads to answer', () => {
+    it('shows the code of the statement as a code block, never as a raw fence', () => {
+      const fixture = TestBed.createComponent(TheoryQuestionViewComponent);
+      fixture.componentRef.setInput('statement', '¿Qué imprime?\n\n```java\nprint(6);\n```');
+      fixture.componentRef.setInput('type', 'MULTIPLE_CHOICE');
+      fixture.componentRef.setInput('payload', { options: ['6', '3'] });
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.question-header generic-code-block')).not.toBeNull();
+      expect(el.textContent).not.toContain('```');
+      expect(el.querySelector('generic-multiple-choice .question')?.textContent?.trim()).toBe(
+        '¿Qué imprime?',
+      );
+    });
+  });
+
+  describe('statement shown once', () => {
+    const render = (type: string, payload: unknown): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryQuestionViewComponent);
+      fixture.componentRef.setInput('statement', '¿Cómo se dice hola en otros idiomas?');
+      fixture.componentRef.setInput('type', type);
+      fixture.componentRef.setInput('payload', payload);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    for (const [type, payload] of [
+      ['MULTIPLE_CHOICE', { options: ['hello', 'chau'] }],
+      ['CALCULATED_MULTIPLE_CHOICE', { values: { b: 7 }, options: [9, 12.5] }],
+    ] as const) {
+      it(`keeps the repeated statement of a ${type} only for screen readers`, () => {
+        const el = render(type, payload);
+        const choice = el.querySelector('generic-multiple-choice');
+
+        // The header shows the statement; inside the choice it only names the radio group.
+        expect(el.querySelector('.question-statement')?.textContent).toContain('hola');
+        expect(choice?.classList.contains('named-choice')).toBe(true);
+        expect(choice?.querySelector('.question')?.textContent).toContain('hola');
+      });
+    }
+  });
 });

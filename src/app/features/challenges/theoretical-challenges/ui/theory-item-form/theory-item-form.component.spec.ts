@@ -383,4 +383,133 @@ describe('TheoryItemFormComponent', () => {
       expect(el.textContent).toContain('Agregar variable');
     });
   });
+
+  describe('two columns (question editor)', () => {
+    const renderColumns = (type: TheoryItemType, columns: boolean): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', type);
+      fixture.componentRef.setInput('columns', columns);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('keeps the statement apart from the answer of the question type', () => {
+      const el = renderColumns('MULTIPLE_CHOICE', true);
+
+      expect(el.classList.contains('columns')).toBe(true);
+      expect(el.querySelector('.item-form-lead generic-textarea')).not.toBeNull();
+      expect(el.querySelector('.item-form-lead .options-list')).toBeNull();
+      expect(el.querySelector('.item-form-answer .options-list')).not.toBeNull();
+    });
+
+    it('puts the variables of a calculated question with its answer', () => {
+      const el = renderColumns('CALCULATED_SIMPLE', true);
+
+      const answer = el.querySelector('.item-form-answer')?.textContent;
+      expect(answer).toContain('Variables');
+      expect(answer).toContain('Fórmula');
+    });
+
+    it('stays in one column unless asked, as the quiz composition uses it', () => {
+      const el = renderColumns('MULTIPLE_CHOICE', false);
+
+      expect(el.classList.contains('columns')).toBe(false);
+    });
+
+    it('drops the explanations that only repeat what the fields show', () => {
+      expect(renderColumns('MATCHING', true).textContent).not.toContain('Ingrese los conceptos');
+      expect(renderColumns('MATCHING', true).textContent).not.toContain('Asocie cada concepto');
+      expect(renderColumns('SHORT_ANSWER', true).textContent).not.toContain(
+        'Ingrese las variantes',
+      );
+      expect(renderColumns('ORDERING', true).textContent).not.toContain('Ingrese los elementos');
+    });
+
+    it('keeps the explanations that teach a rule', () => {
+      expect(renderColumns('MISSING_WORD', true).textContent).toContain('___');
+      expect(renderColumns('NUMERIC', true).textContent).toContain('tolerancia');
+      expect(renderColumns('ORDERING', true).textContent).toContain('desordenados');
+    });
+  });
+
+  describe('code the student reads to answer', () => {
+    const codeItem: TheoryItem = {
+      itemId: 9,
+      itemVersionId: 90,
+      versionNumber: 1,
+      statement: '¿Qué imprime?\n\n```java\nint x = 3;\nSystem.out.println(x * 2);\n```',
+      type: 'NUMERIC',
+      authorId: 'teacher-1',
+      totalVersions: 1,
+      createdAt: '2026-10-01T10:00:00Z',
+      payload: {},
+      criterion: { correctValue: 6, tolerance: 0 },
+    };
+
+    const buttons = (el: HTMLElement, text: string): HTMLButtonElement[] =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).filter(button =>
+        button.textContent?.includes(text),
+      );
+
+    it('offers to add code under the statement, without a code field until asked', () => {
+      const { fixture, component } = render('NUMERIC');
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.statement-code')).toBeNull();
+      buttons(el, 'Agregar código')[0].click();
+      fixture.detectChanges();
+
+      expect(component.hasCode()).toBe(true);
+      expect(el.querySelector('.statement-code textarea')).not.toBeNull();
+      expect(el.querySelector('.statement-code generic-select')).not.toBeNull();
+    });
+
+    it('sends the code inside the statement, as a fence the backend stores as text', () => {
+      const { component } = render('NUMERIC');
+      component.statement.set('¿Qué imprime?');
+      component.addCode();
+      component.codeLanguage.set('python');
+      component.codeSource.set('print(2 * 3)');
+
+      expect(component.buildRequest().statement).toBe(
+        '¿Qué imprime?\n\n```python\nprint(2 * 3)\n```',
+      );
+    });
+
+    it('loads the code of a question being edited apart from its text', () => {
+      const { fixture, component } = render('NUMERIC', codeItem);
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(component.statement()).toBe('¿Qué imprime?');
+      expect(component.hasCode()).toBe(true);
+      expect(component.codeLanguage()).toBe('java');
+      expect(component.codeSource()).toBe('int x = 3;\nSystem.out.println(x * 2);');
+      expect(el.querySelector<HTMLTextAreaElement>('.statement-code textarea')?.value).toContain(
+        'System.out.println',
+      );
+    });
+
+    it('drops the code when the professor removes it', () => {
+      const { fixture, component } = render('NUMERIC', codeItem);
+      const el = fixture.nativeElement as HTMLElement;
+
+      buttons(el, 'Quitar código')[0].click();
+      fixture.detectChanges();
+
+      expect(component.hasCode()).toBe(false);
+      expect(el.querySelector('.statement-code')).toBeNull();
+      expect(component.buildRequest().statement).toBe('¿Qué imprime?');
+    });
+
+    it('keeps the code with the statement, in the left column of the editor', () => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', 'NUMERIC');
+      fixture.componentRef.setInput('item', codeItem);
+      fixture.componentRef.setInput('columns', true);
+      fixture.detectChanges();
+
+      const lead = (fixture.nativeElement as HTMLElement).querySelector('.item-form-lead');
+      expect(lead?.querySelector('.statement-code')).not.toBeNull();
+    });
+  });
 });

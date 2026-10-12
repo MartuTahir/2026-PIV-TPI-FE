@@ -4,6 +4,42 @@
   gap: 1.5rem;
 }
 
+/* One column by default: the wrappers do not exist for the layout. */
+.item-form-lead,
+.item-form-answer {
+  display: contents;
+}
+
+/* Question editor: statement on the left, answer on the right, each scrolling on its own if long. */
+:host(.columns) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1.25rem;
+  height: 100%;
+  min-height: 0;
+}
+
+:host(.columns) .item-form-lead,
+:host(.columns) .item-form-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (width <= 64rem) {
+  :host(.columns) {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  :host(.columns) .item-form-lead,
+  :host(.columns) .item-form-answer {
+    overflow-y: visible;
+  }
+}
+
 .form-section {
   border: 1px solid var(--tpi-border);
   border-radius: 0.5rem;
@@ -392,4 +428,27 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* Code under the statement: monospace, and the indentation the professor typed is kept. */
+.code-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.code-toolbar generic-select {
+  flex: 0 1 12rem;
+}
+
+.code-source ::ng-deep textarea {
+  font-family: var(--font-mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
+  font-size: 0.875rem;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.add-code {
+  align-self: flex-start;
 }

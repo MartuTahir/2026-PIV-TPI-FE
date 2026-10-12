@@ -40,19 +40,5 @@
     >
       {{ 'myQuiz.actions.distribute' | t }}
     </generic-button>
-    <generic-button
-      variant="secondary"
-      size="sm"
-      [disabled]="!canSave() || submitting()"
-      (click)="save.emit()"
-    >
-      {{ (submitting() ? 'myQuiz.actions.saving' : 'myQuiz.actions.save') | t }}
-    </generic-button>
   </div>
-
-  @if (submitError(); as errorMessage) {
-    <generic-callout tone="danger" [title]="'myQuiz.save.errorTitle' | t">
-      <p>{{ errorMessage }}</p>
-    </generic-callout>
-  }
 </section>

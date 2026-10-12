@@ -20,7 +20,6 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericSubtitle,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -96,7 +95,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericInput,
     GenericSelect,
     GenericSpinner,
-    GenericSubtitle,
     GenericTitle,
     TheoryBankTableComponent,
   ],
@@ -104,38 +102,31 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     <app-theory-nav />
     <section class="bank-page">
       <header class="bank-header">
-        <div>
+        <div class="bank-title">
           <generic-title [level]="2">Banco de preguntas</generic-title>
-          <generic-subtitle>
-            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores
-            ni los cuestionarios que ya la usan: cada cuestionario guarda su propia copia.
-          </generic-subtitle>
-        </div>
-        <div class="bank-header-actions">
-          <generic-button variant="magenta" (click)="goToCreateQuestion()">
-            Nueva pregunta
-          </generic-button>
-          <generic-button variant="secondary" (click)="goToGenerator()">
-            Generar con IA
-          </generic-button>
           @if (items.hasValue()) {
             <generic-badge tone="cyan" appearance="outline">
               {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
             </generic-badge>
           }
         </div>
+        <div class="bank-header-actions">
+          <generic-button variant="secondary" (click)="goToGenerator()">
+            Generar con IA
+          </generic-button>
+          <generic-button variant="magenta" (click)="goToCreateQuestion()">
+            Nueva pregunta
+          </generic-button>
+        </div>
       </header>
 
       @if (showCreatedBanner()) {
-        <generic-callout tone="green" title="Pregunta creada exitosamente">
-          <p>
-            La pregunta {{ created() ? '#' + created() : '' }} ya está guardada en tu banco de
-            preguntas y lista para usarse.
-          </p>
+        <div class="created-banner" role="status">
+          <span>{{ created() ? 'Pregunta #' + created() + ' creada' : 'Pregunta creada' }}</span>
           <generic-button variant="ghost" size="sm" (click)="dismissCreatedBanner()">
-            Cerrar aviso
+            Cerrar
           </generic-button>
-        </generic-callout>
+        </div>
       }
 
       <div class="bank-filters">
@@ -217,18 +208,17 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     `
       :host {
         display: block;
-        padding: 1.5rem;
+        padding: 1rem 1.5rem;
       }
 
       .bank-page {
         display: grid;
-        gap: 1.25rem;
+        gap: 0.75rem;
       }
 
       .bank-table-container {
         display: grid;
-        gap: 1.25rem;
-        min-height: 24rem;
+        gap: 0.75rem;
         align-content: start;
       }
 
@@ -236,8 +226,26 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         display: flex;
         flex-wrap: wrap;
         gap: 1rem;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
+      }
+
+      .bank-title {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .created-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.25rem 0.25rem 0.25rem 1rem;
+        border: 1px solid var(--tpi-success);
+        border-radius: var(--tpi-radius-md);
+        color: var(--tpi-success);
+        font-weight: 600;
       }
 
       .bank-header-actions {
@@ -267,7 +275,7 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       }
 
       .bank-filter {
-        flex: 0 1 16rem;
+        flex: 0 1 13rem;
       }
     `,
   ],

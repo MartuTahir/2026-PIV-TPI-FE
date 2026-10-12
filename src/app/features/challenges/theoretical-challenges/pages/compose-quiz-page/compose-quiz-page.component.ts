@@ -19,6 +19,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
   viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -38,18 +39,18 @@ import {
 import {
   GenericBadge,
   GenericButton,
-  GenericCard,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
   GenericIcon,
-  GenericInput,
   GenericDrawer,
   GenericModal,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
+  GenericStep,
+  GenericStepper,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -62,6 +63,14 @@ import {
   PresentationMode,
 } from '../../data-access/content-catalog.models';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
+import {
+  COMPOSE_STEPS,
+  ComposeStepId,
+  MODE_STEP,
+  POINTS_STEP,
+  QUESTIONS_STEP,
+  REVIEW_STEP,
+} from '../../data-access/compose-steps';
 import {
   DEFAULT_GRADE_SCALE,
   GRADE_SCALES,
@@ -91,6 +100,7 @@ import {
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { statementText } from '../../data-access/statement-code';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import {
   MECHANIC_HINTS,
@@ -101,10 +111,19 @@ import {
 import { BankPagerComponent } from '../../ui/bank-pager/bank-pager.component';
 import { QuizBankItemComponent } from '../../ui/quiz-bank-item/quiz-bank-item.component';
 import { QuizInlineCreatorComponent } from '../../ui/quiz-inline-creator/quiz-inline-creator.component';
-import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
+import { QuizModeStepComponent } from '../../ui/quiz-mode-step/quiz-mode-step.component';
+import {
+  QuizPointsRow,
+  QuizPointsStepComponent,
+} from '../../ui/quiz-points-step/quiz-points-step.component';
+import {
+  QuizReviewQuestion,
+  QuizReviewStepComponent,
+} from '../../ui/quiz-review-step/quiz-review-step.component';
 import { QuizNavigatorComponent } from '../../ui/quiz-navigator/quiz-navigator.component';
 import { QuizNavigatorItem } from '../../ui/quiz-navigator/quiz-navigator.models';
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
+import { StatementTextPipe } from '../../ui/statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
@@ -181,25 +200,27 @@ const pointsProblem = (raw: string): PointsProblem => {
     CdkDropList,
     GenericBadge,
     GenericButton,
-    GenericCard,
     GenericCallout,
     GenericDisclosure,
     GenericEmptyState,
     GenericIcon,
-    GenericInput,
     GenericDrawer,
     GenericModal,
     GenericSearchField,
     GenericSelect,
     GenericSpinner,
+    GenericStepper,
     GenericTitle,
     TPipe,
     BankPagerComponent,
     QuizBankItemComponent,
     QuizInlineCreatorComponent,
+    QuizModeStepComponent,
     QuizNavigatorComponent,
+    QuizPointsStepComponent,
+    QuizReviewStepComponent,
     QuizScoreSummaryComponent,
-    PresentationModePickerComponent,
+    StatementTextPipe,
     TheoryQuestionViewComponent,
     TheoryItemFormComponent,
   ],
@@ -213,6 +234,7 @@ export class ComposeQuizPageComponent {
   private readonly bankService = inject(TheoryBankService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly title = inject(Title);
   private readonly i18n = inject(I18nPort);
@@ -307,6 +329,7 @@ export class ComposeQuizPageComponent {
 
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
   private readonly draftForms = viewChildren(TheoryItemFormComponent);
+  private readonly questionList = viewChild<ElementRef<HTMLElement>>('questionList');
 
   readonly draftTypeOptions: GenericSelectOption[] = EDITABLE_THEORY_ITEM_TYPES.map(type => ({
     value: type,
@@ -372,7 +395,7 @@ export class ComposeQuizPageComponent {
     this.selected().map((selection, index) => {
       const statement =
         this.draftStatement(selection.key) ||
-        (selection.kind === 'draft' ? '' : selection.item.statement);
+        (selection.kind === 'draft' ? '' : statementText(selection.item.statement));
       const isComplete = this.isItemComplete(selection);
       const type = selection.kind === 'draft' ? selection.type : selection.item.type;
       return {
@@ -404,16 +427,21 @@ export class ComposeQuizPageComponent {
 
   readonly selectedTypeValue = computed(() => this.bankType() ?? ALL_TYPES);
 
-  readonly disabledReason = computed(() => {
+  /** Why the questions step is not done yet; null once every chosen question is complete. */
+  readonly questionsProblem = computed(() => {
     this.i18n.lang();
-    const id = this.challengeId()?.trim();
-    if (!id || !UUID_PATTERN.test(id)) return this.i18n.t('myQuiz.validation.missingChallenge');
     if (this.selected().length === 0) return this.i18n.t('myQuiz.validation.noQuestions');
     const incomplete = this.selected().flatMap((selection, index) =>
       !this.isItemComplete(selection) ? [index + 1] : [],
     );
-    if (incomplete.length)
-      return this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) });
+    return incomplete.length
+      ? this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) })
+      : null;
+  });
+
+  /** Why the points step is not done yet; null once the points add up to the full score. */
+  readonly pointsProblemReason = computed(() => {
+    this.i18n.lang();
     const problems = this.selected().reduce(
       (found, selection, index) => {
         const problem = pointsProblem(selection.pointsInput);
@@ -447,7 +475,80 @@ export class ComposeQuizPageComponent {
     return null;
   });
 
+  readonly disabledReason = computed(() => {
+    this.i18n.lang();
+    const id = this.challengeId()?.trim();
+    if (!id || !UUID_PATTERN.test(id)) return this.i18n.t('myQuiz.validation.missingChallenge');
+    return this.questionsProblem() ?? this.pointsProblemReason();
+  });
+
   readonly canSave = computed(() => this.disabledReason() === null);
+
+  /** The step of the composition on screen. */
+  readonly currentStep = signal(MODE_STEP);
+
+  /** Id of the step on screen, which the template uses to show its panel. */
+  readonly currentStepId = computed<ComposeStepId>(() => COMPOSE_STEPS[this.currentStep()]);
+
+  /**
+   * The steps for the stepper. A step is locked while an earlier one is not done, so the
+   * professor can always go back but never skip a step that still has a problem.
+   */
+  readonly steps = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return COMPOSE_STEPS.map((id, index) => ({
+      id,
+      label: this.i18n.t(`myQuiz.steps.${id}`),
+      locked: !this.canEnter(index),
+    }));
+  });
+
+  /** Why the professor cannot leave the step on screen forward; null when they can. */
+  readonly stepProblem = computed(() => this.problemOf(this.currentStep()));
+
+  readonly isFirstStep = computed(() => this.currentStep() === MODE_STEP);
+  readonly isLastStep = computed(() => this.currentStep() === REVIEW_STEP);
+
+  /** The chosen questions with their points, for the points step. */
+  readonly pointsRows = computed<QuizPointsRow[]>(() =>
+    this.navigatorItems().map(item => ({
+      key: item.key,
+      position: item.index + 1,
+      statement: item.statement || this.i18n.t('myQuiz.inline.untitled'),
+      typeLabel: item.typeLabel,
+      points: item.points,
+      error: this.pointsFieldError(item.points),
+    })),
+  );
+
+  /** The chosen questions as the review lists them. */
+  readonly reviewQuestions = computed<QuizReviewQuestion[]>(() =>
+    this.pointsRows().map(({ key, position, statement, typeLabel, points }) => ({
+      key,
+      position,
+      statement,
+      typeLabel,
+      points,
+    })),
+  );
+
+  readonly modeLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`myQuiz.review.modes.${this.presentationMode()}`);
+  });
+
+  readonly navigationLabel = computed(
+    () => this.navigationOptions().find(option => option.value === this.navigation())?.label ?? '',
+  );
+
+  /** The level picked, which only an arcade quiz has. */
+  readonly levelLabel = computed(() =>
+    this.isArcade()
+      ? (this.levelKindOptions().find(option => option.value === this.levelKind())?.label ?? null)
+      : null,
+  );
+
+  readonly scaleLabel = computed(() => gradeScaleLabel(this.gradeScale()));
 
   constructor() {
     effect(() => {
@@ -480,6 +581,46 @@ export class ComposeQuizPageComponent {
         clearTimeout(this.highlightTimeout);
       }
     });
+  }
+
+  /** Moves to the next step, unless the one on screen still has a problem. */
+  nextStep(): void {
+    if (this.isLastStep() || this.stepProblem() !== null) return;
+    this.goToStep(this.currentStep() + 1);
+  }
+
+  previousStep(): void {
+    if (!this.isFirstStep()) this.goToStep(this.currentStep() - 1);
+  }
+
+  /**
+   * Shows a step, from the stepper, the footer or the review. A step after one with a
+   * problem stays locked.
+   * @param index the step to show
+   */
+  goToStep(index: number): void {
+    if (index === this.currentStep() || !this.canEnter(index)) return;
+    this.currentStep.set(index);
+    // Move the focus to the new step, so keyboard and screen reader users land on it.
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-step="${COMPOSE_STEPS[index]}"]`)
+          ?.focus({ preventScroll: true }),
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Whether a step can be shown: every step before it has to be done.
+   * @param index the step
+   * @returns true when no earlier step has a problem
+   */
+  canEnter(index: number): boolean {
+    for (let step = MODE_STEP; step < index; step++) {
+      if (this.problemOf(step) !== null) return false;
+    }
+    return index >= MODE_STEP && index <= REVIEW_STEP;
   }
 
   onJumpToQuestion(index: number): void {
@@ -558,8 +699,16 @@ export class ComposeQuizPageComponent {
       type,
       pointsInput: '',
     }));
-    this.selected.update(list => [...list, ...drafts]);
+    // New questions go first, where the professor edits them without scrolling to the end.
+    this.selected.update(list => [...drafts, ...list]);
     if (count === 1) this.expandedDrafts.update(open => new Set([...open, drafts[0].key]));
+    afterNextRender(
+      () => {
+        const list = this.questionList()?.nativeElement;
+        if (list) list.scrollTop = 0;
+      },
+      { injector: this.injector },
+    );
     this.pendingDraftType.set('');
     this.quantityInput.set('1');
     this.draftTypeReset.update(value => value + 1);
@@ -598,6 +747,16 @@ export class ComposeQuizPageComponent {
 
   draftStatement(key: string): string {
     return this.formOf(key)?.statement().trim() ?? '';
+  }
+
+  /**
+   * What a new question looks like to the student, built from what the professor typed, so
+   * it gets the same preview as a bank question without asking the backend.
+   * @param key the key of the new question
+   * @returns the question to preview, or null before its form exists
+   */
+  draftPreview(key: string): TheoryItemRequest | null {
+    return this.formOf(key)?.buildRequest() ?? null;
   }
 
   draftProblems(key: string): string[] {
@@ -991,6 +1150,7 @@ export class ComposeQuizPageComponent {
     this.expandedDrafts.set(new Set());
     this.draftErrors.set({});
     this.pendingNavigation.set(null);
+    this.currentStep.set(MODE_STEP);
   }
 
   /**
@@ -1023,6 +1183,23 @@ export class ComposeQuizPageComponent {
     if (this.selected().length === 0) this.confirmNavigation();
   }
 
+  /**
+   * What keeps the professor in a step. The game mode always has valid defaults, and the
+   * review blocks saving, not leaving.
+   */
+  private problemOf(step: number): string | null {
+    switch (step) {
+      case QUESTIONS_STEP:
+        return this.questionsProblem();
+      case POINTS_STEP:
+        return this.pointsProblemReason();
+      case REVIEW_STEP:
+        return this.disabledReason();
+      default:
+        return null;
+    }
+  }
+
   formOf(key: string): TheoryItemFormComponent | undefined {
     return this.draftForms().find(form => form.key() === key);
   }
@@ -1047,6 +1224,8 @@ export class ComposeQuizPageComponent {
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
     this.expandedDrafts.update(open => new Set([...open, draftKey]));
+    // The rejected question is edited in the questions step, so take the professor there.
+    this.currentStep.set(QUESTIONS_STEP);
     this.submitError.set(
       this.i18n.t('myQuiz.inline.saveError', {
         position,

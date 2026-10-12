@@ -32,6 +32,18 @@ describe('TheoryQuestionAnswerComponent', () => {
     return { fixture, component: fixture.componentInstance };
   };
 
+  it('shows the student the code of the statement as a code block, after its number', () => {
+    const { fixture } = render({
+      index: 3,
+      statement: '¿Qué imprime?\n\n```python\nprint(2 * 3)\n```',
+    });
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('.statement-text')?.textContent?.trim()).toBe('3. ¿Qué imprime?');
+    expect(el.querySelector('generic-code-block')).not.toBeNull();
+    expect(el.textContent).not.toContain('```');
+  });
+
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {
     const { fixture } = render({
       type: 'MULTIPLE_CHOICE',

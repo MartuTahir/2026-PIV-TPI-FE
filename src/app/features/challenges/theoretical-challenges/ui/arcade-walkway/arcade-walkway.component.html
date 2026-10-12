@@ -414,9 +414,9 @@
   @if (interactive() && !busy() && sign(); as station) {
     <!-- The question stays in sight while the player uses its doors or its bridge. -->
     <div class="question-sign" aria-live="polite">
-      <app-arcade-statement
+      <app-statement-view
         class="sign-statement"
-        [number]="station.index + 1"
+        [prefix]="station.index + 1 + '. '"
         [statement]="station.question.statement"
       />
       @if (station.mechanic === 'DOORS') {
@@ -504,7 +504,7 @@
       aria-modal="true"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
-          | t: { number: dialog.index + 1, statement: dialog.question.statement }
+          | t: { number: dialog.index + 1, statement: dialog.question.statement | statementText }
       "
       tabindex="-1"
       (keydown.escape)="closeDialog()"
@@ -537,16 +537,16 @@
       aria-modal="true"
       [attr.aria-label]="
         'theoretical.arcade.walkway.questionNamed'
-          | t: { number: machine.index + 1, statement: machine.question.statement }
+          | t: { number: machine.index + 1, statement: machine.question.statement | statementText }
       "
       tabindex="-1"
       (keydown.escape)="closeMachine()"
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />
       <div class="dialog-body">
-        <app-arcade-statement
+        <app-statement-view
           class="machine-statement"
-          [number]="machine.index + 1"
+          [prefix]="machine.index + 1 + '. '"
           [statement]="machine.question.statement"
         />
         @if (machine.gap !== null) {

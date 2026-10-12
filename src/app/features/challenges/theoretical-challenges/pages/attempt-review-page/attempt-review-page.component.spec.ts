@@ -97,6 +97,25 @@ describe('AttemptReviewPageComponent', () => {
     });
   });
 
+  it('shows the code a question asked about, as a code block', () => {
+    service.load.mockReturnValue(
+      of({
+        view: {
+          ...view,
+          questions: [
+            { ...view.questions[0], statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' },
+            ...view.questions.slice(1),
+          ],
+        },
+        result: result(),
+      }),
+    );
+    render();
+
+    expect(questionAt(0).querySelector('generic-code-block')).not.toBeNull();
+    expect(text()).not.toContain('```');
+  });
+
   it('shows each answered question with its state and points, in text and not only in color', () => {
     render();
 

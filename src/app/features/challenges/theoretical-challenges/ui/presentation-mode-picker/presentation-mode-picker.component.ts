@@ -53,11 +53,8 @@ const MODE_OPTIONS: readonly ModeOption[] = [
   imports: [ArcadeWalkwayComponent],
   template: `
     <fieldset class="mode-picker">
-      <legend>Modo de juego</legend>
-      <p class="hint">
-        Cambia solo cómo lo ve el alumno: las preguntas y la nota son las mismas. En los modos de
-        juego, el escenario es el del mundo del roadmap en el que está el desafío.
-      </p>
+      <!-- The step already shows the name; the legend only names the group for screen readers. -->
+      <legend class="visually-hidden">Modo de juego</legend>
       @if (savedMode() === 'CLASSIC') {
         <p class="hint">Un cuestionario clásico no puede pasar a arcade.</p>
       }
@@ -112,9 +109,13 @@ const MODE_OPTIONS: readonly ModeOption[] = [
         border: 0;
       }
 
-      legend {
-        font-weight: 600;
-        padding: 0;
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .hint {

@@ -6,11 +6,9 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericSpinner,
-  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
-import { DEV_ATTEMPT_LINKS, DEV_GATE } from '../../data-access/dev-attempts';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
@@ -33,7 +31,6 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
-    GenericSubtitle,
     GenericTitle,
     QuizListTableComponent,
     RouterLink,
@@ -42,10 +39,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
     <app-theory-nav />
     <section class="quizzes-page">
       <header class="quizzes-header">
-        <div>
-          <generic-title [level]="2">Mis cuestionarios</generic-title>
-          <generic-subtitle>Los contenidos que armaste con preguntas de tu banco.</generic-subtitle>
-        </div>
+        <generic-title [level]="2">Mis cuestionarios</generic-title>
         <div class="header-actions">
           <a
             class="dev-authoring-link"
@@ -53,16 +47,6 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
           >
             Armar cuestionario (dev)
           </a>
-          @if (showDevAttempts) {
-            @for (link of devAttemptLinks; track link.id) {
-              <a
-                class="dev-attempt-link"
-                [routerLink]="['/challenges/theoretical/attempts', link.id]"
-              >
-                {{ link.label }}
-              </a>
-            }
-          }
         </div>
       </header>
 
@@ -118,8 +102,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         gap: 1rem;
       }
 
-      .dev-authoring-link,
-      .dev-attempt-link {
+      .dev-authoring-link {
         font-size: 0.875rem;
         color: var(--tpi-primary);
         text-decoration: underline;
@@ -128,8 +111,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         border-radius: 0.375rem;
       }
 
-      .dev-authoring-link:hover,
-      .dev-attempt-link:hover {
+      .dev-authoring-link:hover {
         border-color: var(--tpi-primary);
       }
     `,
@@ -139,12 +121,6 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
 export class MyQuizzesPageComponent {
   private readonly service = inject(ContentCatalogService);
   private readonly router = inject(Router);
-
-  /** Whether to offer the test attempts, which exist in development mode only (PR #408). */
-  readonly showDevAttempts = DEV_GATE.isOpen();
-
-  /** The test attempts to offer. */
-  readonly devAttemptLinks = DEV_ATTEMPT_LINKS;
 
   /** Development challenge UUID available to template. */
   readonly devChallengeId = DEV_CHALLENGE_ID;

@@ -1295,7 +1295,6 @@
   "myQuiz": {
     "back": "Challenge catalog",
     "title": "My quiz",
-    "description": "Bring questions together, review how they look, and assign their scores.",
     "information": {
       "title": "Quiz information",
       "description": "The available information follows the current theoretical-challenge contract.",
@@ -1306,7 +1305,7 @@
     },
     "questions": {
       "title": "Questions",
-      "description": "Add questions from your bank, order them, and distribute the score.",
+      "description": "Add questions from your bank or create new ones, and order them.",
       "number": "Question",
       "points": "Score",
       "pointsPlaceholder": "0"
@@ -1438,8 +1437,6 @@
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
     },
     "mode": {
-      "title": "Game mode and navigation",
-      "description": "Choose how the student sees the quiz and whether they can go back to earlier questions.",
       "navigation": "Navigation",
       "navigationFree": "Free",
       "navigationForward": "Forward only",
@@ -1452,6 +1449,34 @@
       "sceneDescription": "The roadmap world where the challenge sits sets the scene.",
       "openAnswersTitle": "Open answers",
       "openAnswersDescription": "It has open answers: the student writes them at the lectern, but will see the grade only once you correct them."
+    },
+    "steps": {
+      "label": "Steps to build the quiz",
+      "mode": "Game mode",
+      "questions": "Questions",
+      "points": "Score",
+      "review": "Review and save",
+      "previous": "Back",
+      "next": "Next"
+    },
+    "points": {
+      "title": "Score per question",
+      "description": "Assign the score of each question. The sum must match the full score of the scale exactly.",
+      "fieldLabel": "Score of question {{position}}"
+    },
+    "review": {
+      "title": "Review the quiz",
+      "description": "This is how the student will get it. If something is off, go back to its step.",
+      "mode": "Mode",
+      "scale": "Grade scale",
+      "total": "Assigned score",
+      "questions": "Questions",
+      "edit": "Edit",
+      "blockedTitle": "It cannot be saved yet",
+      "modes": {
+        "CLASSIC": "Classic",
+        "ARCADE": "Arcade"
+      }
     }
   },
   "marketplace": {

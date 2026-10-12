@@ -1,50 +1,30 @@
 <section class="question-editor-container">
-  <!-- Top Navigation & Header -->
+  <!-- One line: back, title, version and the delete action. -->
   <header class="editor-header">
-    <div class="header-titles">
-      <nav class="breadcrumb-nav">
-        <a routerLink="/challenges/theoretical/bank" class="back-link">
-          ← Volver al banco de preguntas
-        </a>
-      </nav>
-
-      <div class="title-row">
-        <h1 class="page-title">
-          @if (isEditMode()) {
-            Editar Pregunta
-          } @else {
-            Nueva Pregunta de Desafío Teórico
-          }
-        </h1>
-        @if (isEditMode() && activeItem(); as item) {
-          <div class="version-badges">
-            <generic-badge tone="cyan" appearance="solid" size="md">
-              Versión activa: v{{ item.versionNumber }}
-            </generic-badge>
-            <generic-badge tone="neutral" appearance="outline" size="md">
-              Total histórico: {{ item.totalVersions }}
-              {{ item.totalVersions === 1 ? 'versión' : 'versiones' }}
-            </generic-badge>
-          </div>
-        }
-      </div>
-      <p class="subtitle">
-        @if (isEditMode()) {
-          Al guardar los cambios se creará una nueva versión inmutable (HU10 / HU59), preservando
-          los intentos y entregas anteriores de los alumnos.
-        } @else {
-          Elegí el tipo de pregunta: las autocorregibles se corrigen solas y la respuesta abierta la
-          corrige el profesor.
-        }
-      </p>
-    </div>
-
+    <a
+      routerLink="/challenges/theoretical/bank"
+      class="back-link"
+      aria-label="Volver al banco de preguntas"
+      title="Volver al banco de preguntas"
+    >
+      ←
+    </a>
+    <h1 class="page-title">
+      @if (isEditMode()) {
+        Editar pregunta
+      } @else {
+        Nueva pregunta
+      }
+    </h1>
+    @if (isEditMode() && activeItem(); as item) {
+      <generic-badge tone="cyan" appearance="outline" size="sm">
+        v{{ item.versionNumber }} de {{ item.totalVersions }}
+      </generic-badge>
+    }
     @if (isEditMode()) {
-      <div class="header-actions">
-        <generic-button variant="ghost" size="sm" (click)="openDeleteModal()">
-          🗑️ Dar de baja
-        </generic-button>
-      </div>
+      <generic-button class="delete-action" variant="ghost" size="sm" (click)="openDeleteModal()">
+        🗑️ Dar de baja
+      </generic-button>
     }
   </header>
 
@@ -72,28 +52,25 @@
 
     <!-- Main Editor Form -->
     <form class="editor-form" (submit)="$event.preventDefault(); saveQuestion()">
-      <fieldset class="form-section">
-        <legend class="section-legend">Tipo de pregunta</legend>
-        <div class="form-row">
-          <div class="form-control-half">
-            <generic-select
-              label="Tipo de Pregunta"
-              [options]="typeOptions"
-              [value]="selectedType()"
-              (valueChange)="selectedType.set($any($event))"
-              [disabled]="isEditMode()"
-              [error]="fieldErrors()['type'] ?? ''"
-            />
-          </div>
-        </div>
-      </fieldset>
-
-      <!-- Statement and type-specific editor (HU59 #3021) -->
-      <app-theory-item-form
-        [type]="selectedType()"
-        [item]="activeItem()"
-        [fieldErrors]="fieldErrors()"
-      />
+      <!-- Header above and actions below stay in sight; a long column scrolls on its own. -->
+      <div class="editor-body">
+        <app-theory-item-form
+          [columns]="true"
+          [type]="selectedType()"
+          [item]="activeItem()"
+          [fieldErrors]="fieldErrors()"
+        >
+          <generic-select
+            formLead
+            label="Tipo de pregunta"
+            [options]="typeOptions"
+            [value]="selectedType()"
+            (valueChange)="selectedType.set($any($event))"
+            [disabled]="isEditMode()"
+            [error]="fieldErrors()['type'] ?? ''"
+          />
+        </app-theory-item-form>
+      </div>
 
       <!-- Form Submission Controls -->
       <footer class="form-actions-footer">
@@ -105,9 +82,9 @@
           @if (isSaving()) {
             Guardando...
           } @else if (isEditMode()) {
-            Guardar Nueva Versión
+            Guardar como v{{ nextVersion() }}
           } @else {
-            Crear Pregunta
+            Crear pregunta
           }
         </generic-button>
       </footer>

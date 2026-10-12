@@ -23,6 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { buildAttemptReview } from '../../data-access/attempt-review';
 import { ReviewOutcome } from '../../data-access/attempt-review.models';
 import {
@@ -90,6 +91,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
 @Component({
   selector: 'app-attempt-review-page',
   imports: [
+    StatementViewComponent,
     GenericBackLink,
     GenericBadge,
     GenericCallout,
@@ -155,7 +157,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                     <h2 class="question-title" [id]="'review-q-' + question.position">
                       {{ 'theoretical.attempt.review.question' | t: { number: question.position } }}
                     </h2>
-                    <p class="statement">{{ question.statement }}</p>
+                    <app-statement-view class="statement" [statement]="question.statement" />
 
                     <div class="status">
                       <generic-badge [tone]="tone(question.outcome)" size="sm">

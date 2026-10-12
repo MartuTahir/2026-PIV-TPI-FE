@@ -76,6 +76,9 @@ export class QuestionEditorPageComponent implements OnInit {
   // Existing item details in edit mode (HU59 #3023)
   readonly activeItem = signal<TheoryItem | null>(null);
 
+  /** Version an edit creates when saved, named on the save button instead of explained. */
+  readonly nextVersion = computed(() => (this.activeItem()?.versionNumber ?? 0) + 1);
+
   // Question type; the fields of each type live in the shared form
   readonly selectedType = signal<TheoryItemType>('MULTIPLE_CHOICE');
 
