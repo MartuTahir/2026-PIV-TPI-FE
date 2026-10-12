@@ -23,6 +23,8 @@
     "publishTitle": "Publicar desafío",
     "publishTab": "Publicar",
     "publishError": "No se pudo publicar el desafío",
+    "notifyError": "Desafío publicado, pero no se notificó a los alumnos",
+    "retryNotification": "Reintentar notificación",
     "published": "Desafío publicado",
     "publishing": "Publicando...",
     "fields": {
@@ -67,6 +69,7 @@
       "delete": "Ocurrió un error al intentar eliminar el desafío. Por favor, reintentá.",
       "publishContext": "No se pudo determinar el desafío o el docente autenticado.",
       "publishRoster": "La comisión elegida no tiene alumnos validados para notificar.",
+      "publishNotify": "El desafío quedó publicado, pero falló la notificación a los alumnos.",
       "publish": "Ocurrió un error al intentar publicar el desafío."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
@@ -79,6 +82,18 @@
       "confirm": "Eliminar desafío",
       "deleting": "Eliminando...",
       "error": "No se pudo eliminar el desafío"
+    },
+    "advancedSettings": {
+      "switchLabel": "Configuración avanzada",
+      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
+      "standardSummaryTitle": "Configuración estándar aplicada",
+      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
+      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
+      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
+      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "resetModalTitle": "¿Volver a la configuración estándar?",
+      "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalConfirm": "Restablecer a estándar"
     }
   },
   "evidencePanel": {
@@ -387,6 +402,9 @@
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
+    "detailsTab": "Detalles",
+    "sidePanelSection": "Sección del panel",
+    "sidePanelAria": "Detalles del desafío",
     "viewDetails": "Ver detalle",
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
@@ -796,8 +814,7 @@
       "title": "Vidas y variantes",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación",
-      "llmAllowed": "Admite variante LLM",
-      "llmComplexity": "Complejidad LLM (PAR-02)"
+      "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
@@ -2333,11 +2350,11 @@
       },
       "NO_EXAMS": {
         "label": "Sin exámenes",
-        "description": "En cualquier desafío que no sea un examen"
+        "description": "Todavía no se usan en ningún desafío"
       },
-      "UNSPECIFIED": {
-        "label": "Sin alcance",
-        "description": "Accounting no informa en qué desafíos aplica"
+      "OTHER": {
+        "label": "Otro alcance",
+        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
       }
     },
     "itemStatus": {
@@ -2464,5 +2481,20 @@
         "AUCTION_BID": "Oferta en una subasta"
       }
     }
+  },
+  "challengePool": {
+    "label": "Desafío del Motor",
+    "placeholder": "Elegí el desafío…",
+    "loading": "Cargando los desafíos del Motor",
+    "errorTitle": "No se pudieron cargar los desafíos",
+    "errorKeep": "El Motor no respondió. El desafío vinculado no se modifica hasta que se carguen.",
+    "errorRetry": "El Motor no respondió. Volvé a intentar para poder elegir un desafío.",
+    "retry": "Reintentar",
+    "emptyTitle": "Sin desafíos disponibles",
+    "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
+    "reload": "Volver a buscar",
+    "currentMissing": "Desafío actual (no está en el catálogo)",
+    "required": "El desafío del Motor es obligatorio.",
+    "blocked": "Elegí un desafío del Motor para continuar."
   }
 }

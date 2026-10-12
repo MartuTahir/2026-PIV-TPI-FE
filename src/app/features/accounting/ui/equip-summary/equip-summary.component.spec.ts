@@ -58,6 +58,19 @@ describe('EquipSummaryComponent', () => {
     expect(badges).toEqual(['Todos los desafíos: 2', 'Prácticos: 1']);
   });
 
+  it('shows an item of an unknown scope in its own badge, so the count adds up', () => {
+    set('summary', { ...SUMMARY, equipped: [item('a', 'ALL'), item('x', 'OTHER')] });
+
+    const badges = Array.from(host.querySelectorAll('.scopes generic-badge')).map(b =>
+      b.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    const equipped = Array.from(host.querySelectorAll('.fact')).find(
+      fact => fact.querySelector('dt')?.textContent?.trim() === 'Equipados',
+    );
+    expect(equipped?.querySelector('dd')?.textContent?.trim()).toBe('2');
+    expect(badges).toEqual(['Todos los desafíos: 1', 'Otro alcance: 1']);
+  });
+
   it('does not mention lives at stake when there are none', () => {
     set('summary', { ...SUMMARY, reservedLives: 0 });
 

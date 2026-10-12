@@ -245,17 +245,10 @@ export class CoursePeoplePageComponent {
     () => 'PROFESSOR',
     () => '',
   );
-  private readonly teacherPage = this.groups.listByRole(
-    () => (this.isAdmin() ? undefined : this.cohortId()),
-    () => 'TEACHER',
-    () => '',
-  );
-
   readonly roster = computed<RosterPerson[]>(() => {
     const rows = [
-      ...(this.studentPage.value()?.content ?? []),
-      ...(this.professorPage.value()?.content ?? []),
-      ...(this.teacherPage.value()?.content ?? []),
+      ...(this.studentPage.hasValue() ? (this.studentPage.value()?.content ?? []) : []),
+      ...(this.professorPage.hasValue() ? (this.professorPage.value()?.content ?? []) : []),
     ];
     const people = rows
       .map(row => rosterPerson(row))
@@ -280,14 +273,14 @@ export class CoursePeoplePageComponent {
 
   readonly isLoading = computed(() => {
     if (this.isAdmin()) return this.adminUsers() === null && this.adminError() === null;
-    return (
-      this.studentPage.isLoading() || this.professorPage.isLoading() || this.teacherPage.isLoading()
-    );
+    // Students are the primary roster for this screen. Professor lookup is
+    // complementary and must never keep the roster behind a spinner/error.
+    return this.studentPage.isLoading();
   });
 
   readonly loadError = computed(() => {
     if (this.isAdmin()) return this.adminError();
-    if (this.studentPage.error() && this.professorPage.error() && this.teacherPage.error()) {
+    if (this.studentPage.error()) {
       return 'No se pudo leer el padrón del curso.';
     }
     return null;
@@ -315,13 +308,7 @@ export class CoursePeoplePageComponent {
       const actor = this.actor();
       const courseId = this.cohortId();
       const roster = this.roster();
-      if (
-        !actor ||
-        !courseId ||
-        this.studentPage.isLoading() ||
-        this.professorPage.isLoading() ||
-        this.teacherPage.isLoading()
-      ) {
+      if (!actor || !courseId || this.studentPage.isLoading()) {
         return;
       }
       const course = courseSnapshot(courseId, chatPhase(null), roster, actor);
@@ -347,7 +334,6 @@ export class CoursePeoplePageComponent {
     }
     this.studentPage.reload();
     this.professorPage.reload();
-    this.teacherPage.reload();
   }
 
   open(person: CourseChatPerson): void {

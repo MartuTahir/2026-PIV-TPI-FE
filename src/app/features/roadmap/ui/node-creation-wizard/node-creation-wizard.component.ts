@@ -2,6 +2,7 @@
   Component,
   ChangeDetectionStrategy,
   computed,
+  inject,
   input,
   OnInit,
   output,
@@ -17,10 +18,20 @@ import {
   GenericDrawer,
   GenericRadioGroup,
   GenericSelect,
+  type GenericSelectOption,
+  GenericSpinner,
   GenericStepper,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  challengePoolTypeOf,
+  emptyChallengePoolCatalog,
+  type ChallengePoolCatalog,
+  type ChallengePoolChoices,
+  type ChallengePoolType,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
   Difficulty,
   NewActivity,
@@ -99,8 +110,10 @@ const NAME_MAX = 80;
     GenericDrawer,
     GenericRadioGroup,
     GenericSelect,
+    GenericSpinner,
     GenericStepper,
     GenericTextarea,
+    TPipe,
   ],
   template: `
     <generic-drawer
@@ -197,12 +210,52 @@ const NAME_MAX = 80;
               [(checked)]="isMandatory"
             />
           } @else {
-            <generic-input
-              label="Desafío del Motor"
-              placeholder="UUID del desafío en el catálogo…"
-              [(value)]="challengeId"
-              [error]="challengeError()"
-            />
+            @switch (challengePoolChoices().status) {
+              @case ('loading') {
+                <div aria-live="polite" role="status">
+                  <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+                </div>
+              }
+              @case ('error') {
+                <div aria-live="polite" role="status">
+                  <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+                    {{ 'challengePool.errorRetry' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                </div>
+              }
+              @case ('empty') {
+                <div aria-live="polite" role="status">
+                  <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                    {{ 'challengePool.emptyBody' | t }}
+                    <generic-button
+                      action
+                      variant="ghost"
+                      size="sm"
+                      (click)="retryChallengePool.emit()"
+                    >
+                      {{ 'challengePool.reload' | t }}
+                    </generic-button>
+                  </generic-callout>
+                </div>
+              }
+              @default {
+                <generic-select
+                  [label]="'challengePool.label' | t"
+                  [placeholder]="'challengePool.placeholder' | t"
+                  [options]="challengeOptions()"
+                  [(value)]="challengeId"
+                  [error]="challengeError()"
+                />
+              }
+            }
             <generic-select
               label="Dificultad"
               [options]="difficultyOptions()"
@@ -264,7 +317,7 @@ const NAME_MAX = 80;
               } @else {
                 <div>
                   <dt>Desafío</dt>
-                  <dd>{{ challengeId().trim() }}</dd>
+                  <dd>{{ challengeTitle() }}</dd>
                 </div>
                 <div>
                   <dt>Dificultad</dt>
@@ -333,6 +386,7 @@ const NAME_MAX = 80;
   `,
 })
 export class NodeCreationWizardComponent implements OnInit {
+  private readonly i18n = inject(I18nPort);
   protected readonly TYPE_LABEL = TYPE_LABEL;
   protected readonly DIFFICULTY_LABEL = DIFFICULTY_LABEL;
   protected readonly TYPE_DESCRIPTION = TYPE_DESCRIPTION;
@@ -343,11 +397,17 @@ export class NodeCreationWizardComponent implements OnInit {
   /** Preselected unit (the one that opened the assistant). */
   readonly initialSectionId = input<string>('');
 
+  /** Motor challenges of both modalities a challenge node can link to (HU-47). */
+  readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
+
   /** Node ready to save, with its unit. */
   readonly completed = output<NodeWizardResult>();
 
   /** The teacher closed without saving. */
   readonly cancelled = output<void>();
+
+  /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
+  readonly retryChallengePool = output<void>();
 
   private readonly activeStep = signal<NodeWizardStepId>('section');
   readonly activeStepId = this.activeStep.asReadonly();
@@ -400,6 +460,8 @@ export class NodeCreationWizardComponent implements OnInit {
       value === 'theoretical-challenge' ||
       value === 'practical-challenge'
     ) {
+      // A challenge belongs to one modality: changing the type drops the chosen one (HU-47).
+      if (value !== this.nodeType()) this.challengeId.set('');
       this.nodeType.set(value);
     }
   }
@@ -415,8 +477,37 @@ export class NodeCreationWizardComponent implements OnInit {
     return '';
   });
 
-  readonly challengeError = computed(() =>
-    this.isChallenge() && !this.challengeId().trim() ? 'El desafío del Motor es obligatorio.' : '',
+  readonly challengeError = computed(() => {
+    this.i18n.lang();
+    return this.isChallenge() && !this.challengeId().trim()
+      ? this.i18n.t('challengePool.required')
+      : '';
+  });
+
+  /** Modality of the Motor catalog the current node type reads (HU-47). */
+  readonly challengePoolType = computed<ChallengePoolType | undefined>(() =>
+    challengePoolTypeOf(this.nodeType()),
+  );
+
+  /** Loading/empty/error/ready state of the pool for the current node type (HU-47). */
+  readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
+    const type = this.challengePoolType();
+    return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /** Options of the challenge selector: the challenges of the current modality (HU-47). */
+  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
+    this.challengePoolChoices().challenges.map(challenge => ({
+      value: challenge.challengeId,
+      label: challenge.title || challenge.challengeId,
+    })),
+  );
+
+  /** Title of the chosen challenge, for the review step. */
+  readonly challengeTitle = computed(
+    () =>
+      this.challengeOptions().find(option => option.value === this.challengeId())?.label ??
+      this.challengeId(),
   );
 
   readonly difficultyOptions = computed(() =>

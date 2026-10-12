@@ -87,19 +87,28 @@ describe('ReportResultsComponent', () => {
 
     // THEN
     expect(text()).not.toContain('desactualizados');
+    expect(text()).not.toContain('sin novedades');
   });
 
   it('render_staleData_warnsWithTheCutOff', async () => {
     // GIVEN / WHEN
     await render(
       response({
-        freshness: { asOf: '2026-10-01T12:00:00Z', stale: true, thresholdMinutes: 15, sources: [] },
+        freshness: {
+          asOf: '2026-10-01T12:00:00Z',
+          stale: true,
+          thresholdMinutes: 15,
+          sources: [
+            { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 90 },
+          ],
+        },
       }),
     );
 
-    // THEN
+    // THEN: one callout with the unicode cut-off and the human duration of the late source
     expect(text()).toContain('Datos posiblemente desactualizados');
     expect(text()).toContain('15 minutos');
+    expect(text()).toContain('hace 2 h');
   });
 
   it('render_noSourcePublishedYet_saysSo', async () => {
@@ -122,6 +131,29 @@ describe('ReportResultsComponent', () => {
       'Las siguientes métricas aún no se encuentran disponibles para este período o integración: Tasa de abandono, Entregas tardías.',
     );
     expect(text()).not.toMatch(/\bT\d{2}\b/);
+  });
+
+  it('render_staleAndUnavailable_showsOneConsolidatedCallout', async () => {
+    // GIVEN / WHEN: stale data and unavailable metrics overlap
+    await render(
+      response({
+        unavailableMetrics: ['DROPOUT_RATE'],
+        freshness: {
+          asOf: '2026-10-01T12:00:00Z',
+          stale: true,
+          thresholdMinutes: 30,
+          sources: [
+            { sourceTeam: 'T03', status: 'STALE', lastEventAt: null, minutesSinceLastEvent: 180 },
+          ],
+        },
+      }),
+    );
+
+    // THEN: a single callout says both stories instead of two warnings
+    const callouts = (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout');
+    expect(callouts.length).toBe(1);
+    expect(text()).toContain('Datos posiblemente desactualizados');
+    expect(text()).toContain('Tasa de abandono');
   });
 
   it('render_noRows_showsTheEmptyState', async () => {

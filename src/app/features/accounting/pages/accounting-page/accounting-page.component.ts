@@ -227,6 +227,14 @@ export class AccountingPageComponent {
     });
   }
 
+  /** Retry of the picked course: the summary is read from the same course, so it goes too. */
+  protected reloadCourse(): void {
+    this.accounting.reload();
+    if (this.isInventory()) {
+      this.equipSummary.reload();
+    }
+  }
+
   protected filterBy(resource: MovementResource): void {
     this.resourceFilter.set(resource);
   }

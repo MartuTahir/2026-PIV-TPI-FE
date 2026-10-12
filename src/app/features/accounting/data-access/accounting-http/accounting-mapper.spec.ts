@@ -74,12 +74,22 @@ describe('backendItemsToAccountingItems', () => {
     ]);
   });
 
-  it('marks an item without a known scope instead of guessing one', () => {
+  it('reads a null scope as any challenge, as Accounting does', () => {
     const [item] = backendItemsToAccountingItems([
       instance('i-1', { applicableChallengeScope: null }),
     ]);
 
-    expect(item.scope).toBe('UNSPECIFIED');
+    expect(item.scope).toBe('ALL');
+  });
+
+  it('keeps an item with a scope this screen does not know as another scope', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', {
+        applicableChallengeScope: 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'],
+      }),
+    ]);
+
+    expect(item.scope).toBe('OTHER');
   });
 
   it('groups by type and name when the catalog id is missing, with a default icon', () => {
@@ -150,7 +160,6 @@ describe('toEquipSummary', () => {
     const summary = toEquipSummary({
       currentLives: 3,
       reservedLives: 1,
-      availableBalance: 70,
       items: [
         { ...base, itemInstanceId: 'e', status: 'EQUIPPED' },
         { ...base, itemInstanceId: 'r', status: 'RESERVED' },

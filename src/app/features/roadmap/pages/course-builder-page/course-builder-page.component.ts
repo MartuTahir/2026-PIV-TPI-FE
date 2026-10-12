@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import type { Biome } from '../../data-access/roadmap/biomes';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
   IconKey,
@@ -318,10 +319,12 @@ const NODE_ICON: Record<NodeType, string> = {
           [initialIconKey]="e.iconKey"
           [initialContentId]="e.contentId"
           [materials]="store.materialChoicesOf(e.sectionId)"
+          [challengePool]="challengePoolStore.catalog()"
           [isNew]="e.isNew"
           [retriesFromMotor]="retriesFromMotor()"
           (cancelled)="cancelEditing()"
           (retryMaterials)="store.loadMaterials()"
+          (retryChallengePool)="challengePoolStore.reload()"
           (saveResult)="onSave($event)"
         />
       }
@@ -330,7 +333,9 @@ const NODE_ICON: Record<NodeType, string> = {
         <app-node-creation-wizard
           [sections]="store.sections()"
           [initialSectionId]="sectionId"
+          [challengePool]="challengePoolStore.catalog()"
           (cancelled)="closeWizard()"
+          (retryChallengePool)="challengePoolStore.reload()"
           (completed)="onWizardSave($event)"
         />
       }
@@ -479,6 +484,8 @@ export class CourseBuilderPageComponent {
   protected readonly sectionColor = SECTION_COLOR;
   readonly store = inject(RoadmapStore);
   private readonly challenges = inject(ChallengesService);
+  /** Motor challenge pool (HU-47) read for the node dialog and the assistant. */
+  readonly challengePoolStore = inject(ChallengePoolStore);
   readonly editing = signal<Editing | null>(null);
   readonly wizardSectionId = signal<string | null>(null);
   readonly rulesNodeId = signal<string | null>(null);

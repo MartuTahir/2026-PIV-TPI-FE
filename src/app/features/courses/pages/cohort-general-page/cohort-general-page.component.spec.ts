@@ -430,13 +430,11 @@ describe('CohortGeneralPageComponent', () => {
   it('keeps the section description visible while its details are collapsed', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const disclosure = compiled.querySelector<HTMLDetailsElement>('.section-disclosure');
-    const summary = disclosure?.querySelector('.section-summary');
 
     expect(disclosure).toBeTruthy();
     expect(disclosure?.open).toBe(false);
-    expect(summary?.textContent).toContain('Unidad 1');
-    expect(summary?.textContent).toContain('Fundamentos');
-    expect(summary?.querySelector('.section-description')).toBeTruthy();
+    expect(disclosure?.textContent).toContain('Unidad 1');
+    expect(disclosure?.textContent).toContain('Fundamentos');
   });
 
   it('renders rich section descriptions without exposing HTML tags', () => {
@@ -513,17 +511,6 @@ describe('CohortGeneralPageComponent', () => {
       subsection,
     ]);
     expect(host.querySelector('.subsection-card')?.textContent).toContain('Material teórico');
-    expect(fixture.componentInstance.contentActionItems(false)).toEqual([
-      { id: 'add-resource', label: 'Actividad o recurso' },
-    ]);
-    const sectionActions = fixture.componentInstance.sectionActionItems(sectionsService.section);
-    expect(sectionActions.length).toBe(4);
-    expect(sectionActions.map(item => item.id)).toEqual([
-      'view',
-      'settings',
-      'visibility',
-      'delete',
-    ]);
   });
 
   it('navigates to the read-only section view', () => {

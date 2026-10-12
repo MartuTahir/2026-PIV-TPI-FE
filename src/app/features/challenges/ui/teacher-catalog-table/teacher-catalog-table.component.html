@@ -1,242 +1,24 @@
-@if (mode() === 'cards') {
-  <ul class="cards" [attr.aria-label]="'teacherCatalog.title' | t">
-    @for (item of challenges(); track item.id) {
-      <li>
-        <generic-card>
-          <article class="challenge-card">
-            <div class="card-badges">
-              <ng-container
-                [ngTemplateOutlet]="statusBadge"
-                [ngTemplateOutletContext]="{ $implicit: item }"
-              />
-              <ng-container
-                [ngTemplateOutlet]="requirementBadge"
-                [ngTemplateOutletContext]="{ $implicit: item }"
-              />
-            </div>
-            <div class="card-summary">
-              <generic-title class="card-title" [level]="2">{{ item.title }}</generic-title>
-              @if (item.description) {
-                <generic-text class="card-description" size="sm" [muted]="true">
-                  {{ item.description }}
-                </generic-text>
-              }
-              <generic-text class="card-meta" size="sm" [muted]="true">
-                {{ 'teacherCatalog.types.' + item.type | t }} ·
-                {{
-                  (item.contentReference
-                    ? 'teacherCatalog.withMaterial'
-                    : 'teacherCatalog.withoutMaterial'
-                  ) | t
-                }}
-              </generic-text>
-            </div>
-            <dl class="facts card-facts">
-              <div>
-                <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
-                <dd>
-                  <ng-container
-                    [ngTemplateOutlet]="difficultyIndicator"
-                    [ngTemplateOutletContext]="{ $implicit: item }"
-                  />
-                </dd>
-              </div>
-              <div>
-                <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
-                <dd>
-                  @if (item.dueDate) {
-                    <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
-                  } @else {
-                    {{ 'teacherCatalog.noDueDate' | t }}
-                  }
-                </dd>
-              </div>
-              <div>
-                <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
-                <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
-              </div>
-              <div>
-                <dt>{{ 'teacherCatalog.retries' | t }}</dt>
-                <dd>{{ item.retries }}</dd>
-              </div>
-            </dl>
-            <div class="card-footer">
-              @let cardRewards = rewardFacts(item);
-              <generic-text
-                class="card-rewards"
-                size="sm"
-                [muted]="!cardRewards.xp && !cardRewards.coins"
-              >
-                @if (cardRewards.xp || cardRewards.coins) {
-                  <span class="fact-xp">
-                    {{ cardRewards.xp }}{{ cardRewards.xp && cardRewards.coins ? ' · ' : ''
-                    }}{{ cardRewards.coins }}
-                  </span>
-                } @else {
-                  {{ 'teacherCatalog.defaultRewards' | t }}
-                }
-              </generic-text>
-              <div class="card-actions">
-                <button
-                  genericButton
-                  variant="ghost"
-                  type="button"
-                  size="sm"
-                  aria-haspopup="dialog"
-                  [attr.aria-label]="'teacherCatalog.detailsNamed' | t: { title: item.title }"
-                  (click)="openDetails(item)"
-                >
-                  <generic-icon name="eye" [size]="16" />
-                  {{ 'teacherCatalog.viewDetails' | t }}
-                </button>
-              </div>
-            </div>
-          </article>
-        </generic-card>
-      </li>
-    }
-  </ul>
-} @else {
-  <div
-    class="table-region"
-    role="region"
-    [attr.aria-label]="'teacherCatalog.title' | t"
-    tabindex="0"
+<div class="table-region" role="region" [attr.aria-label]="'teacherCatalog.title' | t" tabindex="0">
+  <generic-table
+    [columns]="columns()"
+    [rows]="rows()"
+    [searchable]="false"
+    [pageSize]="challenges().length || 1"
+    [emptyMessage]="'teacherCatalog.noResults' | t"
   >
-    <generic-table
-      [columns]="columns()"
-      [rows]="rows()"
-      [searchable]="false"
-      [pageSize]="challenges().length || 1"
-      [emptyMessage]="'teacherCatalog.noResults' | t"
-    >
-      <ng-template genericTableCell="title" let-row>
-        @let item = rowFor(row);
-        <div class="table-identity">
-          <button
-            genericButton
-            variant="quiet"
-            type="button"
-            class="title-toggle"
-            aria-haspopup="dialog"
-            (click)="openDetails(item)"
-          >
-            <span>{{ item.title }}</span>
-          </button>
-          <div class="identity-meta">
-            <ng-container
-              [ngTemplateOutlet]="requirementBadge"
-              [ngTemplateOutletContext]="{ $implicit: item }"
-            />
-            @if (item.description) {
-              <span class="muted">{{ item.description }}</span>
-            }
-          </div>
-        </div>
-      </ng-template>
-      <ng-template genericTableCell="type" let-row>
-        {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
-      </ng-template>
-      <ng-template genericTableCell="difficulty" let-row>
-        <ng-container
-          [ngTemplateOutlet]="difficultyIndicator"
-          [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
-        />
-      </ng-template>
-      <ng-template genericTableCell="dueDate" let-row>
-        @let dueItem = rowFor(row);
-        @if (dueItem.dueDate) {
-          <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
-        } @else {
-          {{ 'teacherCatalog.noDueDate' | t }}
-        }
-      </ng-template>
-      <ng-template genericTableCell="rules" let-row>
-        @let rulesItem = rowFor(row);
-        <div class="cell-stack">
-          <span>{{ rulesItem.approvalThreshold }} / {{ scoreScale(rulesItem) }}</span>
-          <span class="fact-note">
-            {{ 'teacherCatalog.retriesValue' | t: { count: rulesItem.retries } }}
-          </span>
-        </div>
-      </ng-template>
-      <ng-template genericTableCell="rewards" let-row>
-        @let rewardsItem = rowFor(row);
-        @let rowRewards = rewardFacts(rewardsItem);
-        <div class="cell-stack">
-          @if (rowRewards.xp) {
-            <span class="fact-xp">{{ rowRewards.xp }}</span>
-          }
-          @if (rowRewards.coins) {
-            <span class="fact-note">{{ rowRewards.coins }}</span>
-          }
-          @if (!rowRewards.xp && !rowRewards.coins) {
-            <span class="fact-note">{{ 'teacherCatalog.engineDefault' | t }}</span>
-          }
-        </div>
-      </ng-template>
-      <ng-template genericTableCell="status" let-row>
-        <ng-container
-          [ngTemplateOutlet]="statusBadge"
-          [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
-        />
-      </ng-template>
-      <ng-template genericTableCell="actions" let-row>
-        @let item = rowFor(row);
-        @if (canManage(item)) {
-          <div class="table-actions">
-            @if (item.status === 'DRAFT') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
-                (click)="publish.emit(item)"
-              >
-                {{ 'teacherCatalog.publish' | t }}
-              </generic-button>
-            }
-            @if (item.status !== 'ARCHIVED') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
-                (click)="edit.emit(item)"
-              >
-                {{ 'teacherCatalog.edit' | t }}
-              </generic-button>
-            } @else {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
-                (click)="history.emit(item)"
-              >
-                {{ 'teacherCatalog.history' | t }}
-              </generic-button>
-            }
-          </div>
-        }
-      </ng-template>
-    </generic-table>
-  </div>
-}
-
-<!-- The library's sober motion uses smooth easing instead of the stepped arcade fade. -->
-<generic-modal
-  data-appearance="sober"
-  [open]="selectedChallenge() !== null"
-  (openChange)="onDetailsOpenChange($event)"
-  [title]="selectedChallenge()?.title ?? ''"
-  [closeLabel]="'teacherCatalog.closeDetails' | t"
-  size="lg"
->
-  @if (selectedChallenge(); as item) {
-    <div class="preview">
-      <div class="preview-badges">
-        <ng-container
-          [ngTemplateOutlet]="statusBadge"
-          [ngTemplateOutletContext]="{ $implicit: item }"
-        />
+    <ng-template genericTableCell="title" let-row>
+      @let item = rowFor(row);
+      <div class="table-identity">
+        <button
+          genericButton
+          variant="quiet"
+          type="button"
+          class="title-toggle"
+          [class.is-selected]="item.id === selectedChallengeId()"
+          (click)="selectChallenge.emit(item)"
+        >
+          <span>{{ item.title }}</span>
+        </button>
         <ng-container
           [ngTemplateOutlet]="requirementBadge"
           [ngTemplateOutletContext]="{ $implicit: item }"
@@ -247,84 +29,73 @@
           </generic-badge>
         }
       </div>
-      <generic-text class="description" size="sm" [muted]="true">
-        {{ item.description || ('teacherCatalog.noDescription' | t) }}
-      </generic-text>
-      <generic-text size="sm" [muted]="true">
-        {{ 'teacherCatalog.types.' + item.type | t }} ·
-        {{
-          (item.contentReference ? 'teacherCatalog.withMaterial' : 'teacherCatalog.withoutMaterial')
-            | t
-        }}
-        · {{ 'teacherCatalog.version' | t: { version: item.currentVersion } }}
-      </generic-text>
-      <dl class="preview-facts facts">
-        <div>
-          <dt>{{ 'teacherCatalog.difficulty' | t }}</dt>
-          <dd>
-            <ng-container
-              [ngTemplateOutlet]="difficultyIndicator"
-              [ngTemplateOutletContext]="{ $implicit: item }"
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
-          <dd>
-            @if (item.dueDate) {
-              <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
-            } @else {
-              {{ 'teacherCatalog.noDueDate' | t }}
-            }
-          </dd>
-        </div>
-        <div>
-          <dt>{{ 'teacherCatalog.columns.rules' | t }}</dt>
-          <dd>{{ item.approvalThreshold }} / {{ scoreScale(item) }}</dd>
-        </div>
-        <div>
-          <dt>{{ 'teacherCatalog.retries' | t }}</dt>
-          <dd>{{ item.retries }}</dd>
-        </div>
-      </dl>
-      <dl class="preview-details facts">
-        <div>
-          <dt>{{ 'teacherCatalog.columns.rewards' | t }}</dt>
-          @let previewRewards = rewardFacts(item);
-          <dd class="preview-rewards">
-            @if (previewRewards.xp) {
-              <span class="fact-xp">{{ previewRewards.xp }}</span>
-            }
-            @if (previewRewards.coins) {
-              <span class="fact-xp">{{ previewRewards.coins }}</span>
-            }
-            @if (!previewRewards.xp && !previewRewards.coins) {
-              <span class="fact-note">{{ 'teacherCatalog.defaultRewards' | t }}</span>
-            }
-          </dd>
-        </div>
-        <div>
-          <dt>{{ 'teacherCatalog.createdAt' | t }}</dt>
-          <dd>
-            <time [attr.datetime]="item.createdAt">{{ formatDate(item.createdAt) }}</time>
-          </dd>
-        </div>
-        <div class="material-reference">
-          <dt>{{ 'teacherCatalog.materialReference' | t }}</dt>
-          <dd>{{ item.contentReference || ('teacherCatalog.withoutMaterial' | t) }}</dd>
-        </div>
-      </dl>
-    </div>
-  }
-  <div footer class="modal-footer">
-    @if (selectedChallenge(); as item) {
-      <a genericButton variant="link" [routerLink]="['/challenges', item.id]">
-        {{ 'teacherCatalog.openChallenge' | t }}
-      </a>
-      <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: item }" />
-    }
-  </div>
-</generic-modal>
+    </ng-template>
+
+    <ng-template genericTableCell="type" let-row>
+      {{ 'teacherCatalog.types.' + rowFor(row).type | t }}
+    </ng-template>
+
+    <ng-template genericTableCell="difficulty" let-row>
+      <ng-container
+        [ngTemplateOutlet]="difficultyIndicator"
+        [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
+      />
+    </ng-template>
+
+    <ng-template genericTableCell="dueDate" let-row>
+      @let dueItem = rowFor(row);
+      @if (dueItem.dueDate) {
+        <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
+      } @else {
+        {{ 'teacherCatalog.noDueDate' | t }}
+      }
+    </ng-template>
+
+    <ng-template genericTableCell="rules" let-row>
+      @let rulesItem = rowFor(row);
+      <div class="cell-stack">
+        <span>{{ rulesItem.approvalThreshold }} / {{ scoreScale(rulesItem) }}</span>
+        <span class="fact-note">
+          {{ 'teacherCatalog.retriesValue' | t: { count: rulesItem.retries } }}
+        </span>
+      </div>
+    </ng-template>
+
+    <ng-template genericTableCell="rewards" let-row>
+      @let rewardsItem = rowFor(row);
+      @let rowRewards = rewardFacts(rewardsItem);
+      <div class="cell-stack">
+        @if (rowRewards.xp) {
+          <span class="fact-xp">{{ rowRewards.xp }}</span>
+        }
+        @if (rowRewards.coins) {
+          <span class="fact-note">{{ rowRewards.coins }}</span>
+        }
+        @if (!rowRewards.xp && !rowRewards.coins) {
+          <span class="fact-note">{{ 'teacherCatalog.engineDefault' | t }}</span>
+        }
+      </div>
+    </ng-template>
+
+    <ng-template genericTableCell="status" let-row>
+      <ng-container
+        [ngTemplateOutlet]="statusBadge"
+        [ngTemplateOutletContext]="{ $implicit: rowFor(row) }"
+      />
+    </ng-template>
+
+    <ng-template genericTableCell="actions" let-row>
+      @let item = rowFor(row);
+      <div class="table-actions">
+        <app-row-actions-menu
+          [label]="'teacherCatalog.columns.actions' | t"
+          [items]="rowActionsFor(item)"
+          (itemSelect)="onActionSelect(item, $event.id)"
+        />
+      </div>
+    </ng-template>
+  </generic-table>
+</div>
 
 <ng-template #requirementBadge let-item>
   <generic-badge tone="neutral" appearance="outline">
@@ -350,96 +121,4 @@
   >
     <span class="status-label">{{ 'teacherCatalog.statuses.' + item.status | t }}</span>
   </generic-badge>
-</ng-template>
-
-<ng-template #actions let-item>
-  @if (canManage(item)) {
-    <div class="actions">
-      <div class="actions-primary">
-        @if (item.status === 'DRAFT') {
-          <generic-button
-            variant="primary"
-            size="sm"
-            [block]="true"
-            [ariaLabel]="'teacherCatalog.publishNamed' | t: { title: item.title }"
-            (click)="publish.emit(item)"
-          >
-            {{ 'teacherCatalog.publish' | t }}
-          </generic-button>
-        }
-        @if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [block]="true"
-            [ariaLabel]="'teacherCatalog.loadContentNamed' | t: { title: item.title }"
-            (click)="content.emit(item)"
-          >
-            {{ 'teacherCatalog.loadContent' | t }}
-          </generic-button>
-        }
-        @if (canShare(item)) {
-          @if (item.sharingId) {
-            <generic-button
-              class="unshare"
-              variant="secondary"
-              size="sm"
-              [block]="true"
-              [disabled]="sharingBusyId() === item.id"
-              [ariaLabel]="'teacherCatalog.unshareNamed' | t: { title: item.title }"
-              (click)="unshare.emit(item)"
-            >
-              {{ 'teacherCatalog.unshare' | t }}
-            </generic-button>
-          } @else {
-            <generic-button
-              class="share"
-              variant="secondary"
-              size="sm"
-              [block]="true"
-              [disabled]="sharingBusyId() === item.id"
-              [ariaLabel]="'teacherCatalog.shareNamed' | t: { title: item.title }"
-              (click)="share.emit(item)"
-            >
-              {{ 'teacherCatalog.share' | t }}
-            </generic-button>
-          }
-        }
-      </div>
-      <div class="actions-secondary">
-        @if (item.status !== 'ARCHIVED') {
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [block]="true"
-            [ariaLabel]="'teacherCatalog.editNamed' | t: { title: item.title }"
-            (click)="edit.emit(item)"
-          >
-            {{ 'teacherCatalog.edit' | t }}
-          </generic-button>
-        }
-        <generic-button
-          variant="ghost"
-          size="sm"
-          [block]="true"
-          [ariaLabel]="'teacherCatalog.historyNamed' | t: { title: item.title }"
-          (click)="history.emit(item)"
-        >
-          {{ 'teacherCatalog.history' | t }}
-        </generic-button>
-        @if (item.status !== 'ARCHIVED') {
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [block]="true"
-            [destructive]="true"
-            [ariaLabel]="'teacherCatalog.removeNamed' | t: { title: item.title }"
-            (click)="selectedId.set(null); remove.emit(item)"
-          >
-            {{ 'teacherCatalog.remove' | t }}
-          </generic-button>
-        }
-      </div>
-    </div>
-  }
 </ng-template>

@@ -23,6 +23,8 @@
     "publishTitle": "Publish challenge",
     "publishTab": "Publish",
     "publishError": "Could not publish challenge",
+    "notifyError": "Challenge published, but students were not notified",
+    "retryNotification": "Retry notification",
     "published": "Challenge published",
     "publishing": "Publishing...",
     "fields": {
@@ -67,6 +69,7 @@
       "delete": "An error occurred while deleting the challenge. Please try again.",
       "publishContext": "The challenge or authenticated professor could not be identified.",
       "publishRoster": "The selected cohort has no validated students to notify.",
+      "publishNotify": "The challenge was published, but notifying students failed.",
       "publish": "An error occurred while publishing the challenge."
     },
     "saveSuccess": "Changes saved successfully.",
@@ -79,6 +82,18 @@
       "confirm": "Delete challenge",
       "deleting": "Deleting...",
       "error": "Could not delete challenge"
+    },
+    "advancedSettings": {
+      "switchLabel": "Advanced configuration",
+      "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
+      "standardSummaryTitle": "Standard configuration applied",
+      "summaryGrading": "Grading out of 100 points without retry penalties.",
+      "summaryWindow": "No time limit or late submission penalty.",
+      "summaryLlm": "AI assistant (LLM) enabled.",
+      "summaryResults": "Results visible immediately upon correction.",
+      "resetModalTitle": "Switch back to standard configuration?",
+      "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
+      "resetModalConfirm": "Reset to standard"
     }
   },
   "evidencePanel": {
@@ -387,6 +402,9 @@
     "createdAt": "Created",
     "closeDetails": "Close details",
     "details": "More information",
+    "detailsTab": "Details",
+    "sidePanelSection": "Side panel section",
+    "sidePanelAria": "Challenge details",
     "viewDetails": "View details",
     "detailsNamed": "View information about {{ title }}",
     "openChallenge": "Open challenge",
@@ -796,8 +814,7 @@
       "title": "Lives and variants",
       "lifeAtStakePolicy": "Life at stake on normal attempts",
       "recoveryAllowed": "Can serve as a recovery challenge",
-      "llmAllowed": "Admits an LLM variant",
-      "llmComplexity": "LLM complexity (PAR-02)"
+      "llmAllowed": "Admits an LLM variant"
     },
     "visibility": {
       "title": "Visibility",
@@ -2333,11 +2350,11 @@
       },
       "NO_EXAMS": {
         "label": "No exams",
-        "description": "In any challenge that is not an exam"
+        "description": "Not used in any challenge yet"
       },
-      "UNSPECIFIED": {
-        "label": "No scope",
-        "description": "Accounting does not report which challenges it applies to"
+      "OTHER": {
+        "label": "Other scope",
+        "description": "Accounting reports a scope this screen does not know yet"
       }
     },
     "itemStatus": {
@@ -2464,5 +2481,20 @@
         "AUCTION_BID": "Auction bid"
       }
     }
+  },
+  "challengePool": {
+    "label": "Engine challenge",
+    "placeholder": "Pick the challenge…",
+    "loading": "Loading the Engine challenges",
+    "errorTitle": "The challenges could not be loaded",
+    "errorKeep": "The Engine did not answer. The linked challenge stays unchanged until they load.",
+    "errorRetry": "The Engine did not answer. Try again to pick a challenge.",
+    "retry": "Retry",
+    "emptyTitle": "No challenges available",
+    "emptyBody": "The Engine catalog has no challenges of this type. Create one in the Engine and search again.",
+    "reload": "Search again",
+    "currentMissing": "Current challenge (not in the catalog)",
+    "required": "The Engine challenge is required.",
+    "blocked": "Pick an Engine challenge to continue."
   }
 }

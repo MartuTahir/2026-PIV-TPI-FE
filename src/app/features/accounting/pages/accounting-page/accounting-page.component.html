@@ -35,7 +35,7 @@
     </div>
 
     @if (courseError(); as failure) {
-      <app-accounting-load-error [error]="failure" (retry)="accounting.reload()" />
+      <app-accounting-load-error [error]="failure" (retry)="reloadCourse()" />
     } @else if (course(); as loaded) {
       @if (isInventory()) {
         <app-equip-summary

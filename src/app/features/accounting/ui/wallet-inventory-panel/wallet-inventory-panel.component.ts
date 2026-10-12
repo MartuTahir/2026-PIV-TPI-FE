@@ -129,7 +129,7 @@ export class WalletInventoryPanelComponent {
   readonly market = output<void>();
 
   /** Legend of the scopes; the unknown one is never offered as a reference. */
-  protected readonly sections = ITEM_SCOPE_SECTIONS.filter(s => s.scope !== 'UNSPECIFIED');
+  protected readonly sections = ITEM_SCOPE_SECTIONS.filter(s => s.scope !== 'OTHER');
   /** A computed so the reset below only follows the id, not every refresh of the course object. */
   private readonly courseId = computed(() => this.course().courseId);
 

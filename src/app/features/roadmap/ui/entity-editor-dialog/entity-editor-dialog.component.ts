@@ -1,4 +1,4 @@
-import { Component, computed, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 
 import {
   GenericButton,
@@ -10,7 +10,15 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Biome, AttachmentType } from '../../domain/world-gen/world-types';
+import {
+  challengePoolTypeOf,
+  emptyChallengePoolCatalog,
+  type ChallengePoolCatalog,
+  type ChallengePoolChoices,
+  type ChallengePoolType,
+} from '../../data-access/challenge-pool/challenge-pool.models';
 import type {
   IconKey,
   LivesPolicy,
@@ -76,6 +84,7 @@ export interface EditorResult {
     GenericSelect,
     GenericSpinner,
     Icon3dComponent,
+    TPipe,
   ],
   templateUrl: './entity-editor-dialog.component.html',
   styleUrl: './entity-editor-dialog.component.css',
@@ -99,6 +108,8 @@ export class EntityEditorDialogComponent {
   readonly initialContentId = input<string | undefined>(undefined);
   /** Files of the unit the reading node can be linked to, as read from Courses (T-04.3). */
   readonly materials = input<MaterialChoices>({ status: 'unmatched', materials: [] });
+  /** Motor challenges of both modalities a challenge node can link to (HU-47). */
+  readonly challengePool = input<ChallengePoolCatalog>(emptyChallengePoolCatalog());
   /** Retries reported by the Motor (P-23): shown read-only, never edited here. */
   readonly retriesFromMotor = input<number | null>(null);
   /** New nodes are always created available (backend default); the flag is edited afterwards. */
@@ -108,6 +119,10 @@ export class EntityEditorDialogComponent {
   cancelled = output<void>();
   /** The teacher asks to read the materials again after Courses failed. */
   readonly retryMaterials = output<void>();
+  /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
+  readonly retryChallengePool = output<void>();
+
+  private readonly i18n = inject(I18nPort);
 
   readonly title = signal('');
   readonly description = signal('');
@@ -145,6 +160,43 @@ export class EntityEditorDialogComponent {
       ? 'Archivos de la sección de esta unidad en Materias.'
       : 'Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.',
   );
+
+  /** Modality of the Motor catalog the current node type reads (HU-47). */
+  readonly challengePoolType = computed<ChallengePoolType | undefined>(() =>
+    challengePoolTypeOf(this.nodeType()),
+  );
+
+  /** Loading/empty/error/ready state of the pool for the current node type (HU-47). */
+  readonly challengePoolChoices = computed<ChallengePoolChoices>(() => {
+    const type = this.challengePoolType();
+    return type ? this.challengePool()[type] : { status: 'empty', challenges: [] };
+  });
+
+  /**
+   * Options of the challenge selector: the challenges of the current modality and, when the linked
+   * challenge is no longer in the catalog, an entry for it so opening the dialog does not unlink it.
+   */
+  readonly challengeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const options: GenericSelectOption[] = this.challengePoolChoices().challenges.map(
+      challenge => ({
+        value: challenge.challengeId,
+        label: challenge.title || challenge.challengeId,
+      }),
+    );
+    // Only the challenge the node was saved with: a choice of the other modality is cleared by
+    // changeNodeType, so it can never come back here.
+    const current = this.challengeId();
+    if (
+      current &&
+      current === this.initialChallengeId() &&
+      !options.some(option => option.value === current)
+    ) {
+      options.unshift({ value: current, label: this.i18n.t('challengePool.currentMissing') });
+    }
+    return options;
+  });
+
   typeLabel = ATTACHMENT_TYPE_LABEL;
   types: AttachmentType[] = ['document', 'video', 'link', 'image', 'exercise'];
   nodeTypeLabel = NODE_TYPE_LABEL;
@@ -175,6 +227,15 @@ export class EntityEditorDialogComponent {
   /** Theoretical/practical challenges need a challengeId; the backend validates it (Motor). */
   isChallengeType(): boolean {
     return this.nodeType() === 'theoretical-challenge' || this.nodeType() === 'practical-challenge';
+  }
+
+  /**
+   * Switches the node type. A challenge belongs to one modality, so changing it drops the chosen
+   * challenge; going back to the saved type restores the saved one.
+   */
+  changeNodeType(type: NodeType): void {
+    this.nodeType.set(type);
+    this.challengeId.set(type === this.initialNodeType() ? this.initialChallengeId() : '');
   }
 
   /** Only theoretical/practical challenges accept a non-STANDARD lives policy (backend rule). */

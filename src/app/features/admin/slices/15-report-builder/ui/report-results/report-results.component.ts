@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import {
@@ -15,12 +14,13 @@ import {
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
+import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import {
   DIMENSION_LABELS,
   METRIC_LABELS,
-  RISK_LEVEL_LABELS,
   rowsLabel,
 } from '../../data-access/report-builder.models';
+import { RISK_LEVEL_LABELS } from '../../../../data-access/risk-labels';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
@@ -32,7 +32,7 @@ export const MISSING_VALUE = '—';
  */
 @Component({
   selector: 'app-report-results',
-  imports: [DatePipe, GenericButton, GenericCallout, GenericEmptyState, GenericTable],
+  imports: [GenericButton, GenericCallout, GenericEmptyState, GenericTable],
   templateUrl: './report-results.component.html',
   styleUrl: './report-results.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -76,6 +76,15 @@ export class ReportResultsComponent {
 
   readonly unavailableLabels = computed(() =>
     this.response().unavailableMetrics.map(metric => METRIC_LABELS[metric]),
+  );
+
+  /**
+   * The one freshness notice of the run: the cut-off and the late sources when the data is
+   * stale, plus the metrics the engine cannot compute yet. It is null when everything is fresh
+   * and complete, so nothing is rendered.
+   */
+  readonly freshnessNotice = computed<FreshnessNotice | null>(() =>
+    buildFreshnessNotice(this.response().freshness, this.unavailableLabels()),
   );
 
   readonly totalPages = computed(() =>
