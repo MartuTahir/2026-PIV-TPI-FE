@@ -18,10 +18,7 @@ const FILLED: ProfileDetails = {
   firstAccessAt: null,
   lastAccessAt: null,
   workplace: 'Mercado Libre',
-  socialLinks: [
-    'https://linkedin.com/in/ana-gomez',
-    'https://discord.com/users/944905106887766016',
-  ],
+  socialLinks: ['https://linkedin.com/in/ana-gomez', 'https://ana.dev/proyectos'],
 };
 
 const NEVER_SET: ProfileDetails = {
@@ -80,8 +77,8 @@ describe('ProfileDetailsCardComponent', () => {
       expect(text).toContain('Mercado Libre');
       expect(text).toContain('LinkedIn');
       expect(text).toContain('linkedin.com/in/ana-gomez');
-      expect(text).toContain('Discord');
-      expect(text).toContain('discord.com/users/944905106887766016');
+      expect(text).toContain('Sitio web');
+      expect(text).toContain('ana.dev/proyectos');
       expect(text).toContain('GitHub');
       expect(text).toContain('Instagram');
       expect(text).not.toContain('https://');
@@ -104,13 +101,16 @@ describe('ProfileDetailsCardComponent', () => {
         'No',
       ]);
       expect(root.querySelectorAll('.social-link-empty').length).toBe(4);
+      expect(
+        Array.from(root.querySelectorAll('.social-name')).map(name => name.textContent?.trim()),
+      ).toEqual(['GitHub', 'LinkedIn', 'Sitio web', 'Instagram']);
       expect(root.querySelectorAll('.social-visible')[0]?.textContent?.trim()).toBe(
         'Sin especificar',
       );
       expect(root.textContent).toContain('LinkedIn');
       expect(root.textContent).toContain('GitHub');
       expect(root.textContent).toContain('Instagram');
-      expect(root.textContent).toContain('Discord');
+      expect(root.textContent).toContain('Sitio web');
     });
 
     it('treats a blank city (cleared by the user) as not specified', () => {
@@ -350,7 +350,7 @@ describe('ProfileDetailsCardComponent', () => {
       expect(labelOf('profile-linkedin')).toBe('LinkedIn');
       expect(labelOf('profile-github')).toBe('GitHub');
       expect(labelOf('profile-instagram')).toBe('Instagram');
-      expect(labelOf('profile-discord')).toBe('Discord');
+      expect(labelOf('profile-website')).toBe('Sitio web');
       expect(root.querySelector('#profile-country')?.tagName).toBe('SELECT');
       expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
       expect(root.querySelector('#profile-time-zone')?.tagName).toBe('SELECT');

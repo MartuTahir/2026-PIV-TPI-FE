@@ -1391,13 +1391,13 @@
         "linkedin": "LinkedIn",
         "github": "GitHub",
         "instagram": "Instagram",
-        "discord": "Discord"
+        "website": "Sitio web"
       },
       "placeholders": {
         "linkedin": "linkedin.com/in/usuario",
         "github": "github.com/usuario",
         "instagram": "instagram.com/usuario",
-        "discord": "discord.com/users/…"
+        "website": "tusitio.com"
       },
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
@@ -1415,9 +1415,8 @@
         "linkedin": "Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).",
         "github": "Ingresá un perfil de GitHub (github.com/usuario).",
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
-        "discord": "Ingresá un perfil de Discord (discord.com/users/…).",
-        "discordInvite": "Una invitación a un servidor no es un perfil. Usá discord.com/users/…",
-        "unsupported": "Solo se permiten perfiles de LinkedIn, GitHub, Instagram o Discord.",
+        "website": "Ingresá la dirección de un sitio web.",
+        "unsupported": "Solo se permiten perfiles de LinkedIn, GitHub, Instagram o un sitio web.",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }

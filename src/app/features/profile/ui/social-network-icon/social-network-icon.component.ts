@@ -38,13 +38,11 @@ import { SocialNetwork } from '../../data-access/profile-details.models';
           <circle cx="12" cy="12" r="4" />
           <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
         }
-        @case ('discord') {
-          <path d="M8 9c2-1 6-1 8 0" />
-          <path d="M8 15c2 1 6 1 8 0" />
-          <path d="M9 9.5 7.5 6" />
-          <path d="M15 9.5 16.5 6" />
-          <circle cx="9.5" cy="12" r="0.8" fill="currentColor" stroke="none" />
-          <circle cx="14.5" cy="12" r="0.8" fill="currentColor" stroke="none" />
+        @case ('website') {
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14 14 0 0 1 0 18" />
+          <path d="M12 3a14 14 0 0 0 0 18" />
         }
         @default {
           <path d="M10 13a5 5 0 0 0 7.1.1l1.4-1.4a5 5 0 0 0-7.1-7.1l-.8.8" />

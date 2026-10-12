@@ -1391,13 +1391,13 @@
         "linkedin": "LinkedIn",
         "github": "GitHub",
         "instagram": "Instagram",
-        "discord": "Discord"
+        "website": "Website"
       },
       "placeholders": {
         "linkedin": "linkedin.com/in/username",
         "github": "github.com/username",
         "instagram": "instagram.com/username",
-        "discord": "discord.com/users/…"
+        "website": "yoursite.com"
       },
       "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
@@ -1415,9 +1415,8 @@
         "linkedin": "Enter a LinkedIn profile (linkedin.com/in/username).",
         "github": "Enter a GitHub profile (github.com/username).",
         "instagram": "Enter an Instagram profile (instagram.com/username).",
-        "discord": "Enter a Discord profile (discord.com/users/…).",
-        "discordInvite": "A server invite is not a profile. Use discord.com/users/…",
-        "unsupported": "Only LinkedIn, GitHub, Instagram or Discord profiles are allowed.",
+        "website": "Enter a website address.",
+        "unsupported": "Only LinkedIn, GitHub, Instagram profiles or a website are allowed.",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }

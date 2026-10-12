@@ -10,8 +10,8 @@ export const SOCIAL_LINK_LIMIT = 4;
 /** Max length of `description`; longer texts get a `validation` problem from users-service. */
 export const DESCRIPTION_MAX_LENGTH = 250;
 
-/** Which mark to draw next to a saved address. */
-export type SocialNetwork = 'linkedin' | 'github' | 'instagram' | 'discord' | 'generic';
+/** Which mark to draw next to a saved address. `website` is any other http(s) address. */
+export type SocialNetwork = 'linkedin' | 'github' | 'instagram' | 'website' | 'generic';
 
 /** A saved address, ready to show as a row. */
 export interface SocialLinkView {
@@ -91,10 +91,10 @@ export type ProfileNetwork = Exclude<SocialNetwork, 'generic'>;
 
 /** One field per network, in the order the form and the read view show them. */
 export const PROFILE_NETWORKS: readonly ProfileNetwork[] = [
-  'linkedin',
   'github',
+  'linkedin',
+  'website',
   'instagram',
-  'discord',
 ];
 
 const KNOWN_NETWORKS: {
@@ -105,8 +105,6 @@ const KNOWN_NETWORKS: {
   { domain: 'linkedin.com', network: 'linkedin', name: 'LinkedIn' },
   { domain: 'github.com', network: 'github', name: 'GitHub' },
   { domain: 'instagram.com', network: 'instagram', name: 'Instagram' },
-  { domain: 'discord.com', network: 'discord', name: 'Discord' },
-  { domain: 'discordapp.com', network: 'discord', name: 'Discord' },
 ];
 
 /** GitHub paths that are site sections, not a person's profile. */
@@ -174,19 +172,11 @@ const GITHUB_USER = /^\/[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i;
 /** `/{username}`: Instagram's 1 to 30 character name, no leading, trailing or doubled dot. */
 const INSTAGRAM_USER = /^\/(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}(?<!\.)$/i;
 
-/** Discord user profile: `/users/{id}`, the numeric id Discord copies (17 to 20 digits). */
-const DISCORD_USER = /^\/users\/\d{17,20}$/;
-
-const PROFILE_ERROR: Record<ProfileNetwork, string> = {
+const PROFILE_ERROR: Record<Exclude<ProfileNetwork, 'website'>, string> = {
   linkedin: 'profile.details.errors.linkedin',
   github: 'profile.details.errors.github',
   instagram: 'profile.details.errors.instagram',
-  discord: 'profile.details.errors.discord',
 };
-
-const UNSUPPORTED_LINK = 'profile.details.errors.unsupported';
-
-const DISCORD_INVITE = 'profile.details.errors.discordInvite';
 
 /** Host without a trailing dot or a leading `www.`. */
 function bareHost(hostname: string): string {
@@ -222,11 +212,7 @@ function isInstagramProfile(host: string, path: string): boolean {
   );
 }
 
-function isDiscordProfile(host: string, path: string): boolean {
-  return (host === 'discord.com' || host === 'discordapp.com') && DISCORD_USER.test(path);
-}
-
-/** Whether the address is a profile of that one network, not of another. */
+/** Whether the address is a profile of that one network. A website is any other http(s) address. */
 function isProfileOf(url: URL, network: ProfileNetwork): boolean {
   const host = bareHost(url.hostname);
   const path = profilePath(url.pathname);
@@ -234,18 +220,12 @@ function isProfileOf(url: URL, network: ProfileNetwork): boolean {
     return matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path);
   if (network === 'github') return isGitHubProfile(host, path);
   if (network === 'instagram') return isInstagramProfile(host, path);
-  return isDiscordProfile(host, path);
-}
-
-function discordProfileError(host: string, path: string): string {
-  if (host === 'discord.gg' || path === '/invite' || path.startsWith('/invite/'))
-    return DISCORD_INVITE;
-  return PROFILE_ERROR.discord;
+  return network === 'website';
 }
 
 /**
- * Message key when the address is not a LinkedIn, GitHub, Instagram or Discord profile.
- * Empty when it is one of those profiles. The card translates the key.
+ * Message key when a known network's address is not a profile of that network.
+ * Empty for a real profile, and for any other http(s) address (the website slot).
  */
 function knownProfileError(url: URL): string {
   const host = bareHost(url.hostname);
@@ -257,10 +237,7 @@ function knownProfileError(url: URL): string {
   if (known?.network === 'instagram') {
     return isInstagramProfile(host, path) ? '' : PROFILE_ERROR.instagram;
   }
-  if (known?.network === 'discord' || host === 'discord.gg') {
-    return isDiscordProfile(host, path) ? '' : discordProfileError(host, path);
-  }
-  return UNSUPPORTED_LINK;
+  return '';
 }
 
 interface ParsedHttpUrl {
@@ -292,12 +269,14 @@ function parseHttpUrl(value: string): ParsedHttpUrl | null {
 /**
  * Turns what the person typed into the absolute URL the service stores.
  * A blank slot is `null`. An address without a scheme is stored as `https://`.
- * Returns `null` when the text is not an http(s) address, or when it is not a
- * LinkedIn, GitHub, Instagram or Discord profile.
+ * Returns `null` when the text is not an http(s) address. A known network that is
+ * not a profile is dropped, unless the value comes from the website slot.
  */
-export function normalizeSocialLink(value: string): string | null {
+export function normalizeSocialLink(value: string, network?: ProfileNetwork): string | null {
   const parsed = parseHttpUrl(value);
-  if (!parsed || knownProfileError(parsed.url)) return null;
+  if (!parsed) return null;
+  if (network === 'website') return parsed.stored;
+  if (knownProfileError(parsed.url)) return null;
   return parsed.stored;
 }
 
@@ -313,13 +292,7 @@ export function socialLinkError(value: string, network: ProfileNetwork): string 
   if (trimmed.length > SOCIAL_LINK_MAX_LENGTH) return 'profile.details.errors.maxLength';
   const parsed = parseHttpUrl(trimmed);
   if (!parsed) return 'profile.details.errors.http';
-  if (network === 'discord') {
-    const host = bareHost(parsed.url.hostname);
-    const path = profilePath(parsed.url.pathname);
-    if (host === 'discord.gg' || path === '/invite' || path.startsWith('/invite/')) {
-      return DISCORD_INVITE;
-    }
-  }
+  if (network === 'website') return '';
   return isProfileOf(parsed.url, network) ? '' : PROFILE_ERROR[network];
 }
 
@@ -333,15 +306,24 @@ export function describeSocialLink(url: string): SocialLinkView | null {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
   const host = bareHost(parsed.hostname);
-  const path = `${parsed.pathname}${parsed.search}`.replace(/\/$/, '');
-  const visible = `${host}${path && path !== '/' ? path : ''}`;
-  const known = knownNetwork(parsed.hostname);
+  const path = profilePath(parsed.pathname);
+  const visiblePath = `${parsed.pathname}${parsed.search}`.replace(/\/$/, '');
+  const visible = `${host}${visiblePath && visiblePath !== '/' ? visiblePath : ''}`;
+  const network = describedNetwork(host, path);
   return {
-    network: known?.network ?? 'generic',
-    name: known?.name ?? host,
+    network,
+    name: knownNetwork(parsed.hostname)?.name ?? host,
     visible,
     href: url,
   };
+}
+
+/** A real profile stays on its network. Any other address is the website slot. */
+function describedNetwork(host: string, path: string): SocialNetwork {
+  if (matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path)) return 'linkedin';
+  if (isGitHubProfile(host, path)) return 'github';
+  if (isInstagramProfile(host, path)) return 'instagram';
+  return 'website';
 }
 
 function sameLinks(left: readonly string[], right: readonly string[]): boolean {
@@ -368,7 +350,7 @@ export function buildProfileDetailsUpdate(
   if (workplace !== (current.workplace ?? '')) body.workplace = workplace;
 
   const socialLinks = form.socialLinks
-    .map(link => normalizeSocialLink(link))
+    .map((link, index) => normalizeSocialLink(link, PROFILE_NETWORKS[index]))
     .filter((link): link is string => link !== null)
     .filter((link, index, all) => all.indexOf(link) === index);
   if (!sameLinks(socialLinks, current.socialLinks ?? [])) body.socialLinks = socialLinks;

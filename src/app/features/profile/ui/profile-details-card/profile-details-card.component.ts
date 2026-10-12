@@ -148,7 +148,7 @@ export class ProfileDetailsCardComponent {
     linkedin: '',
     github: '',
     instagram: '',
-    discord: '',
+    website: '',
   });
 
   private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
@@ -187,7 +187,7 @@ export class ProfileDetailsCardComponent {
         label: 'profile.details.timeZone',
         value: details.timeZone?.replace(/_/g, ' ') ?? null,
         extra: localTime(details.timeZone, this.locale(), this.clock()),
-        wide: true,
+        wide: false,
       },
       {
         key: 'workplace',
@@ -203,7 +203,7 @@ export class ProfileDetailsCardComponent {
           details.emailVisibleToCourse ? 'profile.details.yes' : 'profile.details.no',
         ),
         extra: null,
-        wide: false,
+        wide: true,
       },
     ];
   });
@@ -334,7 +334,7 @@ function linkSlotsFrom(
     linkedin: '',
     github: '',
     instagram: '',
-    discord: '',
+    website: '',
   };
   for (const link of links ?? []) {
     const described = describeSocialLink(link);

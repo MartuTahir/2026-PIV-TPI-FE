@@ -36,7 +36,8 @@ describe('profile details models', () => {
       expect(socialLinkError('https://www.linkedin.com/in/ana-gomez/', 'linkedin')).toBe('');
       expect(socialLinkError('https://github.com/ana', 'github')).toBe('');
       expect(socialLinkError('https://www.instagram.com/ana.gomez', 'instagram')).toBe('');
-      expect(socialLinkError('https://discord.com/users/944905106887766016', 'discord')).toBe('');
+      expect(socialLinkError('https://ana.dev', 'website')).toBe('');
+      expect(socialLinkError('midominio.com/proyectos', 'website')).toBe('');
       expect(normalizeSocialLink('linkedin.com/in/ana-gomez')).toBe(
         'https://linkedin.com/in/ana-gomez',
       );
@@ -58,12 +59,7 @@ describe('profile details models', () => {
       expect(socialLinkError('https://instagram.com/p/abc123', 'instagram')).toBe(
         'profile.details.errors.instagram',
       );
-      expect(socialLinkError('https://discord.gg/tup', 'discord')).toBe(
-        'profile.details.errors.discordInvite',
-      );
-      expect(socialLinkError('https://discord.com/invite/tup', 'discord')).toBe(
-        'profile.details.errors.discordInvite',
-      );
+      expect(socialLinkError('ftp://ana.dev', 'website')).toBe('profile.details.errors.http');
       expect(socialLinkError('https://github.com/ana', 'linkedin')).toBe(
         'profile.details.errors.linkedin',
       );

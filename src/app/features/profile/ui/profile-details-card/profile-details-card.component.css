@@ -42,6 +42,18 @@
   min-width: 0;
 }
 
+.pair-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (width >= 520px) {
+  .pair-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -138,7 +150,9 @@
   margin-bottom: 0.25rem;
 }
 
-.detail-item dd {
+.detail-item dd,
+.social-name {
+  font-size: 0.875rem;
   font-weight: 600;
   color: var(--tpi-text, #fff);
   overflow-wrap: anywhere;
@@ -148,14 +162,27 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-top: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.form .socials {
+  margin-top: 0;
+}
+
+.details-grid > .socials {
+  grid-column: 1 / -1;
+}
+
+.pair-grid > .email-line {
+  grid-column: 1 / -1;
 }
 
 .socials-label {
   margin: 0;
+  font-family: inherit;
+  font-weight: inherit;
   color: var(--tpi-text-secondary, #888);
   font-size: 0.75rem;
-  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -186,10 +213,6 @@
   outline-offset: 2px;
 }
 
-.social-link-empty {
-  opacity: 0.72;
-}
-
 .social-mark {
   display: inline-flex;
   align-items: center;
@@ -209,19 +232,16 @@
   min-width: 0;
 }
 
-.social-name {
-  color: var(--tpi-text-secondary, #888);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .social-visible {
   color: var(--accent-secondary);
   font-size: 0.875rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.social-link-empty .social-mark,
+.social-link-empty .social-visible {
+  opacity: 0.72;
 }
 
 .actions {
