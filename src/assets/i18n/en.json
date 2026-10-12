@@ -2802,7 +2802,49 @@
   },
   "onboarding": {
     "loading": "Loading…",
-    "entering": "Entering the portal…"
+    "entering": "Entering the portal…",
+    "welcomeTitle": "Welcome!",
+    "welcomeSubtitle": "Just a couple of steps before you get started",
+    "stepCount": "Step {{ current }} of {{ total }}",
+    "highlightsTitle": "Keep in mind",
+    "next": "Next",
+    "continue": "Continue",
+    "providersUnavailable": "Providers are unavailable right now. You can still enter.",
+    "finishAndEnter": "Finish and enter",
+    "stepper": {
+      "account": "Your account",
+      "security": "Security",
+      "repositories": "Repositories"
+    },
+    "steps": {
+      "account": {
+        "title": "Your identity, all in one place",
+        "body": "Sign in once and use that account across the platform.",
+        "highlights": {
+          "challenges": "Solve challenges to put what you learn into practice.",
+          "roadmap": "Follow your path and progress on the roadmap.",
+          "explore": "Check the ranking, marketplace, and your notifications."
+        }
+      },
+      "security": {
+        "title": "Two-step verification",
+        "body": "Every login asks for a code sent to your email, in addition to your password.",
+        "highlights": {
+          "password": "Your password protects access to your account.",
+          "emailCode": "Each sign-in also requires a code sent by email.",
+          "notifications": "Check your notifications to keep up with updates."
+        }
+      },
+      "repositories": {
+        "title": "Link a provider",
+        "body": "Link at least one provider to continue.",
+        "highlights": {
+          "providers": "You can link GitHub or Bitbucket.",
+          "oneIsEnough": "One is enough to enter; you can link the other later from your profile.",
+          "invitationEmail": "The provider email must match the invitation email."
+        }
+      }
+    }
   },
   "shop": {
     "title": "Dungeon Bazaar",

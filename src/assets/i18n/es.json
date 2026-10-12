@@ -2802,7 +2802,49 @@
   },
   "onboarding": {
     "loading": "Cargando…",
-    "entering": "Entrando al portal…"
+    "entering": "Entrando al portal…",
+    "welcomeTitle": "¡Bienvenido!",
+    "welcomeSubtitle": "Un par de pasos antes de arrancar",
+    "stepCount": "Paso {{ current }} de {{ total }}",
+    "highlightsTitle": "A tener en cuenta",
+    "next": "Siguiente",
+    "continue": "Continuar",
+    "providersUnavailable": "Los proveedores no están disponibles ahora. Podés entrar igual.",
+    "finishAndEnter": "Terminar e ingresar",
+    "stepper": {
+      "account": "Tu cuenta",
+      "security": "Seguridad",
+      "repositories": "Repositorios"
+    },
+    "steps": {
+      "account": {
+        "title": "Tu identidad, un solo lugar",
+        "body": "Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.",
+        "highlights": {
+          "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
+          "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
+          "explore": "Consultá el ranking, el marketplace y tus notificaciones."
+        }
+      },
+      "security": {
+        "title": "Doble verificación",
+        "body": "Cada login pide un código que te llega por email, además de tu contraseña.",
+        "highlights": {
+          "password": "Tu contraseña protege el acceso a la cuenta.",
+          "emailCode": "Cada inicio de sesión también pide un código enviado por email.",
+          "notifications": "Revisá tus notificaciones para seguir las novedades."
+        }
+      },
+      "repositories": {
+        "title": "Vinculá un proveedor",
+        "body": "Vinculá al menos un proveedor para continuar.",
+        "highlights": {
+          "providers": "Podés vincular GitHub o Bitbucket.",
+          "oneIsEnough": "Con uno alcanza para ingresar; el otro podés vincularlo más tarde desde tu perfil.",
+          "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
+        }
+      }
+    }
   },
   "shop": {
     "title": "Bazar del Calabozo",

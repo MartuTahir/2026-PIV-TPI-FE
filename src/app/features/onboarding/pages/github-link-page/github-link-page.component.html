@@ -5,45 +5,34 @@
   </div>
 } @else {
   <div class="onboarding-step">
-    <generic-title [level]="1">¡Bienvenido!</generic-title>
-    <p class="subtitle">Un par de pasos antes de arrancar</p>
+    <generic-title [level]="1">{{ 'onboarding.welcomeTitle' | t }}</generic-title>
+    <p class="subtitle">{{ 'onboarding.welcomeSubtitle' | t }}</p>
 
-    <div
-      class="progress"
-      role="progressbar"
-      [attr.aria-valuenow]="shownStep() + 1"
-      [attr.aria-valuemax]="progressDots.length"
-    >
-      @for (dot of progressDots; track dot) {
-        <span class="dot" [class.active]="dot <= shownStep()"></span>
-      }
+    <div aria-hidden="true">
+      <generic-stepper [steps]="progressSteps()" [currentIndex]="shownStep()" />
     </div>
+    <p class="step-count">
+      {{ 'onboarding.stepCount' | t: { current: shownStep() + 1, total: progressSteps().length } }}
+    </p>
 
     @if (phase() === 'tour') {
-      <div class="tour-card">
-        <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
-        <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
-        <p>{{ steps[stepIndex()].body }}</p>
-      </div>
+      <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: steps[stepIndex()] }" />
 
       @if (errorMessage()) {
-        <div class="alert alert-danger">{{ errorMessage() }}</div>
+        <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
       }
 
       <generic-button
-        variant="cyan"
+        variant="primary"
         size="md"
         class="submit"
         [disabled]="loading()"
         (click)="next()"
       >
-        {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
+        {{ (stepIndex() === steps.length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
       </generic-button>
     } @else {
-      <div class="tour-card">
-        <generic-title [level]="2">Vinculá un proveedor</generic-title>
-        <p>Vinculá al menos un proveedor para continuar.</p>
-      </div>
+      <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: repositoriesStep }" />
 
       <app-linked-providers
         returnTo="onboarding"
@@ -53,17 +42,37 @@
       />
 
       @if (providersUnavailable()) {
-        <p class="subtitle">Los proveedores no están disponibles ahora. Podés entrar igual.</p>
+        <p class="subtitle">{{ 'onboarding.providersUnavailable' | t }}</p>
         <generic-button
-          variant="cyan"
+          variant="primary"
           size="md"
           class="submit"
           [disabled]="loading()"
           (click)="enter()"
         >
-          Terminar e ingresar
+          {{ 'onboarding.finishAndEnter' | t }}
         </generic-button>
       }
     }
   </div>
 }
+
+<ng-template #stepContent let-step>
+  <section class="step-content" [attr.aria-label]="step.titleKey | t">
+    <div class="step-heading">
+      <generic-icon [name]="step.icon" [size]="24" aria-hidden="true" />
+      <generic-title [level]="2">
+        {{ step.titleKey | t }}
+      </generic-title>
+    </div>
+    <p class="step-body">{{ step.bodyKey | t }}</p>
+
+    <generic-callout tone="info" [title]="'onboarding.highlightsTitle' | t" [live]="false">
+      <ul class="step-highlights">
+        @for (highlightKey of step.highlightKeys; track highlightKey) {
+          <li>{{ highlightKey | t }}</li>
+        }
+      </ul>
+    </generic-callout>
+  </section>
+</ng-template>
