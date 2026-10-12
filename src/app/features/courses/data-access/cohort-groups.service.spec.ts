@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http';
 
 import { CohortGroupsService } from './cohort-groups.service';
@@ -53,7 +54,7 @@ describe('CohortGroupsService', () => {
   beforeEach(() => {
     http = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: http }],
+      providers: [provideSpanishI18n(), { provide: HttpGenericService, useValue: http }],
     });
     service = TestBed.inject(CohortGroupsService);
   });

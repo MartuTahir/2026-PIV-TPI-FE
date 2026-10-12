@@ -19,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
@@ -76,20 +77,25 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
+    TPipe,
   ],
   template: `
     @if (isStudentView()) {
       <section class="course-page">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando cursos" aria-busy="true">
-            <generic-spinner label="Cargando tus cursos..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.list.loadingAria' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.list.student.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="danger" title="Error al cargar tus cursos">
-            <p>No se pudieron obtener tus cursos. Verificá que el backend esté activo.</p>
+          <generic-callout tone="danger" [title]="'courses.list.student.errorTitle' | t">
+            <p>{{ 'courses.list.student.errorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -107,11 +113,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       <section class="course-page">
         <header class="page-header">
           <div class="page-titles">
-            <h1>Mis Cursos</h1>
-            <p class="page-subtitle">
-              Visualizá y gestioná las materias y cursos a los que estás asociado según tus
-              permisos.
-            </p>
+            <h1>{{ 'courses.list.title' | t }}</h1>
+            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
             @if (isGestor()) {
@@ -120,7 +123,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 [disabled]="isLoadingInstitution()"
                 (click)="openCreateModal()"
               >
-                {{ isLoadingInstitution() ? 'Cargando...' : 'Crear materia' }}
+                {{
+                  (isLoadingInstitution() ? 'courses.common.loading' : 'courses.list.createSubject')
+                    | t
+                }}
               </generic-button>
             }
             <generic-button
@@ -128,41 +134,43 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [disabled]="isLoadingCohortData()"
               (click)="openCreateCohortModal()"
             >
-              {{ isLoadingCohortData() ? 'Cargando...' : 'Crear curso' }}
+              {{
+                (isLoadingCohortData() ? 'courses.common.loading' : 'courses.list.createCourse') | t
+              }}
             </generic-button>
           </div>
         </header>
 
         @if (institutionLookupError()) {
-          <generic-callout tone="danger" title="No se pudo cargar la institución">
+          <generic-callout tone="danger" [title]="'courses.list.institutionError' | t">
             <p>{{ institutionLookupError() }}</p>
           </generic-callout>
         }
 
         @if (cohortLookupError()) {
-          <generic-callout tone="danger" title="No se pudieron cargar las materias">
+          <generic-callout tone="danger" [title]="'courses.list.subjectsError' | t">
             <p>{{ cohortLookupError() }}</p>
           </generic-callout>
         }
 
         @if (createdCourseName()) {
-          <generic-callout tone="success" title="Materia creada">
-            <p>La materia “{{ createdCourseName() }}” se creó correctamente.</p>
+          <generic-callout tone="success" [title]="'courses.list.subjectCreatedTitle' | t">
+            <p>{{ 'courses.list.subjectCreatedBody' | t: { name: createdCourseName() } }}</p>
           </generic-callout>
         }
 
         @if (createdCohort(); as cohort) {
-          <generic-callout tone="success" title="Curso creado exitosamente">
+          <generic-callout tone="success" [title]="'courses.list.courseCreatedTitle' | t">
             <p>
-              Curso registrado desde
+              {{ 'courses.list.courseCreatedFrom' | t }}
               <strong>{{ cohort.startDate }}</strong>
-              hasta
+              {{ 'courses.list.courseCreatedUntil' | t }}
               <strong>{{ cohort.endDate }}</strong>
-              en estado
+              {{ 'courses.list.courseCreatedStatus' | t }}
               <strong>{{ statusLabel(cohort.status) }}</strong>
               .
               @if (cohort.invitationCode) {
-                Código de invitación:
+                {{ 'courses.list.invitationCode' | t }}
                 <code>{{ cohort.invitationCode }}</code>
               }
             </p>
@@ -170,15 +178,15 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         }
 
         @if (deletedCohortMessage()) {
-          <generic-callout tone="success" title="Curso dado de baja">
+          <generic-callout tone="success" [title]="'courses.list.courseDeletedTitle' | t">
             <p>{{ deletedCohortMessage() }}</p>
           </generic-callout>
         }
 
         <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
-        <nav class="filter-tabs-nav" aria-label="Filtro de cursos por estado">
+        <nav class="filter-tabs-nav" [attr.aria-label]="'courses.list.filterAria' | t">
           <generic-tabs
-            [tabs]="tabs"
+            [tabs]="tabs()"
             [activeId]="selectedTab()"
             (activeIdChange)="onTabChange($event)"
           />
@@ -188,25 +196,25 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           <div class="toolbar-left">
             <generic-search-field
               class="toolbar-search"
-              label="Buscar curso o materia"
-              placeholder="Buscar curso o materia..."
-              clearLabel="Limpiar búsqueda"
+              [label]="'courses.list.searchLabel' | t"
+              [placeholder]="'courses.list.searchPlaceholder' | t"
+              [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
-            <div class="toolbar-sort" role="group" aria-label="Ordenar cursos">
+            <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
               <generic-select
-                [options]="sortOptions"
+                [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
               />
             </div>
           </div>
           <generic-view-toggle
-            groupLabel="Modo de visualización"
-            cardsLabel="Tarjeta"
-            cardsTitle="Vista de Tarjetas con Portada"
-            listLabel="Filas"
-            listTitle="Vista de Filas Compactas"
+            [groupLabel]="'courses.list.view.group' | t"
+            [cardsLabel]="'courses.list.view.cards' | t"
+            [cardsTitle]="'courses.list.view.cardsTitle' | t"
+            [listLabel]="'courses.list.view.list' | t"
+            [listTitle]="'courses.list.view.listTitle' | t"
             [(mode)]="view"
           />
         </div>
@@ -214,31 +222,32 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
           @if (isLoading()) {
-            <div class="state-container" aria-label="Cargando cursos" aria-busy="true">
-              <generic-spinner label="Cargando tus materias y cursos..." />
+            <div
+              class="state-container"
+              [attr.aria-label]="'courses.list.loadingAria' | t"
+              aria-busy="true"
+            >
+              <generic-spinner [label]="'courses.list.loadingBoard' | t" />
             </div>
           } @else if (error()) {
-            <generic-callout tone="danger" title="Error al cargar los cursos">
-              <p>
-                No se pudieron obtener los cursos asignados. Verificá que el backend esté activo.
-              </p>
+            <generic-callout tone="danger" [title]="'courses.list.boardErrorTitle' | t">
+              <p>{{ 'courses.list.boardErrorBody' | t }}</p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
-                  Reintentar
+                  {{ 'courses.common.retry' | t }}
                 </generic-button>
               </div>
             </generic-callout>
           } @else if (visibleCohorts().length === 0) {
             <generic-empty-state
-              title="No se encontraron cursos"
+              [title]="'courses.list.emptyTitle' | t"
               [description]="
-                search().trim().length > 0
-                  ? 'No se encontraron cursos con el criterio ingresado.'
-                  : emptyStateDescription()
+                (search().trim().length > 0 ? 'courses.list.emptySearch' : emptyStateDescription())
+                  | t
               "
             />
           } @else if (view() === 'list') {
-            <div class="cohorts-rows" role="region" aria-label="Listado de cursos del profesor">
+            <div class="cohorts-rows" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
@@ -249,7 +258,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               }
             </div>
           } @else {
-            <div class="cohorts-grid" role="region" aria-label="Listado de cursos del profesor">
+            <div class="cohorts-grid" role="region" [attr.aria-label]="'courses.list.gridAria' | t">
               @for (cohort of visibleCohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
@@ -269,7 +278,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [pageSize]="pageSize()"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
-              noun="cursos"
+              [noun]="'courses.list.paginationNoun' | t"
             />
           }
         </main>
@@ -439,6 +448,7 @@ export class CourseListPageComponent {
   readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
   private readonly accounting = inject(AccountingService);
+  private readonly i18n = inject(I18nPort);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -474,25 +484,27 @@ export class CourseListPageComponent {
   });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
-  readonly enterLabel = computed(() =>
-    this.appearance.appearance() === 'arcade' ? 'Entrar al Mundo' : 'Continuar cursada',
-  );
+  readonly enterLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.appearance.appearance() === 'arcade'
+        ? 'courses.list.student.enterArcade'
+        : 'courses.list.student.enterFormal',
+    );
+  });
 
   statusLabel(status: string): string {
-    const labels: Record<string, string> = {
-      ACTIVE: 'Activa',
-      DRAFT: 'Borrador',
-      ARCHIVED: 'Archivada',
-    };
-    return labels[status] ?? status;
+    const key = `courses.status.${status}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : status;
   }
 
-  readonly tabs: GenericTabItem[] = [
-    { id: 'ACTIVE', label: 'Activas' },
-    { id: 'DRAFT', label: 'Borradores' },
-    { id: 'ARCHIVED', label: 'Archivadas' },
-    { id: 'ALL', label: 'Todas' },
-  ];
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return (['ACTIVE', 'DRAFT', 'ARCHIVED', 'ALL'] as const).map(id => ({
+      id,
+      label: this.i18n.t(`courses.list.tabs.${id}`),
+    }));
+  });
 
   constructor() {
     if (this.isStudentView()) {
@@ -519,10 +531,13 @@ export class CourseListPageComponent {
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>('cards');
 
-  readonly sortOptions = [
-    { value: 'recent', label: 'Ordenar por último acceso' },
-    { value: 'name', label: 'Ordenar por nombre' },
-  ];
+  readonly sortOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
 
   readonly visibleCohorts = computed(() => {
     let list = this.cohorts();
@@ -628,13 +643,13 @@ export class CourseListPageComponent {
     this.service.deactivateCourseCohort(cohort.id).subscribe({
       next: () => {
         this.deletedCohortMessage.set(
-          `Borrador "${cohort.courseBaseName}" desactivado correctamente.`,
+          this.i18n.t('courses.list.draftDeactivated', { name: cohort.courseBaseName }),
         );
         this.reloadCohorts();
       },
       error: (error: HttpErrorResponse) => {
         this.cohortLookupError.set(
-          backendErrorMessage(error, 'No se pudo dar de baja el borrador de la cohorte.'),
+          backendErrorMessage(error, this.i18n.t('courses.list.errors.deactivateDraft')),
         );
       },
     });
@@ -663,7 +678,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.institutionLookupError.set(
-            backendErrorMessage(error, 'Revisá que el backend esté activo.'),
+            backendErrorMessage(error, this.i18n.t('courses.common.backendDown')),
           );
         },
       });
@@ -689,10 +704,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.requestError.set(
-            backendErrorMessage(
-              error,
-              'Revisá que el backend esté activo y que la institución exista.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.createSubject')),
           );
         },
       });
@@ -727,10 +739,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.cohortLookupError.set(
-            backendErrorMessage(
-              error,
-              'No se pudieron cargar los cursos bases. Revisá que el backend esté activo.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.loadSubjects')),
           );
         },
       });
@@ -758,10 +767,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.cohortRequestError.set(
-            backendErrorMessage(
-              error,
-              'Revisá que el backend esté activo y que los datos de la cohorte sean válidos.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.createCourse')),
           );
         },
       });
@@ -782,10 +788,7 @@ export class CourseListPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.cohortRequestError.set(
-            backendErrorMessage(
-              error,
-              'No se pudo clonar la cohorte. Revisá que el backend esté activo y los datos sean válidos.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.list.errors.cloneCourse')),
           );
         },
       });

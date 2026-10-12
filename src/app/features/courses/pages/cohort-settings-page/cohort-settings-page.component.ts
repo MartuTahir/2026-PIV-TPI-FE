@@ -22,8 +22,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
-  archiveErrorMessage,
+  archiveErrorKey,
   endsAfter,
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
@@ -46,16 +47,16 @@ import {
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
-const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
-  'Only a DRAFT Course Cohort can be activated':
-    'Solo se puede activar un curso que se encuentre en estado Borrador.',
+/** Backend activation messages mapped to i18n keys. */
+const ACTIVATION_ERROR_KEYS: Readonly<Record<string, string>> = {
+  'Only a DRAFT Course Cohort can be activated': 'courses.settings.activationErrors.notDraft',
   'Course Cohort requires at least one active roster entry':
-    'El padrón debe tener al menos un estudiante activo antes de activar el curso.',
-  'Course Cohort calibration must be APPROVED':
-    'La calibración del curso debe estar aprobada antes de activarlo.',
+    'courses.settings.activationErrors.noRoster',
+  'Course Cohort calibration must be APPROVED': 'courses.settings.activationErrors.calibration',
 };
 
-function activationErrorMessage(error: HttpErrorResponse): string {
+/** i18n key of the message for a failed activation. */
+function activationErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   let backendMessage = '';
   if (typeof body === 'object' && body !== null) {
@@ -66,43 +67,44 @@ function activationErrorMessage(error: HttpErrorResponse): string {
     }
   }
 
-  if (backendMessage in ACTIVATION_ERROR_MESSAGES) {
-    return ACTIVATION_ERROR_MESSAGES[backendMessage];
+  if (backendMessage in ACTIVATION_ERROR_KEYS) {
+    return ACTIVATION_ERROR_KEYS[backendMessage];
   }
   if (error.status === 403) {
-    return 'No tenés permisos para activar este curso. La operación está reservada al Gestor y a los profesores con permiso de edición.';
+    return 'courses.settings.activationErrors.forbidden';
   }
   if (error.status === 409) {
-    return 'El curso todavía no cumple todos los requisitos para activarse.';
+    return 'courses.settings.activationErrors.conflict';
   }
-  return 'No se pudo activar el curso. Intentá nuevamente en unos minutos.';
+  return 'courses.settings.activationErrors.generic';
 }
 
-/** Maps a failed configuration update to a message the user can act on. */
-function configurationErrorMessage(error: HttpErrorResponse): string {
+/** Maps a failed configuration update to the i18n key of a message the user can act on. */
+function configurationErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   const detail =
     typeof body === 'object' && body !== null && 'message' in body ? String(body.message) : '';
   switch (error.status) {
     case 400:
       return detail.includes('enrollmentDeadline')
-        ? 'Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.'
-        : 'Revisá los datos ingresados: alguno tiene un formato inválido.';
+        ? 'courses.settings.configErrors.enrollmentPeriod'
+        : 'courses.settings.configErrors.invalidFormat';
     case 403:
-      return 'No tenés permiso para modificar este curso.';
+      return 'courses.settings.configErrors.forbidden';
     case 409:
       if (detail.includes('calibration')) {
-        return 'La calibración de la IA debe estar aprobada para habilitarla en una cohorte activa.';
+        return 'courses.settings.configErrors.calibration';
       }
       return detail.includes('maxStudents')
-        ? 'El cupo no puede ser menor que la cantidad de alumnos que ya están inscriptos o esperando aprobación.'
-        : 'La cohorte está archivada y ya no se puede modificar.';
+        ? 'courses.settings.configErrors.maxStudents'
+        : 'courses.settings.configErrors.archived';
     default:
-      return 'No se pudo guardar la configuración. Revisá que el backend esté activo.';
+      return 'courses.settings.configErrors.generic';
   }
 }
 
-function deleteCohortErrorMessage(error: HttpErrorResponse): string {
+/** Backend message for a failed removal, or a translated fallback. */
+function deleteCohortErrorMessage(error: HttpErrorResponse, i18n: I18nPort): string {
   const body: unknown = error.error;
   if (
     typeof body === 'object' &&
@@ -113,12 +115,12 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
     return body.message;
   }
   if (error.status === 403) {
-    return 'No tenés permisos para dar de baja este curso.';
+    return i18n.t('courses.settings.deleteErrors.forbidden');
   }
   if (error.status === 409) {
-    return 'No se puede dar de baja el curso en su estado actual.';
+    return i18n.t('courses.settings.deleteErrors.conflict');
   }
-  return 'No se pudo dar de baja el curso. Intentá nuevamente en unos minutos.';
+  return i18n.t('courses.settings.deleteErrors.generic');
 }
 
 /** Settings container for lifecycle operations on the current Course Cohort. */
@@ -137,97 +139,94 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
     GenericModal,
     GenericSpinner,
     GenericSwitch,
+    TPipe,
   ],
   template: `
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
-          <h2 id="settings-title">Configuración del curso</h2>
-          <p class="intro">
-            Personalizá cómo se identifica este curso y cómo se cursa: nombre, descripciones, color,
-            modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
-          </p>
+          <h2 id="settings-title">{{ 'courses.settings.title' | t }}</h2>
+          <p class="intro">{{ 'courses.settings.intro' | t }}</p>
         </div>
         <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
-          {{ statusLabel() }}
+          {{ statusLabel() | t }}
         </generic-badge>
       </header>
 
       @if (readOnlyReason()) {
-        <generic-callout tone="neutral" title="Solo lectura">
+        <generic-callout tone="neutral" [title]="'courses.settings.readOnlyTitle' | t">
           <p>{{ readOnlyReason() }}</p>
         </generic-callout>
       }
 
       @if (saveSuccess()) {
-        <generic-callout tone="green" title="Configuración guardada">
-          <p>Los cambios se guardaron correctamente.</p>
+        <generic-callout tone="green" [title]="'courses.settings.savedTitle' | t">
+          <p>{{ 'courses.settings.savedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (saveError()) {
-        <generic-callout tone="red" title="No se pudo guardar">
+        <generic-callout tone="red" [title]="'courses.settings.saveErrorTitle' | t">
           <p>{{ saveError() }}</p>
         </generic-callout>
       }
 
       @if (cloneSuccess()) {
-        <generic-callout tone="green" title="Curso clonado">
+        <generic-callout tone="green" [title]="'courses.settings.clonedTitle' | t">
           <p>{{ cloneSuccess() }}</p>
         </generic-callout>
       }
 
       @if (cloneError()) {
-        <generic-callout tone="red" title="No se pudo clonar el curso">
+        <generic-callout tone="red" [title]="'courses.settings.cloneErrorTitle' | t">
           <p>{{ cloneError() }}</p>
         </generic-callout>
       }
 
       @if (successMessage()) {
-        <generic-callout tone="green" title="Cohorte activada">
+        <generic-callout tone="green" [title]="'courses.settings.activatedTitle' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" title="No se pudo activar el curso">
+        <generic-callout tone="red" [title]="'courses.settings.activateErrorTitle' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
-              aiEnabled()
-                ? 'Revisá el padrón y la calibración antes de volver a intentar.'
-                : 'Revisá el padrón antes de volver a intentar.'
+              (aiEnabled() ? 'courses.settings.activateHelpAi' : 'courses.settings.activateHelp')
+                | t
             }}
           </p>
         </generic-callout>
       }
 
       @if (aiMessage()) {
-        <generic-callout tone="green" [title]="aiMessage()">
-          <p>El cambio se guardó correctamente.</p>
+        <generic-callout tone="green" [title]="aiMessage() | t">
+          <p>{{ 'courses.settings.aiSavedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (aiError()) {
-        <generic-callout tone="red" title="No se pudo cambiar el uso de IA">
+        <generic-callout tone="red" [title]="'courses.settings.aiErrorTitle' | t">
           <p>{{ aiError() }}</p>
         </generic-callout>
       }
 
       @if (archiveSuccess()) {
-        <generic-callout tone="green" title="Curso archivado">
-          <p>El curso quedó archivado y en solo lectura.</p>
+        <generic-callout tone="green" [title]="'courses.settings.archivedTitle' | t">
+          <p>{{ 'courses.settings.archivedBody' | t }}</p>
         </generic-callout>
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" title="No se pudo archivar el curso">
+        <generic-callout tone="red" [title]="'courses.settings.archiveErrorTitle' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" title="No se pudo dar de baja el curso">
+        <generic-callout tone="red" [title]="'courses.settings.deleteErrorTitle' | t">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }
@@ -253,9 +252,9 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
             <article class="side-card actions-card">
               <div class="card-title">
                 <generic-icon name="sliders" [size]="20" />
-                <h3>Acciones del curso</h3>
+                <h3>{{ 'courses.settings.actionsTitle' | t }}</h3>
               </div>
-              <p class="card-desc">Operaciones sobre el ciclo de vida y clonación de este curso.</p>
+              <p class="card-desc">{{ 'courses.settings.actionsDesc' | t }}</p>
 
               <div class="actions-group">
                 <generic-button
@@ -264,7 +263,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
                   [disabled]="isCloning()"
                   (click)="openCloneModal()"
                 >
-                  Clonar este curso
+                  {{ 'courses.settings.clone' | t }}
                 </generic-button>
 
                 @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
@@ -274,7 +273,7 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
                     [disabled]="isDeleting()"
                     (click)="openDeleteModal()"
                   >
-                    Dar de baja este curso
+                    {{ 'courses.settings.delete' | t }}
                   </generic-button>
                 }
               </div>
@@ -284,19 +283,27 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
             <article class="side-card activation-card">
               <div class="card-title">
                 <generic-icon name="check" [size]="20" />
-                <h3>Activación</h3>
+                <h3>{{ 'courses.settings.activationTitle' | t }}</h3>
               </div>
               <p class="card-desc activation-copy">
-                Al activar la cohorte se generará el código de invitación y quedará disponible para
-                el inicio de la cursada,
-                {{ aiEnabled() ? 'con el uso de IA habilitado' : 'sin uso de IA' }}.
+                {{
+                  'courses.settings.activationCopy'
+                    | t
+                      : {
+                          ai:
+                            (aiEnabled()
+                              ? 'courses.settings.activationWithAi'
+                              : 'courses.settings.activationWithoutAi'
+                            ) | t,
+                        }
+                }}
               </p>
 
-              <ul class="requirements" aria-label="Requisitos para activar la cohorte">
-                <li>La cohorte debe estar en estado Borrador.</li>
-                <li>El padrón debe tener al menos un estudiante activo.</li>
+              <ul class="requirements" [attr.aria-label]="'courses.settings.requirementsAria' | t">
+                <li>{{ 'courses.settings.requirements.draft' | t }}</li>
+                <li>{{ 'courses.settings.requirements.roster' | t }}</li>
                 @if (aiEnabled()) {
-                  <li>La calibración de la IA debe estar aprobada.</li>
+                  <li>{{ 'courses.settings.requirements.calibration' | t }}</li>
                 }
               </ul>
 
@@ -305,18 +312,16 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
                   variant="green"
                   size="sm"
                   [disabled]="activationDisabled()"
-                  aria-label="Activar cohorte"
+                  [attr.aria-label]="'courses.settings.activate' | t"
                   (click)="openConfirmation()"
                 >
-                  Activar cohorte
+                  {{ 'courses.settings.activate' | t }}
                 </generic-button>
 
                 @if (!canActivate()) {
-                  <span class="action-hint">
-                    Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.
-                  </span>
+                  <span class="action-hint">{{ 'courses.settings.activateNoPermission' | t }}</span>
                 } @else if (!isDraft()) {
-                  <span class="action-hint">La cohorte ya no está en estado Borrador.</span>
+                  <span class="action-hint">{{ 'courses.settings.notDraft' | t }}</span>
                 }
               </div>
             </article>
@@ -324,14 +329,14 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
             <!-- Tarjeta Inteligencia Artificial -->
             <article class="side-card ai-card">
               <div class="card-title">
-                <generic-icon name="star" [size]="20" label="Inteligencia artificial" />
-                <h3>Inteligencia artificial</h3>
+                <generic-icon name="star" [size]="20" [label]="'courses.settings.aiTitle' | t" />
+                <h3>{{ 'courses.settings.aiTitle' | t }}</h3>
               </div>
-              <p class="card-desc">Habilitá o deshabilitá el uso de IA en este curso.</p>
+              <p class="card-desc">{{ 'courses.settings.aiDesc' | t }}</p>
 
               <div class="card-footer-action">
                 <generic-switch
-                  label="Usar IA"
+                  [label]="'courses.settings.aiSwitch' | t"
                   [(checked)]="aiSwitch"
                   [disabled]="
                     readOnlyReason() !== '' ||
@@ -364,17 +369,18 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
 
       <generic-modal
         [(open)]="isConfirmationOpen"
-        title="Activar curso"
-        subtitle="Esta acción habilitará el curso y generará su código de invitación."
+        [title]="'courses.settings.activateModalTitle' | t"
+        [subtitle]="'courses.settings.activateModalSubtitle' | t"
         size="md"
         [dismissable]="!isActivating()"
-        closeLabel="Cerrar confirmación"
+        [closeLabel]="'courses.archive.closeConfirmation' | t"
       >
         <p class="modal-message">
           {{
-            aiEnabled()
-              ? '¿Confirmás que el padrón y la calibración están listos para activar'
-              : '¿Confirmás que el padrón está listo para activar'
+            (aiEnabled()
+              ? 'courses.settings.activateQuestionAi'
+              : 'courses.settings.activateQuestion'
+            ) | t
           }}
           <strong>{{ cohort()?.courseBaseName }}</strong>
           ?
@@ -382,16 +388,16 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
 
         <div footer class="modal-actions">
           <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button variant="green" [disabled]="isActivating()" (click)="activateCohort()">
             @if (isActivating()) {
               <span class="loading-label">
-                <generic-spinner size="sm" label="Activando curso" />
-                Activando...
+                <generic-spinner size="sm" [label]="'courses.settings.activatingAria' | t" />
+                {{ 'courses.settings.activating' | t }}
               </span>
             } @else {
-              Confirmar activación
+              {{ 'courses.settings.confirmActivation' | t }}
             }
           </generic-button>
         </div>
@@ -400,26 +406,28 @@ function deleteCohortErrorMessage(error: HttpErrorResponse): string {
       <!-- Modal de Confirmación para Dar de Baja Curso -->
       <generic-modal
         [(open)]="isDeleteModalOpen"
-        title="Dar de baja curso"
-        subtitle="Esta acción desactivará el curso y no estará disponible para cursar."
+        [title]="'courses.settings.deleteModalTitle' | t"
+        [subtitle]="'courses.settings.deleteModalSubtitle' | t"
         size="sm"
         [dismissable]="!isDeleting()"
       >
         <p class="modal-message">
-          ¿Confirmás que querés dar de baja el curso
+          {{ 'courses.settings.deleteQuestion' | t }}
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
         <div footer class="modal-actions">
           <generic-button variant="ghost" [disabled]="isDeleting()" (click)="closeDeleteModal()">
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button
             variant="danger"
             [disabled]="isDeleting()"
             (click)="confirmDeactivateDraft()"
           >
-            {{ isDeleting() ? 'Dando de baja...' : 'Dar de baja curso' }}
+            {{
+              (isDeleting() ? 'courses.settings.deleting' : 'courses.settings.deleteModalTitle') | t
+            }}
           </generic-button>
         </div>
       </generic-modal>
@@ -597,6 +605,7 @@ export class CohortSettingsPageComponent {
   private readonly service = inject(CoursesService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly cohort = this.facade.cohort;
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
@@ -613,10 +622,11 @@ export class CohortSettingsPageComponent {
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
   /** Why AI cannot be turned on, or an empty string when it can. */
   readonly aiBlockedReason = computed(() => {
+    this.i18n.lang();
     const current = this.cohort();
     if (!current || this.aiEnabled()) return '';
     if (current.calibrationStatus && current.calibrationStatus !== 'APPROVED') {
-      return 'Para habilitar la IA, la calibración de la IA debe estar aprobada en la materia.';
+      return this.i18n.t('courses.settings.aiBlocked');
     }
     return '';
   });
@@ -673,11 +683,12 @@ export class CohortSettingsPageComponent {
   );
 
   readonly isDraft = computed(() => this.cohort()?.status === 'DRAFT');
+  /** i18n key of the status badge label. */
   readonly statusLabel = computed(() => {
     const status = this.cohort()?.status;
-    if (status === 'ACTIVE') return 'Activo';
-    if (status === 'ARCHIVED') return 'Archivado';
-    return 'Borrador';
+    if (status === 'ACTIVE') return 'courses.settings.status.ACTIVE';
+    if (status === 'ARCHIVED') return 'courses.settings.status.ARCHIVED';
+    return 'courses.settings.status.DRAFT';
   });
   readonly statusTone = computed<'gold' | 'green' | 'neutral'>(() => {
     const status = this.cohort()?.status;
@@ -693,11 +704,12 @@ export class CohortSettingsPageComponent {
 
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
+    this.i18n.lang();
     if (this.cohort()?.status === 'ARCHIVED') {
-      return 'El curso está archivado: su configuración ya no se puede modificar.';
+      return this.i18n.t('courses.settings.readOnlyArchived');
     }
     if (!this.facade.canWrite()) {
-      return 'Tenés acceso de solo lectura en este curso: podés ver su configuración, pero no modificarla.';
+      return this.i18n.t('courses.settings.readOnlyAccess');
     }
     return '';
   });
@@ -729,9 +741,7 @@ export class CohortSettingsPageComponent {
       .subscribe({
         next: activatedCohort => {
           this.isConfirmationOpen.set(false);
-          this.successMessage.set(
-            'El curso quedó activo y su código de invitación fue generado correctamente.',
-          );
+          this.successMessage.set(this.i18n.t('courses.settings.activatedBody'));
           this.facade.setCohort({
             ...currentCohort,
             ...activatedCohort,
@@ -742,7 +752,7 @@ export class CohortSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.isConfirmationOpen.set(false);
-          this.errorMessage.set(activationErrorMessage(error));
+          this.errorMessage.set(this.i18n.t(activationErrorKey(error)));
         },
       });
   }
@@ -765,11 +775,13 @@ export class CohortSettingsPageComponent {
       .subscribe({
         next: updated => {
           this.facade.applyConfiguration(updated);
-          this.aiMessage.set(updated.aiEnabled ? 'IA habilitada' : 'IA deshabilitada');
+          this.aiMessage.set(
+            updated.aiEnabled ? 'courses.settings.aiEnabled' : 'courses.settings.aiDisabled',
+          );
         },
         error: (error: HttpErrorResponse) => {
           this.aiSwitch.set(this.aiEnabled());
-          this.aiError.set(configurationErrorMessage(error));
+          this.aiError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
   }
@@ -799,7 +811,7 @@ export class CohortSettingsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.isArchiveConfirmationOpen.set(false);
-          this.archiveError.set(archiveErrorMessage(error));
+          this.archiveError.set(this.i18n.t(archiveErrorKey(error)));
         },
       });
   }
@@ -840,12 +852,12 @@ export class CohortSettingsPageComponent {
       .subscribe({
         next: cloned => {
           this.isCloneModalOpen.set(false);
-          this.cloneSuccess.set('Curso clonado exitosamente.');
+          this.cloneSuccess.set(this.i18n.t('courses.settings.clonedBody'));
           this.cohortList.reload();
           void this.router.navigate(['/courses', cloned.id, 'general']);
         },
         error: (error: HttpErrorResponse) => {
-          this.cloneError.set(configurationErrorMessage(error) || 'No se pudo clonar el curso.');
+          this.cloneError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
   }
@@ -877,7 +889,7 @@ export class CohortSettingsPageComponent {
           void this.router.navigate(['/courses']);
         },
         error: (error: HttpErrorResponse) => {
-          this.deleteError.set(deleteCohortErrorMessage(error));
+          this.deleteError.set(deleteCohortErrorMessage(error, this.i18n));
         },
       });
   }
@@ -900,7 +912,7 @@ export class CohortSettingsPageComponent {
           this.saveSuccess.set(true);
         },
         error: (error: HttpErrorResponse) => {
-          this.saveError.set(configurationErrorMessage(error));
+          this.saveError.set(this.i18n.t(configurationErrorKey(error)));
         },
       });
   }

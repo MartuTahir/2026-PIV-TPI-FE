@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpGenericService } from '../../../../core/http';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -136,6 +137,7 @@ describe('Roster upload (Frontend-Backend integration)', () => {
     await TestBed.configureTestingModule({
       imports: [CohortRosterPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: HttpGenericService, useValue: transport },
         { provide: RosterFacade, useValue: facade },

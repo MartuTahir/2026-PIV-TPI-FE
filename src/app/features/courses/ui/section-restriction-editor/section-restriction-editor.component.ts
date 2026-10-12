@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   output,
   signal,
@@ -17,6 +18,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CourseSectionItem,
   RestrictionCondition,
@@ -39,31 +41,31 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 @Component({
   selector: 'app-section-restriction-editor',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericCallout, GenericInput, GenericSelect],
+  imports: [GenericBadge, GenericButton, GenericCallout, GenericInput, GenericSelect, TPipe],
   template: `
     <section class="restriction-editor" aria-labelledby="restriction-editor-title">
       <header class="restriction-head">
-        <h2 id="restriction-editor-title">Restricciones de acceso</h2>
+        <h2 id="restriction-editor-title">{{ 'courses.sectionSettings.restrictionsTitle' | t }}</h2>
         <p>{{ sectionTitle() }}</p>
       </header>
       <div class="restriction-body">
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudieron guardar los cambios">
+          <generic-callout tone="red" [title]="'courses.restrictionEditor.saveErrorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <div class="configuration-grid">
           <generic-select
-            label="Cómo combinar las condiciones"
-            [options]="operatorOptions"
+            [label]="'courses.restrictionEditor.operator' | t"
+            [options]="operatorOptions()"
             [value]="selectsReady() ? operator() : 'ALL'"
             [disabled]="readOnly() || saving()"
             (valueChange)="setOperator($event)"
           />
           <generic-select
-            label="Si el estudiante no cumple"
-            [options]="onUnmetOptions"
+            [label]="'courses.restrictionEditor.onUnmet' | t"
+            [options]="onUnmetOptions()"
             [value]="selectsReady() ? onUnmet() : 'LOCKED'"
             [disabled]="readOnly() || saving()"
             (valueChange)="setOnUnmet($event)"
@@ -73,8 +75,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         <section class="conditions" aria-labelledby="conditions-title">
           <div class="conditions-header">
             <div>
-              <h3 id="conditions-title">Condiciones</h3>
-              <p>{{ conditions().length }} de 10 configuradas</p>
+              <h3 id="conditions-title">{{ 'courses.restrictionEditor.conditions' | t }}</h3>
+              <p>
+                {{
+                  'courses.restrictionEditor.configuredCount' | t: { count: conditions().length }
+                }}
+              </p>
             </div>
             @if (!readOnly()) {
               <div class="add-actions">
@@ -84,7 +90,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   [disabled]="conditions().length >= 10 || saving()"
                   (click)="addCondition('DATE')"
                 >
-                  + Fecha
+                  {{ 'courses.restrictionEditor.addDate' | t }}
                 </generic-button>
                 <generic-button
                   variant="ghost"
@@ -92,7 +98,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   [disabled]="conditions().length >= 10 || saving()"
                   (click)="addCondition('GROUP')"
                 >
-                  + Comisión
+                  {{ 'courses.restrictionEditor.addGroup' | t }}
                 </generic-button>
                 <generic-button
                   variant="ghost"
@@ -100,7 +106,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                   [disabled]="conditions().length >= 10 || saving() || sectionsLoading()"
                   (click)="addCondition('SECTION_COMPLETED')"
                 >
-                  + Sección previa
+                  {{ 'courses.restrictionEditor.addSection' | t }}
                 </generic-button>
               </div>
             }
@@ -108,8 +114,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 
           @if (conditions().length === 0) {
             <div class="empty-conditions">
-              <strong>Sin restricciones propias</strong>
-              <span>La sección estará disponible según su visibilidad general.</span>
+              <strong>{{ 'courses.restrictionEditor.emptyTitle' | t }}</strong>
+              <span>{{ 'courses.restrictionEditor.emptyBody' | t }}</span>
             </div>
           }
 
@@ -117,9 +123,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
             <article class="condition-card">
               <div class="condition-title">
                 <generic-badge [tone]="conditionTone(condition.type)" size="sm">
-                  {{ conditionLabel(condition.type) }}
+                  {{ conditionLabel(condition.type) | t }}
                 </generic-badge>
-                <span>Condición {{ index + 1 }}</span>
+                <span>{{ 'courses.restrictionEditor.condition' | t: { index: index + 1 } }}</span>
                 @if (!readOnly()) {
                   <generic-button
                     variant="ghost"
@@ -127,7 +133,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                     [disabled]="saving()"
                     (click)="removeCondition(condition.clientId)"
                   >
-                    Quitar
+                    {{ 'courses.restrictionEditor.remove' | t }}
                   </generic-button>
                 }
               </div>
@@ -135,14 +141,14 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
               @if (condition.type === 'DATE') {
                 <div class="date-grid">
                   <generic-input
-                    label="Disponible desde (opcional)"
+                    [label]="'courses.restrictionEditor.from' | t"
                     type="datetime-local"
                     [value]="toLocalValue(condition.from)"
                     [disabled]="readOnly() || saving()"
                     (valueChange)="updateDate(condition.clientId, 'from', $event)"
                   />
                   <generic-input
-                    label="Disponible hasta (opcional)"
+                    [label]="'courses.restrictionEditor.until' | t"
                     type="datetime-local"
                     [value]="toLocalValue(condition.until)"
                     [disabled]="readOnly() || saving()"
@@ -151,45 +157,39 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
                 </div>
               } @else if (condition.type === 'GROUP') {
                 <generic-select
-                  label="Comisión requerida"
-                  placeholder="Seleccioná una comisión"
+                  [label]="'courses.restrictionEditor.group' | t"
+                  [placeholder]="'courses.restrictionEditor.groupPlaceholder' | t"
                   [options]="groupOptions(condition.cohortGroupId)"
                   [value]="selectsReady() ? (condition.cohortGroupId ?? '') : ''"
                   [disabled]="readOnly() || saving() || groupsLoading() || !!groupsError()"
                   (valueChange)="updateGroup(condition.clientId, $event)"
                 />
                 @if (groupsLoading()) {
-                  <p class="field-help">Cargando comisiones disponibles…</p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.loadingGroups' | t }}</p>
                 } @else if (groupsError()) {
                   <p class="field-error">{{ groupsError() }}</p>
                 } @else if (availableGroups().length === 0) {
-                  <p class="field-help">No hay comisiones activas disponibles en esta cohorte.</p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.noGroups' | t }}</p>
                 } @else {
-                  <p class="field-help">
-                    Solo se muestran comisiones activas de esta cohorte. El estudiante debe
-                    pertenecer a la comisión seleccionada.
-                  </p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.groupsHint' | t }}</p>
                 }
               } @else {
                 <generic-select
-                  label="Sección que debe completar primero"
-                  placeholder="Seleccioná una sección"
+                  [label]="'courses.restrictionEditor.section' | t"
+                  [placeholder]="'courses.restrictionEditor.sectionPlaceholder' | t"
                   [options]="sectionOptions(condition.requiredSectionId)"
                   [value]="selectsReady() ? (condition.requiredSectionId ?? '') : ''"
                   [disabled]="readOnly() || saving() || sectionsLoading() || !!sectionsError()"
                   (valueChange)="updateRequiredSection(condition.clientId, $event)"
                 />
                 @if (sectionsLoading()) {
-                  <p class="field-help">Cargando secciones disponibles…</p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.loadingSections' | t }}</p>
                 } @else if (sectionsError()) {
                   <p class="field-error">{{ sectionsError() }}</p>
                 } @else if (availableSections().length === 0) {
-                  <p class="field-help">No hay otra sección activa disponible en esta cohorte.</p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.noSections' | t }}</p>
                 } @else {
-                  <p class="field-help">
-                    Solo se muestran secciones activas de esta cohorte. La sección actual está
-                    excluida.
-                  </p>
+                  <p class="field-help">{{ 'courses.restrictionEditor.sectionsHint' | t }}</p>
                 }
               }
             </article>
@@ -197,12 +197,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
         </section>
 
         <section class="summary" aria-live="polite">
-          <h3>Resumen</h3>
+          <h3>{{ 'courses.restrictionEditor.summary' | t }}</h3>
           <p>{{ summary() }}</p>
         </section>
 
         @if (validationError()) {
-          <generic-callout tone="red" title="Revisá la configuración">
+          <generic-callout tone="red" [title]="'courses.restrictionEditor.validationTitle' | t">
             <p>{{ validationError() }}</p>
           </generic-callout>
         }
@@ -210,11 +210,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 
       <div class="restriction-actions">
         <generic-button variant="ghost" [disabled]="saving()" (click)="cancelled.emit()">
-          Cancelar
+          {{ 'courses.common.cancel' | t }}
         </generic-button>
         @if (!readOnly()) {
           <generic-button variant="primary" [disabled]="saving()" (click)="submit()">
-            {{ saving() ? 'Guardando…' : 'Guardar restricciones' }}
+            {{
+              (saving() ? 'courses.restrictionEditor.saving' : 'courses.restrictionEditor.save') | t
+            }}
           </generic-button>
         }
       </div>
@@ -332,6 +334,8 @@ export class SectionRestrictionEditorComponent {
   readonly saved = output<SectionRestrictionConfiguration>();
   readonly cancelled = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly operator = signal<RestrictionOperator>('ALL');
   readonly onUnmet = signal<RestrictionOnUnmet>('LOCKED');
   readonly conditions = signal<EditableRestrictionCondition[]>([]);
@@ -374,21 +378,36 @@ export class SectionRestrictionEditorComponent {
     if (!this.selectsReady()) this.selectsReady.set(true);
   }
 
-  readonly operatorOptions: GenericSelectOption[] = [
-    { value: 'ALL', label: 'Todas' },
-    { value: 'ANY', label: 'Alguna' },
-  ];
-  readonly onUnmetOptions: GenericSelectOption[] = [
-    { value: 'LOCKED', label: 'Mostrar bloqueada' },
-    { value: 'HIDDEN', label: 'Ocultar por completo' },
-  ];
+  readonly operatorOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['ALL', 'ANY'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`courses.restrictionEditor.operators.${value}`),
+    }));
+  });
+  readonly onUnmetOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['LOCKED', 'HIDDEN'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`courses.restrictionEditor.onUnmetOptions.${value}`),
+    }));
+  });
 
   readonly summary = computed(() => {
+    this.i18n.lang();
     const count = this.conditions().length;
-    if (count === 0) return 'No hay condiciones propias para esta sección.';
-    const combination = this.operator() === 'ALL' ? 'todas' : 'al menos una';
-    const result = this.onUnmet() === 'LOCKED' ? 'se mostrará bloqueada' : 'se ocultará';
-    return `El estudiante debe cumplir ${combination} de las ${count} condiciones. Si no cumple, la sección ${result}.`;
+    if (count === 0) return this.i18n.t('courses.restrictionEditor.summaryEmpty');
+    const combination = this.i18n.t(
+      this.operator() === 'ALL'
+        ? 'courses.restrictionEditor.summaryAll'
+        : 'courses.restrictionEditor.summaryAny',
+    );
+    const result = this.i18n.t(
+      this.onUnmet() === 'LOCKED'
+        ? 'courses.restrictionEditor.summaryLocked'
+        : 'courses.restrictionEditor.summaryHidden',
+    );
+    return this.i18n.t('courses.restrictionEditor.summaryText', { combination, count, result });
   });
 
   setOperator(value: string): void {
@@ -432,7 +451,7 @@ export class SectionRestrictionEditorComponent {
     if (selectedGroupId && !options.some(option => option.value === selectedGroupId)) {
       options.push({
         value: selectedGroupId,
-        label: `Comisión configurada (${selectedGroupId})`,
+        label: this.i18n.t('courses.restrictionEditor.configuredGroup', { id: selectedGroupId }),
       });
     }
     return options;
@@ -452,16 +471,17 @@ export class SectionRestrictionEditorComponent {
     if (selectedSectionId && !options.some(option => option.value === selectedSectionId)) {
       options.push({
         value: selectedSectionId,
-        label: `Sección configurada (${selectedSectionId})`,
+        label: this.i18n.t('courses.restrictionEditor.configuredSection', {
+          id: selectedSectionId,
+        }),
       });
     }
     return options;
   }
 
+  /** i18n key of the badge label of a condition type. */
   conditionLabel(type: RestrictionConditionType): string {
-    if (type === 'DATE') return 'FECHA';
-    if (type === 'GROUP') return 'COMISIÓN';
-    return 'SECCIÓN PREVIA';
+    return `courses.restrictionEditor.labels.${type}`;
   }
 
   conditionTone(type: RestrictionConditionType): 'cyan' | 'magenta' | 'gold' {
@@ -476,7 +496,7 @@ export class SectionRestrictionEditorComponent {
 
   submit(): void {
     const error = this.validate();
-    this.validationError.set(error);
+    this.validationError.set(error ? this.i18n.t(error) : '');
     if (error) return;
     this.saved.emit({
       operator: this.operator(),
@@ -495,37 +515,38 @@ export class SectionRestrictionEditorComponent {
     return { type: condition.type, requiredSectionId: condition.requiredSectionId };
   }
 
+  /** i18n key of the first validation error, or an empty string when valid. */
   private validate(): string {
     for (const condition of this.conditions()) {
       if (condition.type === 'DATE') {
         if (!condition.from && !condition.until)
-          return 'Cada condición de fecha necesita apertura, cierre o ambos.';
+          return 'courses.restrictionEditor.errors.dateRequired';
         if (
           condition.from &&
           condition.until &&
           Date.parse(condition.from) >= Date.parse(condition.until)
         ) {
-          return 'La fecha de apertura debe ser anterior a la fecha de cierre.';
+          return 'courses.restrictionEditor.errors.dateOrder';
         }
       } else if (condition.type === 'GROUP') {
         if (!condition.cohortGroupId || !UUID_PATTERN.test(condition.cohortGroupId)) {
-          return 'Cada condición de comisión necesita un UUID válido.';
+          return 'courses.restrictionEditor.errors.groupUuid';
         }
         const isPersistedGroup = condition.cohortGroupId === condition.persistedGroupId;
         if (
           !isPersistedGroup &&
           !this.availableGroups().some(group => group.id === condition.cohortGroupId)
         ) {
-          return 'La comisión debe estar activa y pertenecer a esta cohorte.';
+          return 'courses.restrictionEditor.errors.groupInactive';
         }
       } else if (!condition.requiredSectionId) {
-        return 'Cada condición de sección previa necesita una sección.';
+        return 'courses.restrictionEditor.errors.sectionRequired';
       } else if (!UUID_PATTERN.test(condition.requiredSectionId)) {
-        return 'La sección previa seleccionada debe tener un UUID válido.';
+        return 'courses.restrictionEditor.errors.sectionUuid';
       } else if (
         !this.availableSections().some(section => section.id === condition.requiredSectionId)
       ) {
-        return 'La sección previa debe estar activa y pertenecer a esta cohorte.';
+        return 'courses.restrictionEditor.errors.sectionInactive';
       }
     }
     return '';

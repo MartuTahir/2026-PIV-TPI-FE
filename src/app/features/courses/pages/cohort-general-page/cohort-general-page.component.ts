@@ -20,6 +20,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -46,19 +47,17 @@ import {
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 
-function requestErrorMessage(error: HttpErrorResponse, fallback: string): string {
+function requestErrorMessage(error: HttpErrorResponse, fallback: string, i18n: I18nPort): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null) {
     if ('message' in body && typeof body.message === 'string') return body.message;
     if ('detail' in body && typeof body.detail === 'string') return body.detail;
   }
-  if (error.status === 403) return 'No tenés permisos para modificar esta sección.';
-  if (error.status === 404) return 'La sección ya no existe o no está activa.';
-  if (error.status === 409) {
-    return 'La sección fue modificada por otra persona. Cerrá el editor, recargá e intentá nuevamente.';
-  }
-  if (error.status === 428) return 'Falta la versión de la sección. Recargá e intentá nuevamente.';
-  return fallback;
+  if (error.status === 403) return i18n.t('courses.sectionErrors.forbidden');
+  if (error.status === 404) return i18n.t('courses.sectionErrors.notFound');
+  if (error.status === 409) return i18n.t('courses.sectionErrors.conflict');
+  if (error.status === 428) return i18n.t('courses.sectionErrors.missingVersion');
+  return i18n.t(fallback);
 }
 
 /** Professor & Student overview with rich course details, gamification HUD, tutors, and section contents. */
@@ -75,11 +74,12 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     SectionReorderListComponent,
+    TPipe,
   ],
   template: `
-    <section class="general-page-container" aria-label="Sección General del Curso">
+    <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
       @if (sectionSuccess()) {
-        <generic-callout tone="green" title="Cambios guardados">
+        <generic-callout tone="green" [title]="'courses.general.savedTitle' | t">
           <p>{{ sectionSuccess() }}</p>
         </generic-callout>
       }
@@ -91,8 +91,8 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
               <generic-icon name="folder" [size]="20" />
             </span>
             <div>
-              <h3 id="sections-title">Contenido del curso</h3>
-              <p>Secciones ordenadas como las verá el equipo docente.</p>
+              <h3 id="sections-title">{{ 'courses.general.contentTitle' | t }}</h3>
+              <p>{{ 'courses.general.contentSubtitle' | t }}</p>
             </div>
           </div>
           @if (canWrite()) {
@@ -104,7 +104,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
                   [disabled]="isReordering()"
                   (click)="exitReorder()"
                 >
-                  Salir de ordenar
+                  {{ 'courses.general.exitReorder' | t }}
                 </generic-button>
               } @else {
                 <generic-button
@@ -113,10 +113,10 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
                   [disabled]="sections().length === 0 || hasSubsections()"
                   (click)="enterReorder()"
                 >
-                  Ordenar
+                  {{ 'courses.general.reorder' | t }}
                 </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  Nueva sección
+                  {{ 'courses.general.newSection' | t }}
                 </generic-button>
               }
             </div>
@@ -125,7 +125,7 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
 
         @if (sectionActionError()) {
           <div class="workspace-message">
-            <generic-callout tone="red" title="No se pudo completar la acción">
+            <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
               <p>{{ sectionActionError() }}</p>
             </generic-callout>
           </div>
@@ -134,27 +134,29 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
 
         @if (sectionsResource.isLoading()) {
           <div class="loading-state">
-            <generic-spinner label="Cargando secciones del curso..." />
+            <generic-spinner [label]="'courses.general.loading' | t" />
           </div>
         } @else if (sectionsResource.error()) {
           <div class="workspace-message">
-            <generic-callout tone="red" title="No se pudieron cargar las secciones">
-              <p>Verificá que el backend esté disponible y volvé a intentar.</p>
+            <generic-callout tone="red" [title]="'courses.general.loadErrorTitle' | t">
+              <p>{{ 'courses.general.loadErrorBody' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </generic-callout>
           </div>
         } @else if (isReorderMode()) {
           <div class="reorder-panel">
-            <p>Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.</p>
+            <p>{{ 'courses.general.reorderHint' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" title="No se pudo reordenar">
+              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
             @if (isLoadingOrder()) {
-              <div class="loading-state"><generic-spinner label="Cargando el orden..." /></div>
+              <div class="loading-state">
+                <generic-spinner [label]="'courses.general.loadingOrder' | t" />
+              </div>
             } @else {
               <app-section-reorder-list
                 [sections]="orderedSections()"
@@ -165,12 +167,12 @@ function requestErrorMessage(error: HttpErrorResponse, fallback: string): string
           </div>
         } @else if (sections().length === 0) {
           <generic-empty-state
-            title="Todavía no hay secciones"
-            description="Creá la primera sección para organizar el contenido de esta cohorte."
+            [title]="'courses.general.emptyTitle' | t"
+            [description]="'courses.general.emptyDescription' | t"
           >
             @if (canWrite()) {
               <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-                Nueva sección
+                {{ 'courses.general.newSection' | t }}
               </generic-button>
             }
           </generic-empty-state>
@@ -321,6 +323,7 @@ export class CohortGeneralPageComponent {
   private readonly cohortGroupsService = inject(CohortGroupsService);
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
+  private readonly i18n = inject(I18nPort);
   readonly cohort = this.facade.cohort;
   readonly canWrite = this.facade.canWrite;
   readonly isStudent = this.facade.isStudent;
@@ -443,13 +446,14 @@ export class CohortGeneralPageComponent {
   }
 
   /** Restriction summaries of every loaded section, keyed by id; empty for roles that cannot see them. */
-  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() =>
-    this.canViewRestrictions()
+  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() => {
+    this.i18n.lang();
+    return this.canViewRestrictions()
       ? Object.fromEntries(
           this.allSections().map(section => [section.id, this.restrictionSummaries(section)]),
         )
-      : {},
-  );
+      : {};
+  });
 
   /** Human-readable summaries shown in the section card without entering configuration. */
   restrictionSummaries(section: SectionResponse): string[] {
@@ -461,24 +465,26 @@ export class CohortGeneralPageComponent {
 
   private restrictionSummary(condition: RestrictionCondition): string[] {
     if (condition.type === 'GROUP' && condition.cohortGroupId) {
-      const groupName = this.groupNames().get(condition.cohortGroupId) ?? 'grupo eliminado';
-      return [`Bloqueada para quienes no pertenezcan al grupo ${groupName}.`];
+      const groupName =
+        this.groupNames().get(condition.cohortGroupId) ??
+        this.i18n.t('courses.general.restrictions.deletedGroup');
+      return [this.i18n.t('courses.general.restrictions.group', { name: groupName })];
     }
 
     if (condition.type === 'SECTION_COMPLETED' && condition.requiredSectionId) {
       const sectionName =
         this.allSections().find(section => section.id === condition.requiredSectionId)?.title ??
-        'la sección indicada';
-      return [`Bloqueada hasta que el alumno complete ${sectionName}.`];
+        this.i18n.t('courses.general.restrictions.fallbackSection');
+      return [this.i18n.t('courses.general.restrictions.section', { name: sectionName })];
     }
 
     if (condition.type === 'DATE') {
       const from = condition.from ? this.formatRestrictionDate(condition.from) : '';
       const until = condition.until ? this.formatRestrictionDate(condition.until) : '';
       if (from && until)
-        return [`Bloqueada hasta el ${from} y no disponible después del ${until}.`];
-      if (from) return [`Bloqueada hasta el ${from}.`];
-      if (until) return [`No disponible después del ${until}.`];
+        return [this.i18n.t('courses.general.restrictions.dateRange', { from, until })];
+      if (from) return [this.i18n.t('courses.general.restrictions.dateFrom', { from })];
+      if (until) return [this.i18n.t('courses.general.restrictions.dateUntil', { until })];
     }
 
     return [];
@@ -559,15 +565,23 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: section => {
           this.isCreateSectionOpen.set(false);
-          const entity = section.parentSectionId ? 'subsección' : 'sección';
+          const entity = this.i18n.t(
+            section.parentSectionId
+              ? 'courses.general.entity.subsection'
+              : 'courses.general.entity.section',
+          );
           this.subsectionParent.set(null);
-          this.sectionSuccess.set(`La ${entity} “${section.title}” se creó correctamente.`);
-          this.sectionStatus.set(`Se creó la ${entity} ${section.title}.`);
+          this.sectionSuccess.set(
+            this.i18n.t('courses.general.created', { entity, title: section.title }),
+          );
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
+          );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionCreateError.set(
-            requestErrorMessage(error, 'No se pudo crear la sección. Intentá nuevamente.'),
+            requestErrorMessage(error, 'courses.general.createError', this.i18n),
           ),
       });
   }
@@ -626,13 +640,16 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.sectionStatus.set(
-            `Sección ${section.title} ${isVisible ? 'visible' : 'oculta'} para estudiantes.`,
+            this.i18n.t(
+              isVisible ? 'courses.general.visibleStatus' : 'courses.general.hiddenStatus',
+              { title: section.title },
+            ),
           );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionActionError.set(
-            requestErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+            requestErrorMessage(error, 'courses.general.visibilityError', this.i18n),
           ),
       });
   }
@@ -658,13 +675,15 @@ export class CohortGeneralPageComponent {
       .subscribe({
         next: () => {
           this.deleteSectionTarget.set(null);
-          this.sectionSuccess.set(`La sección “${section.title}” fue dada de baja.`);
-          this.sectionStatus.set(`Se dio de baja la sección ${section.title}.`);
+          this.sectionSuccess.set(this.i18n.t('courses.general.deleted', { title: section.title }));
+          this.sectionStatus.set(
+            this.i18n.t('courses.general.deletedStatus', { title: section.title }),
+          );
           this.sectionsResource.reload();
         },
         error: (error: HttpErrorResponse) =>
           this.sectionDeleteError.set(
-            requestErrorMessage(error, 'No se pudo dar de baja la sección.'),
+            requestErrorMessage(error, 'courses.general.deleteError', this.i18n),
           ),
       });
   }
@@ -682,7 +701,7 @@ export class CohortGeneralPageComponent {
         next: sections => this.orderedSections.set(sections),
         error: (error: HttpErrorResponse) =>
           this.reorderError.set(
-            requestErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+            requestErrorMessage(error, 'courses.general.loadOrderError', this.i18n),
           ),
       });
   }
@@ -715,7 +734,7 @@ export class CohortGeneralPageComponent {
         error: (error: HttpErrorResponse) => {
           this.orderedSections.set(previous);
           this.reorderError.set(
-            requestErrorMessage(error, 'No se pudo guardar el orden. Se restauró el anterior.'),
+            requestErrorMessage(error, 'courses.general.saveOrderError', this.i18n),
           );
         },
       });

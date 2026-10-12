@@ -60,27 +60,28 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
       <fieldset class="group">
-        <legend>Identificación</legend>
+        <legend>{{ 'courses.settingsForm.identification' | t }}</legend>
 
         <div class="two-columns">
           <div>
             <generic-input
-              label="Nombre del curso"
-              [placeholder]="courseBaseName() || 'Nombre del curso'"
+              [label]="'courses.settingsForm.displayName' | t"
+              [placeholder]="courseBaseName() || ('courses.settingsForm.displayName' | t)"
               [error]="displayNameError()"
               [disabled]="locked()"
               [(value)]="displayName"
             />
             <p class="hint">
-              Si lo dejás vacío se muestra el nombre de la materia{{
-                courseBaseName() ? ' (' + courseBaseName() + ')' : ''
-              }}.
+              {{
+                'courses.settingsForm.displayNameHint'
+                  | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+              }}
             </p>
           </div>
 
           <generic-select
-            label="Quién puede ver el curso"
-            [options]="visibilityOptions"
+            [label]="'courses.settingsForm.visibility' | t"
+            [options]="visibilityOptions()"
             [disabled]="locked()"
             [value]="selectsReady() ? visibility() : ''"
             (valueChange)="onVisibilityChange($event)"
@@ -89,16 +90,16 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
 
         <div class="two-columns">
           <generic-input
-            label="Descripción corta"
-            placeholder="Breve resumen de la materia / curso (se ve en las tarjetas)"
+            [label]="'courses.settingsForm.shortDescription' | t"
+            [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
             [maxlength]="150"
             [disabled]="locked()"
             [(value)]="shortDescription"
           />
 
           <generic-textarea
-            label="Descripción larga"
-            placeholder="Detalles de cursada, requisitos, contenidos o modalidad (se ve en el encabezado)."
+            [label]="'courses.settingsForm.longDescription' | t"
+            [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
             [maxLength]="descriptionMaxLength"
             [showCount]="true"
             [rows]="3"
@@ -110,51 +111,46 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
         <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
 
         <generic-input
-          label="Etiquetas / Tags (separados por coma)"
-          placeholder="Ej. programacion, turno-noche, react"
+          [label]="'courses.settingsForm.tags' | t"
+          [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
           [disabled]="locked()"
           [(value)]="tags"
         />
-        <p class="hint">Etiquetas para clasificar y filtrar el curso.</p>
+        <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
       </fieldset>
 
       <fieldset class="group">
-        <legend>Enlaces generales</legend>
-        <p class="hint">
-          Enlaces útiles para los participantes del curso (ej. drive, discord, bibliografía).
-        </p>
+        <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
+        <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
         <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
       </fieldset>
 
       <fieldset class="group">
-        <legend>Integración Git</legend>
+        <legend>{{ 'courses.settingsForm.git' | t }}</legend>
 
         <generic-input
-          label="Organización de GitHub"
-          placeholder="Ej. utn-frc-piv-2026"
+          [label]="'courses.settingsForm.gitOrg' | t"
+          [placeholder]="'courses.settingsForm.gitOrgPlaceholder' | t"
           [disabled]="locked()"
           [(value)]="gitOrganization"
         />
-        <p class="hint">
-          Organización de GitHub vinculada para los repositorios de desafíos prácticos de la
-          cohorte.
-        </p>
+        <p class="hint">{{ 'courses.settingsForm.gitHint' | t }}</p>
       </fieldset>
 
       <fieldset class="group">
-        <legend>Cursada</legend>
+        <legend>{{ 'courses.settingsForm.course' | t }}</legend>
 
         <div class="two-columns">
           <generic-select
-            label="Modalidad"
-            [options]="modalityOptions"
+            [label]="'courses.settingsForm.modality' | t"
+            [options]="modalityOptions()"
             [disabled]="locked()"
             [value]="selectsReady() ? modality() : ''"
             (valueChange)="modality.set($event)"
           />
           <generic-input
-            label="Aula / Espacio o enlace de reunión"
-            placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+            [label]="'courses.settingsForm.classroom' | t"
+            [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
             [error]="classroomError()"
             [disabled]="locked()"
             [(value)]="classroom"
@@ -163,26 +159,26 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
 
         <div class="four-columns">
           <generic-input
-            label="Fecha de inicio"
+            [label]="'courses.settingsForm.startDate' | t"
             type="date"
             [disabled]="locked()"
             [(value)]="startDate"
           />
           <generic-input
-            label="Fecha de fin"
+            [label]="'courses.settingsForm.endDate' | t"
             type="date"
             [error]="datesError()"
             [disabled]="locked()"
             [(value)]="endDate"
           />
           <generic-input
-            label="Horario desde"
+            [label]="'courses.settingsForm.startTime' | t"
             type="time"
             [disabled]="locked()"
             [(value)]="startTime"
           />
           <generic-input
-            label="Horario hasta"
+            [label]="'courses.settingsForm.endTime' | t"
             type="time"
             [error]="timesError()"
             [disabled]="locked()"
@@ -192,35 +188,33 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       </fieldset>
 
       <fieldset class="group">
-        <legend>Inscripción</legend>
+        <legend>{{ 'courses.settingsForm.enrollment' | t }}</legend>
 
         <div class="three-columns">
           <generic-input
-            label="Inscripción desde"
+            [label]="'courses.settingsForm.enrollmentStart' | t"
             type="date"
             [disabled]="locked()"
             [(value)]="enrollmentStartDate"
           />
           <generic-input
-            label="Fecha límite de inscripción"
+            [label]="'courses.settingsForm.enrollmentDeadline' | t"
             type="date"
             [error]="enrollmentDatesError()"
             [disabled]="locked()"
             [(value)]="enrollmentDeadline"
           />
           <generic-input
-            label="Cupo máximo de alumnos"
+            [label]="'courses.settingsForm.maxStudents' | t"
             type="number"
-            placeholder="Sin límite"
+            [placeholder]="'courses.settingsForm.maxStudentsPlaceholder' | t"
             [error]="maxStudentsError()"
             [disabled]="locked()"
             [(value)]="maxStudents"
           />
         </div>
         <p class="hint">
-          Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
-          definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta
-          {{ maxStudentsLimit }}).
+          {{ 'courses.settingsForm.enrollmentHint' | t: { max: maxStudentsLimit } }}
         </p>
       </fieldset>
 
@@ -383,8 +377,17 @@ export class CohortSettingsFormComponent {
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
   readonly minRegistrationAlertDays = MIN_REGISTRATION_ALERT_DAYS;
   readonly maxRegistrationAlertDays = MAX_REGISTRATION_ALERT_DAYS;
-  readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
-  readonly visibilityOptions: GenericSelectOption[] = COHORT_VISIBILITY_OPTIONS;
+  readonly modalityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_MODALITY_OPTIONS.map(option => ({ ...option, label: this.i18n.t(option.label) }));
+  });
+  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_VISIBILITY_OPTIONS.map(option => ({
+      ...option,
+      label: this.i18n.t(option.label),
+    }));
+  });
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly description = linkedSignal(() => this.settings().description);
@@ -438,41 +441,46 @@ export class CohortSettingsFormComponent {
     }
   }
 
-  readonly displayNameError = computed(() =>
-    this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
-      ? `Usá como máximo ${DISPLAY_NAME_MAX_LENGTH} caracteres.`
-      : '',
-  );
-
-  readonly datesError = computed(() => {
-    const start = this.startDate();
-    const end = this.endDate();
-    if (!start || !end) return 'Completá la fecha de inicio y la de fin.';
-    return end < start ? 'La fecha de fin no puede ser anterior a la de inicio.' : '';
-  });
-
-  readonly timesError = computed(() => {
-    const start = this.startTime();
-    const end = this.endTime();
-    return start && end && end <= start
-      ? 'El horario de fin tiene que ser posterior al de inicio.'
+  readonly displayNameError = computed(() => {
+    this.i18n.lang();
+    return this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: DISPLAY_NAME_MAX_LENGTH })
       : '';
   });
 
-  readonly classroomError = computed(() =>
-    this.classroom().trim().length > CLASSROOM_MAX_LENGTH
-      ? `Usá como máximo ${CLASSROOM_MAX_LENGTH} caracteres.`
-      : '',
-  );
+  readonly datesError = computed(() => {
+    this.i18n.lang();
+    const start = this.startDate();
+    const end = this.endDate();
+    if (!start || !end) return this.i18n.t('courses.settingsForm.errors.datesRequired');
+    return end < start ? this.i18n.t('courses.settingsForm.errors.endBeforeStart') : '';
+  });
+
+  readonly timesError = computed(() => {
+    this.i18n.lang();
+    const start = this.startTime();
+    const end = this.endTime();
+    return start && end && end <= start
+      ? this.i18n.t('courses.settingsForm.errors.timesOrder')
+      : '';
+  });
+
+  readonly classroomError = computed(() => {
+    this.i18n.lang();
+    return this.classroom().trim().length > CLASSROOM_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: CLASSROOM_MAX_LENGTH })
+      : '';
+  });
 
   readonly enrollmentDatesError = computed(() => {
+    this.i18n.lang();
     const start = this.enrollmentStartDate();
     const end = this.enrollmentDeadline();
     if (start && end && end < start) {
-      return 'El cierre de la inscripción no puede ser anterior a su apertura.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineBeforeOpen');
     }
     if (end && this.endDate() && end > this.endDate()) {
-      return 'La inscripción tiene que cerrar antes de que termine la cursada.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineAfterEnd');
     }
     return '';
   });
@@ -485,10 +493,11 @@ export class CohortSettingsFormComponent {
   });
 
   readonly maxStudentsError = computed(() => {
+    this.i18n.lang();
     const value = this.parsedMaxStudents();
     if (value === null) return '';
     return Number.isNaN(value) || value < 1 || value > MAX_STUDENTS_LIMIT
-      ? `Ingresá un número entero entre 1 y ${MAX_STUDENTS_LIMIT}.`
+      ? this.i18n.t('courses.settingsForm.errors.maxStudentsRange', { max: MAX_STUDENTS_LIMIT })
       : '';
   });
 
@@ -635,7 +644,7 @@ export class CohortSettingsFormComponent {
       this.invitationLinkTtlError() ||
       this.registrationAlertDaysError()
     ) {
-      this.submitHint.set('Revisá los campos marcados antes de guardar.');
+      this.submitHint.set(this.i18n.t('courses.settingsForm.reviewFields'));
       return;
     }
     if (!this.hasChanges()) {

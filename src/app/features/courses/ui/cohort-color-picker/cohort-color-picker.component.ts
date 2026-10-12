@@ -11,6 +11,8 @@ import {
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 import {
   ACCENT_PRESETS,
   DEFAULT_ACCENT,
@@ -31,7 +33,7 @@ import {
 @Component({
   selector: 'app-cohort-color-picker',
   standalone: true,
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cohort-color-picker.component.html',
   styleUrl: './cohort-color-picker.component.css',

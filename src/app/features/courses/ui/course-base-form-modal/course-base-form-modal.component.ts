@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -10,6 +18,7 @@ import {
 
 import { CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 @Component({
   selector: 'app-course-base-form-modal',
@@ -21,50 +30,51 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
     GenericInput,
     GenericDrawer,
     GenericTextarea,
+    TPipe,
   ],
   template: `
     <generic-drawer
       [open]="true"
-      title="Crear curso base"
-      subtitle="Definí la información común para las futuras cohortes."
+      [title]="'courses.baseForm.title' | t"
+      [subtitle]="'courses.baseForm.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="danger" title="No se pudo crear el curso">
+          <generic-callout tone="danger" [title]="'courses.baseForm.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-input
-          label="Nombre corto / Sigla (opcional)"
-          placeholder="Ej: TPI-2026, PROG4"
+          [label]="'courses.baseForm.shortName' | t"
+          [placeholder]="'courses.baseForm.shortNamePlaceholder' | t"
           [error]="shortNameError()"
           [disabled]="submitting()"
           [(value)]="shortName"
         />
 
         <generic-input
-          label="Nombre completo *"
-          placeholder="Programación IV"
+          [label]="'courses.baseForm.name' | t"
+          [placeholder]="'courses.baseForm.namePlaceholder' | t"
           [error]="nameError()"
           [disabled]="submitting()"
           [(value)]="name"
         />
 
         <generic-input
-          label="Descripción corta (opcional)"
-          placeholder="Resumen para tarjetas y listados (máx. 255 caracteres)"
+          [label]="'courses.baseForm.shortDescription' | t"
+          [placeholder]="'courses.baseForm.shortDescriptionPlaceholder' | t"
           [error]="shortDescriptionError()"
           [disabled]="submitting()"
           [(value)]="shortDescription"
         />
 
         <generic-textarea
-          label="Descripción larga / detallada (opcional)"
-          placeholder="Objetivos, temario, metodología y requisitos..."
+          [label]="'courses.baseForm.longDescription' | t"
+          [placeholder]="'courses.baseForm.longDescriptionPlaceholder' | t"
           [rows]="5"
           [showCount]="true"
           [maxLength]="4000"
@@ -80,10 +90,10 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" [disabled]="submitting()">
-            {{ submitting() ? 'Creando...' : 'Crear curso base' }}
+            {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
           </generic-button>
         </div>
       </form>
@@ -115,6 +125,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseBaseFormModalComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly institutionId = input.required<string>();
   readonly submitting = input(false);
   readonly requestError = input('');
@@ -129,27 +141,31 @@ export class CourseBaseFormModalComponent {
 
   readonly shortNameError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     const sName = this.shortName().trim();
-    return sName.length <= 50 ? '' : 'El nombre corto puede tener hasta 50 caracteres.';
+    return sName.length <= 50 ? '' : this.i18n.t('courses.baseForm.errors.shortNameLength');
   });
 
   readonly nameError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     const name = this.name().trim();
-    if (!name) return 'El nombre es obligatorio.';
-    return name.length <= 200 ? '' : 'El nombre puede tener hasta 200 caracteres.';
+    if (!name) return this.i18n.t('courses.baseForm.errors.nameRequired');
+    return name.length <= 200 ? '' : this.i18n.t('courses.baseForm.errors.nameLength');
   });
 
   readonly shortDescriptionError = computed(() => {
     if (!this.hasSubmitted()) return '';
+    this.i18n.lang();
     return this.shortDescription().length <= 255
       ? ''
-      : 'La descripción corta puede tener hasta 255 caracteres.';
+      : this.i18n.t('courses.baseForm.errors.shortDescriptionLength');
   });
 
   readonly longDescriptionError = computed(() => {
     if (!this.hasSubmitted() || this.longDescription().length <= 4000) return '';
-    return 'La descripción larga puede tener hasta 4000 caracteres.';
+    this.i18n.lang();
+    return this.i18n.t('courses.baseForm.errors.longDescriptionLength');
   });
 
   submit(event: SubmitEvent): void {

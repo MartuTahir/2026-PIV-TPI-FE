@@ -1,7 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { GenericBadge, GenericButton, GenericIcon, GenericProgress } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
@@ -13,33 +23,28 @@ import {
 import { CohortStatus } from '../../data-access/course-cohort.models';
 import { StudentCourseStats } from '../../data-access/student-courses.models';
 
-const NUMBER = new Intl.NumberFormat('es-AR');
-
 interface StatusConfig {
+  /** i18n key of the status label. */
   label: string;
   tone: 'green' | 'gold' | 'neutral';
   icon: 'check' | 'clock' | 'folder';
-  ariaLabel: string;
 }
 
 const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   ACTIVE: {
-    label: 'Activa',
+    label: 'courses.status.ACTIVE',
     tone: 'green',
     icon: 'check',
-    ariaLabel: 'Estado de la cohorte: Activa',
   },
   DRAFT: {
-    label: 'Borrador',
+    label: 'courses.status.DRAFT',
     tone: 'gold',
     icon: 'clock',
-    ariaLabel: 'Estado de la cohorte: Borrador',
   },
   ARCHIVED: {
-    label: 'Archivada',
+    label: 'courses.status.ARCHIVED',
     tone: 'neutral',
     icon: 'folder',
-    ariaLabel: 'Estado de la cohorte: Archivada',
   },
 };
 
@@ -50,19 +55,19 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-professor-header',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButton, GenericIcon, GenericProgress],
+  imports: [RouterLink, GenericBadge, GenericButton, GenericIcon, GenericProgress, TPipe],
   template: `
     <header class="cohort-header" role="banner">
       <div class="top-nav-bar">
         <generic-button
           variant="ghost"
           size="sm"
-          aria-label="Volver al listado de Mis Cursos"
+          [attr.aria-label]="'courses.header.backAria' | t"
           (click)="onBack()"
         >
           <span class="back-button-content">
             <span aria-hidden="true">←</span>
-            <span>Volver a Mis Cursos</span>
+            <span>{{ 'courses.layout.backToCourses' | t }}</span>
           </span>
         </generic-button>
 
@@ -71,10 +76,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="primary"
               size="sm"
-              aria-label="Asignar profesores a este curso"
+              [attr.aria-label]="'courses.header.assignAria' | t"
               (click)="assignProfessors.emit()"
             >
-              Asignar profesores
+              {{ 'courses.header.assign' | t }}
             </generic-button>
           }
 
@@ -82,22 +87,22 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <generic-button
               variant="gold"
               size="sm"
-              aria-label="Gestionar vitrina de recompensas del curso"
+              [attr.aria-label]="'courses.header.vitrinaAria' | t"
               (click)="manageVitrina.emit()"
             >
-              Gestionar vitrina
+              {{ 'courses.header.vitrina' | t }}
             </generic-button>
           }
 
           <generic-button
             variant="primary"
             size="sm"
-            aria-label="Abrir el curso en Modo Aventura Roadmap 3D"
+            [attr.aria-label]="'courses.header.roadmapAria' | t"
             (click)="openRoadmap.emit()"
           >
             <span class="back-button-content">
               <generic-icon name="star" [size]="14" />
-              <span>Modo Aventura (Roadmap 3D)</span>
+              <span>{{ 'courses.header.roadmap' | t }}</span>
             </span>
           </generic-button>
         </div>
@@ -114,16 +119,22 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
               ></span>
             }
             <h1 class="course-title">{{ displayName() }}</h1>
-            <div class="badges-row" role="group" aria-label="Estados y permisos del curso">
+            <div
+              class="badges-row"
+              role="group"
+              [attr.aria-label]="'courses.header.badgesAria' | t"
+            >
               <generic-badge
                 [tone]="statusInfo().tone"
                 appearance="solid"
                 size="sm"
-                [attr.aria-label]="statusInfo().ariaLabel"
+                [attr.aria-label]="
+                  'courses.header.statusAria' | t: { status: statusInfo().label | t }
+                "
               >
                 <span class="badge-content">
                   <generic-icon [name]="statusInfo().icon" [size]="14" />
-                  <span>{{ statusInfo().label }}</span>
+                  <span>{{ statusInfo().label | t }}</span>
                 </span>
               </generic-badge>
 
@@ -131,11 +142,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 [tone]="isStudent() ? 'primary' : canWrite() ? 'cyan' : 'neutral'"
                 appearance="outline"
                 size="sm"
-                [attr.aria-label]="(isStudent() ? 'Rol: ' : 'Permiso docente: ') + roleLabel()"
+                [attr.aria-label]="
+                  (isStudent() ? 'courses.header.roleAria' : 'courses.header.permissionAria')
+                    | t: { role: roleLabel() | t }
+                "
               >
                 <span class="badge-content">
                   <generic-icon name="user" [size]="14" />
-                  <span>{{ roleLabel() }}</span>
+                  <span>{{ roleLabel() | t }}</span>
                 </span>
               </generic-badge>
             </div>
@@ -145,27 +159,37 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <p class="course-description">{{ longDescription() }}</p>
           }
 
-          <div class="meta-chips-row" aria-label="Información de la cursada">
+          <div class="meta-chips-row" [attr.aria-label]="'courses.header.infoAria' | t">
             <span class="meta-chip date-chip">
               <generic-icon name="clock" [size]="14" />
-              <span>Período: {{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
+              <span>
+                {{
+                  'courses.header.period'
+                    | t: { start: formattedStartDate(), end: formattedEndDate() }
+                }}
+              </span>
             </span>
             @if (settings().modality) {
               <span class="meta-chip">
                 <generic-icon name="book" [size]="14" />
-                <span>Modalidad: {{ modalityLabel() }}</span>
+                <span>{{ 'courses.header.modality' | t: { value: modalityLabel() } }}</span>
               </span>
             }
             @if (settings().startTime && settings().endTime) {
               <span class="meta-chip">
                 <generic-icon name="clock" [size]="14" />
-                <span>Horario: {{ settings().startTime }} a {{ settings().endTime }}</span>
+                <span>
+                  {{
+                    'courses.header.schedule'
+                      | t: { start: settings().startTime, end: settings().endTime }
+                  }}
+                </span>
               </span>
             }
             @if (settings().classroom) {
               <span class="meta-chip">
                 <generic-icon name="folder" [size]="14" />
-                <span>Aula: {{ settings().classroom }}</span>
+                <span>{{ 'courses.header.classroom' | t: { value: settings().classroom } }}</span>
               </span>
             }
             @for (tag of settings().tags; track tag) {
@@ -174,8 +198,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           </div>
 
           @if (tutorsList().length > 0) {
-            <div class="tutors-section" aria-label="Equipo docente">
-              <span class="tutors-label">Equipo docente:</span>
+            <div class="tutors-section" [attr.aria-label]="'courses.card.teachingTeam' | t">
+              <span class="tutors-label">{{ 'courses.card.teachingTeamLabel' | t }}</span>
               <div class="tutors-chips-group">
                 @for (tutor of tutorsList(); track tutor.id ?? tutor.email ?? tutor.name) {
                   <div
@@ -187,7 +211,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                     <span class="tutor-name">
                       {{ tutor.name }}
                       @if (tutor.isCurrentUser) {
-                        <strong class="you-badge">(tú)</strong>
+                        <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
                       }
                     </span>
                     @if (tutor.role) {
@@ -202,11 +226,14 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
         <div class="header-right-col">
           @if (isStudent() && studentStats(); as stats) {
-            <div class="student-hud-panel" aria-label="Tus estadísticas en esta asignatura">
-              <div class="hud-item" title="Vidas disponibles">
+            <div
+              class="student-hud-panel"
+              [attr.aria-label]="'courses.header.studentStatsAria' | t"
+            >
+              <div class="hud-item" [title]="'courses.studentCard.livesTitle' | t">
                 <span class="hud-label">
                   <generic-icon name="heart" [size]="14" />
-                  <span>Vidas</span>
+                  <span>{{ 'courses.studentCard.lives' | t }}</span>
                 </span>
                 <div class="hud-hearts">
                   <generic-progress
@@ -219,19 +246,19 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 </div>
               </div>
 
-              <div class="hud-item" title="Monedas acumuladas">
+              <div class="hud-item" [title]="'courses.studentCard.coinsTitle' | t">
                 <span class="hud-label">
                   <generic-icon name="coin" [size]="14" />
-                  <span>Monedas</span>
+                  <span>{{ 'courses.studentCard.coins' | t }}</span>
                 </span>
                 <span class="hud-val gold-text">{{ formattedCoins() }}</span>
               </div>
 
               @if (hasXpMetrics()) {
-                <div class="hud-item xp-item" title="Nivel y experiencia">
+                <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
                   <span class="hud-label">
                     <generic-icon name="star" [size]="14" />
-                    <span>Nivel {{ stats.level }}</span>
+                    <span>{{ 'courses.studentCard.level' | t: { level: stats.level ?? '' } }}</span>
                   </span>
                   <div class="xp-bar-wrap">
                     <div
@@ -248,51 +275,61 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 </div>
               }
 
-              <div class="hud-item hud-inventory-item" title="Mochila e inventario del curso">
+              <div
+                class="hud-item hud-inventory-item"
+                [title]="'courses.header.inventoryTitle' | t"
+              >
                 <a
                   class="hud-inventory-link"
                   [routerLink]="['/accounting/inventory']"
                   [queryParams]="{ course: cohort().id }"
-                  title="Ver inventario y equipamiento del curso"
-                  aria-label="Ver inventario y equipamiento del curso"
+                  [title]="'courses.header.inventoryLink' | t"
+                  [attr.aria-label]="'courses.header.inventoryLink' | t"
                 >
                   <generic-icon name="bag" [size]="16" />
-                  <span>Mochila</span>
+                  <span>{{ 'courses.studentCard.backpack' | t }}</span>
                 </a>
               </div>
             </div>
           }
 
           @if (!isStudent() && cohort().invitationCode) {
-            <div class="invitation-card" aria-label="Código de invitación de la cohorte">
+            <div class="invitation-card" [attr.aria-label]="'courses.header.invitationAria' | t">
               <div class="invitation-label-row">
                 <generic-icon name="link" [size]="14" />
-                <span class="invitation-title">Código de invitación</span>
+                <span class="invitation-title">{{ 'courses.card.invitationLabel' | t }}</span>
               </div>
               <div class="invitation-action-row">
                 <code
                   class="invitation-code"
-                  [attr.aria-label]="'Código ' + cohort().invitationCode"
+                  [attr.aria-label]="
+                    'courses.header.codeAria' | t: { code: cohort().invitationCode ?? '' }
+                  "
                 >
                   {{ cohort().invitationCode }}
                 </code>
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  [attr.aria-label]="'Copiar código de invitación ' + cohort().invitationCode"
+                  [attr.aria-label]="
+                    'courses.header.copyAria' | t: { code: cohort().invitationCode ?? '' }
+                  "
                   (click)="copyCode()"
                 >
-                  {{ copySuccess() ? '¡Copiado!' : 'Copiar' }}
+                  {{ (copySuccess() ? 'courses.card.copied' : 'courses.card.copy') | t }}
                 </generic-button>
                 @if (canWrite()) {
                   <generic-button
                     variant="ghost"
                     size="sm"
-                    aria-label="Regenerar código de invitación"
+                    [attr.aria-label]="'courses.header.regenerateAria' | t"
                     [disabled]="regenerating()"
                     (click)="regenerate.emit()"
                   >
-                    {{ regenerating() ? 'Regenerando...' : 'Regenerar' }}
+                    {{
+                      (regenerating() ? 'courses.header.regenerating' : 'courses.header.regenerate')
+                        | t
+                    }}
                   </generic-button>
                 }
               </div>
@@ -689,7 +726,8 @@ export class CohortProfessorHeaderComponent {
   readonly studentStats = input<StudentCourseStats | null>(null);
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
-  readonly roleLabel = input<string>('Profesor');
+  /** i18n key of the role label. */
+  readonly roleLabel = input<string>('courses.roles.professor');
   readonly isGestor = input<boolean>(false);
   readonly isArchived = input<boolean>(false);
   readonly regenerating = input<boolean>(false);
@@ -702,6 +740,8 @@ export class CohortProfessorHeaderComponent {
   readonly manageVitrina = output<void>();
 
   readonly copySuccess = signal(false);
+
+  private readonly i18n = inject(I18nPort);
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
@@ -734,14 +774,18 @@ export class CohortProfessorHeaderComponent {
   });
 
   readonly modalityLabel = computed(() => {
+    this.i18n.lang();
     const mod = (this.settings().modality ?? '').toUpperCase();
-    if (mod === 'VIRTUAL') return 'Virtual';
-    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL') return 'Presencial';
-    if (mod === 'HYBRID' || mod === 'HIBRIDA') return 'Híbrida';
+    if (mod === 'VIRTUAL') return this.i18n.t('courses.modality.VIRTUAL');
+    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL')
+      return this.i18n.t('courses.modality.PRESENTIAL');
+    if (mod === 'HYBRID' || mod === 'HIBRIDA') return this.i18n.t('courses.modality.HYBRID');
     return this.settings().modality ?? '';
   });
 
-  readonly formattedCoins = computed(() => NUMBER.format(this.studentStats()?.coins ?? 0));
+  readonly formattedCoins = computed(() =>
+    new Intl.NumberFormat(this.i18n.locale()).format(this.studentStats()?.coins ?? 0),
+  );
 
   readonly hasXpMetrics = computed(() => {
     const stats = this.studentStats();

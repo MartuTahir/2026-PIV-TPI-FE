@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -48,6 +49,7 @@ describe('CourseCohortFormModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CourseCohortFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);

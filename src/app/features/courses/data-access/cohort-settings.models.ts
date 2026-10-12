@@ -96,32 +96,32 @@ export interface CohortColorOption {
   label: string;
 }
 
-/** Color palette offered in the configuration form; the empty value means no color. */
+/** Color palette offered in the configuration form; the empty value means no color. Labels are i18n keys. */
 export const COHORT_COLOR_OPTIONS: CohortColorOption[] = [
-  { value: '', label: 'Sin color' },
-  { value: '#3A86FF', label: 'Azul' },
-  { value: '#2A9D8F', label: 'Verde agua' },
-  { value: '#43AA8B', label: 'Verde' },
-  { value: '#E9C46A', label: 'Amarillo' },
-  { value: '#F4A261', label: 'Naranja' },
-  { value: '#E76F51', label: 'Coral' },
-  { value: '#9B5DE5', label: 'Violeta' },
-  { value: '#F15BB5', label: 'Rosa' },
-  { value: '#6C757D', label: 'Gris' },
+  { value: '', label: 'courses.options.color.none' },
+  { value: '#3A86FF', label: 'courses.options.color.blue' },
+  { value: '#2A9D8F', label: 'courses.options.color.teal' },
+  { value: '#43AA8B', label: 'courses.options.color.green' },
+  { value: '#E9C46A', label: 'courses.options.color.yellow' },
+  { value: '#F4A261', label: 'courses.options.color.orange' },
+  { value: '#E76F51', label: 'courses.options.color.coral' },
+  { value: '#9B5DE5', label: 'courses.options.color.violet' },
+  { value: '#F15BB5', label: 'courses.options.color.pink' },
+  { value: '#6C757D', label: 'courses.options.color.gray' },
 ];
 
-/** Modalities offered in the configuration form; the empty value means not defined. */
+/** Modalities offered in the configuration form; the empty value means not defined. Labels are i18n keys. */
 export const COHORT_MODALITY_OPTIONS: { value: CohortModality | ''; label: string }[] = [
-  { value: '', label: 'Sin definir' },
-  { value: 'PRESENTIAL', label: 'Presencial' },
-  { value: 'VIRTUAL', label: 'Virtual' },
-  { value: 'HYBRID', label: 'Híbrida' },
+  { value: '', label: 'courses.options.modality.none' },
+  { value: 'PRESENTIAL', label: 'courses.modality.PRESENTIAL' },
+  { value: 'VIRTUAL', label: 'courses.modality.VIRTUAL' },
+  { value: 'HYBRID', label: 'courses.modality.HYBRID' },
 ];
 
-/** Visibility policies offered for a cohort. PRIVATE (Solo profesores) is the default. */
+/** Visibility policies offered for a cohort. PRIVATE (professors only) is the default. Labels are i18n keys. */
 export const COHORT_VISIBILITY_OPTIONS: { value: 'PUBLIC' | 'PRIVATE'; label: string }[] = [
-  { value: 'PRIVATE', label: 'Solo profesores' },
-  { value: 'PUBLIC', label: 'Profesores y alumnos' },
+  { value: 'PRIVATE', label: 'courses.options.visibility.PRIVATE' },
+  { value: 'PUBLIC', label: 'courses.options.visibility.PUBLIC' },
 ];
 
 const MODALITIES: readonly string[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];

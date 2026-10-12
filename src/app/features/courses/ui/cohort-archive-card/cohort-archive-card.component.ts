@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   model,
   output,
@@ -18,6 +19,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
 /**
@@ -36,23 +38,22 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     GenericModal,
     GenericSpinner,
     OverlayFocusDirective,
+    TPipe,
   ],
   template: `
     <article class="side-card archive-card">
       <div class="card-title">
-        <generic-icon name="lock" [size]="20" label="Archivar curso" />
-        <h3>Archivar curso</h3>
+        <generic-icon name="lock" [size]="20" [label]="'courses.archive.title' | t" />
+        <h3>{{ 'courses.archive.title' | t }}</h3>
       </div>
 
-      <p class="card-desc">
-        Cierra formalmente la cursada pasando el curso a solo lectura. No se puede deshacer.
-      </p>
+      <p class="card-desc">{{ 'courses.archive.description' | t }}</p>
 
-      <ul class="requirements" aria-label="Requisitos para archivar el curso">
-        <li>El curso debe estar activo.</li>
-        <li>Sin solicitudes de matrícula pendientes.</li>
-        <li>Todos los alumnos con situación académica final.</li>
-        <li>Cuestionarios bloqueantes entregados y sin desafíos abiertos.</li>
+      <ul class="requirements" [attr.aria-label]="'courses.archive.requirementsAria' | t">
+        <li>{{ 'courses.archive.requirements.active' | t }}</li>
+        <li>{{ 'courses.archive.requirements.noPending' | t }}</li>
+        <li>{{ 'courses.archive.requirements.finalStatus' | t }}</li>
+        <li>{{ 'courses.archive.requirements.quizzes' | t }}</li>
       </ul>
 
       <div class="card-footer-action">
@@ -60,64 +61,64 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
           variant="danger"
           size="sm"
           [disabled]="archiveDisabled()"
-          aria-label="Archivar curso"
+          [attr.aria-label]="'courses.archive.title' | t"
           (click)="openConfirmation()"
         >
-          Archivar curso
+          {{ 'courses.archive.title' | t }}
         </generic-button>
 
         @if (status() === 'ARCHIVED') {
-          <span class="action-hint">El curso ya está archivado.</span>
+          <span class="action-hint">{{ 'courses.archive.alreadyArchived' | t }}</span>
         } @else if (!canWrite()) {
-          <span class="action-hint">
-            Solo un Gestor o un profesor con permiso de edición puede archivar.
-          </span>
+          <span class="action-hint">{{ 'courses.archive.noPermission' | t }}</span>
         } @else if (status() !== 'ACTIVE') {
-          <span class="action-hint">Solo se puede archivar un curso activo.</span>
+          <span class="action-hint">{{ 'courses.archive.onlyActive' | t }}</span>
         }
       </div>
     </article>
 
     <generic-modal
       [(open)]="confirmationOpen"
-      title="Archivar curso"
+      [title]="'courses.archive.title' | t"
       [subtitle]="trimmedName()"
       tone="danger"
       size="md"
       [dismissable]="!archiving()"
-      closeLabel="Cerrar confirmación"
+      [closeLabel]="'courses.archive.closeConfirmation' | t"
     >
       @if (endsInFuture()) {
-        <generic-callout tone="gold" title="La cursada todavía no terminó">
+        <generic-callout tone="gold" [title]="'courses.archive.earlyTitle' | t">
           <p>{{ earlyArchiveWarning() }}</p>
         </generic-callout>
         <generic-checkbox
           class="early-ack"
-          label="Entiendo que la cursada todavía no terminó y quiero archivarla igual"
+          [label]="'courses.archive.earlyAck' | t"
           [(checked)]="earlyArchiveAcknowledged"
           [disabled]="archiving()"
         />
       }
 
-      <p class="modal-message">{{ confirmationQuestion() }} El curso quedará en solo lectura.</p>
+      <p class="modal-message">
+        {{ confirmationQuestion() }} {{ 'courses.archive.readOnlyAfter' | t }}
+      </p>
 
       <div footer class="modal-actions">
         <generic-button variant="ghost" [disabled]="archiving()" (click)="closeConfirmation()">
-          Cancelar
+          {{ 'courses.common.cancel' | t }}
         </generic-button>
         <generic-button
           variant="danger"
           [disabled]="confirmDisabled()"
-          aria-label="Confirmar archivado"
+          [attr.aria-label]="'courses.archive.confirmAria' | t"
           (click)="archive.emit()"
         >
           @if (archiving()) {
             <span class="loading-label">
-              <generic-spinner size="sm" label="Archivando curso" />
-              Archivando...
+              <generic-spinner size="sm" [label]="'courses.archive.archivingAria' | t" />
+              {{ 'courses.archive.archiving' | t }}
             </span>
           } @else {
-            Confirmar archivado
+            {{ 'courses.archive.confirm' | t }}
           }
         </generic-button>
       </div>
@@ -207,6 +208,8 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortArchiveCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Current lifecycle status of the cohort. */
   readonly status = input.required<CohortStatus>();
   /** Name shown in the confirmation; the backend may send it as null. */
@@ -235,15 +238,16 @@ export class CohortArchiveCardComponent {
   );
   readonly trimmedName = computed(() => (this.cohortName() ?? '').trim());
   readonly confirmationQuestion = computed(() => {
+    this.i18n.lang();
     const name = this.trimmedName();
     return name
-      ? `¿Confirmás que querés archivar «${name}»?`
-      : '¿Confirmás que querés archivar este curso?';
+      ? this.i18n.t('courses.archive.questionNamed', { name })
+      : this.i18n.t('courses.archive.question');
   });
-  readonly earlyArchiveWarning = computed(
-    () =>
-      `La fecha de fin es el ${this.endDateLabel()}. Si archivás ahora, la cohorte se cierra antes de tiempo.`,
-  );
+  readonly earlyArchiveWarning = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('courses.archive.earlyWarning', { date: this.endDateLabel() });
+  });
   readonly endDateLabel = computed(() => {
     const [year, month, day] = this.endDate().split('-');
     return year && month && day ? `${day}/${month}/${year}` : this.endDate();

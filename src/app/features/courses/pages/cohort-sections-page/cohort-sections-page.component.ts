@@ -18,6 +18,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   CreateSectionRequest,
@@ -67,21 +68,20 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     GenericEmptyState,
     GenericPagination,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <section class="sections-page">
       <header class="page-header">
         <div class="page-titles">
-          <h1>Secciones</h1>
-          <p class="page-subtitle">
-            Organizá el contenido de la cohorte. Las secciones dadas de baja no se muestran.
-          </p>
+          <h1>{{ 'courses.sectionsPage.title' | t }}</h1>
+          <p class="page-subtitle">{{ 'courses.sectionsPage.subtitle' | t }}</p>
         </div>
         @if (canWrite()) {
           <div class="header-actions">
             @if (isReorderMode()) {
               <generic-button variant="ghost" [disabled]="isReordering()" (click)="exitReorder()">
-                Salir de ordenar
+                {{ 'courses.general.exitReorder' | t }}
               </generic-button>
             } @else {
               <generic-button
@@ -89,16 +89,18 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 [disabled]="totalElements() === 0"
                 (click)="enterReorder()"
               >
-                Ordenar
+                {{ 'courses.general.reorder' | t }}
               </generic-button>
-              <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
+              <generic-button variant="cyan" (click)="openCreate()">
+                {{ 'courses.general.newSection' | t }}
+              </generic-button>
             }
           </div>
         }
       </header>
 
       @if (actionError()) {
-        <generic-callout tone="red" title="No se pudo completar la acción">
+        <generic-callout tone="red" [title]="'courses.general.actionErrorTitle' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
@@ -108,25 +110,26 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
       <main class="sections-body" aria-live="polite">
         @if (isReorderMode()) {
           <div class="reorder-panel">
-            <p class="reorder-hint">
-              Reordená con los botones subir/bajar o arrastrando. Cada cambio se guarda
-              automáticamente.
-            </p>
+            <p class="reorder-hint">{{ 'courses.sectionsPage.reorderHint' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" title="No se pudo reordenar">
+              <generic-callout tone="red" [title]="'courses.general.reorderErrorTitle' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
             @if (isLoadingOrder()) {
-              <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
-                <generic-spinner label="Cargando todas las secciones..." />
+              <div
+                class="state-container"
+                [attr.aria-label]="'courses.sectionsPage.loadingAria' | t"
+                aria-busy="true"
+              >
+                <generic-spinner [label]="'courses.sectionsPage.loadingAll' | t" />
               </div>
             } @else if (orderLoadError()) {
-              <generic-callout tone="red" title="Error al cargar las secciones">
+              <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
                 <p>{{ orderLoadError() }}</p>
                 <div class="retry-action">
                   <generic-button variant="ghost" size="sm" (click)="enterReorder()">
-                    Reintentar
+                    {{ 'courses.common.retry' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
@@ -139,25 +142,33 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             }
           </div>
         } @else if (isLoading()) {
-          <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
-            <generic-spinner label="Cargando secciones de la cohorte..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.sectionsPage.loadingAria' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.sectionsPage.loading' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar las secciones">
-            <p>No se pudieron obtener las secciones. Verificá que el backend esté activo.</p>
+          <generic-callout tone="red" [title]="'courses.sectionsPage.loadErrorTitle' | t">
+            <p>{{ 'courses.sectionsPage.loadErrorBody' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.common.retry' | t }}
               </generic-button>
             </div>
           </generic-callout>
         } @else if (sections().length === 0) {
           <generic-empty-state
-            title="No hay secciones todavía"
-            description="Esta cohorte aún no tiene secciones activas."
+            [title]="'courses.sectionsPage.emptyTitle' | t"
+            [description]="'courses.sectionsPage.emptyDescription' | t"
           />
         } @else {
-          <div class="sections-grid" role="region" aria-label="Listado de secciones de la cohorte">
+          <div
+            class="sections-grid"
+            role="region"
+            [attr.aria-label]="'courses.sectionsPage.listAria' | t"
+          >
             @for (section of sections(); track section.id) {
               <app-section-card
                 [section]="section"
@@ -179,7 +190,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
-              noun="secciones"
+              [noun]="'courses.sectionsPage.paginationNoun' | t"
             />
           }
         }
@@ -315,6 +326,7 @@ export class CohortSectionsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly service = inject(SectionsService);
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   /** Active cohort identifier resolved from the layout context. */
   readonly cohortId = computed<string | undefined>(() => this.facade.cohort()?.id);
@@ -442,7 +454,7 @@ export class CohortSectionsPageComponent {
       },
       error: (error: HttpErrorResponse) => {
         this.requestError.set(
-          backendErrorMessage(error, 'No se pudo guardar la sección. Intentá nuevamente.'),
+          backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveError')),
         );
       },
     });
@@ -488,13 +500,18 @@ export class CohortSectionsPageComponent {
       .subscribe({
         next: () => {
           this.statusMessage.set(
-            `Sección "${section.title}" ${nextVisible ? 'visible para estudiantes' : 'oculta'}.`,
+            this.i18n.t(
+              nextVisible
+                ? 'courses.sectionsPage.visibleStatus'
+                : 'courses.sectionsPage.hiddenStatus',
+              { title: section.title },
+            ),
           );
           this.resource.reload();
         },
         error: (error: HttpErrorResponse) => {
           this.actionError.set(
-            backendErrorMessage(error, 'No se pudo cambiar la visibilidad de la sección.'),
+            backendErrorMessage(error, this.i18n.t('courses.general.visibilityError')),
           );
         },
       });
@@ -526,7 +543,9 @@ export class CohortSectionsPageComponent {
       .pipe(finalize(() => this.isDeleting.set(false)))
       .subscribe({
         next: () => {
-          this.statusMessage.set(`Sección "${target.title}" dada de baja.`);
+          this.statusMessage.set(
+            this.i18n.t('courses.sectionsPage.deletedStatus', { title: target.title }),
+          );
           this.deleteTarget.set(null);
           // If it was the last section of a non-first page, step back so the
           // user is not left on an empty page without pagination controls.
@@ -539,7 +558,7 @@ export class CohortSectionsPageComponent {
         },
         error: (error: HttpErrorResponse) => {
           this.deleteError.set(
-            backendErrorMessage(error, 'No se pudo dar de baja la sección. Intentá nuevamente.'),
+            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.deleteError')),
           );
         },
       });
@@ -562,7 +581,7 @@ export class CohortSectionsPageComponent {
         next: sections => this.orderedSections.set(sections),
         error: (error: HttpErrorResponse) => {
           this.orderLoadError.set(
-            backendErrorMessage(error, 'No se pudieron cargar las secciones para ordenar.'),
+            backendErrorMessage(error, this.i18n.t('courses.general.loadOrderError')),
           );
         },
       });
@@ -603,10 +622,7 @@ export class CohortSectionsPageComponent {
           // Revert to the previous (server-consistent) order; no partial writes.
           this.orderedSections.set(previous);
           this.reorderError.set(
-            backendErrorMessage(
-              error,
-              'No se pudo guardar el nuevo orden. Se restauró el anterior.',
-            ),
+            backendErrorMessage(error, this.i18n.t('courses.sectionsPage.saveOrderError')),
           );
         },
       });

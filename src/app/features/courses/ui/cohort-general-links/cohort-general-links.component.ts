@@ -1,6 +1,8 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 
 import { GenericButton, GenericIcon, GenericInput } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CourseGeneralLink } from '../../data-access/cohort-settings.models';
 
@@ -11,12 +13,14 @@ import { CourseGeneralLink } from '../../data-access/cohort-settings.models';
 @Component({
   selector: 'app-cohort-general-links',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericInput],
+  imports: [GenericButton, GenericIcon, GenericInput, TPipe],
   templateUrl: './cohort-general-links.component.html',
   styleUrl: './cohort-general-links.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortGeneralLinksComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly links = input<CourseGeneralLink[]>([]);
   readonly disabled = input<boolean>(false);
 
@@ -66,12 +70,12 @@ export class CohortGeneralLinksComponent {
     let url = this.formUrl().trim();
 
     if (!name) {
-      this.formError.set('Ingresá un nombre para el enlace.');
+      this.formError.set(this.i18n.t('courses.links.nameRequired'));
       return;
     }
 
     if (!url) {
-      this.formError.set('Ingresá una dirección URL.');
+      this.formError.set(this.i18n.t('courses.links.urlRequired'));
       return;
     }
 
