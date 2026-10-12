@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { AppearanceService } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CohortCardComponent } from './cohort-card.component';
@@ -331,6 +333,56 @@ describe('CohortCardComponent', () => {
       expect(compiled.querySelector('.cohort-card')?.classList).not.toContain('has-color');
     });
   });
+
+  for (const appearance of ['arcade', 'sober'] as const) {
+    describe(`Layout in the ${appearance} appearance`, () => {
+      const team = ['Ana', 'Beto', 'Carla', 'Dani'].map(name => ({ name }));
+
+      beforeEach(() => TestBed.inject(AppearanceService).set(appearance));
+      afterEach(() => TestBed.inject(AppearanceService).set('arcade'));
+
+      it('lays the card out the same way, with the configured color only as its accent', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { color: '#3A86FF', tags: ['idiomas'], professors: team },
+        });
+        fixture.detectChanges();
+
+        const card = compiled.querySelector<HTMLElement>('.cohort-card');
+        expect(card?.classList).toContain('tile-card');
+        expect(card?.classList).toContain('tpi-card');
+        expect(card?.style.getPropertyValue('--cohort-color')).toBe('#3A86FF');
+        expect(compiled.querySelector('.tile-head .badge-text')).toBeTruthy();
+        expect(compiled.querySelector('.tile-foot .actions generic-button')).toBeTruthy();
+        expect(compiled.querySelector('.tag-chip')?.textContent).toContain('idiomas');
+      });
+
+      it('condenses the teaching team into three avatars and a "+N" summary', () => {
+        fixture.componentRef.setInput('cohort', {
+          ...mockCohortActive,
+          settings: { professors: team },
+        });
+        fixture.detectChanges();
+
+        expect(compiled.querySelectorAll('.avatar-stack .tutor-avatar').length).toBe(3);
+        expect(compiled.querySelector('.team-summary')?.textContent).toBe('Ana, Beto +2');
+        expect(compiled.querySelector('.tile-team')?.getAttribute('title')).toBe(
+          'Ana, Beto, Carla, Dani',
+        );
+      });
+
+      it('gives the row layout the same frame, only laid out differently', () => {
+        fixture.componentRef.setInput('cohort', mockCohortActive);
+        fixture.componentRef.setInput('view', 'list');
+        fixture.detectChanges();
+
+        const row = compiled.querySelector('.cohort-card.cohort-card-row');
+        expect(row?.classList).toContain('tile-card');
+        expect(row?.classList).toContain('tpi-card');
+        expect(compiled.querySelector('.row-action .arrow-icon')).toBeTruthy();
+      });
+    });
+  }
 
   describe('View Mode', () => {
     it('renders compact row layout when view is "list"', () => {
