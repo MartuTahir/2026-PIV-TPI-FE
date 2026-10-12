@@ -1,8 +1,8 @@
 import { Routes } from '@angular/router';
 
 import { AdminSupportPageComponent } from './pages/admin-support-page/admin-support-page.component';
+import { ChatDeskComponent } from './pages/chat-desk/chat-desk.component';
 import { ChannelListPageComponent } from './pages/channel-list-page/channel-list-page.component';
-import { ChannelPageComponent } from './pages/channel-page/channel-page.component';
 import { CourseChannelPageComponent } from './pages/course-channel-page/course-channel-page.component';
 import { DirectConversationPageComponent } from './pages/direct-conversation-page/direct-conversation-page.component';
 import { ProfessorAppealsInboxComponent } from './pages/professor-appeals-inbox/professor-appeals-inbox.component';
@@ -17,6 +17,10 @@ import { teacherDirectGuard } from './data-access/teacher-direct.guard';
  * to avoid parameter collision.
  */
 export const CHAT_ROUTES: Routes = [
+  {
+    path: '',
+    component: ChatDeskComponent,
+    children: [
   { path: '', component: ChannelListPageComponent },
   {
     path: 'appeals',
@@ -40,5 +44,7 @@ export const CHAT_ROUTES: Routes = [
     canActivate: [adminSupportGuard],
   },
   { path: 'direct/:conversationId', component: DirectConversationPageComponent },
-  { path: ':channelId', component: ChannelPageComponent },
+  { path: ':channelId', component: DirectConversationPageComponent },
+    ],
+  },
 ];

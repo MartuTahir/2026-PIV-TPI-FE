@@ -50,8 +50,8 @@ class UploadServiceStub {
 }
 
 class FacadeStub {
-  cohort = () => ({ id: 'cohort-1' });
-  isReadOnly = () => false;
+  cohort = (): { id: string } => ({ id: 'cohort-1' });
+  isReadOnly = (): boolean => false;
 }
 
 function submitEvent(): Event {

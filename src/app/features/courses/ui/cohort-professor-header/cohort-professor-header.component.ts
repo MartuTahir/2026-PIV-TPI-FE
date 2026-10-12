@@ -601,6 +601,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       background: color-mix(in srgb, var(--tpi-text) 6%, var(--tpi-surface));
       border: 1px dashed var(--tpi-primary);
       border-radius: 8px;
+      min-width: 19rem;
     }
 
     .invitation-label-row {
@@ -618,6 +619,13 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: flex;
       align-items: center;
       gap: 0.75rem;
+      min-height: 2.25rem;
+    }
+
+    .invitation-action-row generic-button {
+      min-width: 5.5rem;
+      display: inline-flex;
+      justify-content: center;
     }
 
     .invitation-code {
@@ -626,6 +634,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-weight: 700;
       color: var(--tpi-secondary);
       letter-spacing: 0.06em;
+      min-width: 8rem;
     }
 
     .invitation-error {

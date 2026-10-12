@@ -30,13 +30,15 @@ export class ChallengeFormTabsComponent {
 
   readonly activeId = input.required<string>();
   readonly disabled = input(false);
+  /** Keeps the settings tabs visible but unselectable until advanced mode is on. */
+  readonly settingsLocked = input(false);
   /** Adds the publication panel, only present while the challenge is still a draft. */
   readonly showPublish = input(false);
   readonly activeIdChange = output<string>();
 
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    const tabs: GenericTabItem[] = [
+    const tabs: (GenericTabItem & { locked?: boolean })[] = [
       ...CHALLENGE_FORM_SECTIONS.map(section => ({
         id: section.id,
         label: this.i18n.t(section.labelKey),
@@ -44,11 +46,12 @@ export class ChallengeFormTabsComponent {
       ...CHALLENGE_SETTINGS_SECTIONS.map(id => ({
         id,
         label: this.i18n.t(`challengeSettings.${id}.title`),
+        locked: this.settingsLocked(),
       })),
     ];
     if (this.showPublish()) {
       tabs.push({ id: 'publish', label: this.i18n.t('challengeForm.publishTab') });
     }
-    return tabs.map(tab => ({ ...tab, disabled: this.disabled() }));
+    return tabs.map(({ locked, ...tab }) => ({ ...tab, disabled: this.disabled() || !!locked }));
   });
 }

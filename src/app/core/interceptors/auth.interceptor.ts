@@ -146,7 +146,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => apiError);
 
       case 'onboarding-pending':
-        if (!router.url.startsWith('/onboarding')) {
+        // The OAuth callback finishes linking and decides where to navigate itself.
+        if (
+          !router.url.startsWith('/onboarding') &&
+          !router.url.startsWith('/vinculacion/callback')
+        ) {
           void router.navigateByUrl('/onboarding');
         }
         return throwError(() => apiError);
