@@ -123,7 +123,59 @@ export function canManageParticipantHierarchically(
  */
 export function isParticipantInactive(status: string | null | undefined): boolean {
   const norm = (status ?? '').trim().toUpperCase();
-  return norm === 'INACTIVE' || norm === 'DROPPED' || norm === 'DEACTIVATED';
+  return (
+    norm === 'INACTIVE' ||
+    norm === 'DROPPED' ||
+    norm === 'DEACTIVATED' ||
+    norm === 'WITHDRAWN' ||
+    norm === 'BAJA'
+  );
+}
+
+/**
+ * Extracts the last connection datetime string from a participant object across
+ * multiple possible backend conventions and DTO shapes.
+ */
+export function getParticipantLastConnection(
+  participant: CohortParticipant | null | undefined,
+): string | null {
+  if (!participant) {
+    return null;
+  }
+  const raw = participant as unknown as Record<string, unknown>;
+  const user = (raw['user'] ?? {}) as Record<string, unknown>;
+
+  const candidate =
+    raw['lastConnectionDatetime'] ??
+    raw['last_connection_datetime'] ??
+    raw['lastAccessAt'] ??
+    raw['last_access_at'] ??
+    raw['lastActivityAt'] ??
+    raw['last_activity_at'] ??
+    raw['lastLoginAt'] ??
+    raw['last_login_at'] ??
+    raw['lastConnection'] ??
+    raw['last_connection'] ??
+    user['lastConnectionDatetime'] ??
+    user['last_connection_datetime'] ??
+    user['lastAccessAt'] ??
+    user['last_access_at'] ??
+    user['lastActivityAt'] ??
+    user['last_activity_at'] ??
+    user['lastLoginAt'] ??
+    user['last_login_at'] ??
+    null;
+
+  if (typeof candidate === 'string') {
+    return candidate;
+  }
+  if (typeof candidate === 'number' || typeof candidate === 'bigint') {
+    return candidate.toString();
+  }
+  if (candidate instanceof Date) {
+    return candidate.toISOString();
+  }
+  return null;
 }
 
 /**
@@ -157,11 +209,17 @@ export function formatRelativeTime(
   isoDate: string | null | undefined,
   nowMs: number = Date.now(),
 ): string {
-  if (!isoDate) {
+  if (!isoDate || typeof isoDate !== 'string' || !isoDate.trim()) {
     return '—';
   }
-  const date = new Date(isoDate);
-  const time = date.getTime();
+  const trimmed = isoDate.trim();
+  let time: number;
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number(trimmed);
+    time = num < 1e11 ? num * 1000 : num;
+  } else {
+    time = new Date(trimmed).getTime();
+  }
   if (Number.isNaN(time)) {
     return '—';
   }
@@ -193,6 +251,7 @@ export function formatRelativeTime(
     return `Hace ${diffWeeks} ${diffWeeks === 1 ? 'semana' : 'semanas'}`;
   }
 
+  const date = new Date(time);
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = date.getFullYear();
@@ -221,6 +280,9 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
       return { tone: 'neutral', label: 'Rechazado' };
     case 'INACTIVE':
     case 'DROPPED':
+    case 'DEACTIVATED':
+    case 'WITHDRAWN':
+    case 'BAJA':
       return { tone: 'neutral', label: 'Inactivo' };
     default:
       return { tone: 'neutral', label: status ?? 'Desconocido' };
