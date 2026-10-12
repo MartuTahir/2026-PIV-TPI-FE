@@ -1,10 +1,11 @@
 import { formatDate } from '@angular/common';
 
 /**
- * Display format of every instant of the evidence panel: local time, seconds
- * included, because the timeline orders events seconds apart.
+ * Display format of every instant of the evidence panel: Angular's localized
+ * `medium` (date, time and seconds, so the timeline order is visible), which
+ * follows the active language instead of a fixed day/month order.
  */
-export const EVIDENCE_TIMESTAMP_FORMAT = 'dd/MM/yyyy HH:mm:ss';
+export const EVIDENCE_TIMESTAMP_FORMAT = 'medium';
 
 /**
  * Formats one backend instant for display with the active language locale.

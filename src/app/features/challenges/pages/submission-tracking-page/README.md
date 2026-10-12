@@ -70,8 +70,8 @@ Partial loads are shown with a warning instead of an empty screen:
 
 ## Evidence hand-off
 
-The per-row entry point is `EvidenceEntryLinkComponent`, imported through the
-feature barrel at `src/app/features/challenges/index.ts`. It navigates to
+The per-row entry point is `EvidenceEntryLinkComponent`, imported directly from
+`practical-challenges/evidence/ui/evidence-entry-link`. It navigates to
 `/challenges/practical/attempts/:intentoId/evidence`; both the control and the
 route guard require the `viewAttemptEvidence` capability. The deprecated Monaco
 workspace no longer offers this entry point.

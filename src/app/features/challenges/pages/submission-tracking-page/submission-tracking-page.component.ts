@@ -49,7 +49,7 @@ import {
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { EvidenceEntryLinkComponent } from '../../index';
+import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 
 /** Teacher tracking is scoped by the challenge route and the explicit cohort query parameter. */
 @Component({

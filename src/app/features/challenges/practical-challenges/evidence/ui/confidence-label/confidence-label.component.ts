@@ -70,6 +70,7 @@ const CONFIDENCE_TONES: Readonly<Record<ConfidenceLabel, 'green' | 'gold' | 'neu
       font-size: 0.75rem;
     }
     .confidence--inline .confidence__explanation {
+      min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

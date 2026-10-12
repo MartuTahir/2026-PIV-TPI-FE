@@ -2,11 +2,13 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -101,8 +103,14 @@ const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
   CLIENT_REPORTED: 'clientReported',
 };
 
-/** Fixed row height, in pixels, for the virtual scroll viewport. */
-const ROW_HEIGHT_PX = 88;
+/** Row height at the regular layout: meta, a two-line summary and one labels line. */
+const ROW_HEIGHT_PX = 96;
+
+/** Taller rows on narrow screens, where the labels wrap to a second line. */
+const NARROW_ROW_HEIGHT_PX = 176;
+
+/** Viewport width at or below which the rows switch to the tall layout. */
+const NARROW_QUERY = '(max-width: 480px)';
 
 /**
  * How many rows before the end the next page is requested. It gives the request
@@ -157,7 +165,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
 
     <cdk-virtual-scroll-viewport
       #viewport
-      [itemSize]="rowHeight"
+      [itemSize]="rowHeight()"
+      [style.--timeline-row-height]="rowHeight() + 'px'"
       class="timeline__viewport"
       (scrolledIndexChange)="onScrolledIndex($event)"
     >
@@ -256,11 +265,14 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       overscroll-behavior: contain;
     }
     .timeline__row {
-      height: 88px;
+      height: var(--timeline-row-height, 96px);
       box-sizing: border-box;
       padding: 0.375rem 0.75rem;
       border-bottom: 1px solid var(--tpi-border, #e5e7eb);
       background: var(--tpi-surface, #ffffff);
+      /* A guard: miscalculated content clips inside its row, it never bleeds
+         over the next one. */
+      overflow: hidden;
     }
     .timeline__row:focus-visible {
       outline: 2px solid var(--accent, #2563eb);
@@ -291,24 +303,30 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
+      /* A file path or command can be one unbreakable token: let it break, or it
+         would stretch the virtual scroll wrapper's shrink-to-fit width. */
+      overflow-wrap: anywhere;
     }
     .timeline__labels {
       display: flex;
       gap: 0.5rem;
       align-items: center;
       min-width: 0;
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
     }
     .timeline__detail {
       margin-left: auto;
     }
     .timeline__skew,
-    .timeline__flag {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #4b5563);
-    }
+    .timeline__flag,
     .timeline__payload {
       font-size: 0.75rem;
       color: var(--tpi-text-secondary, #4b5563);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .timeline__payload--erased {
       font-style: italic;
@@ -382,8 +400,13 @@ export class EvidenceTimelineComponent {
   /** The confidence labels offered as filters. */
   readonly confidenceFilters = TIMELINE_CONFIDENCE_FILTERS;
 
-  /** Fixed row height for the viewport. */
-  readonly rowHeight = ROW_HEIGHT_PX;
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Whether the viewport is narrow enough for the wrapping, taller rows. */
+  private readonly narrow = signal(false);
+
+  /** Height of one row; the virtual scroll item size and the CSS share it. */
+  readonly rowHeight = computed(() => (this.narrow() ? NARROW_ROW_HEIGHT_PX : ROW_HEIGHT_PX));
 
   /**
    * The rows to render: one per event, with the time-anchored gaps interleaved
@@ -544,6 +567,17 @@ export class EvidenceTimelineComponent {
   private restoreIndex: number | null = null;
 
   constructor() {
+    // Rows grow on narrow screens, where the labels wrap to a second line: the
+    // virtual scroll item size and the row's CSS height must agree, so both
+    // read `rowHeight`.
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const narrow = window.matchMedia(NARROW_QUERY);
+      this.narrow.set(narrow.matches);
+      const onChange = (event: MediaQueryListEvent): void => this.narrow.set(event.matches);
+      narrow.addEventListener('change', onChange);
+      this.destroyRef.onDestroy(() => narrow.removeEventListener('change', onChange));
+    }
+
     // Restore the visible position after a page append. The parent sets items
     // via the input; this effect watches for changes and scrolls back to the
     // saved position so the user does not lose their place.
