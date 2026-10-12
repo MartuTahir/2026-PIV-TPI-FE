@@ -11,7 +11,11 @@ import { ChallengeSolvePageComponent } from './pages/challenge-solve-page/challe
  * Routes for the challenges feature.
  */
 export const CHALLENGES_ROUTES: Routes = [
-  { path: '', component: ChallengeListPageComponent },
+  {
+    path: '',
+    canMatch: [permissionGuard('authorChallenges')],
+    component: ChallengeListPageComponent,
+  },
   {
     path: 'new',
     canMatch: [permissionGuard('authorChallenges')],
@@ -63,13 +67,13 @@ export const CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    path: ':challengeId/versions',
+    path: ':challengeId',
     canMatch: [permissionGuard('authorChallenges')],
-    loadComponent: () =>
-      import('./pages/challenge-history-page/challenge-history-page.component').then(
-        m => m.ChallengeHistoryPageComponent,
-      ),
+    component: ChallengeDetailPageComponent,
   },
-  { path: ':challengeId', component: ChallengeDetailPageComponent },
-  { path: ':challengeId/submit', component: ChallengeSolvePageComponent },
+  {
+    path: ':challengeId/submit',
+    canMatch: [permissionGuard('authorChallenges')],
+    component: ChallengeSolvePageComponent,
+  },
 ];

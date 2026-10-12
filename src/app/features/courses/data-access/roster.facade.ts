@@ -20,7 +20,7 @@ export class RosterFacade {
   /** Identifier of the cohort whose roster is being consulted. */
   readonly cohortId = signal<string>('');
 
-  /** Real-time search term (student number or institutional email). */
+  /** Real-time search term (matched against the institutional email). */
   readonly searchTerm = signal('');
 
   /** Zero-based pagination page index. */

@@ -1,0 +1,206 @@
+import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
+
+/**
+ * Human-friendly presentation of a report's data freshness (filas 31+34).
+ *
+ * The backend reports, per run, how far in the past the data goes (`asOf`), whether any
+ * source is late (`stale`), the threshold in minutes (`thresholdMinutes`) and one entry per
+ * source theme. This module turns those numbers into the words the admin reads, always with
+ * the same granularity and the same cutoff format, so every screen says "2 h ago" in the same
+ * way instead of each one inventing its own wording or its own date shape.
+ *
+ * All functions here are pure and depend only on their parameters, so they are unit-tested
+ * without a TestBed in `freshness.spec.ts`.
+ */
+
+/** How a duration is measured in words: minutes, hours or whole days. */
+export type ElapsedUnit = 'minutes' | 'hours' | 'days';
+
+/** A duration split for a sentence: how many units and which one. */
+export interface ElapsedParts {
+  value: number;
+  unit: ElapsedUnit;
+}
+
+/** Spanish sentence for a source that never published. */
+export const NEVER_PUBLISHED_TEXT = 'sin eventos';
+
+/** The one shape every freshness callout uses. */
+export type FreshnessTone = 'warning' | 'info';
+
+/** A single consolidated notice; a report shows at most one. */
+export interface FreshnessNotice {
+  /** Warning when something is late or missing; info for a friendly note. */
+  tone: FreshnessTone;
+  title: string;
+  /** Paragraphs already assembled as sentences the screen reader can announce. */
+  paragraphs: string[];
+}
+
+/** Title of the callout when any source is late. */
+export const STALE_TITLE = 'Datos posiblemente desactualizados';
+
+/** Title of the callout when only some metrics cannot be computed yet. */
+export const METRICS_PENDING_TITLE = 'Métricas sin datos todavía';
+
+/** Title shown when the backend sends no freshness at all. */
+export const FRESHNESS_UNKNOWN_TITLE = 'Frescura no informada';
+
+/**
+ * Splits a number of minutes into the coarsest sensible unit, so 40 becomes
+ * "40 minutes", 90 becomes "1 hour" and two days become "2 days".
+ *
+ * Minutes below the threshold keep their own unit; from one hour up they are rounded to
+ * whole hours and from 24h up to whole days. A null or a broken value has no duration at
+ * all, which the callers read as "never published".
+ *
+ * @param minutes minutes elapsed since the last event, or null when none arrived
+ * @returns the unit/amount pair, or null when there is nothing to measure
+ */
+export function elapsedParts(minutes: number | null): ElapsedParts | null {
+  if (minutes === null || Number.isNaN(minutes)) {
+    return null;
+  }
+  const safe = Math.max(0, minutes);
+  if (safe < 60) {
+    return { value: Math.round(safe), unit: 'minutes' };
+  }
+  if (safe < 24 * 60) {
+    return { value: Math.max(1, Math.round(safe / 60)), unit: 'hours' };
+  }
+  return { value: Math.max(1, Math.round(safe / (24 * 60))), unit: 'days' };
+}
+
+/**
+ * Words for how long ago the data stopped: "hace 5 min", "hace 2 h", "hace 3 días".
+ *
+ * @param minutes minutes elapsed, or null when no event ever arrived
+ * @returns the Spanish sentence, or "sin eventos" when there is no last event
+ */
+export function humanDuration(minutes: number | null): string {
+  const parts = elapsedParts(minutes);
+  if (parts === null) {
+    return NEVER_PUBLISHED_TEXT;
+  }
+  if (parts.unit === 'minutes') {
+    return `hace ${parts.value} min`;
+  }
+  if (parts.unit === 'hours') {
+    return `hace ${parts.value} h`;
+  }
+  return parts.value === 1 ? 'hace 1 día' : `hace ${parts.value} días`;
+}
+
+/**
+ * The cut-off instant as the admin reads it: `dd/MM/yyyy HH:mm` in the local timezone.
+ *
+ * The old template formatted it with `DatePipe`, which every screen configured with its own
+ * mask; this module is the single place that decides the shape, so the builder and any future
+ * consumer agree.
+ *
+ * @param asOf ISO instant of the last event covered by the report, or null
+ * @returns the formatted instant, or null when it is absent or not parseable
+ */
+export function formatCutoff(asOf: string | null): string | null {
+  if (asOf === null) {
+    return null;
+  }
+  const date = new Date(asOf);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+/**
+ * Sources a report should mention: the ones that are late and the ones that never published.
+ * Fresh sources carry no news and are left out.
+ *
+ * @param sources per-source freshness entries of the run
+ * @returns the stale and never-published ones, in the original order
+ */
+export function sourcesNeedingAttention(sources: readonly SourceFreshness[]): SourceFreshness[] {
+  return sources.filter(source => source.status === 'STALE' || source.status === 'NO_EVENTS');
+}
+
+/**
+ * Sentence naming each late source with how long it has been silent:
+ * "Fuentes atrasadas: T03 (hace 2 h), T05 (sin eventos)."
+ *
+ * @param sources stale or never-published sources
+ * @returns the joined sentence, or an empty string when none were given
+ */
+export function delayedSourcesSentence(sources: readonly SourceFreshness[]): string {
+  if (sources.length === 0) {
+    return '';
+  }
+  const named = sources.map(
+    source => `${source.sourceTeam} (${humanDuration(source.minutesSinceLastEvent)})`,
+  );
+  return `Fuentes atrasadas: ${named.join(', ')}.`;
+}
+
+/**
+ * Builds the single freshness notice of a run. It consolidates, in one callout, the data
+ * cut-off, the late sources and the metrics whose source contract is not available yet,
+ * instead of showing several overlapping warnings that can contradict each other.
+ *
+ * @param freshness freshness of the run as the backend sent it, or null when not reported
+ * @param unavailableLabels UI labels of the metrics the reporting engine cannot compute yet
+ * @returns the notice to render, or null when there is nothing to say (fresh and complete)
+ */
+export function buildFreshnessNotice(
+  freshness: DataFreshness | null,
+  unavailableLabels: readonly string[],
+): FreshnessNotice | null {
+  if (freshness === null) {
+    return {
+      tone: 'info',
+      title: FRESHNESS_UNKNOWN_TITLE,
+      paragraphs: ['El backend no informó hasta cuándo llegan los datos de este reporte.'],
+    };
+  }
+
+  const paragraphs: string[] = [];
+  let isWarning = false;
+
+  if (freshness.stale) {
+    isWarning = true;
+    const cutoff = formatCutoff(freshness.asOf);
+    paragraphs.push(
+      cutoff === null
+        ? 'Ninguna de las fuentes publicó eventos todavía.'
+        : `El reporte incluye los eventos recibidos hasta el ${cutoff}.`,
+    );
+    paragraphs.push(
+      `Alguna fuente superó los ${freshness.thresholdMinutes} minutos sin novedades.`,
+    );
+    const named = delayedSourcesSentence(sourcesNeedingAttention(freshness.sources));
+    if (named !== '') {
+      paragraphs.push(named);
+    }
+  }
+
+  if (unavailableLabels.length > 0) {
+    isWarning = true;
+    paragraphs.push(
+      `Las siguientes métricas aún no se encuentran disponibles para este período o integración: ${unavailableLabels.join(
+        ', ',
+      )}.`,
+    );
+  }
+
+  if (paragraphs.length === 0) {
+    return null;
+  }
+
+  if (isWarning) {
+    const title = freshness.stale ? STALE_TITLE : METRICS_PENDING_TITLE;
+    return { tone: 'warning', title, paragraphs };
+  }
+
+  return { tone: 'info', title: FRESHNESS_UNKNOWN_TITLE, paragraphs };
+}

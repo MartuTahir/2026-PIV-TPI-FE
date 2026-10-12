@@ -30,3 +30,4 @@ docker-compose.yml
 # Local AI tool outputs
 .impeccable/
 graphify-out/
+.skill-hub/

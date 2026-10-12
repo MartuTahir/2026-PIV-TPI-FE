@@ -140,6 +140,31 @@ export class ChallengeSettingsFormComponent {
         : effects.join(', '),
   });
 
+  /** Whether the time-limit expiration action is disabled (timeLimitMinutes has no value). */
+  readonly isTimeLimitDisabled = computed(() => {
+    if (this.disabled()) {
+      return true;
+    }
+    const minutes = this.settings().timeLimitMinutes;
+    return minutes === null || minutes === undefined || minutes <= 0;
+  });
+
+  /** Whether the late penalty is disabled (only enabled when latePolicy is ACCEPT_WITH_PENALTY). */
+  readonly isLatePenaltyDisabled = computed(() => {
+    if (this.disabled()) {
+      return true;
+    }
+    return this.settings().latePolicy !== 'ACCEPT_WITH_PENALTY';
+  });
+
+  /** Whether item-specific fields are disabled (items are not allowed). */
+  readonly isItemsDisabled = computed(() => {
+    if (this.disabled()) {
+      return true;
+    }
+    return !this.settings().itemsAllowed;
+  });
+
   readonly options = computed(() => {
     this.i18n.lang();
     const t = (key: string): string => this.i18n.t(key);
@@ -273,26 +298,29 @@ export class ChallengeSettingsFormComponent {
     return value === null ? '' : String(value);
   }
 
-  llmValue(): string {
-    return this.settings().llmComplexity ?? '';
-  }
-
   setInteger(field: IntegerField, value: unknown): void {
     const text = asText(value).replace(/[^0-9]/g, '');
     const parsed = text === '' ? null : parseInt(text, 10);
     this.settings.update(current => {
       switch (field) {
         case 'latePenaltyPercent':
+          if (this.isLatePenaltyDisabled()) {
+            return current;
+          }
           return { ...current, latePenaltyPercent: parsed };
         case 'timeLimitMinutes':
           return {
             ...current,
             timeLimitMinutes: parsed,
-            onTimeLimit: parsed === null ? null : (current.onTimeLimit ?? 'MARK_LATE'),
+            onTimeLimit:
+              parsed === null || parsed <= 0 ? null : (current.onTimeLimit ?? 'MARK_LATE'),
           };
         case 'coins':
           return { ...current, coins: parsed };
         case 'maxItemsPerAttempt':
+          if (this.isItemsDisabled()) {
+            return current;
+          }
           return { ...current, maxItemsPerAttempt: parsed };
         case 'cooldownMinutes':
           return {
@@ -319,11 +347,6 @@ export class ChallengeSettingsFormComponent {
     }));
   }
 
-  setLlmComplexity(value: unknown): void {
-    const text = asText(value).trim();
-    this.settings.update(current => ({ ...current, llmComplexity: text === '' ? null : text }));
-  }
-
   setInstant(field: InstantField, value: unknown): void {
     const instant = fromLocalInputValue(asText(value));
     this.settings.update(current =>
@@ -339,9 +362,7 @@ export class ChallengeSettingsFormComponent {
             ? { ...current, itemsAllowed: value }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
         case 'llmAllowed':
-          return value
-            ? { ...current, llmAllowed: value }
-            : { ...current, llmAllowed: value, llmComplexity: null };
+          return { ...current, llmAllowed: value };
         case 'thresholdInclusive':
           return { ...current, thresholdInclusive: value };
         case 'qualityVariationEnabled':
@@ -365,6 +386,9 @@ export class ChallengeSettingsFormComponent {
   }
 
   setTimeLimitAction(value: ChallengeTimeLimitAction): void {
+    if (this.isTimeLimitDisabled()) {
+      return;
+    }
     this.settings.update(current => ({ ...current, onTimeLimit: value }));
   }
 
@@ -390,6 +414,9 @@ export class ChallengeSettingsFormComponent {
 
   /** Keeps every typed name; invalid ones are reported instead of silently dropped. */
   setEffects(value: unknown): void {
+    if (this.isItemsDisabled()) {
+      return;
+    }
     const text = asText(value);
     this.effectsDraft.set(text);
     this.settings.update(current => ({ ...current, allowedItemEffects: parseEffectTokens(text) }));

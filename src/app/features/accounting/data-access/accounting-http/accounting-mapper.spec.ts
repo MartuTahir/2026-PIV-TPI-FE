@@ -4,6 +4,7 @@ import {
   itemsByStatus,
   toCourseAccounting,
   toEquipSummary,
+  toPendingPurchases,
 } from './accounting-mapper';
 import { BackendAccountState, BackendInventoryItem } from './backend-accounting.dto';
 
@@ -73,12 +74,22 @@ describe('backendItemsToAccountingItems', () => {
     ]);
   });
 
-  it('marks an item without a known scope instead of guessing one', () => {
+  it('reads a null scope as any challenge, as Accounting does', () => {
     const [item] = backendItemsToAccountingItems([
       instance('i-1', { applicableChallengeScope: null }),
     ]);
 
-    expect(item.scope).toBe('UNSPECIFIED');
+    expect(item.scope).toBe('ALL');
+  });
+
+  it('keeps an item with a scope this screen does not know as another scope', () => {
+    const [item] = backendItemsToAccountingItems([
+      instance('i-1', {
+        applicableChallengeScope: 'EXAMS_ONLY' as BackendInventoryItem['applicableChallengeScope'],
+      }),
+    ]);
+
+    expect(item.scope).toBe('OTHER');
   });
 
   it('groups by type and name when the catalog id is missing, with a default icon', () => {
@@ -149,7 +160,6 @@ describe('toEquipSummary', () => {
     const summary = toEquipSummary({
       currentLives: 3,
       reservedLives: 1,
-      availableBalance: 70,
       items: [
         { ...base, itemInstanceId: 'e', status: 'EQUIPPED' },
         { ...base, itemInstanceId: 'r', status: 'RESERVED' },
@@ -161,5 +171,34 @@ describe('toEquipSummary', () => {
     expect(summary.reservedLives).toBe(1);
     expect(summary.equipped.flatMap(i => i.instanceIds)).toEqual(['e']);
     expect(summary.reserved.flatMap(i => i.instanceIds)).toEqual(['r']);
+  });
+});
+
+describe('toPendingPurchases', () => {
+  it('maps every PENDING hold, soonest expiration first', () => {
+    const purchases = toPendingPurchases({
+      activeHolds: [
+        {
+          holdId: 'late',
+          orderId: 'o-2',
+          orderType: 'AUCTION_BID',
+          amount: 300,
+          expiresAt: '2026-10-13T10:00:00Z',
+        },
+        {
+          holdId: 'soon',
+          orderId: 'o-1',
+          orderType: 'DIRECT_PURCHASE',
+          amount: 1200,
+          expiresAt: '2026-10-12T15:30:00Z',
+        },
+      ],
+    });
+
+    expect(purchases.map(p => [p.holdId, p.kind, p.amount])).toEqual([
+      ['soon', 'DIRECT_PURCHASE', 1200],
+      ['late', 'AUCTION_BID', 300],
+    ]);
+    expect(purchases[0].expiresAt.toISOString()).toBe('2026-10-12T15:30:00.000Z');
   });
 });

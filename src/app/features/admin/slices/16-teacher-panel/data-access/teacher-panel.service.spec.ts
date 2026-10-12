@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 
 import { MY_COURSES_PAGE_SIZE, TeacherPanelService } from './teacher-panel.service';
@@ -114,40 +115,6 @@ describe('TeacherPanelService', () => {
     expect(httpService.capturedRequestFns[0]()).toBeUndefined();
   });
 
-  it('directoryResource_enabled_queriesTheUsersDirectory', () => {
-    // GIVEN
-    const enabled = signal(true);
-
-    // WHEN
-    service.directoryResource(enabled);
-
-    // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
-  });
-
-  it('directoryResource_disabled_doesNotCallTheBackend', () => {
-    // GIVEN
-    const enabled = signal(false);
-
-    // WHEN
-    service.directoryResource(enabled);
-
-    // THEN: no course yet, so there are no students to name
-    expect(httpService.capturedRequestFns[0]()).toBeUndefined();
-  });
-
-  it('directoryResource_switchedOn_startsQuerying', () => {
-    // GIVEN
-    const enabled = signal(false);
-    service.directoryResource(enabled);
-
-    // WHEN
-    enabled.set(true);
-
-    // THEN
-    expect(httpService.capturedRequestFns[0]()).toBe('/api/users');
-  });
-
   it('myCoursesResource_roleT02Serves_asksForTheFirstPageOfTheUsersCohortsInEveryStatus', () => {
     // GIVEN: a PROFESSOR, GESTOR or STUDENT
     canListOwnCohorts.set(true);
@@ -156,9 +123,20 @@ describe('TeacherPanelService', () => {
     service.myCoursesResource();
 
     // THEN: one page big enough for anyone, with no status filter
-    expect(httpService.capturedRequestFns[0]()).toBe(
-      `/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`,
-    );
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.url).toBe(`/course/course-cohorts/me?page=0&size=${MY_COURSES_PAGE_SIZE}`);
+  });
+
+  it('myCoursesResource_roleT02Serves_marksTheRequestAsOptionalSoAFailureRaisesNoToast', () => {
+    // GIVEN: the picker is a convenience; without it the form keeps the typed identifier
+    canListOwnCohorts.set(true);
+
+    // WHEN
+    service.myCoursesResource();
+
+    // THEN
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('myCoursesResource_admin_requestsNothing', () => {

@@ -84,7 +84,7 @@ const NODE_ITEMS = {
 
 const QA_ITEMS = {
   check: { id: 'qa-1', scope: 'PRACTICAL_ONLY', quantity: 1, name: 'Check doble', icon: 'check' },
-  bell: { id: 'qa-2', scope: 'UNSPECIFIED', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
+  bell: { id: 'qa-2', scope: 'ALL', quantity: 1, name: 'Campana de alerta', icon: 'bell' },
 } satisfies Record<string, AccountingItem>;
 
 /**

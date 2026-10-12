@@ -132,6 +132,10 @@ generic-table {
   padding-block: 1rem;
 }
 
+.copy-status {
+  margin-bottom: 1rem;
+}
+
 .announcement {
   position: absolute;
   width: 1px;

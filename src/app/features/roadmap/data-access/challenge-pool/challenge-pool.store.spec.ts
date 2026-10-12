@@ -1,0 +1,185 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { RoadmapStore } from '../roadmap/roadmap.store';
+import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
+import type { ChallengePoolType } from './challenge-pool.models';
+import { ChallengePoolStore } from './challenge-pool.store';
+
+const item = (challengeId: string, type: ChallengePoolType): BackendChallengePoolItem => ({
+  challengeId,
+  type,
+  title: `Desafío ${challengeId}`,
+  difficulty: 'MEDIUM',
+  authorId: 'a-1',
+});
+
+const envelope = (data: BackendChallengePoolItem[]): object => ({
+  data,
+  success: true,
+  timestamp: '2026-10-11T00:00:00Z',
+});
+
+const poolUrl = (courseId: string, type: ChallengePoolType): string =>
+  `/api/roadmap/courses/${courseId}/challenge-pool?type=${type}`;
+
+describe('ChallengePoolStore', () => {
+  let http: HttpTestingController;
+  const roadmap = signal<object | null>(null);
+  const courseCohortId = signal('c-1');
+
+  const settle = async (): Promise<void> => {
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+  };
+
+  const store = (): ChallengePoolStore => TestBed.inject(ChallengePoolStore);
+
+  const answer = (
+    courseId: string,
+    type: ChallengePoolType,
+    data: BackendChallengePoolItem[],
+  ): void => http.expectOne(poolUrl(courseId, type)).flush(envelope(data));
+
+  beforeEach(() => {
+    roadmap.set(null);
+    courseCohortId.set('c-1');
+    TestBed.configureTestingModule({
+      providers: [
+        // The real interceptor, so the specs read the snake_case wire like production does.
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        ChallengePoolStore,
+        { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  it('does not read anything until the roadmap of the course is open', async () => {
+    store();
+    await settle();
+    http.expectNone(() => true);
+    expect(store().catalog().PRACTICAL.status).toBe('loading');
+  });
+
+  it('reads both modalities of the open course', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL')]);
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+
+    const catalog = store().catalog();
+    expect(catalog.PRACTICAL.status).toBe('ready');
+    expect(catalog.PRACTICAL.challenges.map(c => c.challengeId)).toEqual(['p-1']);
+    expect(catalog.THEORETICAL.status).toBe('empty');
+  });
+
+  it('reads the snake_case wire of tpi-roadmap through the case converter', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush({
+      data: [
+        {
+          challenge_id: 'p-1',
+          type: 'PRACTICAL',
+          title: 'Práctica',
+          difficulty: 'BASIC',
+          author_id: 'a-1',
+        },
+      ],
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+
+    expect(store().catalog().PRACTICAL.challenges).toEqual([
+      {
+        challengeId: 'p-1',
+        type: 'PRACTICAL',
+        title: 'Práctica',
+        difficulty: 'BASIC',
+        authorId: 'a-1',
+      },
+    ]);
+  });
+
+  it('treats an empty body as an empty catalog instead of failing', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(null);
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+
+    expect(store().catalog().PRACTICAL.status).toBe('empty');
+  });
+
+  it('drops challenges of the other modality when the backend ignores the filter', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL'), item('t-1', 'THEORETICAL')]);
+    answer('c-1', 'THEORETICAL', [item('p-1', 'PRACTICAL')]);
+    await settle();
+
+    expect(
+      store()
+        .catalog()
+        .PRACTICAL.challenges.map(c => c.challengeId),
+    ).toEqual(['p-1']);
+    expect(store().catalog().THEORETICAL.status).toBe('empty');
+  });
+
+  it('reports a failure and reads again on reload', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http
+      .expectOne(poolUrl('c-1', 'PRACTICAL'))
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+    expect(store().catalog().PRACTICAL.status).toBe('error');
+
+    store().reload();
+    await settle();
+    answer('c-1', 'PRACTICAL', [item('p-1', 'PRACTICAL')]);
+    answer('c-1', 'THEORETICAL', [item('t-1', 'THEORETICAL')]);
+    await settle();
+
+    expect(store().catalog().PRACTICAL.status).toBe('ready');
+    expect(store().catalog().THEORETICAL.status).toBe('ready');
+  });
+
+  it('cancels the read of the previous course, so a late answer never lands', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    const stale = http.expectOne(poolUrl('c-1', 'PRACTICAL'));
+    http.expectOne(poolUrl('c-1', 'THEORETICAL'));
+
+    courseCohortId.set('c-2');
+    await settle();
+
+    expect(stale.cancelled).toBe(true);
+    answer('c-2', 'PRACTICAL', [item('p-2', 'PRACTICAL')]);
+    answer('c-2', 'THEORETICAL', []);
+    await settle();
+    expect(
+      store()
+        .catalog()
+        .PRACTICAL.challenges.map(c => c.challengeId),
+    ).toEqual(['p-2']);
+  });
+});

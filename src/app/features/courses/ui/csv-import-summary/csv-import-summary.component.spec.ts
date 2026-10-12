@@ -8,7 +8,7 @@ import { CsvImportSummaryComponent } from './csv-import-summary.component';
 const cleanResult: CsvImportResult = {
   processedCount: 10,
   addedCount: 10,
-  duplicatesCount: 0,
+  duplicateCount: 0,
   rejectedCount: 0,
   errors: [],
 };
@@ -16,18 +16,18 @@ const cleanResult: CsvImportResult = {
 const mixedResult: CsvImportResult = {
   processedCount: 12,
   addedCount: 8,
-  duplicatesCount: 2,
+  duplicateCount: 2,
   rejectedCount: 2,
   errors: [
-    { row: 3, message: 'email duplicado' },
-    { row: 7, message: 'DNI inválido' },
+    { rowNumber: 3, message: 'email duplicado' },
+    { rowNumber: 7, message: 'DNI inválido' },
   ],
 };
 
 const duplicatesOnlyResult: CsvImportResult = {
   processedCount: 6,
   addedCount: 4,
-  duplicatesCount: 2,
+  duplicateCount: 2,
   rejectedCount: 0,
   errors: [],
 };
@@ -35,9 +35,9 @@ const duplicatesOnlyResult: CsvImportResult = {
 const rejectedOnlyResult: CsvImportResult = {
   processedCount: 5,
   addedCount: 4,
-  duplicatesCount: 0,
+  duplicateCount: 0,
   rejectedCount: 1,
-  errors: [{ row: 9, message: 'dirección faltante' }],
+  errors: [{ rowNumber: 9, message: 'dirección faltante' }],
 };
 
 describe('CsvImportSummaryComponent', () => {
@@ -54,6 +54,7 @@ describe('CsvImportSummaryComponent', () => {
 
   function renderWith(result: CsvImportResult): void {
     fixture.componentRef.setInput('result', result);
+    component.open.set(true);
     fixture.detectChanges();
   }
 
@@ -128,22 +129,33 @@ describe('CsvImportSummaryComponent', () => {
     expect(text).not.toContain('duplicada(s)');
   });
 
-  it('emits closed through the Cerrar button', () => {
+  it('closes the modal through the Cerrar button and notifies the host', () => {
     const closedSpy = vi.fn();
     component.closed.subscribe(closedSpy);
+
     renderWith(mixedResult);
+    expect(component.open()).toBe(true);
 
     const button = fixture.debugElement.query(By.css('.summary-actions button'));
     expect(button).not.toBeNull();
     (button.nativeElement as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(component.open()).toBe(false);
     expect(closedSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('renders inline as a labelled region instead of a modal', () => {
+  it('forwards modal events to the open model and the closed output', () => {
+    const closedSpy = vi.fn();
+    component.closed.subscribe(closedSpy);
+    component.open.set(true);
     renderWith(cleanResult);
 
-    expect(fixture.debugElement.query(By.css('generic-modal'))).toBeNull();
-    const region = fixture.debugElement.query(By.css('section[aria-labelledby="summary-title"]'));
-    expect(region).not.toBeNull();
+    const modal = fixture.debugElement.query(By.css('generic-modal'));
+    modal.triggerEventHandler('openChange', false);
+    expect(component.open()).toBe(false);
+
+    modal.triggerEventHandler('closed', undefined);
+    expect(closedSpy).toHaveBeenCalledTimes(1);
   });
 });

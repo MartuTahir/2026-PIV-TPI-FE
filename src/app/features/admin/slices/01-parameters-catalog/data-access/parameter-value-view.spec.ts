@@ -109,6 +109,12 @@ describe('buildParameterValueView', () => {
     });
 
     it('should show the lives of PAR-12 without a unit', () => {
+      const view = buildParameterValueView('PAR-12', { initial_lives: 3, max_lives: 3 });
+
+      expect(entryTexts(view)).toEqual(['Vidas iniciales 3', 'Vidas máximas 3']);
+    });
+
+    it('should still label the legacy camelCase keys of PAR-12', () => {
       const view = buildParameterValueView('PAR-12', { initialLives: 3, maxLives: 3 });
 
       expect(entryTexts(view)).toEqual(['Vidas iniciales 3', 'Vidas máximas 3']);

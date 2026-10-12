@@ -6,6 +6,7 @@ import {
   linkedSignal,
   output,
 } from '@angular/core';
+import { disabled, form, FormField, maxLength, validate } from '@angular/forms/signals';
 
 import {
   GenericButton,
@@ -15,6 +16,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { requiredText } from '../../../../utils/signal-form-rules';
 import {
   humanizeEntryKey,
   ownValue,
@@ -23,14 +25,37 @@ import {
 import { orderKeys } from '../../../01-parameters-catalog/data-access/parameter-value-view';
 import { ParameterValueComponent } from '../../../01-parameters-catalog/ui/parameter-value/parameter-value.component';
 import {
+  findDifficultiesBelowBase,
+  hasUnsavedChanges,
+  LowXpDifficulty,
+} from '../../data-access/parameter-change-review';
+import {
   ParameterToEdit,
   REASON_MIN_LENGTH,
   UpdateParameterPayload,
 } from '../../data-access/parameter-mutation.models';
-import { validateParameterValue } from '../../data-access/parameter-value.validator';
+import {
+  BASE_DIFFICULTIES,
+  MIN_LEVEL_CURVE_COUNT,
+  validateParameterValue,
+} from '../../data-access/parameter-value.validator';
+import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/parameter-confirm-dialog.component';
 
 /** Parameters whose set of options the admin can grow with the + button. */
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
+
+/** Longest reason the backend keeps. */
+const REASON_MAX_LENGTH = 500;
+
+/** Values of the form: the reason is its only text field, so it is the only signal form. */
+interface ReasonFormModel {
+  reason: string;
+}
+
+/** The question the panel is asking the admin; `null` when it is not asking anything. */
+type PendingDialog =
+  | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
+  | { readonly kind: 'discard' };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -62,11 +87,13 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
   selector: 'app-parameter-edit-modal',
   standalone: true,
   imports: [
+    FormField,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericIconButton,
     GenericTextarea,
+    ParameterConfirmDialogComponent,
     ParameterValueComponent,
   ],
   host: {
@@ -85,7 +112,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           type="button"
           aria-label="Cerrar panel de edición"
           [disabled]="submitting()"
-          (click)="cancelled.emit()"
+          (click)="requestClose()"
         >
           <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12" />
@@ -136,9 +163,25 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
               <div class="object-fields-grid">
                 @for (field of objectFields(); track field.key) {
                   <div class="field-group">
-                    <label class="field-label" [htmlFor]="'field-' + field.key">
-                      {{ field.label }}
-                    </label>
+                    <div class="field-label-row">
+                      <label class="field-label" [htmlFor]="'field-' + field.key">
+                        {{ field.label }}
+                      </label>
+                      @if (canDeleteField(field.key)) {
+                        <button
+                          genericIconButton
+                          size="sm"
+                          type="button"
+                          [attr.aria-label]="'Quitar ' + field.label"
+                          [disabled]="submitting() || isDeleteDisabled(field.key)"
+                          (click)="removeExistingField(field.key)"
+                        >
+                          <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M18 6 6 18M6 6l12 12" />
+                          </svg>
+                        </button>
+                      }
+                    </div>
                     <div class="input-with-unit">
                       @if (prefixLabel()) {
                         <span class="prefix-badge">{{ prefixLabel() }}</span>
@@ -158,6 +201,12 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   </div>
                 }
               </div>
+
+              @if (isLevelCurve() && totalLevelsCount() <= minLevelCount) {
+                <div class="field-hint level-curve-hint">
+                  La curva debe tener al menos 10 niveles.
+                </div>
+              }
 
               @if (canAddOptions()) {
                 @for (row of extraRows(); track row.id) {
@@ -199,7 +248,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       size="sm"
                       type="button"
                       [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
-                      [disabled]="submitting()"
+                      [disabled]="submitting() || (isLevelCurve() && isDeleteLevelsDisabled())"
                       (click)="removeOption(row.id)"
                     >
                       <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -262,20 +311,23 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             @if (extrasError()) {
               <div class="field-error-msg">{{ extrasError() }}</div>
             }
+
+            @if (showPendingNotice()) {
+              <generic-callout tone="info" title="Cambio sin guardar">
+                <p>Escribí el motivo del cambio y presioná «Guardar cambio» para aplicarlo.</p>
+              </generic-callout>
+            }
           </div>
 
           <!-- Reason of the change -->
           <generic-textarea
             label="Motivo del cambio"
-            [required]="true"
             [hint]="reasonHint"
             placeholder="Explicá por qué se modifica este parámetro"
             [rows]="2"
             [showCount]="true"
-            [maxLength]="500"
             [error]="reasonError()"
-            [disabled]="submitting()"
-            [(value)]="reason"
+            [formField]="reasonForm.reason"
           />
         </div>
 
@@ -284,7 +336,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             type="button"
             variant="ghost"
             [disabled]="submitting()"
-            (click)="cancelled.emit()"
+            (click)="requestClose()"
           >
             Cancelar
           </generic-button>
@@ -294,6 +346,34 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         </div>
       </form>
     </div>
+
+    @if (dialog(); as pending) {
+      @if (pending.kind === 'low-xp') {
+        <app-parameter-confirm-dialog
+          title="XP menor que la dificultad más baja"
+          confirmLabel="Sí, aplicar el cambio"
+          cancelLabel="Revisar el valor"
+          (confirmed)="acceptLowXp()"
+          (cancelled)="dismissDialog()"
+        >
+          @for (line of lowXpLines(); track line) {
+            <p>{{ line }}</p>
+          }
+          <p>Es poco habitual y suele ser un error de carga. ¿Querés aplicar el cambio igual?</p>
+        </app-parameter-confirm-dialog>
+      } @else {
+        <app-parameter-confirm-dialog
+          title="Hay cambios sin guardar"
+          confirmLabel="Descartar cambios"
+          cancelLabel="Seguir editando"
+          confirmVariant="danger"
+          (confirmed)="discardChanges()"
+          (cancelled)="dismissDialog()"
+        >
+          <p>{{ discardMessage() }}</p>
+        </app-parameter-confirm-dialog>
+      }
+    }
   `,
   styles: `
     :host {
@@ -398,6 +478,20 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-weight: 600;
       color: var(--text-primary, #e4e2dc);
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .level-curve-hint {
+      font-size: 0.8rem;
+      color: var(--tpi-text-secondary, #8f918e);
+      font-family: var(--font-arcade), sans-serif;
+      margin-top: 0.25rem;
     }
 
     .object-fields-grid {
@@ -538,10 +632,34 @@ export class ParameterEditModalComponent {
    * is `undefined`, so it is reported as missing instead of being sent as `""`.
    */
   readonly draftValue = linkedSignal<unknown>(() => this.parameter().value);
-  /** Reason for the change. */
-  readonly reason = linkedSignal({ source: this.parameter, computation: () => '' });
+  /** Values of the signal form; they start over with each parameter. */
+  private readonly reasonModel = linkedSignal<ParameterToEdit, ReasonFormModel>({
+    source: this.parameter,
+    computation: () => ({ reason: '' }),
+  });
+  /**
+   * Signal form of the change. The reason is mandatory and trimmed before it is measured, so
+   * "   " or a few spaces around a short text never count. `formField` carries the rules to the
+   * textarea (required mark, length limit and disabled state), so the template does not repeat them.
+   */
+  readonly reasonForm = form(this.reasonModel, path => {
+    disabled(path.reason, () => this.submitting());
+    requiredText(path.reason);
+    validate(path.reason, ({ value }) => {
+      const length = value().trim().length;
+      return length > 0 && length < REASON_MIN_LENGTH ? { kind: 'minLength' } : null;
+    });
+    maxLength(path.reason, REASON_MAX_LENGTH);
+  });
+  /** Reason for the change, as typed. */
+  readonly reason = computed(() => this.reasonModel().reason);
   /** Becomes true after the first submit attempt, so errors only show then. */
   readonly hasSubmitted = linkedSignal({ source: this.parameter, computation: () => false });
+  /** Question the panel is asking the admin; it starts over with each parameter. */
+  readonly dialog = linkedSignal<ParameterToEdit, PendingDialog | null>({
+    source: this.parameter,
+    computation: () => null,
+  });
 
   /** Options added with the + button; they start over with each parameter. */
   readonly extras = linkedSignal<ParameterToEdit, ExtraOption[]>({
@@ -610,6 +728,19 @@ export class ParameterEditModalComponent {
     return typeof draft === 'string' ? draft : '';
   });
 
+  readonly isLevelCurve = computed(() => this.parameter().key === LEVEL_CURVE_KEY);
+  readonly minLevelCount = MIN_LEVEL_CURVE_COUNT;
+
+  readonly totalLevelsCount = computed(() => {
+    const draft = this.draftValue();
+    const existingCount = isRecord(draft) ? Object.keys(draft).length : 0;
+    return existingCount + this.extras().length;
+  });
+
+  readonly isDeleteLevelsDisabled = computed(
+    () => this.isLevelCurve() && this.totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
+  );
+
   /** Fields of an object parameter, in the order of its label dictionary (jsonb reorders keys). */
   readonly objectFields = computed(() => {
     const draft = this.draftValue();
@@ -618,18 +749,75 @@ export class ParameterEditModalComponent {
     }
     const display = this.parameterDisplay();
     const entryLabels = display.entryLabels ?? {};
-    return orderKeys(Object.keys(draft), display).map(key => ({
+    let keys = Object.keys(draft);
+    if (this.isLevelCurve()) {
+      keys = [...keys].sort((a, b) => levelNumber(a) - levelNumber(b));
+    } else {
+      keys = orderKeys(keys, display);
+    }
+    return keys.map(key => ({
       key,
       label: ownValue(entryLabels, key) ?? humanizeEntryKey(key),
       value: draft[key],
     }));
   });
 
+  canDeleteField(key: string): boolean {
+    if (!this.canAddOptions()) {
+      return false;
+    }
+    if (this.isLevelCurve()) {
+      return true;
+    }
+    const base = BASE_DIFFICULTIES.get(this.parameter().key);
+    if (base?.some(b => b.toLowerCase() === key.toLowerCase())) {
+      return false;
+    }
+    return true;
+  }
+
+  isDeleteDisabled(_key?: string): boolean {
+    if (this.isLevelCurve()) {
+      return this.isDeleteLevelsDisabled();
+    }
+    return false;
+  }
+
+  removeExistingField(key: string): void {
+    const draft = this.draftValue();
+    if (!isRecord(draft)) return;
+
+    if (this.isLevelCurve()) {
+      if (this.isDeleteLevelsDisabled()) return;
+
+      const sortedEntries = Object.entries(draft)
+        .map(([k, val]) => ({ key: k, num: levelNumber(k), val }))
+        .sort((a, b) => a.num - b.num);
+
+      const remaining = sortedEntries.filter(e => e.key !== key);
+
+      const renumbered: Record<string, unknown> = {};
+      remaining.forEach((e, idx) => {
+        renumbered[`level_${idx + 1}`] = e.val;
+      });
+
+      this.draftValue.set(renumbered);
+    } else {
+      if (!this.canDeleteField(key)) return;
+      const copy = { ...draft };
+      delete copy[key];
+      this.draftValue.set(copy);
+    }
+  }
+
   addOption(): void {
     this.extras.update(list => [...list, { id: this.nextExtraId++, name: '', value: undefined }]);
   }
 
   removeOption(id: number): void {
+    if (this.isLevelCurve() && this.isDeleteLevelsDisabled()) {
+      return;
+    }
     this.extras.update(list => list.filter(extra => extra.id !== id));
   }
 
@@ -701,18 +889,69 @@ export class ParameterEditModalComponent {
   readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
 
   /** Saving unlocks once the reason is long enough; the value is checked on submit. */
-  readonly canSubmit = computed(
-    () => !this.submitting() && this.reason().trim().length >= REASON_MIN_LENGTH,
-  );
+  readonly canSubmit = computed(() => {
+    if (this.submitting()) return false;
+    if (!this.isReasonValid()) return false;
+    if (this.isLevelCurve() && this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT) {
+      return false;
+    }
+    return true;
+  });
 
   readonly reasonError = computed(() => {
     if (!this.hasSubmitted()) return '';
-    const reason = this.reason().trim();
-    if (!reason) return 'El motivo es obligatorio.';
-    return reason.length >= REASON_MIN_LENGTH
-      ? ''
-      : `El motivo debe tener al menos ${REASON_MIN_LENGTH} caracteres.`;
+    const kinds = this.reasonForm
+      .reason()
+      .errors()
+      .map(error => error.kind);
+    if (kinds.includes('required') || kinds.includes('blank')) {
+      return 'El motivo es obligatorio.';
+    }
+    return kinds.includes('minLength')
+      ? `El motivo debe tener al menos ${REASON_MIN_LENGTH} caracteres.`
+      : '';
   });
+
+  /** Whether the reason is written and long enough, which is what unlocks Guardar cambio. */
+  private readonly isReasonValid = computed(() => this.reasonForm.reason().valid());
+
+  /** The admin changed the value, whether by editing, adding or removing an option. */
+  private readonly hasValueChanged = computed(() =>
+    hasUnsavedChanges(this.parameter().value, this.finalValue(), ''),
+  );
+
+  /** Closing the panel now would lose a changed value or a reason already typed. */
+  private readonly hasUnsavedWork = computed(() =>
+    hasUnsavedChanges(this.parameter().value, this.finalValue(), this.reason()),
+  );
+
+  /**
+   * Reminds the admin that a change is only applied with its reason and Guardar cambio. Removing
+   * an option shows no result by itself, so without this the admin may think it was already saved.
+   */
+  readonly showPendingNotice = computed(() => this.hasValueChanged() && !this.isReasonValid());
+
+  /** One sentence per added difficulty that grants less XP than the lowest base one. */
+  readonly lowXpLines = computed(() => {
+    const pending = this.dialog();
+    if (pending?.kind !== 'low-xp') return [];
+    const labels = this.parameterDisplay().entryLabels ?? {};
+    const rowLabels = new Map(this.extraRows().map(row => [row.key, row.label]));
+    const name = (key: string): string =>
+      rowLabels.get(key) ?? ownValue(labels, key) ?? humanizeEntryKey(key);
+    const amount = (xp: number): string => `${this.prefixLabel()}${xp} ${this.unitLabel()}`.trim();
+    return pending.items.map(
+      item =>
+        `«${name(item.key)}» otorga ${amount(item.xp)}, menos que «${name(item.baseKey)}» (${amount(item.baseXp)}).`,
+    );
+  });
+
+  /** What closing the panel would lose, and what the admin still has to do to keep it. */
+  readonly discardMessage = computed(() =>
+    this.isReasonValid()
+      ? 'Todavía no guardaste este cambio. Presioná «Guardar cambio» para aplicarlo. Si cerrás ahora, se pierde.'
+      : 'Todavía no guardaste este cambio. Para aplicarlo, escribí el motivo del cambio y presioná «Guardar cambio». Si cerrás ahora, se pierde.',
+  );
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
@@ -721,16 +960,55 @@ export class ParameterEditModalComponent {
     this.hasSubmitted.set(true);
     if (this.valueError() || this.extrasError() || this.reasonError()) return;
 
+    // The backend accepts a custom difficulty below the lowest base one, so the admin decides.
+    const belowBase = findDifficultiesBelowBase(
+      this.parameter().key,
+      this.parameter().value,
+      this.finalValue(),
+    );
+    if (belowBase.length > 0) {
+      this.dialog.set({ kind: 'low-xp', items: belowBase });
+      return;
+    }
+    this.emitConfirmed();
+  }
+
+  /** Closes the panel, or asks first when that would lose changes that were not saved. */
+  requestClose(): void {
+    if (this.submitting() || this.dialog()) return;
+    if (this.hasUnsavedWork()) {
+      this.dialog.set({ kind: 'discard' });
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  /** The admin accepted the XP below the lowest difficulty: the change goes ahead. */
+  acceptLowXp(): void {
+    this.dialog.set(null);
+    this.emitConfirmed();
+  }
+
+  /** The admin gave up the changes and closes the panel. */
+  discardChanges(): void {
+    this.dialog.set(null);
+    this.cancelled.emit();
+  }
+
+  /** Back to editing: the form keeps everything the admin did. */
+  dismissDialog(): void {
+    this.dialog.set(null);
+  }
+
+  protected onEscape(): void {
+    this.requestClose();
+  }
+
+  private emitConfirmed(): void {
     this.confirmed.emit({
       value: this.finalValue(),
       reason: this.reason().trim(),
     });
-  }
-
-  protected onEscape(): void {
-    if (!this.submitting()) {
-      this.cancelled.emit();
-    }
   }
 }
 

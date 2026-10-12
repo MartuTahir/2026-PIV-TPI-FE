@@ -48,9 +48,10 @@ import {
   toExportRows,
 } from '../../data-access/parameter-export';
 import { ParametersService } from '../../data-access/parameters.service';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ParameterHistoryService } from '../../../04-parameter-history/data-access/parameter-history.service';
 import {
-  buildHistoryUserMap,
+  historyAuthorIds,
   withHistoryAuthors,
 } from '../../../04-parameter-history/data-access/parameter-history.view';
 import { ParameterHistoryPanelComponent } from '../../../04-parameter-history/ui/parameter-history-panel/parameter-history-panel.component';
@@ -99,6 +100,7 @@ export type CatalogTab = 'ALL' | 'CONFIRMED' | 'CANDIDATE';
     RowActionsMenuComponent,
     TPipe,
   ],
+  providers: [UserLookupService],
   templateUrl: './parameter-catalog-page.component.html',
   styleUrl: './parameter-catalog-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -109,6 +111,7 @@ export class ParameterCatalogPageComponent {
   private readonly permissions = inject(PermissionsService);
   private readonly exportService = inject(ExportService);
   private readonly historyService = inject(ParameterHistoryService);
+  private readonly userLookup = inject(UserLookupService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly parametersResource = this.parametersService.parametersResource();
@@ -177,19 +180,30 @@ export class ParameterCatalogPageComponent {
   /** Parameter whose history is open in the side panel; `null` keeps it closed. */
   readonly historyKey = signal<string | null>(null);
   readonly historyResource = this.historyService.historyResource(() => this.historyKey() ?? '');
-  /** Users directory, read only while a history is open, to name the author of each version. */
-  readonly historyUsersResource = this.historyService.usersDirectoryResource(
-    () => !!this.historyKey(),
+  /**
+   * Versions of the history open in the side panel; none while it is closed. value() throws while
+   * a resource is in error, so it is only read once hasValue() says so.
+   */
+  private readonly historyEntries = computed(() =>
+    this.historyKey() && this.historyResource.hasValue()
+      ? (this.historyResource.value() ?? [])
+      : [],
   );
+  /**
+   * Asks users-service only for the authors of the history that is open, one id each, instead of
+   * the whole directory. The lookup skips the ids it already asked for, so opening another history
+   * only sends the authors that are new. It is optional: an author that cannot be read keeps its id.
+   */
+  private readonly lookUpHistoryAuthors = effect(() => {
+    this.userLookup.request(historyAuthorIds(this.historyEntries()));
+  });
   /** Newest version first with its author; the first one is the value in force. */
   readonly historyVersions = computed(() =>
-    withHistoryAuthors(
-      this.historyResource.value() ?? [],
-      buildHistoryUserMap(
-        this.historyUsersResource.hasValue() ? (this.historyUsersResource.value() ?? []) : [],
-      ),
-      this.historyUsersResource.isLoading(),
-    ),
+    withHistoryAuthors(this.historyEntries(), {
+      users: this.userLookup.users(),
+      unknown: this.userLookup.unknown(),
+      failed: this.userLookup.failed(),
+    }),
   );
   readonly historyError = computed(() => {
     const error = this.historyResource.error();
@@ -352,6 +366,12 @@ export class ParameterCatalogPageComponent {
 
   closeHistory(): void {
     this.historyKey.set(null);
+  }
+
+  /** Reads the open history again, and asks again for the authors whose lookup failed. */
+  reloadHistory(): void {
+    this.historyResource.reload();
+    this.userLookup.retryFailed();
   }
 
   /**

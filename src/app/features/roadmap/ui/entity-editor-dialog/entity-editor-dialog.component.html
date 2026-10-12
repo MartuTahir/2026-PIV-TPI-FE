@@ -45,6 +45,7 @@
           <option value="space">🚀 Luna</option>
           <option value="zombie">🧟 Zombie</option>
           <option value="cyberpunk">🌃 Cyberpunk</option>
+          <option value="cemetery">🪦 Cementerio</option>
         </select>
       </label>
     </div>
@@ -78,7 +79,7 @@
         Tipo de nodo
         <select
           [value]="nodeType()"
-          (change)="nodeType.set(inputNodeType($event))"
+          (change)="changeNodeType(inputNodeType($event))"
           class="field-input"
         >
           @for (t of nodeTypes; track t) {
@@ -125,15 +126,53 @@
         </div>
       }
       @if (isChallengeType()) {
-        <label class="field">
-          ID del desafío (Motor)
-          <input
-            [value]="challengeId()"
-            (input)="challengeId.set(inputValue($event))"
-            placeholder="uuid del desafío…"
-            class="field-input"
-          />
-        </label>
+        <div class="field-full">
+          @switch (challengePoolChoices().status) {
+            @case ('loading') {
+              <div aria-live="polite" role="status">
+                <generic-spinner size="sm" [label]="'challengePool.loading' | t" />
+              </div>
+            }
+            @case ('error') {
+              <div aria-live="polite" role="status">
+                <generic-callout tone="danger" [title]="'challengePool.errorTitle' | t">
+                  {{ 'challengePool.errorKeep' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.retry' | t }}
+                  </generic-button>
+                </generic-callout>
+              </div>
+            }
+            @case ('empty') {
+              <div aria-live="polite" role="status">
+                <generic-callout tone="warning" [title]="'challengePool.emptyTitle' | t">
+                  {{ 'challengePool.emptyBody' | t }}
+                  <generic-button
+                    action
+                    variant="ghost"
+                    size="sm"
+                    (click)="retryChallengePool.emit()"
+                  >
+                    {{ 'challengePool.reload' | t }}
+                  </generic-button>
+                </generic-callout>
+              </div>
+            }
+            @default {
+              <generic-select
+                [label]="'challengePool.label' | t"
+                [placeholder]="'challengePool.placeholder' | t"
+                [options]="challengeOptions()"
+                [(value)]="challengeId"
+              />
+            }
+          }
+        </div>
         <div class="field field-full">
           Ícono
           <div class="icon-options">

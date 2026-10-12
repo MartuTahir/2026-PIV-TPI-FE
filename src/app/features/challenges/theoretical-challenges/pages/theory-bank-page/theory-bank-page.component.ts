@@ -1,10 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
+  OnInit,
   computed,
   effect,
   inject,
+  input,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -18,16 +20,17 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericSubtitle,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import {
   BANK_SORT_FIELDS,
+  BankPage,
   BankSort,
   THEORY_ITEM_TYPE_LABELS,
   THEORY_ITEM_TYPES,
+  TheoryItemSummary,
   isTheoryItemType,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
@@ -40,8 +43,11 @@ export const ALL_TYPES = 'ALL';
 /** Order the backend applies when none is asked for: newest questions first. */
 export const DEFAULT_SORT = 'item_id,desc';
 
-/** Wait after the last keystroke before searching, so each letter is not a request. */
-export const SEARCH_DELAY_MS = 300;
+/** Wait after the last keystroke before searching, so each letter does not trigger requests. */
+export const SEARCH_DELAY_MS = 500;
+
+/** Minimum characters required to trigger automatic live search. */
+export const SEARCH_MIN_LENGTH = 2;
 
 /**
  * Orders offered to the professor, as `field,dir` values the backend
@@ -89,7 +95,6 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     GenericInput,
     GenericSelect,
     GenericSpinner,
-    GenericSubtitle,
     GenericTitle,
     TheoryBankTableComponent,
   ],
@@ -97,24 +102,32 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     <app-theory-nav />
     <section class="bank-page">
       <header class="bank-header">
-        <div>
+        <div class="bank-title">
           <generic-title [level]="2">Banco de preguntas</generic-title>
-          <generic-subtitle>
-            Las preguntas que cargaste. Editar una crea una versión nueva sin tocar las anteriores
-            ni los cuestionarios que ya la usan: cada cuestionario guarda su propia copia.
-          </generic-subtitle>
-        </div>
-        <div class="bank-header-actions">
-          <generic-button variant="magenta" (click)="goToCreateQuestion()">
-            Nueva pregunta
-          </generic-button>
           @if (items.hasValue()) {
             <generic-badge tone="cyan" appearance="outline">
               {{ totalItems() }} {{ totalItems() === 1 ? 'pregunta' : 'preguntas' }}
             </generic-badge>
           }
         </div>
+        <div class="bank-header-actions">
+          <generic-button variant="secondary" (click)="goToGenerator()">
+            Generar con IA
+          </generic-button>
+          <generic-button variant="magenta" (click)="goToCreateQuestion()">
+            Nueva pregunta
+          </generic-button>
+        </div>
       </header>
+
+      @if (showCreatedBanner()) {
+        <div class="created-banner" role="status">
+          <span>{{ created() ? 'Pregunta #' + created() + ' creada' : 'Pregunta creada' }}</span>
+          <generic-button variant="ghost" size="sm" (click)="dismissCreatedBanner()">
+            Cerrar
+          </generic-button>
+        </div>
+      }
 
       <div class="bank-filters">
         <div class="bank-search">
@@ -124,7 +137,12 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
             placeholder="Ej.: encapsulamiento"
             [value]="searchInput()"
             (valueChange)="onSearchInput($event)"
+            (keydown.enter)="applySearch()"
           />
+          <generic-button variant="secondary" (click)="applySearch()">Buscar</generic-button>
+          @if (service.search()) {
+            <generic-button variant="ghost" (click)="clearSearch()">Limpiar</generic-button>
+          }
         </div>
         <div class="bank-filter">
           <generic-select
@@ -144,9 +162,9 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
         </div>
       </div>
 
-      @if (items.isLoading()) {
+      @if (items.isLoading() && !lastPage()) {
         <generic-spinner label="Buscando tus preguntas..." />
-      } @else if (items.error()) {
+      } @else if (items.error() && !lastPage()) {
         <generic-callout tone="red" title="No pudimos traer el banco">
           <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
           <generic-button variant="ghost" size="sm" (click)="items.reload()">
@@ -166,13 +184,23 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
           }
         </generic-empty-state>
       } @else {
-        <app-theory-bank-table [items]="pageItems()" (rowClick)="onRowClick($event)" />
-        <app-bank-pager
-          label="Paginación del banco"
-          [page]="currentPage()"
-          [totalPages]="totalPages()"
-          (pageChange)="goToPage($event)"
-        />
+        <div class="bank-table-container">
+          @if (items.error()) {
+            <generic-callout tone="red" title="No pudimos actualizar las preguntas">
+              <p>El servicio no respondió al filtrar. Probá de nuevo en unos segundos.</p>
+              <generic-button variant="ghost" size="sm" (click)="items.reload()">
+                Reintentar
+              </generic-button>
+            </generic-callout>
+          }
+          <app-theory-bank-table [items]="pageItems()" (rowClick)="onRowClick($event)" />
+          <app-bank-pager
+            label="Paginación del banco"
+            [page]="currentPage()"
+            [totalPages]="totalPages()"
+            (pageChange)="goToPage($event)"
+          />
+        </div>
       }
     </section>
   `,
@@ -180,20 +208,44 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
     `
       :host {
         display: block;
-        padding: 1.5rem;
+        padding: 1rem 1.5rem;
       }
 
       .bank-page {
         display: grid;
-        gap: 1.25rem;
+        gap: 0.75rem;
+      }
+
+      .bank-table-container {
+        display: grid;
+        gap: 0.75rem;
+        align-content: start;
       }
 
       .bank-header {
         display: flex;
         flex-wrap: wrap;
         gap: 1rem;
-        align-items: flex-start;
+        align-items: center;
         justify-content: space-between;
+      }
+
+      .bank-title {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+      }
+
+      .created-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.25rem 0.25rem 0.25rem 1rem;
+        border: 1px solid var(--tpi-success);
+        border-radius: var(--tpi-radius-md);
+        color: var(--tpi-success);
+        font-weight: 600;
       }
 
       .bank-header-actions {
@@ -211,22 +263,40 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
       }
 
       .bank-search {
-        flex: 1 1 18rem;
-        max-width: 28rem;
+        display: flex;
+        gap: 0.5rem;
+        align-items: flex-end;
+        flex: 1 1 24rem;
+        max-width: 38rem;
+      }
+
+      .bank-search generic-input {
+        flex: 1;
       }
 
       .bank-filter {
-        flex: 0 1 16rem;
+        flex: 0 1 13rem;
       }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TheoryBankPageComponent {
+export class TheoryBankPageComponent implements OnInit {
   protected readonly service = inject(TheoryBankService);
   private readonly router = inject(Router);
 
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Optional item ID when arriving from question-editor-page upon creation. */
+  readonly created = input<string | undefined>();
+  readonly createdDismissed = signal(false);
+  readonly showCreatedBanner = computed(() => !!this.created() && !this.createdDismissed());
+
+  ngOnInit(): void {
+    if (this.created()) {
+      this.service.resetFilters();
+      this.searchInput.set('');
+    }
+    this.service.items.reload();
+  }
 
   /** Text typed in the search box, ahead of the search actually applied. */
   readonly searchInput = signal(this.service.search());
@@ -243,6 +313,21 @@ export class TheoryBankPageComponent {
   /** Reactive bank listing. */
   readonly items = this.service.items;
 
+  /**
+   * Last successfully fetched page of bank items.
+   * Angular's `httpResource` clears its `value` (and `hasValue()` drops to false)
+   * whenever request parameters change. Preserving the last known good page
+   * across refetches prevents the UI from tearing down the table and flashing
+   * the spinner on sub-second queries.
+   */
+  readonly lastPage = linkedSignal<
+    BankPage<TheoryItemSummary> | undefined,
+    BankPage<TheoryItemSummary> | undefined
+  >({
+    source: () => this.items.value(),
+    computation: (current, prev) => current ?? prev?.value,
+  });
+
   /** Options of the type filter: every type first, then one per type. */
   readonly typeOptions: GenericSelectOption[] = [
     { value: ALL_TYPES, label: 'Todos los tipos' },
@@ -256,18 +341,15 @@ export class TheoryBankPageComponent {
   readonly currentPage = this.service.currentPage;
 
   /** Questions of the current page. */
-  readonly pageItems = computed(() => (this.items.hasValue() ? this.items.value().content : []));
+  readonly pageItems = computed(() => this.lastPage()?.content ?? []);
 
   /** Number of questions of the bank across every page, with the current filter. */
-  readonly totalItems = computed(() =>
-    this.items.hasValue() ? this.items.value().totalElements : 0,
-  );
+  readonly totalItems = computed(() => this.lastPage()?.totalElements ?? 0);
 
   /** Number of pages of the bank, with the current filter. */
-  readonly totalPages = computed(() => (this.items.hasValue() ? this.items.value().totalPages : 0));
+  readonly totalPages = computed(() => this.lastPage()?.totalPages ?? 0);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
     // A page past the end (e.g. after deleting the last question of the last
     // page) comes back empty: move to the last page that still has questions.
     effect(() => {
@@ -298,18 +380,22 @@ export class TheoryBankPageComponent {
   );
 
   /**
-   * Searches the typed text once the professor stops typing for a moment.
+   * Updates typed text in the signal without triggering network requests while typing.
    * @param text the current text of the search box
    */
   onSearchInput(text: string): void {
     this.searchInput.set(text);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.service.searchStatements(text), SEARCH_DELAY_MS);
+  }
+
+  /**
+   * Applies the search query to the backend when clicking Buscar or pressing Enter.
+   */
+  applySearch(): void {
+    this.service.searchStatements(this.searchInput());
   }
 
   /** Empties the search box and lists the whole bank again. */
   clearSearch(): void {
-    clearTimeout(this.searchTimer);
     this.searchInput.set('');
     this.service.searchStatements('');
   }
@@ -346,11 +432,31 @@ export class TheoryBankPageComponent {
   }
 
   /**
+   * HU85: opens the question generator of LLM, where the professor asks for
+   * generated questions to review and import into this bank.
+   */
+  goToGenerator(): void {
+    void this.router.navigate(['/challenges/theoretical/generator']);
+  }
+
+  /**
    * Navigates to edit a question when its table row is clicked.
    */
   onRowClick(row: GenericTableRow): void {
     if (row['itemId']) {
       void this.router.navigate(['/challenges/theoretical/questions', row['itemId'], 'edit']);
     }
+  }
+
+  /**
+   * Dismisses the created question notification and clears the query param.
+   */
+  dismissCreatedBanner(): void {
+    this.createdDismissed.set(true);
+    void this.router.navigate([], {
+      queryParams: { created: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 }

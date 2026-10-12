@@ -46,12 +46,12 @@ describe('ChallengeSettingsFormComponent', () => {
     expect(component.settings().maxItemsPerAttempt).toBeNull();
   });
 
-  it('drops the LLM complexity when the variant is disabled', () => {
-    fixture.componentRef.setInput('settings', settings({ llmComplexity: 'high' }));
+  it('toggles the LLM assistant variant', () => {
+    fixture.componentRef.setInput('settings', settings({ llmAllowed: true }));
 
     component.setBoolean('llmAllowed', false);
 
-    expect(component.settings().llmComplexity).toBeNull();
+    expect(component.settings().llmAllowed).toBe(false);
   });
 
   it('falls back to the engine default when a required integer is emptied', () => {
@@ -173,5 +173,144 @@ describe('ChallengeSettingsFormComponent', () => {
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Escala de puntaje');
+  });
+
+  it('disables onTimeLimit and applies control-disabled when timeLimitMinutes has no value', async () => {
+    fixture.componentRef.setInput('settings', settings({ timeLimitMinutes: null }));
+    await fixture.whenStable();
+
+    expect(component.isTimeLimitDisabled()).toBe(true);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const onTimeLimitSelect = Array.from(root.querySelectorAll('generic-select')).find(el =>
+      el.textContent?.includes('Al vencer el tiempo'),
+    );
+    expect(onTimeLimitSelect).not.toBeNull();
+    expect(onTimeLimitSelect?.classList.contains('control-disabled')).toBe(true);
+    const nativeSelect = onTimeLimitSelect?.querySelector('select');
+    expect(nativeSelect?.disabled).toBe(true);
+
+    component.setTimeLimitAction('CLOSE');
+    expect(component.settings().onTimeLimit).toBeNull();
+  });
+
+  it('enables onTimeLimit when timeLimitMinutes has a valid value', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ timeLimitMinutes: 60, onTimeLimit: 'SUBMIT' }),
+    );
+    await fixture.whenStable();
+
+    expect(component.isTimeLimitDisabled()).toBe(false);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const onTimeLimitSelect = Array.from(root.querySelectorAll('generic-select')).find(el =>
+      el.textContent?.includes('Al vencer el tiempo'),
+    );
+    expect(onTimeLimitSelect?.classList.contains('control-disabled')).toBe(false);
+    const nativeSelect = onTimeLimitSelect?.querySelector('select');
+    expect(nativeSelect?.disabled).toBe(false);
+
+    component.setTimeLimitAction('CLOSE');
+    expect(component.settings().onTimeLimit).toBe('CLOSE');
+  });
+
+  it('disables latePenaltyPercent when latePolicy is not ACCEPT_WITH_PENALTY', async () => {
+    fixture.componentRef.setInput('settings', settings({ latePolicy: 'ACCEPT' }));
+    await fixture.whenStable();
+
+    expect(component.isLatePenaltyDisabled()).toBe(true);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const latePenaltyInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('Penalización por entrega tardía'),
+    );
+    expect(latePenaltyInput).not.toBeNull();
+    expect(latePenaltyInput?.classList.contains('control-disabled')).toBe(true);
+    const nativeInput = latePenaltyInput?.querySelector('input');
+    expect(nativeInput?.disabled).toBe(true);
+  });
+
+  it('enables latePenaltyPercent only when latePolicy is ACCEPT_WITH_PENALTY', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ latePolicy: 'ACCEPT_WITH_PENALTY', latePenaltyPercent: 20 }),
+    );
+    await fixture.whenStable();
+
+    expect(component.isLatePenaltyDisabled()).toBe(false);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const latePenaltyInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('Penalización por entrega tardía'),
+    );
+    expect(latePenaltyInput?.classList.contains('control-disabled')).toBe(false);
+    const nativeInput = latePenaltyInput?.querySelector('input');
+    expect(nativeInput?.disabled).toBe(false);
+  });
+
+  it('disables item fields when itemsAllowed is false', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: false, allowedItemEffects: [], maxItemsPerAttempt: null }),
+    );
+    await fixture.whenStable();
+
+    expect(component.isItemsDisabled()).toBe(true);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const effectsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('Efectos permitidos'),
+    );
+    const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('items por intento'),
+    );
+
+    expect(effectsInput?.classList.contains('control-disabled')).toBe(true);
+    expect(effectsInput?.querySelector('input')?.disabled).toBe(true);
+    expect(maxItemsInput?.classList.contains('control-disabled')).toBe(true);
+    expect(maxItemsInput?.querySelector('input')?.disabled).toBe(true);
+
+    component.setEffects('PROTECT_LIFE');
+    expect(component.settings().allowedItemEffects).toEqual([]);
+
+    component.setInteger('maxItemsPerAttempt', 5);
+    expect(component.settings().maxItemsPerAttempt).toBeNull();
+  });
+
+  it('enables item fields when itemsAllowed is true', async () => {
+    fixture.componentRef.setInput(
+      'settings',
+      settings({ itemsAllowed: true, allowedItemEffects: ['PROTECT_LIFE'], maxItemsPerAttempt: 2 }),
+    );
+    await fixture.whenStable();
+
+    expect(component.isItemsDisabled()).toBe(false);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const effectsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('Efectos permitidos'),
+    );
+    const maxItemsInput = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.includes('items por intento'),
+    );
+
+    expect(effectsInput?.classList.contains('control-disabled')).toBe(false);
+    expect(effectsInput?.querySelector('input')?.disabled).toBe(false);
+    expect(maxItemsInput?.classList.contains('control-disabled')).toBe(false);
+    expect(maxItemsInput?.querySelector('input')?.disabled).toBe(false);
+
+    component.setInteger('maxItemsPerAttempt', 5);
+    expect(component.settings().maxItemsPerAttempt).toBe(5);
+  });
+
+  it('does not render the complexity field in the lives section', async () => {
+    await fixture.whenStable();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const complexityField = Array.from(root.querySelectorAll('generic-input')).find(el =>
+      el.textContent?.toLowerCase().includes('complejidad'),
+    );
+    expect(complexityField).toBeUndefined();
   });
 });

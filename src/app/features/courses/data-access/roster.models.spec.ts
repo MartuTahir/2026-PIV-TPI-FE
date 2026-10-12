@@ -7,16 +7,16 @@ import {
 describe('roster.models', () => {
   const students: RosterStudent[] = [
     {
+      institutionalEmail: 'pgonzalez@alumnos.frc.utn.edu.ar',
       studentNumber: '11999',
-      firstName: 'Patricia',
-      lastName: 'Gonzalez',
-      institutionalEmail: 'pgonzalez@academia.utn.edu.ar',
+      originChannel: 'CSV_PROFESOR',
+      status: 'APPROVED',
     },
     {
+      institutionalEmail: 'mrodriguez@alumnos.frc.utn.edu.ar',
       studentNumber: '11998',
-      firstName: 'Mariana',
-      lastName: 'Rodriguez',
-      institutionalEmail: 'mrodriguez@academia.utn.edu.ar',
+      originChannel: 'MANUAL_PROFESOR',
+      status: 'APPROVED',
     },
   ];
 
@@ -33,13 +33,12 @@ describe('roster.models', () => {
       const result = toCohortRosterPaginatedResponse(raw);
 
       expect(result.data.length).toBe(2);
-      expect(result.data[0].studentNumber).toBe('11999');
-      expect(result.data[0].institutionalEmail).toBe('pgonzalez@academia.utn.edu.ar');
+      expect(result.data[0].institutionalEmail).toBe('pgonzalez@alumnos.frc.utn.edu.ar');
       expect(result.data[1]).toEqual({
+        institutionalEmail: 'mrodriguez@alumnos.frc.utn.edu.ar',
         studentNumber: '11998',
-        firstName: 'Mariana',
-        lastName: 'Rodriguez',
-        institutionalEmail: 'mrodriguez@academia.utn.edu.ar',
+        originChannel: 'MANUAL_PROFESOR',
+        status: 'APPROVED',
       });
       expect(result.pagination).toEqual({
         page: 1,

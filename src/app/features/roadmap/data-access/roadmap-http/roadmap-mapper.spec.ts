@@ -197,7 +197,15 @@ describe('roadmap-mapper', () => {
   });
 
   it('round-trips every biome the editor produces, and none = meadow (null)', () => {
-    for (const biome of ['Forest', 'Desert', 'Snow', 'Nether', 'Space', 'Cyberpunk'] as const) {
+    for (const biome of [
+      'Forest',
+      'Desert',
+      'Snow',
+      'Nether',
+      'Space',
+      'Cyberpunk',
+      'Cemetery',
+    ] as const) {
       expect(fromBackendBiome(toBackendBiome(biome))).toBe(biome);
     }
     expect(toBackendBiome('Nether')).toBe('LAVA');
@@ -207,9 +215,16 @@ describe('roadmap-mapper', () => {
     expect(toBackendBiome('Sandstone')).toBe('MEADOW');
     expect(toBackendBiome('Zombie')).toBe('ZOMBIE');
     expect(fromBackendBiome('ZOMBIE')).toBe('Zombie');
+    expect(toBackendBiome('Cemetery')).toBe('CEMETERY');
+    expect(fromBackendBiome('CEMETERY')).toBe('Cemetery');
     expect(toBackendBiome(undefined)).toBeNull();
     expect(fromBackendBiome(null)).toBeUndefined();
     expect(fromBackendBiome(undefined)).toBeUndefined();
+  });
+
+  it('reads backend PIRATE_ISLAND as front pirate instead of meadow', () => {
+    expect(fromBackendBiome('PIRATE_ISLAND')).toBe('pirate');
+    expect(toBackendBiome('pirate')).toBe('PIRATE_ISLAND');
   });
 
   it('builds backend section and node bodies with known fields only', () => {
