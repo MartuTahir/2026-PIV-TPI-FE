@@ -521,8 +521,12 @@ describe('ChallengeContentPageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.publicTestFiles()).toHaveLength(1);
-    expect(fixture.componentInstance.hiddenTestFiles()).toHaveLength(1);
+    const draftFiles: readonly { path: string; content: string }[] =
+      fixture.componentInstance.draft();
+    const publicTestCount = draftFiles.filter(file => file.path.includes('/visible/')).length;
+    const hiddenTestCount = draftFiles.filter(file => file.path.includes('/hidden/')).length;
+    expect(publicTestCount).toBe(1);
+    expect(hiddenTestCount).toBe(1);
     expect(nativeText()).toContain('obligatorio: 1 archivos');
   });
 
