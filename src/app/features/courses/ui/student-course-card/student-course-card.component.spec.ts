@@ -93,9 +93,23 @@ describe('StudentCourseCardComponent', () => {
     const summary = element().querySelector('.team-summary');
     expect(summary?.getAttribute('aria-hidden')).toBe('true');
     expect(summary?.textContent?.trim()).toBe('Ana, beto@utn.edu.ar +1');
-    expect(element().querySelector('.tile-team .visually-hidden')?.textContent).toBe(
+    expect(element().querySelector('.tile-team .visually-hidden')?.textContent).toContain(
       'Ana, beto@utn.edu.ar, Carla',
     );
+  });
+
+  it('shows a teacher with a blank name the same way in the grid and the list', () => {
+    fixture.componentRef.setInput('course', {
+      ...course,
+      active: false,
+      professors: [{ name: '  ', email: 'beto@utn.edu.ar' }],
+    });
+    fixture.componentRef.setInput('view', 'list');
+    fixture.detectChanges();
+
+    expect(element().querySelector('.row-card')?.classList).toContain('status-archived');
+    expect(element().querySelector('.prof-name')?.textContent?.trim()).toBe('beto@utn.edu.ar');
+    expect(element().querySelector('.prof-avatar')?.textContent?.trim()).toBe('B');
   });
 
   it('emits the cohort id once when continuing from the grid', () => {

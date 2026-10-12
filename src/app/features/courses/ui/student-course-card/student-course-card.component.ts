@@ -32,6 +32,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       <article
         class="row-card tile-card tpi-card tpi-studs"
         [class.status-active]="course().active"
+        [class.status-archived]="!course().active"
         [class.has-color]="!!course().color"
         [style.--cohort-color]="course().color || null"
       >
@@ -127,11 +128,11 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
                   <div
                     class="prof-chip"
                     [class.is-current-user]="isProfCurrentUser(prof)"
-                    [title]="prof.email || prof.name"
+                    [title]="prof.email || profLabel(prof)"
                   >
-                    <span class="prof-avatar">{{ profInitial(prof.name) }}</span>
+                    <span class="prof-avatar">{{ profInitial(profLabel(prof)) }}</span>
                     <span class="prof-name">
-                      {{ prof.name }}
+                      {{ profLabel(prof) }}
                       @if (isProfCurrentUser(prof)) {
                         <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
                       }
@@ -240,24 +241,21 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
           }
 
           @if (course().professors && course().professors!.length > 0) {
-            <div
-              class="tile-team"
-              role="group"
-              [attr.aria-label]="'courses.card.teachingTeam' | t"
-              [title]="teamNames()"
-            >
+            <div class="tile-team" [title]="teamNames()">
               <span class="avatar-stack" aria-hidden="true">
                 @for (
                   prof of course().professors!.slice(0, 3);
                   track prof.id ?? prof.email ?? prof.name
                 ) {
                   <span class="prof-avatar" [class.is-current-user]="isProfCurrentUser(prof)">
-                    {{ profInitial(prof.name) }}
+                    {{ profInitial(profLabel(prof)) }}
                   </span>
                 }
               </span>
               <span class="team-summary" aria-hidden="true">{{ teamSummary() }}</span>
-              <span class="visually-hidden">{{ teamNames() }}</span>
+              <span class="visually-hidden">
+                {{ 'courses.card.teachingTeam' | t }}: {{ teamNames() }}
+              </span>
             </div>
           }
 
@@ -835,9 +833,7 @@ export class StudentCourseCardComponent {
   });
 
   private readonly teamLabels = computed(() =>
-    (this.course().professors ?? [])
-      .map(prof => prof.name.trim() || prof.email?.trim() || '')
-      .filter(label => label.length > 0),
+    (this.course().professors ?? []).map(prof => this.profLabel(prof)).filter(label => label !== ''),
   );
 
   protected readonly teamNames = computed(() => this.teamLabels().join(', '));
@@ -848,6 +844,11 @@ export class StudentCourseCardComponent {
     const rest = names.length - 2;
     return names.slice(0, 2).join(', ') + (rest > 0 ? ` +${rest}` : '');
   });
+
+  /** Name, or the email when the name is blank, so a teacher reads the same everywhere. */
+  protected profLabel(prof: StudentProfessor): string {
+    return prof.name.trim() || prof.email?.trim() || '';
+  }
 
   protected profInitial(name: string): string {
     const trimmed = name.trim();
