@@ -27,17 +27,31 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HTML_LANG } from '../../../../core/i18n/i18n.models';
 import {
   CITY_MAX_LENGTH,
+  PROFILE_NETWORKS,
   ProfileDetails,
+  ProfileNetwork,
+  SOCIAL_LINK_MAX_LENGTH,
+  SocialLinkView,
+  SocialNetwork,
   UpdateProfileDetailsRequest,
   buildProfileDetailsUpdate,
   containsHtml,
+  describeSocialLink,
   normalizeText,
+  socialLinkError,
 } from '../../data-access/profile-details.models';
 import { countryOptions, timeZoneOptions } from '../../data-access/profile-details.options';
+import { SocialNetworkIconComponent } from '../social-network-icon/social-network-icon.component';
 
 /** A cleared text field is stored blank, so empty counts as not set too. */
 function textOrNull(value: string | null): string | null {
   return value !== null && value.trim() !== '' ? value : null;
+}
+
+interface SocialRow {
+  network: SocialNetwork;
+  visible: string;
+  href: string | null;
 }
 
 /** One access timestamp: how long ago, plus the exact local date. */
@@ -98,6 +112,7 @@ const CLOCK_INTERVAL_MS = 60_000;
     GenericSwitch,
     GenericTitle,
     TPipe,
+    SocialNetworkIconComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './profile-details-card.component.html',
@@ -129,12 +144,24 @@ export class ProfileDetailsCardComponent {
     city: '',
     timeZone: '',
     emailVisibleToCourse: false,
+    workplace: '',
+    linkedin: '',
+    github: '',
+    instagram: '',
+    discord: '',
   });
 
   private readonly locale = computed(() => HTML_LANG[this.i18n.lang()]);
 
   /** Ticks every minute so "now" and "2 minutes ago" stay right while the card sits open. */
   private readonly clock = signal(Date.now());
+
+  protected readonly linkSlots = PROFILE_NETWORKS.map(network => ({
+    id: `profile-${network}`,
+    control: network,
+    labelKey: `profile.details.networks.${network}`,
+    placeholderKey: `profile.details.placeholders.${network}`,
+  }));
 
   /** Read view rows; `value: null` renders as "not set". */
   protected readonly rows = computed(() => {
@@ -163,6 +190,13 @@ export class ProfileDetailsCardComponent {
         wide: true,
       },
       {
+        key: 'workplace',
+        label: 'profile.details.workplace',
+        value: textOrNull(details.workplace),
+        extra: null,
+        wide: false,
+      },
+      {
         key: 'emailVisibleToCourse',
         label: 'profile.details.emailVisible',
         value: this.i18n.t(
@@ -182,6 +216,8 @@ export class ProfileDetailsCardComponent {
     return last || first ? { last, first } : null;
   });
 
+  protected readonly socialRows = computed(() => networkRows(this.details().socialLinks));
+
   constructor() {
     // Each time the edit opens, start from the stored values.
     effect(() => {
@@ -192,6 +228,8 @@ export class ProfileDetailsCardComponent {
         city: details.city ?? '',
         timeZone: details.timeZone ?? '',
         emailVisibleToCourse: details.emailVisibleToCourse,
+        workplace: details.workplace ?? '',
+        ...linkSlotsFrom(details.socialLinks),
       });
     });
 
@@ -211,14 +249,39 @@ export class ProfileDetailsCardComponent {
     return this.textError(this.form.controls.city.value, CITY_MAX_LENGTH);
   }
 
+  protected workplaceError(): string {
+    return this.textError(this.form.controls.workplace.value, CITY_MAX_LENGTH);
+  }
+
+  protected linkSlotError(control: ProfileNetwork): string {
+    const key = socialLinkError(this.form.controls[control].value, control);
+    return key ? this.i18n.t(key, { max: SOCIAL_LINK_MAX_LENGTH }) : '';
+  }
+
   protected submit(): void {
     if (this.saving()) return;
+    const linkProblem = this.linkSlots.find(slot => this.linkSlotError(slot.control));
     if (this.cityError()) {
-      // Focus lands on the field, so the screen reader reads its linked error.
       this.cityInput()?.nativeElement.focus();
       return;
     }
-    const body = buildProfileDetailsUpdate(this.details(), this.form.getRawValue());
+    if (this.workplaceError()) {
+      document.getElementById('profile-workplace')?.focus();
+      return;
+    }
+    if (linkProblem) {
+      document.getElementById(linkProblem.id)?.focus();
+      return;
+    }
+    const raw = this.form.getRawValue();
+    const body = buildProfileDetailsUpdate(this.details(), {
+      country: raw.country,
+      city: raw.city,
+      timeZone: raw.timeZone,
+      emailVisibleToCourse: raw.emailVisibleToCourse,
+      workplace: raw.workplace,
+      socialLinks: PROFILE_NETWORKS.map(network => raw[network]),
+    });
     if (body === null) {
       this.cancelled.emit();
       return;
@@ -245,4 +308,38 @@ export class ProfileDetailsCardComponent {
       exact: date.toLocaleDateString(locale, { dateStyle: 'medium' }),
     };
   }
+}
+
+/** One row per network. A missing address has no href; the template shows "not set". */
+function networkRows(links: readonly string[] | null | undefined): SocialRow[] {
+  const byNetwork = new Map<ProfileNetwork, SocialLinkView>();
+  for (const link of links ?? []) {
+    const described = describeSocialLink(link);
+    if (!described || described.network === 'generic' || byNetwork.has(described.network)) continue;
+    byNetwork.set(described.network, described);
+  }
+  return PROFILE_NETWORKS.map(network => {
+    const stored = byNetwork.get(network);
+    return stored
+      ? { network, visible: stored.visible, href: stored.href }
+      : { network, visible: '', href: null };
+  });
+}
+
+/** The four edit fields, each filled with the stored address of that network. */
+function linkSlotsFrom(
+  links: readonly string[] | null | undefined,
+): Record<ProfileNetwork, string> {
+  const slots: Record<ProfileNetwork, string> = {
+    linkedin: '',
+    github: '',
+    instagram: '',
+    discord: '',
+  };
+  for (const link of links ?? []) {
+    const described = describeSocialLink(link);
+    if (!described || described.network === 'generic' || slots[described.network]) continue;
+    slots[described.network] = link;
+  }
+  return slots;
 }

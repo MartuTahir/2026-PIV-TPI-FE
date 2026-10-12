@@ -1655,6 +1655,20 @@
       "city": "City",
       "timeZone": "Time zone",
       "timeZonePlaceholder": "Choose a time zone",
+      "workplace": "Workplace",
+      "socials": "Social networks",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "discord": "Discord"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/username",
+        "github": "github.com/username",
+        "instagram": "instagram.com/username",
+        "discord": "discord.com/users/…"
+      },
       "localTime": "it is now {{ time }}",
       "notSet": "Not specified",
       "emailVisible": "Show my email to course members",
@@ -1667,6 +1681,13 @@
       "errors": {
         "maxLength": "Maximum {{ max }} characters.",
         "html": "HTML code is not allowed.",
+        "http": "Enter an http or https address.",
+        "linkedin": "Enter a LinkedIn profile (linkedin.com/in/username).",
+        "github": "Enter a GitHub profile (github.com/username).",
+        "instagram": "Enter an Instagram profile (instagram.com/username).",
+        "discord": "Enter a Discord profile (discord.com/users/…).",
+        "discordInvite": "A server invite is not a profile. Use discord.com/users/…",
+        "unsupported": "Only LinkedIn, GitHub, Instagram or Discord profiles are allowed.",
         "invalid": "Check the data: a field is not valid.",
         "failed": "We could not save the changes. Try again."
       }

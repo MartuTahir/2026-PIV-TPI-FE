@@ -3,7 +3,9 @@ import {
   ProfileDetailsFormValue,
   buildProfileDetailsUpdate,
   containsHtml,
+  normalizeSocialLink,
   normalizeText,
+  socialLinkError,
 } from './profile-details.models';
 
 const CURRENT: ProfileDetails = {
@@ -14,6 +16,8 @@ const CURRENT: ProfileDetails = {
   emailVisibleToCourse: false,
   firstAccessAt: null,
   lastAccessAt: null,
+  workplace: null,
+  socialLinks: [],
 };
 
 const UNCHANGED: ProfileDetailsFormValue = {
@@ -21,9 +25,62 @@ const UNCHANGED: ProfileDetailsFormValue = {
   city: 'Córdoba',
   timeZone: 'America/Argentina/Cordoba',
   emailVisibleToCourse: false,
+  workplace: '',
+  socialLinks: ['', '', '', ''],
 };
 
 describe('profile details models', () => {
+  describe('social links', () => {
+    it('accepts a profile of a known network, with or without a scheme', () => {
+      expect(socialLinkError('linkedin.com/in/ana-gomez', 'linkedin')).toBe('');
+      expect(socialLinkError('https://www.linkedin.com/in/ana-gomez/', 'linkedin')).toBe('');
+      expect(socialLinkError('https://github.com/ana', 'github')).toBe('');
+      expect(socialLinkError('https://www.instagram.com/ana.gomez', 'instagram')).toBe('');
+      expect(socialLinkError('https://discord.com/users/944905106887766016', 'discord')).toBe('');
+      expect(normalizeSocialLink('linkedin.com/in/ana-gomez')).toBe(
+        'https://linkedin.com/in/ana-gomez',
+      );
+    });
+
+    it('rejects a known network when the address is not a profile', () => {
+      expect(socialLinkError('https://linkedin.com', 'linkedin')).toBe(
+        'profile.details.errors.linkedin',
+      );
+      expect(socialLinkError('https://www.linkedin.com/company/acme', 'linkedin')).toBe(
+        'profile.details.errors.linkedin',
+      );
+      expect(socialLinkError('https://github.com/ana/repo', 'github')).toBe(
+        'profile.details.errors.github',
+      );
+      expect(socialLinkError('https://github.com/login', 'github')).toBe(
+        'profile.details.errors.github',
+      );
+      expect(socialLinkError('https://instagram.com/p/abc123', 'instagram')).toBe(
+        'profile.details.errors.instagram',
+      );
+      expect(socialLinkError('https://discord.gg/tup', 'discord')).toBe(
+        'profile.details.errors.discordInvite',
+      );
+      expect(socialLinkError('https://discord.com/invite/tup', 'discord')).toBe(
+        'profile.details.errors.discordInvite',
+      );
+      expect(socialLinkError('https://github.com/ana', 'linkedin')).toBe(
+        'profile.details.errors.linkedin',
+      );
+      expect(normalizeSocialLink('https://linkedin.com')).toBeNull();
+    });
+
+    it('rejects an address that is not one of the allowed networks', () => {
+      expect(socialLinkError('https://translate.google.com/?hl=es', 'linkedin')).toBe(
+        'profile.details.errors.linkedin',
+      );
+      expect(socialLinkError('https://ana.dev', 'github')).toBe('profile.details.errors.github');
+      expect(socialLinkError('javascript:alert(1)', 'instagram')).toBe(
+        'profile.details.errors.http',
+      );
+    });
+  });
+
   describe('normalizeText', () => {
     it('trims and collapses runs of whitespace', () => {
       expect(normalizeText('  Villa   María \n Norte ')).toBe('Villa María Norte');
@@ -85,6 +142,29 @@ describe('profile details models', () => {
       });
 
       expect(body).toEqual({ country: 'AR', city: 'Rosario' });
+    });
+
+    it('sends the workplace and the links that were filled in', () => {
+      const body = buildProfileDetailsUpdate(CURRENT, {
+        ...UNCHANGED,
+        workplace: 'Mercado Libre',
+        socialLinks: ['linkedin.com/in/ana', '', 'https://github.com/ana', ''],
+      });
+
+      expect(body).toEqual({
+        workplace: 'Mercado Libre',
+        socialLinks: ['https://linkedin.com/in/ana', 'https://github.com/ana'],
+      });
+    });
+
+    it('sends an empty list to clear the links', () => {
+      const current = { ...CURRENT, socialLinks: ['https://github.com/ana'] };
+      const body = buildProfileDetailsUpdate(current, {
+        ...UNCHANGED,
+        socialLinks: ['', '', '', ''],
+      });
+
+      expect(body).toEqual({ socialLinks: [] });
     });
   });
 });

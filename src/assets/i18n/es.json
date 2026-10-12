@@ -1655,6 +1655,20 @@
       "city": "Ciudad",
       "timeZone": "Zona horaria",
       "timeZonePlaceholder": "Elegí una zona horaria",
+      "workplace": "Lugar de trabajo",
+      "socials": "Redes",
+      "networks": {
+        "linkedin": "LinkedIn",
+        "github": "GitHub",
+        "instagram": "Instagram",
+        "discord": "Discord"
+      },
+      "placeholders": {
+        "linkedin": "linkedin.com/in/usuario",
+        "github": "github.com/usuario",
+        "instagram": "instagram.com/usuario",
+        "discord": "discord.com/users/…"
+      },
       "localTime": "ahora son las {{ time }}",
       "notSet": "Sin especificar",
       "emailVisible": "Mostrar mi email a los integrantes del curso",
@@ -1667,6 +1681,13 @@
       "errors": {
         "maxLength": "Máximo {{ max }} caracteres.",
         "html": "No se permite código HTML.",
+        "http": "Ingresá una dirección http o https.",
+        "linkedin": "Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).",
+        "github": "Ingresá un perfil de GitHub (github.com/usuario).",
+        "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
+        "discord": "Ingresá un perfil de Discord (discord.com/users/…).",
+        "discordInvite": "Una invitación a un servidor no es un perfil. Usá discord.com/users/…",
+        "unsupported": "Solo se permiten perfiles de LinkedIn, GitHub, Instagram o Discord.",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }

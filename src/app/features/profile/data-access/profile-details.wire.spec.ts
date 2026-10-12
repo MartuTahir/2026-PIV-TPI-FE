@@ -18,6 +18,8 @@ const PROFILE_DETAILS_WIRE = {
   email_visible_to_course: true,
   first_access_at: '2026-10-01T10:00:00Z',
   last_access_at: '2026-10-02T10:00:00Z',
+  workplace: 'Mercado Libre',
+  social_links: ['https://linkedin.com/in/ana'],
 };
 
 describe('ProfileService (users-service extended profile wire contract)', () => {
@@ -51,6 +53,8 @@ describe('ProfileService (users-service extended profile wire contract)', () => 
     expect(details?.emailVisibleToCourse).toBe(true);
     expect(details?.firstAccessAt).toBe('2026-10-01T10:00:00Z');
     expect(details?.lastAccessAt).toBe('2026-10-02T10:00:00Z');
+    expect(details?.workplace).toBe('Mercado Libre');
+    expect(details?.socialLinks).toEqual(['https://linkedin.com/in/ana']);
   });
 
   it('patches the changed fields in snake_case and reads the answer as camelCase', () => {

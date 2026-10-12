@@ -1,8 +1,26 @@
-/** Max length of `city`, counted after whitespace normalization (users-service `CITY_MAX_LENGTH`). */
+/** Max length of `city` and `workplace`, counted after whitespace normalization. */
 export const CITY_MAX_LENGTH = 100;
+
+/** Max length of one social profile address. */
+export const SOCIAL_LINK_MAX_LENGTH = 300;
+
+/** How many social profile addresses the form and the service accept. */
+export const SOCIAL_LINK_LIMIT = 4;
 
 /** Max length of `description`; longer texts get a `validation` problem from users-service. */
 export const DESCRIPTION_MAX_LENGTH = 250;
+
+/** Which mark to draw next to a saved address. */
+export type SocialNetwork = 'linkedin' | 'github' | 'instagram' | 'discord' | 'generic';
+
+/** A saved address, ready to show as a row. */
+export interface SocialLinkView {
+  network: SocialNetwork;
+  name: string;
+  /** Host and path, without the scheme. */
+  visible: string;
+  href: string;
+}
 
 /**
  * The caller's own extended profile, from GET /api/users/me/profile-details.
@@ -22,12 +40,17 @@ export interface ProfileDetails {
   emailVisibleToCourse: boolean;
   firstAccessAt: string | null;
   lastAccessAt: string | null;
+  /** Free-text workplace, or `null` until set. */
+  workplace: string | null;
+  /** Absolute profile addresses. Empty when none are set. */
+  socialLinks: string[];
 }
 
 /**
  * Partial update for PATCH /api/users/me/profile-details: a field left out
  * keeps its current value. `city` and `description` are cleared by sending a blank
- * string; `country` and `timeZone` cannot be cleared, only changed.
+ * string; `country` and `timeZone` cannot be cleared, only changed. `socialLinks`
+ * replaces the whole list; an empty array clears it.
  */
 export interface UpdateProfileDetailsRequest {
   country?: string;
@@ -35,6 +58,8 @@ export interface UpdateProfileDetailsRequest {
   description?: string;
   timeZone?: string;
   emailVisibleToCourse?: boolean;
+  workplace?: string;
+  socialLinks?: string[];
 }
 
 /** What the edit form holds; every text field is the raw input value. */
@@ -43,6 +68,9 @@ export interface ProfileDetailsFormValue {
   city: string;
   timeZone: string;
   emailVisibleToCourse: boolean;
+  workplace: string;
+  /** Four slots. Empty strings are not sent. */
+  socialLinks: readonly string[];
 }
 
 /** Same whitespace rule as the backend: trim and collapse runs of whitespace. */
@@ -56,6 +84,268 @@ const HTML_TAG = /<(?:\/?[A-Za-z]|[!?])/;
 /** Whether the text would be rejected by the backend for containing HTML. */
 export function containsHtml(value: string): boolean {
   return HTML_TAG.test(value);
+}
+
+/** A network the profile form has its own field for. */
+export type ProfileNetwork = Exclude<SocialNetwork, 'generic'>;
+
+/** One field per network, in the order the form and the read view show them. */
+export const PROFILE_NETWORKS: readonly ProfileNetwork[] = [
+  'linkedin',
+  'github',
+  'instagram',
+  'discord',
+];
+
+const KNOWN_NETWORKS: {
+  domain: string;
+  network: ProfileNetwork;
+  name: string;
+}[] = [
+  { domain: 'linkedin.com', network: 'linkedin', name: 'LinkedIn' },
+  { domain: 'github.com', network: 'github', name: 'GitHub' },
+  { domain: 'instagram.com', network: 'instagram', name: 'Instagram' },
+  { domain: 'discord.com', network: 'discord', name: 'Discord' },
+  { domain: 'discordapp.com', network: 'discord', name: 'Discord' },
+];
+
+/** GitHub paths that are site sections, not a person's profile. */
+const GITHUB_RESERVED = new Set([
+  'about',
+  'account',
+  'apps',
+  'codespaces',
+  'collections',
+  'contact',
+  'customer-stories',
+  'enterprise',
+  'events',
+  'explore',
+  'features',
+  'git-guides',
+  'issues',
+  'join',
+  'login',
+  'logout',
+  'marketplace',
+  'new',
+  'notifications',
+  'organizations',
+  'orgs',
+  'pricing',
+  'pulls',
+  'readme',
+  'search',
+  'security',
+  'settings',
+  'signup',
+  'site',
+  'sponsors',
+  'team',
+  'topics',
+  'trending',
+]);
+
+/** Instagram paths that are site sections, not a person's profile. */
+const INSTAGRAM_RESERVED = new Set([
+  'about',
+  'accounts',
+  'developer',
+  'direct',
+  'directory',
+  'emails',
+  'explore',
+  'legal',
+  'p',
+  'privacy',
+  'reel',
+  'reels',
+  'stories',
+  'tags',
+  'tv',
+]);
+
+/** `/in/{slug}`: 3 to 100 letters, digits or hyphens, not starting or ending with a hyphen. */
+const LINKEDIN_PROFILE = /^\/in\/[a-z0-9][a-z0-9-]{1,98}[a-z0-9]$/i;
+
+/** `/{username}`: GitHub's 1 to 39 character name, no leading, trailing or doubled hyphen. */
+const GITHUB_USER = /^\/[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){0,38}$/i;
+
+/** `/{username}`: Instagram's 1 to 30 character name, no leading, trailing or doubled dot. */
+const INSTAGRAM_USER = /^\/(?!\.)(?!.*\.\.)[a-z0-9._]{1,30}(?<!\.)$/i;
+
+/** Discord user profile: `/users/{id}`, the numeric id Discord copies (17 to 20 digits). */
+const DISCORD_USER = /^\/users\/\d{17,20}$/;
+
+const PROFILE_ERROR: Record<ProfileNetwork, string> = {
+  linkedin: 'profile.details.errors.linkedin',
+  github: 'profile.details.errors.github',
+  instagram: 'profile.details.errors.instagram',
+  discord: 'profile.details.errors.discord',
+};
+
+const UNSUPPORTED_LINK = 'profile.details.errors.unsupported';
+
+const DISCORD_INVITE = 'profile.details.errors.discordInvite';
+
+/** Host without a trailing dot or a leading `www.`. */
+function bareHost(hostname: string): string {
+  const host = hostname.toLowerCase().replace(/\.+$/, '');
+  return host.startsWith('www.') ? host.slice(4) : host;
+}
+
+function matchesDomain(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
+function knownNetwork(hostname: string): (typeof KNOWN_NETWORKS)[number] | undefined {
+  const host = bareHost(hostname);
+  return KNOWN_NETWORKS.find(item => matchesDomain(host, item.domain));
+}
+
+/** Path used to recognize a profile. A single trailing slash does not count. */
+function profilePath(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith('/')) return pathname.slice(0, -1);
+  return pathname || '/';
+}
+
+function isGitHubProfile(host: string, path: string): boolean {
+  const username = path.slice(1).toLowerCase();
+  return host === 'github.com' && GITHUB_USER.test(path) && !GITHUB_RESERVED.has(username);
+}
+
+function isInstagramProfile(host: string, path: string): boolean {
+  return (
+    host === 'instagram.com' &&
+    INSTAGRAM_USER.test(path) &&
+    !INSTAGRAM_RESERVED.has(path.slice(1).toLowerCase())
+  );
+}
+
+function isDiscordProfile(host: string, path: string): boolean {
+  return (host === 'discord.com' || host === 'discordapp.com') && DISCORD_USER.test(path);
+}
+
+/** Whether the address is a profile of that one network, not of another. */
+function isProfileOf(url: URL, network: ProfileNetwork): boolean {
+  const host = bareHost(url.hostname);
+  const path = profilePath(url.pathname);
+  if (network === 'linkedin')
+    return matchesDomain(host, 'linkedin.com') && LINKEDIN_PROFILE.test(path);
+  if (network === 'github') return isGitHubProfile(host, path);
+  if (network === 'instagram') return isInstagramProfile(host, path);
+  return isDiscordProfile(host, path);
+}
+
+function discordProfileError(host: string, path: string): string {
+  if (host === 'discord.gg' || path === '/invite' || path.startsWith('/invite/'))
+    return DISCORD_INVITE;
+  return PROFILE_ERROR.discord;
+}
+
+/**
+ * Message key when the address is not a LinkedIn, GitHub, Instagram or Discord profile.
+ * Empty when it is one of those profiles. The card translates the key.
+ */
+function knownProfileError(url: URL): string {
+  const host = bareHost(url.hostname);
+  const path = profilePath(url.pathname);
+  const known = knownNetwork(url.hostname);
+  if (known?.network === 'linkedin')
+    return LINKEDIN_PROFILE.test(path) ? '' : PROFILE_ERROR.linkedin;
+  if (known?.network === 'github') return isGitHubProfile(host, path) ? '' : PROFILE_ERROR.github;
+  if (known?.network === 'instagram') {
+    return isInstagramProfile(host, path) ? '' : PROFILE_ERROR.instagram;
+  }
+  if (known?.network === 'discord' || host === 'discord.gg') {
+    return isDiscordProfile(host, path) ? '' : discordProfileError(host, path);
+  }
+  return UNSUPPORTED_LINK;
+}
+
+interface ParsedHttpUrl {
+  url: URL;
+  /** What we store: the typed address, with `https://` added when it had no scheme. */
+  stored: string;
+}
+
+/**
+ * Parses an http(s) address. `null` when the text is blank, HTML, too long,
+ * or not an http(s) URL. Does not check that a known network is a profile.
+ */
+function parseHttpUrl(value: string): ParsedHttpUrl | null {
+  const trimmed = value.trim();
+  if (!trimmed || containsHtml(trimmed) || trimmed.length > SOCIAL_LINK_MAX_LENGTH) return null;
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (withScheme.length > SOCIAL_LINK_MAX_LENGTH) return null;
+  let url: URL;
+  try {
+    url = new URL(withScheme);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+  if (!url.hostname) return null;
+  return { url, stored: withScheme };
+}
+
+/**
+ * Turns what the person typed into the absolute URL the service stores.
+ * A blank slot is `null`. An address without a scheme is stored as `https://`.
+ * Returns `null` when the text is not an http(s) address, or when it is not a
+ * LinkedIn, GitHub, Instagram or Discord profile.
+ */
+export function normalizeSocialLink(value: string): string | null {
+  const parsed = parseHttpUrl(value);
+  if (!parsed || knownProfileError(parsed.url)) return null;
+  return parsed.stored;
+}
+
+/**
+ * Message key for one network's field. Empty when the slot is blank or a
+ * profile of that network. A GitHub address in the LinkedIn field is an error.
+ * The card translates the key.
+ */
+export function socialLinkError(value: string, network: ProfileNetwork): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (containsHtml(trimmed)) return 'profile.details.errors.html';
+  if (trimmed.length > SOCIAL_LINK_MAX_LENGTH) return 'profile.details.errors.maxLength';
+  const parsed = parseHttpUrl(trimmed);
+  if (!parsed) return 'profile.details.errors.http';
+  if (network === 'discord') {
+    const host = bareHost(parsed.url.hostname);
+    const path = profilePath(parsed.url.pathname);
+    if (host === 'discord.gg' || path === '/invite' || path.startsWith('/invite/')) {
+      return DISCORD_INVITE;
+    }
+  }
+  return isProfileOf(parsed.url, network) ? '' : PROFILE_ERROR[network];
+}
+
+/** How a stored address is drawn: mark, site name, and the part without the scheme. */
+export function describeSocialLink(url: string): SocialLinkView | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  const host = bareHost(parsed.hostname);
+  const path = `${parsed.pathname}${parsed.search}`.replace(/\/$/, '');
+  const visible = `${host}${path && path !== '/' ? path : ''}`;
+  const known = knownNetwork(parsed.hostname);
+  return {
+    network: known?.network ?? 'generic',
+    name: known?.name ?? host,
+    visible,
+    href: url,
+  };
+}
+
+function sameLinks(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((link, index) => link === right[index]);
 }
 
 /**
@@ -73,6 +363,15 @@ export function buildProfileDetailsUpdate(
 
   const city = normalizeText(form.city);
   if (city !== (current.city ?? '')) body.city = city;
+
+  const workplace = normalizeText(form.workplace);
+  if (workplace !== (current.workplace ?? '')) body.workplace = workplace;
+
+  const socialLinks = form.socialLinks
+    .map(link => normalizeSocialLink(link))
+    .filter((link): link is string => link !== null)
+    .filter((link, index, all) => all.indexOf(link) === index);
+  if (!sameLinks(socialLinks, current.socialLinks ?? [])) body.socialLinks = socialLinks;
 
   if (form.emailVisibleToCourse !== current.emailVisibleToCourse) {
     body.emailVisibleToCourse = form.emailVisibleToCourse;

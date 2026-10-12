@@ -17,6 +17,11 @@ const FILLED: ProfileDetails = {
   emailVisibleToCourse: true,
   firstAccessAt: null,
   lastAccessAt: null,
+  workplace: 'Mercado Libre',
+  socialLinks: [
+    'https://linkedin.com/in/ana-gomez',
+    'https://discord.com/users/944905106887766016',
+  ],
 };
 
 const NEVER_SET: ProfileDetails = {
@@ -27,6 +32,8 @@ const NEVER_SET: ProfileDetails = {
   emailVisibleToCourse: false,
   firstAccessAt: null,
   lastAccessAt: null,
+  workplace: null,
+  socialLinks: [],
 };
 
 describe('ProfileDetailsCardComponent', () => {
@@ -70,6 +77,14 @@ describe('ProfileDetailsCardComponent', () => {
       expect(text).toContain('Argentina');
       expect(text).toContain('Córdoba');
       expect(text).toContain('America/Argentina/Cordoba');
+      expect(text).toContain('Mercado Libre');
+      expect(text).toContain('LinkedIn');
+      expect(text).toContain('linkedin.com/in/ana-gomez');
+      expect(text).toContain('Discord');
+      expect(text).toContain('discord.com/users/944905106887766016');
+      expect(text).toContain('GitHub');
+      expect(text).toContain('Instagram');
+      expect(text).not.toContain('https://');
       // The description is part of the answer but not shown yet (task #4489).
       expect(text).not.toContain('Estudiante de la TUP');
       expect(text).not.toContain('Descripción');
@@ -81,7 +96,21 @@ describe('ProfileDetailsCardComponent', () => {
       const root = setUp(NEVER_SET);
 
       const rows = Array.from(root.querySelectorAll('dd')).map(dd => dd.textContent?.trim());
-      expect(rows).toEqual(['Sin especificar', 'Sin especificar', 'Sin especificar', 'No']);
+      expect(rows).toEqual([
+        'Sin especificar',
+        'Sin especificar',
+        'Sin especificar',
+        'Sin especificar',
+        'No',
+      ]);
+      expect(root.querySelectorAll('.social-link-empty').length).toBe(4);
+      expect(root.querySelectorAll('.social-visible')[0]?.textContent?.trim()).toBe(
+        'Sin especificar',
+      );
+      expect(root.textContent).toContain('LinkedIn');
+      expect(root.textContent).toContain('GitHub');
+      expect(root.textContent).toContain('Instagram');
+      expect(root.textContent).toContain('Discord');
     });
 
     it('treats a blank city (cleared by the user) as not specified', () => {
@@ -220,6 +249,36 @@ describe('ProfileDetailsCardComponent', () => {
       expect(emitted).toEqual([{ city: 'Villa María', emailVisibleToCourse: false }]);
     });
 
+    it('blocks the submit and explains when the address is not an allowed network', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      typeInto(root, '#profile-linkedin', 'https://translate.google.com/?hl=es');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain(
+        'Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).',
+      );
+      expect(emitted).toEqual([]);
+    });
+
+    it('blocks the submit and explains when a LinkedIn address is not a profile', () => {
+      const root = setUp(FILLED, true);
+      const emitted: UpdateProfileDetailsRequest[] = [];
+      fixture.componentInstance.saved.subscribe(body => emitted.push(body));
+
+      typeInto(root, '#profile-linkedin', 'https://linkedin.com/company/acme');
+      root.querySelector('form')?.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+
+      expect(root.textContent).toContain(
+        'Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).',
+      );
+      expect(emitted).toEqual([]);
+    });
+
     it('blocks the submit and explains when the city contains HTML', () => {
       const root = setUp(FILLED, true);
       const emitted: UpdateProfileDetailsRequest[] = [];
@@ -288,6 +347,10 @@ describe('ProfileDetailsCardComponent', () => {
       expect(labelOf('profile-country')).toBe('País');
       expect(labelOf('profile-city')).toBe('Ciudad');
       expect(labelOf('profile-time-zone')).toBe('Zona horaria');
+      expect(labelOf('profile-linkedin')).toBe('LinkedIn');
+      expect(labelOf('profile-github')).toBe('GitHub');
+      expect(labelOf('profile-instagram')).toBe('Instagram');
+      expect(labelOf('profile-discord')).toBe('Discord');
       expect(root.querySelector('#profile-country')?.tagName).toBe('SELECT');
       expect(root.querySelector('#profile-city')?.tagName).toBe('INPUT');
       expect(root.querySelector('#profile-time-zone')?.tagName).toBe('SELECT');
@@ -331,13 +394,13 @@ describe('ProfileDetailsCardComponent', () => {
 
     it('keeps the save-error alert region in place and empty until there is an error', () => {
       const root = setUp(FILLED, true);
-      const region = root.querySelector('[role="alert"]:not(#profile-city-error)');
+      const region = root.querySelector('#profile-save-error');
       expect(region?.textContent?.trim()).toBe('');
 
       fixture.componentRef.setInput('errorMessage', 'Ese país no existe.');
       fixture.detectChanges();
 
-      expect(root.querySelector('[role="alert"]:not(#profile-city-error)')).toBe(region);
+      expect(root.querySelector('#profile-save-error')).toBe(region);
       expect(region?.textContent).toContain('Ese país no existe.');
     });
 

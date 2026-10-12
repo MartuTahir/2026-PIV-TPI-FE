@@ -41,6 +41,8 @@ const DETAILS: ProfileDetails = {
   emailVisibleToCourse: false,
   firstAccessAt: '2026-09-01T12:00:00Z',
   lastAccessAt: '2026-10-01T15:30:00Z',
+  workplace: null,
+  socialLinks: [],
 };
 
 /** Stands in for the HttpResourceRef of the extended profile: a value that is there or not. */
@@ -328,9 +330,9 @@ describe('ProfilePageComponent (extended profile)', () => {
 
       submit(root);
 
-      // Country and time zone selects, city input and the generic-switch's native input.
+      // Country and time zone, city, workplace, four links, and the switch.
       const fields = Array.from(root.querySelectorAll('form select, form input'));
-      expect(fields.length).toBe(4);
+      expect(fields.length).toBe(9);
       for (const field of fields) {
         expect(field.matches(':disabled')).toBe(true);
       }

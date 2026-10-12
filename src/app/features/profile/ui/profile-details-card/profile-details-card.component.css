@@ -144,6 +144,86 @@
   overflow-wrap: anywhere;
 }
 
+.socials {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.socials-label {
+  margin: 0;
+  color: var(--tpi-text-secondary, #888);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.social-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (width >= 520px) {
+  .social-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.social-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.social-link:focus-visible {
+  outline: 2px solid var(--accent-secondary);
+  outline-offset: 2px;
+}
+
+.social-link-empty {
+  opacity: 0.72;
+}
+
+.social-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  color: var(--tpi-text-secondary, #888);
+  background: color-mix(in srgb, var(--tpi-surface, #fff) 50%, var(--tpi-bg, #000));
+  border: 1px solid var(--tpi-border, #ddd);
+  border-radius: 0.4rem;
+}
+
+.social-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.social-name {
+  color: var(--tpi-text-secondary, #888);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.social-visible {
+  color: var(--accent-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
