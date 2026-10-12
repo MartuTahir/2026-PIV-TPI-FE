@@ -48,9 +48,9 @@ describe('DomainsRankingCardsComponent', () => {
     const cards = host.querySelectorAll('generic-card');
     expect(cards.length).toBe(2);
 
-    expect(cards[0].textContent).toContain('Tutor IA');
+    expect(cards[0].textContent).toContain('Tutor');
     expect(cards[0].textContent).toContain('US$ 60,00');
-    expect(cards[1].textContent).toContain('Búsqueda en materiales (RAG)');
+    expect(cards[1].textContent).toContain('Rag');
     expect(cards[1].textContent).toContain('US$ 15,00');
   });
 

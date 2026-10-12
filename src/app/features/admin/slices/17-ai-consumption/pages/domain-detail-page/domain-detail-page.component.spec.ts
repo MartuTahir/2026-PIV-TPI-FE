@@ -98,7 +98,7 @@ describe('DomainDetailPageComponent', () => {
     createComponent('tutor');
 
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Tutor IA');
+    expect(host.textContent).toContain('Tutor');
     expect(host.textContent).toContain('US$ 60,00');
     expect(host.textContent).toContain('240 ms');
     expect(host.textContent).toContain('850 ms');

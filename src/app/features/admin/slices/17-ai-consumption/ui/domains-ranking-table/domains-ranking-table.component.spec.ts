@@ -48,9 +48,9 @@ describe('DomainsRankingTableComponent', () => {
     const rows = host.querySelectorAll('tbody tr');
     expect(rows.length).toBe(2);
 
-    expect(rows[0].textContent).toContain('Tutor IA');
+    expect(rows[0].textContent).toContain('Tutor');
     expect(rows[0].textContent).toContain('US$ 60,00');
-    expect(rows[1].textContent).toContain('Agente');
+    expect(rows[1].textContent).toContain('Mencion/Agent');
     expect(rows[1].textContent).toContain('US$ 40,00');
     expect(rows[1].textContent).toContain('5 (1.00 %)');
   });

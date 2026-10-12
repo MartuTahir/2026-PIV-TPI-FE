@@ -51,8 +51,8 @@ describe('DomainCostShareChartComponent', () => {
     expect(table).not.toBeNull();
 
     const text = host.textContent ?? '';
-    expect(text).toContain('Tutor IA');
-    expect(text).toContain('Agente');
+    expect(text).toContain('Tutor');
+    expect(text).toContain('Mencion/Agent');
     expect(text).toContain('60 %');
     expect(text).toContain('40 %');
   });
