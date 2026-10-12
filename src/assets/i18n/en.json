@@ -5537,5 +5537,308 @@
     "nextLetter": "Next letter",
     "cancel": "Cancel",
     "create": "Create challenge and add {{ count }} questions to the quiz"
+  },
+  "theoryBank": {
+    "errors": {
+      "item": {
+        "statement": {
+          "required": "The statement cannot be empty"
+        },
+        "type": {
+          "required": "The question type is required",
+          "deferred": "This question type is deferred and cannot be used yet"
+        },
+        "payload": {
+          "required": "The content setup is required",
+          "inconsistent": "The content does not match the question type",
+          "multiple_choice": {
+            "options_min_size": "You must enter at least 2 options",
+            "options_must_be_text": "All the options must be text",
+            "options_duplicated": "Some options are repeated"
+          },
+          "true_false": {
+            "must_be_object": "The true or false setup is not valid"
+          },
+          "matching": {
+            "elements_must_be_text": "All the elements must be text",
+            "left_required": "You must enter at least one element on the left",
+            "right_required": "You must enter at least one element on the right",
+            "duplicate_left_elements": "There are duplicated elements in the left column",
+            "duplicate_right_elements": "There are duplicated elements in the right column"
+          },
+          "ordering": {
+            "items_min_size": "You must enter at least 2 items to order",
+            "items_must_be_text": "All the items must be text",
+            "items_duplicated": "Some items are repeated"
+          },
+          "open_answer": {
+            "instructions_required": "The prompt is missing"
+          },
+          "short_answer": {
+            "must_be_object": "The short answer setup is not valid"
+          },
+          "numeric": {
+            "must_be_object": "The numeric setup is not valid"
+          },
+          "missing_word": {
+            "interaction_invalid": "The interaction type is not valid",
+            "text_required": "The text with gap markers is required",
+            "gaps_min_size": "You must set up at least one gap",
+            "gaps_marker_mismatch": "The number of ___ markers does not match the configured gaps",
+            "options_min_size": "Each gap must have at least 2 options"
+          },
+          "drag_and_drop_image": {
+            "image_url_required": "The background image is missing",
+            "image_url_invalid": "The image address is not valid"
+          },
+          "colliding_keys": "The content carries the same datum twice",
+          "option_ids": {
+            "must_be_text": "The option identifiers must be text",
+            "size_mismatch": "There must be one identifier per option",
+            "blank": "An option has no identifier",
+            "too_long": "An option identifier is too long",
+            "duplicated": "Some option identifiers are repeated"
+          },
+          "cloze": {
+            "text_required": "The text with the blanks cannot be empty",
+            "blanks_mismatch": "There must be one setup for each ___ of the text"
+          },
+          "calculated": {
+            "must_be_object": "The calculated question setup is not valid",
+            "formula_must_be_in_criterion": "The formula goes in the grading criterion, not in the content",
+            "variables_required": "You must declare at least one variable",
+            "too_many_variables": "It can have at most 10 variables",
+            "variable_duplicated": "Two variables have the same name",
+            "variable_must_be_object": "Each variable must have a name, minimum, maximum and type",
+            "variable_name_invalid": "The variable name is not valid: letters, numbers or underscore, not starting with a number",
+            "variable_name_reserved": "That name is reserved for the formula (for example pi, e or sqrt)",
+            "variable_type_required": "Choose whether the variable is an integer or a decimal",
+            "variable_type_invalid": "The variable type is not valid",
+            "variable_range_invalid": "The minimum must be a number lower than the maximum",
+            "variable_range_too_large": "The variable bounds are too large (up to 1,000,000,000)",
+            "variable_range_not_integer": "An integer variable needs integer bounds",
+            "variable_range_too_precise": "A decimal variable allows up to 2 decimals in its bounds",
+            "unused_variable_declared": "Some declared variables are not used by the formula"
+          },
+          "calculated_simple": {
+            "single_variable_only": "The simple calculated question must have exactly one variable"
+          }
+        },
+        "criterion": {
+          "required": "The grading criterion is required",
+          "multiple_choice": {
+            "correct_index_required": "You must mark the correct option",
+            "correct_index_out_of_range": "The selected correct option is not valid",
+            "scoring_mode_invalid": "The grading mode is not valid",
+            "weights_must_be_array": "The option weights are not valid",
+            "weights_count_mismatch": "There must be one weight per option",
+            "weights_out_of_range": "Each weight must be a whole number between -100 and 100 %",
+            "positive_weights_must_sum_100": "The correct options must add up to 100 %",
+            "correct_indexes_required": "Mark at least one correct option",
+            "correct_indexes_out_of_range": "An option marked as correct does not exist or is repeated"
+          },
+          "scoring": {
+            "must_be_object": "The grading setup is not valid",
+            "floor_invalid": "The penalty must be 0 or -100 %"
+          },
+          "true_false": {
+            "correct_value_required": "You must choose whether the statement is true or false"
+          },
+          "matching": {
+            "pairs_required": "You must define the matching pairs",
+            "duplicate_left": "A left element cannot be matched to two right ones",
+            "unknown_left_element": "The pair contains a left element that does not exist",
+            "unknown_right_element": "The pair contains a right element that does not exist",
+            "unpaired_left_element": "All the left elements must be matched"
+          },
+          "ordering": {
+            "order_required": "You must define the correct order",
+            "unknown_element": "The order contains an item that does not exist",
+            "duplicate_element": "The order repeats an item",
+            "missing_element": "The order is missing an item"
+          },
+          "open_answer": {
+            "must_be_object": "The rubric is not valid",
+            "rubric_must_be_text": "The rubric must be text"
+          },
+          "short_answer": {
+            "answers_min_size": "You must enter at least one valid answer",
+            "answers_must_be_text": "All the answers must be text",
+            "answers_must_not_be_blank": "The answers cannot be blank"
+          },
+          "numeric": {
+            "expected_value_required": "You must enter an expected numeric value",
+            "tolerance_required": "You must enter a tolerance margin",
+            "tolerance_negative": "The tolerance cannot be negative"
+          },
+          "missing_word": {
+            "gaps_count_mismatch": "The grading criteria do not match the gaps",
+            "correct_index_out_of_range": "The correct option of a gap is out of range"
+          },
+          "colliding_keys": "The grading criterion carries the same datum twice",
+          "cloze": {
+            "blanks_required": "There must be at least one blank",
+            "unsupported_subtype": "The type of a blank is not valid",
+            "total_points_required": "The total score is missing",
+            "points_required": "Each blank needs its points",
+            "points_must_be_positive": "The points of each blank must be greater than 0",
+            "points_sum_mismatch": "The points of the blanks must add up to the total"
+          },
+          "calculated": {
+            "must_be_object": "The calculated question criterion is not valid",
+            "formula_required": "The formula is missing",
+            "formula_too_long": "The formula is too long (up to 500 characters)",
+            "formula_invalid": "The formula is not valid: check the operators and the parentheses",
+            "undeclared_variable_in_formula": "The formula uses a variable that is not declared",
+            "formula_not_finite_in_range": "The formula does not give a valid number with some values of the variables (for example, it divides by zero)",
+            "tolerance_required": "The tolerance is missing",
+            "tolerance_negative": "The tolerance cannot be negative",
+            "tolerance_positive_required": "With decimal results, the tolerance must be greater than 0"
+          },
+          "calculated_simple": {
+            "formula_not_linear": "The simple calculated question must be linear, of the form a * x + b"
+          },
+          "calculated_multiple_choice": {
+            "distractor_count_invalid": "The number of distractors must be a whole number from 2 to 5",
+            "distractors_not_distinct": "Distractors that differ from each other and from the correct one cannot be built: change the ranges or the formula"
+          }
+        },
+        "edit": {
+          "option_id_reused": "An option changed both its text and whether it is correct: it is now another option. Create a new question",
+          "teacher_review_in_immediate_content": "The question is in an immediate-grading content and cannot switch to teacher grading"
+        }
+      },
+      "content": {
+        "wizard": {
+          "multiple_choice_only": "The question is in a wizard quiz and has to stay multiple choice",
+          "min_options": "The question is in a wizard quiz and needs at least 4 options",
+          "single_correct": "The question is in a wizard quiz: it must have a single correct option, with no partial score",
+          "penalty_not_allowed": "The question is in a wizard quiz: a wrong answer cannot subtract points",
+          "attempts_in_progress": "Some students already answered this question in a wizard quiz they have not finished yet: how it is graded cannot be changed until they finish. You can fix the texts, or recompose the challenge to use the fixed question"
+        }
+      }
+    },
+    "type": {
+      "MULTIPLE_CHOICE": "Multiple choice",
+      "TRUE_FALSE": "True or false",
+      "MATCHING": "Matching",
+      "ORDERING": "Ordering",
+      "SHORT_ANSWER": "Short answer",
+      "NUMERIC": "Numeric",
+      "MISSING_WORD": "Missing word",
+      "RANDOM_MATCHING": "Random matching",
+      "OPEN_ANSWER": "Open answer",
+      "CLOZE": "Nested answers (Cloze)",
+      "CALCULATED": "Calculated",
+      "CALCULATED_SIMPLE": "Simple calculated",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculated multiple choice"
+    },
+    "unexpected": "An unexpected error occurred while processing the request",
+    "serverValidation": "Validation error on the server"
+  },
+  "theoryBankUi": {
+    "title": "Question bank",
+    "countOne": "{{ n }} question",
+    "countMany": "{{ n }} questions",
+    "generate": "Generate with AI",
+    "newQuestion": "New question",
+    "createdNumbered": "Question #{{ id }} created",
+    "created": "Question created",
+    "close": "Close",
+    "searchLabel": "Search by statement",
+    "searchPlaceholder": "E.g.: encapsulation",
+    "search": "Search",
+    "clear": "Clear",
+    "typeLabel": "Question type",
+    "sortLabel": "Sort by",
+    "searching": "Looking for your questions...",
+    "loadFailedTitle": "We could not load the bank",
+    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "retry": "Retry",
+    "clearSearch": "Clear search",
+    "refreshFailedTitle": "We could not update the questions",
+    "refreshFailedBody": "The service did not respond while filtering. Try again in a few seconds.",
+    "pagerLabel": "Bank pagination",
+    "allTypes": "All types",
+    "emptySearch": "No question matches «{{ search }}»",
+    "emptyType": "You have no {{ type }} questions",
+    "emptyBank": "You have not added any question yet",
+    "emptyTryOther": "Try other words or another question type.",
+    "emptyStart": "When you add a question, it will appear here with its version number.",
+    "sort": {
+      "newest": "Newest first",
+      "oldest": "Oldest first",
+      "recentlyEdited": "Most recently edited",
+      "leastRecentlyEdited": "Edited longest ago",
+      "statementAsc": "Statement A to Z",
+      "statementDesc": "Statement Z to A",
+      "mostVersions": "Most versions first"
+    },
+    "table": {
+      "unused": "Unused",
+      "usedOne": "Used in {{ n }} quiz",
+      "usedMany": "Used in {{ n }} quizzes",
+      "version": "v{{ number }} of {{ total }}",
+      "empty": "There are no questions on this page.",
+      "statement": "Statement",
+      "type": "Type",
+      "versionHeader": "Version",
+      "usage": "Usage",
+      "lastEdit": "Last edit"
+    },
+    "pager": {
+      "defaultLabel": "Pagination",
+      "previous": "‹ Previous",
+      "next": "Next ›",
+      "status": "Page {{ page }} of {{ total }}"
+    },
+    "editor": {
+      "backToBank": "Back to the question bank",
+      "editTitle": "Edit question",
+      "newTitle": "New question",
+      "version": "v{{ number }} of {{ total }}",
+      "discard": "Retire",
+      "loading": "Loading the question data...",
+      "attention": "Attention",
+      "success": "Success",
+      "typeLabel": "Question type",
+      "cancel": "Cancel",
+      "saving": "Saving...",
+      "saveAs": "Save as v{{ number }}",
+      "create": "Create question",
+      "confirmTitle": "Confirm Question Retirement",
+      "identifier": "Identifier #{{ id }}",
+      "warningStrong": "Attention:",
+      "warningBefore": "This action will",
+      "warningLogical": "logically retire",
+      "warningAfter": "the question from the pedagogical bank.",
+      "detail": "The question will no longer be available for new quizzes, but all previous versions and the associated student submissions are kept intact.",
+      "discarding": "Retiring...",
+      "confirm": "Confirm Retirement",
+      "notFound": "The question does not exist or is not yours.",
+      "loadFailed": "The question could not be loaded",
+      "updated": "Question updated successfully. New version created: v{{ number }}.",
+      "discardFailed": "The question could not be retired"
+    }
+  },
+  "theoryQuestion": {
+    "true": "True",
+    "false": "False",
+    "points": "{{ points }} pts",
+    "unsupportedTitle": "Question type with no answer in this front end",
+    "unsupportedBody": "A question of type {{ type }} cannot be answered from here yet.",
+    "answerShort": "Your answer",
+    "answerOpen": "Write your answer",
+    "answerNumeric": "Your numeric answer",
+    "choose": "Choose",
+    "number": "Number",
+    "choosePair": "Choose the match",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "gap": "Gap {{ n }}",
+    "gapUnavailable": "Gap not available in this front end",
+    "viewShort": "Short answer",
+    "viewNumeric": "Numeric answer",
+    "viewOpen": "Open answer"
   }
 }

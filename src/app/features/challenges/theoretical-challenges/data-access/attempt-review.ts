@@ -22,7 +22,7 @@ import {
   StudentContent,
   StudentQuestion,
 } from './student-attempt.models';
-import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from './theory-bank.models';
+import { THEORY_ITEM_TYPES, TheoryItemType } from './theory-bank.models';
 
 /** Translates a key of the i18n dictionary; the page hands it over, so this file stays pure. */
 export type ReviewTranslate = (key: string, params?: Record<string, string | number>) => string;
@@ -221,7 +221,9 @@ export const buildAttemptReview = (
       itemVersionId: question.itemVersionId,
       statement: question.statement,
       type: question.type,
-      typeLabel: THEORY_ITEM_TYPE_LABELS[question.type as TheoryItemType] ?? question.type,
+      typeLabel: THEORY_ITEM_TYPES.includes(question.type as TheoryItemType)
+        ? t(`theoryBank.type.${question.type}`)
+        : question.type,
       variables: variablesOf(question),
       answered: lines.length > 0,
       lines,

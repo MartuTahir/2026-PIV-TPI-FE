@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -5,6 +6,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BankPagerComponent } from './bank-pager.component';
 
 describe('BankPagerComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   let fixture: ComponentFixture<BankPagerComponent>;
   let emitted: number[];
 
