@@ -5840,5 +5840,108 @@
     "viewShort": "Short answer",
     "viewNumeric": "Numeric answer",
     "viewOpen": "Open answer"
+  },
+  "attemptResult": {
+    "outcome": {
+      "pending": "Pending grading",
+      "correct": "Correct",
+      "partial": "Partially correct",
+      "incorrect": "Incorrect",
+      "penalized": "Incorrect, with penalty"
+    },
+    "notice": {
+      "DEADLINE_PASSED": {
+        "title": "Pending grading",
+        "message": "The deadline passed. If you have not submitted yet, submit now: the answers you saved before the deadline are taken."
+      },
+      "UNDER_REVIEW": {
+        "title": "Being graded by the teacher",
+        "message": "This challenge has questions a teacher grades. You will see your grade when they do."
+      },
+      "NO_ANSWERS": {
+        "title": "Submitted without answers",
+        "message": "The attempt was closed with no saved answer, so there is nothing to grade."
+      },
+      "CORRECTION_EXPIRED": {
+        "title": "The grading deadline passed",
+        "message": "The teacher did not grade this challenge in time, so the attempt was closed without a grade."
+      }
+    },
+    "question": "Question",
+    "result": "Result",
+    "partialCorrection": "Partial grading",
+    "yourGrade": "Your grade:",
+    "correctOne": "{{ correct }} of {{ total }} question correct",
+    "correctMany": "{{ correct }} of {{ total }} questions correct",
+    "detail": "Detail by question",
+    "points": "{{ points }} pts"
+  },
+  "quizList": {
+    "correction": {
+      "IMMEDIATE": "Immediate",
+      "DEFERRED": "Deferred"
+    },
+    "mode": {
+      "CLASSIC": "Classic",
+      "ARCADE": "Arcade"
+    },
+    "empty": "You have not built any quiz yet.",
+    "columnMode": "Mode",
+    "columnCorrection": "Grading",
+    "columnPoints": "Score",
+    "columnScale": "Scale",
+    "columnQuestions": "Questions",
+    "columnCreated": "Created"
+  },
+  "myQuizzes": {
+    "title": "My quizzes",
+    "searching": "Looking for your quizzes...",
+    "loadFailedTitle": "We could not load your quizzes",
+    "loadFailedBody": "The theoretical challenges service did not respond. Try again in a few seconds.",
+    "retry": "Retry",
+    "emptyTitle": "You have not built any quiz yet",
+    "emptyDescription": "Choose questions from your bank and build your first quiz."
+  },
+  "presentationMode": {
+    "legend": "Play mode",
+    "classicLocked": "A classic quiz cannot become arcade.",
+    "classicLabel": "Classic",
+    "classicDescription": "All the questions on a single page, as until now.",
+    "arcadeLabel": "Arcade",
+    "arcadeDescription": "A 2D walkway: the student's pet walks and the characters ask the questions.",
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
+  },
+  "typewriter": {
+    "saved": "Answer saved: {{ text }}",
+    "empty": "(empty)"
+  },
+  "practicalLabels": {
+    "correctionReason": {
+      "STUDENT_NO_COMPILE": "Your code does not compile.",
+      "ENVIRONMENT_COMPILE_ERROR": "The challenge tests do not compile because of an environment problem.",
+      "STUDENT_JVM_EXIT": "Your code ended the virtual machine before the tests ran.",
+      "ENVIRONMENT_UNEXPECTED_EXIT": "The execution environment ended unexpectedly.",
+      "RETRY_EXHAUSTED": "The environment did not return results in time. It is pending review."
+    },
+    "modality": {
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algorithm with automatic tests",
+      "REFACTORING": "Refactoring",
+      "TIMED_HACKATHON": "Hackathon with a time limit",
+      "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Architecture or microservices modeling",
+      "CODE_COMPLETION": "Code block completion",
+      "BUG_HUNTING": "Find the bug",
+      "VIRTUAL_PEER_CODE_REVIEW": "Code review simulation"
+    },
+    "difficulty": {
+      "BASIC": "Basic",
+      "MEDIUM": "Medium",
+      "ADVANCED": "Advanced"
+    },
+    "contextTitle": "Statement",
+    "modalityTerm": "Modality",
+    "languageTerm": "Language",
+    "difficultyTerm": "Difficulty",
+    "resources": "Enabled resources",
+    "noResources": "There are no additional resources to show."
   }
 }

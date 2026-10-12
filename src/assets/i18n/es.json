@@ -5840,5 +5840,108 @@
     "viewShort": "Respuesta corta",
     "viewNumeric": "Respuesta numérica",
     "viewOpen": "Respuesta abierta"
+  },
+  "attemptResult": {
+    "outcome": {
+      "pending": "Pendiente de corrección",
+      "correct": "Correcta",
+      "partial": "Parcialmente correcta",
+      "incorrect": "Incorrecta",
+      "penalized": "Incorrecta, con penalización"
+    },
+    "notice": {
+      "DEADLINE_PASSED": {
+        "title": "Pendiente de corrección",
+        "message": "Venció el plazo. Si todavía no entregaste, entregá ahora: se toman las respuestas que guardaste antes del plazo."
+      },
+      "UNDER_REVIEW": {
+        "title": "En corrección por el profesor",
+        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota cuando lo haga."
+      },
+      "NO_ANSWERS": {
+        "title": "Entregado sin respuestas",
+        "message": "El intento se cerró sin ninguna respuesta guardada, así que no hay nada para corregir."
+      },
+      "CORRECTION_EXPIRED": {
+        "title": "Venció el plazo de corrección",
+        "message": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota."
+      }
+    },
+    "question": "Pregunta",
+    "result": "Resultado",
+    "partialCorrection": "Corrección parcial",
+    "yourGrade": "Tu nota:",
+    "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
+    "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
+    "detail": "Detalle por pregunta",
+    "points": "{{ points }} pts"
+  },
+  "quizList": {
+    "correction": {
+      "IMMEDIATE": "Inmediata",
+      "DEFERRED": "Diferida"
+    },
+    "mode": {
+      "CLASSIC": "Clásico",
+      "ARCADE": "Arcade"
+    },
+    "empty": "Todavía no armaste ningún cuestionario.",
+    "columnMode": "Modo",
+    "columnCorrection": "Corrección",
+    "columnPoints": "Puntaje",
+    "columnScale": "Escala",
+    "columnQuestions": "Preguntas",
+    "columnCreated": "Creado"
+  },
+  "myQuizzes": {
+    "title": "Mis cuestionarios",
+    "searching": "Buscando tus cuestionarios...",
+    "loadFailedTitle": "No pudimos traer tus cuestionarios",
+    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "Todavía no armaste ningún cuestionario",
+    "emptyDescription": "Elegí preguntas de tu banco y armá tu primer cuestionario."
+  },
+  "presentationMode": {
+    "legend": "Modo de juego",
+    "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
+    "classicLabel": "Clásico",
+    "classicDescription": "Todas las preguntas en una sola página, como hasta ahora.",
+    "arcadeLabel": "Arcade",
+    "arcadeDescription": "Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.",
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
+  },
+  "typewriter": {
+    "saved": "Respuesta guardada: {{ text }}",
+    "empty": "(vacía)"
+  },
+  "practicalLabels": {
+    "correctionReason": {
+      "STUDENT_NO_COMPILE": "Tu código no compila.",
+      "ENVIRONMENT_COMPILE_ERROR": "Las pruebas del desafío no compilan por un problema del entorno.",
+      "STUDENT_JVM_EXIT": "Tu código terminó la máquina virtual antes de correr las pruebas.",
+      "ENVIRONMENT_UNEXPECTED_EXIT": "El entorno de ejecución terminó de forma inesperada.",
+      "RETRY_EXHAUSTED": "El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión."
+    },
+    "modality": {
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo con pruebas automáticas",
+      "REFACTORING": "Refactorización",
+      "TIMED_HACKATHON": "Hackathon con límite de tiempo",
+      "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
+      "CODE_COMPLETION": "Completado de bloques de código",
+      "BUG_HUNTING": "Encontrá el bug",
+      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review"
+    },
+    "difficulty": {
+      "BASIC": "Básica",
+      "MEDIUM": "Media",
+      "ADVANCED": "Avanzada"
+    },
+    "contextTitle": "Consigna",
+    "modalityTerm": "Modalidad",
+    "languageTerm": "Lenguaje",
+    "difficultyTerm": "Dificultad",
+    "resources": "Recursos habilitados",
+    "noResources": "No hay recursos adicionales para mostrar."
   }
 }
