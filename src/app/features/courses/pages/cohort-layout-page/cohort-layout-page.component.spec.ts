@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortLayoutPageComponent', () => {
   let fixture: ComponentFixture<CohortLayoutPageComponent>;
@@ -24,7 +25,7 @@ describe('CohortLayoutPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
-      providers: [CohortContextFacade, provideRouter([])],
+      providers: [provideSpanishI18n(), CohortContextFacade, provideRouter([])],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { CourseCardComponent } from '../../../../core/ui/course-card/course-card.component';
 import { StudentCourse } from '../../data-access/student-courses.models';
 
@@ -17,7 +18,7 @@ import { StudentCourse } from '../../data-access/student-courses.models';
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericButton, GenericCard, CourseCardComponent],
+  imports: [GenericButton, GenericCard, CourseCardComponent, TPipe],
   template: `
     @if (view() === 'list') {
       <generic-card padding="none">
@@ -41,10 +42,10 @@ import { StudentCourse } from '../../data-access/student-courses.models';
               variant="secondary"
               size="sm"
               type="button"
-              [ariaLabel]="'Chat del curso: ' + course().name"
+              [ariaLabel]="'courses.student.chatAria' | t: { name: course().name }"
               (click)="chatOpened.emit(course().id)"
             >
-              Chat
+              {{ 'courses.student.chat' | t }}
             </generic-button>
           </div>
         </article>

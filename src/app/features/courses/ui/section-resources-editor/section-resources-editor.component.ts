@@ -16,6 +16,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CourseContent } from '../../data-access/course-content.models';
 
+import { TPipe } from '../../../../core/i18n';
 export interface ExternalContentFormValue {
   type: 'LINK' | 'VIDEO_EXTERNAL';
   title: string;
@@ -27,6 +28,7 @@ export interface ExternalContentFormValue {
   selector: 'app-section-resources-editor',
   standalone: true,
   imports: [
+    TPipe,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -41,48 +43,57 @@ export interface ExternalContentFormValue {
   template: `
     <section class="resources-editor" aria-labelledby="resources-title">
       <header>
-        <h2 id="resources-title">Recursos de la sección</h2>
-        <p>Publicá archivos, enlaces o videos externos para los estudiantes.</p>
+        <h2 id="resources-title">{{ 'courses.resourcesEditor.recursosDeLaSeccion' | t }}</h2>
+        <p>{{ 'courses.resourcesEditor.publicaArchivosEnlacesOVideos' | t }}</p>
       </header>
 
       @if (requestError()) {
-        <generic-callout tone="danger" title="No se pudo completar la operación">
+        <generic-callout tone="danger" [title]="'courses.resourcesEditor.noSePudoCompletarLa' | t">
           <p>{{ requestError() }}</p>
         </generic-callout>
       }
 
       @if (uploading()) {
         <section class="upload-state" aria-live="polite" aria-busy="true">
-          <generic-progress [value]="1" [max]="3" label="Publicando recurso" [showValue]="true" />
-          <p>Estamos subiendo y confirmando el recurso. No cierres esta página.</p>
+          <generic-progress
+            [value]="1"
+            [max]="3"
+            [label]="'courses.resourcesEditor.publicandoRecurso' | t"
+            [showValue]="true"
+          />
+          <p>{{ 'courses.resourcesEditor.estamosSubiendoYConfirmandoEl' | t }}</p>
         </section>
       } @else {
         <section class="publish-panel" aria-labelledby="publish-title">
-          <h3 id="publish-title">Agregar un recurso</h3>
+          <h3 id="publish-title">{{ 'courses.resourcesEditor.agregarUnRecurso' | t }}</h3>
           <generic-select
-            label="Tipo de recurso"
+            [label]="'courses.resourcesEditor.tipoDeRecurso' | t"
             [options]="resourceTypeOptions"
             [value]="selectedType()"
             (valueChange)="setSelectedType($event)"
           />
           @if (selectedType() === 'FILE') {
             <generic-button variant="primary" (click)="fileModalOpen.set(true)">
-              Elegir archivo
+              {{ 'courses.resourcesEditor.elegirArchivo' | t }}
             </generic-button>
             <p class="hint">
-              PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.
+              {{ 'courses.resourcesEditor.pdfWordExcelPowerpointCsv' | t }}
             </p>
           } @else {
-            <generic-input label="Título" [value]="title()" (valueChange)="title.set($event)" />
             <generic-input
-              label="URL"
+              [label]="'courses.resourcesEditor.titulo' | t"
+              [value]="title()"
+              (valueChange)="title.set($event)"
+            />
+            <generic-input
+              [label]="'courses.resourcesEditor.url' | t"
               type="url"
-              placeholder="https://..."
+              [placeholder]="'courses.resourcesEditor.https' | t"
               [value]="externalUrl()"
               (valueChange)="externalUrl.set($event)"
             />
             <generic-button variant="primary" (click)="submitExternal()">
-              Publicar recurso
+              {{ 'courses.resourcesEditor.publicarRecurso' | t }}
             </generic-button>
           }
         </section>
@@ -90,28 +101,28 @@ export interface ExternalContentFormValue {
 
       <generic-modal
         [open]="fileModalOpen()"
-        title="Subir archivo"
-        subtitle="El archivo se publicará en esta sección."
-        closeLabel="Cerrar selección de archivo"
+        [title]="'courses.resourcesEditor.subirArchivo' | t"
+        [subtitle]="'courses.resourcesEditor.elArchivoSePublicaraEn' | t"
+        [closeLabel]="'courses.resourcesEditor.cerrarSeleccionDeArchivo' | t"
         (openChange)="onFileModalOpenChange($event)"
       >
         <div class="file-picker-content">
           <generic-import-button
-            label="Seleccionar archivo"
+            [label]="'courses.resourcesEditor.seleccionarArchivo' | t"
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
             [multiple]="false"
             (filesSelected)="selectFiles($event)"
           />
-          <p class="hint">PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.</p>
+          <p class="hint">{{ 'courses.resourcesEditor.pdfWordExcelPowerpointCsv' | t }}</p>
           @if (selectedFiles()[0]; as selectedFile) {
             <p class="selected-file" role="status">
-              Archivo seleccionado:
+              {{ 'courses.resourcesEditor.archivoSeleccionado' | t }}
               <strong>{{ selectedFile.name }}</strong>
             </p>
           }
         </div>
         <generic-button footer variant="ghost" type="button" (click)="closeFileModal()">
-          Cancelar
+          {{ 'courses.resourcesEditor.cancelar' | t }}
         </generic-button>
         <generic-button
           footer
@@ -120,7 +131,7 @@ export interface ExternalContentFormValue {
           [disabled]="selectedFiles().length !== 1"
           (click)="submitFile()"
         >
-          Publicar archivo
+          {{ 'courses.resourcesEditor.publicarArchivo' | t }}
         </generic-button>
       </generic-modal>
 
@@ -129,13 +140,17 @@ export interface ExternalContentFormValue {
         aria-labelledby="published-resources-title"
         [attr.aria-busy]="loading()"
       >
-        <h3 id="published-resources-title">Recursos publicados</h3>
+        <h3 id="published-resources-title">
+          {{ 'courses.resourcesEditor.recursosPublicados' | t }}
+        </h3>
         @if (loading()) {
-          <div class="loading"><generic-spinner label="Cargando recursos de la sección..." /></div>
+          <div class="loading">
+            <generic-spinner [label]="'courses.resourcesEditor.cargandoRecursosDeLaSeccion' | t" />
+          </div>
         } @else if (contents().length === 0) {
           <generic-empty-state
-            title="Todavía no hay recursos"
-            description="Cuando publiques un archivo, enlace o video, aparecerá aquí."
+            [title]="'courses.resourcesEditor.todaviaNoHayRecursos' | t"
+            [description]="'courses.resourcesEditor.cuandoPubliquesUnArchivoEnlace' | t"
           />
         } @else {
           <ul>
@@ -148,7 +163,7 @@ export interface ExternalContentFormValue {
                 <div class="resource-actions">
                   @if (content.externalUrl; as url) {
                     <a [href]="url" target="_blank" rel="noopener noreferrer">
-                      Abrir
+                      {{ 'courses.resourcesEditor.abrir' | t }}
                       <span class="sr-only">{{ content.title }}</span>
                     </a>
                   }
@@ -157,7 +172,7 @@ export interface ExternalContentFormValue {
                     size="sm"
                     (click)="deleteRequested.emit(content.id)"
                   >
-                    Eliminar
+                    {{ 'courses.resourcesEditor.eliminar' | t }}
                   </generic-button>
                 </div>
               </li>

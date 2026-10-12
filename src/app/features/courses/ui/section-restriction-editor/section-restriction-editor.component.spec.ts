@@ -3,12 +3,14 @@ import { vi } from 'vitest';
 
 import { SectionRestrictionConfiguration } from '../../data-access/course-section.models';
 import { SectionRestrictionEditorComponent } from './section-restriction-editor.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('SectionRestrictionEditorComponent', () => {
   let fixture: ComponentFixture<SectionRestrictionEditorComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionRestrictionEditorComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionRestrictionEditorComponent);

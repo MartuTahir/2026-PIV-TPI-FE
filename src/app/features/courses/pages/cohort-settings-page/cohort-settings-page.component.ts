@@ -37,6 +37,7 @@ import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+import { TPipe } from '../../../../core/i18n';
 const ACTIVATION_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   'Only a DRAFT Course Cohort can be activated':
     'Solo se puede activar una cohorte que se encuentre en estado Borrador.',
@@ -98,6 +99,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-settings-page',
   standalone: true,
   imports: [
+    TPipe,
     CohortArchiveCardComponent,
     ExternalGroupsPanelComponent,
     OverlayFocusDirective,
@@ -114,10 +116,9 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
     <section class="settings-page" aria-labelledby="settings-title">
       <header class="page-header">
         <div>
-          <h2 id="settings-title">Configuración de la cohorte</h2>
+          <h2 id="settings-title">{{ 'courses.settingsPage.configuracionDeLaCohorte' | t }}</h2>
           <p class="intro">
-            Personalizá cómo se identifica esta cohorte y cómo se cursa: nombre, descripción, color,
-            modalidad, fechas de cursada, período de inscripción y cupo de alumnos.
+            {{ 'courses.settingsPage.personalizaComoSeIdentificaEsta' | t }}
           </p>
         </div>
         <generic-badge [tone]="statusTone()" appearance="solid" size="sm">
@@ -126,31 +127,31 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       </header>
 
       @if (readOnlyReason()) {
-        <generic-callout tone="neutral" title="Solo lectura">
+        <generic-callout tone="neutral" [title]="'courses.settingsPage.soloLectura' | t">
           <p>{{ readOnlyReason() }}</p>
         </generic-callout>
       }
 
       @if (saveSuccess()) {
-        <generic-callout tone="green" title="Configuración guardada">
-          <p>Los cambios se guardaron correctamente.</p>
+        <generic-callout tone="green" [title]="'courses.settingsPage.configuracionGuardada' | t">
+          <p>{{ 'courses.settingsPage.losCambiosSeGuardaronCorrectamente' | t }}</p>
         </generic-callout>
       }
 
       @if (saveError()) {
-        <generic-callout tone="red" title="No se pudo guardar">
+        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoGuardar' | t">
           <p>{{ saveError() }}</p>
         </generic-callout>
       }
 
       @if (successMessage()) {
-        <generic-callout tone="green" title="Cohorte activada">
+        <generic-callout tone="green" [title]="'courses.settingsPage.cohorteActivada' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
 
       @if (errorMessage()) {
-        <generic-callout tone="red" title="No se pudo activar la cohorte">
+        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoActivarLa' | t">
           <p>{{ errorMessage() }}</p>
           <p class="error-help">
             {{
@@ -166,19 +167,21 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         <div class="card-copy">
           <div class="card-title">
             <generic-icon name="check" [size]="20" />
-            <h3>Activación</h3>
+            <h3>{{ 'courses.settingsPage.activacion' | t }}</h3>
           </div>
           <p class="activation-copy">
-            Al activar la cohorte se generará el código de invitación y quedará disponible para el
-            inicio de la cursada,
+            {{ 'courses.settingsPage.alActivarLaCohorteSe' | t }}
             {{ aiEnabled() ? 'con el uso de IA habilitado' : 'sin uso de IA' }}.
           </p>
 
-          <ul class="requirements" aria-label="Requisitos para activar la cohorte">
-            <li>La cohorte debe estar en estado Borrador.</li>
-            <li>El padrón debe tener al menos un estudiante activo.</li>
+          <ul
+            class="requirements"
+            [attr.aria-label]="'courses.settingsPage.requisitosParaActivarLaCohorte' | t"
+          >
+            <li>{{ 'courses.settingsPage.laCohorteDebeEstarEn' | t }}</li>
+            <li>{{ 'courses.settingsPage.elPadronDebeTenerAl' | t }}</li>
             @if (aiEnabled()) {
-              <li>La calibración de la IA debe estar aprobada.</li>
+              <li>{{ 'courses.settingsPage.laCalibracionDeLaIa' | t }}</li>
             }
           </ul>
         </div>
@@ -187,30 +190,30 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           <generic-button
             variant="green"
             [disabled]="activationDisabled()"
-            aria-label="Activar cohorte"
+            [attr.aria-label]="'courses.settingsPage.activarCohorte' | t"
             (click)="openConfirmation()"
           >
-            Activar cohorte
+            {{ 'courses.settingsPage.activarCohorte' | t }}
           </generic-button>
 
           @if (!canActivate()) {
             <span class="action-hint">
-              Solo el Gestor o un profesor con permiso de edición pueden realizar esta acción.
+              {{ 'courses.settingsPage.soloElGestorOUn' | t }}
             </span>
           } @else if (!isDraft()) {
-            <span class="action-hint">La cohorte ya no está en estado Borrador.</span>
+            <span class="action-hint">{{ 'courses.settingsPage.laCohorteYaNoEsta' | t }}</span>
           }
         </div>
       </article>
 
       @if (aiMessage()) {
         <generic-callout tone="green" [title]="aiMessage()">
-          <p>El cambio se guardó correctamente.</p>
+          <p>{{ 'courses.settingsPage.elCambioSeGuardoCorrectamente' | t }}</p>
         </generic-callout>
       }
 
       @if (aiError()) {
-        <generic-callout tone="red" title="No se pudo cambiar el uso de IA">
+        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoCambiarEl' | t">
           <p>{{ aiError() }}</p>
         </generic-callout>
       }
@@ -218,15 +221,19 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       <article class="ai-card">
         <div class="card-copy">
           <div class="card-title">
-            <generic-icon name="star" [size]="20" label="Inteligencia artificial" />
-            <h3>Inteligencia artificial</h3>
+            <generic-icon
+              name="star"
+              [size]="20"
+              [label]="'courses.settingsPage.inteligenciaArtificial' | t"
+            />
+            <h3>{{ 'courses.settingsPage.inteligenciaArtificial' | t }}</h3>
           </div>
-          <p>Habilitá o deshabilitá el uso de IA en esta cohorte.</p>
+          <p>{{ 'courses.settingsPage.habilitaODeshabilitaElUso' | t }}</p>
         </div>
 
         <div class="card-action">
           <generic-switch
-            label="Usar IA"
+            [label]="'courses.settingsPage.usarIa' | t"
             [(checked)]="aiSwitch"
             [disabled]="readOnlyReason() !== '' || isSavingAi() || aiBlockedReason() !== ''"
             (checkedChange)="toggleAi($event)"
@@ -239,13 +246,13 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       </article>
 
       @if (archiveSuccess()) {
-        <generic-callout tone="green" title="Cohorte archivada">
-          <p>La cohorte quedó archivada y en solo lectura.</p>
+        <generic-callout tone="green" [title]="'courses.settingsPage.cohorteArchivada' | t">
+          <p>{{ 'courses.settingsPage.laCohorteQuedoArchivadaY' | t }}</p>
         </generic-callout>
       }
 
       @if (archiveError()) {
-        <generic-callout tone="red" title="No se pudo archivar la cohorte">
+        <generic-callout tone="red" [title]="'courses.settingsPage.noSePudoArchivarLa' | t">
           <p>{{ archiveError() }}</p>
         </generic-callout>
       }
@@ -279,11 +286,11 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
       <generic-modal
         [(open)]="isConfirmationOpen"
-        title="Activar cohorte"
-        subtitle="Esta acción habilitará la cohorte y generará su código de invitación."
+        [title]="'courses.settingsPage.activarCohorte' | t"
+        [subtitle]="'courses.settingsPage.estaAccionHabilitaraLaCohorte' | t"
         size="md"
         [dismissable]="!isActivating()"
-        closeLabel="Cerrar confirmación"
+        [closeLabel]="'courses.settingsPage.cerrarConfirmacion' | t"
       >
         <p class="modal-message">
           {{
@@ -297,16 +304,16 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
         <div footer class="modal-actions">
           <generic-button variant="ghost" [disabled]="isActivating()" (click)="closeConfirmation()">
-            Cancelar
+            {{ 'courses.settingsPage.cancelar' | t }}
           </generic-button>
           <generic-button variant="green" [disabled]="isActivating()" (click)="activateCohort()">
             @if (isActivating()) {
               <span class="loading-label">
-                <generic-spinner size="sm" label="Activando cohorte" />
-                Activando...
+                <generic-spinner size="sm" [label]="'courses.settingsPage.activandoCohorte' | t" />
+                {{ 'courses.settingsPage.activando' | t }}
               </span>
             } @else {
-              Confirmar activación
+              {{ 'courses.settingsPage.confirmarActivacion' | t }}
             }
           </generic-button>
         </div>

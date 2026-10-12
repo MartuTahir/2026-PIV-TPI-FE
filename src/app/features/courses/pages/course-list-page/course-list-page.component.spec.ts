@@ -21,6 +21,7 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 class AuthServiceStub {
   readonly currentUser = signal<User | null>({
@@ -158,6 +159,7 @@ describe('CourseListPageComponent', () => {
       imports: [CourseListPageComponent],
       providers: [
         provideRouter([]),
+        provideSpanishI18n(),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
       ],

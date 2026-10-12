@@ -26,6 +26,7 @@ import { CoursesService } from '../../data-access/courses.service';
 import { RosterFacade } from '../../data-access/roster.facade';
 import { RosterTableComponent } from '../../ui/roster-table/roster-table.component';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Container page to consult the official roster of a cohort.
  * Orchestrates the real-time search, pagination and async UI states
@@ -36,6 +37,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
   selector: 'app-cohort-roster-page',
   standalone: true,
   imports: [
+    TPipe,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -48,15 +50,15 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
     <section class="roster-page">
       <header class="page-header">
         <div class="page-titles">
-          <h1>Padrón de la cohorte</h1>
+          <h1>{{ 'courses.roster.padronDeLaCohorte' | t }}</h1>
           <p class="page-subtitle">
-            Consultá los alumnos registrados en el padrón oficial de la cohorte.
+            {{ 'courses.roster.consultaLosAlumnosRegistradosEn' | t }}
           </p>
         </div>
         <div class="header-actions">
           @if (canWrite()) {
             <generic-button variant="primary" size="sm" (click)="goToImport()">
-              Importar padrón CSV
+              {{ 'courses.roster.importarPadronCsv' | t }}
             </generic-button>
             <generic-button
               variant="secondary"
@@ -68,36 +70,40 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
             </generic-button>
           }
           <generic-button variant="ghost" size="sm" (click)="goBack()">
-            Volver al detalle
+            {{ 'courses.roster.volverAlDetalle' | t }}
           </generic-button>
         </div>
       </header>
 
       <div class="search-bar">
         <generic-input
-          label="Buscar alumno"
-          placeholder="Buscar por legajo o email institucional"
+          [label]="'courses.roster.buscarAlumno' | t"
+          [placeholder]="'courses.roster.buscarPorLegajoOEmail' | t"
           [value]="searchTerm()"
           (valueChange)="onSearchChange($event)"
         />
         <p class="search-hint">
-          La búsqueda se aplica en tiempo real sobre el legajo y el email institucional.
+          {{ 'courses.roster.laBusquedaSeAplicaEn' | t }}
         </p>
       </div>
 
       <main class="roster-section" aria-live="polite">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando padrón" aria-busy="true">
-            <generic-spinner label="Cargando el padrón de la cohorte..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.roster.cargandoPadron' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.roster.cargandoElPadronDeLa' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar el padrón">
+          <generic-callout tone="red" [title]="'courses.roster.errorAlCargarElPadron' | t">
             <p>
               {{ errorMessage() }}
             </p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reloadRoster()">
-                Reintentar
+                {{ 'courses.roster.reintentar' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -109,17 +115,22 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
           @if (!hasActiveSearch() && canWrite()) {
             <div class="empty-action">
               <generic-button variant="primary" size="sm" (click)="goToImport()">
-                Importar padrón CSV
+                {{ 'courses.roster.importarPadronCsv' | t }}
               </generic-button>
             </div>
           }
         } @else {
           <div class="roster-toolbar">
-            <p class="table-summary">{{ totalElements() }} alumnos en el padrón</p>
+            <p class="table-summary">
+              {{
+                'courses.roster.totalelementsAlumnosEnElPadron'
+                  | t: { totalElements: totalElements() }
+              }}
+            </p>
           </div>
 
           @if (exportError()) {
-            <generic-callout tone="red" title="No se pudo exportar el padrón">
+            <generic-callout tone="red" [title]="'courses.roster.noSePudoExportarEl' | t">
               <p>{{ exportError() }}</p>
             </generic-callout>
           }
@@ -134,7 +145,7 @@ import { RosterTableComponent } from '../../ui/roster-table/roster-table.compone
               [pageSize]="pageSize()"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
-              noun="alumnos"
+              [noun]="'courses.roster.alumnos' | t"
             />
           }
         }

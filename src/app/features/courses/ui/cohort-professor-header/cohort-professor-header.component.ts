@@ -6,6 +6,7 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
+import { TPipe } from '../../../../core/i18n';
 interface StatusConfig {
   label: string;
   tone: 'green' | 'gold' | 'neutral';
@@ -41,19 +42,19 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-professor-header',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon],
+  imports: [TPipe, GenericBadge, GenericButton, GenericIcon],
   template: `
     <header class="cohort-header" role="banner">
       <div class="top-nav-bar">
         <generic-button
           variant="ghost"
           size="sm"
-          aria-label="Volver al listado de Mis Cursos"
+          [attr.aria-label]="'courses.profHeader.volverAlListadoDeMis' | t"
           (click)="onBack()"
         >
           <span class="back-button-content">
             <span aria-hidden="true">←</span>
-            <span>Volver a Mis Cursos</span>
+            <span>{{ 'courses.profHeader.volverAMisCursos' | t }}</span>
           </span>
         </generic-button>
       </div>
@@ -72,7 +73,11 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             @if (displayName() !== cohort().courseBaseName) {
               <span class="course-base-name">{{ cohort().courseBaseName }}</span>
             }
-            <div class="badges-row" role="group" aria-label="Estados y permisos de la cohorte">
+            <div
+              class="badges-row"
+              role="group"
+              [attr.aria-label]="'courses.profHeader.estadosYPermisosDeLa' | t"
+            >
               <generic-badge
                 [tone]="statusInfo().tone"
                 appearance="solid"
@@ -99,19 +104,33 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           </div>
 
-          <div class="dates-row" aria-label="Fechas del ciclo lectivo">
+          <div class="dates-row" [attr.aria-label]="'courses.profHeader.fechasDelCicloLectivo' | t">
             <span class="date-chip">
               <generic-icon name="clock" [size]="15" />
-              <span>Período: {{ formattedStartDate() }} — {{ formattedEndDate() }}</span>
+              <span>
+                {{
+                  'courses.profHeader.periodoFormattedstartdateFormattedenddate'
+                    | t
+                      : {
+                          formattedStartDate: formattedStartDate(),
+                          formattedEndDate: formattedEndDate(),
+                        }
+                }}
+              </span>
             </span>
           </div>
         </div>
 
         @if (cohort().invitationCode) {
-          <div class="invitation-card" aria-label="Código de invitación de la cohorte">
+          <div
+            class="invitation-card"
+            [attr.aria-label]="'courses.profHeader.codigoDeInvitacionDeLa' | t"
+          >
             <div class="invitation-label-row">
               <generic-icon name="link" [size]="14" />
-              <span class="invitation-title">Código de invitación</span>
+              <span class="invitation-title">
+                {{ 'courses.profHeader.codigoDeInvitacion' | t }}
+              </span>
             </div>
             <div class="invitation-action-row">
               <code class="invitation-code" [attr.aria-label]="'Código ' + cohort().invitationCode">
@@ -129,7 +148,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  aria-label="Regenerar código de invitación"
+                  [attr.aria-label]="'courses.profHeader.regenerarCodigoDeInvitacion' | t"
                   [disabled]="regenerating()"
                   (click)="regenerate.emit()"
                 >

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -12,6 +12,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   TimelineActivity,
   TimelineFilter,
@@ -46,29 +47,32 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
     GenericSearchField,
     GenericSelect,
     GenericTitle,
+    TPipe,
   ],
   template: `
     <section class="timeline" aria-labelledby="timeline-heading">
       <div class="timeline-head">
-        <generic-title [level]="3" id="timeline-heading">Línea de tiempo</generic-title>
+        <generic-title [level]="3" id="timeline-heading">
+          {{ 'dashboard.timeline.title' | t }}
+        </generic-title>
         @if (activities().length > 0) {
           <div class="timeline-toolbar">
             <generic-select
-              label="Filtrar actividades"
-              [options]="filterOptions"
+              [label]="'dashboard.timeline.filterLabel' | t"
+              [options]="filterOptions()"
               [value]="filter()"
               (valueChange)="onFilterChange($event)"
             />
             <generic-select
-              label="Ordenar actividades"
-              [options]="sortOptions"
+              [label]="'dashboard.timeline.sortLabel' | t"
+              [options]="sortOptions()"
               [value]="sort()"
               (valueChange)="onSortChange($event)"
             />
             <generic-search-field
-              label="Buscar actividad"
-              placeholder="Buscar actividad o materia..."
-              clearLabel="Limpiar búsqueda"
+              [label]="'dashboard.timeline.searchLabel' | t"
+              [placeholder]="'dashboard.timeline.searchPlaceholder' | t"
+              [clearLabel]="'dashboard.timeline.clearSearch' | t"
               size="sm"
               [(value)]="search"
             />
@@ -78,13 +82,13 @@ const STATUS_TONE: Record<TimelineStatus, Extract<Tone, 'danger' | 'gold' | 'neu
 
       @if (activities().length === 0) {
         <generic-empty-state
-          title="Sin vencimientos"
-          description="Tus entregas y fechas límite van a aparecer acá."
+          [title]="'dashboard.timeline.emptyTitle' | t"
+          [description]="'dashboard.timeline.emptyDescription' | t"
         />
       } @else if (visible().length === 0) {
         <generic-empty-state
-          title="Sin actividades"
-          description="No hay actividades que coincidan con el filtro actual."
+          [title]="'dashboard.timeline.noMatchTitle' | t"
+          [description]="'dashboard.timeline.noMatchDescription' | t"
         />
       } @else {
         <ol class="timeline-list">
@@ -187,16 +191,24 @@ export class HomeTimelineComponent {
   readonly sort = signal<TimelineSort>('date');
   readonly search = signal('');
 
-  readonly filterOptions = [
-    { value: 'all', label: 'Todos los plazos' },
-    { value: 'overdue', label: 'Atrasados (Críticos)' },
-    { value: 'upcoming', label: 'Próximos vencimientos' },
-  ];
+  private readonly i18n = inject(I18nPort);
 
-  readonly sortOptions = [
-    { value: 'date', label: 'Ordenar por fecha' },
-    { value: 'course', label: 'Ordenar por materia' },
-  ];
+  readonly filterOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'all', label: this.i18n.t('dashboard.timeline.filterAll') },
+      { value: 'overdue', label: this.i18n.t('dashboard.timeline.filterOverdue') },
+      { value: 'upcoming', label: this.i18n.t('dashboard.timeline.filterUpcoming') },
+    ];
+  });
+
+  readonly sortOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'date', label: this.i18n.t('dashboard.timeline.sortDate') },
+      { value: 'course', label: this.i18n.t('dashboard.timeline.sortCourse') },
+    ];
+  });
 
   readonly visible = computed(() =>
     filterTimelineActivities(this.activities(), this.filter(), this.sort(), this.search()),

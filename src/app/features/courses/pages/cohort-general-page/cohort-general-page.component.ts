@@ -60,6 +60,7 @@ import {
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
 
+import { TPipe } from '../../../../core/i18n';
 function requestErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null) {
@@ -93,6 +94,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
   selector: 'app-cohort-general-page',
   standalone: true,
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -109,11 +111,14 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
     SectionReorderListComponent,
   ],
   template: `
-    <section class="general-page-container" aria-label="Sección General del Curso">
+    <section
+      class="general-page-container"
+      [attr.aria-label]="'courses.general.seccionGeneralDelCurso' | t"
+    >
       <div class="course-banner">
         <div class="banner-title-row">
           <div>
-            <span class="eyebrow">Aula virtual</span>
+            <span class="eyebrow">{{ 'courses.general.aulaVirtual' | t }}</span>
             <h2>{{ courseBaseName() }}</h2>
           </div>
           <generic-badge [tone]="canWrite() ? 'green' : 'neutral'" appearance="solid" size="sm">
@@ -126,34 +131,39 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               [disabled]="isSubmitting()"
               (click)="openAssignModal()"
             >
-              Asignar profesores
+              {{ 'courses.general.asignarProfesores' | t }}
             </generic-button>
           }
           @if (cohortId()) {
             <generic-button variant="gold" size="sm" (click)="openMarketplace()">
-              Gestionar vitrina
+              {{ 'courses.general.gestionarVitrina' | t }}
             </generic-button>
           }
         </div>
         <p class="banner-subtitle">
-          Organizá los bloques del curso y definí quién puede acceder y en qué momento.
+          {{ 'courses.general.organizaLosBloquesDelCurso' | t }}
         </p>
       </div>
 
       <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
 
       @if (assignmentError()) {
-        <generic-callout tone="red" title="No se pudo asignar el profesor">
+        <generic-callout tone="red" [title]="'courses.general.noSePudoAsignarEl' | t">
           <p>{{ assignmentError() }}</p>
         </generic-callout>
       }
       @if (assignedName()) {
-        <generic-callout tone="green" title="Profesor asignado">
-          <p>{{ assignedName() }} se asignó correctamente a la cohorte.</p>
+        <generic-callout tone="green" [title]="'courses.general.profesorAsignado' | t">
+          <p>
+            {{
+              'courses.general.assignednameSeAsignoCorrectamenteA'
+                | t: { assignedName: assignedName() }
+            }}
+          </p>
         </generic-callout>
       }
       @if (sectionSuccess()) {
-        <generic-callout tone="green" title="Cambios guardados">
+        <generic-callout tone="green" [title]="'courses.general.cambiosGuardados' | t">
           <p>{{ sectionSuccess() }}</p>
         </generic-callout>
       }
@@ -174,8 +184,8 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
               <generic-icon name="folder" [size]="20" />
             </span>
             <div>
-              <h3 id="sections-title">Contenido del curso</h3>
-              <p>Secciones ordenadas como las verá el equipo docente.</p>
+              <h3 id="sections-title">{{ 'courses.general.contenidoDelCurso' | t }}</h3>
+              <p>{{ 'courses.general.seccionesOrdenadasComoLasVera' | t }}</p>
             </div>
           </div>
           @if (canWrite()) {
@@ -187,7 +197,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                   [disabled]="isReordering()"
                   (click)="exitReorder()"
                 >
-                  Salir de ordenar
+                  {{ 'courses.general.salirDeOrdenar' | t }}
                 </generic-button>
               } @else {
                 <generic-button
@@ -196,10 +206,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                   [disabled]="sections().length === 0 || hasSubsections()"
                   (click)="enterReorder()"
                 >
-                  Ordenar
+                  {{ 'courses.general.ordenar' | t }}
                 </generic-button>
                 <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                  Nueva sección
+                  {{ 'courses.general.nuevaSeccion' | t }}
                 </generic-button>
               }
             </div>
@@ -208,7 +218,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 
         @if (sectionActionError()) {
           <div class="workspace-message">
-            <generic-callout tone="red" title="No se pudo completar la acción">
+            <generic-callout tone="red" [title]="'courses.general.noSePudoCompletarLa' | t">
               <p>{{ sectionActionError() }}</p>
             </generic-callout>
           </div>
@@ -217,27 +227,29 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 
         @if (sectionsResource.isLoading()) {
           <div class="loading-state">
-            <generic-spinner label="Cargando secciones del curso..." />
+            <generic-spinner [label]="'courses.general.cargandoSeccionesDelCurso' | t" />
           </div>
         } @else if (sectionsResource.error()) {
           <div class="workspace-message">
-            <generic-callout tone="red" title="No se pudieron cargar las secciones">
-              <p>Verificá que el backend esté disponible y volvé a intentar.</p>
+            <generic-callout tone="red" [title]="'courses.general.noSePudieronCargarLas' | t">
+              <p>{{ 'courses.general.verificaQueElBackendEste' | t }}</p>
               <generic-button variant="ghost" size="sm" (click)="sectionsResource.reload()">
-                Reintentar
+                {{ 'courses.general.reintentar' | t }}
               </generic-button>
             </generic-callout>
           </div>
         } @else if (isReorderMode()) {
           <div class="reorder-panel">
-            <p>Reordená con los botones o arrastrando. Cada movimiento se guarda en el backend.</p>
+            <p>{{ 'courses.general.reordenaConLosBotonesO' | t }}</p>
             @if (reorderError()) {
-              <generic-callout tone="red" title="No se pudo reordenar">
+              <generic-callout tone="red" [title]="'courses.general.noSePudoReordenar' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
             @if (isLoadingOrder()) {
-              <div class="loading-state"><generic-spinner label="Cargando el orden..." /></div>
+              <div class="loading-state">
+                <generic-spinner [label]="'courses.general.cargandoElOrden' | t" />
+              </div>
             } @else {
               <app-section-reorder-list
                 [sections]="orderedSections()"
@@ -248,12 +260,12 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
           </div>
         } @else if (sections().length === 0) {
           <generic-empty-state
-            title="Todavía no hay secciones"
-            description="Creá la primera sección para organizar el contenido de esta cohorte."
+            [title]="'courses.general.todaviaNoHaySecciones' | t"
+            [description]="'courses.general.creaLaPrimeraSeccionPara' | t"
           >
             @if (canWrite()) {
               <generic-button action variant="primary" size="sm" (click)="openCreateSection()">
-                Nueva sección
+                {{ 'courses.general.nuevaSeccion' | t }}
               </generic-button>
             }
           </generic-empty-state>
@@ -279,7 +291,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                         </generic-badge>
                         @if (!section.settings.navigation.displayInCourseIndex) {
                           <generic-badge tone="gold" appearance="outline" size="sm">
-                            Fuera del índice
+                            {{ 'courses.general.fueraDelIndice' | t }}
                           </generic-badge>
                         }
                       </span>
@@ -294,7 +306,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                         >
                           <span class="restriction-heading">
                             <generic-icon name="lock" [size]="16" />
-                            Restricciones de acceso
+                            {{ 'courses.general.restriccionesDeAcceso' | t }}
                           </span>
                           <ul>
                             @for (summary of restrictionSummaries(section); track summary) {
@@ -330,10 +342,15 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                       />
                       <div class="section-meta">
                         @if (section.settings.presentation.showActivityCount) {
-                          <span>{{ section.activeActivityCount }} actividades</span>
+                          <span>
+                            {{
+                              'courses.general.activeactivitycountActividades'
+                                | t: { activeActivityCount: section.activeActivityCount }
+                            }}
+                          </span>
                         }
                         <span>
-                          Formato
+                          {{ 'courses.general.formato' | t }}
                           {{ displayStyleLabel(section.settings.presentation.displayStyle) }}
                         </span>
                         <span>
@@ -344,16 +361,16 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           }}
                         </span>
                         @if (section.settings.studentExperience.showProgress) {
-                          <span>Progreso visible</span>
+                          <span>{{ 'courses.general.progresoVisible' | t }}</span>
                         }
                         @if (section.settings.studentExperience.showCompletion) {
-                          <span>Finalización visible</span>
+                          <span>{{ 'courses.general.finalizacionVisible' | t }}</span>
                         }
                       </div>
                       @if (canWrite()) {
                         <div class="content-actions">
                           <generic-dropdown
-                            label="+ Añadir contenido"
+                            [label]="'courses.general.anadirContenido' | t"
                             [items]="contentActionItems(true)"
                             (itemSelect)="handleSectionAction(section, $event)"
                           />
@@ -364,7 +381,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                           class="subsections"
                           [attr.aria-label]="'Subsecciones de ' + section.title"
                         >
-                          <h4>Subsecciones</h4>
+                          <h4>{{ 'courses.general.subsecciones' | t }}</h4>
                           <div class="subsection-list">
                             @for (subsection of subsectionsFor(section.id); track subsection.id) {
                               <article class="subsection-card">
@@ -397,9 +414,9 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                           <generic-icon
                                             name="lock"
                                             [size]="16"
-                                            label="Restricciones"
+                                            [label]="'courses.general.restricciones' | t"
                                           />
-                                          Restricciones de acceso
+                                          {{ 'courses.general.restriccionesDeAcceso' | t }}
                                         </span>
                                         <ul>
                                           @for (
@@ -410,7 +427,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                               <generic-icon
                                                 name="lock"
                                                 [size]="14"
-                                                label="Bloqueada"
+                                                [label]="'courses.general.bloqueada' | t"
                                               />
                                               <span>{{ summary }}</span>
                                             </li>
@@ -427,7 +444,10 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                       (itemSelect)="handleSectionAction(subsection, $event)"
                                     >
                                       <span class="sr-only">
-                                        Acciones de la subsección {{ subsection.title }}
+                                        {{
+                                          'courses.general.accionesDeLaSubseccionTitle'
+                                            | t: { title: subsection.title }
+                                        }}
                                       </span>
                                     </generic-dropdown>
                                   }
@@ -439,7 +459,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                                 @if (canWrite()) {
                                   <div class="content-actions subsection-actions">
                                     <generic-dropdown
-                                      label="+ Añadir contenido"
+                                      [label]="'courses.general.anadirContenido' | t"
                                       [items]="contentActionItems(false)"
                                       (itemSelect)="handleSectionAction(subsection, $event)"
                                     />
@@ -461,7 +481,11 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                       [items]="sectionActionItems(section)"
                       (itemSelect)="handleSectionAction(section, $event)"
                     >
-                      <span class="sr-only">Acciones de la sección {{ section.title }}</span>
+                      <span class="sr-only">
+                        {{
+                          'courses.general.accionesDeLaSeccionTitle' | t: { title: section.title }
+                        }}
+                      </span>
                     </generic-dropdown>
                   </div>
                 }

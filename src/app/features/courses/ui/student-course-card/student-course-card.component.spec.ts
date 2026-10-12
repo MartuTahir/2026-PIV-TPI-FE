@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from './student-course-card.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('StudentCourseCardComponent', () => {
   let fixture: ComponentFixture<StudentCourseCardComponent>;
@@ -20,6 +21,7 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);

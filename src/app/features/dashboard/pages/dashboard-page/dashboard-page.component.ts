@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { TimelineActivity, toRecentCourseCard } from '../../data-access/dashboard-home.models';
@@ -40,6 +41,7 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
     GenericTitle,
     HomeTimelineComponent,
     RecentCoursesComponent,
+    TPipe,
   ],
   template: `
     <div class="home">
@@ -48,19 +50,19 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
           <generic-title [level]="1">{{ greeting() }}</generic-title>
           <generic-text [muted]="true">
             @if (isStudent()) {
-              Área personal · Resumen de cursada y actividades pendientes.
+              {{ 'dashboard.subtitleStudent' | t }}
             } @else {
-              Área personal
+              {{ 'dashboard.subtitle' | t }}
             }
           </generic-text>
         </div>
         <div class="home-actions">
           <generic-button variant="ghost" size="sm" routerLink="/courses">
-            Ver Mis Cursos
+            {{ 'dashboard.viewCourses' | t }}
           </generic-button>
           @if (isStudent()) {
             <generic-button variant="primary" size="sm" routerLink="/challenges">
-              Ir a Desafíos
+              {{ 'dashboard.goChallenges' | t }}
             </generic-button>
           }
         </div>
@@ -68,12 +70,12 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
 
       @if (isStudent()) {
         @if (cohortsResource.isLoading()) {
-          <generic-spinner label="Cargando tus cursos..." />
+          <generic-spinner [label]="'dashboard.loadingCourses' | t" />
         } @else if (cohortsResource.error()) {
-          <generic-callout tone="danger" title="No pudimos cargar tus cursos">
-            <p>Probá de nuevo en unos segundos.</p>
+          <generic-callout tone="danger" [title]="'dashboard.loadErrorTitle' | t">
+            <p>{{ 'dashboard.loadErrorHint' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="cohortsResource.reload()">
-              Reintentar
+              {{ 'dashboard.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -83,8 +85,8 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
         <app-home-timeline [activities]="timeline" />
       } @else {
         <generic-empty-state
-          title="Tu inicio todavía no tiene resumen"
-          description="Gestioná tus cursos desde Mis Cursos."
+          [title]="'dashboard.emptyTitle' | t"
+          [description]="'dashboard.emptyDescription' | t"
         />
       }
     </div>
@@ -127,6 +129,7 @@ export class DashboardPageComponent {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
 
   /** Session claims (`STUDENT`), not the legacy `AuthService.roles()` names. */
   readonly isStudent = computed(() => this.tokenStore.hasAnyRole(['STUDENT']));
@@ -144,9 +147,10 @@ export class DashboardPageComponent {
   readonly timeline: readonly TimelineActivity[] = [];
 
   readonly greeting = computed(() => {
+    this.i18n.lang();
     const user = this.auth.currentUser();
-    if (!user) return '¡Bienvenido!';
-    return `¡Bienvenido, ${user.firstName} ${user.lastName}!`;
+    if (!user) return this.i18n.t('dashboard.greeting');
+    return this.i18n.t('dashboard.greetingNamed', { name: `${user.firstName} ${user.lastName}` });
   });
 
   openCourse(cohortId: string): void {

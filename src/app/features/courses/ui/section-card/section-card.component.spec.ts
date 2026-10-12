@@ -5,6 +5,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { SectionCardComponent } from './section-card.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function makeSection(overrides: Partial<SectionResponse> = {}): SectionResponse {
   return {
@@ -29,7 +30,10 @@ describe('SectionCardComponent', () => {
   let compiled: HTMLElement;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [SectionCardComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [SectionCardComponent],
+    }).compileComponents();
     fixture = TestBed.createComponent(SectionCardComponent);
     component = fixture.componentInstance;
     compiled = fixture.nativeElement as HTMLElement;

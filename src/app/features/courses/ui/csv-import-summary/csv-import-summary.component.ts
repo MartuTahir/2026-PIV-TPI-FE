@@ -4,6 +4,7 @@ import { GenericButton, GenericCallout, GenericStat } from '@2026-p4-fe/ui';
 
 import { CsvImportResult } from '../../data-access/csv-import.models';
 
+import { TPipe } from '../../../../core/i18n';
 interface SummaryMetric {
   label: string;
   value: number;
@@ -24,12 +25,12 @@ interface SummaryMetric {
 @Component({
   selector: 'app-csv-import-summary',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericStat],
+  imports: [TPipe, GenericButton, GenericCallout, GenericStat],
   template: `
     <section class="summary" aria-labelledby="summary-title" aria-live="polite">
       <header class="summary-head">
-        <h2 id="summary-title">Resultado de la importación</h2>
-        <p>Resumen del padrón procesado por el sistema.</p>
+        <h2 id="summary-title">{{ 'courses.csvSummary.resultadoDeLaImportacion' | t }}</h2>
+        <p>{{ 'courses.csvSummary.resumenDelPadronProcesadoPor' | t }}</p>
       </header>
       @if (hasWarnings()) {
         <generic-callout [tone]="calloutTone()" [title]="calloutTitle()">
@@ -38,7 +39,7 @@ interface SummaryMetric {
       }
 
       <section class="metrics" aria-labelledby="summary-metrics-title">
-        <h3 id="summary-metrics-title">Métricas</h3>
+        <h3 id="summary-metrics-title">{{ 'courses.csvSummary.metricas' | t }}</h3>
         <div class="metrics-grid">
           @for (metric of metrics(); track metric.label) {
             <generic-stat [label]="metric.label" [value]="metric.value" [tone]="metric.tone" />
@@ -48,11 +49,13 @@ interface SummaryMetric {
 
       @if (rejectedRows().length > 0) {
         <section class="rejected" aria-labelledby="summary-rejected-title">
-          <h3 id="summary-rejected-title">Filas rechazadas ({{ rejectedRows().length }})</h3>
+          <h3 id="summary-rejected-title">
+            {{ 'courses.csvSummary.filasRechazadasLength' | t: { length: rejectedRows().length } }}
+          </h3>
           <ol class="rejected-list">
             @for (error of rejectedRows(); track $index) {
               <li>
-                <strong>Fila {{ error.row }}</strong>
+                <strong>{{ 'courses.csvSummary.filaRow' | t: { row: error.row } }}</strong>
                 : {{ error.message }}
               </li>
             }
@@ -62,7 +65,7 @@ interface SummaryMetric {
 
       <div class="summary-actions">
         <generic-button type="button" variant="secondary" (click)="closed.emit()">
-          Cerrar
+          {{ 'courses.csvSummary.cerrar' | t }}
         </generic-button>
       </div>
     </section>

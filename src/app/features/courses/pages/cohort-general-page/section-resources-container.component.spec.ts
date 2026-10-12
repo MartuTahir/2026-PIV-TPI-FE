@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourcesContainerComponent } from './section-resources-container.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const FILE_CONTENT: CourseContent = {
   id: 'content-1',
@@ -59,7 +60,7 @@ describe('SectionResourcesContainerComponent', () => {
     service = new CourseContentServiceStub();
     await TestBed.configureTestingModule({
       imports: [SectionResourcesContainerComponent],
-      providers: [{ provide: CourseContentService, useValue: service }],
+      providers: [provideSpanishI18n(), { provide: CourseContentService, useValue: service }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SectionResourcesContainerComponent);

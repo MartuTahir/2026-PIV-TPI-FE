@@ -5,6 +5,7 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Child page for cohort submodules (Roster, Pending Requests, Attendance, Grades, Settings)
  * rendered within the persistent professor cohort layout.
@@ -12,7 +13,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 @Component({
   selector: 'app-cohort-submodule-page',
   standalone: true,
-  imports: [GenericEmptyState, GenericButton],
+  imports: [TPipe, GenericEmptyState, GenericButton],
   template: `
     <section class="submodule-container" [attr.aria-label]="title()">
       <generic-empty-state [title]="title()" [description]="resolvedDescription()" />
@@ -21,10 +22,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
         <generic-button
           variant="ghost"
           size="sm"
-          aria-label="Volver a la vista general de la cohorte"
+          [attr.aria-label]="'courses.submodule.volverALaVistaGeneral' | t"
           (click)="goBackToGeneral()"
         >
-          Volver a General
+          {{ 'courses.submodule.volverAGeneral' | t }}
         </generic-button>
       </div>
     </section>

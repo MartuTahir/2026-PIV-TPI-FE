@@ -9,15 +9,19 @@ import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
 
+import { TPipe } from '../../../../core/i18n';
 /** Smart section-level resource loader used by the cohort overview. */
 @Component({
   selector: 'app-section-resources-container',
   standalone: true,
-  imports: [GenericCallout, SectionResourceListComponent],
+  imports: [TPipe, GenericCallout, SectionResourceListComponent],
   template: `
     @if (fileOpenError()) {
       <div class="resource-error">
-        <generic-callout tone="danger" title="No se pudo abrir el archivo">
+        <generic-callout
+          tone="danger"
+          [title]="'courses.sectionResourcesContainer.noSePudoAbrirEl' | t"
+        >
           <p>{{ fileOpenError() }}</p>
         </generic-callout>
       </div>

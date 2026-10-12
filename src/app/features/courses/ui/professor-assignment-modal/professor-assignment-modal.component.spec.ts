@@ -6,6 +6,7 @@ import {
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 import { ProfessorAssignmentModalComponent } from './professor-assignment-modal.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const CANDIDATES: ProfessorCandidate[] = [
   {
@@ -26,6 +27,7 @@ describe('ProfessorAssignmentModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [ProfessorAssignmentModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(ProfessorAssignmentModalComponent);

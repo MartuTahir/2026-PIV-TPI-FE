@@ -28,6 +28,7 @@ import {
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
 
+import { TPipe } from '../../../../core/i18n';
 interface ParticipantOption {
   value: string;
   label: string;
@@ -45,6 +46,7 @@ export interface MoveParticipantsRequest {
   selector: 'app-cohort-group-members-manager',
   standalone: true,
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericCheckbox,
@@ -58,7 +60,7 @@ export interface MoveParticipantsRequest {
     <section class="manager" [attr.aria-labelledby]="'group-title-' + group().id">
       <header class="manager-header">
         <div>
-          <span class="eyebrow">Administrar integrantes</span>
+          <span class="eyebrow">{{ 'courses.groupMembers.administrarIntegrantes' | t }}</span>
           <h2 [id]="'group-title-' + group().id">{{ group().name }}</h2>
         </div>
         <generic-badge tone="cyan" appearance="outline" size="sm">
@@ -68,17 +70,17 @@ export interface MoveParticipantsRequest {
 
       <div class="search-row">
         <generic-input
-          label="Buscar estudiantes"
-          placeholder="Nombre, apellido o email"
+          [label]="'courses.groupMembers.buscarEstudiantes' | t"
+          [placeholder]="'courses.groupMembers.nombreApellidoOEmail' | t"
           [value]="searchDraft()"
           (valueChange)="searchDraft.set($event)"
         />
         <div class="search-actions">
           <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="applySearch()">
-            Buscar
+            {{ 'courses.groupMembers.buscar' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="clearSearch()">
-            Limpiar
+            {{ 'courses.groupMembers.limpiar' | t }}
           </generic-button>
         </div>
       </div>
@@ -86,7 +88,7 @@ export interface MoveParticipantsRequest {
       <div class="transfer-grid">
         <section class="participant-panel" aria-labelledby="current-members-title">
           <div class="panel-heading">
-            <h3 id="current-members-title">Miembros del grupo</h3>
+            <h3 id="current-members-title">{{ 'courses.groupMembers.miembrosDelGrupo' | t }}</h3>
             <span>{{ memberOptions().length }}</span>
           </div>
           @if (memberOptions().length > 0) {
@@ -104,8 +106,8 @@ export interface MoveParticipantsRequest {
             @if (canWrite() && movableGroupOptions().length > 0) {
               <form class="move-form" (ngSubmit)="moveSelected()">
                 <generic-select
-                  label="Mover seleccionados a"
-                  placeholder="Elegí grupo destino"
+                  [label]="'courses.groupMembers.moverSeleccionadosA' | t"
+                  [placeholder]="'courses.groupMembers.elegiGrupoDestino' | t"
                   [options]="movableGroupOptions()"
                   [value]="selectedMoveGroupId()"
                   [disabled]="busy() || selectedMemberIds().size === 0"
@@ -123,13 +125,16 @@ export interface MoveParticipantsRequest {
             }
           } @else {
             <generic-empty-state
-              title="Grupo sin integrantes"
-              description="Seleccioná un estudiante disponible y presioná Añadir."
+              [title]="'courses.groupMembers.grupoSinIntegrantes' | t"
+              [description]="'courses.groupMembers.seleccionaUnEstudianteDisponibleY' | t"
             />
           }
         </section>
 
-        <div class="transfer-actions" aria-label="Acciones de integrantes">
+        <div
+          class="transfer-actions"
+          [attr.aria-label]="'courses.groupMembers.accionesDeIntegrantes' | t"
+        >
           <generic-button
             variant="primary"
             size="sm"
@@ -150,7 +155,9 @@ export interface MoveParticipantsRequest {
 
         <section class="participant-panel" aria-labelledby="available-students-title">
           <div class="panel-heading">
-            <h3 id="available-students-title">Estudiantes disponibles</h3>
+            <h3 id="available-students-title">
+              {{ 'courses.groupMembers.estudiantesDisponibles' | t }}
+            </h3>
             <span>{{ candidateOptions().length }}</span>
           </div>
           @if (candidateOptions().length > 0) {
@@ -167,8 +174,8 @@ export interface MoveParticipantsRequest {
             </div>
           } @else {
             <generic-empty-state
-              title="Sin estudiantes disponibles"
-              description="No hay coincidencias para añadir en esta página."
+              [title]="'courses.groupMembers.sinEstudiantesDisponibles' | t"
+              [description]="'courses.groupMembers.noHayCoincidenciasParaAnadir' | t"
             />
           }
         </section>
@@ -183,7 +190,7 @@ export interface MoveParticipantsRequest {
             [pageSize]="pageSize()"
             [pageSizeOptions]="[]"
             [total]="totalElements()"
-            noun="estudiantes"
+            [noun]="'courses.groupMembers.estudiantes' | t"
           />
         </fieldset>
       }

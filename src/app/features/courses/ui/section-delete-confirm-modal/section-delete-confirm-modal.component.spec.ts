@@ -6,6 +6,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { SectionDeleteConfirmModalComponent } from './section-delete-confirm-modal.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const SECTION: SectionResponse = {
   id: 's1',
@@ -28,6 +29,7 @@ describe('SectionDeleteConfirmModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionDeleteConfirmModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionDeleteConfirmModalComponent);

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortProfessorHeaderComponent } from './cohort-professor-header.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortProfessorHeaderComponent', () => {
   let component: CohortProfessorHeaderComponent;
@@ -20,6 +21,7 @@ describe('CohortProfessorHeaderComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CohortProfessorHeaderComponent],
     }).compileComponents();
 

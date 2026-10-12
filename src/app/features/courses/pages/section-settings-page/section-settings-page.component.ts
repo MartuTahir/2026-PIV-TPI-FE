@@ -41,6 +41,7 @@ import {
 } from '../../ui/section-settings-editor/section-settings-editor.component';
 import { ExternalContentFormValue } from '../../ui/section-resources-editor/section-resources-editor.component';
 
+import { TPipe } from '../../../../core/i18n';
 function settingsErrorMessage(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null && 'message' in body) {
@@ -75,6 +76,7 @@ function contentErrorMessage(error: unknown): string {
   selector: 'app-section-settings-page',
   standalone: true,
   imports: [
+    TPipe,
     GenericBreadcrumb,
     GenericButton,
     GenericCallout,
@@ -95,20 +97,20 @@ function contentErrorMessage(error: unknown): string {
       <header class="page-header">
         <div>
           <span class="eyebrow">{{ courseName() }}</span>
-          <h1>Configuración de la sección</h1>
+          <h1>{{ 'courses.sectionSettings.configuracionDeLaSeccion' | t }}</h1>
           @if (section(); as current) {
             <p>{{ current.title }}</p>
           }
         </div>
         <div class="header-actions">
           <generic-button variant="ghost" size="sm" (click)="goBack()">
-            ← Volver a General
+            {{ 'courses.sectionSettings.volverAGeneral' | t }}
           </generic-button>
         </div>
       </header>
 
       @if (successMessage()) {
-        <generic-callout tone="green" title="Configuración guardada">
+        <generic-callout tone="green" [title]="'courses.sectionSettings.configuracionGuardada' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
@@ -116,16 +118,20 @@ function contentErrorMessage(error: unknown): string {
       <main aria-live="polite">
         @if (resource.isLoading()) {
           <div class="state-container" aria-busy="true">
-            <generic-spinner label="Cargando configuración de la sección..." />
+            <generic-spinner
+              [label]="'courses.sectionSettings.cargandoConfiguracionDeLaSeccion' | t"
+            />
           </div>
         } @else if (resource.error()) {
-          <generic-callout tone="red" title="No se pudo cargar la sección">
-            <p>Verificá que el backend esté disponible y volvé a intentar.</p>
+          <generic-callout tone="red" [title]="'courses.sectionSettings.noSePudoCargarLa' | t">
+            <p>{{ 'courses.sectionSettings.verificaQueElBackendEste' | t }}</p>
             <div class="callout-actions">
               <generic-button variant="ghost" size="sm" (click)="resource.reload()">
-                Reintentar
+                {{ 'courses.sectionSettings.reintentar' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="goBack()">Volver</generic-button>
+              <generic-button variant="ghost" size="sm" (click)="goBack()">
+                {{ 'courses.sectionSettings.volver' | t }}
+              </generic-button>
             </div>
           </generic-callout>
         } @else if (section(); as current) {
@@ -147,8 +153,11 @@ function contentErrorMessage(error: unknown): string {
               (activeTabChanged)="setResourcesTabActive($event)"
             />
           } @else {
-            <generic-callout tone="neutral" title="Configuración de solo lectura">
-              <p>No tenés permisos para modificar la configuración de esta sección.</p>
+            <generic-callout
+              tone="neutral"
+              [title]="'courses.sectionSettings.configuracionDeSoloLectura' | t"
+            >
+              <p>{{ 'courses.sectionSettings.noTenesPermisosParaModificar' | t }}</p>
             </generic-callout>
           }
         }
@@ -157,12 +166,12 @@ function contentErrorMessage(error: unknown): string {
       @if (section()) {
         <footer class="restrictions-footer">
           <div>
-            <h2>Restricciones de acceso</h2>
-            <p>Definí las condiciones que debe cumplir el estudiante para acceder a la sección.</p>
+            <h2>{{ 'courses.sectionSettings.restriccionesDeAcceso' | t }}</h2>
+            <p>{{ 'courses.sectionSettings.definiLasCondicionesQueDebe' | t }}</p>
           </div>
           <generic-button variant="primary" size="sm" (click)="openRestrictions()">
             <generic-icon name="lock" [size]="14" />
-            Añadir restricción
+            {{ 'courses.sectionSettings.anadirRestriccion' | t }}
           </generic-button>
         </footer>
       }
@@ -170,13 +179,16 @@ function contentErrorMessage(error: unknown): string {
       @if (isRestrictionsOpen()) {
         @if (restrictionResource.isLoading()) {
           <div class="restriction-loading" aria-live="polite">
-            <generic-spinner size="sm" label="Cargando restricciones..." />
+            <generic-spinner
+              size="sm"
+              [label]="'courses.sectionSettings.cargandoRestricciones' | t"
+            />
           </div>
         } @else if (restrictionResource.error()) {
-          <generic-callout tone="red" title="No se pudieron cargar las restricciones">
+          <generic-callout tone="red" [title]="'courses.sectionSettings.noSePudieronCargarLas' | t">
             <p>{{ restrictionLoadError() }}</p>
             <generic-button variant="ghost" size="sm" (click)="closeRestrictions()">
-              Cerrar
+              {{ 'courses.sectionSettings.cerrar' | t }}
             </generic-button>
           </generic-callout>
         } @else if (section(); as current) {

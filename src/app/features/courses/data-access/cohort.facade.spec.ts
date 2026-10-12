@@ -7,6 +7,7 @@ import { User } from '../../auth/data-access/auth.models';
 import { CohortFacade } from './cohort.facade';
 import { CohortStatus, CourseCohortItem, CourseCohortPageResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 
 class MockCoursesService {
   readonly mockData: WritableSignal<CourseCohortPageResponse | undefined> = signal({
@@ -67,6 +68,7 @@ describe('CohortFacade', () => {
         CohortFacade,
         { provide: CoursesService, useValue: serviceMock },
         { provide: AuthService, useValue: authMock },
+        provideSpanishI18n(),
       ],
     });
 

@@ -5,6 +5,7 @@ import {
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 import { CohortStaffListComponent } from './cohort-staff-list.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortStaffListComponent', () => {
   let fixture: ComponentFixture<CohortStaffListComponent>;
@@ -45,6 +46,7 @@ describe('CohortStaffListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CohortStaffListComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortStaffListComponent);

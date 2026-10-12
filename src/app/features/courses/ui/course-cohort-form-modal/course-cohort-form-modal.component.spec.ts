@@ -10,6 +10,7 @@ import {
   CourseCohortFormModalComponent,
   ProfessorOption,
 } from './course-cohort-form-modal.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const MOCK_COURSE_BASES: CourseBaseResponse[] = [
   {
@@ -48,6 +49,7 @@ describe('CourseCohortFormModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CourseCohortFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseCohortFormModalComponent);

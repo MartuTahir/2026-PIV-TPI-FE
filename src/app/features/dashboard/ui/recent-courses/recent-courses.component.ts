@@ -13,6 +13,7 @@ import {
 
 import { GenericButton, GenericEmptyState, GenericTitle } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import {
   CourseCardComponent,
   CourseCardData,
@@ -29,11 +30,13 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 @Component({
   selector: 'app-recent-courses',
   standalone: true,
-  imports: [GenericButton, GenericEmptyState, GenericTitle, CourseCardComponent],
+  imports: [GenericButton, GenericEmptyState, GenericTitle, CourseCardComponent, TPipe],
   template: `
     <section class="recent" aria-labelledby="recent-courses-heading">
       <div class="recent-head">
-        <generic-title [level]="3" id="recent-courses-heading">Mis cursos activos</generic-title>
+        <generic-title [level]="3" id="recent-courses-heading">
+          {{ 'dashboard.recentCourses.title' | t }}
+        </generic-title>
         <div class="recent-nav">
           <generic-button
             variant="ghost"
@@ -41,8 +44,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
             type="button"
             [iconOnly]="true"
             [disabled]="!canGoPrev()"
-            ariaLabel="Cursos anteriores"
-            title="Desplazar a la izquierda"
+            [ariaLabel]="'dashboard.recentCourses.prev' | t"
+            [title]="'dashboard.recentCourses.scrollLeft' | t"
             (click)="scrollStep(-1)"
           >
             ‹
@@ -53,8 +56,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
             type="button"
             [iconOnly]="true"
             [disabled]="!canGoNext()"
-            ariaLabel="Cursos siguientes"
-            title="Desplazar a la derecha"
+            [ariaLabel]="'dashboard.recentCourses.next' | t"
+            [title]="'dashboard.recentCourses.scrollRight' | t"
             (click)="scrollStep(1)"
           >
             ›
@@ -64,8 +67,8 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
 
       @if (courses().length === 0) {
         <generic-empty-state
-          title="Sin cursos activos"
-          description="Todavía no estás inscripto en ningún curso activo."
+          [title]="'dashboard.recentCourses.emptyTitle' | t"
+          [description]="'dashboard.recentCourses.emptyDescription' | t"
         />
       } @else {
         <div #track class="recent-track" tabindex="0" (scroll)="onTrackScroll()">
@@ -73,7 +76,7 @@ import { RecentCourseCard } from '../../data-access/dashboard-home.models';
             <app-course-card
               class="recent-card"
               [course]="course"
-              enterLabel="Continuar cursada"
+              [enterLabel]="'dashboard.recentCourses.continue' | t"
               (opened)="opened.emit($event)"
             />
           }

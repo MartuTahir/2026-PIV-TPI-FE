@@ -11,6 +11,7 @@ import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { PendingRequestsPageComponent } from './pending-requests-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function problemDetail(detail: string): ProblemDetails {
   return {
@@ -109,7 +110,11 @@ describe('PendingRequestsPageComponent', () => {
     service = new CoursesServiceStub();
     await TestBed.configureTestingModule({
       imports: [PendingRequestsPageComponent],
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        CohortContextFacade,
+        { provide: CoursesService, useValue: service },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);

@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { TimelineActivity } from '../../data-access/dashboard-home.models';
 import { HomeTimelineComponent } from './home-timeline.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 /** Test-only fixture, transcribed from `TIMELINE_ACTIVITIES` in the redesign mock. */
 const ACTIVITIES: readonly TimelineActivity[] = [
@@ -68,7 +69,7 @@ describe('HomeTimelineComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [HomeTimelineComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(HomeTimelineComponent);
     fixture.componentRef.setInput('activities', ACTIVITIES);

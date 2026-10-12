@@ -4,19 +4,20 @@ import { GenericButton, GenericIcon, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 
+import { TPipe } from '../../../../core/i18n';
 /** Accessible list of ready resources assigned to one course section node. */
 @Component({
   selector: 'app-section-resource-list',
   standalone: true,
-  imports: [GenericButton, GenericIcon, GenericSpinner],
+  imports: [TPipe, GenericButton, GenericIcon, GenericSpinner],
   template: `
     @if (isLoading()) {
       <div class="resource-loading">
-        <generic-spinner label="Cargando recursos..." />
+        <generic-spinner [label]="'courses.resourceList.cargandoRecursos' | t" />
       </div>
     } @else if (contents().length > 0) {
-      <section class="resources" aria-label="Recursos de la sección">
-        <h4>Recursos</h4>
+      <section class="resources" [attr.aria-label]="'courses.resourceList.recursosDeLaSeccion' | t">
+        <h4>{{ 'courses.resourceList.recursos' | t }}</h4>
         <ul>
           @for (content of contents(); track content.id) {
             <li>
@@ -43,7 +44,7 @@ import { CourseContent } from '../../data-access/course-content.models';
                     rel="noopener noreferrer"
                   >
                     {{ content.title }}
-                    <span class="sr-only">en una pestaña nueva</span>
+                    <span class="sr-only">{{ 'courses.resourceList.enUnaPestanaNueva' | t }}</span>
                   </a>
                 } @else {
                   <span class="resource-title">{{ content.title }}</span>

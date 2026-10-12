@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortProfessorNavComponent', () => {
   let fixture: ComponentFixture<CohortProfessorNavComponent>;
@@ -9,7 +10,7 @@ describe('CohortProfessorNavComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortProfessorNavComponent],
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CohortProfessorNavComponent);

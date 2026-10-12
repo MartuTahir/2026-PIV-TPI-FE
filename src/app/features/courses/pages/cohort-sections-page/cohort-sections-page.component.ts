@@ -39,6 +39,7 @@ import {
   SectionReorderListComponent,
 } from '../../ui/section-reorder-list/section-reorder-list.component';
 
+import { TPipe } from '../../../../core/i18n';
 function backendErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
   if (typeof body !== 'object' || body === null || !('message' in body)) return fallback;
@@ -58,6 +59,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
   selector: 'app-cohort-sections-page',
   standalone: true,
   imports: [
+    TPipe,
     SectionCardComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
@@ -72,16 +74,16 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
     <section class="sections-page">
       <header class="page-header">
         <div class="page-titles">
-          <h1>Secciones</h1>
+          <h1>{{ 'courses.sections.secciones2' | t }}</h1>
           <p class="page-subtitle">
-            Organizá el contenido de la cohorte. Las secciones dadas de baja no se muestran.
+            {{ 'courses.sections.organizaElContenidoDeLa' | t }}
           </p>
         </div>
         @if (canWrite()) {
           <div class="header-actions">
             @if (isReorderMode()) {
               <generic-button variant="ghost" [disabled]="isReordering()" (click)="exitReorder()">
-                Salir de ordenar
+                {{ 'courses.sections.salirDeOrdenar' | t }}
               </generic-button>
             } @else {
               <generic-button
@@ -89,16 +91,18 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
                 [disabled]="totalElements() === 0"
                 (click)="enterReorder()"
               >
-                Ordenar
+                {{ 'courses.sections.ordenar' | t }}
               </generic-button>
-              <generic-button variant="cyan" (click)="openCreate()">Nueva sección</generic-button>
+              <generic-button variant="cyan" (click)="openCreate()">
+                {{ 'courses.sections.nuevaSeccion' | t }}
+              </generic-button>
             }
           </div>
         }
       </header>
 
       @if (actionError()) {
-        <generic-callout tone="red" title="No se pudo completar la acción">
+        <generic-callout tone="red" [title]="'courses.sections.noSePudoCompletarLa' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
@@ -109,24 +113,30 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
         @if (isReorderMode()) {
           <div class="reorder-panel">
             <p class="reorder-hint">
-              Reordená con los botones subir/bajar o arrastrando. Cada cambio se guarda
-              automáticamente.
+              {{ 'courses.sections.reordenaConLosBotonesSubir' | t }}
             </p>
             @if (reorderError()) {
-              <generic-callout tone="red" title="No se pudo reordenar">
+              <generic-callout tone="red" [title]="'courses.sections.noSePudoReordenar' | t">
                 <p>{{ reorderError() }}</p>
               </generic-callout>
             }
             @if (isLoadingOrder()) {
-              <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
-                <generic-spinner label="Cargando todas las secciones..." />
+              <div
+                class="state-container"
+                [attr.aria-label]="'courses.sections.cargandoSecciones' | t"
+                aria-busy="true"
+              >
+                <generic-spinner [label]="'courses.sections.cargandoTodasLasSecciones' | t" />
               </div>
             } @else if (orderLoadError()) {
-              <generic-callout tone="red" title="Error al cargar las secciones">
+              <generic-callout
+                tone="red"
+                [title]="'courses.sections.errorAlCargarLasSecciones' | t"
+              >
                 <p>{{ orderLoadError() }}</p>
                 <div class="retry-action">
                   <generic-button variant="ghost" size="sm" (click)="enterReorder()">
-                    Reintentar
+                    {{ 'courses.sections.reintentar' | t }}
                   </generic-button>
                 </div>
               </generic-callout>
@@ -139,25 +149,33 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
             }
           </div>
         } @else if (isLoading()) {
-          <div class="state-container" aria-label="Cargando secciones" aria-busy="true">
-            <generic-spinner label="Cargando secciones de la cohorte..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.sections.cargandoSecciones' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.sections.cargandoSeccionesDeLaCohorte' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar las secciones">
-            <p>No se pudieron obtener las secciones. Verificá que el backend esté activo.</p>
+          <generic-callout tone="red" [title]="'courses.sections.errorAlCargarLasSecciones' | t">
+            <p>{{ 'courses.sections.noSePudieronObtenerLas' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.sections.reintentar' | t }}
               </generic-button>
             </div>
           </generic-callout>
         } @else if (sections().length === 0) {
           <generic-empty-state
-            title="No hay secciones todavía"
-            description="Esta cohorte aún no tiene secciones activas."
+            [title]="'courses.sections.noHaySeccionesTodavia' | t"
+            [description]="'courses.sections.estaCohorteAunNoTiene' | t"
           />
         } @else {
-          <div class="sections-grid" role="region" aria-label="Listado de secciones de la cohorte">
+          <div
+            class="sections-grid"
+            role="region"
+            [attr.aria-label]="'courses.sections.listadoDeSeccionesDeLa' | t"
+          >
             @for (section of sections(); track section.id) {
               <app-section-card
                 [section]="section"
@@ -179,7 +197,7 @@ function backendErrorMessage(error: HttpErrorResponse, fallback: string): string
               [pageSize]="pageSize"
               [pageSizeOptions]="[]"
               [total]="totalElements()"
-              noun="secciones"
+              [noun]="'courses.sections.secciones' | t"
             />
           }
         }

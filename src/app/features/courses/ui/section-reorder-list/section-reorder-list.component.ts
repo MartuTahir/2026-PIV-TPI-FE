@@ -22,6 +22,7 @@ import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
 import { SectionResponse } from '../../data-access/section.models';
 
+import { TPipe } from '../../../../core/i18n';
 /** Reorder intent emitted when the user moves a section. */
 export interface SectionReorderEvent {
   orderedIds: string[];
@@ -40,7 +41,7 @@ export interface SectionReorderEvent {
 @Component({
   selector: 'app-section-reorder-list',
   standalone: true,
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, GenericButton, GenericIcon],
+  imports: [TPipe, CdkDropList, CdkDrag, CdkDragHandle, GenericButton, GenericIcon],
   template: `
     <p class="sr-only" role="status" aria-live="assertive">{{ announcement() }}</p>
 
@@ -49,7 +50,7 @@ export interface SectionReorderEvent {
       cdkDropList
       [cdkDropListDisabled]="busy()"
       (cdkDropListDropped)="onDrop($event)"
-      aria-label="Secciones para reordenar"
+      [attr.aria-label]="'courses.sectionReorder.seccionesParaReordenar' | t"
     >
       @for (section of sections(); track section.id; let i = $index) {
         <li
@@ -65,7 +66,7 @@ export interface SectionReorderEvent {
             class="drag-handle"
             cdkDragHandle
             [disabled]="busy()"
-            aria-label="Arrastrar para reordenar"
+            [attr.aria-label]="'courses.sectionReorder.arrastrarParaReordenar' | t"
           >
             <generic-icon name="scroll" [size]="16" />
           </button>
@@ -81,7 +82,7 @@ export interface SectionReorderEvent {
               [attr.aria-label]="'Subir ' + section.title"
               (click)="moveUp(i)"
             >
-              ↑ Subir
+              {{ 'courses.sectionReorder.subir' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
@@ -90,7 +91,7 @@ export interface SectionReorderEvent {
               [attr.aria-label]="'Bajar ' + section.title"
               (click)="moveDown(i)"
             >
-              ↓ Bajar
+              {{ 'courses.sectionReorder.bajar' | t }}
             </generic-button>
           </div>
         </li>

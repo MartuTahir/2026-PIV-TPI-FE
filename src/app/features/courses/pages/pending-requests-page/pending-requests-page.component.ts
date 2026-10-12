@@ -21,6 +21,7 @@ import {
   EnrollmentDecisionModalComponent,
 } from '../../ui/enrollment-decision-modal/enrollment-decision-modal.component';
 
+import { TPipe } from '../../../../core/i18n';
 const DECISION_SUCCESS_MESSAGES: Record<EnrollmentDecisionMode, string> = {
   approve: 'La matrícula fue aprobada por excepción.',
   reject: 'La matrícula fue rechazada.',
@@ -44,6 +45,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
   selector: 'app-pending-requests-page',
   standalone: true,
   imports: [
+    TPipe,
     DatePipe,
     EnrollmentDecisionModalComponent,
     GenericBadge,
@@ -54,17 +56,22 @@ function backendErrorMessage(error: unknown, fallback: string): string {
     GenericSpinner,
   ],
   template: `
-    <section class="requests-container" aria-label="Matrículas de la cohorte">
+    <section
+      class="requests-container"
+      [attr.aria-label]="'courses.pending.matriculasDeLaCohorte' | t"
+    >
       <header class="page-header">
-        <h2>Matrículas de la cohorte</h2>
+        <h2>{{ 'courses.pending.matriculasDeLaCohorte' | t }}</h2>
         <p class="subtitle">
-          Las pendientes son alumnos que se matricularon con el código de invitación pero no figuran
-          en el padrón: requieren una decisión manual. Cambiá el filtro para ver las validadas y las
-          rechazadas. Desde las validadas podés dar de baja una matrícula indicando el motivo.
+          {{ 'courses.pending.lasPendientesSonAlumnosQue' | t }}
         </p>
       </header>
 
-      <div class="status-filter" role="group" aria-label="Filtrar por estado">
+      <div
+        class="status-filter"
+        role="group"
+        [attr.aria-label]="'courses.pending.filtrarPorEstado' | t"
+      >
         @for (option of statusOptions; track option.value) {
           <generic-button
             [variant]="statusFilter() === option.value ? 'primary' : 'ghost'"
@@ -77,20 +84,26 @@ function backendErrorMessage(error: unknown, fallback: string): string {
       </div>
 
       @if (decisionSuccessMessage()) {
-        <generic-callout tone="success" title="Decisión registrada">
+        <generic-callout tone="success" [title]="'courses.pending.decisionRegistrada' | t">
           <p>{{ decisionSuccessMessage() }}</p>
         </generic-callout>
       }
 
       @if (isLoading()) {
-        <div class="state-container" aria-busy="true" aria-label="Cargando solicitudes">
-          <generic-spinner label="Cargando matrículas..." />
+        <div
+          class="state-container"
+          aria-busy="true"
+          [attr.aria-label]="'courses.pending.cargandoSolicitudes' | t"
+        >
+          <generic-spinner [label]="'courses.pending.cargandoMatriculas' | t" />
         </div>
       } @else if (loadError()) {
-        <generic-callout tone="danger" title="No se pudieron cargar las solicitudes">
-          <p>Revisa que el backend esté activo e intenta de nuevo.</p>
+        <generic-callout tone="danger" [title]="'courses.pending.noSePudieronCargarLas' | t">
+          <p>{{ 'courses.pending.revisaQueElBackendEste' | t }}</p>
           <div class="retry-action">
-            <generic-button variant="ghost" size="sm" (click)="reload()">Reintentar</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="reload()">
+              {{ 'courses.pending.reintentar' | t }}
+            </generic-button>
           </div>
         </generic-callout>
       } @else if (requests().length === 0) {
@@ -130,14 +143,14 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       size="sm"
                       (click)="openDecision(request, 'reject')"
                     >
-                      Rechazar
+                      {{ 'courses.pending.rechazar' | t }}
                     </generic-button>
                     <generic-button
                       variant="success"
                       size="sm"
                       (click)="openDecision(request, 'approve')"
                     >
-                      Aprobar
+                      {{ 'courses.pending.aprobar' | t }}
                     </generic-button>
                   </div>
                 }
@@ -148,7 +161,7 @@ function backendErrorMessage(error: unknown, fallback: string): string {
                       size="sm"
                       (click)="openDecision(request, 'withdraw')"
                     >
-                      Dar de baja
+                      {{ 'courses.pending.darDeBaja' | t }}
                     </generic-button>
                   </div>
                 }

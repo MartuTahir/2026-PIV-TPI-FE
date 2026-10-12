@@ -3,31 +3,32 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { GenericButton, GenericInput, GenericDrawer } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+import { TPipe } from '../../../../core/i18n';
 /** Presentational modal that validates and emits a new cohort group name. */
 @Component({
   selector: 'app-cohort-group-create-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer],
+  imports: [TPipe, OverlayFocusDirective, GenericButton, GenericInput, GenericDrawer],
   template: `
     <form (submit)="onSubmit($event)">
       <generic-drawer
         [open]="true"
-        title="Crear grupo"
-        subtitle="Definí un nombre para organizar estudiantes dentro de esta cohorte."
+        [title]="'courses.groupCreate.crearGrupo' | t"
+        [subtitle]="'courses.groupCreate.definiUnNombreParaOrganizar' | t"
         size="sm"
         [dismissable]="!submitting()"
         (closed)="cancelled.emit()"
       >
         <div class="form-content">
           <generic-input
-            label="Nombre del grupo"
-            placeholder="Ej.: Grupo práctico 1"
+            [label]="'courses.groupCreate.nombreDelGrupo' | t"
+            [placeholder]="'courses.groupCreate.ejGrupoPractico1' | t"
             [value]="name()"
             [error]="validationError() || requestError()"
             [disabled]="submitting()"
             (valueChange)="name.set($event)"
           />
-          <p class="field-hint">Hasta 100 caracteres. El nombre debe ser único en la cohorte.</p>
+          <p class="field-hint">{{ 'courses.groupCreate.hasta100CaracteresElNombre' | t }}</p>
         </div>
 
         <div footer class="modal-actions">
@@ -38,7 +39,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.groupCreate.cancelar' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" size="sm" [disabled]="isCreateDisabled()">
             {{ submitting() ? 'Creando...' : 'Crear grupo' }}

@@ -4,6 +4,7 @@ import { GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/u
 
 import { RosterStudent } from '../../data-access/roster.models';
 
+import { TPipe } from '../../../../core/i18n';
 /** Table columns required by the acceptance criteria (Legajo + Nombre y Apellido + Email Institucional). */
 const ROSTER_COLUMNS: GenericTableColumn[] = [
   { key: 'studentNumber', header: 'Legajo' },
@@ -19,9 +20,13 @@ const ROSTER_COLUMNS: GenericTableColumn[] = [
 @Component({
   selector: 'app-roster-table',
   standalone: true,
-  imports: [GenericTable],
+  imports: [TPipe, GenericTable],
   template: `
-    <div class="roster-table-wrap" role="region" aria-label="Padrón oficial de la cohorte">
+    <div
+      class="roster-table-wrap"
+      role="region"
+      [attr.aria-label]="'courses.rosterTable.padronOficialDeLaCohorte' | t"
+    >
       <generic-table
         [columns]="columns"
         [rows]="rows()"

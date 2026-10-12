@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { CourseCohortItem } from '../../data-access/course-cohort.models';
 import { CohortCardComponent } from './cohort-card.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('CohortCardComponent', () => {
   let component: CohortCardComponent;
@@ -41,6 +42,7 @@ describe('CohortCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortCardComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CohortCardComponent);
@@ -76,7 +78,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Activa');
-      expect(component.statusInfo().label).toBe('Activa');
+      expect(component.statusKey()).toBe('ACTIVE');
       expect(component.statusInfo().icon).toBe('check');
       expect(component.statusInfo().tone).toBe('green');
     });
@@ -87,7 +89,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Borrador');
-      expect(component.statusInfo().label).toBe('Borrador');
+      expect(component.statusKey()).toBe('DRAFT');
       expect(component.statusInfo().icon).toBe('clock');
       expect(component.statusInfo().tone).toBe('gold');
     });
@@ -98,7 +100,7 @@ describe('CohortCardComponent', () => {
 
       const badge = fixture.debugElement.query(By.css('generic-badge'));
       expect(badge.attributes['aria-label']).toBe('Estado de la cohorte: Archivada');
-      expect(component.statusInfo().label).toBe('Archivada');
+      expect(component.statusKey()).toBe('ARCHIVED');
       expect(component.statusInfo().icon).toBe('folder');
       expect(component.statusInfo().tone).toBe('neutral');
     });

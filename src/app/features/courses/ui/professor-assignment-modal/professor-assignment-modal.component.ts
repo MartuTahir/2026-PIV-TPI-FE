@@ -28,6 +28,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+import { TPipe } from '../../../../core/i18n';
 const ROLE_OPTIONS: GenericRadioOption[] = [
   {
     value: 'PROFESSOR',
@@ -62,6 +63,7 @@ function roleLabel(role: 'teacher' | 'student'): string {
   selector: 'app-professor-assignment-modal',
   standalone: true,
   imports: [
+    TPipe,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -72,15 +74,15 @@ function roleLabel(role: 'teacher' | 'student'): string {
   template: `
     <generic-drawer
       [open]="true"
-      title="Asignar profesor"
-      subtitle="Elegí un usuario y el rol que tendrá sobre la cohorte."
+      [title]="'courses.profAssignment.asignarProfesor' | t"
+      [subtitle]="'courses.profAssignment.elegiUnUsuarioYEl' | t"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo asignar el profesor">
+          <generic-callout tone="red" [title]="'courses.profAssignment.noSePudoAsignarEl' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -98,14 +100,19 @@ function roleLabel(role: 'teacher' | 'student'): string {
         @if (assignedNotice()) {
           <p class="selected error">{{ assignedNotice() }}</p>
         } @else if (selectedUserName()) {
-          <p class="selected">Usuario seleccionado: {{ selectedUserName() }}</p>
+          <p class="selected">
+            {{
+              'courses.profAssignment.usuarioSeleccionadoSelectedusername'
+                | t: { selectedUserName: selectedUserName() }
+            }}
+          </p>
         } @else if (selectionError()) {
           <p class="selected error">{{ selectionError() }}</p>
         }
 
         <generic-radio-group
           name="professor-rol"
-          label="Rol a asignar"
+          [label]="'courses.profAssignment.rolAAsignar' | t"
           [options]="roleOptions"
           [value]="selectedRol()"
           (valueChange)="onRolChange($event)"
@@ -118,7 +125,7 @@ function roleLabel(role: 'teacher' | 'student'): string {
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.profAssignment.cancelar' | t }}
           </generic-button>
           <generic-button type="submit" variant="cyan" [disabled]="submitting()">
             {{ submitting() ? 'Asignando...' : 'Asignar profesor' }}

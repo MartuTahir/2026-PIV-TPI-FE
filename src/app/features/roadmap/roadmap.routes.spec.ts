@@ -3,6 +3,7 @@ import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
 import { ROADMAP_ROUTES } from './roadmap.routes';
@@ -10,7 +11,11 @@ import { ROADMAP_ROUTES } from './roadmap.routes';
 describe('ROADMAP_ROUTES', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(ROADMAP_ROUTES), provideSessionRole('teacher')],
+      providers: [
+        provideRouter(ROADMAP_ROUTES),
+        provideSessionRole('teacher'),
+        provideSpanishI18n(),
+      ],
     });
   });
 

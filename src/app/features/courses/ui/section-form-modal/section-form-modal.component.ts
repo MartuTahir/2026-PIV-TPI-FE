@@ -20,6 +20,7 @@ import {
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+import { TPipe } from '../../../../core/i18n';
 /** Editing mode for the section form modal. */
 export type SectionFormMode = 'create' | 'edit';
 export type SectionEntityKind = 'section' | 'subsection';
@@ -47,6 +48,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
   selector: 'app-section-form-modal',
   standalone: true,
   imports: [
+    TPipe,
     OverlayFocusDirective,
     GenericButton,
     GenericCallout,
@@ -72,16 +74,16 @@ const DESCRIPTION_MAX_LENGTH = 1000;
         }
 
         <generic-input
-          label="Título"
-          placeholder="Unidad 1"
+          [label]="'courses.sectionForm.titulo' | t"
+          [placeholder]="'courses.sectionForm.unidad1' | t"
           [error]="titleError()"
           [disabled]="submitting()"
           [(value)]="title"
         />
 
         <generic-textarea
-          label="Descripción"
-          placeholder="Descripción opcional de la sección"
+          [label]="'courses.sectionForm.descripcion' | t"
+          [placeholder]="'courses.sectionForm.descripcionOpcionalDeLaSeccion' | t"
           [rows]="5"
           [showCount]="true"
           [maxLength]="descriptionMaxLength"
@@ -91,7 +93,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
         />
 
         <generic-switch
-          label="Visible para estudiantes"
+          [label]="'courses.sectionForm.visibleParaEstudiantes' | t"
           [disabled]="submitting()"
           [(checked)]="isVisible"
         />
@@ -103,7 +105,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.sectionForm.cancelar' | t }}
           </generic-button>
           <generic-button type="submit" variant="cyan" [disabled]="submitting()">
             {{ submitLabel() }}

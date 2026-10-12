@@ -3,6 +3,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 interface NavTab {
   id: string;
   label: string;
@@ -19,9 +20,9 @@ interface NavTab {
 @Component({
   selector: 'app-cohort-professor-nav',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, GenericIcon],
+  imports: [TPipe, RouterLink, RouterLinkActive, GenericIcon],
   template: `
-    <nav class="cohort-nav" aria-label="Navegación de la cohorte">
+    <nav class="cohort-nav" [attr.aria-label]="'courses.profNav.navegacionDeLaCohorte' | t">
       <div class="nav-container">
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs; track tab.id) {

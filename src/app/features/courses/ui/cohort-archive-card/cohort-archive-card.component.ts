@@ -20,6 +20,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { CohortStatus } from '../../data-access/course-cohort.models';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Archive action of a Course Cohort (US-06): lists the requirements and asks for
  * confirmation. While the course has not ended yet, the confirmation also asks
@@ -29,6 +30,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
   selector: 'app-cohort-archive-card',
   standalone: true,
   imports: [
+    TPipe,
     GenericButton,
     GenericCallout,
     GenericCheckbox,
@@ -41,20 +43,22 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     <article class="archive-card">
       <div class="card-copy">
         <div class="card-title">
-          <generic-icon name="lock" [size]="20" label="Archivado" />
-          <h3>Archivado</h3>
+          <generic-icon name="lock" [size]="20" [label]="'courses.archiveCard.archivado' | t" />
+          <h3>{{ 'courses.archiveCard.archivado' | t }}</h3>
         </div>
         <p>
-          Archivar cierra formalmente la cursada: la cohorte queda en solo lectura y se conservan
-          sus resultados académicos. No se puede deshacer desde la interfaz.
+          {{ 'courses.archiveCard.archivarCierraFormalmenteLaCursada' | t }}
         </p>
 
-        <ul class="requirements" aria-label="Requisitos para archivar la cohorte">
-          <li>La cohorte debe estar activa.</li>
-          <li>No puede haber solicitudes de matrícula pendientes.</li>
-          <li>Todos los alumnos deben tener su situación académica final.</li>
-          <li>Todos deben haber entregado los cuestionarios bloqueantes.</li>
-          <li>No puede haber desafíos abiertos en el Motor de Desafíos.</li>
+        <ul
+          class="requirements"
+          [attr.aria-label]="'courses.archiveCard.requisitosParaArchivarLaCohorte' | t"
+        >
+          <li>{{ 'courses.archiveCard.laCohorteDebeEstarActiva' | t }}</li>
+          <li>{{ 'courses.archiveCard.noPuedeHaberSolicitudesDe' | t }}</li>
+          <li>{{ 'courses.archiveCard.todosLosAlumnosDebenTener' | t }}</li>
+          <li>{{ 'courses.archiveCard.todosDebenHaberEntregadoLos' | t }}</li>
+          <li>{{ 'courses.archiveCard.noPuedeHaberDesafiosAbiertos' | t }}</li>
         </ul>
       </div>
 
@@ -62,64 +66,69 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
         <generic-button
           variant="danger"
           [disabled]="archiveDisabled()"
-          aria-label="Archivar cohorte"
+          [attr.aria-label]="'courses.archiveCard.archivarCohorte' | t"
           (click)="openConfirmation()"
         >
-          Archivar cohorte
+          {{ 'courses.archiveCard.archivarCohorte' | t }}
         </generic-button>
 
         @if (status() === 'ARCHIVED') {
-          <span class="action-hint">La cohorte ya está archivada.</span>
+          <span class="action-hint">{{ 'courses.archiveCard.laCohorteYaEstaArchivada' | t }}</span>
         } @else if (!canWrite()) {
           <span class="action-hint">
-            Solo un Gestor o un profesor con permiso de escritura puede archivar.
+            {{ 'courses.archiveCard.soloUnGestorOUn' | t }}
           </span>
         } @else if (status() !== 'ACTIVE') {
-          <span class="action-hint">Solo se puede archivar una cohorte activa.</span>
+          <span class="action-hint">{{ 'courses.archiveCard.soloSePuedeArchivarUna' | t }}</span>
         }
       </div>
     </article>
 
     <generic-modal
       [(open)]="confirmationOpen"
-      title="Archivar cohorte"
+      [title]="'courses.archiveCard.archivarCohorte' | t"
       [subtitle]="trimmedName()"
       tone="danger"
       size="md"
       [dismissable]="!archiving()"
-      closeLabel="Cerrar confirmación"
+      [closeLabel]="'courses.archiveCard.cerrarConfirmacion' | t"
     >
       @if (endsInFuture()) {
-        <generic-callout tone="gold" title="La cursada todavía no terminó">
+        <generic-callout tone="gold" [title]="'courses.archiveCard.laCursadaTodaviaNoTermino' | t">
           <p>{{ earlyArchiveWarning() }}</p>
         </generic-callout>
         <generic-checkbox
           class="early-ack"
-          label="Entiendo que la cursada todavía no terminó y quiero archivarla igual"
+          [label]="'courses.archiveCard.entiendoQueLaCursadaTodavia' | t"
           [(checked)]="earlyArchiveAcknowledged"
           [disabled]="archiving()"
         />
       }
 
-      <p class="modal-message">{{ confirmationQuestion() }} La cohorte quedará en solo lectura.</p>
+      <p class="modal-message">
+        {{
+          'courses.archiveCard.confirmationquestionLaCohorteQuedaraEn'
+            | t: { confirmationQuestion: confirmationQuestion() }
+        }}
+      </p>
 
       <div footer class="modal-actions">
         <generic-button variant="ghost" [disabled]="archiving()" (click)="closeConfirmation()">
-          Cancelar
+          {{ 'courses.archiveCard.cancelar' | t }}
         </generic-button>
         <generic-button
           variant="danger"
           [disabled]="confirmDisabled()"
-          aria-label="Confirmar archivado"
+          [attr.aria-label]="'courses.archiveCard.confirmarArchivado' | t"
           (click)="archive.emit()"
         >
           @if (archiving()) {
             <span class="loading-label">
-              <generic-spinner size="sm" label="Archivando cohorte" />
-              Archivando...
+              <generic-spinner size="sm" [label]="'courses.archiveCard.archivandoCohorte' | t" />
+              {{ 'courses.archiveCard.archivando' | t }}
             </span>
           } @else {
-            Confirmar archivado
+            {{ 'courses.archiveCard.confirmarArchivado' | t }}
           }
         </generic-button>
       </div>

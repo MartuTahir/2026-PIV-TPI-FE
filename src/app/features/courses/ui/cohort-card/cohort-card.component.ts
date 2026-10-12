@@ -1,36 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
-  label: string;
   tone: 'green' | 'gold' | 'neutral';
   icon: 'check' | 'clock' | 'folder';
-  ariaLabel: string;
 }
 
 const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
-  ACTIVE: {
-    label: 'Activa',
-    tone: 'green',
-    icon: 'check',
-    ariaLabel: 'Estado de la cohorte: Activa',
-  },
-  DRAFT: {
-    label: 'Borrador',
-    tone: 'gold',
-    icon: 'clock',
-    ariaLabel: 'Estado de la cohorte: Borrador',
-  },
-  ARCHIVED: {
-    label: 'Archivada',
-    tone: 'neutral',
-    icon: 'folder',
-    ariaLabel: 'Estado de la cohorte: Archivada',
-  },
+  ACTIVE: { tone: 'green', icon: 'check' },
+  DRAFT: { tone: 'gold', icon: 'clock' },
+  ARCHIVED: { tone: 'neutral', icon: 'folder' },
 };
 
 /**
@@ -40,7 +33,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
   template: `
     <article
       class="cohort-card"
@@ -74,11 +67,13 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             [tone]="statusInfo().tone"
             appearance="solid"
             size="sm"
-            [attr.aria-label]="statusInfo().ariaLabel"
+            [attr.aria-label]="
+              'courses.cohortCard.statusAria' | t: { status: 'courses.status.' + statusKey() | t }
+            "
           >
             <span class="badge-content">
               <generic-icon [name]="statusInfo().icon" [size]="14" />
-              <span class="badge-text">{{ statusInfo().label }}</span>
+              <span class="badge-text">{{ 'courses.status.' + statusKey() | t }}</span>
             </span>
           </generic-badge>
         </div>
@@ -86,23 +81,28 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 
       <div class="card-body">
         <div class="meta-chips-grid">
-          <div class="info-chip dates-chip" aria-label="Período de inscripción">
+          <div
+            class="info-chip dates-chip"
+            [attr.aria-label]="'courses.cohortCard.enrollmentPeriod' | t"
+          >
             <generic-icon name="clock" [size]="16" />
             <div class="chip-content">
-              <span class="chip-label">Período de inscripción</span>
+              <span class="chip-label">{{ 'courses.cohortCard.enrollmentPeriod' | t }}</span>
               <span class="chip-value dates-text">
                 {{ formattedStartDate() }} — {{ formattedEndDate() }}
               </span>
               @if (durationLabel()) {
-                <span class="duration-hint">Duración: {{ durationLabel() }}</span>
+                <span class="duration-hint">
+                  {{ 'courses.cohortCard.duration' | t: { value: durationLabel() } }}
+                </span>
               }
             </div>
           </div>
 
-          <div class="info-chip prof-chip" aria-label="Cuerpo docente">
+          <div class="info-chip prof-chip" [attr.aria-label]="'courses.cohortCard.staffAria' | t">
             <generic-icon name="user" [size]="16" />
             <div class="chip-content">
-              <span class="chip-label">Cuerpo Docente</span>
+              <span class="chip-label">{{ 'courses.cohortCard.staff' | t }}</span>
               <span class="prof-text">
                 {{ professorsDisplay() }}
               </span>
@@ -111,23 +111,30 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
         </div>
 
         @if (cohort().invitationCode) {
-          <div class="invitation-container" aria-label="Código de invitación">
+          <div
+            class="invitation-container"
+            [attr.aria-label]="'courses.cohortCard.invitationCode' | t"
+          >
             <div class="invitation-header">
               <span class="invitation-label">
                 <generic-icon name="link" [size]="14" />
-                Código de invitación
+                {{ 'courses.cohortCard.invitationCode' | t }}
               </span>
-              <span class="invitation-hint" aria-hidden="true">Compartí con tus alumnos</span>
+              <span class="invitation-hint" aria-hidden="true">
+                {{ 'courses.cohortCard.invitationHint' | t }}
+              </span>
             </div>
             <div class="invitation-box">
               <code class="invitation-code">{{ cohort().invitationCode }}</code>
               <generic-button
                 variant="ghost"
                 size="sm"
-                [attr.aria-label]="'Copiar código de invitación: ' + cohort().invitationCode"
+                [attr.aria-label]="
+                  'courses.cohortCard.copyAria' | t: { code: cohort().invitationCode ?? '' }
+                "
                 (click)="copyInvitationCode()"
               >
-                {{ copySuccess() ? '¡Copiado!' : 'Copiar' }}
+                {{ (copySuccess() ? 'courses.cohortCard.copied' : 'courses.cohortCard.copy') | t }}
               </generic-button>
             </div>
           </div>
@@ -139,10 +146,10 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           <generic-button
             variant="primary"
             size="sm"
-            [attr.aria-label]="'Ver curso ' + displayName()"
+            [attr.aria-label]="'courses.cohortCard.viewAria' | t: { name: displayName() }"
             (click)="onViewCohort()"
           >
-            Ver curso
+            {{ 'courses.cohortCard.view' | t }}
           </generic-button>
 
           @if (canMutate()) {
@@ -151,30 +158,35 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                 variant="ghost"
                 size="sm"
                 class="btn-delete"
-                [attr.aria-label]="'Dar de baja borrador de ' + displayName()"
+                [attr.aria-label]="'courses.cohortCard.deleteAria' | t: { name: displayName() }"
                 (click)="onDeleteCohort()"
               >
-                Dar de baja
+                {{ 'courses.cohortCard.delete' | t }}
               </generic-button>
             }
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Clonar cohorte ' + displayName()"
+              [attr.aria-label]="'courses.cohortCard.cloneAria' | t: { name: displayName() }"
               (click)="onCloneCohort()"
             >
-              Clonar
+              {{ 'courses.cohortCard.clone' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
               size="sm"
-              [attr.aria-label]="'Gestionar cohorte ' + displayName()"
+              [attr.aria-label]="'courses.cohortCard.manageAria' | t: { name: displayName() }"
               (click)="onManageCohort()"
             >
-              Gestionar
+              {{ 'courses.cohortCard.manage' | t }}
             </generic-button>
           } @else {
-            <span class="read-only-indicator" aria-label="Modo solo lectura">Solo lectura</span>
+            <span
+              class="read-only-indicator"
+              [attr.aria-label]="'courses.cohortCard.readOnlyAria' | t"
+            >
+              {{ 'courses.cohortCard.readOnly' | t }}
+            </span>
           }
         </div>
       </footer>
@@ -374,6 +386,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly cohort = input.required<CourseCohortItem>();
 
   readonly viewCohort = output<CourseCohortItem>();
@@ -386,9 +400,11 @@ export class CohortCardComponent {
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly color = computed(() => readCohortSettings(this.cohort().settings).color);
 
-  readonly statusInfo = computed<StatusConfig>(() => {
-    return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;
-  });
+  readonly statusKey = computed<CohortStatus>(() =>
+    this.cohort().status in STATUS_CONFIGS ? this.cohort().status : 'DRAFT',
+  );
+
+  readonly statusInfo = computed<StatusConfig>(() => STATUS_CONFIGS[this.statusKey()]);
 
   readonly isWriteRole = computed<boolean>(() => {
     const role = this.cohort().professorRole;
@@ -405,20 +421,25 @@ export class CohortCardComponent {
     const e = new Date(end);
     const diffDays = Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays <= 0) return '';
+    this.i18n.lang();
     const weeks = Math.round(diffDays / 7);
     if (weeks >= 4) {
       const months = Math.round(diffDays / 30);
-      return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
+      const key = months === 1 ? 'monthOne' : 'monthOther';
+      return this.i18n.t(`courses.cohortCard.${key}`, { months, weeks });
     }
-    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${diffDays} días)`;
+    const key = weeks === 1 ? 'weekOne' : 'weekOther';
+    return this.i18n.t(`courses.cohortCard.${key}`, { weeks, days: diffDays });
   });
 
   readonly professorsDisplay = computed<string>(() => {
+    this.i18n.lang();
     const role = this.cohort().professorRole;
-    if (role === CohortRole.Manager) return 'Gestor Académico / Titular';
-    if (role === CohortRole.Professor) return 'Profesor Titular';
-    if (role === CohortRole.ReadOnlyProfessor) return 'Profesor (Solo Lectura)';
-    return 'Profesor Asignado';
+    if (role === CohortRole.Manager) return this.i18n.t('courses.cohortCard.roleManager');
+    if (role === CohortRole.Professor) return this.i18n.t('courses.cohortCard.roleProfessor');
+    if (role === CohortRole.ReadOnlyProfessor)
+      return this.i18n.t('courses.cohortCard.roleReadOnly');
+    return this.i18n.t('courses.cohortCard.roleAssigned');
   });
 
   readonly formattedStartDate = computed<string>(() => {

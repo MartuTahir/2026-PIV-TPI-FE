@@ -34,6 +34,7 @@ import {
   SectionResourcesEditorComponent,
 } from '../section-resources-editor/section-resources-editor.component';
 
+import { TPipe } from '../../../../core/i18n';
 /** Complete editable value coordinated and persisted by the container page. */
 export interface SectionEditorValue {
   title: string;
@@ -69,6 +70,7 @@ export interface TinyMceEditorConfig {
   selector: 'app-section-settings-editor',
   standalone: true,
   imports: [
+    TPipe,
     GenericButton,
     GenericCallout,
     GenericDropdown,
@@ -82,14 +84,24 @@ export interface TinyMceEditorConfig {
   ],
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
-    <section class="settings-editor" aria-label="Configuración de la sección">
-      <nav class="editor-navigation" aria-label="Configuración de la sección">
+    <section
+      class="settings-editor"
+      [attr.aria-label]="'courses.settingsEditor.configuracionDeLaSeccion' | t"
+    >
+      <nav
+        class="editor-navigation"
+        [attr.aria-label]="'courses.settingsEditor.configuracionDeLaSeccion' | t"
+      >
         <generic-tabs
           [tabs]="editorTabs"
           [activeId]="activeTab()"
           (activeIdChange)="setActiveTab($event)"
         />
-        <generic-dropdown label="Más" [items]="moreItems" align="right" />
+        <generic-dropdown
+          [label]="'courses.settingsEditor.mas' | t"
+          [items]="moreItems"
+          align="right"
+        />
       </nav>
 
       @if (activeTab() === 'resources') {
@@ -105,7 +117,7 @@ export interface TinyMceEditorConfig {
       } @else {
         <form class="editor-form" (submit)="submit($event)" novalidate>
           @if (requestError()) {
-            <generic-callout tone="red" title="No se pudo guardar la sección">
+            <generic-callout tone="red" [title]="'courses.settingsEditor.noSePudoGuardarLa' | t">
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
@@ -113,20 +125,22 @@ export interface TinyMceEditorConfig {
           <details class="settings-group" open>
             <summary class="group-heading">
               <div>
-                <h3 id="identity-title">Identificación</h3>
-                <p>Información principal que se muestra en el contenido del curso.</p>
+                <h3 id="identity-title">{{ 'courses.settingsEditor.identificacion' | t }}</h3>
+                <p>{{ 'courses.settingsEditor.informacionPrincipalQueSeMuestra' | t }}</p>
               </div>
               <span class="group-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="group-content">
               <generic-input
-                label="Título"
+                [label]="'courses.settingsEditor.titulo' | t"
                 [value]="title()"
                 [error]="titleError()"
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <label class="rich-text-label" for="section-description-editor">Descripción</label>
+              <label class="rich-text-label" for="section-description-editor">
+                {{ 'courses.settingsEditor.descripcion' | t }}
+              </label>
               <editor
                 id="section-description-editor"
                 licenseKey="gpl"
@@ -137,11 +151,10 @@ export interface TinyMceEditorConfig {
                 (ngModelChange)="setDescription($event)"
               />
               <p class="field-help">
-                Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
-                código.
+                {{ 'courses.settingsEditor.podesAplicarFormatoCrearListas' | t }}
               </p>
               <generic-switch
-                label="Visible para estudiantes"
+                [label]="'courses.settingsEditor.visibleParaEstudiantes' | t"
                 [disabled]="saving()"
                 [checked]="isVisible()"
                 (checkedChange)="isVisible.set($event)"
@@ -152,30 +165,30 @@ export interface TinyMceEditorConfig {
           <details class="settings-group">
             <summary class="group-heading">
               <div>
-                <h3 id="presentation-title">Presentación</h3>
-                <p>Aspecto y comportamiento del bloque dentro del curso.</p>
+                <h3 id="presentation-title">{{ 'courses.settingsEditor.presentacion' | t }}</h3>
+                <p>{{ 'courses.settingsEditor.aspectoYComportamientoDelBloque' | t }}</p>
               </div>
               <span class="group-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="group-content">
               <div class="settings-grid">
                 <generic-select
-                  label="Diseño"
+                  [label]="'courses.settingsEditor.diseno' | t"
                   [options]="displayOptions"
                   [value]="displayStyle()"
                   [disabled]="saving()"
                   (valueChange)="setDisplayStyle($event)"
                 />
                 <generic-input
-                  label="Color de la sección"
+                  [label]="'courses.settingsEditor.colorDeLaSeccion' | t"
                   type="color"
                   [value]="accentColor()"
                   [disabled]="saving()"
                   (valueChange)="accentColor.set($event)"
                 />
                 <generic-input
-                  label="Ícono"
-                  placeholder="book"
+                  [label]="'courses.settingsEditor.icono' | t"
+                  [placeholder]="'courses.settingsEditor.book' | t"
                   [value]="icon()"
                   [disabled]="saving()"
                   (valueChange)="icon.set($event)"
@@ -183,25 +196,25 @@ export interface TinyMceEditorConfig {
               </div>
               <div class="switch-grid">
                 <generic-switch
-                  label="Permitir plegar la sección"
+                  [label]="'courses.settingsEditor.permitirPlegarLaSeccion' | t"
                   [disabled]="saving()"
                   [checked]="collapsible()"
                   (checkedChange)="setCollapsible($event)"
                 />
                 <generic-switch
-                  label="Iniciar plegada"
+                  [label]="'courses.settingsEditor.iniciarPlegada' | t"
                   [disabled]="saving() || !collapsible()"
                   [checked]="collapsedByDefault()"
                   (checkedChange)="collapsedByDefault.set($event)"
                 />
                 <generic-switch
-                  label="Mostrar resumen"
+                  [label]="'courses.settingsEditor.mostrarResumen' | t"
                   [disabled]="saving()"
                   [checked]="showDescription()"
                   (checkedChange)="showDescription.set($event)"
                 />
                 <generic-switch
-                  label="Mostrar cantidad de actividades"
+                  [label]="'courses.settingsEditor.mostrarCantidadDeActividades' | t"
                   [disabled]="saving()"
                   [checked]="showActivityCount()"
                   (checkedChange)="showActivityCount.set($event)"
@@ -217,7 +230,7 @@ export interface TinyMceEditorConfig {
               [disabled]="saving()"
               (click)="cancelled.emit()"
             >
-              Cancelar
+              {{ 'courses.settingsEditor.cancelar' | t }}
             </generic-button>
             <generic-button type="submit" variant="primary" [disabled]="saving()">
               {{ saving() ? 'Guardando...' : 'Guardar cambios' }}

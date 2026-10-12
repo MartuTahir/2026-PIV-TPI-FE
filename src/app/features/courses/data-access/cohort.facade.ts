@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { I18nPort } from '../../../core/i18n';
 import {
   CloneCourseCohortRequest,
   CohortProfessorRole,
@@ -21,6 +22,7 @@ import { CoursesService } from './courses.service';
 export class CohortFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly i18n = inject(I18nPort);
 
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
@@ -73,15 +75,16 @@ export class CohortFacade {
 
   /** Context-aware empty state message matching the active tab. */
   readonly emptyStateDescription = computed<string>(() => {
+    this.i18n.lang();
     switch (this.selectedTab()) {
       case 'ACTIVE':
-        return 'No tenés cohortes activas asociadas actualmente.';
+        return this.i18n.t('courses.list.emptyActive');
       case 'DRAFT':
-        return 'No tenés cohortes en estado borrador.';
+        return this.i18n.t('courses.list.emptyDraft');
       case 'ARCHIVED':
-        return 'No tenés cohortes archivadas.';
+        return this.i18n.t('courses.list.emptyArchived');
       default:
-        return 'No tenés ninguna cohorte asociada a tu cuenta docente.';
+        return this.i18n.t('courses.list.emptyAll');
     }
   });
 

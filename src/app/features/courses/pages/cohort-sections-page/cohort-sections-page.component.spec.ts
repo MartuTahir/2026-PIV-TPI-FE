@@ -13,6 +13,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionsPageComponent } from './cohort-sections-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 function makeSection(id: string, overrides: Partial<SectionResponse> = {}): SectionResponse {
   return {
@@ -109,6 +110,7 @@ describe('CohortSectionsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSectionsPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: facade },

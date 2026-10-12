@@ -33,6 +33,7 @@ import {
   MoveParticipantsRequest,
 } from '../../ui/cohort-group-members-manager/cohort-group-members-manager.component';
 
+import { TPipe } from '../../../../core/i18n';
 function groupErrorMessage(error: HttpErrorResponse, fallback: string): string {
   const body: unknown = error.error;
   if (typeof body === 'object' && body !== null && 'message' in body) {
@@ -55,6 +56,7 @@ interface MembershipChangeResult {
   selector: 'app-cohort-groups-page',
   standalone: true,
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -69,44 +71,46 @@ interface MembershipChangeResult {
     <section class="groups-page">
       <header class="page-header">
         <div>
-          <span class="eyebrow">Organización de la cohorte</span>
-          <h1>Grupos</h1>
-          <p>Creá grupos y administrá qué estudiantes participan en cada uno.</p>
+          <span class="eyebrow">{{ 'courses.groupsPage.organizacionDeLaCohorte' | t }}</span>
+          <h1>{{ 'courses.groupsPage.grupos' | t }}</h1>
+          <p>{{ 'courses.groupsPage.creaGruposYAdministraQue' | t }}</p>
         </div>
         @if (canWrite()) {
           <generic-button variant="primary" size="sm" (click)="openCreateModal()">
-            Crear grupo
+            {{ 'courses.groupsPage.crearGrupo' | t }}
           </generic-button>
         }
       </header>
 
       @if (successMessage()) {
-        <generic-callout tone="green" title="Cambios guardados">
+        <generic-callout tone="green" [title]="'courses.groupsPage.cambiosGuardados' | t">
           <p>{{ successMessage() }}</p>
         </generic-callout>
       }
       @if (actionError()) {
-        <generic-callout tone="red" title="No se pudo completar la acción">
+        <generic-callout tone="red" [title]="'courses.groupsPage.noSePudoCompletarLa' | t">
           <p>{{ actionError() }}</p>
         </generic-callout>
       }
 
       @if (groupsResource.isLoading()) {
-        <div class="loading-state"><generic-spinner label="Cargando grupos..." /></div>
+        <div class="loading-state">
+          <generic-spinner [label]="'courses.groupsPage.cargandoGrupos' | t" />
+        </div>
       } @else if (groupsResource.error()) {
         <generic-empty-state
-          title="No se pudieron cargar los grupos"
-          description="Verificá la conexión con el backend y volvé a intentar."
+          [title]="'courses.groupsPage.noSePudieronCargarLos' | t"
+          [description]="'courses.groupsPage.verificaLaConexionConEl' | t"
         >
           <generic-icon icon name="user" [size]="28" />
           <generic-button action variant="ghost" size="sm" (click)="groupsResource.reload()">
-            Reintentar
+            {{ 'courses.groupsPage.reintentar' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (groups().length === 0) {
         <generic-empty-state
-          title="Todavía no hay grupos"
-          description="Creá el primer grupo para comenzar a organizar a los estudiantes."
+          [title]="'courses.groupsPage.todaviaNoHayGrupos' | t"
+          [description]="'courses.groupsPage.creaElPrimerGrupoPara' | t"
         >
           <span icon class="empty-group-icon" aria-hidden="true">
             <generic-icon name="user" [size]="26" label="" />
@@ -114,12 +118,12 @@ interface MembershipChangeResult {
           </span>
           @if (canWrite()) {
             <generic-button action variant="primary" size="sm" (click)="openCreateModal()">
-              Crear primer grupo
+              {{ 'courses.groupsPage.crearPrimerGrupo' | t }}
             </generic-button>
           }
         </generic-empty-state>
       } @else {
-        <section class="group-list" aria-label="Grupos de la cohorte">
+        <section class="group-list" [attr.aria-label]="'courses.groupsPage.gruposDeLaCohorte' | t">
           @for (group of groups(); track group.id) {
             <generic-card [tone]="selectedGroupId() === group.id ? 'cyan' : 'default'" padding="sm">
               <div class="group-card-content">
@@ -129,7 +133,9 @@ interface MembershipChangeResult {
                 </span>
                 <div class="group-copy">
                   <h2>{{ group.name }}</h2>
-                  <generic-badge tone="neutral" size="sm">Grupo activo</generic-badge>
+                  <generic-badge tone="neutral" size="sm">
+                    {{ 'courses.groupsPage.grupoActivo' | t }}
+                  </generic-badge>
                 </div>
                 <generic-button
                   [variant]="selectedGroupId() === group.id ? 'primary' : 'ghost'"
@@ -145,14 +151,18 @@ interface MembershipChangeResult {
 
         @if (selectedGroup(); as group) {
           @if (studentsResource.isLoading()) {
-            <div class="loading-state"><generic-spinner label="Cargando estudiantes..." /></div>
+            <div class="loading-state">
+              <generic-spinner [label]="'courses.groupsPage.cargandoEstudiantes' | t" />
+            </div>
           } @else if (studentsResource.error()) {
             <generic-empty-state
-              title="No se pudieron cargar los estudiantes"
-              description="Reintentá para continuar administrando integrantes."
+              [title]="'courses.groupsPage.noSePudieronCargarLos2' | t"
+              [description]="
+                'courses.groupsPage.reintentaParaContinuarAdministrandoIntegrantes' | t
+              "
             >
               <generic-button action variant="ghost" size="sm" (click)="studentsResource.reload()">
-                Reintentar
+                {{ 'courses.groupsPage.reintentar' | t }}
               </generic-button>
             </generic-empty-state>
           } @else {

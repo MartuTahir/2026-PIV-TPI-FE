@@ -26,6 +26,7 @@ import {
   SectionFormValue,
 } from '../../ui/section-form-modal/section-form-modal.component';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Container page showing the detail of a single cohort section (US #2197 — T1).
  *
@@ -36,6 +37,7 @@ import {
   selector: 'app-cohort-section-detail-page',
   standalone: true,
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -47,23 +49,30 @@ import {
   ],
   template: `
     <section class="detail-page">
-      <nav class="detail-breadcrumb" aria-label="Navegación de secciones">
+      <nav
+        class="detail-breadcrumb"
+        [attr.aria-label]="'courses.sectionDetail.navegacionDeSecciones' | t"
+      >
         <generic-button variant="ghost" size="sm" (click)="goBack()">
-          ← Volver a Secciones
+          {{ 'courses.sectionDetail.volverASecciones' | t }}
         </generic-button>
       </nav>
 
       <main class="detail-body" aria-live="polite">
         @if (isLoading()) {
-          <div class="state-container" aria-label="Cargando sección" aria-busy="true">
-            <generic-spinner label="Cargando detalle de la sección..." />
+          <div
+            class="state-container"
+            [attr.aria-label]="'courses.sectionDetail.cargandoSeccion' | t"
+            aria-busy="true"
+          >
+            <generic-spinner [label]="'courses.sectionDetail.cargandoDetalleDeLaSeccion' | t" />
           </div>
         } @else if (error()) {
-          <generic-callout tone="red" title="Error al cargar la sección">
-            <p>No se pudo obtener el detalle de la sección. Verificá que el backend esté activo.</p>
+          <generic-callout tone="red" [title]="'courses.sectionDetail.errorAlCargarLaSeccion' | t">
+            <p>{{ 'courses.sectionDetail.noSePudoObtenerEl' | t }}</p>
             <div class="retry-action">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.sectionDetail.reintentar' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -97,7 +106,7 @@ import {
             />
             @if (subsections().length > 0) {
               <section class="subsections" aria-labelledby="subsections-title">
-                <h2 id="subsections-title">Subsecciones</h2>
+                <h2 id="subsections-title">{{ 'courses.sectionDetail.subsecciones' | t }}</h2>
                 <div class="subsection-list">
                   @for (subsection of subsections(); track subsection.id) {
                     <article class="subsection-card">
@@ -117,7 +126,7 @@ import {
                       />
                       @if (canWrite()) {
                         <generic-dropdown
-                          label="+ Añadir una actividad o recurso"
+                          [label]="'courses.sectionDetail.anadirUnaActividadORecurso' | t"
                           [items]="contentActionItems(false)"
                           (itemSelect)="handleContentAction(subsection, $event)"
                         />
@@ -130,7 +139,7 @@ import {
             @if (canWrite()) {
               <div class="content-actions">
                 <generic-dropdown
-                  label="+ Añadir contenido"
+                  [label]="'courses.sectionDetail.anadirContenido' | t"
                   [items]="contentActionItems(true)"
                   (itemSelect)="handleContentAction(current, $event)"
                 />
@@ -138,8 +147,8 @@ import {
             }
           </article>
         } @else {
-          <generic-callout tone="gold" title="Sección no disponible">
-            <p>No se encontró la sección solicitada.</p>
+          <generic-callout tone="gold" [title]="'courses.sectionDetail.seccionNoDisponible' | t">
+            <p>{{ 'courses.sectionDetail.noSeEncontroLaSeccion' | t }}</p>
           </generic-callout>
         }
       </main>

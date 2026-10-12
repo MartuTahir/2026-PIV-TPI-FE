@@ -11,6 +11,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionsService } from '../../data-access/sections.service';
 import { CohortSectionDetailPageComponent } from './cohort-section-detail-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const SECTION: SectionResponse = {
   id: 'sec-1',
@@ -70,6 +71,7 @@ describe('CohortSectionDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSectionDetailPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: new FacadeStub() },

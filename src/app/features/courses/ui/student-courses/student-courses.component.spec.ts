@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const COURSES: readonly StudentCourse[] = [
   { id: 'c-1', name: 'Metodología de Sistemas II', period: '1/3/2026 – 30/6/2026', active: true },
@@ -24,7 +25,7 @@ describe('StudentCoursesComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCoursesComponent],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);

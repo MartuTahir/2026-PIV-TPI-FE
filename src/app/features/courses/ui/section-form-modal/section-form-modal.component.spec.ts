@@ -5,6 +5,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { SectionFormModalComponent, SectionFormValue } from './section-form-modal.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('SectionFormModalComponent', () => {
   let fixture: ComponentFixture<SectionFormModalComponent>;
@@ -12,6 +13,7 @@ describe('SectionFormModalComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionFormModalComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionFormModalComponent);

@@ -30,6 +30,7 @@ import {
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
 import { SectionSettingsPageComponent } from './section-settings-page.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 const SECTION: SectionResponse = {
   id: 'section-1',
@@ -202,6 +203,7 @@ describe('SectionSettingsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SectionSettingsPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortContextFacade, useValue: new FacadeStub() },
         { provide: SectionsService, useValue: service },

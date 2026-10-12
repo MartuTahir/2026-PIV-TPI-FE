@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { GenericButton, GenericCallout, GenericModal, GenericTextarea } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Decision taken from the modal: approve or reject a pending enrollment, or
  * withdraw (dar de baja) a validated one.
@@ -17,7 +18,14 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
 @Component({
   selector: 'app-enrollment-decision-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericButton, GenericCallout, GenericModal, GenericTextarea],
+  imports: [
+    TPipe,
+    OverlayFocusDirective,
+    GenericButton,
+    GenericCallout,
+    GenericModal,
+    GenericTextarea,
+  ],
   template: `
     <generic-modal
       [open]="true"
@@ -29,14 +37,17 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="danger" title="No se pudo registrar la decisión">
+          <generic-callout
+            tone="danger"
+            [title]="'courses.enrollmentDecision.noSePudoRegistrarLa' | t"
+          >
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-textarea
-          label="Motivo"
-          placeholder="Justificación de la decisión (obligatorio)"
+          [label]="'courses.enrollmentDecision.motivo' | t"
+          [placeholder]="'courses.enrollmentDecision.justificacionDeLaDecisionObligatorio' | t"
           [rows]="4"
           [showCount]="true"
           [maxLength]="500"
@@ -52,7 +63,7 @@ export type EnrollmentDecisionMode = 'approve' | 'reject' | 'withdraw';
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.enrollmentDecision.cancelar' | t }}
           </generic-button>
           <generic-button
             type="submit"

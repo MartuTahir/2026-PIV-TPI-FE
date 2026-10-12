@@ -7,6 +7,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
@@ -15,6 +16,7 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
   selector: 'app-cohort-layout-page',
   standalone: true,
   imports: [
+    TPipe,
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
@@ -25,19 +27,23 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
   template: `
     <section class="cohort-layout-wrapper">
       @if (isLoading() && !cohort()) {
-        <div class="state-container" aria-busy="true" aria-label="Cargando cohorte">
-          <generic-spinner label="Cargando datos de la cohorte..." />
+        <div
+          class="state-container"
+          aria-busy="true"
+          [attr.aria-label]="'courses.layout.cargandoCohorte' | t"
+        >
+          <generic-spinner [label]="'courses.layout.cargandoDatosDeLaCohorte' | t" />
         </div>
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="red" title="Error al cargar la cohorte">
+          <generic-callout tone="red" [title]="'courses.layout.errorAlCargarLaCohorte' | t">
             <p>{{ error() }}</p>
             <div class="error-actions">
               <generic-button variant="ghost" size="sm" (click)="reload()">
-                Reintentar
+                {{ 'courses.layout.reintentar' | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" (click)="goBack()">
-                Volver a Mis Cursos
+                {{ 'courses.layout.volverAMisCursos' | t }}
               </generic-button>
             </div>
           </generic-callout>
@@ -58,10 +64,9 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isReadOnly()) {
-              <generic-callout tone="neutral" title="Acceso de solo lectura">
+              <generic-callout tone="neutral" [title]="'courses.layout.accesoDeSoloLectura' | t">
                 <p>
-                  Tenés acceso de solo lectura en esta cohorte: podés consultar su información, pero
-                  no modificarla.
+                  {{ 'courses.layout.tenesAccesoDeSoloLectura' | t }}
                 </p>
               </generic-callout>
             }

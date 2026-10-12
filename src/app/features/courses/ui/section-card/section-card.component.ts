@@ -8,6 +8,7 @@ import {
   visibilityConfig,
 } from '../../data-access/section.models';
 
+import { TPipe } from '../../../../core/i18n';
 interface VisibilityAction {
   label: string;
   icon: 'lock' | 'check';
@@ -22,7 +23,7 @@ interface VisibilityAction {
 @Component({
   selector: 'app-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon],
+  imports: [TPipe, GenericBadge, GenericButton, GenericIcon],
   template: `
     <article
       class="section-card"
@@ -56,7 +57,7 @@ interface VisibilityAction {
         @if (section().description) {
           <p class="section-description">{{ section().description }}</p>
         } @else {
-          <p class="section-description empty">Sin descripción.</p>
+          <p class="section-description empty">{{ 'courses.sectionCard.sinDescripcion' | t }}</p>
         }
 
         <div class="section-meta">
@@ -78,7 +79,7 @@ interface VisibilityAction {
           [attr.aria-label]="'Ver detalle de la sección ' + section().title"
           (click)="onViewSection()"
         >
-          Ver detalle
+          {{ 'courses.sectionCard.verDetalle' | t }}
         </generic-button>
         @if (canWrite()) {
           <generic-button
@@ -97,7 +98,7 @@ interface VisibilityAction {
             [attr.aria-label]="'Editar la sección ' + section().title"
             (click)="onEditSection()"
           >
-            Editar
+            {{ 'courses.sectionCard.editar' | t }}
           </generic-button>
           <generic-button
             variant="magenta"
@@ -106,7 +107,7 @@ interface VisibilityAction {
             [attr.aria-label]="'Dar de baja la sección ' + section().title"
             (click)="onDeleteSection()"
           >
-            Dar de baja
+            {{ 'courses.sectionCard.darDeBaja' | t }}
           </generic-button>
         }
       </footer>

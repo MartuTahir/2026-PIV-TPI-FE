@@ -14,6 +14,7 @@ import {
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 
+import { TPipe } from '../../../../core/i18n';
 const STAFF_COLUMNS: GenericTableColumn[] = [
   { key: 'nombre', header: 'Nombre', sortable: true },
   { key: 'permiso', header: 'Permiso', sortable: true, filterable: true },
@@ -41,20 +42,20 @@ function formatDate(isoDate: string): string {
 @Component({
   selector: 'app-cohort-staff-list',
   standalone: true,
-  imports: [GenericCallout, GenericSpinner, GenericTable],
+  imports: [TPipe, GenericCallout, GenericSpinner, GenericTable],
   template: `
     <section class="staff-list" aria-labelledby="staff-list-title">
       <h3 id="staff-list-title">
-        Equipo docente
+        {{ 'courses.staffList.equipoDocente' | t }}
         @if (!loading() && !error()) {
           <span class="count">({{ rows().length }})</span>
         }
       </h3>
 
       @if (loading()) {
-        <generic-spinner label="Cargando equipo docente..." />
+        <generic-spinner [label]="'courses.staffList.cargandoEquipoDocente' | t" />
       } @else if (error()) {
-        <generic-callout tone="red" title="No se pudo cargar el equipo docente">
+        <generic-callout tone="red" [title]="'courses.staffList.noSePudoCargarEl' | t">
           <p>{{ error() }}</p>
         </generic-callout>
       } @else {

@@ -10,6 +10,7 @@ import { Router } from '@angular/router';
 
 import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 /**
  * Shown instead of a Course Cohort page when the authenticated user does not
  * belong to that cohort. Never renders any information about the cohort
@@ -19,23 +20,22 @@ import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-access-denied-page',
   standalone: true,
-  imports: [GenericButton, GenericIcon],
+  imports: [TPipe, GenericButton, GenericIcon],
   template: `
     <section class="access-denied">
       <span class="icon" aria-hidden="true">
         <generic-icon name="lock" [size]="48" />
       </span>
 
-      <h1 tabindex="-1" #heading>Acceso denegado</h1>
+      <h1 tabindex="-1" #heading>{{ 'courses.accessDenied.accesoDenegado' | t }}</h1>
 
       <p>
-        No tenés permisos para acceder a esta cohorte, o la cohorte no existe. Si creés que esto es
-        un error, comunicate con quien administra el curso.
+        {{ 'courses.accessDenied.noTenesPermisosParaAcceder' | t }}
       </p>
 
       <div class="actions">
         <generic-button variant="cyan" size="md" (click)="goToCourses()">
-          Volver a mis cursos
+          {{ 'courses.accessDenied.volverAMisCursos' | t }}
         </generic-button>
       </div>
     </section>

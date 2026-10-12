@@ -9,6 +9,7 @@ import {
   SectionEditorValue,
   SectionSettingsEditorComponent,
 } from './section-settings-editor.component';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
 describe('SectionSettingsEditorComponent', () => {
   let fixture: ComponentFixture<SectionSettingsEditorComponent>;
@@ -29,6 +30,7 @@ describe('SectionSettingsEditorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionSettingsEditorComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionSettingsEditorComponent);
