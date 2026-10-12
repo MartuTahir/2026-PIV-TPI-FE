@@ -15,6 +15,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import {
   EvidenceDetailActionState,
@@ -179,12 +180,13 @@ const PREFETCH_THRESHOLD_ROWS = 10;
           </div>
         } @else {
           <div class="timeline__meta">
-            <span class="timeline__time">{{ row.item.serverTs }}</span>
+            <span class="timeline__time">{{ timestamp(row.item.serverTs) }}</span>
             <span class="timeline__type">{{ row.item.type }}</span>
           </div>
           <p class="timeline__summary">{{ row.item.summary }}</p>
           <div class="timeline__labels">
             <app-confidence-label
+              [compact]="true"
               [label]="row.item.confidence"
               [explanation]="row.item.confidenceExplanation"
             />
@@ -245,9 +247,13 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-size: 0.8125rem;
     }
     .timeline__viewport {
-      height: 28rem;
+      height: 60vh;
+      min-height: 20rem;
+      max-height: 44rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
       border-radius: var(--tpi-radius-md, 0.375rem);
+      /* The timeline scrolls itself: reaching its end must never drag the page along. */
+      overscroll-behavior: contain;
     }
     .timeline__row {
       height: 88px;
@@ -281,11 +287,16 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     }
     .timeline__summary {
       margin: 0.125rem 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .timeline__labels {
       display: flex;
       gap: 0.5rem;
       align-items: center;
+      min-width: 0;
     }
     .timeline__detail {
       margin-left: auto;
@@ -449,8 +460,8 @@ export class EvidenceTimelineComponent {
       this.i18n.lang();
       return gap.kind === 'HEARTBEAT_GAP'
         ? this.i18n.t('evidencePanel.gaps.row.silence', {
-            from: gap.fromAt ?? '?',
-            to: gap.toAt ?? '?',
+            from: this.timestamp(gap.fromAt),
+            to: this.timestamp(gap.toAt),
             status: gap.status,
           })
         : this.i18n.t('evidencePanel.gaps.row.sequence', {
@@ -462,14 +473,25 @@ export class EvidenceTimelineComponent {
     return `${row.item.type} ${row.item.summary}`;
   }
 
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant, or null/blank when the wire carried none
+   * @returns the formatted instant, or `?`
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
+
   /** Localized confidence label shown in the filter option. */
   confidenceText(label: ConfidenceLabel): string {
     return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_TRANSLATION_KEYS[label]}`);
   }
 
-  /** Localized clock-skew annotation. */
+  /** Localized clock-skew annotation, with the client instant in local time. */
   clockSkewLabel(timestamp: string | null): string {
-    return this.i18n.t('evidencePanel.timeline.clockSkew', { timestamp: timestamp ?? '?' });
+    return this.i18n.t('evidencePanel.timeline.clockSkew', {
+      timestamp: this.timestamp(timestamp),
+    });
   }
 
   /** Localized count of flags attached to an event. */
