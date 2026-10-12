@@ -4,7 +4,7 @@
     <p role="status">{{ loadingLabel() }}</p>
   </div>
 } @else {
-  <main class="onboarding-step">
+  <div class="onboarding-step">
     <generic-title [level]="1">{{ 'onboarding.welcomeTitle' | t }}</generic-title>
     <p class="subtitle">{{ 'onboarding.welcomeSubtitle' | t }}</p>
 
@@ -84,5 +84,5 @@
         </generic-button>
       }
     }
-  </main>
+  </div>
 }
