@@ -77,6 +77,23 @@ describe('profile details models', () => {
     });
   });
 
+  describe('social link rules shared with the backend', () => {
+    it('rejects a known network address that is not a profile, in the website field too', () => {
+      expect(socialLinkError('https://github.com/ana/repo', 'website')).toBe(
+        'profile.details.errors.github',
+      );
+      expect(normalizeSocialLink('https://linkedin.com/company/acme')).toBeNull();
+    });
+
+    it('treats a subdomain of github.com as a website', () => {
+      expect(socialLinkError('https://gist.github.com/ana/abc', 'website')).toBe('');
+    });
+
+    it('stores the address the way the URL parser writes it', () => {
+      expect(normalizeSocialLink('ana.dev/mi proyecto')).toBe('https://ana.dev/mi%20proyecto');
+    });
+  });
+
   describe('normalizeText', () => {
     it('trims and collapses runs of whitespace', () => {
       expect(normalizeText('  Villa   María \n Norte ')).toBe('Villa María Norte');
@@ -161,6 +178,19 @@ describe('profile details models', () => {
       });
 
       expect(body).toEqual({ socialLinks: [] });
+    });
+
+    it('sends nothing when the stored links only come in another order', () => {
+      const current = {
+        ...CURRENT,
+        socialLinks: ['https://linkedin.com/in/ana', 'https://github.com/ana'],
+      };
+      const body = buildProfileDetailsUpdate(current, {
+        ...UNCHANGED,
+        socialLinks: ['https://github.com/ana', 'https://linkedin.com/in/ana', '', ''],
+      });
+
+      expect(body).toBeNull();
     });
   });
 });

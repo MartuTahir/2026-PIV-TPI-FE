@@ -188,9 +188,12 @@ function matchesDomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
+/** Same rule as the backend: only LinkedIn has subdomains with profiles (`ar.linkedin.com`). */
 function knownNetwork(hostname: string): (typeof KNOWN_NETWORKS)[number] | undefined {
   const host = bareHost(hostname);
-  return KNOWN_NETWORKS.find(item => matchesDomain(host, item.domain));
+  return KNOWN_NETWORKS.find(item =>
+    item.network === 'linkedin' ? matchesDomain(host, item.domain) : host === item.domain,
+  );
 }
 
 /** Path used to recognize a profile. A single trailing slash does not count. */
@@ -225,7 +228,7 @@ function isProfileOf(url: URL, network: ProfileNetwork): boolean {
 
 /**
  * Message key when a known network's address is not a profile of that network.
- * Empty for a real profile, and for any other http(s) address (the website slot).
+ * Empty for a real profile, and for any other http(s) address.
  */
 function knownProfileError(url: URL): string {
   const host = bareHost(url.hostname);
@@ -242,7 +245,7 @@ function knownProfileError(url: URL): string {
 
 interface ParsedHttpUrl {
   url: URL;
-  /** What we store: the typed address, with `https://` added when it had no scheme. */
+  /** What we store: the address as the URL parser writes it, with `https://` added when it had no scheme. */
   stored: string;
 }
 
@@ -263,19 +266,18 @@ function parseHttpUrl(value: string): ParsedHttpUrl | null {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
   if (!url.hostname) return null;
-  return { url, stored: withScheme };
+  return { url, stored: url.href };
 }
 
 /**
  * Turns what the person typed into the absolute URL the service stores.
  * A blank slot is `null`. An address without a scheme is stored as `https://`.
  * Returns `null` when the text is not an http(s) address. A known network that is
- * not a profile is dropped, unless the value comes from the website slot.
+ * not a profile is dropped, whatever field it came from (the backend rejects it too).
  */
-export function normalizeSocialLink(value: string, network?: ProfileNetwork): string | null {
+export function normalizeSocialLink(value: string): string | null {
   const parsed = parseHttpUrl(value);
   if (!parsed) return null;
-  if (network === 'website') return parsed.stored;
   if (knownProfileError(parsed.url)) return null;
   return parsed.stored;
 }
@@ -292,7 +294,7 @@ export function socialLinkError(value: string, network: ProfileNetwork): string 
   if (trimmed.length > SOCIAL_LINK_MAX_LENGTH) return 'profile.details.errors.maxLength';
   const parsed = parseHttpUrl(trimmed);
   if (!parsed) return 'profile.details.errors.http';
-  if (network === 'website') return '';
+  if (network === 'website') return knownProfileError(parsed.url);
   return isProfileOf(parsed.url, network) ? '' : PROFILE_ERROR[network];
 }
 
@@ -326,8 +328,37 @@ function describedNetwork(host: string, path: string): SocialNetwork {
   return 'website';
 }
 
+/** The address as the URL parser writes it, so two spellings of one address compare equal. */
+function canonicalLink(link: string): string {
+  try {
+    return new URL(link).href;
+  } catch {
+    return link;
+  }
+}
+
+/** Same addresses, whatever their order. */
 function sameLinks(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((link, index) => link === right[index]);
+  const rightSet = new Set(right.map(canonicalLink));
+  return left.length === right.length && left.every(link => rightSet.has(canonicalLink(link)));
+}
+
+/** Puts each stored address in the field of its network. The backend allows one per network. */
+export function assignLinkSlots(
+  links: readonly string[] | null | undefined,
+): Record<ProfileNetwork, string> {
+  const slots: Record<ProfileNetwork, string> = {
+    linkedin: '',
+    github: '',
+    instagram: '',
+    website: '',
+  };
+  for (const link of links ?? []) {
+    const described = describeSocialLink(link);
+    if (!described || described.network === 'generic' || slots[described.network]) continue;
+    slots[described.network] = link;
+  }
+  return slots;
 }
 
 /**
@@ -350,7 +381,7 @@ export function buildProfileDetailsUpdate(
   if (workplace !== (current.workplace ?? '')) body.workplace = workplace;
 
   const socialLinks = form.socialLinks
-    .map((link, index) => normalizeSocialLink(link, PROFILE_NETWORKS[index]))
+    .map(link => normalizeSocialLink(link))
     .filter((link): link is string => link !== null)
     .filter((link, index, all) => all.indexOf(link) === index);
   if (!sameLinks(socialLinks, current.socialLinks ?? [])) body.socialLinks = socialLinks;

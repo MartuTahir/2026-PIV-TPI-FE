@@ -1415,8 +1415,6 @@
         "linkedin": "Ingresá un perfil de LinkedIn (linkedin.com/in/usuario).",
         "github": "Ingresá un perfil de GitHub (github.com/usuario).",
         "instagram": "Ingresá un perfil de Instagram (instagram.com/usuario).",
-        "website": "Ingresá la dirección de un sitio web.",
-        "unsupported": "Solo se permiten perfiles de LinkedIn, GitHub, Instagram o un sitio web.",
         "invalid": "Revisá los datos: algún campo no es válido.",
         "failed": "No pudimos guardar los cambios. Probá de nuevo."
       }

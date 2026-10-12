@@ -34,6 +34,7 @@ import {
   SocialLinkView,
   SocialNetwork,
   UpdateProfileDetailsRequest,
+  assignLinkSlots,
   buildProfileDetailsUpdate,
   containsHtml,
   describeSocialLink,
@@ -229,7 +230,7 @@ export class ProfileDetailsCardComponent {
         timeZone: details.timeZone ?? '',
         emailVisibleToCourse: details.emailVisibleToCourse,
         workplace: details.workplace ?? '',
-        ...linkSlotsFrom(details.socialLinks),
+        ...assignLinkSlots(details.socialLinks),
       });
     });
 
@@ -324,22 +325,4 @@ function networkRows(links: readonly string[] | null | undefined): SocialRow[] {
       ? { network, visible: stored.visible, href: stored.href }
       : { network, visible: '', href: null };
   });
-}
-
-/** The four edit fields, each filled with the stored address of that network. */
-function linkSlotsFrom(
-  links: readonly string[] | null | undefined,
-): Record<ProfileNetwork, string> {
-  const slots: Record<ProfileNetwork, string> = {
-    linkedin: '',
-    github: '',
-    instagram: '',
-    website: '',
-  };
-  for (const link of links ?? []) {
-    const described = describeSocialLink(link);
-    if (!described || described.network === 'generic' || slots[described.network]) continue;
-    slots[described.network] = link;
-  }
-  return slots;
 }
