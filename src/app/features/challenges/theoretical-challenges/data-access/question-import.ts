@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 
 import { environment } from '../../../../../environments/environment';
 
+import { TheoryTranslate } from './theory-translate';
 import { DraftQuestion, DraftView } from './question-generator.models';
 import { TheoryItem, TheoryItemRequest, TheoryItemType } from './theory-bank.models';
 import { ITEMS_PATH } from './theory-bank.service';
@@ -107,21 +108,21 @@ export interface ImportResult {
  * @param error what `POST /items` failed with
  * @returns the reason shown in the summary
  */
-export const importFailureReason = (error: unknown): string => {
+export const importFailureReason = (error: unknown, t: TheoryTranslate = key => key): string => {
   if (!(error instanceof HttpErrorResponse)) {
-    return 'Error inesperado.';
+    return t('theoretical.draftReview.importErrors.unexpected');
   }
   const body = error.error as { message?: unknown } | null;
   if (error.status === 400 && typeof body?.message === 'string' && body.message.trim() !== '') {
-    return `El banco la rechazó: ${body.message}`;
+    return t('theoretical.draftReview.importErrors.rejected', { message: body.message });
   }
   if (error.status === 0) {
-    return 'Sin conexión con el banco.';
+    return t('theoretical.draftReview.importErrors.offline');
   }
   if (error.status === 403) {
-    return 'Tu usuario no puede cargar preguntas en el banco.';
+    return t('theoretical.draftReview.importErrors.forbidden');
   }
-  return 'El banco no pudo guardarla. Volvé a importar para reintentar.';
+  return t('theoretical.draftReview.importErrors.failed');
 };
 
 /** Summary counts of an import. */

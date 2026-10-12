@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 
 import { GenericBadge, GenericButton } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   GenerationRequest,
@@ -9,12 +11,12 @@ import {
 } from '../../data-access/question-generator.models';
 import { failureMessage } from '../../data-access/question-generator.rules';
 
-/** Spanish label of each request status; always shown as text, never by color alone. */
+/** Translation key of each request status; always shown as text, never by color alone. */
 export const GENERATION_STATUS_LABELS: Record<GenerationRequestStatus, string> = {
-  PENDING: 'En cola',
-  GENERATING: 'Generando',
-  READY: 'Listo para revisar',
-  FAILED: 'Falló',
+  PENDING: 'theoretical.generator.status.PENDING',
+  GENERATING: 'theoretical.generator.status.GENERATING',
+  READY: 'theoretical.generator.status.READY',
+  FAILED: 'theoretical.generator.status.FAILED',
 };
 
 /** Badge tone of each request status, on top of its label. */
@@ -34,19 +36,28 @@ export const GENERATION_STATUS_TONES: Record<
  */
 @Component({
   selector: 'app-generation-request-list',
-  imports: [DatePipe, GenericBadge, GenericButton],
+  imports: [DatePipe, GenericBadge, GenericButton, TPipe],
   template: `
-    <ul class="requests" aria-label="Tus pedidos de generación">
+    <ul class="requests" [attr.aria-label]="'theoretical.generator.list.label' | t">
       @for (request of requests(); track request.id) {
         <li class="request" [class.followed]="request.id === followedId()">
           <div class="summary">
             <span class="title">
-              {{ request.totalQuestions }}
-              {{ request.totalQuestions === 1 ? 'pregunta' : 'preguntas' }}
+              {{
+                (request.totalQuestions === 1
+                  ? 'theoretical.generator.list.oneQuestion'
+                  : 'theoretical.generator.list.count'
+                ) | t: { count: request.totalQuestions }
+              }}
             </span>
-            <span class="date">Pedido el {{ request.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            <span class="date">
+              {{
+                'theoretical.generator.list.date'
+                  | t: { date: (request.createdAt | date: 'dd/MM/yyyy HH:mm') ?? '' }
+              }}
+            </span>
             <generic-badge [tone]="tones[request.status]" appearance="outline" size="sm">
-              {{ labels[request.status] }}
+              {{ labels[request.status] | t }}
             </generic-badge>
           </div>
           @if (request.status === 'FAILED') {
@@ -55,16 +66,24 @@ export const GENERATION_STATUS_TONES: Record<
           <div class="actions">
             @if (request.status === 'READY') {
               <generic-button variant="primary" size="sm" (click)="reviewed.emit(request)">
-                Revisar preguntas
+                {{ 'theoretical.generator.list.review' | t }}
               </generic-button>
             }
             <generic-button
               variant="ghost"
               size="sm"
-              [ariaLabel]="'Seguir el pedido del ' + (request.createdAt | date: 'dd/MM/yyyy HH:mm')"
+              [ariaLabel]="
+                'theoretical.generator.list.follow'
+                  | t: { date: (request.createdAt | date: 'dd/MM/yyyy HH:mm') ?? '' }
+              "
               (click)="followed.emit(request)"
             >
-              {{ request.id === followedId() ? 'Siguiendo' : 'Ver estado' }}
+              {{
+                (request.id === followedId()
+                  ? 'theoretical.generator.list.following'
+                  : 'theoretical.generator.list.showStatus'
+                ) | t
+              }}
             </generic-button>
           </div>
         </li>
@@ -122,6 +141,8 @@ export const GENERATION_STATUS_TONES: Record<
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationRequestListComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The professor's requests, newest first. */
   readonly requests = input.required<GenerationRequest[]>();
   /** The request whose status the page is following, if any. */
@@ -135,6 +156,6 @@ export class GenerationRequestListComponent {
   protected readonly tones = GENERATION_STATUS_TONES;
 
   protected failure(code: string | undefined): string {
-    return failureMessage(code);
+    return failureMessage(code, (key, params) => this.i18n.t(key, params));
   }
 }

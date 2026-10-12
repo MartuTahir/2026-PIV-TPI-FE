@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -19,6 +20,9 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TheoryTranslate } from '../../data-access/theory-translate';
+
 import {
   MULTIPLE_CHOICE_OPTIONS,
   canApproveQuestion,
@@ -35,11 +39,11 @@ import {
   GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
 
-/** Spanish label of each review state; always shown as text, never by color alone. */
+/** Translation key of each review state; always shown as text, never by color alone. */
 export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
-  PENDING: 'Pendiente',
-  APPROVED: 'Aprobada',
-  DISCARDED: 'Descartada',
+  PENDING: 'theoretical.draftQuestion.status.PENDING',
+  APPROVED: 'theoretical.draftQuestion.status.APPROVED',
+  DISCARDED: 'theoretical.draftQuestion.status.DISCARDED',
 };
 
 const REVIEW_STATUS_TONES: Record<DraftQuestionReviewStatus, 'neutral' | 'success' | 'danger'> = {
@@ -49,8 +53,8 @@ const REVIEW_STATUS_TONES: Record<DraftQuestionReviewStatus, 'neutral' | 'succes
 };
 
 const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
-  { value: 'true', label: 'Verdadero' },
-  { value: 'false', label: 'Falso' },
+  { value: 'true', label: 'theoretical.draftQuestion.answer.true' },
+  { value: 'false', label: 'theoretical.draftQuestion.answer.false' },
 ];
 
 /** What the professor asked to do with a question. */
@@ -68,6 +72,7 @@ export type DraftQuestionAction =
 @Component({
   selector: 'app-draft-question-card',
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -84,19 +89,23 @@ export type DraftQuestionAction =
       [attr.aria-labelledby]="'question-' + q.id"
     >
       <header class="header">
-        <h3 class="title" [id]="'question-' + q.id">Pregunta {{ q.position }}</h3>
-        <span class="meta">{{ typeLabels[q.type] }} · {{ difficultyLabels[q.difficulty] }}</span>
+        <h3 class="title" [id]="'question-' + q.id">
+          {{ 'theoretical.draftQuestion.question' | t: { number: q.position } }}
+        </h3>
+        <span class="meta">
+          {{ typeLabels[q.type] | t }} · {{ difficultyLabels[q.difficulty] | t }}
+        </span>
         <generic-badge [tone]="statusTones[q.reviewStatus]" appearance="outline" size="sm">
-          {{ statusLabels[q.reviewStatus] }}
+          {{ statusLabels[q.reviewStatus] | t }}
         </generic-badge>
         @if (highlighted()) {
-          <span class="flag">Revisá esta pregunta</span>
+          <span class="flag">{{ 'theoretical.draftQuestion.highlight' | t }}</span>
         }
       </header>
 
       @if (q.generationFailed) {
-        <generic-callout tone="warning" title="No se pudo generar esta pregunta">
-          <p>Solo se puede regenerar o descartar.</p>
+        <generic-callout tone="warning" [title]="'theoretical.draftQuestion.generationError' | t">
+          <p>{{ 'theoretical.draftQuestion.generationHint' | t }}</p>
           @if (q.failureReasons?.length) {
             <ul>
               @for (reason of q.failureReasons; track reason) {
@@ -110,7 +119,7 @@ export type DraftQuestionAction =
       @if (editing()) {
         <div class="edit">
           <generic-textarea
-            label="Enunciado"
+            [label]="'theoretical.draftQuestion.statement' | t"
             [rows]="3"
             [value]="draft().statement"
             (valueChange)="patch({ statement: $event })"
@@ -119,13 +128,13 @@ export type DraftQuestionAction =
             @case ('MULTIPLE_CHOICE') {
               @for (index of optionIndexes; track index) {
                 <generic-input
-                  [label]="'Opción ' + (index + 1)"
+                  [label]="'theoretical.draftQuestion.option' | t: { number: index + 1 }"
                   [value]="draft().options?.[index] ?? ''"
                   (valueChange)="setOption(index, $event)"
                 />
               }
               <generic-radio-group
-                label="Opción correcta"
+                [label]="'theoretical.draftQuestion.correctOption' | t"
                 [name]="'correct-' + q.id"
                 [options]="optionChoices()"
                 [value]="draft().correctOptionIndex?.toString()"
@@ -134,23 +143,23 @@ export type DraftQuestionAction =
             }
             @case ('TRUE_FALSE') {
               <generic-radio-group
-                label="La afirmación es"
+                [label]="'theoretical.draftQuestion.trueFalse' | t"
                 [name]="'answer-' + q.id"
-                [options]="trueFalseOptions"
+                [options]="trueFalseOptions()"
                 [value]="draft().correctAnswer?.toString()"
                 (valueChange)="patch({ correctAnswer: $event === 'true' })"
               />
             }
             @case ('SINGLE_WORD') {
               <generic-input
-                label="Respuesta esperada (una palabra)"
+                [label]="'theoretical.draftQuestion.expectedWord' | t"
                 [value]="draft().expectedAnswer ?? ''"
                 (valueChange)="patch({ expectedAnswer: $event })"
               />
             }
             @default {
               <generic-textarea
-                label="Respuesta guía para corregir"
+                [label]="'theoretical.draftQuestion.guide' | t"
                 [rows]="4"
                 [value]="draft().expectedAnswer ?? ''"
                 (valueChange)="patch({ expectedAnswer: $event })"
@@ -166,10 +175,12 @@ export type DraftQuestionAction =
           }
           <div class="actions">
             <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
-              Cancelar
+              {{ 'theoretical.draftQuestion.cancel' | t }}
             </generic-button>
             <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
-              {{ busy() ? 'Guardando…' : 'Guardar cambios' }}
+              {{
+                (busy() ? 'theoretical.draftQuestion.saving' : 'theoretical.draftQuestion.save') | t
+              }}
             </generic-button>
           </div>
         </div>
@@ -183,7 +194,7 @@ export type DraftQuestionAction =
                   <li [class.correct]="$index === q.correctOptionIndex">
                     {{ option }}
                     @if ($index === q.correctOptionIndex) {
-                      <strong>(correcta)</strong>
+                      <strong>{{ 'theoretical.draftQuestion.correct' | t }}</strong>
                     }
                   </li>
                 }
@@ -191,18 +202,27 @@ export type DraftQuestionAction =
             }
             @case ('TRUE_FALSE') {
               <p>
-                Respuesta:
-                <strong>{{ q.correctAnswer ? 'Verdadero' : 'Falso' }}</strong>
+                {{ 'theoretical.draftQuestion.answerLabel' | t }}
+                <strong>
+                  {{
+                    (q.correctAnswer
+                      ? 'theoretical.draftQuestion.answer.true'
+                      : 'theoretical.draftQuestion.answer.false'
+                    ) | t
+                  }}
+                </strong>
               </p>
             }
             @case ('SINGLE_WORD') {
               <p>
-                Respuesta esperada:
+                {{ 'theoretical.draftQuestion.expected' | t }}
                 <strong>{{ q.expectedAnswer }}</strong>
               </p>
             }
             @default {
-              <p class="guide">Respuesta guía: {{ q.expectedAnswer }}</p>
+              <p class="guide">
+                {{ 'theoretical.draftQuestion.guideLabel' | t }} {{ q.expectedAnswer }}
+              </p>
             }
           }
         </div>
@@ -210,15 +230,15 @@ export type DraftQuestionAction =
 
       @if (q.source; as source) {
         <generic-disclosure
-          title="Fragmento del material"
-          [summary]="source.documentName + ', página ' + source.pageNumber"
+          [title]="'theoretical.draftQuestion.sourceTitle' | t"
+          [summary]="
+            'theoretical.draftQuestion.sourceSummary'
+              | t: { name: source.documentName, page: source.pageNumber }
+          "
         >
           @if (source.instructionSuspect) {
-            <generic-callout tone="warning" title="Fragmento sospechoso">
-              <p>
-                Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más
-                cuidado.
-              </p>
+            <generic-callout tone="warning" [title]="'theoretical.draftQuestion.suspicious' | t">
+              <p>{{ 'theoretical.draftQuestion.suspiciousHint' | t }}</p>
             </generic-callout>
           }
           <blockquote class="source">{{ source.text }}</blockquote>
@@ -234,7 +254,7 @@ export type DraftQuestionAction =
               [disabled]="busy() || !approvable()"
               (click)="action.emit({ kind: 'review', status: 'APPROVED' })"
             >
-              Aprobar
+              {{ 'theoretical.draftQuestion.approve' | t }}
             </generic-button>
           }
           @if (q.reviewStatus !== 'DISCARDED') {
@@ -244,7 +264,7 @@ export type DraftQuestionAction =
               [disabled]="busy()"
               (click)="action.emit({ kind: 'review', status: 'DISCARDED' })"
             >
-              Descartar
+              {{ 'theoretical.draftQuestion.discard' | t }}
             </generic-button>
           }
           @if (q.reviewStatus !== 'PENDING') {
@@ -254,12 +274,12 @@ export type DraftQuestionAction =
               [disabled]="busy()"
               (click)="action.emit({ kind: 'review', status: 'PENDING' })"
             >
-              Volver a pendiente
+              {{ 'theoretical.draftQuestion.pending' | t }}
             </generic-button>
           }
           @if (!q.generationFailed) {
             <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="startEdit()">
-              Editar
+              {{ 'theoretical.draftQuestion.edit' | t }}
             </generic-button>
           }
           <generic-button
@@ -272,7 +292,7 @@ export type DraftQuestionAction =
           </generic-button>
         </div>
         @if (!regenerable()) {
-          <p class="hint">Ya se usaron las 3 regeneraciones de esta pregunta.</p>
+          <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
         }
       }
     </article>
@@ -361,6 +381,12 @@ export type DraftQuestionAction =
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftQuestionCardComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly t: TheoryTranslate = (key, params) => {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
+  };
+
   /** The question of the draft. */
   readonly question = input.required<DraftQuestion>();
   /** Whether the version is in review; an approved one is read-only (CA6). */
@@ -376,7 +402,9 @@ export class DraftQuestionCardComponent {
   protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
   protected readonly statusLabels = REVIEW_STATUS_LABELS;
   protected readonly statusTones = REVIEW_STATUS_TONES;
-  protected readonly trueFalseOptions = TRUE_FALSE_OPTIONS;
+  protected readonly trueFalseOptions = computed(() =>
+    TRUE_FALSE_OPTIONS.map(option => ({ ...option, label: this.t(option.label) })),
+  );
   protected readonly optionIndexes = Array.from({ length: MULTIPLE_CHOICE_OPTIONS }, (_, i) => i);
 
   protected readonly editing = signal(false);
@@ -390,7 +418,7 @@ export class DraftQuestionCardComponent {
   private readonly triedToSave = signal(false);
 
   protected readonly editErrors = computed(() =>
-    this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft()) : [],
+    this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
   );
 
   protected readonly approvable = computed(() => canApproveQuestion(this.question()));
@@ -399,16 +427,22 @@ export class DraftQuestionCardComponent {
 
   protected readonly regenerateLabel = computed(() => {
     if (this.busy()) {
-      return 'Trabajando…';
+      return this.t('theoretical.draftQuestion.working');
     }
     const left = this.question().regenerationsLeft;
-    return `Regenerar (${left} ${left === 1 ? 'restante' : 'restantes'})`;
+    return this.t('theoretical.draftQuestion.regenerate', { count: left });
   });
 
   protected readonly optionChoices = computed<GenericRadioOption[]>(() =>
     this.optionIndexes.map(index => {
       const text = this.draft().options?.[index]?.trim() ?? '';
-      return { value: String(index), label: text === '' ? `Opción ${index + 1}` : text };
+      return {
+        value: String(index),
+        label:
+          text === ''
+            ? this.t('theoretical.draftQuestion.optionFallback', { number: index + 1 })
+            : text,
+      };
     }),
   );
 

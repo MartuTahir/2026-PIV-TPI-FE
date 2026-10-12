@@ -1,3 +1,4 @@
+import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
@@ -5,13 +6,21 @@ import {
   canApproveDraft,
   canApproveQuestion,
   canRegenerate,
-  describeDraftError,
+  describeDraftError as describeDraftErrorRule,
   editOf,
   toQuestionEdit,
-  validateQuestionEdit,
+  validateQuestionEdit as validateQuestionEditRule,
   withQuestion,
 } from './draft-review.rules';
 import { DraftQuestion, DraftView } from './question-generator.models';
+
+import { FakeI18nPort, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const i18n = (provideSpanishI18n() as ValueProvider).useValue as FakeI18nPort;
+const validateQuestionEdit: typeof validateQuestionEditRule = (...args) =>
+  validateQuestionEditRule(args[0], args[1], (key, params) => i18n.t(key, params));
+const describeDraftError: typeof describeDraftErrorRule = (...args) =>
+  describeDraftErrorRule(args[0], (key, params) => i18n.t(key, params));
 
 const question = (overrides: Partial<DraftQuestion> = {}): DraftQuestion => ({
   id: 'q-1',

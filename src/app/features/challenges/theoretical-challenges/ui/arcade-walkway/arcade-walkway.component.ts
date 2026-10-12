@@ -17,7 +17,7 @@ import {
 
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   StatementTextPipe,
   StatementViewComponent,
@@ -221,13 +221,17 @@ const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
   correct: '✓',
   partial: '½',
   incorrect: '✗',
+  penalized: '−',
+  pending: '…',
 };
 
 /** How each outcome is named for screen readers. */
 const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
-  correct: 'correcta',
-  partial: 'parcial',
-  incorrect: 'incorrecta',
+  correct: 'theoretical.attempt.review.outcome.correct',
+  partial: 'theoretical.attempt.review.outcome.partial',
+  incorrect: 'theoretical.attempt.review.outcome.incorrect',
+  penalized: 'theoretical.attempt.review.outcome.penalized',
+  pending: 'theoretical.attempt.review.outcome.pending',
 };
 
 /**
@@ -279,6 +283,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeWalkwayComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
@@ -2019,7 +2024,12 @@ export class ArcadeWalkwayComponent {
    */
   outcomeLabel(index: number): string | null {
     const outcome = this.outcomeOf(index);
-    return outcome ? `Pregunta ${index + 1}: ${OUTCOME_NAMES[outcome]}` : null;
+    return outcome
+      ? this.i18n.t('theoretical.attempt.walkway.outcomeLabel', {
+          number: index + 1,
+          outcome: this.i18n.t(OUTCOME_NAMES[outcome]),
+        })
+      : null;
   }
 
   /**

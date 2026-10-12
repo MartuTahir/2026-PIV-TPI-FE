@@ -6,6 +6,8 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { DraftQuestion, DraftView } from '../../data-access/question-generator.models';
@@ -88,6 +90,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     TestBed.configureTestingModule({
       imports: [DraftReviewPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         {
           provide: QuestionGeneratorService,

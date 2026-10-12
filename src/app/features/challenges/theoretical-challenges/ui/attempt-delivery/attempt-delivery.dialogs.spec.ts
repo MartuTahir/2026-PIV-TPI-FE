@@ -153,21 +153,28 @@ describe('AttemptResultDialogComponent (HU74)', () => {
     expect(without.textContent).not.toContain('theoretical.attempt.result.viewAnswers');
   });
 
-  it('emits "viewAnswers" and closes', () => {
+  it('emits the inline detail, review and close actions (PR475)', () => {
     const fixture = TestBed.createComponent(AttemptResultDialogComponent);
     fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('result', base);
     fixture.detectChanges();
     const events: string[] = [];
     fixture.componentInstance.viewAnswers.subscribe(() => events.push('viewAnswers'));
+    fixture.componentInstance.viewDetail.subscribe(() => events.push('viewDetail'));
     fixture.componentInstance.closed.subscribe(() => events.push('closed'));
     const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
       '[footer] generic-button',
     );
 
-    buttons[1].click();
-    buttons[0].click();
+    const action = (key: string): HTMLElement => {
+      const button = Array.from(buttons).find(candidate => candidate.textContent?.includes(key));
+      expect(button).toBeDefined();
+      return button!;
+    };
+    action('theoretical.attempt.result.showDetail').click();
+    action('theoretical.attempt.result.viewAnswers').click();
+    action('theoretical.attempt.result.close').click();
 
-    expect(events).toEqual(['viewAnswers', 'closed']);
+    expect(events).toEqual(['viewDetail', 'viewAnswers', 'closed']);
   });
 });

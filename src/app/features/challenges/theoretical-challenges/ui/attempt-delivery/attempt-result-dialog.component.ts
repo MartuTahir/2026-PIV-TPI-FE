@@ -85,6 +85,9 @@ export const resultKindOf = (status: AttemptResultStatus): ResultKind => {
           {{ 'theoretical.attempt.result.close' | t }}
         </generic-button>
         @if (hasDetail()) {
+          <generic-button variant="ghost" (click)="viewDetail.emit()">
+            {{ 'theoretical.attempt.result.showDetail' | t }}
+          </generic-button>
           <generic-button variant="primary" (click)="viewAnswers.emit()">
             {{ 'theoretical.attempt.result.viewAnswers' | t }}
           </generic-button>
@@ -148,6 +151,9 @@ export class AttemptResultDialogComponent {
 
   /** The student wants the detail of what they answered right and wrong. */
   readonly viewAnswers = output<void>();
+
+  /** The student wants to expand the inline detail without leaving the attempt. */
+  readonly viewDetail = output<void>();
 
   /** The dialog was closed. */
   readonly closed = output<void>();

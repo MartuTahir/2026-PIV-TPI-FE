@@ -1,3 +1,4 @@
+import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
@@ -7,13 +8,25 @@ import {
   GenerationFormValue,
   POLL_FAST_MS,
   POLL_SLOW_MS,
-  describeGeneratorError,
-  failureMessage,
-  formatWait,
+  describeGeneratorError as describeGeneratorErrorRule,
+  failureMessage as failureMessageRule,
+  formatWait as formatWaitRule,
   nextPollDelay,
   toGenerationPayload,
-  validateGenerationForm,
+  validateGenerationForm as validateGenerationFormRule,
 } from './question-generator.rules';
+
+import { FakeI18nPort, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const i18n = (provideSpanishI18n() as ValueProvider).useValue as FakeI18nPort;
+const validateGenerationForm: typeof validateGenerationFormRule = (...args) =>
+  validateGenerationFormRule(args[0], args[1], (key, params) => i18n.t(key, params));
+const describeGeneratorError: typeof describeGeneratorErrorRule = (...args) =>
+  describeGeneratorErrorRule(args[0], (key, params) => i18n.t(key, params));
+const failureMessage: typeof failureMessageRule = (...args) =>
+  failureMessageRule(args[0], (key, params) => i18n.t(key, params));
+const formatWait: typeof formatWaitRule = (...args) =>
+  formatWaitRule(args[0], (key, params) => i18n.t(key, params));
 
 const material: GenerationMaterialDocument[] = [
   { id: 'doc-1', name: 'Apuntes.pdf', pageCount: 12 },

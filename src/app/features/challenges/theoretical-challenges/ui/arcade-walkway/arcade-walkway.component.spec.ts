@@ -35,7 +35,14 @@ const FLAT_SCENE: SceneArt = {
 };
 
 beforeEach(() => {
-  TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+  TestBed.configureTestingModule({
+    providers: [
+      provideFakeI18n({
+        'theoretical.attempt.walkway.outcomeLabel': 'Pregunta {{ number }}: {{ outcome }}',
+        'theoretical.attempt.review.outcome.partial': 'parcial',
+      }),
+    ],
+  });
 });
 
 describe('ArcadeWalkwayComponent', () => {

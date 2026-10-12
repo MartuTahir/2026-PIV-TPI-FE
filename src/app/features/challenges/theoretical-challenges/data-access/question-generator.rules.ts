@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { TheoryTranslate } from './theory-translate';
+
 import {
   DifficultyPercent,
   GenerationDocumentReference,
@@ -77,15 +79,15 @@ const isWholePercent = (value: number): boolean =>
  * @param what what the split is about, for the message ("tipo", "dificultad")
  * @returns the message to show, or undefined when it is valid
  */
-const splitError = (split: object, what: string): string | undefined => {
+const splitError = (split: object, what: string, t: TheoryTranslate): string | undefined => {
   const values = Object.values(split) as number[];
   if (!values.every(isWholePercent)) {
-    return `Cada porcentaje por ${what} tiene que ser un número entero entre 0 y 100.`;
+    return t('theoretical.generator.validation.wholePercent', { field: what });
   }
   const total = values.reduce((sum, value) => sum + value, 0);
   return total === FULL_PERCENT
     ? undefined
-    : `El reparto por ${what} tiene que sumar 100 %. Ahora suma ${total} %.`;
+    : t('theoretical.generator.validation.split', { field: what, total });
 };
 
 /**
@@ -97,30 +99,34 @@ const splitError = (split: object, what: string): string | undefined => {
 const documentsError = (
   documents: GenerationFormDocument[],
   material: GenerationMaterialDocument[],
+  t: TheoryTranslate,
 ): string | undefined => {
   if (documents.length === 0) {
-    return 'Elegí al menos un documento del material del curso.';
+    return t('theoretical.generator.validation.documentRequired');
   }
   if (documents.length > MAX_DOCUMENTS) {
-    return `Podés elegir hasta ${MAX_DOCUMENTS} documentos por pedido.`;
+    return t('theoretical.generator.validation.documentLimit', { max: MAX_DOCUMENTS });
   }
   const ids = documents.map(document => document.documentId);
   if (new Set(ids).size !== ids.length) {
-    return 'Elegiste el mismo documento más de una vez.';
+    return t('theoretical.generator.validation.documentDuplicate');
   }
   for (const chosen of documents) {
     const known = material.find(document => document.id === chosen.documentId);
     if (!known) {
-      return 'Uno de los documentos ya no está disponible. Volvé a elegir el material.';
+      return t('theoretical.generator.validation.documentMissing');
     }
     const { pageFrom, pageTo } = chosen;
     const outOfRange = (page: number | null): boolean =>
       page !== null && (!Number.isInteger(page) || page < 1 || page > known.pageCount);
     if (outOfRange(pageFrom) || outOfRange(pageTo)) {
-      return `En "${known.name}", las páginas van de 1 a ${known.pageCount}.`;
+      return t('theoretical.generator.validation.pages', {
+        name: known.name,
+        count: known.pageCount,
+      });
     }
     if (pageFrom !== null && pageTo !== null && pageFrom > pageTo) {
-      return `En "${known.name}", la página inicial no puede ser mayor que la final.`;
+      return t('theoretical.generator.validation.pageOrder', { name: known.name });
     }
   }
   return undefined;
@@ -136,29 +142,41 @@ const documentsError = (
 export const validateGenerationForm = (
   value: GenerationFormValue,
   material: GenerationMaterialDocument[],
+  t: TheoryTranslate = key => key,
 ): GenerationFormErrors => {
   const errors: GenerationFormErrors = {};
   const total = value.totalQuestions;
   if (!Number.isInteger(total) || total < MIN_QUESTIONS || total > MAX_QUESTIONS) {
-    errors.totalQuestions = `Pedí entre ${MIN_QUESTIONS} y ${MAX_QUESTIONS} preguntas.`;
+    errors.totalQuestions = t('theoretical.generator.validation.questionCount', {
+      min: MIN_QUESTIONS,
+      max: MAX_QUESTIONS,
+    });
   }
-  const typeError = splitError(value.typePercent, 'tipo');
+  const typeError = splitError(value.typePercent, t('theoretical.generator.fields.type'), t);
   if (typeError) {
     errors.typePercent = typeError;
   }
-  const difficultyError = splitError(value.difficultyPercent, 'dificultad');
+  const difficultyError = splitError(
+    value.difficultyPercent,
+    t('theoretical.generator.fields.difficulty'),
+    t,
+  );
   if (difficultyError) {
     errors.difficultyPercent = difficultyError;
   }
-  const documentError = documentsError(value.documents, material);
+  const documentError = documentsError(value.documents, material, t);
   if (documentError) {
     errors.documents = documentError;
   }
   if (value.focusTopic.trim().length > FOCUS_TOPIC_MAX_LENGTH) {
-    errors.focusTopic = `El tema de foco admite hasta ${FOCUS_TOPIC_MAX_LENGTH} caracteres.`;
+    errors.focusTopic = t('theoretical.generator.validation.focus', {
+      max: FOCUS_TOPIC_MAX_LENGTH,
+    });
   }
   if (value.instructions.trim().length > INSTRUCTIONS_MAX_LENGTH) {
-    errors.instructions = `Las indicaciones admiten hasta ${INSTRUCTIONS_MAX_LENGTH} caracteres.`;
+    errors.instructions = t('theoretical.generator.validation.instructions', {
+      max: INSTRUCTIONS_MAX_LENGTH,
+    });
   }
   return errors;
 };
@@ -208,19 +226,19 @@ export const nextPollDelay = (elapsedMs: number): number =>
   elapsedMs < POLL_FAST_WINDOW_MS ? POLL_FAST_MS : POLL_SLOW_MS;
 
 /** Message for the professor when a request ends in `FAILED`, by `failure_code`. */
-export const failureMessage = (failureCode: string | undefined): string => {
+export const failureMessage = (
+  failureCode: string | undefined,
+  t: TheoryTranslate = key => key,
+): string => {
   switch (failureCode) {
     case 'INSUFFICIENT_MATERIAL':
-      return (
-        'El material elegido no alcanzó para todas las preguntas, o ya se usó en preguntas ' +
-        'aprobadas. Probá con más documentos o más páginas.'
-      );
+      return t('theoretical.generator.failure.insufficient');
     case 'INVALID_REQUEST':
-      return 'El generador no pudo usar este pedido. Revisá el reparto y el material, y armá uno nuevo.';
+      return t('theoretical.generator.failure.invalid');
     case 'ATTEMPTS_EXHAUSTED':
-      return 'El generador lo intentó varias veces y no pudo terminar. Probá de nuevo más tarde.';
+      return t('theoretical.generator.failure.exhausted');
     default:
-      return 'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.';
+      return t('theoretical.generator.failure.generic');
   }
 };
 
@@ -229,17 +247,21 @@ export const failureMessage = (failureCode: string | undefined): string => {
  * @param seconds the wait in seconds
  * @returns "N h M min", "M min" or "menos de un minuto"
  */
-export const formatWait = (seconds: number): string => {
+export const formatWait = (seconds: number, t: TheoryTranslate = key => key): string => {
   const minutes = Math.ceil(seconds / 60);
   if (minutes <= 1) {
-    return seconds < 60 ? 'menos de un minuto' : '1 min';
+    return seconds < 60
+      ? t('theoretical.generator.wait.lessThanMinute')
+      : t('theoretical.generator.wait.minute');
   }
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) {
-    return `${minutes} min`;
+    return t('theoretical.generator.wait.minutes', { minutes });
   }
-  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`;
+  return rest === 0
+    ? t('theoretical.generator.wait.hours', { hours })
+    : t('theoretical.generator.wait.hoursMinutes', { hours, minutes: rest });
 };
 
 /** What the page shows after a failed call to the generator. */
@@ -271,9 +293,16 @@ const retryAfterSeconds = (
  * @param error what the call failed with
  * @returns the message, the field violations and whether it can be retried
  */
-export const describeGeneratorError = (error: unknown): GeneratorErrorView => {
+export const describeGeneratorError = (
+  error: unknown,
+  t: TheoryTranslate = key => key,
+): GeneratorErrorView => {
   if (!(error instanceof HttpErrorResponse)) {
-    return { message: 'Algo salió mal. Probá de nuevo.', violations: [], retryable: true };
+    return {
+      message: t('theoretical.generator.errors.unexpected'),
+      violations: [],
+      retryable: true,
+    };
   }
   const problem = problemOf(error);
   const view = (message: string, retryable = false): GeneratorErrorView => ({
@@ -283,36 +312,33 @@ export const describeGeneratorError = (error: unknown): GeneratorErrorView => {
   });
   switch (error.status) {
     case 0:
-      return view('No hay conexión con el generador. Revisá tu conexión y probá de nuevo.', true);
+      return view(t('theoretical.generator.errors.offline'), true);
     case 400:
-      return view('El generador rechazó el pedido. Revisá los datos marcados.');
+      return view(t('theoretical.generator.errors.validation'));
     case 401:
-      return view('Tu sesión venció. Volvé a iniciar sesión para usar el generador.');
+      return view(t('theoretical.generator.errors.session'));
     case 403:
-      return view('No sos profesor de este curso, así que no podés generar preguntas para él.');
+      return view(t('theoretical.generator.errors.forbidden'));
     case 404:
-      return view('El pedido no existe o no es tuyo.');
+      return view(t('theoretical.generator.errors.notFound'));
     case 422:
-      return view('Este envío ya se usó con otros datos. Volvé a enviar el formulario.', true);
+      return view(t('theoretical.generator.errors.reused'), true);
     case 429: {
       if (problem.error === 'budget_exceeded') {
-        return view('El generador no tiene presupuesto disponible ahora. Probá más tarde.');
+        return view(t('theoretical.generator.errors.budget'));
       }
       const wait = retryAfterSeconds(error, problem);
       return view(
         wait === undefined
-          ? 'Llegaste al tope de pedidos de hoy en este curso.'
-          : `Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en ${formatWait(wait)}.`,
+          ? t('theoretical.generator.errors.limit')
+          : t('theoretical.generator.errors.limitWait', { wait: formatWait(wait, t) }),
       );
     }
     case 503:
-      return view('El generador no está disponible ahora. Probá de nuevo en unos minutos.', true);
+      return view(t('theoretical.generator.errors.unavailable'), true);
     case 504:
-      return view(
-        'El generador tardó demasiado en responder. Revisá tus pedidos antes de reintentar.',
-        true,
-      );
+      return view(t('theoretical.generator.errors.timeout'), true);
     default:
-      return view('El generador no pudo responder. Probá de nuevo en unos minutos.', true);
+      return view(t('theoretical.generator.errors.generic'), true);
   }
 };

@@ -1585,7 +1585,12 @@
   "theoretical": {
     "attempt": {
       "errors": {
-        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar."
+        "forwardOnly": "Este cuestionario es de solo avanzar: una respuesta ya fijada no se puede cambiar ni borrar.",
+        "save": "No se pudo guardar el borrador.",
+        "submit": "No se pudo entregar el intento.",
+        "notFound": "Este intento no existe. Volvé a entrar desde el desafío.",
+        "forbidden": "Este intento no es tuyo.",
+        "generic": "El servicio de desafíos teóricos no respondió."
       },
       "header": {
         "title": "Desafío teórico",
@@ -1665,7 +1670,26 @@
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
-        "close": "Cerrar"
+        "close": "Cerrar",
+        "showDetail": "Ver detalle en esta pantalla"
+      },
+      "loading": "Cargando tu intento...",
+      "loadErrorTitle": "No pudimos abrir tu intento",
+      "saveErrorTitle": "No se pudo guardar",
+      "submitErrorTitle": "No se pudo entregar",
+      "save": {
+        "saving": "Guardando...",
+        "failed": "No se pudo guardar",
+        "idle": "Sin cambios",
+        "saved": "Guardado {{ time }}"
+      },
+      "dev": {
+        "player": "Jugador: {{ name }} (cambiar)",
+        "world": "Escenario: {{ name }} (cambiar)",
+        "restart": "Jugar de nuevo (dev)"
+      },
+      "walkway": {
+        "outcomeLabel": "Pregunta {{ number }}: {{ outcome }}"
       }
     },
     "arcade": {
@@ -1698,6 +1722,259 @@
         "label": "Pergamino del escriba",
         "seal": "Sellar respuesta"
       }
+    },
+    "draftReview": {
+      "validation": {
+        "statement": "El enunciado tiene que tener entre {{ min }} y {{ max }} caracteres.",
+        "options": "Completá las {{ count }} opciones.",
+        "distinct": "Las opciones tienen que ser distintas entre sí.",
+        "optionLength": "Cada opción admite hasta {{ max }} caracteres.",
+        "correctOption": "Marcá cuál es la opción correcta.",
+        "trueFalse": "Indicá si la afirmación es verdadera o falsa.",
+        "singleWord": "La respuesta tiene que ser una sola palabra, sin espacios.",
+        "answerLength": "La respuesta admite hasta {{ max }} caracteres.",
+        "essay": "La respuesta guía tiene que tener entre {{ min }} y {{ max }} caracteres."
+      },
+      "conflicts": {
+        "requestNotReady": "El pedido todavía no está listo para revisar.",
+        "draftNotEditable": "Esta versión ya está aprobada y no se puede cambiar. Abrí una versión nueva para editarla.",
+        "regenerationLimitReached": "Esta pregunta ya se regeneró {{ max }} veces, que es el máximo.",
+        "pendingQuestions": "Para aprobar el conjunto no puede quedar ninguna pregunta pendiente. Están resaltadas.",
+        "retiredSources": "Algunas preguntas salen de material que ya se retiró del curso. Revisalas y confirmá si querés aprobarlas igual.",
+        "versionInReviewExists": "Ya hay una versión en revisión: se abre esa."
+      },
+      "errors": {
+        "changed": "El borrador cambió mientras lo revisabas. Volvé a cargarlo.",
+        "notFound": "El pedido o el borrador no existe, o no es de un curso tuyo."
+      },
+      "importErrors": {
+        "unexpected": "Error inesperado.",
+        "rejected": "El banco la rechazó: {{ message }}",
+        "offline": "Sin conexión con el banco.",
+        "forbidden": "Tu usuario no puede cargar preguntas en el banco.",
+        "failed": "El banco no pudo guardarla. Volvé a importar para reintentar.",
+        "unsupported": "Tipo de pregunta no soportado por el banco."
+      },
+      "back": "Volver a tus pedidos",
+      "title": "Revisar preguntas generadas",
+      "subtitle": "Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se pueden importar a tu banco.",
+      "loading": "Cargando el borrador…",
+      "loadErrorTitle": "No pudimos abrir el borrador",
+      "retry": "Reintentar",
+      "approvePending": "Aprobar todas las pendientes",
+      "approveSet": "Aprobar el conjunto",
+      "openVersion": "Abrir una versión nueva",
+      "approvalHint": "Para aprobar el conjunto no puede quedar ninguna pendiente y tiene que haber al menos una aprobada.",
+      "approvedHint": "Esta versión está aprobada y ya no se puede cambiar. Para corregirla, abrí una versión nueva.",
+      "actionError": "No se pudo completar la acción",
+      "approveAnyway": "Aprobar igual",
+      "importTitle": "Importar al banco",
+      "importDone": "Importación terminada",
+      "questions": "Preguntas",
+      "filter": "Mostrar preguntas",
+      "filterEmpty": "No hay preguntas en este filtro",
+      "filterHint": "Elegí otro filtro.",
+      "filters": {
+        "all": "Todas",
+        "pending": "Pendientes",
+        "approved": "Aprobadas",
+        "discarded": "Descartadas"
+      },
+      "announcements": {
+        "reviewed": "Pregunta {{ position }}: {{ status }}.",
+        "saved": "Pregunta {{ position }} guardada.",
+        "regenerated": "Pregunta {{ position }} regenerada.",
+        "approvedCount": "Se aprobaron {{ count }} preguntas.",
+        "approvedSet": "El conjunto quedó aprobado. Ya podés importarlo a tu banco.",
+        "version": "Se abrió la versión {{ version }}.",
+        "imported": "Importación terminada: {{ created }} creadas, {{ existing }} ya estaban, {{ failed }} no se pudieron importar."
+      },
+      "status": {
+        "APPROVED": "aprobada",
+        "DISCARDED": "descartada",
+        "PENDING": "vuelve a pendiente"
+      },
+      "versionHeading": "Versión {{ version }} · {{ status }}",
+      "counts": "{{ pending }} pendientes · {{ approved }} aprobadas · {{ discarded }} descartadas",
+      "importHint": "Se importan las {{ count }} preguntas aprobadas. Si una ya estaba importada, no se duplica.",
+      "importButton": "Importar al banco",
+      "importProgress": "Importando {{ current }} de {{ total }}…",
+      "createdCount": "{{ count }} creadas en tu banco.",
+      "existingCount": "{{ count }} ya estaban importadas. Si querés cambiarlas, editalas en tu banco.",
+      "importFailure": "Pregunta {{ position }}: {{ reason }}",
+      "importing": "Importando…",
+      "versionStatus": {
+        "APPROVED": "Aprobada",
+        "IN_REVIEW": "En revisión"
+      }
+    },
+    "generator": {
+      "validation": {
+        "wholePercent": "Cada porcentaje por {{ field }} tiene que ser un número entero entre 0 y 100.",
+        "split": "El reparto por {{ field }} tiene que sumar 100 %. Ahora suma {{ total }} %.",
+        "documentRequired": "Elegí al menos un documento del material del curso.",
+        "documentLimit": "Podés elegir hasta {{ max }} documentos por pedido.",
+        "documentDuplicate": "Elegiste el mismo documento más de una vez.",
+        "documentMissing": "Uno de los documentos ya no está disponible. Volvé a elegir el material.",
+        "pages": "En \"{{ name }}\", las páginas van de 1 a {{ count }}.",
+        "pageOrder": "En \"{{ name }}\", la página inicial no puede ser mayor que la final.",
+        "questionCount": "Pedí entre {{ min }} y {{ max }} preguntas.",
+        "focus": "El tema de foco admite hasta {{ max }} caracteres.",
+        "instructions": "Las indicaciones admiten hasta {{ max }} caracteres."
+      },
+      "failure": {
+        "insufficient": "El material elegido no alcanzó para todas las preguntas, o ya se usó en preguntas aprobadas. Probá con más documentos o más páginas.",
+        "invalid": "El generador no pudo usar este pedido. Revisá el reparto y el material, y armá uno nuevo.",
+        "exhausted": "El generador lo intentó varias veces y no pudo terminar. Probá de nuevo más tarde.",
+        "generic": "No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo."
+      },
+      "wait": {
+        "lessThanMinute": "menos de un minuto",
+        "minute": "1 min",
+        "minutes": "{{ minutes }} min",
+        "hours": "{{ hours }} h",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "errors": {
+        "unexpected": "Algo salió mal. Probá de nuevo.",
+        "offline": "No hay conexión con el generador. Revisá tu conexión y probá de nuevo.",
+        "validation": "El generador rechazó el pedido. Revisá los datos marcados.",
+        "session": "Tu sesión venció. Volvé a iniciar sesión para usar el generador.",
+        "forbidden": "No sos profesor de este curso, así que no podés generar preguntas para él.",
+        "notFound": "El pedido no existe o no es tuyo.",
+        "reused": "Este envío ya se usó con otros datos. Volvé a enviar el formulario.",
+        "budget": "El generador no tiene presupuesto disponible ahora. Probá más tarde.",
+        "limit": "Llegaste al tope de pedidos de hoy en este curso.",
+        "limitWait": "Llegaste al tope de pedidos de hoy en este curso. Podés volver a pedir en {{ wait }}.",
+        "unavailable": "El generador no está disponible ahora. Probá de nuevo en unos minutos.",
+        "timeout": "El generador tardó demasiado en responder. Revisá tus pedidos antes de reintentar.",
+        "generic": "El generador no pudo responder. Probá de nuevo en unos minutos."
+      },
+      "fields": {
+        "type": "tipo",
+        "difficulty": "dificultad"
+      },
+      "back": "Volver al banco de preguntas",
+      "title": "Generar preguntas con IA",
+      "subtitle": "El generador de LLM escribe preguntas teóricas a partir del material del curso. Después las revisás una por una y solo las que apruebes pasan a tu banco.",
+      "cohortsLoading": "Cargando tus cursos…",
+      "cohortsError": "No pudimos cargar tus cursos",
+      "connectionHint": "Revisá tu conexión y probá de nuevo.",
+      "retry": "Reintentar",
+      "cohortsEmpty": "No tenés cursos para generar preguntas",
+      "cohortsHint": "El generador está disponible en los cursos donde sos profesor a cargo, no de solo lectura.",
+      "course": "Curso",
+      "courseLabel": "Curso para el que se generan las preguntas",
+      "newRequest": "Nuevo pedido",
+      "materialLoading": "Cargando el material del curso…",
+      "materialError": "No pudimos cargar el material del curso",
+      "materialEmpty": "Este curso no tiene material para generar preguntas",
+      "materialHint": "Cuando el curso tenga documentos cargados, vas a poder elegirlos acá.",
+      "submitError": "No se pudo enviar el pedido",
+      "followedHeading": "Estado del pedido",
+      "review": "Revisar preguntas",
+      "history": "Tus pedidos",
+      "historyLoading": "Cargando tus pedidos…",
+      "historyError": "No pudimos cargar tus pedidos",
+      "historyRetry": "Probá de nuevo en unos minutos.",
+      "historyEmpty": "Todavía no pediste preguntas en este curso",
+      "historyHint": "Completá el formulario para hacer tu primer pedido.",
+      "followed": {
+        "pending": "Tu pedido está en cola. Podés salir de esta pantalla: lo vas a encontrar en tus pedidos.",
+        "generating": "El generador está escribiendo las preguntas. Esto puede tardar unos minutos.",
+        "ready": "Las preguntas están listas para revisar."
+      },
+      "cohortOption": "{{ name }} (desde {{ date }})",
+      "status": {
+        "PENDING": "En cola",
+        "GENERATING": "Generando",
+        "READY": "Listo para revisar",
+        "FAILED": "Falló"
+      },
+      "list": {
+        "label": "Tus pedidos de generación",
+        "review": "Revisar preguntas",
+        "count": "{{ count }} preguntas",
+        "oneQuestion": "1 pregunta",
+        "date": "Pedido el {{ date }}",
+        "follow": "Seguir el pedido del {{ date }}",
+        "following": "Siguiendo",
+        "showStatus": "Ver estado"
+      },
+      "form": {
+        "material": "Material del curso",
+        "quantity": "Cantidad de preguntas",
+        "quantityLabel": "Preguntas a generar",
+        "typeSplit": "Reparto por tipo (%)",
+        "difficultySplit": "Reparto por dificultad (%)",
+        "optional": "Indicaciones opcionales",
+        "focus": "Tema de foco",
+        "instructions": "Indicaciones para el generador",
+        "instructionsHint": "Opcional. No cambian la cantidad, los tipos ni la dificultad.",
+        "rejected": "El generador rechazó el pedido",
+        "pageFrom": "Desde la página ({{ name }})",
+        "pageTo": "Hasta la página ({{ name }})",
+        "quantityHint": "Entre {{ min }} y {{ max }}.",
+        "focusHint": "Opcional. Hasta {{ max }} caracteres.",
+        "materialHint": "Elegí de 1 a {{ max }} documentos. Si no indicás páginas, se usa el documento completo.",
+        "sum": "Suma: {{ total }} %",
+        "sending": "Enviando pedido…",
+        "generate": "Generar preguntas",
+        "pages": "{{ count }} páginas",
+        "onePage": "1 página"
+      },
+      "types": {
+        "MULTIPLE_CHOICE": "Opción múltiple",
+        "TRUE_FALSE": "Verdadero o falso",
+        "SINGLE_WORD": "Una palabra",
+        "ESSAY": "Desarrollo"
+      },
+      "difficulty": {
+        "EASY": "Fácil",
+        "MEDIUM": "Media",
+        "HARD": "Difícil"
+      }
+    },
+    "draftQuestion": {
+      "generationError": "No se pudo generar esta pregunta",
+      "generationHint": "Solo se puede regenerar o descartar.",
+      "statement": "Enunciado",
+      "correctOption": "Opción correcta",
+      "trueFalse": "La afirmación es",
+      "expectedWord": "Respuesta esperada (una palabra)",
+      "guide": "Respuesta guía para corregir",
+      "cancel": "Cancelar",
+      "correct": "(correcta)",
+      "answerLabel": "Respuesta:",
+      "expected": "Respuesta esperada:",
+      "guideLabel": "Respuesta guía:",
+      "source": "Fragmento del material usado",
+      "suspicious": "Fragmento sospechoso",
+      "suspiciousHint": "Este fragmento parece traer instrucciones incrustadas. Revisá la pregunta con más cuidado.",
+      "approve": "Aprobar",
+      "discard": "Descartar",
+      "pending": "Volver a pendiente",
+      "edit": "Editar",
+      "limit": "Ya se usaron las 3 regeneraciones de esta pregunta.",
+      "status": {
+        "PENDING": "Pendiente",
+        "APPROVED": "Aprobada",
+        "DISCARDED": "Descartada"
+      },
+      "answer": {
+        "true": "Verdadero",
+        "false": "Falso"
+      },
+      "question": "Pregunta {{ number }}",
+      "option": "Opción {{ number }}",
+      "save": "Guardar cambios",
+      "saving": "Guardando…",
+      "working": "Trabajando…",
+      "regenerate": "Regenerar ({{ count }} restantes)",
+      "optionFallback": "Opción {{ number }}",
+      "highlight": "Revisá esta pregunta",
+      "sourceTitle": "Fragmento del material",
+      "sourceSummary": "{{ name }}, página {{ page }}"
     }
   }
 }

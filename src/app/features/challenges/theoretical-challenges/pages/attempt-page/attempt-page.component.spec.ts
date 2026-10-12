@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
@@ -99,6 +99,171 @@ describe('AttemptPageComponent', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  it('PR475: accepts only one submission while delivery is in flight', () => {
+    const submitted = new Subject<AttemptResult>();
+    service.submit.mockReturnValue(submitted);
+    const page = render();
+    page.answer(7, { value: true });
+    page.submit();
+    page.submit();
+    expect(service.submit).toHaveBeenCalledTimes(1);
+    submitted.next({ ...open, status: 'GRADED', submitted: true, grade: 100 });
+    submitted.complete();
+    page.submit();
+    expect(service.submit).toHaveBeenCalledTimes(1);
+    expect(page.submitError()).toBeNull();
+  });
+
+  it('PR475: cancels pending autosave and resets answers when the attempt changes', () => {
+    const page = render();
+    page.answer(7, { value: true });
+    const slow = new Subject<typeof view>();
+    service.view.mockReturnValue(slow);
+    fixture.componentRef.setInput('attemptId', 'attempt-b');
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(page.view()).toBeNull();
+    expect(page.result()).toBeNull();
+    expect(page.answers()).toEqual({});
+    expect(page.saveState()).toBe('idle');
+    expect(page.savedAt()).toBeNull();
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    expect(service.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it('PR475: cancels a slow load before opening another attempt', () => {
+    const slow = new Subject<typeof view>();
+    service.view.mockReturnValueOnce(slow);
+    const page = render();
+    service.view.mockReturnValue(of({ ...view, contentId: 'b' }));
+    fixture.componentRef.setInput('attemptId', 'attempt-b');
+    fixture.detectChanges();
+    TestBed.tick();
+    slow.next(view);
+    slow.complete();
+    expect(page.view()?.contentId).toBe('b');
+  });
+
+  it('PR475: waits for an in-flight draft and saves newer answers before submitting', () => {
+    const saving = new Subject<{ savedAt: string }>();
+    service.saveDraft.mockReturnValueOnce(saving);
+    service.submit.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true }));
+    const page = render();
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    page.answer(7, { value: false });
+    page.submit();
+    expect(service.submit).not.toHaveBeenCalled();
+    saving.next({ savedAt: '2026-10-12T01:00:00Z' });
+    saving.complete();
+    expect(service.saveDraft).toHaveBeenCalledTimes(2);
+    expect(service.saveDraft.mock.lastCall).toEqual([
+      ATTEMPT,
+      [{ itemVersionId: 7, response: { value: false } }],
+    ]);
+    expect(service.submit).toHaveBeenCalledTimes(1);
+  });
+
+  it('PR475: a late autosave cannot update the next attempt', () => {
+    const saving = new Subject<{ savedAt: string }>();
+    service.saveDraft.mockReturnValue(saving);
+    const page = render();
+    page.answer(7, { value: true });
+    vi.advanceTimersByTime(AUTOSAVE_DELAY_MS);
+    fixture.componentRef.setInput('attemptId', 'attempt-b');
+    fixture.detectChanges();
+    TestBed.tick();
+    saving.next({ savedAt: 'old-attempt' });
+    saving.complete();
+    expect(page.savedAt()).toBeNull();
+    expect(page.answers()).toEqual({});
+    expect(page.saveState()).toBe('idle');
+  });
+
+  it('PR475: exposes inline detail through a visible result action', () => {
+    service.submit.mockReturnValue(
+      of({
+        ...open,
+        status: 'GRADED',
+        submitted: true,
+        items: [{ itemVersionId: 7, pointsPossible: 100, pointsObtained: 100 }],
+      }),
+    );
+    render().submit();
+    vi.advanceTimersByTime(ANIMATION_MS);
+    fixture.detectChanges();
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-button'),
+    );
+    const detail = buttons.find(button =>
+      button.textContent?.includes('theoretical.attempt.result.showDetail'),
+    );
+    expect(detail).toBeDefined();
+    detail?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showDetail()).toBe(true);
+  });
+
+  it('PR475: ignores the previous attempt delivery and its animation after navigation', () => {
+    const submitted = new Subject<AttemptResult>();
+    service.submit.mockReturnValue(submitted);
+    const page = render();
+    page.submit();
+    fixture.componentRef.setInput('attemptId', 'attempt-b');
+    fixture.detectChanges();
+    TestBed.tick();
+    submitted.next({ ...open, status: 'GRADED', submitted: true, grade: 100 });
+    submitted.complete();
+    vi.advanceTimersByTime(ANIMATION_MS);
+    expect(page.result()?.submitted).toBe(false);
+    expect(page.delivery()).toBe('idle');
+    expect(page.submitting()).toBe(false);
+  });
+
+  it('PR475: leaves the final forward-only answer editable after a failed draft save', () => {
+    service.view.mockReturnValue(of({ ...view, navigation: 'FORWARD_ONLY' }));
+    service.saveDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    service.submit.mockReturnValue(of(open));
+    const page = render();
+    page.answer(7, { value: true });
+    page.submit();
+    expect(page.isFixed(7)).toBe(false);
+    page.answer(7, { value: false });
+    expect(page.answers()[7]).toEqual({ value: false });
+    expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  it('PR475: keeps only successfully saved forward-only answers fixed when submission fails', () => {
+    service.view.mockReturnValue(
+      of({
+        ...view,
+        navigation: 'FORWARD_ONLY',
+        questions: [...view.questions, { ...view.questions[0], itemVersionId: 8 }],
+      }),
+    );
+    service.submit.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const page = render();
+    page.answer(7, { value: true });
+    page.submit();
+    expect(page.isFixed(7)).toBe(true);
+    expect(page.isFixed(8)).toBe(false);
+    page.answer(8, { value: false });
+    expect(page.answers()[8]).toEqual({ value: false });
+    expect(page.delivery()).toBe('idle');
+  });
+
+  it('PR475: shares the penalized outcome with the review mapper', () => {
+    service.result.mockReturnValue(
+      of({
+        ...open,
+        status: 'GRADED',
+        submitted: true,
+        items: [{ itemVersionId: 7, pointsPossible: 100, pointsObtained: -0.5 }],
+      }),
+    );
+    expect(String(render().outcomes()?.[7])).toBe('penalized');
   });
 
   it('loads the questions and restores the saved draft', () => {
@@ -262,7 +427,7 @@ describe('AttemptPageComponent', () => {
     service.view.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
     const page = render();
 
-    expect(page.loadError()).toBe('Este intento no es tuyo.');
+    expect(page.loadError()).toBe('theoretical.attempt.errors.forbidden');
   });
 
   it('shows partial scores without a final grade after a deferred submission (HU33)', () => {

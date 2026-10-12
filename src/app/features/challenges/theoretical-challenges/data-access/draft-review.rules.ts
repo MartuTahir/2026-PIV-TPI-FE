@@ -8,6 +8,7 @@ import {
   GeneratedQuestionType,
   GeneratorProblem,
 } from './question-generator.models';
+import { TheoryTranslate } from './theory-translate';
 import { describeGeneratorError } from './question-generator.rules';
 
 /** Shortest statement llm-service accepts. */
@@ -36,24 +37,32 @@ export const MAX_REGENERATIONS = 3;
 export const validateQuestionEdit = (
   type: GeneratedQuestionType,
   edit: DraftQuestionEdit,
+  t: TheoryTranslate = key => key,
 ): string[] => {
   const errors: string[] = [];
   const statement = edit.statement.trim();
   if (statement.length < STATEMENT_MIN_LENGTH || statement.length > STATEMENT_MAX_LENGTH) {
     errors.push(
-      `El enunciado tiene que tener entre ${STATEMENT_MIN_LENGTH} y ${STATEMENT_MAX_LENGTH} caracteres.`,
+      t('theoretical.draftReview.validation.statement', {
+        min: STATEMENT_MIN_LENGTH,
+        max: STATEMENT_MAX_LENGTH,
+      }),
     );
   }
   switch (type) {
     case 'MULTIPLE_CHOICE': {
       const options = (edit.options ?? []).map(option => option.trim());
       if (options.length !== MULTIPLE_CHOICE_OPTIONS || options.some(option => option === '')) {
-        errors.push(`Completá las ${MULTIPLE_CHOICE_OPTIONS} opciones.`);
+        errors.push(
+          t('theoretical.draftReview.validation.options', { count: MULTIPLE_CHOICE_OPTIONS }),
+        );
       } else if (new Set(options.map(option => option.toLowerCase())).size !== options.length) {
-        errors.push('Las opciones tienen que ser distintas entre sí.');
+        errors.push(t('theoretical.draftReview.validation.distinct'));
       }
       if (options.some(option => option.length > OPTION_MAX_LENGTH)) {
-        errors.push(`Cada opción admite hasta ${OPTION_MAX_LENGTH} caracteres.`);
+        errors.push(
+          t('theoretical.draftReview.validation.optionLength', { max: OPTION_MAX_LENGTH }),
+        );
       }
       const index = edit.correctOptionIndex;
       if (
@@ -62,21 +71,23 @@ export const validateQuestionEdit = (
         index < 0 ||
         index >= MULTIPLE_CHOICE_OPTIONS
       ) {
-        errors.push('Marcá cuál es la opción correcta.');
+        errors.push(t('theoretical.draftReview.validation.correctOption'));
       }
       break;
     }
     case 'TRUE_FALSE':
       if (edit.correctAnswer === undefined) {
-        errors.push('Indicá si la afirmación es verdadera o falsa.');
+        errors.push(t('theoretical.draftReview.validation.trueFalse'));
       }
       break;
     case 'SINGLE_WORD': {
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer === '' || /\s/.test(answer)) {
-        errors.push('La respuesta tiene que ser una sola palabra, sin espacios.');
+        errors.push(t('theoretical.draftReview.validation.singleWord'));
       } else if (answer.length > SINGLE_WORD_MAX_LENGTH) {
-        errors.push(`La respuesta admite hasta ${SINGLE_WORD_MAX_LENGTH} caracteres.`);
+        errors.push(
+          t('theoretical.draftReview.validation.answerLength', { max: SINGLE_WORD_MAX_LENGTH }),
+        );
       }
       break;
     }
@@ -84,7 +95,10 @@ export const validateQuestionEdit = (
       const answer = (edit.expectedAnswer ?? '').trim();
       if (answer.length < ESSAY_ANSWER_MIN_LENGTH || answer.length > ESSAY_ANSWER_MAX_LENGTH) {
         errors.push(
-          `La respuesta guía tiene que tener entre ${ESSAY_ANSWER_MIN_LENGTH} y ${ESSAY_ANSWER_MAX_LENGTH} caracteres.`,
+          t('theoretical.draftReview.validation.essay', {
+            min: ESSAY_ANSWER_MIN_LENGTH,
+            max: ESSAY_ANSWER_MAX_LENGTH,
+          }),
         );
       }
       break;
@@ -199,15 +213,12 @@ export interface DraftErrorView {
 }
 
 const DRAFT_CONFLICT_MESSAGES: Record<DraftConflict, string> = {
-  request_not_ready: 'El pedido todavía no está listo para revisar.',
-  draft_not_editable:
-    'Esta versión ya está aprobada y no se puede cambiar. Abrí una versión nueva para editarla.',
-  regeneration_limit_reached: `Esta pregunta ya se regeneró ${MAX_REGENERATIONS} veces, que es el máximo.`,
-  pending_questions:
-    'Para aprobar el conjunto no puede quedar ninguna pregunta pendiente. Están resaltadas.',
-  retired_sources:
-    'Algunas preguntas salen de material que ya se retiró del curso. Revisalas y confirmá si querés aprobarlas igual.',
-  version_in_review_exists: 'Ya hay una versión en revisión: se abre esa.',
+  request_not_ready: 'theoretical.draftReview.conflicts.requestNotReady',
+  draft_not_editable: 'theoretical.draftReview.conflicts.draftNotEditable',
+  regeneration_limit_reached: 'theoretical.draftReview.conflicts.regenerationLimitReached',
+  pending_questions: 'theoretical.draftReview.conflicts.pendingQuestions',
+  retired_sources: 'theoretical.draftReview.conflicts.retiredSources',
+  version_in_review_exists: 'theoretical.draftReview.conflicts.versionInReviewExists',
 };
 
 const isDraftConflict = (code: string | undefined): code is DraftConflict =>
@@ -218,7 +229,10 @@ const isDraftConflict = (code: string | undefined): code is DraftConflict =>
  * @param error what the call failed with
  * @returns the message, the conflict code and the questions to highlight
  */
-export const describeDraftError = (error: unknown): DraftErrorView => {
+export const describeDraftError = (
+  error: unknown,
+  t: TheoryTranslate = key => key,
+): DraftErrorView => {
   if (error instanceof HttpErrorResponse && error.status === 409) {
     const problem: GeneratorProblem =
       error.error !== null && typeof error.error === 'object'
@@ -226,25 +240,25 @@ export const describeDraftError = (error: unknown): DraftErrorView => {
         : {};
     if (isDraftConflict(problem.error)) {
       return {
-        message: DRAFT_CONFLICT_MESSAGES[problem.error],
+        message: t(DRAFT_CONFLICT_MESSAGES[problem.error], { max: MAX_REGENERATIONS }),
         conflict: problem.error,
         questionIds: problem.pendingQuestionIds ?? problem.affectedQuestionIds ?? [],
         retryable: false,
       };
     }
     return {
-      message: 'El borrador cambió mientras lo revisabas. Volvé a cargarlo.',
+      message: t('theoretical.draftReview.errors.changed'),
       questionIds: [],
       retryable: false,
     };
   }
   if (error instanceof HttpErrorResponse && error.status === 404) {
     return {
-      message: 'El pedido o el borrador no existe, o no es de un curso tuyo.',
+      message: t('theoretical.draftReview.errors.notFound'),
       questionIds: [],
       retryable: false,
     };
   }
-  const generic = describeGeneratorError(error);
+  const generic = describeGeneratorError(error, t);
   return { message: generic.message, questionIds: [], retryable: generic.retryable };
 };

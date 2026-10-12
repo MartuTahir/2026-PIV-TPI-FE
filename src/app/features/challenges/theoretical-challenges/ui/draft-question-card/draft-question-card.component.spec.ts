@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { GenericButton, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { DraftQuestion } from '../../data-access/question-generator.models';
@@ -57,7 +59,10 @@ describe('DraftQuestionCardComponent (HU86)', () => {
   };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [DraftQuestionCardComponent] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [DraftQuestionCardComponent],
+    });
   });
 
   it('CA1 - shows the statement, the marked answer, the difficulty and the source page', () => {

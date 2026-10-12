@@ -1585,7 +1585,12 @@
   "theoretical": {
     "attempt": {
       "errors": {
-        "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared."
+        "forwardOnly": "This quiz is forward only: an answer that is already fixed cannot be changed or cleared.",
+        "save": "The draft could not be saved.",
+        "submit": "The attempt could not be submitted.",
+        "notFound": "This attempt does not exist. Open it again from the challenge.",
+        "forbidden": "This attempt does not belong to you.",
+        "generic": "The theoretical challenges service did not respond."
       },
       "header": {
         "title": "Theoretical challenge",
@@ -1665,7 +1670,26 @@
         "expiredTitle": "The correction period ended",
         "expiredText": "The professor did not correct this challenge in time, so the attempt closed without a grade.",
         "viewAnswers": "See my answers",
-        "close": "Close"
+        "close": "Close",
+        "showDetail": "Show details on this screen"
+      },
+      "loading": "Loading your attempt...",
+      "loadErrorTitle": "We could not open your attempt",
+      "saveErrorTitle": "Could not save",
+      "submitErrorTitle": "Could not submit",
+      "save": {
+        "saving": "Saving...",
+        "failed": "Could not save",
+        "idle": "No changes",
+        "saved": "Saved {{ time }}"
+      },
+      "dev": {
+        "player": "Player: {{ name }} (change)",
+        "world": "World: {{ name }} (change)",
+        "restart": "Play again (dev)"
+      },
+      "walkway": {
+        "outcomeLabel": "Question {{ number }}: {{ outcome }}"
       }
     },
     "arcade": {
@@ -1698,6 +1722,259 @@
         "label": "Scribe's parchment",
         "seal": "Seal answer"
       }
+    },
+    "draftReview": {
+      "validation": {
+        "statement": "The statement must contain between {{ min }} and {{ max }} characters.",
+        "options": "Complete all {{ count }} options.",
+        "distinct": "The options must be different.",
+        "optionLength": "Each option accepts up to {{ max }} characters.",
+        "correctOption": "Select the correct option.",
+        "trueFalse": "Indicate whether the statement is true or false.",
+        "singleWord": "The answer must be one word without spaces.",
+        "answerLength": "The answer accepts up to {{ max }} characters.",
+        "essay": "The guide answer must contain between {{ min }} and {{ max }} characters."
+      },
+      "conflicts": {
+        "requestNotReady": "The request is not ready for review yet.",
+        "draftNotEditable": "This version is already approved and cannot be changed. Open a new version to edit it.",
+        "regenerationLimitReached": "This question has already reached the maximum of {{ max }} regenerations.",
+        "pendingQuestions": "Review the highlighted pending questions before approving the set.",
+        "retiredSources": "Some questions use material removed from the course. Review them and confirm whether to approve them anyway.",
+        "versionInReviewExists": "A version is already under review. Opening that version."
+      },
+      "errors": {
+        "changed": "The draft changed while you were reviewing it. Reload it.",
+        "notFound": "The request or draft does not exist, or belongs to another course."
+      },
+      "importErrors": {
+        "unexpected": "Unexpected error.",
+        "rejected": "The bank rejected it: {{ message }}",
+        "offline": "No connection to the bank.",
+        "forbidden": "Your account cannot add questions to the bank.",
+        "failed": "The bank could not save it. Import again to retry.",
+        "unsupported": "Question type not supported by the bank."
+      },
+      "back": "Back to your requests",
+      "title": "Review generated questions",
+      "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
+      "loading": "Loading the draft…",
+      "loadErrorTitle": "We could not open the draft",
+      "retry": "Retry",
+      "approvePending": "Approve all pending questions",
+      "approveSet": "Approve the set",
+      "openVersion": "Open a new version",
+      "approvalHint": "To approve the set, no questions can be pending and at least one must be approved.",
+      "approvedHint": "This version is approved and cannot be changed. Open a new version to correct it.",
+      "actionError": "The action could not be completed",
+      "approveAnyway": "Approve anyway",
+      "importTitle": "Import to the bank",
+      "importDone": "Import finished",
+      "questions": "Questions",
+      "filter": "Show questions",
+      "filterEmpty": "No questions match this filter",
+      "filterHint": "Choose another filter.",
+      "filters": {
+        "all": "All",
+        "pending": "Pending",
+        "approved": "Approved",
+        "discarded": "Discarded"
+      },
+      "announcements": {
+        "reviewed": "Question {{ position }}: {{ status }}.",
+        "saved": "Question {{ position }} saved.",
+        "regenerated": "Question {{ position }} regenerated.",
+        "approvedCount": "{{ count }} questions approved.",
+        "approvedSet": "The set is approved. You can import it into your bank.",
+        "version": "Version {{ version }} opened.",
+        "imported": "Import finished: {{ created }} created, {{ existing }} already imported, {{ failed }} could not be imported."
+      },
+      "status": {
+        "APPROVED": "approved",
+        "DISCARDED": "discarded",
+        "PENDING": "pending again"
+      },
+      "versionHeading": "Version {{ version }} · {{ status }}",
+      "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
+      "importHint": "Importing {{ count }} approved questions. Previously imported questions are not duplicated.",
+      "importButton": "Import to the bank",
+      "importProgress": "Importing {{ current }} of {{ total }}…",
+      "createdCount": "{{ count }} created in your bank.",
+      "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
+      "importFailure": "Question {{ position }}: {{ reason }}",
+      "importing": "Importing…",
+      "versionStatus": {
+        "APPROVED": "Approved",
+        "IN_REVIEW": "Under review"
+      }
+    },
+    "generator": {
+      "validation": {
+        "wholePercent": "Each percentage by {{ field }} must be a whole number between 0 and 100.",
+        "split": "The split by {{ field }} must add up to 100%. It currently adds up to {{ total }}%.",
+        "documentRequired": "Choose at least one document from the course material.",
+        "documentLimit": "Choose up to {{ max }} documents per request.",
+        "documentDuplicate": "You selected the same document more than once.",
+        "documentMissing": "A document is no longer available. Select the material again.",
+        "pages": "In \"{{ name }}\", pages range from 1 to {{ count }}.",
+        "pageOrder": "In \"{{ name }}\", the first page cannot be after the last page.",
+        "questionCount": "Request between {{ min }} and {{ max }} questions.",
+        "focus": "The focus topic accepts up to {{ max }} characters.",
+        "instructions": "Instructions accept up to {{ max }} characters."
+      },
+      "failure": {
+        "insufficient": "The selected material was insufficient or already used for approved questions. Try more documents or pages.",
+        "invalid": "The generator could not use this request. Check the split and material and create a new request.",
+        "exhausted": "The generator could not finish after several attempts. Try again later.",
+        "generic": "The questions could not be generated. Try a new request."
+      },
+      "wait": {
+        "lessThanMinute": "less than a minute",
+        "minute": "1 min",
+        "minutes": "{{ minutes }} min",
+        "hours": "{{ hours }} h",
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+      },
+      "errors": {
+        "unexpected": "Something went wrong. Try again.",
+        "offline": "No connection to the generator. Check your connection and try again.",
+        "validation": "The generator rejected the request. Check the highlighted fields.",
+        "session": "Your session expired. Sign in again to use the generator.",
+        "forbidden": "You are not a professor of this course and cannot generate its questions.",
+        "notFound": "The request does not exist or does not belong to you.",
+        "reused": "This submission was used with different data. Submit the form again.",
+        "budget": "The generator has no available budget. Try again later.",
+        "limit": "You reached today's request limit for this course.",
+        "limitWait": "You reached today's request limit for this course. You can request again in {{ wait }}.",
+        "unavailable": "The generator is unavailable. Try again in a few minutes.",
+        "timeout": "The generator took too long to respond. Check your requests before retrying.",
+        "generic": "The generator could not respond. Try again in a few minutes."
+      },
+      "fields": {
+        "type": "type",
+        "difficulty": "difficulty"
+      },
+      "back": "Back to the question bank",
+      "title": "Generate questions with AI",
+      "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
+      "cohortsLoading": "Loading your courses…",
+      "cohortsError": "We could not load your courses",
+      "connectionHint": "Check your connection and try again.",
+      "retry": "Retry",
+      "cohortsEmpty": "You have no courses available for question generation",
+      "cohortsHint": "The generator is available in courses where you are a full professor, with editing access.",
+      "course": "Course",
+      "courseLabel": "Course to generate questions for",
+      "newRequest": "New request",
+      "materialLoading": "Loading course material…",
+      "materialError": "We could not load course material",
+      "materialEmpty": "This course has no material for question generation",
+      "materialHint": "You can select course documents here once they are uploaded.",
+      "submitError": "The request could not be sent",
+      "followedHeading": "Request status",
+      "review": "Review questions",
+      "history": "Your requests",
+      "historyLoading": "Loading your requests…",
+      "historyError": "We could not load your requests",
+      "historyRetry": "Try again in a few minutes.",
+      "historyEmpty": "You have not requested questions for this course",
+      "historyHint": "Complete the form to make your first request.",
+      "followed": {
+        "pending": "Your request is queued. You can leave this screen and find it in your requests.",
+        "generating": "The generator is writing the questions. This may take a few minutes.",
+        "ready": "The questions are ready for review."
+      },
+      "cohortOption": "{{ name }} (since {{ date }})",
+      "status": {
+        "PENDING": "Queued",
+        "GENERATING": "Generating",
+        "READY": "Ready for review",
+        "FAILED": "Failed"
+      },
+      "list": {
+        "label": "Your generation requests",
+        "review": "Review questions",
+        "count": "{{ count }} questions",
+        "oneQuestion": "1 question",
+        "date": "Requested on {{ date }}",
+        "follow": "Follow the request from {{ date }}",
+        "following": "Following",
+        "showStatus": "View status"
+      },
+      "form": {
+        "material": "Course material",
+        "quantity": "Number of questions",
+        "quantityLabel": "Questions to generate",
+        "typeSplit": "Split by type (%)",
+        "difficultySplit": "Split by difficulty (%)",
+        "optional": "Optional instructions",
+        "focus": "Focus topic",
+        "instructions": "Instructions for the generator",
+        "instructionsHint": "Optional. These do not change the number, types or difficulty.",
+        "rejected": "The generator rejected the request",
+        "pageFrom": "From page ({{ name }})",
+        "pageTo": "To page ({{ name }})",
+        "quantityHint": "Between {{ min }} and {{ max }}.",
+        "focusHint": "Optional. Up to {{ max }} characters.",
+        "materialHint": "Choose 1 to {{ max }} documents. If you do not specify pages, the whole document is used.",
+        "sum": "Total: {{ total }}%",
+        "sending": "Sending request…",
+        "generate": "Generate questions",
+        "pages": "{{ count }} pages",
+        "onePage": "1 page"
+      },
+      "types": {
+        "MULTIPLE_CHOICE": "Multiple choice",
+        "TRUE_FALSE": "True / False",
+        "SINGLE_WORD": "Single word",
+        "ESSAY": "Essay"
+      },
+      "difficulty": {
+        "EASY": "Easy",
+        "MEDIUM": "Medium",
+        "HARD": "Hard"
+      }
+    },
+    "draftQuestion": {
+      "generationError": "This question could not be generated",
+      "generationHint": "You can only regenerate or discard it.",
+      "statement": "Statement",
+      "correctOption": "Correct option",
+      "trueFalse": "The statement is",
+      "expectedWord": "Expected answer (one word)",
+      "guide": "Guide answer for grading",
+      "cancel": "Cancel",
+      "correct": "(correct)",
+      "answerLabel": "Answer:",
+      "expected": "Expected answer:",
+      "guideLabel": "Guide answer:",
+      "source": "Source material excerpt",
+      "suspicious": "Suspicious excerpt",
+      "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
+      "approve": "Approve",
+      "discard": "Discard",
+      "pending": "Mark as pending",
+      "edit": "Edit",
+      "limit": "This question has used all 3 regenerations.",
+      "status": {
+        "PENDING": "Pending",
+        "APPROVED": "Approved",
+        "DISCARDED": "Discarded"
+      },
+      "answer": {
+        "true": "True",
+        "false": "False"
+      },
+      "question": "Question {{ number }}",
+      "option": "Option {{ number }}",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "working": "Working…",
+      "regenerate": "Regenerate ({{ count }} remaining)",
+      "optionFallback": "Option {{ number }}",
+      "highlight": "Review this question",
+      "sourceTitle": "Source material excerpt",
+      "sourceSummary": "{{ name }}, page {{ page }}"
     }
   }
 }

@@ -6,6 +6,8 @@ import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import {
   GenerationMaterialList,
   GenerationRequest,
@@ -89,6 +91,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     TestBed.configureTestingModule({
       imports: [QuestionGeneratorPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         {
           provide: QuestionGeneratorService,

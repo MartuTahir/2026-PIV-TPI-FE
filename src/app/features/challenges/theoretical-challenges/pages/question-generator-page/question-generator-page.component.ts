@@ -23,6 +23,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TheoryTranslate } from '../../data-access/theory-translate';
+
 import {
   GenerationRequest,
   GenerationRequestStatus,
@@ -59,16 +62,17 @@ import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 export const followedStatusMessage = (
   status: GenerationRequestStatus,
   failureCode?: string,
+  t: TheoryTranslate = key => key,
 ): string => {
   switch (status) {
     case 'PENDING':
-      return 'Tu pedido está en cola. Podés salir de esta pantalla: lo vas a encontrar en tus pedidos.';
+      return t('theoretical.generator.followed.pending');
     case 'GENERATING':
-      return 'El generador está escribiendo las preguntas. Esto puede tardar unos minutos.';
+      return t('theoretical.generator.followed.generating');
     case 'READY':
-      return 'Las preguntas están listas para revisar.';
+      return t('theoretical.generator.followed.ready');
     case 'FAILED':
-      return failureMessage(failureCode);
+      return failureMessage(failureCode, t);
   }
 };
 
@@ -81,6 +85,7 @@ export const followedStatusMessage = (
 @Component({
   selector: 'app-question-generator-page',
   imports: [
+    TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
     GenericBackLink,
@@ -96,39 +101,43 @@ export const followedStatusMessage = (
   template: `
     <app-theory-nav />
     <main class="generator-page">
-      <generic-back-link href="/challenges/theoretical/bank" label="Volver al banco de preguntas" />
+      <generic-back-link
+        href="/challenges/theoretical/bank"
+        [label]="'theoretical.generator.back' | t"
+      />
       <header class="header">
-        <generic-title [level]="1">Generar preguntas con IA</generic-title>
-        <generic-subtitle>
-          El generador de LLM escribe preguntas teóricas a partir del material del curso. Después
-          las revisás una por una y solo las que apruebes pasan a tu banco.
-        </generic-subtitle>
+        <generic-title [level]="1">{{ 'theoretical.generator.title' | t }}</generic-title>
+        <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
 
       @if (cohorts.isLoading()) {
         <div aria-busy="true">
           <generic-skeleton variant="text" [lines]="2" />
-          <p class="visually-hidden" role="status">Cargando tus cursos…</p>
+          <p class="visually-hidden" role="status">
+            {{ 'theoretical.generator.cohortsLoading' | t }}
+          </p>
         </div>
       } @else if (cohorts.error()) {
         <generic-empty-state
-          title="No pudimos cargar tus cursos"
-          description="Revisá tu conexión y probá de nuevo."
+          [title]="'theoretical.generator.cohortsError' | t"
+          [description]="'theoretical.generator.connectionHint' | t"
         >
           <generic-button action variant="secondary" (click)="cohorts.reload()">
-            Reintentar
+            {{ 'theoretical.generator.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (cohortOptions().length === 0) {
         <generic-empty-state
-          title="No tenés cursos para generar preguntas"
-          description="El generador está disponible en los cursos donde sos profesor a cargo, no de solo lectura."
+          [title]="'theoretical.generator.cohortsEmpty' | t"
+          [description]="'theoretical.generator.cohortsHint' | t"
         />
       } @else {
         <section class="section" aria-labelledby="cohort-heading">
-          <h2 id="cohort-heading" class="section-title">Curso</h2>
+          <h2 id="cohort-heading" class="section-title">
+            {{ 'theoretical.generator.course' | t }}
+          </h2>
           <generic-select
-            label="Curso para el que se generan las preguntas"
+            [label]="'theoretical.generator.courseLabel' | t"
             [options]="cohortOptions()"
             [disabled]="submitting()"
             [value]="cohortId() ?? ''"
@@ -137,29 +146,37 @@ export const followedStatusMessage = (
         </section>
 
         <section class="section" aria-labelledby="request-heading">
-          <h2 id="request-heading" class="section-title">Nuevo pedido</h2>
+          <h2 id="request-heading" class="section-title">
+            {{ 'theoretical.generator.newRequest' | t }}
+          </h2>
           @if (material.isLoading()) {
             <div aria-busy="true">
               <generic-skeleton variant="card" />
-              <p class="visually-hidden" role="status">Cargando el material del curso…</p>
+              <p class="visually-hidden" role="status">
+                {{ 'theoretical.generator.materialLoading' | t }}
+              </p>
             </div>
           } @else if (material.error()) {
             <generic-empty-state
-              title="No pudimos cargar el material del curso"
+              [title]="'theoretical.generator.materialError' | t"
               [description]="materialErrorMessage()"
             >
               <generic-button action variant="secondary" (click)="material.reload()">
-                Reintentar
+                {{ 'theoretical.generator.retry' | t }}
               </generic-button>
             </generic-empty-state>
           } @else if (documents().length === 0) {
             <generic-empty-state
-              title="Este curso no tiene material para generar preguntas"
-              description="Cuando el curso tenga documentos cargados, vas a poder elegirlos acá."
+              [title]="'theoretical.generator.materialEmpty' | t"
+              [description]="'theoretical.generator.materialHint' | t"
             />
           } @else {
             @if (submitError(); as failure) {
-              <generic-callout tone="danger" title="No se pudo enviar el pedido" [live]="true">
+              <generic-callout
+                tone="danger"
+                [title]="'theoretical.generator.submitError' | t"
+                [live]="true"
+              >
                 <p>{{ failure.message }}</p>
               </generic-callout>
             }
@@ -176,12 +193,14 @@ export const followedStatusMessage = (
 
         @if (followed.value(); as request) {
           <section class="section" aria-labelledby="followed-heading">
-            <h2 id="followed-heading" class="section-title">Estado del pedido</h2>
-            <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status]">
+            <h2 id="followed-heading" class="section-title">
+              {{ 'theoretical.generator.followedHeading' | t }}
+            </h2>
+            <generic-callout [tone]="followedTone()" [title]="statusLabels[request.status] | t">
               <p aria-live="polite">{{ followedMessage() }}</p>
               @if (request.status === 'READY') {
                 <generic-button action variant="primary" (click)="review(request)">
-                  Revisar preguntas
+                  {{ 'theoretical.generator.review' | t }}
                 </generic-button>
               }
             </generic-callout>
@@ -189,25 +208,29 @@ export const followedStatusMessage = (
         }
 
         <section class="section" aria-labelledby="history-heading">
-          <h2 id="history-heading" class="section-title">Tus pedidos</h2>
+          <h2 id="history-heading" class="section-title">
+            {{ 'theoretical.generator.history' | t }}
+          </h2>
           @if (requests.isLoading() && !requests.hasValue()) {
             <div aria-busy="true">
               <generic-skeleton variant="text" [lines]="3" />
-              <p class="visually-hidden" role="status">Cargando tus pedidos…</p>
+              <p class="visually-hidden" role="status">
+                {{ 'theoretical.generator.historyLoading' | t }}
+              </p>
             </div>
           } @else if (requests.error()) {
             <generic-empty-state
-              title="No pudimos cargar tus pedidos"
-              description="Probá de nuevo en unos minutos."
+              [title]="'theoretical.generator.historyError' | t"
+              [description]="'theoretical.generator.historyRetry' | t"
             >
               <generic-button action variant="secondary" (click)="requests.reload()">
-                Reintentar
+                {{ 'theoretical.generator.retry' | t }}
               </generic-button>
             </generic-empty-state>
           } @else if (requestList().length === 0) {
             <generic-empty-state
-              title="Todavía no pediste preguntas en este curso"
-              description="Completá el formulario para hacer tu primer pedido."
+              [title]="'theoretical.generator.historyEmpty' | t"
+              [description]="'theoretical.generator.historyHint' | t"
             />
           } @else {
             <app-generation-request-list
@@ -258,6 +281,12 @@ export const followedStatusMessage = (
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuestionGeneratorPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly t: TheoryTranslate = (key, params) => {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
+  };
+
   private readonly generator = inject(QuestionGeneratorService);
   private readonly router = inject(Router);
 
@@ -269,7 +298,10 @@ export class QuestionGeneratorPageComponent {
   protected readonly cohortOptions = computed<GenericSelectOption[]>(() =>
     generatorCohortsOf(this.cohorts.hasValue() ? this.cohorts.value() : undefined).map(cohort => ({
       value: cohort.id,
-      label: `${cohort.courseBaseName} (desde ${cohort.startDate})`,
+      label: this.t('theoretical.generator.cohortOption', {
+        name: cohort.courseBaseName,
+        date: cohort.startDate,
+      }),
     })),
   );
 
@@ -309,7 +341,7 @@ export class QuestionGeneratorPageComponent {
   private readonly attempted = signal(false);
 
   protected readonly errors = computed<GenerationFormErrors>(() =>
-    validateGenerationForm(this.form(), this.documents()),
+    validateGenerationForm(this.form(), this.documents(), this.t),
   );
 
   protected readonly visibleErrors = computed<GenerationFormErrors>(() =>
@@ -331,7 +363,7 @@ export class QuestionGeneratorPageComponent {
 
   protected readonly followedMessage = computed(() => {
     const request = this.followed.value();
-    return request ? followedStatusMessage(request.status, request.failureCode) : '';
+    return request ? followedStatusMessage(request.status, request.failureCode, this.t) : '';
   });
 
   protected readonly followedTone = computed(() => {
@@ -343,7 +375,7 @@ export class QuestionGeneratorPageComponent {
   });
 
   protected readonly materialErrorMessage = computed(
-    () => describeGeneratorError(this.material.error()).message,
+    () => describeGeneratorError(this.material.error(), this.t).message,
   );
 
   /**
@@ -444,7 +476,7 @@ export class QuestionGeneratorPageComponent {
         },
         error: (error: unknown) => {
           this.submitting.set(false);
-          this.submitError.set(describeGeneratorError(error));
+          this.submitError.set(describeGeneratorError(error, this.t));
           // 422 idempotency_key_reused: the key went with another body, so the next try needs a new one.
           if (error instanceof HttpErrorResponse && error.status === 422) {
             this.submission = null;

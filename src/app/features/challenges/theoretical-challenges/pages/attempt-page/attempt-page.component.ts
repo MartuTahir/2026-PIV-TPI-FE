@@ -16,7 +16,19 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, defer, finalize, forkJoin, from, of, switchMap, tap } from 'rxjs';
+import {
+  Observable,
+  Subject,
+  defer,
+  finalize,
+  forkJoin,
+  from,
+  of,
+  shareReplay,
+  switchMap,
+  takeUntil,
+  tap,
+} from 'rxjs';
 
 import {
   GenericBadge,
@@ -29,6 +41,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { unansweredCount } from '../../data-access/answer-completeness';
+import { reviewOutcomeOf } from '../../data-access/attempt-review';
 import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
 import {
   DevAttemptsData,
@@ -189,10 +202,10 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
         @if (dev() && arcade()) {
           <!-- Development only: go through every pet and every scene, to compare them. -->
           <generic-button variant="ghost" (click)="nextPet()">
-            Jugador: {{ petLabel() }} (cambiar)
+            {{ 'theoretical.attempt.dev.player' | t: { name: petLabel() } }}
           </generic-button>
           <generic-button variant="ghost" (click)="nextWorld()">
-            Escenario: {{ worldLabel() }} (cambiar)
+            {{ 'theoretical.attempt.dev.world' | t: { name: worldLabel() } }}
           </generic-button>
         }
         @if (showSaveBadge()) {
@@ -201,9 +214,9 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
       </header>
 
       @if (loading()) {
-        <generic-spinner label="Cargando tu intento..." />
+        <generic-spinner [label]="'theoretical.attempt.loading' | t" />
       } @else if (loadError(); as message) {
-        <generic-callout tone="red" title="No pudimos abrir tu intento">
+        <generic-callout tone="red" [title]="'theoretical.attempt.loadErrorTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       } @else {
@@ -235,7 +248,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
               <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
               @if (dev()) {
                 <generic-button variant="ghost" (click)="restart()">
-                  Jugar de nuevo (dev)
+                  {{ 'theoretical.attempt.dev.restart' | t }}
                 </generic-button>
               }
             </div>
@@ -258,11 +271,14 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
+                      <generic-button variant="ghost" (click)="openDetail()">
+                        {{ 'theoretical.attempt.result.showDetail' | t }}
+                      </generic-button>
                     </div>
                   }
                   @if (dev() && attempt.submitted) {
                     <generic-button variant="ghost" (click)="restart()">
-                      Jugar de nuevo (dev)
+                      {{ 'theoretical.attempt.dev.restart' | t }}
                     </generic-button>
                   }
                 </div>
@@ -293,12 +309,12 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
 
         <footer class="attempt-footer">
           @if (saveError(); as message) {
-            <generic-callout tone="red" title="No se pudo guardar">
+            <generic-callout tone="red" [title]="'theoretical.attempt.saveErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
           @if (submitError(); as message) {
-            <generic-callout tone="red" title="No se pudo entregar">
+            <generic-callout tone="red" [title]="'theoretical.attempt.submitErrorTitle' | t">
               <p>{{ message }}</p>
             </generic-callout>
           }
@@ -325,6 +341,7 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
           [result]="attempt"
           (closed)="closeResult()"
           (viewAnswers)="openReview()"
+          (viewDetail)="openDetail()"
         />
       }
     </section>
@@ -414,7 +431,11 @@ const storeMode = (attemptId: string, mode: ModeOverride): void => {
       .attempt-detail {
         display: grid;
         gap: 1rem;
-        outline: none;
+      }
+
+      .attempt-detail:focus-visible {
+        outline: 2px solid var(--tpi-primary);
+        outline-offset: 0.25rem;
       }
 
       .attempt-page.wide .attempt-detail {
@@ -486,10 +507,9 @@ export class AttemptPageComponent {
    */
   readonly showDetail = signal(false);
 
-  /** The detail below the walkway, which the page scrolls to when it opens. */
   private readonly detailBox = viewChild<ElementRef<HTMLElement>>('detail');
-
   private readonly injector = inject(Injector);
+
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
@@ -503,10 +523,7 @@ export class AttemptPageComponent {
     }
     const outcomes: Record<number, QuestionOutcome> = {};
     for (const item of result.items) {
-      // GRADED has every item graded; the null only comes while a teacher reviews (HU33).
-      const obtained = item.pointsObtained ?? 0;
-      outcomes[item.itemVersionId] =
-        obtained >= item.pointsPossible ? 'correct' : obtained > 0 ? 'partial' : 'incorrect';
+      outcomes[item.itemVersionId] = reviewOutcomeOf(item);
     }
     return outcomes;
   });
@@ -603,7 +620,9 @@ export class AttemptPageComponent {
    * the deadline passed the backend rejects new saves, although it still takes
    * the submission.
    */
-  readonly canAnswer = computed(() => (this.result()?.status ?? 'OPEN') === 'OPEN');
+  readonly canAnswer = computed(
+    () => !this.loading() && !this.submitting() && this.result()?.status === 'OPEN',
+  );
 
   /**
    * What the confirmation says when the deadline passed, instead of its usual note: what counts
@@ -623,16 +642,19 @@ export class AttemptPageComponent {
 
   /** Status badge text. */
   readonly saveLabel = computed(() => {
+    this.i18n.lang();
     switch (this.saveState()) {
       case 'pending':
       case 'saving':
-        return 'Guardando...';
+        return this.i18n.t('theoretical.attempt.save.saving');
       case 'saved':
-        return `Guardado ${new Date(this.savedAt() ?? '').toLocaleTimeString()}`;
+        return this.i18n.t('theoretical.attempt.save.saved', {
+          time: new Date(this.savedAt() ?? '').toLocaleTimeString(this.i18n.lang()),
+        });
       case 'error':
-        return 'No se pudo guardar';
+        return this.i18n.t('theoretical.attempt.save.failed');
       default:
-        return 'Sin cambios';
+        return this.i18n.t('theoretical.attempt.save.idle');
     }
   });
 
@@ -655,6 +677,13 @@ export class AttemptPageComponent {
 
   /** Bumped on every change, so a save that finishes late never hides a newer one. */
   private changes = 0;
+
+  /** Cancels work belonging to the previous attempt, including a restart of a dev attempt. */
+  private readonly attemptChanged = new Subject<void>();
+  private attemptEpoch = 0;
+
+  /** One draft write at a time; delivery waits for it before sending the latest answers. */
+  private draftSave: Observable<DraftSaved> | null = null;
 
   constructor() {
     this.destroyRef.onDestroy(() => {
@@ -773,7 +802,7 @@ export class AttemptPageComponent {
 
   private failSave(error: HttpErrorResponse): void {
     this.saveState.set('error');
-    this.saveError.set(this.errorText(error, 'No se pudo guardar el borrador.'));
+    this.saveError.set(this.errorText(error, this.i18n.t('theoretical.attempt.errors.save')));
   }
 
   /**
@@ -782,9 +811,16 @@ export class AttemptPageComponent {
    * @param mode the presentation to show
    */
   switchMode(mode: 'ARCADE' | 'CLASSIC'): void {
+    if (!this.canAnswer()) return;
+    const epoch = this.attemptEpoch;
     clearTimeout(this.timer);
     this.flush()
-      .pipe(finalize(() => this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null)))
+      .pipe(
+        takeUntil(this.attemptChanged),
+        finalize(() => {
+          if (epoch === this.attemptEpoch) this.setMode(mode === 'CLASSIC' ? 'CLASSIC' : null);
+        }),
+      )
       .subscribe({ error: (error: HttpErrorResponse) => this.failSave(error) });
   }
 
@@ -849,11 +885,7 @@ export class AttemptPageComponent {
     }
   }
 
-  /**
-   * "Ver mis respuestas": closes the dialog and shows the detail of what went right and wrong
-   * under the walkway, or in the page, scrolling down to it once it is rendered: smoothly, or at
-   * once under reduced motion. Then it takes the focus, without a jump.
-   */
+  /** Opens the inline detail from the result actions and moves focus to it (HU74). */
   openDetail(): void {
     this.showDetail.set(true);
     this.delivery.set('idle');
@@ -883,40 +915,54 @@ export class AttemptPageComponent {
    * deadline nothing is saved: the backend freezes what was saved before it.
    */
   submit(): void {
+    if (this.submitting() || this.submitted() || this.loading() || !this.view()) return;
+    const canSave = this.canAnswer();
+    const attemptId = this.attemptId();
     this.submitting.set(true);
     this.submitError.set(null);
     clearTimeout(this.timer);
     this.delivery.set('sending');
     this.sendingSince = Date.now();
-    // In FORWARD_ONLY every answer counts at once: fix them all before the last save.
-    if (this.canAnswer() && this.forward()) {
-      this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+    // Include the final answer without freezing it locally before the backend confirms the save.
+    if (canSave && this.forward()) {
       this.saveState.set('pending');
     }
     // The test attempts grade in the front, once the pending answers are in.
-    const devData = isDevAttempt(this.attemptId()) ? loadedDevAttempts() : null;
-    const submit$ = devData
-      ? defer(() => of(devData.gradeDevAttempt(this.attemptId(), this.answers())))
-      : this.attempts.submit(this.attemptId());
-    const saved$ = this.canAnswer() ? this.flush() : of(null);
+    const devData = isDevAttempt(attemptId) ? loadedDevAttempts() : null;
+    const submit$ = defer(() =>
+      devData
+        ? of(devData.gradeDevAttempt(attemptId, this.answers()))
+        : this.attempts.submit(attemptId),
+    );
+    const saved$ = canSave ? this.flush(true) : of(null);
 
     // Not cancelled when the page is destroyed: aborting the request could lose the student's
     // delivery, and the callbacks only write signals of a component that is gone.
-    saved$.pipe(switchMap(() => submit$)).subscribe({
-      next: result => {
-        this.submitting.set(false);
-        this.result.set(result);
-        this.finishSending();
-      },
-      error: (error: HttpErrorResponse) => {
-        this.submitting.set(false);
-        this.delivery.set('idle');
-        if (this.saveState() === 'saving') {
-          this.saveState.set('error');
-        }
-        this.submitError.set(this.errorText(error, 'No se pudo entregar el intento.'));
-      },
-    });
+    saved$
+      .pipe(
+        switchMap(() => submit$),
+        takeUntil(this.attemptChanged),
+      )
+      .subscribe({
+        next: result => {
+          this.submitting.set(false);
+          this.result.set(result);
+          if (this.forward() && result.submitted) {
+            this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
+          }
+          this.finishSending();
+        },
+        error: (error: HttpErrorResponse) => {
+          this.submitting.set(false);
+          this.delivery.set('idle');
+          if (this.saveState() === 'saving') {
+            this.saveState.set('error');
+          }
+          this.submitError.set(
+            this.errorText(error, this.i18n.t('theoretical.attempt.errors.submit')),
+          );
+        },
+      });
   }
 
   /**
@@ -951,6 +997,22 @@ export class AttemptPageComponent {
   }
 
   private load(attemptId: string): void {
+    this.attemptEpoch++;
+    this.attemptChanged.next();
+    this.draftSave = null;
+    clearTimeout(this.timer);
+    clearTimeout(this.phaseTimer);
+    this.changes = 0;
+    this.sendingSince = 0;
+    this.view.set(null);
+    this.result.set(null);
+    this.answers.set({});
+    this.committed.set(new Set());
+    this.showDetail.set(false);
+    this.saveState.set('idle');
+    this.savedAt.set(null);
+    this.submitting.set(false);
+    this.submitError.set(null);
     this.loading.set(true);
     this.delivery.set('idle');
     this.freeStep.set(0);
@@ -965,7 +1027,7 @@ export class AttemptPageComponent {
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),
     })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ view, result }) => {
           const saved: Record<number, unknown> = {};
@@ -987,10 +1049,10 @@ export class AttemptPageComponent {
           this.loading.set(false);
           this.loadError.set(
             error.status === 404
-              ? 'Este intento no existe. Volvé a entrar desde el desafío.'
+              ? this.i18n.t('theoretical.attempt.errors.notFound')
               : error.status === 403
-                ? 'Este intento no es tuyo.'
-                : messageOf(error, 'El servicio de desafíos teóricos no respondió.'),
+                ? this.i18n.t('theoretical.attempt.errors.forbidden')
+                : messageOf(error, this.i18n.t('theoretical.attempt.errors.generic')),
           );
         },
       });
@@ -1008,7 +1070,7 @@ export class AttemptPageComponent {
       return;
     }
     from(loadDevAttempts())
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         // A slower load must not paint over the attempt the route moved to meanwhile.
         next: data => {
@@ -1018,7 +1080,7 @@ export class AttemptPageComponent {
         },
         error: () => {
           this.loading.set(false);
-          this.loadError.set('Este intento no existe. Volvé a entrar desde el desafío.');
+          this.loadError.set(this.i18n.t('theoretical.attempt.errors.notFound'));
         },
       });
   }
@@ -1033,37 +1095,55 @@ export class AttemptPageComponent {
     this.loading.set(false);
   }
 
-  /** Sends the whole draft when there are unsaved changes. */
-  private flush(): Observable<DraftSaved | null> {
-    if (this.saveState() !== 'pending' && this.saveState() !== 'error') {
-      return of(null);
-    }
-    // In FORWARD_ONLY only the fixed answers go: a half-made one could not change later.
-    const answers: StudentAnswer[] = Object.entries(this.answers())
-      .filter(
-        ([itemVersionId, response]) =>
-          response !== undefined &&
-          (!this.forward() || this.committed().has(Number(itemVersionId))),
-      )
-      .map(([itemVersionId, response]) => ({ itemVersionId: Number(itemVersionId), response }));
-    const sent = this.changes;
-    this.saveState.set('saving');
-    if (isDevAttempt(this.attemptId())) {
-      return of({ savedAt: new Date().toISOString() }).pipe(
+  /** Sends the latest draft after an earlier write finishes; delivery also includes the final answer. */
+  private flush(includeUncommitted = false): Observable<DraftSaved | null> {
+    return defer(() => {
+      if (this.draftSave) {
+        return this.draftSave.pipe(switchMap(() => this.flush(includeUncommitted)));
+      }
+      const finalAnswer =
+        includeUncommitted &&
+        this.forward() &&
+        Object.entries(this.answers()).some(
+          ([id, response]) => response !== undefined && !this.committed().has(Number(id)),
+        );
+      if (this.saveState() !== 'pending' && this.saveState() !== 'error' && !finalAnswer) {
+        return of(null);
+      }
+      const answers: StudentAnswer[] = Object.entries(this.answers())
+        .filter(
+          ([id, response]) =>
+            response !== undefined &&
+            (includeUncommitted || !this.forward() || this.committed().has(Number(id))),
+        )
+        .map(([id, response]) => ({ itemVersionId: Number(id), response }));
+      const sent = this.changes;
+      const attemptId = this.attemptId();
+      this.saveState.set('saving');
+      const write$ = isDevAttempt(attemptId)
+        ? of({ savedAt: new Date().toISOString() })
+        : this.attempts.saveDraft(attemptId, answers);
+      const request: Observable<DraftSaved> = write$.pipe(
+        takeUntil(this.attemptChanged),
         tap(saved => {
+          this.draftSave = null;
+          // FORWARD_ONLY fixes a persisted answer in the backend, even if delivery then fails.
+          if (includeUncommitted && this.forward()) {
+            this.committed.update(
+              current => new Set([...current, ...answers.map(answer => answer.itemVersionId)]),
+            );
+          }
           this.savedAt.set(saved.savedAt);
           this.saveError.set(null);
           this.saveState.set(sent === this.changes ? 'saved' : 'pending');
         }),
+        finalize(() => {
+          if (this.draftSave === request) this.draftSave = null;
+        }),
+        shareReplay({ bufferSize: 1, refCount: false }),
       );
-    }
-    return this.attempts.saveDraft(this.attemptId(), answers).pipe(
-      tap(saved => {
-        this.savedAt.set(saved.savedAt);
-        this.saveError.set(null);
-        // Si hubo cambios mientras viajaba, el proximo autoguardado los manda.
-        this.saveState.set(sent === this.changes ? 'saved' : 'pending');
-      }),
-    );
+      this.draftSave = request;
+      return request;
+    });
   }
 }

@@ -22,6 +22,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TheoryTranslate } from '../../data-access/theory-translate';
+
 import {
   DraftErrorView,
   canApproveDraft,
@@ -64,22 +67,6 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
     .sort((a, b) => a.position - b.position);
 
 /**
- * Says the new review state in words, for the live region.
- * @param status the state the question moved to
- * @returns the words announced
- */
-const reviewWord = (status: DraftQuestionReviewStatus): string => {
-  switch (status) {
-    case 'APPROVED':
-      return 'aprobada';
-    case 'DISCARDED':
-      return 'descartada';
-    case 'PENDING':
-      return 'vuelve a pendiente';
-  }
-};
-
-/**
  * Review of a generated draft (HU86) and import of its approved questions into
  * the bank (HU87). The draft belongs to llm-service: every action goes there,
  * and the bank of Tema 04 only receives the approved questions when the
@@ -88,6 +75,7 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
 @Component({
   selector: 'app-draft-review-page',
   imports: [
+    TPipe,
     DraftQuestionCardComponent,
     GenericBackLink,
     GenericButton,
@@ -102,13 +90,13 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
   template: `
     <app-theory-nav />
     <main class="review-page">
-      <generic-back-link href="/challenges/theoretical/generator" label="Volver a tus pedidos" />
+      <generic-back-link
+        href="/challenges/theoretical/generator"
+        [label]="'theoretical.draftReview.back' | t"
+      />
       <header class="header">
-        <generic-title [level]="1">Revisar preguntas generadas</generic-title>
-        <generic-subtitle>
-          Revisá cada pregunta: podés editarla, regenerarla o descartarla. Solo las que apruebes se
-          pueden importar a tu banco.
-        </generic-subtitle>
+        <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
+        <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
       </header>
 
       <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
@@ -116,23 +104,39 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
       @if (draftResource.isLoading() && !draft()) {
         <div aria-busy="true">
           <generic-skeleton variant="card" />
-          <p class="visually-hidden" role="status">Cargando el borrador…</p>
+          <p class="visually-hidden" role="status">{{ 'theoretical.draftReview.loading' | t }}</p>
         </div>
       } @else if (loadError(); as failure) {
-        <generic-empty-state title="No pudimos abrir el borrador" [description]="failure.message">
+        <generic-empty-state
+          [title]="'theoretical.draftReview.loadErrorTitle' | t"
+          [description]="failure.message"
+        >
           <generic-button action variant="secondary" (click)="draftResource.reload()">
-            Reintentar
+            {{ 'theoretical.draftReview.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (draft(); as current) {
         <section class="toolbar" aria-labelledby="version-heading">
           <h2 id="version-heading" class="section-title">
-            Versión {{ current.version }} ·
-            {{ current.status === 'APPROVED' ? 'Aprobada' : 'En revisión' }}
+            {{
+              'theoretical.draftReview.versionHeading'
+                | t
+                  : {
+                      version: current.version,
+                      status: ('theoretical.draftReview.versionStatus.' + current.status | t),
+                    }
+            }}
           </h2>
           <p class="counts">
-            {{ current.counts.pending }} pendientes · {{ current.counts.approved }} aprobadas ·
-            {{ current.counts.discarded }} descartadas
+            {{
+              'theoretical.draftReview.counts'
+                | t
+                  : {
+                      pending: current.counts.pending,
+                      approved: current.counts.approved,
+                      discarded: current.counts.discarded,
+                    }
+            }}
           </p>
           <div class="toolbar-actions">
             @if (current.status === 'IN_REVIEW') {
@@ -141,37 +145,35 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
                 [disabled]="working() || approvablePending().length === 0"
                 (click)="approveAllPending()"
               >
-                Aprobar todas las pendientes
+                {{ 'theoretical.draftReview.approvePending' | t }}
               </generic-button>
               <generic-button
                 variant="primary"
                 [disabled]="working() || !draftApprovable()"
                 (click)="approveDraft(false)"
               >
-                Aprobar el conjunto
+                {{ 'theoretical.draftReview.approveSet' | t }}
               </generic-button>
             } @else {
               <generic-button variant="secondary" [disabled]="working()" (click)="openVersion()">
-                Abrir una versión nueva
+                {{ 'theoretical.draftReview.openVersion' | t }}
               </generic-button>
             }
           </div>
           @if (current.status === 'IN_REVIEW' && !draftApprovable()) {
-            <p class="hint">
-              Para aprobar el conjunto no puede quedar ninguna pendiente y tiene que haber al menos
-              una aprobada.
-            </p>
+            <p class="hint">{{ 'theoretical.draftReview.approvalHint' | t }}</p>
           }
           @if (current.status === 'APPROVED') {
-            <p class="hint">
-              Esta versión está aprobada y ya no se puede cambiar. Para corregirla, abrí una versión
-              nueva.
-            </p>
+            <p class="hint">{{ 'theoretical.draftReview.approvedHint' | t }}</p>
           }
         </section>
 
         @if (actionError(); as failure) {
-          <generic-callout tone="danger" title="No se pudo completar la acción" [live]="true">
+          <generic-callout
+            tone="danger"
+            [title]="'theoretical.draftReview.actionError' | t"
+            [live]="true"
+          >
             <p>{{ failure.message }}</p>
             @if (failure.conflict === 'retired_sources') {
               <generic-button
@@ -180,7 +182,7 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
                 [disabled]="working()"
                 (click)="approveDraft(true)"
               >
-                Aprobar igual
+                {{ 'theoretical.draftReview.approveAnyway' | t }}
               </generic-button>
             }
           </generic-callout>
@@ -188,10 +190,11 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
 
         @if (current.status === 'APPROVED') {
           <section class="import" aria-labelledby="import-heading">
-            <h2 id="import-heading" class="section-title">Importar al banco</h2>
+            <h2 id="import-heading" class="section-title">
+              {{ 'theoretical.draftReview.importTitle' | t }}
+            </h2>
             <p>
-              Se importan las {{ importable().length }} preguntas aprobadas. Si una ya estaba
-              importada, no se duplica.
+              {{ 'theoretical.draftReview.importHint' | t: { count: importable().length } }}
             </p>
             <div class="toolbar-actions">
               <generic-button
@@ -199,26 +202,42 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
                 [disabled]="importing() || importable().length === 0"
                 (click)="importApproved()"
               >
-                {{ importing() ? 'Importando…' : 'Importar al banco' }}
+                {{
+                  (importing()
+                    ? 'theoretical.draftReview.importing'
+                    : 'theoretical.draftReview.importButton'
+                  ) | t
+                }}
               </generic-button>
             </div>
             @if (importing()) {
-              <p role="status">Importando {{ importedCount() }} de {{ importable().length }}…</p>
+              <p role="status">
+                {{
+                  'theoretical.draftReview.importProgress'
+                    | t: { current: importedCount(), total: importable().length }
+                }}
+              </p>
             }
             @if (importSummary(); as summary) {
               <generic-callout
                 [tone]="summary.failed.length > 0 ? 'warning' : 'success'"
-                title="Importación terminada"
+                [title]="'theoretical.draftReview.importDone' | t"
                 [live]="true"
               >
                 <ul class="summary">
-                  <li>{{ summary.created }} creadas en tu banco.</li>
                   <li>
-                    {{ summary.existing }} ya estaban importadas. Si querés cambiarlas, editalas en
-                    tu banco.
+                    {{ 'theoretical.draftReview.createdCount' | t: { count: summary.created } }}
+                  </li>
+                  <li>
+                    {{ 'theoretical.draftReview.existingCount' | t: { count: summary.existing } }}
                   </li>
                   @for (failure of summary.failed; track failure.position) {
-                    <li>Pregunta {{ failure.position }}: {{ failure.reason }}</li>
+                    <li>
+                      {{
+                        'theoretical.draftReview.importFailure'
+                          | t: { position: failure.position, reason: failure.reason ?? '' }
+                      }}
+                    </li>
                   }
                 </ul>
               </generic-callout>
@@ -227,17 +246,19 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
         }
 
         <section class="questions" aria-labelledby="questions-heading">
-          <h2 id="questions-heading" class="section-title">Preguntas</h2>
+          <h2 id="questions-heading" class="section-title">
+            {{ 'theoretical.draftReview.questions' | t }}
+          </h2>
           <generic-segmented
-            label="Mostrar preguntas"
+            [label]="'theoretical.draftReview.filter' | t"
             [options]="filterOptions()"
             [value]="filter()"
             (valueChange)="setFilter($event)"
           />
           @if (shown().length === 0) {
             <generic-empty-state
-              title="No hay preguntas en este filtro"
-              description="Elegí otro filtro."
+              [title]="'theoretical.draftReview.filterEmpty' | t"
+              [description]="'theoretical.draftReview.filterHint' | t"
             />
           } @else {
             <ul class="question-list">
@@ -314,6 +335,12 @@ const reviewWord = (status: DraftQuestionReviewStatus): string => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DraftReviewPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly t: TheoryTranslate = (key, params) => {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
+  };
+
   private readonly generator = inject(QuestionGeneratorService);
   private readonly importer = inject(QuestionImportService);
 
@@ -334,7 +361,7 @@ export class DraftReviewPageComponent {
   );
 
   protected readonly loadError = computed<DraftErrorView | null>(() =>
-    this.draftResource.error() ? describeDraftError(this.draftResource.error()) : null,
+    this.draftResource.error() ? describeDraftError(this.draftResource.error(), this.t) : null,
   );
 
   protected readonly filter = signal<DraftFilter>('ALL');
@@ -342,10 +369,26 @@ export class DraftReviewPageComponent {
   protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
     const counts = this.draft()?.counts;
     return [
-      { value: 'ALL', label: 'Todas', count: this.draft()?.questions.length ?? 0 },
-      { value: 'PENDING', label: 'Pendientes', count: counts?.pending ?? 0 },
-      { value: 'APPROVED', label: 'Aprobadas', count: counts?.approved ?? 0 },
-      { value: 'DISCARDED', label: 'Descartadas', count: counts?.discarded ?? 0 },
+      {
+        value: 'ALL',
+        label: this.t('theoretical.draftReview.filters.all'),
+        count: this.draft()?.questions.length ?? 0,
+      },
+      {
+        value: 'PENDING',
+        label: this.t('theoretical.draftReview.filters.pending'),
+        count: counts?.pending ?? 0,
+      },
+      {
+        value: 'APPROVED',
+        label: this.t('theoretical.draftReview.filters.approved'),
+        count: counts?.approved ?? 0,
+      },
+      {
+        value: 'DISCARDED',
+        label: this.t('theoretical.draftReview.filters.discarded'),
+        count: counts?.discarded ?? 0,
+      },
     ];
   });
 
@@ -404,15 +447,22 @@ export class DraftReviewPageComponent {
     switch (action.kind) {
       case 'review':
         call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status);
-        done = `Pregunta ${question.position}: ${reviewWord(action.status)}.`;
+        done = this.t('theoretical.draftReview.announcements.reviewed', {
+          position: question.position,
+          status: this.t('theoretical.draftReview.status.' + action.status),
+        });
         break;
       case 'edit':
         call = this.generator.editQuestion(cohortId, requestId, question.id, action.edit);
-        done = `Pregunta ${question.position} guardada.`;
+        done = this.t('theoretical.draftReview.announcements.saved', {
+          position: question.position,
+        });
         break;
       case 'regenerate':
         call = this.generator.regenerateQuestion(cohortId, requestId, question.id);
-        done = `Pregunta ${question.position} regenerada.`;
+        done = this.t('theoretical.draftReview.announcements.regenerated', {
+          position: question.position,
+        });
         break;
     }
     this.setBusy(question.id, true);
@@ -430,7 +480,7 @@ export class DraftReviewPageComponent {
         if (error instanceof HttpErrorResponse && error.status === 504) {
           this.draftResource.reload();
         }
-        this.actionError.set(describeDraftError(error));
+        this.actionError.set(describeDraftError(error, this.t));
       },
     });
   }
@@ -454,11 +504,15 @@ export class DraftReviewPageComponent {
           this.draft.update(current => (current ? withQuestion(current, updated) : current)),
         error: (error: unknown) => {
           this.working.set(false);
-          this.actionError.set(describeDraftError(error));
+          this.actionError.set(describeDraftError(error, this.t));
         },
         complete: () => {
           this.working.set(false);
-          this.announcement.set(`Se aprobaron ${pending.length} preguntas.`);
+          this.announcement.set(
+            this.t('theoretical.draftReview.announcements.approvedCount', {
+              count: pending.length,
+            }),
+          );
         },
       });
   }
@@ -481,11 +535,11 @@ export class DraftReviewPageComponent {
           this.working.set(false);
           this.draft.set(approved);
           this.highlightedIds.set(new Set());
-          this.announcement.set('El conjunto quedó aprobado. Ya podés importarlo a tu banco.');
+          this.announcement.set(this.t('theoretical.draftReview.announcements.approvedSet'));
         },
         error: (error: unknown) => {
           this.working.set(false);
-          const failure = describeDraftError(error);
+          const failure = describeDraftError(error, this.t);
           this.actionError.set(failure);
           this.highlightedIds.set(new Set(failure.questionIds));
         },
@@ -501,11 +555,13 @@ export class DraftReviewPageComponent {
         this.working.set(false);
         this.draft.set(opened);
         this.importResults.set(null);
-        this.announcement.set(`Se abrió la versión ${opened.version}.`);
+        this.announcement.set(
+          this.t('theoretical.draftReview.announcements.version', { version: opened.version }),
+        );
       },
       error: (error: unknown) => {
         this.working.set(false);
-        const failure = describeDraftError(error);
+        const failure = describeDraftError(error, this.t);
         // version_in_review_exists: there is already one, so load it.
         if (failure.conflict === 'version_in_review_exists') {
           this.draftResource.reload();
@@ -541,14 +597,14 @@ export class DraftReviewPageComponent {
                   of<ImportResult>({
                     position: question.position,
                     outcome: 'failed',
-                    reason: importFailureReason(error),
+                    reason: importFailureReason(error, this.t),
                   }),
                 ),
               )
             : of<ImportResult>({
                 position: question.position,
                 outcome: 'unsupported',
-                reason: 'Tipo de pregunta no soportado por el banco.',
+                reason: this.t('theoretical.draftReview.importErrors.unsupported'),
               });
           return result.pipe(tap(() => this.importedCount.update(count => count + 1)));
         }),
@@ -559,8 +615,11 @@ export class DraftReviewPageComponent {
         this.importResults.set(results);
         const summary = summarizeImport(results);
         this.announcement.set(
-          `Importación terminada: ${summary.created} creadas, ${summary.existing} ya estaban, ` +
-            `${summary.failed.length} con problemas.`,
+          this.t('theoretical.draftReview.announcements.imported', {
+            created: summary.created,
+            existing: summary.existing,
+            failed: summary.failed.length,
+          }),
         );
       });
   }

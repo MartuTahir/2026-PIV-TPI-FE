@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { GenericCheckbox, GenericInput } from '@2026-p4-fe/ui';
 
 import { DEFAULT_GENERATION_FORM } from '../../data-access/question-generator.rules';
@@ -22,7 +24,10 @@ describe('GenerationRequestFormComponent (HU85)', () => {
   let fixture: ComponentFixture<GenerationRequestFormComponent>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [GenerationRequestFormComponent] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
+      imports: [GenerationRequestFormComponent],
+    });
     fixture = TestBed.createComponent(GenerationRequestFormComponent);
     fixture.componentRef.setInput('value', DEFAULT_GENERATION_FORM);
     fixture.componentRef.setInput('material', [

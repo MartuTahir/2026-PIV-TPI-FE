@@ -114,7 +114,8 @@
 /* Once graded, the bubble shows how the answer went, in the color of its outcome. */
 .bubble.correct,
 .bubble.partial,
-.bubble.incorrect {
+.bubble.incorrect,
+.bubble.penalized {
   background: var(--walk-night);
   border-color: currentcolor;
 }
@@ -127,7 +128,8 @@
   color: var(--walk-gold);
 }
 
-.bubble.incorrect {
+.bubble.incorrect,
+.bubble.penalized {
   color: #ff8a8a;
 }
 

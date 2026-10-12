@@ -1,3 +1,4 @@
+import { ValueProvider } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -9,11 +10,17 @@ import { DraftQuestion, DraftView } from './question-generator.models';
 import {
   ImportedItem,
   QuestionImportService,
-  importFailureReason,
+  importFailureReason as importFailureReasonRule,
   importableQuestions,
   summarizeImport,
   toImportedItem,
 } from './question-import';
+
+import { FakeI18nPort, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const i18n = (provideSpanishI18n() as ValueProvider).useValue as FakeI18nPort;
+const importFailureReason: typeof importFailureReasonRule = (...args) =>
+  importFailureReasonRule(args[0], (key, params) => i18n.t(key, params));
 
 const question = (overrides: Partial<DraftQuestion> = {}): DraftQuestion => ({
   id: 'q-1',

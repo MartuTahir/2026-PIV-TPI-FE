@@ -35,19 +35,19 @@ export const GENERATED_QUESTION_DIFFICULTIES: readonly GeneratedQuestionDifficul
   'HARD',
 ];
 
-/** Spanish label of each generated question type. */
+/** Translation key of each generated question type. */
 export const GENERATED_QUESTION_TYPE_LABELS: Record<GeneratedQuestionType, string> = {
-  MULTIPLE_CHOICE: 'Opción múltiple',
-  TRUE_FALSE: 'Verdadero o falso',
-  SINGLE_WORD: 'Una palabra',
-  ESSAY: 'Desarrollo',
+  MULTIPLE_CHOICE: 'theoretical.generator.types.MULTIPLE_CHOICE',
+  TRUE_FALSE: 'theoretical.generator.types.TRUE_FALSE',
+  SINGLE_WORD: 'theoretical.generator.types.SINGLE_WORD',
+  ESSAY: 'theoretical.generator.types.ESSAY',
 };
 
-/** Spanish label of each difficulty. */
+/** Translation key of each difficulty. */
 export const GENERATED_QUESTION_DIFFICULTY_LABELS: Record<GeneratedQuestionDifficulty, string> = {
-  EASY: 'Fácil',
-  MEDIUM: 'Media',
-  HARD: 'Difícil',
+  EASY: 'theoretical.generator.difficulty.EASY',
+  MEDIUM: 'theoretical.generator.difficulty.MEDIUM',
+  HARD: 'theoretical.generator.difficulty.HARD',
 };
 
 /**

@@ -125,6 +125,7 @@
           [class.correct]="outcomeOf(i) === 'correct'"
           [class.partial]="outcomeOf(i) === 'partial'"
           [class.incorrect]="outcomeOf(i) === 'incorrect'"
+          [class.penalized]="outcomeOf(i) === 'penalized'"
           [class.pop]="outcomeOf(i) !== null && !tourDone()"
           [attr.role]="outcomeLabel(i) ? 'img' : null"
           [attr.aria-label]="outcomeLabel(i)"

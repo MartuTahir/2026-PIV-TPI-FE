@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -7,6 +15,8 @@ import {
   GenericInput,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   DIFFICULTY_PERCENT_FIELD,
@@ -63,17 +73,16 @@ const sumOf = (split: object): number =>
  */
 @Component({
   selector: 'app-generation-request-form',
-  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericTextarea],
+  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericInput, GenericTextarea, TPipe],
   template: `
     <form class="generation-form" novalidate (submit)="$event.preventDefault(); submitted.emit()">
       <fieldset
         class="group"
         [attr.aria-describedby]="errors().documents ? 'documents-error' : null"
       >
-        <legend>Material del curso</legend>
+        <legend>{{ 'theoretical.generator.form.material' | t }}</legend>
         <p class="hint">
-          Elegí de 1 a {{ maxDocuments }} documentos. Si no indicás páginas, se usa el documento
-          completo.
+          {{ 'theoretical.generator.form.materialHint' | t: { max: maxDocuments } }}
         </p>
         <ul class="documents">
           @for (document of material(); track document.id) {
@@ -88,7 +97,7 @@ const sumOf = (split: object): number =>
               @if (chosen(document.id); as current) {
                 <div class="pages">
                   <generic-input
-                    [label]="'Desde la página (' + document.name + ')'"
+                    [label]="'theoretical.generator.form.pageFrom' | t: { name: document.name }"
                     inputmode="numeric"
                     [placeholder]="'1'"
                     [disabled]="disabled()"
@@ -96,7 +105,7 @@ const sumOf = (split: object): number =>
                     (valueChange)="setPage(document.id, 'pageFrom', $event)"
                   />
                   <generic-input
-                    [label]="'Hasta la página (' + document.name + ')'"
+                    [label]="'theoretical.generator.form.pageTo' | t: { name: document.name }"
                     inputmode="numeric"
                     [placeholder]="'' + document.pageCount"
                     [disabled]="disabled()"
@@ -114,11 +123,13 @@ const sumOf = (split: object): number =>
       </fieldset>
 
       <fieldset class="group">
-        <legend>Cantidad de preguntas</legend>
+        <legend>{{ 'theoretical.generator.form.quantity' | t }}</legend>
         <generic-input
-          label="Preguntas a generar"
+          [label]="'theoretical.generator.form.quantityLabel' | t"
           inputmode="numeric"
-          [hint]="'Entre ' + minQuestions + ' y ' + maxQuestions + '.'"
+          [hint]="
+            'theoretical.generator.form.quantityHint' | t: { min: minQuestions, max: maxQuestions }
+          "
           [error]="errors().totalQuestions ?? ''"
           [required]="true"
           [disabled]="disabled()"
@@ -131,11 +142,11 @@ const sumOf = (split: object): number =>
         class="group"
         [attr.aria-describedby]="'type-sum' + (errors().typePercent ? ' type-error' : '')"
       >
-        <legend>Reparto por tipo (%)</legend>
+        <legend>{{ 'theoretical.generator.form.typeSplit' | t }}</legend>
         <div class="split">
           @for (type of types; track type) {
             <generic-input
-              [label]="typeLabels[type]"
+              [label]="typeLabels[type] | t"
               inputmode="numeric"
               [disabled]="disabled()"
               [value]="numberText(typePercent(type))"
@@ -143,7 +154,9 @@ const sumOf = (split: object): number =>
             />
           }
         </div>
-        <p id="type-sum" class="sum" aria-live="polite">Suma: {{ typeSum() }} %</p>
+        <p id="type-sum" class="sum" aria-live="polite">
+          {{ 'theoretical.generator.form.sum' | t: { total: typeSum() } }}
+        </p>
         @if (errors().typePercent) {
           <p id="type-error" class="field-error">{{ errors().typePercent }}</p>
         }
@@ -155,11 +168,11 @@ const sumOf = (split: object): number =>
           'difficulty-sum' + (errors().difficultyPercent ? ' difficulty-error' : '')
         "
       >
-        <legend>Reparto por dificultad (%)</legend>
+        <legend>{{ 'theoretical.generator.form.difficultySplit' | t }}</legend>
         <div class="split">
           @for (difficulty of difficulties; track difficulty) {
             <generic-input
-              [label]="difficultyLabels[difficulty]"
+              [label]="difficultyLabels[difficulty] | t"
               inputmode="numeric"
               [disabled]="disabled()"
               [value]="numberText(difficultyPercent(difficulty))"
@@ -167,17 +180,19 @@ const sumOf = (split: object): number =>
             />
           }
         </div>
-        <p id="difficulty-sum" class="sum" aria-live="polite">Suma: {{ difficultySum() }} %</p>
+        <p id="difficulty-sum" class="sum" aria-live="polite">
+          {{ 'theoretical.generator.form.sum' | t: { total: difficultySum() } }}
+        </p>
         @if (errors().difficultyPercent) {
           <p id="difficulty-error" class="field-error">{{ errors().difficultyPercent }}</p>
         }
       </fieldset>
 
       <fieldset class="group">
-        <legend>Indicaciones opcionales</legend>
+        <legend>{{ 'theoretical.generator.form.optional' | t }}</legend>
         <generic-input
-          label="Tema de foco"
-          [hint]="'Opcional. Hasta ' + focusTopicMax + ' caracteres.'"
+          [label]="'theoretical.generator.form.focus' | t"
+          [hint]="'theoretical.generator.form.focusHint' | t: { max: focusTopicMax }"
           [maxlength]="focusTopicMax"
           [error]="errors().focusTopic ?? ''"
           [disabled]="disabled()"
@@ -185,7 +200,7 @@ const sumOf = (split: object): number =>
           (valueChange)="patch({ focusTopic: $event })"
         />
         <generic-textarea
-          label="Indicaciones para el generador"
+          [label]="'theoretical.generator.form.instructions' | t"
           [hint]="'Opcional. No cambian la cantidad, los tipos ni la dificultad.'"
           [maxLength]="instructionsMax"
           [showCount]="true"
@@ -198,7 +213,11 @@ const sumOf = (split: object): number =>
       </fieldset>
 
       @if (violations().length > 0) {
-        <generic-callout tone="danger" title="El generador rechazó el pedido" [live]="true">
+        <generic-callout
+          tone="danger"
+          [title]="'theoretical.generator.form.rejected' | t"
+          [live]="true"
+        >
           <ul>
             @for (violation of violations(); track violation) {
               <li>{{ violation }}</li>
@@ -209,7 +228,12 @@ const sumOf = (split: object): number =>
 
       <div class="actions">
         <generic-button type="submit" variant="primary" [disabled]="disabled()">
-          {{ submitting() ? 'Enviando pedido…' : 'Generar preguntas' }}
+          {{
+            (submitting()
+              ? 'theoretical.generator.form.sending'
+              : 'theoretical.generator.form.generate'
+            ) | t
+          }}
         </generic-button>
       </div>
     </form>
@@ -275,6 +299,8 @@ const sumOf = (split: object): number =>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationRequestFormComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** What the professor filled in; the page keeps it between visits to the status. */
   readonly value = model.required<GenerationFormValue>();
   /** Documents the generator can read for the selected cohort. */
@@ -309,7 +335,10 @@ export class GenerationRequestFormComponent {
   }
 
   protected pagesLabel(pageCount: number): string {
-    return pageCount === 1 ? '1 página' : `${pageCount} páginas`;
+    return this.i18n.t(
+      pageCount === 1 ? 'theoretical.generator.form.onePage' : 'theoretical.generator.form.pages',
+      { count: pageCount },
+    );
   }
 
   protected pageText(page: number | null): string {
