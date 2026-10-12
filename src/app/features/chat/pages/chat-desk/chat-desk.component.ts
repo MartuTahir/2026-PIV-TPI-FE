@@ -27,8 +27,9 @@ import {
   ChatPeopleDirectory,
   courseAccent,
 } from '../../data-access/chat-people-directory';
+import type { DirectoryPerson } from '../../data-access/chat.models';
 import { ChatService } from '../../data-access/chat.service';
-import type { CourseChatPerson, DirectoryPerson, RosterPerson } from '../../data-access/course-people.logic';
+import type { CourseChatPerson, RosterPerson } from '../../data-access/course-people.logic';
 import {
   chatRole,
   courseChatPeople,
