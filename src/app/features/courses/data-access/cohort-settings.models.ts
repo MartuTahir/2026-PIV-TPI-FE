@@ -149,8 +149,12 @@ export function readCohortSettings(
     text('organization') ||
     text('githubOrganization', 'github_organization');
   return {
-    displayName: text('displayName', 'display_name'),
-    description: text('description'),
+    displayName:
+      text('displayName', 'display_name') || text('name', 'cohortName') || text('cohort_name'),
+    description:
+      text('shortDescription', 'short_description') ||
+      text('description') ||
+      text('longDescription', 'long_description'),
     color: text('color'),
     modality: MODALITIES.includes(modality) ? (modality as CohortModality) : '',
     startTime: text('startTime', 'start_time'),

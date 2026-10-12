@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortProfessorHeaderComponent } from './cohort-professor-header.component';
@@ -21,6 +22,7 @@ describe('CohortProfessorHeaderComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortProfessorHeaderComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CohortProfessorHeaderComponent);
@@ -89,5 +91,36 @@ describe('CohortProfessorHeaderComponent', () => {
     );
     expect(compiled.querySelector('.course-base-name')).toBeNull();
     expect(compiled.querySelector('.color-mark')).toBeNull();
+  });
+
+  it('renders the backpack (mochila) link inside the course for students', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const mochilaLink = compiled.querySelector<HTMLAnchorElement>('.hud-inventory-link');
+    expect(mochilaLink).not.toBeNull();
+    expect(mochilaLink?.textContent).toContain('Mochila');
+    expect(mochilaLink?.getAttribute('href')).toContain('/accounting/inventory');
+  });
+
+  it('renders student stats when accounting balance is present', () => {
+    fixture.componentRef.setInput('isStudent', true);
+    fixture.componentRef.setInput('studentStats', {
+      lives: 4,
+      maxLives: 5,
+      coins: 300,
+      xp: 50,
+      level: 2,
+      currentXp: 50,
+      levelXp: 100,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('4/5');
+    expect(compiled.textContent).toContain('300');
+    expect(compiled.textContent).toContain('Nivel 2');
+    expect(compiled.textContent).toContain('50/100 XP');
   });
 });

@@ -159,16 +159,13 @@ export class CohortLayoutPageComponent {
     if (!id) return null;
     const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);
     if (!balance) {
-      return {
-        lives: 5,
-        maxLives: 5,
-        coins: 0,
-      };
+      return null;
     }
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
       coins: balance.coins,
+      xp: null,
     };
   });
 

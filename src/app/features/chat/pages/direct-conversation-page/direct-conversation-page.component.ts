@@ -70,7 +70,7 @@ export class DirectConversationPageComponent {
 
   private readonly routeId = signal<string | undefined>(this.readRouteId());
 
-  readonly roomId = computed((): string | undefined => this.conversationId() || this.routeId());
+  readonly roomId = computed((): string | undefined => this.conversationId() ?? this.routeId());
 
   readonly accessResource = this.chat.access(() => this.roomId());
   readonly historyResource = this.chat.history(() => this.roomId());
@@ -87,7 +87,7 @@ export class DirectConversationPageComponent {
     const room = this.accessResource.value();
     const self = this.actorId();
     const peerId = room?.memberIds.find(id => id !== self);
-    return (peerId && this.people.nameOf(peerId)) || 'Chat';
+    return (peerId ? this.people.nameOf(peerId) : undefined) ?? 'Chat';
   });
 
   readonly readOnly = computed(

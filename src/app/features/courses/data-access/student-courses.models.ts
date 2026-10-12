@@ -1,3 +1,4 @@
+import { CourseStats } from '../../../core/ui/course-card/course-card.component';
 import { readCohortSettings } from './cohort-settings.models';
 import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
 import { CohortStatus, MyCohortSummary } from './course-cohort.models';
@@ -13,11 +14,8 @@ export type StudentCourseTab = 'active' | 'history' | 'all';
 /** Ordering of the toolbar. `recent` keeps the source order. */
 export type StudentCourseSort = 'recent' | 'name';
 
-/** Gamification metrics of the student inside the course. */
-export interface StudentCourseStats {
-  readonly lives: number;
-  readonly maxLives: number;
-  readonly coins: number;
+/** Gamification metrics of the student inside the course. Conforms to canonical CourseStats. */
+export interface StudentCourseStats extends CourseStats {
   readonly level?: number;
   readonly currentXp?: number;
   readonly levelXp?: number;
@@ -56,6 +54,12 @@ export interface StudentCourse {
   readonly status: CohortStatus;
   /** Modality identifier (e.g. VIRTUAL, PRESENTIAL, HYBRID). */
   readonly modality?: string;
+  /** Scheduled start time of the class (e.g. 18:30). */
+  readonly startTime?: string;
+  /** Scheduled end time of the class (e.g. 22:30). */
+  readonly endTime?: string;
+  /** Classroom name, room, or meet link. */
+  readonly classroom?: string;
   /** Hex color or theme accent for the course card. */
   readonly color?: string;
   /** Configured tags of the cohort. */
@@ -78,6 +82,7 @@ export interface CourseStatsSource {
   readonly lives: number;
   readonly maxLives: number;
   readonly coins: number;
+  readonly xp?: number | null;
   readonly level?: number;
   readonly currentXp?: number;
   readonly levelXp?: number;
@@ -92,11 +97,30 @@ export function toStudentCourse(
   currentUser?: CurrentUserIdentity | null,
 ): StudentCourse {
   const parsedSettings = readCohortSettings(cohort.settings);
+  const rawCohort: Record<string, unknown> = cohort;
+  const nameVal = rawCohort['name'];
+  const rawCohortName =
+    typeof nameVal === 'string' && nameVal.trim().length > 0 ? nameVal.trim() : undefined;
+
+  const shortDescVal = rawCohort['shortDescription'] ?? rawCohort['short_description'];
+  const rawShortDesc =
+    typeof shortDescVal === 'string' && shortDescVal.trim().length > 0
+      ? shortDescVal.trim()
+      : undefined;
+
+  const descVal = rawCohort['description'];
+  const rawCohortDesc =
+    typeof descVal === 'string' && descVal.trim().length > 0 ? descVal.trim() : undefined;
+
   const description =
-    parsedSettings.description.length > 0 ? parsedSettings.description : undefined;
+    rawShortDesc ??
+    (parsedSettings.description.length > 0 ? parsedSettings.description : rawCohortDesc);
   const color = parsedSettings.color.length > 0 ? parsedSettings.color : undefined;
   const modality = parsedSettings.modality.length > 0 ? parsedSettings.modality : undefined;
-  const displayName = parsedSettings.displayName || cohort.courseBaseName;
+  const startTime = parsedSettings.startTime.length > 0 ? parsedSettings.startTime : undefined;
+  const endTime = parsedSettings.endTime.length > 0 ? parsedSettings.endTime : undefined;
+  const classroom = parsedSettings.classroom.length > 0 ? parsedSettings.classroom : undefined;
+  const displayName = parsedSettings.displayName || (rawCohortName ?? cohort.courseBaseName);
   const tags = parsedSettings.tags.length > 0 ? parsedSettings.tags : undefined;
 
   const stats: StudentCourseStats | undefined = accounting
@@ -104,16 +128,18 @@ export function toStudentCourse(
         lives: accounting.lives,
         maxLives: accounting.maxLives,
         coins: accounting.coins,
+        xp: accounting.xp ?? null,
         ...(accounting.level !== undefined ? { level: accounting.level } : {}),
         ...(accounting.currentXp !== undefined ? { currentXp: accounting.currentXp } : {}),
         ...(accounting.levelXp !== undefined ? { levelXp: accounting.levelXp } : {}),
       }
     : undefined;
 
+  const tutorsList = extractTutorsList(cohort.settings, currentUser);
   const mappedProfessors: readonly StudentProfessor[] | undefined =
     professors ??
-    (cohort.settings?.['professors']
-      ? extractTutorsList(cohort.settings, currentUser).map(t => ({
+    (tutorsList.length > 0
+      ? tutorsList.map(t => ({
           ...(t.id !== undefined ? { id: t.id } : {}),
           name: t.name,
           ...(t.email !== undefined ? { email: t.email } : {}),
@@ -137,6 +163,9 @@ export function toStudentCourse(
     status: cohort.status,
     color,
     modality,
+    startTime,
+    endTime,
+    classroom,
     tags,
     stats,
     professors: mappedProfessors,

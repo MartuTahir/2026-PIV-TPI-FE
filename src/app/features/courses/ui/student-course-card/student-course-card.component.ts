@@ -1,38 +1,27 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCard,
-  GenericIcon,
-  GenericProgress,
-  ViewMode,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
 
 import { StudentCourse, StudentProfessor } from '../../data-access/student-courses.models';
-
-const NUMBER = new Intl.NumberFormat('es-AR');
 
 /**
  * Student course card of "Mis Cursos".
  *
- * Displays all visible course information for the student:
- * - Course title, description, modality, and period
- * - Gamification stats HUD (lives, coins, XP, level and inventory link)
- * - Teaching staff team displayed naturally without tables
- * - Visible sections and activities preview
- * - Action button to enter / continue the course
+ * Adopts the canonical Home course card style (header banner with diagonal stripes,
+ * standardized `<dl class="stats">` for lives, coins, and XP, and generic-card wrapper
+ * for arcade vs sober mode adaptation) while rendering cohort metadata configured in
+ * creation and edition: description, modality, schedule/time, classroom, professors,
+ * tags, and color accent.
  */
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButton, GenericCard, GenericIcon, GenericProgress],
+  imports: [DecimalPipe, GenericBadge, GenericButton, GenericCard, GenericIcon],
   template: `
     @if (view() === 'list') {
-      <generic-card padding="md" class="card-wrapper">
+      <generic-card padding="none">
         <article class="row-card" [style.--course-accent]="course().color || 'var(--tpi-primary)'">
-          <div class="color-accent-bar" aria-hidden="true"></div>
           <div class="row-main">
             <header class="row-header">
               <div class="row-title-group">
@@ -46,87 +35,73 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                       {{ modalityLabel() }}
                     </generic-badge>
                   }
+                  @if (course().classroom) {
+                    <generic-badge tone="neutral" size="sm">
+                      Aula: {{ course().classroom }}
+                    </generic-badge>
+                  }
                 </div>
               </div>
-              <span class="period-text">
-                <generic-icon name="clock" [size]="14" />
-                {{ course().period }}
-              </span>
+              <div class="meta-schedule-row">
+                @if (course().startTime && course().endTime) {
+                  <span class="schedule-text">
+                    <generic-icon name="clock" [size]="14" />
+                    {{ course().startTime }} – {{ course().endTime }}
+                  </span>
+                }
+                <span class="period-text">
+                  <generic-icon name="clock" [size]="14" />
+                  {{ course().period }}
+                </span>
+              </div>
             </header>
 
             @if (course().description) {
               <p class="course-desc">{{ course().description }}</p>
             }
 
-            @if (course().stats; as stats) {
-              <div class="gamification-hud" aria-label="Progreso y estadísticas del curso">
-                <div class="hud-item" title="Vidas disponibles">
-                  <span class="hud-label">
-                    <generic-icon name="heart" [size]="14" />
-                    Vidas
-                  </span>
-                  <div class="hud-hearts">
-                    <generic-progress
-                      [hearts]="true"
-                      [value]="stats.lives"
-                      [max]="stats.maxLives"
-                      size="sm"
+            <dl class="stats" [class.unknown]="!course().stats">
+              <div class="stat lives">
+                <dt class="sr-only">Vidas</dt>
+                <dd>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.4 3 5 6.4 5c2 0 3.6 1.1 4.6 2.7h2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.4 21.5 11.8 19.5 16.4 12 21 12 21Z"
                     />
-                    <span class="hud-val">{{ stats.lives }}/{{ stats.maxLives }}</span>
-                  </div>
-                </div>
-
-                <div class="hud-item hud-item-currency" title="Monedas acumuladas">
-                  <span class="hud-label">
-                    <generic-icon name="coin" [size]="14" />
-                    Monedas
-                  </span>
-                  <span class="hud-val gold-text">{{ formattedCoins() }}</span>
-                </div>
-
-                <div class="hud-item" title="Inventario y mochila">
-                  <span class="hud-label">
-                    <generic-icon name="bag" [size]="14" />
-                    Mochila
-                  </span>
-                  <a
-                    class="hud-inventory-btn"
-                    [routerLink]="['/accounting/inventory']"
-                    [queryParams]="{ course: course().id }"
-                    title="Ver inventario y mochila del curso"
-                    aria-label="Ver inventario y mochila del curso"
-                    (click)="$event.stopPropagation()"
-                  >
-                    <span>Ver mochila</span>
-                  </a>
-                </div>
-
-                @if (hasXpMetrics()) {
-                  <div class="hud-item xp-item" title="Nivel y experiencia">
-                    <div class="xp-header">
-                      <span class="hud-label">
-                        <generic-icon name="star" [size]="14" />
-                        Nivel {{ stats.level }}
-                      </span>
-                      <span class="hud-val xp-val">
-                        {{ stats.currentXp }}/{{ stats.levelXp }} XP
-                      </span>
-                    </div>
-                    <div class="xp-bar-container">
-                      <div
-                        class="xp-progress"
-                        role="progressbar"
-                        [attr.aria-valuenow]="stats.currentXp"
-                        aria-valuemin="0"
-                        [attr.aria-valuemax]="stats.levelXp"
-                      >
-                        <span class="xp-fill" [style.width.%]="xpPercent()"></span>
-                      </div>
-                    </div>
-                  </div>
-                }
+                  </svg>
+                  @if (course().stats; as stats) {
+                    {{ stats.lives }} / {{ stats.maxLives }} Vidas
+                  } @else {
+                    — Vidas
+                  }
+                </dd>
               </div>
-            }
+              <div class="stat coins">
+                <dt class="sr-only">Monedas</dt>
+                <dd>
+                  @if (course().stats; as stats) {
+                    <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
+                    {{ stats.coins === 1 ? 'moneda' : 'monedas' }}
+                  } @else {
+                    <b class="num">—</b>
+                    monedas
+                  }
+                </dd>
+              </div>
+              <div class="stat xp">
+                <dt class="sr-only">XP</dt>
+                <dd>
+                  @if (course().stats?.xp; as xp) {
+                    <b class="num">{{ xp | number: '1.0-0' }}</b>
+                  } @else if (course().stats?.xp === 0) {
+                    <b class="num">0</b>
+                  } @else {
+                    <b class="num">—</b>
+                  }
+                  XP
+                </dd>
+              </div>
+            </dl>
 
             @if (course().professors && course().professors!.length > 0) {
               <div class="teaching-team" aria-label="Equipo docente">
@@ -172,6 +147,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               (click)="opened.emit(course().id)"
             >
               {{ enterLabel() }}
+              <span class="enter-arrow" aria-hidden="true">→</span>
             </generic-button>
             <generic-button
               variant="secondary"
@@ -186,132 +162,80 @@ const NUMBER = new Intl.NumberFormat('es-AR');
         </article>
       </generic-card>
     } @else {
-      <article
-        class="cohort-card grid-card"
-        [class.status-active]="course().active"
-        [class.status-archived]="!course().active"
-        [class.has-color]="!!course().color"
-        [style.--cohort-color]="course().color || null"
-        [style.--course-accent]="course().color || 'var(--tpi-primary)'"
-      >
-        <div class="card-accent-bar" aria-hidden="true"></div>
-
-        <header class="card-header">
-          <div class="header-main">
-            <h2 class="course-name" [title]="course().name">
-              @if (course().color) {
-                <span
-                  class="color-mark"
-                  [style.background]="course().color"
-                  aria-hidden="true"
-                ></span>
-              }
-              {{ course().name }}
-            </h2>
-          </div>
-
-          <div class="status-badge-container">
-            <generic-badge
-              [tone]="course().active ? 'green' : 'neutral'"
-              appearance="solid"
-              size="sm"
-            >
-              <span class="badge-content">
-                <generic-icon [name]="course().active ? 'check' : 'folder'" [size]="14" />
-                <span class="badge-text">{{ course().active ? 'Activa' : 'Archivada' }}</span>
-              </span>
-            </generic-badge>
-            @if (course().modality) {
-              <generic-badge tone="primary" size="sm">
-                {{ modalityLabel() }}
-              </generic-badge>
-            }
-          </div>
-        </header>
-
-        <div class="card-body">
-          @if (course().description) {
-            <p class="course-description">{{ course().description }}</p>
-          }
-
-          <div class="meta-chips-grid">
-            @if (course().period) {
-              <div class="info-chip dates-chip" aria-label="Período de cursada">
-                <generic-icon name="clock" [size]="16" />
-                <div class="chip-content">
-                  <span class="chip-label">Período</span>
-                  <span class="chip-value dates-text">{{ course().period }}</span>
-                </div>
-              </div>
-            }
-
-            @if (course().stats; as stats) {
-              <div class="gamification-hud" aria-label="Progreso y estadísticas del curso">
-                <div class="hud-item" title="Vidas disponibles">
-                  <span class="hud-label">
-                    <generic-icon name="heart" [size]="13" />
-                    Vidas
+      <generic-card padding="none">
+        <article class="card" [style.--banner-accent]="course().color || null">
+          <header class="banner">
+            <div class="banner-top">
+              <div class="banner-badges">
+                @if (course().modality) {
+                  <span class="banner-badge">{{ modalityLabel() }}</span>
+                }
+                @if (course().classroom) {
+                  <span
+                    class="banner-badge classroom-badge"
+                    [title]="'Aula: ' + course().classroom"
+                  >
+                    {{ course().classroom }}
                   </span>
-                  <div class="hud-hearts">
-                    <generic-progress
-                      [hearts]="true"
-                      [value]="stats.lives"
-                      [max]="stats.maxLives"
-                      size="sm"
-                    />
-                    <span class="hud-val">{{ stats.lives }}/{{ stats.maxLives }}</span>
-                  </div>
-                </div>
-
-                <div class="hud-item hud-item-currency" title="Monedas acumuladas">
-                  <div class="currency-and-inventory">
-                    <div class="currency-group">
-                      <span class="hud-label">
-                        <generic-icon name="coin" [size]="13" />
-                        Monedas
-                      </span>
-                      <span class="hud-val gold-text">{{ formattedCoins() }}</span>
-                    </div>
-                    <a
-                      class="hud-inventory-btn"
-                      [routerLink]="['/accounting/inventory']"
-                      [queryParams]="{ course: course().id }"
-                      title="Ver inventario y mochila del curso"
-                      aria-label="Ver inventario y mochila del curso"
-                      (click)="$event.stopPropagation()"
-                    >
-                      <generic-icon name="bag" [size]="13" />
-                      <span>Mochila</span>
-                    </a>
-                  </div>
-                </div>
-
-                @if (hasXpMetrics()) {
-                  <div class="hud-item xp-item" title="Nivel y experiencia">
-                    <div class="xp-header">
-                      <span class="hud-label">
-                        <generic-icon name="star" [size]="13" />
-                        Nivel {{ stats.level }}
-                      </span>
-                      <span class="hud-val xp-val">
-                        {{ stats.currentXp }}/{{ stats.levelXp }} XP
-                      </span>
-                    </div>
-                    <div class="xp-bar-container">
-                      <div
-                        class="xp-progress"
-                        role="progressbar"
-                        [attr.aria-valuenow]="stats.currentXp"
-                        aria-valuemin="0"
-                        [attr.aria-valuemax]="stats.levelXp"
-                      >
-                        <span class="xp-fill" [style.width.%]="xpPercent()"></span>
-                      </div>
-                    </div>
-                  </div>
                 }
               </div>
+              <div class="banner-timing">
+                @if (course().startTime && course().endTime) {
+                  <span class="banner-time">{{ course().startTime }} – {{ course().endTime }}</span>
+                }
+                <span class="banner-period">{{ course().period }}</span>
+              </div>
+            </div>
+            <h3 class="name" [title]="course().name">{{ course().name }}</h3>
+          </header>
+
+          <div class="body">
+            @if (course().description) {
+              <p class="course-desc">{{ course().description }}</p>
             }
+
+            <dl class="stats" [class.unknown]="!course().stats">
+              <div class="stat lives">
+                <dt class="sr-only">Vidas</dt>
+                <dd>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      d="M12 21s-7.5-4.6-9.5-9.2C1.1 8.4 3 5 6.4 5c2 0 3.6 1.1 4.6 2.7h2C14 6.1 15.6 5 17.6 5 21 5 22.9 8.4 21.5 11.8 19.5 16.4 12 21 12 21Z"
+                    />
+                  </svg>
+                  @if (course().stats; as stats) {
+                    {{ stats.lives }} / {{ stats.maxLives }} Vidas
+                  } @else {
+                    — Vidas
+                  }
+                </dd>
+              </div>
+              <div class="stat coins">
+                <dt class="sr-only">Monedas</dt>
+                <dd>
+                  @if (course().stats; as stats) {
+                    <b class="num">{{ stats.coins | number: '1.0-0' }}</b>
+                    {{ stats.coins === 1 ? 'moneda' : 'monedas' }}
+                  } @else {
+                    <b class="num">—</b>
+                    monedas
+                  }
+                </dd>
+              </div>
+              <div class="stat xp">
+                <dt class="sr-only">XP</dt>
+                <dd>
+                  @if (course().stats?.xp; as xp) {
+                    <b class="num">{{ xp | number: '1.0-0' }}</b>
+                  } @else if (course().stats?.xp === 0) {
+                    <b class="num">0</b>
+                  } @else {
+                    <b class="num">—</b>
+                  }
+                  XP
+                </dd>
+              </div>
+            </dl>
 
             @if (course().professors && course().professors!.length > 0) {
               <div class="teaching-team" aria-label="Equipo docente">
@@ -338,564 +262,409 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                 </div>
               </div>
             }
-          </div>
 
-          @if (course().tags && course().tags!.length > 0) {
-            <div class="tags-group" aria-label="Etiquetas del curso">
-              @for (tag of course().tags; track tag) {
-                <span class="tag-chip">#{{ tag }}</span>
-              }
+            @if (course().tags && course().tags!.length > 0) {
+              <div class="tags-group" aria-label="Etiquetas del curso">
+                @for (tag of course().tags; track tag) {
+                  <span class="tag-chip">#{{ tag }}</span>
+                }
+              </div>
+            }
+
+            <div class="actions">
+              <generic-button
+                class="enter"
+                variant="primary"
+                size="md"
+                type="button"
+                [block]="true"
+                [ariaLabel]="enterLabel() + ': ' + course().name"
+                (click)="opened.emit(course().id)"
+              >
+                {{ enterLabel() }}
+                <span class="enter-arrow" aria-hidden="true">›</span>
+              </generic-button>
+              <generic-button
+                variant="secondary"
+                size="md"
+                type="button"
+                [ariaLabel]="'Chat del curso: ' + course().name"
+                (click)="chatOpened.emit(course().id)"
+              >
+                Chat
+              </generic-button>
             </div>
-          }
-        </div>
-
-        <footer class="card-footer grid-foot">
-          <div class="actions">
-            <generic-button
-              variant="primary"
-              size="sm"
-              type="button"
-              [ariaLabel]="enterLabel() + ': ' + course().name"
-              (click)="opened.emit(course().id)"
-            >
-              {{ enterLabel() }}
-            </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              [ariaLabel]="'Chat del curso: ' + course().name"
-              (click)="chatOpened.emit(course().id)"
-            >
-              Chat
-            </generic-button>
           </div>
-        </footer>
-      </article>
+        </article>
+      </generic-card>
     }
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        height: 100%;
-      }
+  styles: `
+    :host {
+      display: block;
+    }
 
-      .cohort-card {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        height: 100%;
-        padding: 1.25rem;
-        background: var(--bg-surface);
-        border: 1px solid var(--border-subtle);
-        border-radius: 12px;
-        overflow: hidden;
-        transition:
-          transform 0.15s ease,
-          border-color 0.15s ease,
-          box-shadow 0.15s ease;
-      }
+    .card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
 
-      .cohort-card:hover {
-        transform: translateY(-2px);
-        border-color: var(--border-highlight);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      }
-
-      .card-accent-bar {
-        position: absolute;
-        inset: 0 0 auto 0;
-        height: 4px;
-        background: var(--border-subtle);
-      }
-
-      .status-active .card-accent-bar {
-        background: var(--accent-success-fill, #22c55e);
-      }
-
-      .status-archived .card-accent-bar {
-        background: var(--border-subtle);
-      }
-
-      .cohort-card.has-color {
-        background: linear-gradient(
-          160deg,
-          color-mix(in srgb, var(--cohort-color) 22%, var(--bg-surface)) 0%,
-          color-mix(in srgb, var(--cohort-color) 8%, var(--bg-surface)) 100%
+    .banner {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 7.5rem;
+      padding: 1rem 1.25rem;
+      background:
+        repeating-linear-gradient(
+          135deg,
+          transparent 0 1.1rem,
+          color-mix(in srgb, white 7%, transparent) 1.1rem 2.2rem
+        ),
+        linear-gradient(
+          135deg,
+          color-mix(in srgb, var(--banner-accent, var(--tpi-primary)) 45%, black),
+          color-mix(in srgb, var(--banner-accent, var(--tpi-primary)) 65%, black)
         );
-        border-color: color-mix(in srgb, var(--cohort-color) 55%, var(--border-subtle));
-      }
+      color: white;
+    }
 
-      .cohort-card.has-color:hover {
-        border-color: var(--cohort-color);
-      }
+    .banner-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
 
-      .cohort-card.has-color .card-accent-bar {
-        background: var(--cohort-color);
-      }
+    .banner-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
 
-      .cohort-card.has-color .card-header,
-      .cohort-card.has-color .card-footer {
-        border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
-      }
+    .banner-timing {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-left: auto;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.85);
+      font-variant-numeric: tabular-nums;
+    }
 
-      .cohort-card.has-color .info-chip {
-        background: color-mix(in srgb, var(--cohort-color) 12%, var(--bg-surface-alt));
-        border-color: color-mix(in srgb, var(--cohort-color) 35%, var(--border-subtle));
-      }
+    .banner-time {
+      opacity: 0.9;
+    }
 
-      .card-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.5rem;
-        padding-bottom: 0.75rem;
-        border-bottom: 1px solid var(--border-subtle);
-      }
+    .banner-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.15rem 0.45rem;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(4px);
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-size: 0.6875rem;
+    }
 
-      .header-main {
-        min-width: 0;
-        flex-grow: 1;
-      }
+    .classroom-badge {
+      background: rgba(255, 255, 255, 0.15);
+      text-transform: none;
+      font-weight: 500;
+    }
 
-      .course-name {
-        margin: 0;
-        font-size: 1.125rem;
-        font-weight: 700;
-        color: var(--tpi-text);
-        line-height: 1.3;
-      }
+    .banner-period {
+      white-space: nowrap;
+    }
 
-      .color-mark {
-        display: inline-block;
-        width: 0.75rem;
-        height: 0.75rem;
-        margin-right: 0.4rem;
-        border-radius: 50%;
-      }
+    .name {
+      margin: 0;
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: white;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
 
-      .status-badge-container {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-shrink: 0;
-      }
+    .body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 0.875rem;
+      padding: 1.25rem;
+    }
 
-      .badge-content {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-      }
+    .course-desc {
+      margin: 0;
+      font-size: var(--fs-small);
+      color: var(--tpi-text-secondary);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
 
-      .card-body {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        padding: 0.75rem 0;
-        flex-grow: 1;
-      }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem 0.75rem;
+      margin: 0;
+      padding: 0.625rem 0.875rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-control, 6px);
+      font-size: var(--fs-small);
+    }
 
-      .course-description,
-      .course-desc {
-        margin: 0;
-        font-size: 0.875rem;
-        line-height: 1.45;
-        color: var(--tpi-text-secondary);
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
+    .stat dd {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
 
-      .meta-chips-grid {
-        display: grid;
-        gap: 0.5rem;
-      }
+    .lives dd {
+      color: var(--tpi-danger);
+      font-weight: 600;
+    }
 
-      .info-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.65rem;
-        padding: 0.5rem 0.75rem;
-        background: var(--bg-surface-alt, rgba(255, 255, 255, 0.03));
-        border: 1px solid var(--border-subtle);
-        border-radius: 8px;
-        font-size: 0.8125rem;
-      }
+    .lives svg {
+      width: 1rem;
+      height: 1rem;
+      fill: currentcolor;
+    }
 
-      .chip-content {
-        display: flex;
-        flex-direction: column;
-      }
+    .coins dd {
+      color: var(--tpi-text-secondary);
+    }
 
-      .chip-label {
-        font-size: 0.6875rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--tpi-text-secondary);
-        font-weight: 600;
-      }
+    .coins b {
+      color: var(--accent-gold);
+    }
 
-      .dates-text {
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: var(--tpi-text);
-      }
+    .xp dd {
+      color: var(--tpi-primary);
+      font-weight: 700;
+    }
 
-      .card-footer {
-        padding-top: 0.75rem;
-        border-top: 1px solid var(--border-subtle);
-      }
+    .unknown .stat dd,
+    .unknown .coins b {
+      color: var(--tpi-text-secondary);
+      font-weight: 400;
+    }
 
-      .card-footer .actions,
-      .grid-foot {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem;
-      }
+    .teaching-team {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
 
-      /* Gamification HUD */
-      .gamification-hud {
-        display: grid;
-        gap: 0.5rem;
-        padding: 0.5rem 0.75rem;
-        background: var(--tpi-bg-subtle, rgba(255, 255, 255, 0.04));
-        border: 1px solid var(--tpi-border);
-        border-radius: 8px;
-        margin-top: 0.15rem;
-        overflow: hidden;
-      }
+    .team-label {
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--tpi-text-secondary);
+    }
 
-      .grid-card .gamification-hud {
-        grid-template-columns: 1fr 1fr;
-        row-gap: 0.6rem;
-      }
+    .professors-chips {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
 
-      .row-card .gamification-hud {
-        display: flex;
-        align-items: center;
-        gap: 1.25rem;
-      }
+    .prof-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.15rem 0.5rem;
+      background: var(--tpi-surface, rgba(255, 255, 255, 0.05));
+      border: 1px solid var(--tpi-border);
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      color: var(--tpi-text);
+    }
 
-      .hud-item {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        min-width: 0;
-      }
+    .prof-chip.is-current-user {
+      background: color-mix(in srgb, var(--tpi-primary) 15%, var(--tpi-surface));
+      border-color: color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
+      font-weight: 500;
+    }
 
-      .hud-label {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.25rem;
-        font-size: 0.75rem;
-        font-weight: 500;
-        color: var(--tpi-text-secondary);
-      }
+    .prof-avatar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.15rem;
+      height: 1.15rem;
+      background: var(--tpi-primary);
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: bold;
+      border-radius: 50%;
+    }
 
-      .hud-hearts {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-      }
+    .you-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--tpi-primary);
+      margin-left: 0.15rem;
+    }
 
-      .hud-val {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--tpi-text);
-        white-space: nowrap;
-      }
+    .prof-role {
+      font-size: 0.7rem;
+      color: var(--tpi-text-secondary);
+    }
 
-      .gold-text {
-        color: var(--tpi-gold, #f59e0b);
-      }
+    .tags-group {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
 
-      .currency-and-inventory {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 0.5rem;
-        width: 100%;
-      }
+    .tag-chip {
+      font-size: 0.75rem;
+      color: var(--tpi-primary);
+      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-weight: 500;
+      border: 1px solid color-mix(in srgb, var(--tpi-primary) 20%, transparent);
+    }
 
-      .currency-group {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        min-width: 0;
-      }
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: auto;
+    }
 
-      .hud-inventory-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.25rem 0.5rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        color: var(--tpi-text-secondary);
-        background: color-mix(in srgb, var(--tpi-text) 5%, transparent);
-        border: 1px solid var(--tpi-border);
-        border-radius: 6px;
-        text-decoration: none;
-        transition:
-          color 0.15s ease,
-          background 0.15s ease,
-          border-color 0.15s ease,
-          transform 0.15s ease;
-        white-space: nowrap;
-        margin-bottom: 0.05rem;
+    .enter {
+      flex: 1;
+    }
 
-        &:hover {
-          color: var(--tpi-primary, #6366f1);
-          background: color-mix(in srgb, var(--tpi-primary, #6366f1) 12%, transparent);
-          border-color: color-mix(in srgb, var(--tpi-primary, #6366f1) 40%, transparent);
-          transform: translateY(-1px);
-        }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
 
-        &:focus-visible {
-          outline: 2px solid var(--tpi-primary, #6366f1);
-          outline-offset: 2px;
-        }
-      }
+    /* List row layout */
+    .row-card {
+      padding: 1.25rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1.25rem;
+      border-left: var(--border-width, 3px) solid var(--course-accent, var(--tpi-primary));
+    }
 
-      .grid-card .gamification-hud .xp-item {
-        grid-column: 1 / -1;
-        width: 100%;
-        min-width: 0;
-      }
+    .row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      min-width: 0;
+    }
 
-      .row-card .gamification-hud .xp-item {
-        min-width: 10rem;
-        max-width: 14rem;
-      }
+    .row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
 
-      .xp-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        width: 100%;
-      }
+    .row-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
 
-      .xp-bar-container {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        width: 100%;
-        min-width: 0;
-      }
+    .course-name {
+      margin: 0;
+      font-size: var(--fs-body);
+      font-weight: 700;
+    }
 
-      .xp-progress {
-        width: 100%;
-        height: 6px;
-        background: var(--tpi-border, rgba(255, 255, 255, 0.15));
-        border-radius: 999px;
-        overflow: hidden;
-        min-width: 0;
-      }
+    .badges-group {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
 
-      .xp-fill {
-        display: block;
-        height: 100%;
-        background: linear-gradient(90deg, var(--tpi-primary, #6366f1), #a855f7);
-        border-radius: 999px;
-        transition: width 0.3s ease;
-      }
+    .meta-schedule-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--tpi-text-secondary);
+      flex-wrap: wrap;
+    }
 
-      .xp-val {
-        font-size: 0.75rem;
-        color: var(--tpi-text-secondary);
-        white-space: nowrap;
-      }
+    .schedule-text,
+    .period-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
 
-      /* Teaching Team */
-      .teaching-team {
-        display: flex;
-        flex-direction: column;
-        gap: 0.35rem;
-        margin-top: 0.15rem;
-      }
+    .row-action {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
 
-      .team-label {
-        font-size: 0.6875rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--tpi-text-secondary);
-      }
-
-      .professors-chips,
-      .tutors-chips-group {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        flex-wrap: wrap;
-      }
-
-      .prof-chip,
-      .tutor-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.15rem 0.5rem;
-        background: var(--tpi-bg-card, rgba(255, 255, 255, 0.05));
-        border: 1px solid var(--tpi-border);
-        border-radius: 9999px;
-        font-size: 0.75rem;
-        color: var(--tpi-text);
-      }
-
-      .prof-chip.is-current-user,
-      .tutor-chip.is-current-user {
-        background: color-mix(in srgb, var(--tpi-primary) 15%, var(--tpi-surface));
-        border-color: color-mix(in srgb, var(--tpi-primary) 40%, var(--tpi-border));
-        font-weight: 500;
-      }
-
-      .prof-avatar,
-      .tutor-avatar {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 1.2rem;
-        height: 1.2rem;
-        background: var(--tpi-primary);
-        color: #fff;
-        font-size: 0.65rem;
-        font-weight: bold;
-        border-radius: 50%;
-      }
-
-      .you-badge {
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: var(--tpi-primary);
-        margin-left: 0.15rem;
-      }
-
-      .prof-role,
-      .tutor-role {
-        font-size: 0.7rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .tags-group {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
-        margin-top: 0.15rem;
-      }
-
-      .tag-chip {
-        font-size: 0.75rem;
-        color: var(--tpi-primary);
-        background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-        padding: 0.15rem 0.5rem;
-        border-radius: 9999px;
-        font-weight: 500;
-        border: 1px solid color-mix(in srgb, var(--tpi-primary) 20%, transparent);
-      }
-
-      .section-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3rem;
-        padding: 0.15rem 0.45rem;
-        background: var(--tpi-bg-card, rgba(255, 255, 255, 0.05));
-        border: 1px solid var(--tpi-border);
-        border-radius: 4px;
-        font-size: 0.75rem;
-        color: var(--tpi-text);
-      }
-
-      .sec-count {
-        color: var(--tpi-text-secondary);
-        font-size: 0.7rem;
-      }
-
-      /* Row / List layout */
-      .card-wrapper {
-        position: relative;
-        overflow: hidden;
-        transition:
-          transform 0.15s ease,
-          box-shadow 0.15s ease;
-      }
-
-      .card-wrapper:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-      }
-
-      .color-accent-bar {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: var(--course-accent, var(--tpi-primary));
-      }
-
-      .period-text {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        font-size: 0.8rem;
-        color: var(--tpi-text-secondary);
-      }
-
-      .badges-group {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
-      }
-
+    @media (max-width: 48rem) {
       .row-card {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 1.25rem;
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      generic-card {
+        border-radius: var(--radius-card);
+        transition:
+          transform 0.18s var(--ease-out),
+          box-shadow 0.18s var(--ease-out);
       }
 
-      .row-main {
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
-        min-width: 0;
+      :host(:hover) generic-card {
+        transform: translateY(-2px);
+        box-shadow: var(--shadow-card);
       }
 
-      .row-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        flex-wrap: wrap;
+      .enter-arrow {
+        display: inline-block;
+        transition: transform 0.18s var(--ease-out);
       }
 
-      .row-title-group {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        flex-wrap: wrap;
+      :host(:hover) .enter-arrow {
+        transform: translateX(3px);
       }
-
-      @media (max-width: 48rem) {
-        .row-card {
-          grid-template-columns: 1fr;
-        }
-
-        .row-action {
-          display: flex;
-          justify-content: flex-end;
-        }
-      }
-    `,
-  ],
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCourseCardComponent {
@@ -904,25 +673,6 @@ export class StudentCourseCardComponent {
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
-
-  protected readonly formattedCoins = computed(() =>
-    NUMBER.format(this.course().stats?.coins ?? 0),
-  );
-
-  protected readonly hasXpMetrics = computed(() => {
-    const stats = this.course().stats;
-    return (
-      stats?.level !== undefined && stats.currentXp !== undefined && stats.levelXp !== undefined
-    );
-  });
-
-  protected readonly xpPercent = computed(() => {
-    const stats = this.course().stats;
-    if (stats?.currentXp === undefined || stats.levelXp === undefined || stats.levelXp <= 0) {
-      return 0;
-    }
-    return Math.min(100, Math.max(0, Math.round((stats.currentXp / stats.levelXp) * 100)));
-  });
 
   protected readonly modalityLabel = computed(() => {
     const mod = (this.course().modality ?? '').toUpperCase();

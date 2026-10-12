@@ -120,8 +120,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           </div>
 
-          @if (settings().description) {
-            <p class="course-description">{{ settings().description }}</p>
+          @if (detailedDescription()) {
+            <p class="course-description">{{ detailedDescription() }}</p>
           }
 
           <div class="meta-chips-row" aria-label="Información de la cursada">
@@ -180,51 +180,55 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
         </div>
 
         <div class="header-right-col">
-          @if (isStudent() && studentStats(); as stats) {
+          @if (isStudent()) {
             <div class="student-hud-panel" aria-label="Tus estadísticas en esta asignatura">
-              <div class="hud-item" title="Vidas disponibles">
-                <span class="hud-label">
-                  <generic-icon name="heart" [size]="14" />
-                  <span>Vidas</span>
-                </span>
-                <div class="hud-hearts">
-                  <generic-progress
-                    [hearts]="true"
-                    [value]="stats.lives"
-                    [max]="stats.maxLives"
-                    size="sm"
-                  />
-                  <span class="hud-val">{{ stats.lives }}/{{ stats.maxLives }}</span>
-                </div>
-              </div>
-
-              <div class="hud-item" title="Monedas acumuladas">
-                <span class="hud-label">
-                  <generic-icon name="coin" [size]="14" />
-                  <span>Monedas</span>
-                </span>
-                <span class="hud-val gold-text">{{ formattedCoins() }}</span>
-              </div>
-
-              @if (hasXpMetrics()) {
-                <div class="hud-item xp-item" title="Nivel y experiencia">
+              @if (studentStats(); as stats) {
+                <div class="hud-item" title="Vidas disponibles">
                   <span class="hud-label">
-                    <generic-icon name="star" [size]="14" />
-                    <span>Nivel {{ stats.level }}</span>
+                    <generic-icon name="heart" [size]="14" />
+                    <span>Vidas</span>
                   </span>
-                  <div class="xp-bar-wrap">
-                    <div
-                      class="xp-progress-bar"
-                      role="progressbar"
-                      [attr.aria-valuenow]="stats.currentXp"
-                      aria-valuemin="0"
-                      [attr.aria-valuemax]="stats.levelXp"
-                    >
-                      <span class="xp-fill" [style.width.%]="xpPercent()"></span>
-                    </div>
-                    <span class="hud-val xp-val">{{ stats.currentXp }}/{{ stats.levelXp }} XP</span>
+                  <div class="hud-hearts">
+                    <generic-progress
+                      [hearts]="true"
+                      [value]="stats.lives"
+                      [max]="stats.maxLives"
+                      size="sm"
+                    />
+                    <span class="hud-val">{{ stats.lives }}/{{ stats.maxLives }}</span>
                   </div>
                 </div>
+
+                <div class="hud-item" title="Monedas acumuladas">
+                  <span class="hud-label">
+                    <generic-icon name="coin" [size]="14" />
+                    <span>Monedas</span>
+                  </span>
+                  <span class="hud-val gold-text">{{ formattedCoins() }}</span>
+                </div>
+
+                @if (hasXpMetrics()) {
+                  <div class="hud-item xp-item" title="Nivel y experiencia">
+                    <span class="hud-label">
+                      <generic-icon name="star" [size]="14" />
+                      <span>Nivel {{ stats.level }}</span>
+                    </span>
+                    <div class="xp-bar-wrap">
+                      <div
+                        class="xp-progress-bar"
+                        role="progressbar"
+                        [attr.aria-valuenow]="stats.currentXp"
+                        aria-valuemin="0"
+                        [attr.aria-valuemax]="stats.levelXp"
+                      >
+                        <span class="xp-fill" [style.width.%]="xpPercent()"></span>
+                      </div>
+                      <span class="hud-val xp-val">
+                        {{ stats.currentXp }}/{{ stats.levelXp }} XP
+                      </span>
+                    </div>
+                  </div>
+                }
               }
 
               <div class="hud-item hud-inventory-item" title="Mochila e inventario del curso">
@@ -677,6 +681,20 @@ export class CohortProfessorHeaderComponent {
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
+  readonly detailedDescription = computed(() => {
+    const raw: Record<string, unknown> = this.cohort().settings ?? {};
+    const rawCohort: Record<string, unknown> = this.cohort();
+    const rawLong = raw['longDescription'] ?? raw['long_description'];
+    const cohortLong = rawCohort['longDescription'] ?? rawCohort['long_description'];
+    const chosenLong =
+      typeof rawLong === 'string' && rawLong.trim().length > 0
+        ? rawLong.trim()
+        : typeof cohortLong === 'string' && cohortLong.trim().length > 0
+          ? cohortLong.trim()
+          : undefined;
+
+    return chosenLong ?? this.settings().description;
+  });
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.ACTIVE;
