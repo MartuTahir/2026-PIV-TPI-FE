@@ -2717,14 +2717,11 @@ export class World3dService {
       this.scene.add(this.environmentGroup);
 
       if (this.biome === 'japan') {
+        // Bright pink sky instead of the store image and the table's dark fog
         this.scene.background = new THREE.Color(BIOME_STYLE.japan.sky);
         this.scene.fog = new THREE.Fog(BIOME_STYLE.japan.sky, 50, 140);
-      } else if (this.tabletopBg) {
-        this.scene.background = this.tabletopBg;
       } else {
-        this.scene.background = new THREE.Color(0x231610);
-      }
-      if (this.biome !== 'japan') {
+        this.scene.background = this.tabletopBg ?? new THREE.Color(0x231610);
         this.scene.fog = new THREE.Fog(0x231610, 50, 130);
       }
 
