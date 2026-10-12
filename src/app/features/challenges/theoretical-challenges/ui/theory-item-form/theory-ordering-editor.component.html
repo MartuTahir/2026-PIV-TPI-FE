@@ -1,0 +1,61 @@
+<fieldset class="form-section">
+  <legend class="section-legend">Elementos a ordenar</legend>
+  <p class="section-desc">En el orden correcto: el alumno los ve desordenados.</p>
+
+  @if (error('payload.items') || error('payload') || error('criterion.order')) {
+    <div class="field-error-banner">
+      {{ error('payload.items') || error('payload') || error('criterion.order') }}
+    </div>
+  }
+
+  <div class="ordering-list">
+    @for (item of items(); track $index) {
+      <div class="ordering-item-row">
+        <span class="order-rank">{{ $index + 1 }}º</span>
+        <div class="ordering-input">
+          <generic-input
+            [placeholder]="'Elemento en la posición ' + ($index + 1)"
+            [value]="item"
+            (valueChange)="itemChanged.emit({ index: $index, value: $event })"
+          />
+        </div>
+        <div class="reorder-buttons">
+          <button
+            type="button"
+            class="move-btn"
+            [disabled]="$index === 0"
+            (click)="moveUp.emit($index)"
+            title="Subir posición"
+          >
+            ▲
+          </button>
+          <button
+            type="button"
+            class="move-btn"
+            [disabled]="$index === items().length - 1"
+            (click)="moveDown.emit($index)"
+            title="Bajar posición"
+          >
+            ▼
+          </button>
+        </div>
+        @if (items().length > 2) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            (click)="removeItem.emit($index)"
+            title="Eliminar elemento"
+          >
+            ✕
+          </generic-button>
+        }
+      </div>
+    }
+  </div>
+
+  <div class="section-actions">
+    <generic-button variant="cyan" size="sm" (click)="addItem.emit()">
+      + Agregar Elemento
+    </generic-button>
+  </div>
+</fieldset>

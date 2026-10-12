@@ -1,0 +1,192 @@
+<fieldset class="form-section">
+  <legend class="section-legend">Texto con huecos</legend>
+  <p class="section-desc">
+    Escribí ___ donde va cada hueco. Cada hueco tiene su propio tipo de respuesta y sus puntos; los
+    puntos de todos los huecos tienen que sumar {{ totalPoints() }}.
+  </p>
+  @if (error('payload.text') || error('payload')) {
+    <div class="field-error-banner">{{ error('payload.text') || error('payload') }}</div>
+  }
+  <generic-textarea
+    placeholder="Por ejemplo: Java corre sobre la ___ y lo creó ___."
+    [rows]="3"
+    [value]="text()"
+    (valueChange)="textChanged.emit($event)"
+  />
+  @if (
+    error('payload.blanks') ||
+    error('criterion.blanks') ||
+    error('criterion.total_points') ||
+    error('criterion')
+  ) {
+    <div class="field-error-banner">
+      {{
+        error('payload.blanks') ||
+          error('criterion.blanks') ||
+          error('criterion.total_points') ||
+          error('criterion')
+      }}
+    </div>
+  }
+  <div class="weights-summary">
+    @if (pointsSum() === totalPoints()) {
+      <generic-badge tone="green" appearance="solid" size="md">
+        ✓ Los huecos suman {{ totalPoints() }} puntos
+      </generic-badge>
+    } @else {
+      <generic-badge tone="red" appearance="solid" size="md">
+        ⚠️ Los huecos suman {{ pointsSum() }} de {{ totalPoints() }} puntos
+      </generic-badge>
+    }
+    @if (blanks().length > 0) {
+      <generic-button variant="ghost" size="sm" (click)="splitPoints.emit()">
+        Repartir equitativamente
+      </generic-button>
+    }
+  </div>
+  @for (blank of blanks(); track $index; let b = $index) {
+    <div class="cloze-blank-card">
+      <div class="cloze-blank-header">
+        <span class="item-badge">{{ b + 1 }}</span>
+        <span class="cloze-blank-title">Hueco {{ b + 1 }}</span>
+        <div class="cloze-blank-type">
+          <generic-select
+            label="Tipo de respuesta"
+            [options]="typeOptions()"
+            [value]="blank.type"
+            (valueChange)="typeChanged(b, $event)"
+          />
+        </div>
+        <div class="cloze-blank-points">
+          <generic-input
+            label="Puntos"
+            placeholder="0"
+            [value]="blank.points"
+            (valueChange)="blankChanged.emit({ index: b, patch: { points: $event } })"
+          />
+        </div>
+      </div>
+      @if (blankError(b)) {
+        <div class="field-error-banner">{{ blankError(b) }}</div>
+      }
+      @switch (blank.type) {
+        @case ('MULTIPLE_CHOICE') {
+          <div class="options-list">
+            @for (opt of blank.options; track $index; let j = $index) {
+              <div class="option-row" [class.is-correct]="blank.correctIndex === j">
+                <button
+                  type="button"
+                  class="correct-selector-btn"
+                  [class.selected]="blank.correctIndex === j"
+                  (click)="correctOptionSet.emit({ blankIndex: b, optionIndex: j })"
+                  title="Marcar como opción correcta"
+                >
+                  @if (blank.correctIndex === j) {
+                    ✓ Correcta
+                  } @else {
+                    Marcar correcta
+                  }
+                </button>
+                <div class="option-input-wrapper">
+                  <generic-input
+                    [placeholder]="'Texto de la opción ' + (j + 1)"
+                    [value]="opt"
+                    (valueChange)="
+                      optionChanged.emit({ blankIndex: b, optionIndex: j, value: $event })
+                    "
+                  />
+                </div>
+                @if (blank.options.length > 2) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    (click)="optionRemoved.emit({ blankIndex: b, optionIndex: j })"
+                    title="Eliminar opción"
+                  >
+                    ✕
+                  </generic-button>
+                }
+              </div>
+            }
+          </div>
+          <div class="section-actions">
+            <generic-button variant="cyan" size="sm" (click)="optionAdded.emit(b)">
+              + Agregar Opción
+            </generic-button>
+          </div>
+        }
+        @case ('TRUE_FALSE') {
+          <div class="tf-selector-group" role="group" aria-label="Respuesta correcta del hueco">
+            <generic-button
+              size="sm"
+              title="Verdadero"
+              [variant]="blank.correctValue ? 'green' : 'ghost'"
+              (click)="blankChanged.emit({ index: b, patch: { correctValue: true } })"
+            >
+              V
+            </generic-button>
+            <generic-button
+              size="sm"
+              title="Falso"
+              [variant]="blank.correctValue ? 'ghost' : 'magenta'"
+              (click)="blankChanged.emit({ index: b, patch: { correctValue: false } })"
+            >
+              F
+            </generic-button>
+          </div>
+        }
+        @case ('SHORT_ANSWER') {
+          <p class="section-desc">
+            Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.
+          </p>
+          <div class="ordering-list">
+            @for (answer of blank.answers; track $index; let j = $index) {
+              <div class="ordering-item-row">
+                <div class="ordering-input">
+                  <generic-input
+                    [placeholder]="'Respuesta aceptada ' + (j + 1)"
+                    [value]="answer"
+                    (valueChange)="
+                      answerChanged.emit({ blankIndex: b, answerIndex: j, value: $event })
+                    "
+                  />
+                </div>
+                @if (blank.answers.length > 1) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    (click)="answerRemoved.emit({ blankIndex: b, answerIndex: j })"
+                    title="Eliminar respuesta"
+                  >
+                    ✕
+                  </generic-button>
+                }
+              </div>
+            }
+          </div>
+          <div class="section-actions">
+            <generic-button variant="cyan" size="sm" (click)="answerAdded.emit(b)">
+              + Agregar respuesta aceptada
+            </generic-button>
+          </div>
+        }
+        @case ('NUMERIC') {
+          <div class="cloze-numeric-row">
+            <generic-input
+              label="Valor esperado"
+              placeholder="0"
+              [value]="blank.expectedValue"
+              (valueChange)="blankChanged.emit({ index: b, patch: { expectedValue: $event } })"
+            />
+            <generic-input
+              label="Tolerancia (±)"
+              placeholder="0"
+              [value]="blank.tolerance"
+              (valueChange)="blankChanged.emit({ index: b, patch: { tolerance: $event } })"
+            />
+          </div>
+        }
+      }
+    </div>
+  }
+</fieldset>

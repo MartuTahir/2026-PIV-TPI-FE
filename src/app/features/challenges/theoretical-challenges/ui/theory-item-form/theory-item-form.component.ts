@@ -1,4 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
+import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
+import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
+import { TheoryClozeEditorComponent } from './theory-cloze-editor.component';
 
 import {
   STATEMENT_CODE_LANGUAGES,
@@ -7,7 +11,6 @@ import {
   splitStatement,
 } from '../../data-access/statement-code';
 import {
-  GenericBadge,
   GenericButton,
   GenericCheckbox,
   GenericInput,
@@ -618,7 +621,10 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
 @Component({
   selector: 'app-theory-item-form',
   imports: [
-    GenericBadge,
+    TheoryClozeEditorComponent,
+    TheoryChoiceEditorComponent,
+    TheoryMatchingEditorComponent,
+    TheoryOrderingEditorComponent,
     GenericButton,
     GenericCheckbox,
     GenericInput,
@@ -756,6 +762,9 @@ export class TheoryItemFormComponent {
   /** The points of all the blanks; one with no valid number adds nothing. */
   readonly clozePointsSum = computed(() =>
     this.clozeBlanks().reduce((acc, blank) => acc + (parseNumber(blank.points) ?? 0), 0),
+  );
+  readonly clozeBlankErrors = computed(() =>
+    this.clozeBlanks().map((_, index) => this.getClozeBlankError(index)),
   );
 
   // 7. CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables, a formula over them
