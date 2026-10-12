@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { EnrollmentDecisionModalComponent } from './enrollment-decision-modal.component';
 
 describe('EnrollmentDecisionModalComponent', () => {
@@ -9,6 +10,7 @@ describe('EnrollmentDecisionModalComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [EnrollmentDecisionModalComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(EnrollmentDecisionModalComponent);
@@ -20,19 +22,31 @@ describe('EnrollmentDecisionModalComponent', () => {
     fixture.detectChanges();
   }
 
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  /** The confirm button is the last one in the actions row. */
+  function confirmLabel(): string {
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.actions generic-button',
+    );
+    return buttons[buttons.length - 1]?.textContent?.trim() ?? '';
+  }
+
   it('labels the withdrawal decision', () => {
     setMode('withdraw');
 
-    expect(component.title()).toBe('Dar de baja la matrícula');
-    expect(component.confirmLabel()).toBe('Dar de baja');
+    expect(text()).toContain('Dar de baja la matrícula');
+    expect(confirmLabel()).toBe('Dar de baja');
   });
 
   it('keeps the approve and reject labels', () => {
     setMode('approve');
-    expect(component.confirmLabel()).toBe('Aprobar');
+    expect(confirmLabel()).toBe('Aprobar');
 
     setMode('reject');
-    expect(component.confirmLabel()).toBe('Rechazar');
+    expect(confirmLabel()).toBe('Rechazar');
   });
 
   it('does not emit a withdrawal without a reason', () => {

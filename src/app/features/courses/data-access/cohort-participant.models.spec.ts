@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   canManageParticipantHierarchically,
   formatRelativeTime,
@@ -8,111 +9,125 @@ import {
   toCohortParticipantsPaginatedResponse,
   CohortParticipant,
   CohortParticipantPageResponse,
+  CohortParticipantRole,
+  TranslateFn,
 } from './cohort-participant.models';
+
+const i18n = spanishI18n();
+const t: TranslateFn = (key, params) => i18n.t(key, params);
+
+/** Badge with its label in Spanish, as the table renders it. */
+function translated<T extends { label: string }>(badge: T): T {
+  return { ...badge, label: t(badge.label) };
+}
+
+const statusBadge = (status: string | null | undefined) =>
+  translated(getParticipantStatusBadge(status));
+const roleBadge = (role: CohortParticipantRole) => translated(getParticipantRoleBadge(role));
 
 describe('Cohort Participant Models & Helpers', () => {
   describe('formatRelativeTime', () => {
     const fixedNow = new Date('2026-10-04T12:00:00Z').getTime();
 
     it('returns "—" for null or undefined input', () => {
-      expect(formatRelativeTime(null)).toBe('—');
-      expect(formatRelativeTime(undefined)).toBe('—');
-      expect(formatRelativeTime('')).toBe('—');
+      expect(formatRelativeTime(null, t)).toBe('—');
+      expect(formatRelativeTime(undefined, t)).toBe('—');
+      expect(formatRelativeTime('', t)).toBe('—');
     });
 
     it('returns "—" for invalid dates', () => {
-      expect(formatRelativeTime('invalid-date')).toBe('—');
+      expect(formatRelativeTime('invalid-date', t)).toBe('—');
     });
 
     it('returns "Recién" if timestamp is in the future', () => {
       const future = new Date(fixedNow + 10000).toISOString();
-      expect(formatRelativeTime(future, fixedNow)).toBe('Recién');
+      expect(formatRelativeTime(future, t, fixedNow)).toBe('Recién');
     });
 
     it('formats less than a minute as "Hace instantes"', () => {
       const thirtySecAgo = new Date(fixedNow - 30 * 1000).toISOString();
-      expect(formatRelativeTime(thirtySecAgo, fixedNow)).toBe('Hace instantes');
+      expect(formatRelativeTime(thirtySecAgo, t, fixedNow)).toBe('Hace instantes');
     });
 
     it('formats minutes correctly', () => {
       const oneMinAgo = new Date(fixedNow - 60 * 1000).toISOString();
-      expect(formatRelativeTime(oneMinAgo, fixedNow)).toBe('Hace 1 minuto');
+      expect(formatRelativeTime(oneMinAgo, t, fixedNow)).toBe('Hace 1 minuto');
 
       const tenMinAgo = new Date(fixedNow - 10 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(tenMinAgo, fixedNow)).toBe('Hace 10 minutos');
+      expect(formatRelativeTime(tenMinAgo, t, fixedNow)).toBe('Hace 10 minutos');
     });
 
     it('formats hours correctly', () => {
       const oneHourAgo = new Date(fixedNow - 60 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(oneHourAgo, fixedNow)).toBe('Hace 1 hora');
+      expect(formatRelativeTime(oneHourAgo, t, fixedNow)).toBe('Hace 1 hora');
 
       const fiveHoursAgo = new Date(fixedNow - 5 * 60 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(fiveHoursAgo, fixedNow)).toBe('Hace 5 horas');
+      expect(formatRelativeTime(fiveHoursAgo, t, fixedNow)).toBe('Hace 5 horas');
     });
 
     it('formats days correctly', () => {
       const oneDayAgo = new Date(fixedNow - 24 * 60 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(oneDayAgo, fixedNow)).toBe('Hace 1 día');
+      expect(formatRelativeTime(oneDayAgo, t, fixedNow)).toBe('Hace 1 día');
 
       const threeDaysAgo = new Date(fixedNow - 3 * 24 * 60 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(threeDaysAgo, fixedNow)).toBe('Hace 3 días');
+      expect(formatRelativeTime(threeDaysAgo, t, fixedNow)).toBe('Hace 3 días');
     });
 
     it('formats weeks correctly', () => {
       const twoWeeksAgo = new Date(fixedNow - 14 * 24 * 60 * 60 * 1000).toISOString();
-      expect(formatRelativeTime(twoWeeksAgo, fixedNow)).toBe('Hace 2 semanas');
+      expect(formatRelativeTime(twoWeeksAgo, t, fixedNow)).toBe('Hace 2 semanas');
     });
 
     it('formats older than 4 weeks as date string', () => {
       const olderDate = new Date('2026-08-01T10:00:00Z').toISOString();
-      const formatted = formatRelativeTime(olderDate, fixedNow);
+      const formatted = formatRelativeTime(olderDate, t, fixedNow);
       expect(formatted).toMatch(/\d{2}\/\d{2}\/\d{4}/);
     });
   });
 
   describe('getParticipantStatusBadge', () => {
     it('maps active/validated/confirmed/enrolled to green tone with "Activo" label', () => {
-      expect(getParticipantStatusBadge('ACTIVE')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(getParticipantStatusBadge('VALIDATED')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(getParticipantStatusBadge('CONFIRMED')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(getParticipantStatusBadge('ENROLLED')).toEqual({ tone: 'green', label: 'Activo' });
+      expect(statusBadge('ACTIVE')).toEqual({ tone: 'green', label: 'Activo' });
+      expect(statusBadge('VALIDATED')).toEqual({ tone: 'green', label: 'Activo' });
+      expect(statusBadge('CONFIRMED')).toEqual({ tone: 'green', label: 'Activo' });
+      expect(statusBadge('ENROLLED')).toEqual({ tone: 'green', label: 'Activo' });
     });
 
     it('maps pending/pending_review to gold tone with "Pendiente" label', () => {
-      expect(getParticipantStatusBadge('PENDING')).toEqual({ tone: 'gold', label: 'Pendiente' });
-      expect(getParticipantStatusBadge('PENDING_REVIEW')).toEqual({
+      expect(statusBadge('PENDING')).toEqual({ tone: 'gold', label: 'Pendiente' });
+      expect(statusBadge('PENDING_REVIEW')).toEqual({
         tone: 'gold',
         label: 'Pendiente',
       });
     });
 
     it('maps rejected/inactive/dropped to neutral tone', () => {
-      expect(getParticipantStatusBadge('REJECTED')).toEqual({
+      expect(statusBadge('REJECTED')).toEqual({
         tone: 'neutral',
         label: 'Rechazado',
       });
-      expect(getParticipantStatusBadge('INACTIVE')).toEqual({ tone: 'neutral', label: 'Inactivo' });
-      expect(getParticipantStatusBadge('DROPPED')).toEqual({ tone: 'neutral', label: 'Inactivo' });
+      expect(statusBadge('INACTIVE')).toEqual({ tone: 'neutral', label: 'Inactivo' });
+      expect(statusBadge('DROPPED')).toEqual({ tone: 'neutral', label: 'Inactivo' });
     });
 
     it('falls back gracefully on unknown status', () => {
-      expect(getParticipantStatusBadge('CUSTOM_STATUS')).toEqual({
+      expect(statusBadge('CUSTOM_STATUS')).toEqual({
         tone: 'neutral',
         label: 'CUSTOM_STATUS',
       });
-      expect(getParticipantStatusBadge(null)).toEqual({ tone: 'neutral', label: 'Desconocido' });
+      expect(statusBadge(null)).toEqual({ tone: 'neutral', label: 'Desconocido' });
     });
   });
 
   describe('getParticipantRoleBadge', () => {
     it('returns appropriate tone and label for each role', () => {
-      expect(getParticipantRoleBadge('PROFESSOR')).toEqual({ tone: 'cyan', label: 'Profesor' });
-      expect(getParticipantRoleBadge('PROFESSOR_READ_ONLY')).toEqual({
+      expect(roleBadge('PROFESSOR')).toEqual({ tone: 'cyan', label: 'Profesor' });
+      expect(roleBadge('PROFESSOR_READ_ONLY')).toEqual({
         tone: 'cyan',
         label: 'Profesor (Lectura)',
       });
-      expect(getParticipantRoleBadge('GESTOR')).toEqual({ tone: 'magenta', label: 'Gestor' });
-      expect(getParticipantRoleBadge('STUDENT')).toEqual({ tone: 'neutral', label: 'Estudiante' });
+      expect(roleBadge('GESTOR')).toEqual({ tone: 'magenta', label: 'Gestor' });
+      expect(roleBadge('STUDENT')).toEqual({ tone: 'neutral', label: 'Estudiante' });
     });
   });
 

@@ -1,6 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
-
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   GenericBadge,
   GenericButton,
@@ -10,9 +8,8 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StudentCourse, StudentProfessor } from '../../data-access/student-courses.models';
-
-const NUMBER = new Intl.NumberFormat('es-AR');
 
 /**
  * Student course card of "Mis Cursos".
@@ -27,7 +24,14 @@ const NUMBER = new Intl.NumberFormat('es-AR');
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [RouterLink, GenericBadge, GenericButton, GenericCard, GenericIcon, GenericProgress],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCard,
+    GenericIcon,
+    GenericProgress,
+    TPipe,
+  ],
   template: `
     @if (view() === 'list') {
       <generic-card padding="md" class="card-wrapper">
@@ -39,7 +43,12 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                 <h3 class="course-name">{{ course().name }}</h3>
                 <div class="badges-group">
                   <generic-badge [tone]="course().active ? 'success' : 'neutral'" size="sm">
-                    {{ course().active ? 'En curso' : 'Archivada' }}
+                    {{
+                      (course().active
+                        ? 'courses.studentCard.inProgress'
+                        : 'courses.studentCard.archived'
+                      ) | t
+                    }}
                   </generic-badge>
                   @if (course().modality) {
                     <generic-badge tone="primary" size="sm">
@@ -59,11 +68,11 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             }
 
             @if (course().stats; as stats) {
-              <div class="gamification-hud" aria-label="Progreso y estadísticas del curso">
-                <div class="hud-item" title="Vidas disponibles">
+              <div class="gamification-hud" [attr.aria-label]="'courses.studentCard.statsAria' | t">
+                <div class="hud-item" [title]="'courses.studentCard.livesTitle' | t">
                   <span class="hud-label">
                     <generic-icon name="heart" [size]="14" />
-                    Vidas
+                    {{ 'courses.studentCard.lives' | t }}
                   </span>
                   <div class="hud-hearts">
                     <generic-progress
@@ -76,37 +85,24 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                   </div>
                 </div>
 
-                <div class="hud-item hud-item-currency" title="Monedas acumuladas">
+                <div
+                  class="hud-item hud-item-currency"
+                  [title]="'courses.studentCard.coinsTitle' | t"
+                >
                   <span class="hud-label">
                     <generic-icon name="coin" [size]="14" />
-                    Monedas
+                    {{ 'courses.studentCard.coins' | t }}
                   </span>
                   <span class="hud-val gold-text">{{ formattedCoins() }}</span>
                 </div>
 
-                <div class="hud-item" title="Inventario y mochila">
-                  <span class="hud-label">
-                    <generic-icon name="bag" [size]="14" />
-                    Mochila
-                  </span>
-                  <a
-                    class="hud-inventory-btn"
-                    [routerLink]="['/accounting/inventory']"
-                    [queryParams]="{ course: course().id }"
-                    title="Ver inventario y mochila del curso"
-                    aria-label="Ver inventario y mochila del curso"
-                    (click)="$event.stopPropagation()"
-                  >
-                    <span>Ver mochila</span>
-                  </a>
-                </div>
 
                 @if (hasXpMetrics()) {
-                  <div class="hud-item xp-item" title="Nivel y experiencia">
+                  <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
                     <div class="xp-header">
                       <span class="hud-label">
                         <generic-icon name="star" [size]="14" />
-                        Nivel {{ stats.level }}
+                        {{ 'courses.studentCard.level' | t: { level: stats.level ?? '' } }}
                       </span>
                       <span class="hud-val xp-val">
                         {{ stats.currentXp }}/{{ stats.levelXp }} XP
@@ -129,8 +125,8 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             }
 
             @if (course().professors && course().professors!.length > 0) {
-              <div class="teaching-team" aria-label="Equipo docente">
-                <span class="team-label">Equipo docente:</span>
+              <div class="teaching-team" [attr.aria-label]="'courses.card.teachingTeam' | t">
+                <span class="team-label">{{ 'courses.card.teachingTeamLabel' | t }}</span>
                 <div class="professors-chips">
                   @for (prof of course().professors; track prof.id ?? prof.email ?? prof.name) {
                     <div
@@ -142,7 +138,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                       <span class="prof-name">
                         {{ prof.name }}
                         @if (isProfCurrentUser(prof)) {
-                          <strong class="you-badge">(tú)</strong>
+                          <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
                         }
                       </span>
                       @if (prof.role) {
@@ -155,7 +151,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             }
 
             @if (course().tags && course().tags!.length > 0) {
-              <div class="tags-group" aria-label="Etiquetas del curso">
+              <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
                 @for (tag of course().tags; track tag) {
                   <span class="tag-chip">#{{ tag }}</span>
                 }
@@ -177,10 +173,10 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               variant="secondary"
               size="sm"
               type="button"
-              [ariaLabel]="'Chat del curso: ' + course().name"
+              [ariaLabel]="'courses.studentCard.chatAria' | t: { name: course().name }"
               (click)="chatOpened.emit(course().id)"
             >
-              Chat
+              {{ 'courses.studentCard.chat' | t }}
             </generic-button>
           </div>
         </article>
@@ -218,7 +214,14 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             >
               <span class="badge-content">
                 <generic-icon [name]="course().active ? 'check' : 'folder'" [size]="14" />
-                <span class="badge-text">{{ course().active ? 'Activa' : 'Archivada' }}</span>
+                <span class="badge-text">
+                  {{
+                    (course().active
+                      ? 'courses.studentCard.active'
+                      : 'courses.studentCard.archived'
+                    ) | t
+                  }}
+                </span>
               </span>
             </generic-badge>
             @if (course().modality) {
@@ -236,21 +239,21 @@ const NUMBER = new Intl.NumberFormat('es-AR');
 
           <div class="meta-chips-grid">
             @if (course().period) {
-              <div class="info-chip dates-chip" aria-label="Período de cursada">
+              <div class="info-chip dates-chip" [attr.aria-label]="'courses.card.periodAria' | t">
                 <generic-icon name="clock" [size]="16" />
                 <div class="chip-content">
-                  <span class="chip-label">Período</span>
+                  <span class="chip-label">{{ 'courses.card.period' | t }}</span>
                   <span class="chip-value dates-text">{{ course().period }}</span>
                 </div>
               </div>
             }
 
             @if (course().stats; as stats) {
-              <div class="gamification-hud" aria-label="Progreso y estadísticas del curso">
-                <div class="hud-item" title="Vidas disponibles">
+              <div class="gamification-hud" [attr.aria-label]="'courses.studentCard.statsAria' | t">
+                <div class="hud-item" [title]="'courses.studentCard.livesTitle' | t">
                   <span class="hud-label">
                     <generic-icon name="heart" [size]="13" />
-                    Vidas
+                    {{ 'courses.studentCard.lives' | t }}
                   </span>
                   <div class="hud-hearts">
                     <generic-progress
@@ -263,35 +266,23 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                   </div>
                 </div>
 
-                <div class="hud-item hud-item-currency" title="Monedas acumuladas">
-                  <div class="currency-and-inventory">
-                    <div class="currency-group">
-                      <span class="hud-label">
-                        <generic-icon name="coin" [size]="13" />
-                        Monedas
-                      </span>
-                      <span class="hud-val gold-text">{{ formattedCoins() }}</span>
-                    </div>
-                    <a
-                      class="hud-inventory-btn"
-                      [routerLink]="['/accounting/inventory']"
-                      [queryParams]="{ course: course().id }"
-                      title="Ver inventario y mochila del curso"
-                      aria-label="Ver inventario y mochila del curso"
-                      (click)="$event.stopPropagation()"
-                    >
-                      <generic-icon name="bag" [size]="13" />
-                      <span>Mochila</span>
-                    </a>
-                  </div>
+                <div
+                  class="hud-item hud-item-currency"
+                  [title]="'courses.studentCard.coinsTitle' | t"
+                >
+                  <span class="hud-label">
+                    <generic-icon name="coin" [size]="13" />
+                    {{ 'courses.studentCard.coins' | t }}
+                  </span>
+                  <span class="hud-val gold-text">{{ formattedCoins() }}</span>
                 </div>
 
                 @if (hasXpMetrics()) {
-                  <div class="hud-item xp-item" title="Nivel y experiencia">
+                  <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
                     <div class="xp-header">
                       <span class="hud-label">
                         <generic-icon name="star" [size]="13" />
-                        Nivel {{ stats.level }}
+                        {{ 'courses.studentCard.level' | t: { level: stats.level ?? '' } }}
                       </span>
                       <span class="hud-val xp-val">
                         {{ stats.currentXp }}/{{ stats.levelXp }} XP
@@ -314,8 +305,8 @@ const NUMBER = new Intl.NumberFormat('es-AR');
             }
 
             @if (course().professors && course().professors!.length > 0) {
-              <div class="teaching-team" aria-label="Equipo docente">
-                <span class="team-label">Equipo docente:</span>
+              <div class="teaching-team" [attr.aria-label]="'courses.card.teachingTeam' | t">
+                <span class="team-label">{{ 'courses.card.teachingTeamLabel' | t }}</span>
                 <div class="professors-chips">
                   @for (prof of course().professors; track prof.id ?? prof.email ?? prof.name) {
                     <div
@@ -327,7 +318,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
                       <span class="prof-name">
                         {{ prof.name }}
                         @if (isProfCurrentUser(prof)) {
-                          <strong class="you-badge">(tú)</strong>
+                          <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
                         }
                       </span>
                       @if (prof.role) {
@@ -341,7 +332,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
           </div>
 
           @if (course().tags && course().tags!.length > 0) {
-            <div class="tags-group" aria-label="Etiquetas del curso">
+            <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
               @for (tag of course().tags; track tag) {
                 <span class="tag-chip">#{{ tag }}</span>
               }
@@ -364,10 +355,10 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               variant="secondary"
               size="sm"
               type="button"
-              [ariaLabel]="'Chat del curso: ' + course().name"
+              [ariaLabel]="'courses.studentCard.chatAria' | t: { name: course().name }"
               (click)="chatOpened.emit(course().id)"
             >
-              Chat
+              {{ 'courses.studentCard.chat' | t }}
             </generic-button>
           </div>
         </footer>
@@ -905,8 +896,10 @@ export class StudentCourseCardComponent {
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
 
+  private readonly i18n = inject(I18nPort);
+
   protected readonly formattedCoins = computed(() =>
-    NUMBER.format(this.course().stats?.coins ?? 0),
+    new Intl.NumberFormat(this.i18n.locale()).format(this.course().stats?.coins ?? 0),
   );
 
   protected readonly hasXpMetrics = computed(() => {
@@ -925,10 +918,12 @@ export class StudentCourseCardComponent {
   });
 
   protected readonly modalityLabel = computed(() => {
+    this.i18n.lang();
     const mod = (this.course().modality ?? '').toUpperCase();
-    if (mod === 'VIRTUAL') return 'Virtual';
-    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL') return 'Presencial';
-    if (mod === 'HYBRID' || mod === 'HIBRIDA') return 'Híbrida';
+    if (mod === 'VIRTUAL') return this.i18n.t('courses.modality.VIRTUAL');
+    if (mod === 'PRESENTIAL' || mod === 'PRESENCIAL')
+      return this.i18n.t('courses.modality.PRESENTIAL');
+    if (mod === 'HYBRID' || mod === 'HIBRIDA') return this.i18n.t('courses.modality.HYBRID');
     return this.course().modality ?? '';
   });
 

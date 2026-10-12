@@ -1,6 +1,7 @@
 import { Type } from '@angular/core';
 import { Route } from '@angular/router';
 
+import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
@@ -12,6 +13,8 @@ import { CohortSettingsPageComponent } from './pages/cohort-settings-page/cohort
 import { CohortSubmodulePageComponent } from './pages/cohort-submodule-page/cohort-submodule-page.component';
 import { SectionSettingsPageComponent } from './pages/section-settings-page/section-settings-page.component';
 import { OfferDetailPageComponent } from '../marketplace/pages/offer-detail-page/offer-detail-page.component';
+
+const es = spanishI18n();
 
 function routeAt(path: string): Route {
   const route = COURSES_ROUTES.find(candidate => candidate.path === path);
@@ -92,7 +95,7 @@ describe('COURSES_ROUTES', () => {
     expect((await participants.loadComponent()) as Type<unknown>).toBe(
       CohortParticipantsPageComponent,
     );
-    expect(participants.data?.['title']).toBe('Participantes');
+    expect(es.t(String(participants.data?.['title']))).toBe('Participantes');
   });
 
   it('declares the trade deep link before the guarded cohort param route', () => {

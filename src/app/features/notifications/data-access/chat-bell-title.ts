@@ -14,7 +14,7 @@ export function chatNotificationTitle(title: string, senderName: string | null):
   if (!match) {
     return title;
   }
-  const name = senderName?.trim() || 'un compañero';
+  const name = senderName && senderName.trim().length > 0 ? senderName.trim() : 'un compañero';
   if (match[1].toLowerCase() === 'group') {
     return `Alumno: ${name} publicó en el canal grupal`;
   }

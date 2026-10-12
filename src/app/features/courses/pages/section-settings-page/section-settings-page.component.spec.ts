@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 
 import { GenericSelect } from '@2026-p4-fe/ui';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -202,6 +203,7 @@ describe('SectionSettingsPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [SectionSettingsPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CohortContextFacade, useValue: new FacadeStub() },
         { provide: SectionsService, useValue: service },

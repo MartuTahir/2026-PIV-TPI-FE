@@ -1,6 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, ViewMode } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import {
@@ -11,30 +21,27 @@ import {
 import { CohortRole, CohortStatus, CourseCohortItem } from '../../data-access/course-cohort.models';
 
 interface StatusConfig {
+  /** i18n key of the status label. */
   label: string;
   tone: 'green' | 'gold' | 'neutral';
   icon: 'check' | 'clock' | 'folder';
-  ariaLabel: string;
 }
 
 const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   ACTIVE: {
-    label: 'Activa',
+    label: 'courses.status.ACTIVE',
     tone: 'green',
     icon: 'check',
-    ariaLabel: 'Estado de la cohorte: Activa',
   },
   DRAFT: {
-    label: 'Borrador',
+    label: 'courses.status.DRAFT',
     tone: 'gold',
     icon: 'clock',
-    ariaLabel: 'Estado de la cohorte: Borrador',
   },
   ARCHIVED: {
-    label: 'Archivada',
+    label: 'courses.status.ARCHIVED',
     tone: 'neutral',
     icon: 'folder',
-    ariaLabel: 'Estado de la cohorte: Archivada',
   },
 };
 
@@ -45,73 +52,67 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
 @Component({
   selector: 'app-cohort-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
   template: `
-    <article
-      class="cohort-card"
-      [class.status-active]="cohort().status === 'ACTIVE'"
-      [class.status-draft]="cohort().status === 'DRAFT'"
-      [class.status-archived]="cohort().status === 'ARCHIVED'"
-      [class.has-color]="!!color()"
-      [style.--cohort-color]="color() || null"
-      tabindex="0"
-      role="article"
-      [attr.aria-labelledby]="'cohort-title-' + cohort().id"
-      (keydown.enter)="onCardEnter($event)"
-    >
-      <div class="card-accent-bar" aria-hidden="true"></div>
+    @if (view() === 'list') {
+      <article
+        class="cohort-card cohort-card-row"
+        [class.status-active]="cohort().status === 'ACTIVE'"
+        [class.status-draft]="cohort().status === 'DRAFT'"
+        [class.status-archived]="cohort().status === 'ARCHIVED'"
+        [class.has-color]="!!color()"
+        [style.--cohort-color]="color() || null"
+        tabindex="0"
+        role="article"
+        [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+        (keydown.enter)="onCardEnter($event)"
+      >
+        <div class="card-accent-bar" aria-hidden="true"></div>
 
-      <header class="card-header">
-        <div class="header-main">
-          <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
-            @if (color()) {
-              <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
-            }
-            {{ displayName() }}
-          </h2>
-          @if (displayName() !== cohort().courseBaseName) {
-            <p class="course-base-name">{{ cohort().courseBaseName }}</p>
-          }
-        </div>
-
-        <div class="status-badge-container">
-          <generic-badge
-            [tone]="statusInfo().tone"
-            appearance="solid"
-            size="sm"
-            [attr.aria-label]="statusInfo().ariaLabel"
-          >
-            <span class="badge-content">
-              <generic-icon [name]="statusInfo().icon" [size]="14" />
-              <span class="badge-text">{{ statusInfo().label }}</span>
-            </span>
-          </generic-badge>
-        </div>
-      </header>
-
-      <div class="card-body">
-        @if (settings().description) {
-          <p class="course-description">{{ settings().description }}</p>
-        }
-
-        <div class="meta-chips-grid">
-          <div class="info-chip dates-chip" aria-label="Período de cursada">
-            <generic-icon name="clock" [size]="16" />
-            <div class="chip-content">
-              <span class="chip-label">Período</span>
-              <span class="chip-value dates-text">
-                {{ formattedStartDate() }} — {{ formattedEndDate() }}
-              </span>
-              @if (durationLabel()) {
-                <span class="duration-hint">Duración: {{ durationLabel() }}</span>
+        <div class="row-main">
+          <header class="row-header">
+            <div class="row-title-group">
+              <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
+                @if (color()) {
+                  <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+                }
+                {{ displayName() }}
+              </h2>
+              @if (displayName() !== cohort().courseBaseName) {
+                <span class="course-base-name">
+                  {{ 'courses.card.subject' | t: { name: cohort().courseBaseName } }}
+                </span>
               }
+              <div class="status-badge-container">
+                <generic-badge
+                  [tone]="statusInfo().tone"
+                  appearance="solid"
+                  size="sm"
+                  [attr.aria-label]="
+                    'courses.card.statusAria' | t: { status: statusInfo().label | t }
+                  "
+                >
+                  <span class="badge-content">
+                    <generic-icon [name]="statusInfo().icon" [size]="14" />
+                    <span class="badge-text">{{ statusInfo().label | t }}</span>
+                  </span>
+                </generic-badge>
+              </div>
             </div>
-          </div>
 
-          @if (tutorsList().length > 0) {
-            <div class="teaching-team" aria-label="Equipo docente">
-              <span class="team-label">Equipo docente:</span>
-              <div class="tutors-chips-group">
+            <span class="period-text">
+              <generic-icon name="clock" [size]="14" />
+              {{ formattedStartDate() }} — {{ formattedEndDate() }}
+            </span>
+          </header>
+
+          @if (shortDescription()) {
+            <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
+          }
+
+          <div class="row-meta">
+            @if (tutorsList().length > 0) {
+              <div class="tutors-chips-group" [attr.aria-label]="'courses.card.teachingTeam' | t">
                 @for (tutor of tutorsList(); track tutor.id ?? tutor.email ?? tutor.name) {
                   <div
                     class="tutor-chip"
@@ -122,7 +123,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                     <span class="tutor-name">
                       {{ tutor.name }}
                       @if (tutor.isCurrentUser) {
-                        <strong class="you-badge">(tú)</strong>
+                        <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
                       }
                     </span>
                     @if (tutor.role) {
@@ -131,97 +132,199 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                   </div>
                 }
               </div>
-            </div>
-          } @else {
-            <div class="info-chip prof-chip" aria-label="Cuerpo docente">
-              <generic-icon name="user" [size]="16" />
+            } @else {
+              <span class="prof-text">{{ professorsDisplay() }}</span>
+            }
+
+            @if (cohort().invitationCode) {
+              <div class="invitation-inline">
+                <span class="invitation-label">{{ 'courses.card.code' | t }}</span>
+                <code class="invitation-code">{{ cohort().invitationCode }}</code>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [attr.aria-label]="
+                    'courses.card.copyCodeAria' | t: { code: cohort().invitationCode ?? '' }
+                  "
+                  (click)="copyInvitationCode()"
+                >
+                  {{ (copySuccess() ? 'courses.card.copied' : 'courses.card.copy') | t }}
+                </generic-button>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="row-action">
+          <generic-button
+            variant="primary"
+            size="sm"
+            [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+            (click)="onViewCohort()"
+          >
+            {{ 'courses.card.viewCourse' | t }}
+          </generic-button>
+          @if (!canMutate()) {
+            <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
+          }
+        </div>
+      </article>
+    } @else {
+      <article
+        class="cohort-card"
+        [class.status-active]="cohort().status === 'ACTIVE'"
+        [class.status-draft]="cohort().status === 'DRAFT'"
+        [class.status-archived]="cohort().status === 'ARCHIVED'"
+        [class.has-color]="!!color()"
+        [style.--cohort-color]="color() || null"
+        tabindex="0"
+        role="article"
+        [attr.aria-labelledby]="'cohort-title-' + cohort().id"
+        (keydown.enter)="onCardEnter($event)"
+      >
+        <div class="card-accent-bar" aria-hidden="true"></div>
+
+        <header class="card-header">
+          <div class="header-main">
+            <h2 class="course-name" [id]="'cohort-title-' + cohort().id">
+              @if (color()) {
+                <span class="color-mark" [style.background]="color()" aria-hidden="true"></span>
+              }
+              {{ displayName() }}
+            </h2>
+            @if (displayName() !== cohort().courseBaseName) {
+              <p class="course-base-name">
+                {{ 'courses.card.subject' | t: { name: cohort().courseBaseName } }}
+              </p>
+            }
+          </div>
+
+          <div class="status-badge-container">
+            <generic-badge
+              [tone]="statusInfo().tone"
+              appearance="solid"
+              size="sm"
+              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+            >
+              <span class="badge-content">
+                <generic-icon [name]="statusInfo().icon" [size]="14" />
+                <span class="badge-text">{{ statusInfo().label | t }}</span>
+              </span>
+            </generic-badge>
+          </div>
+        </header>
+
+        <div class="card-body">
+          @if (shortDescription()) {
+            <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
+          }
+
+          <div class="meta-chips-grid">
+            <div class="info-chip dates-chip" [attr.aria-label]="'courses.card.periodAria' | t">
+              <generic-icon name="clock" [size]="16" />
               <div class="chip-content">
-                <span class="chip-label">Cuerpo Docente</span>
-                <span class="prof-text">
-                  {{ professorsDisplay() }}
+                <span class="chip-label">{{ 'courses.card.period' | t }}</span>
+                <span class="chip-value dates-text">
+                  {{ formattedStartDate() }} — {{ formattedEndDate() }}
                 </span>
+                @if (durationLabel()) {
+                  <span class="duration-hint">
+                    {{ 'courses.card.duration' | t: { value: durationLabel() } }}
+                  </span>
+                }
+              </div>
+            </div>
+
+            @if (tutorsList().length > 0) {
+              <div class="teaching-team" [attr.aria-label]="'courses.card.teachingTeam' | t">
+                <span class="team-label">{{ 'courses.card.teachingTeamLabel' | t }}</span>
+                <div class="tutors-chips-group">
+                  @for (tutor of tutorsList(); track tutor.id ?? tutor.email ?? tutor.name) {
+                    <div
+                      class="tutor-chip"
+                      [class.is-current-user]="tutor.isCurrentUser"
+                      [title]="tutor.email || tutor.name"
+                    >
+                      <span class="tutor-avatar">{{ tutorInitial(tutor.name) }}</span>
+                      <span class="tutor-name">
+                        {{ tutor.name }}
+                        @if (tutor.isCurrentUser) {
+                          <strong class="you-badge">{{ 'courses.card.you' | t }}</strong>
+                        }
+                      </span>
+                      @if (tutor.role) {
+                        <span class="tutor-role">({{ tutor.role }})</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="info-chip prof-chip" [attr.aria-label]="'courses.card.staffAria' | t">
+                <generic-icon name="user" [size]="16" />
+                <div class="chip-content">
+                  <span class="chip-label">{{ 'courses.card.staff' | t }}</span>
+                  <span class="prof-text">
+                    {{ professorsDisplay() }}
+                  </span>
+                </div>
+              </div>
+            }
+          </div>
+
+          @if (settings().tags && settings().tags.length > 0) {
+            <div class="tags-group" [attr.aria-label]="'courses.card.tagsAria' | t">
+              @for (tag of settings().tags; track tag) {
+                <span class="tag-chip">#{{ tag }}</span>
+              }
+            </div>
+          }
+
+          @if (cohort().invitationCode) {
+            <div class="invitation-container" [attr.aria-label]="'courses.card.invitationAria' | t">
+              <div class="invitation-header">
+                <span class="invitation-label">
+                  <generic-icon name="link" [size]="14" />
+                  {{ 'courses.card.invitationLabel' | t }}
+                </span>
+                <span class="invitation-hint" aria-hidden="true">
+                  {{ 'courses.card.invitationHint' | t }}
+                </span>
+              </div>
+              <div class="invitation-box">
+                <code class="invitation-code">{{ cohort().invitationCode }}</code>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [attr.aria-label]="
+                    'courses.card.copyCodeAria' | t: { code: cohort().invitationCode ?? '' }
+                  "
+                  (click)="copyInvitationCode()"
+                >
+                  {{ (copySuccess() ? 'courses.card.copied' : 'courses.card.copy') | t }}
+                </generic-button>
               </div>
             </div>
           }
         </div>
 
-        @if (settings().tags && settings().tags.length > 0) {
-          <div class="tags-group" aria-label="Etiquetas del curso">
-            @for (tag of settings().tags; track tag) {
-              <span class="tag-chip">#{{ tag }}</span>
+        <footer class="card-footer">
+          <div class="actions">
+            <generic-button
+              variant="primary"
+              size="sm"
+              [attr.aria-label]="'courses.card.viewCourseAria' | t: { name: displayName() }"
+              (click)="onViewCohort()"
+            >
+              {{ 'courses.card.viewCourse' | t }}
+            </generic-button>
+            @if (!canMutate()) {
+              <span class="read-only-indicator">{{ 'courses.card.readOnly' | t }}</span>
             }
           </div>
-        }
-
-        @if (cohort().invitationCode) {
-          <div class="invitation-container" aria-label="Código de invitación">
-            <div class="invitation-header">
-              <span class="invitation-label">
-                <generic-icon name="link" [size]="14" />
-                Código de invitación
-              </span>
-              <span class="invitation-hint" aria-hidden="true">Compartí con tus alumnos</span>
-            </div>
-            <div class="invitation-box">
-              <code class="invitation-code">{{ cohort().invitationCode }}</code>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [attr.aria-label]="'Copiar código de invitación: ' + cohort().invitationCode"
-                (click)="copyInvitationCode()"
-              >
-                {{ copySuccess() ? '¡Copiado!' : 'Copiar' }}
-              </generic-button>
-            </div>
-          </div>
-        }
-      </div>
-
-      <footer class="card-footer">
-        <div class="actions">
-          <generic-button
-            variant="primary"
-            size="sm"
-            [attr.aria-label]="'Ver curso ' + displayName()"
-            (click)="onViewCohort()"
-          >
-            Ver curso
-          </generic-button>
-
-          @if (canMutate()) {
-            @if (cohort().status === 'DRAFT') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                class="btn-delete"
-                [attr.aria-label]="'Dar de baja borrador de ' + displayName()"
-                (click)="onDeleteCohort()"
-              >
-                Dar de baja
-              </generic-button>
-            }
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="'Clonar cohorte ' + displayName()"
-              (click)="onCloneCohort()"
-            >
-              Clonar
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="'Gestionar cohorte ' + displayName()"
-              (click)="onManageCohort()"
-            >
-              Gestionar
-            </generic-button>
-          } @else {
-            <span class="read-only-indicator" aria-label="Modo solo lectura">Solo lectura</span>
-          }
-        </div>
-      </footer>
-    </article>
+        </footer>
+      </article>
+    }
   `,
   styles: `
     :host {
@@ -520,12 +623,86 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       padding-top: 0.75rem;
       border-top: 1px solid var(--border-subtle);
     }
+
+    /* Row / List layout */
+    .cohort-card-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 1.25rem;
+      padding: 1rem 1.25rem;
+      height: auto;
+    }
+
+    .row-main {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .row-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .row-meta {
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .row-action {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+    }
+
+    .period-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.8125rem;
+      color: var(--tpi-text-secondary);
+    }
+
+    .invitation-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8125rem;
+    }
+
+    @media (max-width: 48rem) {
+      .cohort-card-row {
+        grid-template-columns: 1fr;
+      }
+
+      .row-action {
+        justify-content: flex-end;
+      }
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CohortCardComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly cohort = input.required<CourseCohortItem>();
   readonly currentUser = input<CurrentUserIdentity | null>(null);
+  readonly view = input<ViewMode>('cards');
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -537,6 +714,15 @@ export class CohortCardComponent {
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly color = computed(() => this.settings().color);
+  readonly shortDescription = computed<string>(() => {
+    return (
+      this.cohort().shortDescription ??
+      this.settings().shortDescription ??
+      this.cohort().courseBaseShortDescription ??
+      this.settings().description ??
+      ''
+    );
+  });
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;
@@ -559,6 +745,7 @@ export class CohortCardComponent {
   }
 
   readonly durationLabel = computed<string>(() => {
+    this.i18n.lang();
     const start = this.cohort().startDate;
     const end = this.cohort().endDate;
     if (!start || !end) return '';
@@ -569,17 +756,26 @@ export class CohortCardComponent {
     const weeks = Math.round(diffDays / 7);
     if (weeks >= 4) {
       const months = Math.round(diffDays / 30);
-      return `${months} ${months === 1 ? 'mes' : 'meses'} (${weeks} semanas)`;
+      return this.i18n.t('courses.card.durationMonths', {
+        months,
+        monthsUnit: this.i18n.t(months === 1 ? 'courses.card.month' : 'courses.card.months'),
+        weeks,
+      });
     }
-    return `${weeks} ${weeks === 1 ? 'semana' : 'semanas'} (${diffDays} días)`;
+    return this.i18n.t('courses.card.durationWeeks', {
+      weeks,
+      weeksUnit: this.i18n.t(weeks === 1 ? 'courses.card.week' : 'courses.card.weeks'),
+      days: diffDays,
+    });
   });
 
   readonly professorsDisplay = computed<string>(() => {
+    this.i18n.lang();
     const role = this.cohort().professorRole;
-    if (role === CohortRole.Manager) return 'Gestor Académico / Titular';
-    if (role === CohortRole.Professor) return 'Profesor Titular';
-    if (role === CohortRole.ReadOnlyProfessor) return 'Profesor (Solo Lectura)';
-    return 'Profesor Asignado';
+    if (role === CohortRole.Manager) return this.i18n.t('courses.card.roles.manager');
+    if (role === CohortRole.Professor) return this.i18n.t('courses.card.roles.professor');
+    if (role === CohortRole.ReadOnlyProfessor) return this.i18n.t('courses.card.roles.readOnly');
+    return this.i18n.t('courses.card.roles.assigned');
   });
 
   readonly formattedStartDate = computed<string>(() => {

@@ -1,6 +1,6 @@
 <div class="participants-page">
   <!-- Selector de Vistas Segmentadas -->
-  <div class="view-tabs" role="tablist" aria-label="Vistas de participantes e invitaciones">
+  <div class="view-tabs" role="tablist" [attr.aria-label]="'courses.participants.viewTabsAria' | t">
     <generic-button
       [variant]="activeViewTab() === 'participants' ? 'primary' : 'ghost'"
       size="sm"
@@ -8,8 +8,8 @@
       [attr.aria-selected]="activeViewTab() === 'participants'"
       (click)="selectViewTab('participants')"
     >
-      <generic-icon name="user" [size]="14" label="Participantes" />
-      Participantes ({{ totalElements() }})
+      <generic-icon name="user" [size]="14" [label]="'courses.participants.participantsTab' | t" />
+      {{ 'courses.participants.participantsTabCount' | t: { count: totalElements() } }}
     </generic-button>
     <generic-button
       [variant]="activeViewTab() === 'invitations' ? 'secondary' : 'ghost'"
@@ -18,30 +18,29 @@
       [attr.aria-selected]="activeViewTab() === 'invitations'"
       (click)="selectViewTab('invitations')"
     >
-      <generic-icon name="bell" [size]="14" label="Invitaciones" />
-      Invitaciones
+      <generic-icon name="bell" [size]="14" [label]="'courses.participants.invitationsTab' | t" />
+      {{ 'courses.participants.invitationsTab' | t }}
     </generic-button>
   </div>
 
   @if (activeViewTab() === 'participants') {
     <header class="page-header">
       <div class="title-group">
-        <h1 class="page-title">Participantes de la Cohorte</h1>
-        <p class="page-subtitle">
-          Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e
-          importa o exporta padrones.
-        </p>
+        <h1 class="page-title">{{ 'courses.participants.title' | t }}</h1>
+        <p class="page-subtitle">{{ 'courses.participants.subtitle' | t }}</p>
       </div>
     </header>
-    <section class="toolbar-section" aria-label="Búsqueda y filtros">
+    <section class="toolbar-section" [attr.aria-label]="'courses.participants.toolbarAria' | t">
       <div class="toolbar-primary-row">
         <div class="search-box">
-          <label for="participant-search" class="sr-only">Buscar por nombre o email</label>
+          <label for="participant-search" class="sr-only">
+            {{ 'courses.participants.searchLabel' | t }}
+          </label>
           <input
             id="participant-search"
             type="search"
             class="search-input"
-            placeholder="Buscar por nombre o correo..."
+            [placeholder]="'courses.participants.searchPlaceholder' | t"
             [value]="searchTerm()"
             (input)="onSearchInput($event)"
           />
@@ -51,12 +50,12 @@
           <generic-button
             variant="primary"
             size="sm"
-            aria-label="Cargar alumnos al padrón"
+            [attr.aria-label]="'courses.participants.uploadAria' | t"
             (click)="openImportModal()"
           >
             <span class="filter-btn-content">
               <generic-icon name="upload" [size]="14" label="" />
-              Cargar alumnos
+              {{ 'courses.participants.upload' | t }}
             </span>
           </generic-button>
 
@@ -64,12 +63,15 @@
             variant="ghost"
             size="sm"
             [disabled]="isExporting()"
-            aria-label="Exportar participantes a archivo CSV"
+            [attr.aria-label]="'courses.participants.exportAria' | t"
             (click)="exportCsv()"
           >
             <span class="filter-btn-content">
               <generic-icon name="folder" [size]="14" label="" />
-              {{ isExporting() ? 'Exportando...' : 'Exportar CSV' }}
+              {{
+                (isExporting() ? 'courses.participants.exporting' : 'courses.participants.export')
+                  | t
+              }}
             </span>
           </generic-button>
 
@@ -80,7 +82,7 @@
               size="sm"
               (click)="toggleSortMenu()"
               [attr.aria-expanded]="isSortMenuOpen()"
-              aria-label="Abrir opciones de ordenamiento"
+              [attr.aria-label]="'courses.participants.sortAria' | t"
             >
               <span class="filter-btn-content">
                 <svg
@@ -100,7 +102,7 @@
                   <path d="m21 8-4-4-4 4" />
                   <path d="M17 4v16" />
                 </svg>
-                Ordenar por
+                {{ 'courses.participants.sortBy' | t }}
                 <svg
                   class="chevron-icon"
                   [class.rotated]="isSortMenuOpen()"
@@ -136,7 +138,7 @@
                       [class.active]="sortBy() === opt.value"
                       (click)="selectSort(opt.value)"
                     >
-                      {{ opt.label }}
+                      {{ opt.label | t }}
                       @if (sortBy() === opt.value) {
                         <span class="check-icon">✓</span>
                       }
@@ -154,7 +156,7 @@
               size="sm"
               (click)="toggleFilterMenu()"
               [attr.aria-expanded]="isFilterMenuOpen()"
-              aria-label="Abrir opciones de filtrado"
+              [attr.aria-label]="'courses.participants.filterAria' | t"
             >
               <span class="filter-btn-content">
                 <svg
@@ -171,7 +173,7 @@
                 >
                   <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
                 </svg>
-                Filtrar
+                {{ 'courses.participants.filter' | t }}
                 @if (activeFiltersCount() > 0) {
                   <span class="active-filters-badge">{{ activeFiltersCount() }}</span>
                 }
@@ -211,7 +213,7 @@
                     [attr.aria-expanded]="expandedSection() === 'role'"
                   >
                     <span class="menu-header-label">
-                      Rol
+                      {{ 'courses.participants.role' | t }}
                       @if (roleFilter()) {
                         <span class="selected-pill">{{ getRoleLabel(roleFilter()) }}</span>
                       }
@@ -242,7 +244,7 @@
                         [class.active]="roleFilter() === ''"
                         (click)="selectRole('')"
                       >
-                        Todos los roles
+                        {{ 'courses.participants.allRoles' | t }}
                         @if (roleFilter() === '') {
                           <span class="check-icon">✓</span>
                         }
@@ -253,7 +255,7 @@
                         [class.active]="roleFilter() === 'STUDENT'"
                         (click)="selectRole('STUDENT')"
                       >
-                        Estudiantes
+                        {{ 'courses.participants.students' | t }}
                         @if (roleFilter() === 'STUDENT') {
                           <span class="check-icon">✓</span>
                         }
@@ -264,7 +266,7 @@
                         [class.active]="roleFilter() === 'PROFESSOR'"
                         (click)="selectRole('PROFESSOR')"
                       >
-                        Profesores Titulares/Adjuntos
+                        {{ 'courses.participants.professors' | t }}
                         @if (roleFilter() === 'PROFESSOR') {
                           <span class="check-icon">✓</span>
                         }
@@ -275,7 +277,7 @@
                         [class.active]="roleFilter() === 'PROFESSOR_READ_ONLY'"
                         (click)="selectRole('PROFESSOR_READ_ONLY')"
                       >
-                        Profesores Observadores
+                        {{ 'courses.participants.observers' | t }}
                         @if (roleFilter() === 'PROFESSOR_READ_ONLY') {
                           <span class="check-icon">✓</span>
                         }
@@ -286,7 +288,7 @@
                         [class.active]="roleFilter() === 'GESTOR'"
                         (click)="selectRole('GESTOR')"
                       >
-                        Gestores
+                        {{ 'courses.participants.managers' | t }}
                         @if (roleFilter() === 'GESTOR') {
                           <span class="check-icon">✓</span>
                         }
@@ -306,7 +308,7 @@
                     [attr.aria-expanded]="expandedSection() === 'group'"
                   >
                     <span class="menu-header-label">
-                      Grupo
+                      {{ 'courses.participants.group' | t }}
                       @if (groupFilter()) {
                         <span class="selected-pill">{{ getGroupDisplayLabel(groupFilter()) }}</span>
                       }
@@ -337,7 +339,7 @@
                         [class.active]="groupFilter() === ''"
                         (click)="selectGroup('')"
                       >
-                        Todos los grupos
+                        {{ 'courses.participants.allGroups' | t }}
                         @if (groupFilter() === '') {
                           <span class="check-icon">✓</span>
                         }
@@ -348,7 +350,7 @@
                         [class.active]="groupFilter() === 'UNASSIGNED'"
                         (click)="selectGroup('UNASSIGNED')"
                       >
-                        Sin grupo asignado
+                        {{ 'courses.participants.unassigned' | t }}
                         @if (groupFilter() === 'UNASSIGNED') {
                           <span class="check-icon">✓</span>
                         }
@@ -381,7 +383,7 @@
                     [attr.aria-expanded]="expandedSection() === 'status'"
                   >
                     <span class="menu-header-label">
-                      Estado
+                      {{ 'courses.participants.status' | t }}
                       @if (statusFilter()) {
                         <span class="selected-pill">
                           {{ getStatusFilterLabel(statusFilter()) }}
@@ -414,7 +416,7 @@
                         [class.active]="statusFilter() === ''"
                         (click)="selectStatus('')"
                       >
-                        Todos los estados
+                        {{ 'courses.participants.allStatuses' | t }}
                         @if (statusFilter() === '') {
                           <span class="check-icon">✓</span>
                         }
@@ -425,7 +427,7 @@
                         [class.active]="statusFilter() === 'ACTIVE'"
                         (click)="selectStatus('ACTIVE')"
                       >
-                        Activos
+                        {{ 'courses.participants.activeFilter' | t }}
                         @if (statusFilter() === 'ACTIVE') {
                           <span class="check-icon">✓</span>
                         }
@@ -436,7 +438,7 @@
                         [class.active]="statusFilter() === 'INACTIVE'"
                         (click)="selectStatus('INACTIVE')"
                       >
-                        Inactivos
+                        {{ 'courses.participants.inactiveFilter' | t }}
                         @if (statusFilter() === 'INACTIVE') {
                           <span class="check-icon">✓</span>
                         }
@@ -449,7 +451,7 @@
                   <div class="menu-divider"></div>
                   <div class="menu-footer">
                     <button type="button" class="clear-filters-btn" (click)="clearAllFilters()">
-                      Limpiar filtros
+                      {{ 'courses.participants.clearFilters' | t }}
                     </button>
                   </div>
                 }
@@ -469,7 +471,7 @@
 
     @if (isLoading()) {
       <div class="loading-state">
-        <generic-spinner label="Cargando nómina de participantes..." size="md" />
+        <generic-spinner [label]="'courses.participants.loading' | t" size="md" />
       </div>
     } @else if (hasError()) {
       <generic-empty-state [title]="errorTitle()" [description]="errorMessage()" />
@@ -484,11 +486,15 @@
         [totalPages]="totalPages()"
         [total]="totalElements()"
         [canEdit]="canWrite()"
-        [emptyTitle]="hasActiveFilters() ? 'Sin coincidencias' : 'No hay participantes'"
+        [emptyTitle]="
+          hasActiveFilters()
+            ? 'courses.participants.noMatchesTitle'
+            : 'courses.participants.emptyTitle'
+        "
         [emptyDescription]="
           hasActiveFilters()
-            ? 'No se encontraron participantes que coincidan con los filtros aplicados. Probá ajustar la búsqueda, rol, grupo o estado.'
-            : 'No hay participantes registrados en esta cohorte.'
+            ? 'courses.participants.noMatchesDescription'
+            : 'courses.participants.emptyDescription'
         "
         (pageChange)="onPageChange($event)"
         (changeRole)="onDirectRoleChange($event)"
@@ -501,7 +507,7 @@
     @if (statusModalParticipant()) {
       <generic-modal
         [open]="true"
-        title="Dar de baja al participante"
+        [title]="'courses.participants.withdrawTitle' | t"
         tone="red"
         size="md"
         [dismissable]="!isSubmittingStatus()"
@@ -517,29 +523,28 @@
             </div>
             @if (statusModalParticipant()!.studentNumber) {
               <div class="participant-legajo">
-                Legajo: {{ statusModalParticipant()!.studentNumber }}
+                {{
+                  'courses.participants.studentNumber'
+                    | t: { value: statusModalParticipant()!.studentNumber ?? '' }
+                }}
               </div>
             }
           </div>
 
-          <generic-callout tone="danger" title="Acción irreversible y auditada">
-            <p>
-              El alumno dejará de participar en la cursada y perderá el acceso a las entregas de
-              esta cohorte. La baja queda registrada de forma auditada con tu usuario, fecha y el
-              motivo que ingreses a continuación.
-            </p>
+          <generic-callout tone="danger" [title]="'courses.participants.irreversibleTitle' | t">
+            <p>{{ 'courses.participants.irreversibleBody' | t }}</p>
           </generic-callout>
 
           @if (statusModalError()) {
-            <generic-callout tone="danger" title="Error">
+            <generic-callout tone="danger" [title]="'courses.participants.errorTitle' | t">
               <p>{{ statusModalError() }}</p>
             </generic-callout>
           }
 
           <div class="reason-field-group">
             <generic-textarea
-              label="Motivo de la baja"
-              placeholder="Ingresá la justificación o motivo de la baja (obligatorio, ej. abandono de cursada, solicitud del alumno)..."
+              [label]="'courses.participants.reason' | t"
+              [placeholder]="'courses.participants.reasonPlaceholder' | t"
               [rows]="3"
               [showCount]="true"
               [maxLength]="500"
@@ -548,7 +553,7 @@
               (valueChange)="onWithdrawReasonChange($event)"
             />
             @if (statusReasonTouched() && !statusWithdrawReason().trim()) {
-              <span class="reason-error-msg">El motivo de la baja es obligatorio.</span>
+              <span class="reason-error-msg">{{ 'courses.participants.reasonRequired' | t }}</span>
             }
           </div>
         </div>
@@ -560,7 +565,7 @@
             [disabled]="isSubmittingStatus()"
             (click)="closeStatusModal()"
           >
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button
             type="button"
@@ -568,7 +573,12 @@
             [disabled]="isSubmittingStatus()"
             (click)="confirmStatusChange()"
           >
-            {{ isSubmittingStatus() ? 'Dando de baja...' : 'Confirmar baja' }}
+            {{
+              (isSubmittingStatus()
+                ? 'courses.settings.deleting'
+                : 'courses.participants.confirmWithdraw'
+              ) | t
+            }}
           </generic-button>
         </div>
       </generic-modal>

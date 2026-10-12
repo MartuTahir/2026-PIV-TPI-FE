@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 import {
   SectionResponse,
   VisibilityConfig,
@@ -9,8 +11,10 @@ import {
 } from '../../data-access/section.models';
 
 interface VisibilityAction {
+  /** i18n key of the action label. */
   label: string;
   icon: 'lock' | 'check';
+  /** i18n key of the screen-reader label; takes the section `title` param. */
   ariaLabel: string;
 }
 
@@ -22,7 +26,7 @@ interface VisibilityAction {
 @Component({
   selector: 'app-section-card',
   standalone: true,
-  imports: [GenericBadge, GenericButton, GenericIcon],
+  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
   template: `
     <article
       class="section-card"
@@ -43,11 +47,11 @@ interface VisibilityAction {
           [tone]="visibility().tone"
           appearance="solid"
           size="sm"
-          [attr.aria-label]="visibility().ariaLabel"
+          [attr.aria-label]="visibility().ariaLabel | t"
         >
           <span class="badge-content">
             <generic-icon [name]="visibility().icon" [size]="14" />
-            <span class="badge-text">{{ visibility().label }}</span>
+            <span class="badge-text">{{ visibility().label | t }}</span>
           </span>
         </generic-badge>
       </header>
@@ -56,17 +60,27 @@ interface VisibilityAction {
         @if (section().description) {
           <p class="section-description">{{ section().description }}</p>
         } @else {
-          <p class="section-description empty">Sin descripción.</p>
+          <p class="section-description empty">{{ 'courses.sectionCard.noDescription' | t }}</p>
         }
 
         <div class="section-meta">
-          <span class="meta-chip" [attr.aria-label]="'Orden: ' + (section().orderIndex + 1)">
+          <span
+            class="meta-chip"
+            [attr.aria-label]="
+              'courses.sectionListCard.orderAria' | t: { order: section().orderIndex + 1 }
+            "
+          >
             <generic-icon name="scroll" [size]="14" />
-            Orden {{ section().orderIndex + 1 }}
+            {{ 'courses.sectionListCard.order' | t: { order: section().orderIndex + 1 } }}
           </span>
-          <span class="meta-chip" [attr.aria-label]="activityCountLabel()">
+          <span
+            class="meta-chip"
+            [attr.aria-label]="
+              'courses.sectionListCard.activitiesAria' | t: { count: section().activeActivityCount }
+            "
+          >
             <generic-icon name="quiz" [size]="14" />
-            {{ section().activeActivityCount }} actividad(es) activa(s)
+            {{ 'courses.sectionListCard.activities' | t: { count: section().activeActivityCount } }}
           </span>
         </div>
       </div>
@@ -75,38 +89,38 @@ interface VisibilityAction {
         <generic-button
           variant="ghost"
           size="sm"
-          [attr.aria-label]="'Ver detalle de la sección ' + section().title"
+          [attr.aria-label]="'courses.sectionListCard.viewAria' | t: { title: section().title }"
           (click)="onViewSection()"
         >
-          Ver detalle
+          {{ 'courses.sectionListCard.view' | t }}
         </generic-button>
         @if (canWrite()) {
           <generic-button
             variant="ghost"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="visibilityAction().ariaLabel"
+            [attr.aria-label]="visibilityAction().ariaLabel | t: { title: section().title }"
             (click)="onToggleVisibility()"
           >
-            {{ visibilityAction().label }}
+            {{ visibilityAction().label | t }}
           </generic-button>
           <generic-button
             variant="primary"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="'Editar la sección ' + section().title"
+            [attr.aria-label]="'courses.sectionListCard.editAria' | t: { title: section().title }"
             (click)="onEditSection()"
           >
-            Editar
+            {{ 'courses.sectionListCard.edit' | t }}
           </generic-button>
           <generic-button
             variant="magenta"
             size="sm"
             [disabled]="busy()"
-            [attr.aria-label]="'Dar de baja la sección ' + section().title"
+            [attr.aria-label]="'courses.sectionListCard.deleteAria' | t: { title: section().title }"
             (click)="onDeleteSection()"
           >
-            Dar de baja
+            {{ 'courses.sectionCard.menu.delete' | t }}
           </generic-button>
         }
       </footer>
@@ -242,23 +256,18 @@ export class SectionCardComponent {
 
   /** Descriptor for the show/hide action, based on the current visibility. */
   readonly visibilityAction = computed<VisibilityAction>(() => {
-    const title = this.section().title;
     return this.section().isVisible
       ? {
-          label: 'Ocultar',
+          label: 'courses.sectionCard.menu.hide',
           icon: 'lock',
-          ariaLabel: `Ocultar la sección ${title} a los estudiantes`,
+          ariaLabel: 'courses.sectionListCard.hideAria',
         }
       : {
-          label: 'Mostrar',
+          label: 'courses.sectionCard.menu.show',
           icon: 'check',
-          ariaLabel: `Mostrar la sección ${title} a los estudiantes`,
+          ariaLabel: 'courses.sectionListCard.showAria',
         };
   });
-
-  readonly activityCountLabel = computed<string>(
-    () => `${this.section().activeActivityCount} actividades activas`,
-  );
 
   onViewSection(): void {
     this.viewSection.emit(this.section());

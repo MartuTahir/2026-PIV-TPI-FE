@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -14,7 +22,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { CourseContent } from '../../data-access/course-content.models';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseContent, contentTypeLabel } from '../../data-access/course-content.models';
 
 export interface ExternalContentFormValue {
   type: 'LINK' | 'VIDEO_EXTERNAL';
@@ -37,43 +46,51 @@ export interface ExternalContentFormValue {
     GenericProgress,
     GenericSelect,
     GenericSpinner,
+    TPipe,
   ],
   template: `
     <section class="resources-editor" aria-labelledby="resources-title">
       <header>
-        <h2 id="resources-title">Recursos de la sección</h2>
-        <p>Publicá archivos, enlaces o videos externos para los estudiantes.</p>
+        <h2 id="resources-title">{{ 'courses.resourcesEditor.title' | t }}</h2>
+        <p>{{ 'courses.resourcesEditor.subtitle' | t }}</p>
       </header>
 
       @if (requestError()) {
-        <generic-callout tone="danger" title="No se pudo completar la operación">
+        <generic-callout tone="danger" [title]="'courses.resourcesEditor.errorTitle' | t">
           <p>{{ requestError() }}</p>
         </generic-callout>
       }
 
       @if (uploading()) {
         <section class="upload-state" aria-live="polite" aria-busy="true">
-          <generic-progress [value]="1" [max]="3" label="Publicando recurso" [showValue]="true" />
-          <p>Estamos subiendo y confirmando el recurso. No cierres esta página.</p>
+          <generic-progress
+            [value]="1"
+            [max]="3"
+            [label]="'courses.resourcesEditor.publishing' | t"
+            [showValue]="true"
+          />
+          <p>{{ 'courses.resourcesEditor.uploadingHint' | t }}</p>
         </section>
       } @else {
         <section class="publish-panel" aria-labelledby="publish-title">
-          <h3 id="publish-title">Agregar un recurso</h3>
+          <h3 id="publish-title">{{ 'courses.resourcesEditor.addTitle' | t }}</h3>
           <generic-select
-            label="Tipo de recurso"
-            [options]="resourceTypeOptions"
+            [label]="'courses.resourcesEditor.type' | t"
+            [options]="resourceTypeOptions()"
             [value]="selectedType()"
             (valueChange)="setSelectedType($event)"
           />
           @if (selectedType() === 'FILE') {
             <generic-button variant="primary" (click)="fileModalOpen.set(true)">
-              Elegir archivo
+              {{ 'courses.resourcesEditor.chooseFile' | t }}
             </generic-button>
-            <p class="hint">
-              PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.
-            </p>
+            <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
           } @else {
-            <generic-input label="Título" [value]="title()" (valueChange)="title.set($event)" />
+            <generic-input
+              [label]="'courses.sectionForm.title' | t"
+              [value]="title()"
+              (valueChange)="title.set($event)"
+            />
             <generic-input
               label="URL"
               type="url"
@@ -82,7 +99,7 @@ export interface ExternalContentFormValue {
               (valueChange)="externalUrl.set($event)"
             />
             <generic-button variant="primary" (click)="submitExternal()">
-              Publicar recurso
+              {{ 'courses.resourcesEditor.publishResource' | t }}
             </generic-button>
           }
         </section>
@@ -90,28 +107,28 @@ export interface ExternalContentFormValue {
 
       <generic-modal
         [open]="fileModalOpen()"
-        title="Subir archivo"
-        subtitle="El archivo se publicará en esta sección."
-        closeLabel="Cerrar selección de archivo"
+        [title]="'courses.resourcesEditor.uploadTitle' | t"
+        [subtitle]="'courses.resourcesEditor.uploadSubtitle' | t"
+        [closeLabel]="'courses.resourcesEditor.closeUpload' | t"
         (openChange)="onFileModalOpenChange($event)"
       >
         <div class="file-picker-content">
           <generic-import-button
-            label="Seleccionar archivo"
+            [label]="'courses.resourcesEditor.selectFile' | t"
             accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp"
             [multiple]="false"
             (filesSelected)="selectFiles($event)"
           />
-          <p class="hint">PDF, Word, Excel, PowerPoint, CSV, TXT, PNG, JPG o WEBP. Máximo 20 MB.</p>
+          <p class="hint">{{ 'courses.resourcesEditor.fileHint' | t }}</p>
           @if (selectedFiles()[0]; as selectedFile) {
             <p class="selected-file" role="status">
-              Archivo seleccionado:
+              {{ 'courses.resourcesEditor.selectedFile' | t }}
               <strong>{{ selectedFile.name }}</strong>
             </p>
           }
         </div>
         <generic-button footer variant="ghost" type="button" (click)="closeFileModal()">
-          Cancelar
+          {{ 'courses.common.cancel' | t }}
         </generic-button>
         <generic-button
           footer
@@ -120,7 +137,7 @@ export interface ExternalContentFormValue {
           [disabled]="selectedFiles().length !== 1"
           (click)="submitFile()"
         >
-          Publicar archivo
+          {{ 'courses.resourcesEditor.publishFile' | t }}
         </generic-button>
       </generic-modal>
 
@@ -129,13 +146,15 @@ export interface ExternalContentFormValue {
         aria-labelledby="published-resources-title"
         [attr.aria-busy]="loading()"
       >
-        <h3 id="published-resources-title">Recursos publicados</h3>
+        <h3 id="published-resources-title">{{ 'courses.resourcesEditor.published' | t }}</h3>
         @if (loading()) {
-          <div class="loading"><generic-spinner label="Cargando recursos de la sección..." /></div>
+          <div class="loading">
+            <generic-spinner [label]="'courses.resourcesEditor.loading' | t" />
+          </div>
         } @else if (contents().length === 0) {
           <generic-empty-state
-            title="Todavía no hay recursos"
-            description="Cuando publiques un archivo, enlace o video, aparecerá aquí."
+            [title]="'courses.resourcesEditor.emptyTitle' | t"
+            [description]="'courses.resourcesEditor.emptyDescription' | t"
           />
         } @else {
           <ul>
@@ -143,12 +162,12 @@ export interface ExternalContentFormValue {
               <li>
                 <div>
                   <strong>{{ content.title }}</strong>
-                  <span>{{ contentTypeLabel(content.type) }} · {{ content.status }}</span>
+                  <span>{{ contentTypeLabel(content.type) | t }} · {{ content.status }}</span>
                 </div>
                 <div class="resource-actions">
                   @if (content.externalUrl; as url) {
                     <a [href]="url" target="_blank" rel="noopener noreferrer">
-                      Abrir
+                      {{ 'courses.resourcesEditor.open' | t }}
                       <span class="sr-only">{{ content.title }}</span>
                     </a>
                   }
@@ -157,7 +176,7 @@ export interface ExternalContentFormValue {
                     size="sm"
                     (click)="deleteRequested.emit(content.id)"
                   >
-                    Eliminar
+                    {{ 'courses.links.delete' | t }}
                   </generic-button>
                 </div>
               </li>
@@ -276,16 +295,20 @@ export class SectionResourcesEditorComponent {
   readonly externalSubmitted = output<ExternalContentFormValue>();
   readonly deleteRequested = output<string>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly fileModalOpen = signal(false);
   readonly selectedFiles = signal<File[]>([]);
   readonly selectedType = signal<'FILE' | 'LINK' | 'VIDEO_EXTERNAL'>('FILE');
   readonly title = signal('');
   readonly externalUrl = signal('');
-  readonly resourceTypeOptions: GenericSelectOption[] = [
-    { value: 'FILE', label: 'Archivo' },
-    { value: 'LINK', label: 'Enlace' },
-    { value: 'VIDEO_EXTERNAL', label: 'Video externo' },
-  ];
+  readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['FILE', 'LINK', 'VIDEO_EXTERNAL'] as const).map(value => ({
+      value,
+      label: this.i18n.t(contentTypeLabel(value)),
+    }));
+  });
 
   setSelectedType(value: string): void {
     if (value === 'FILE' || value === 'LINK' || value === 'VIDEO_EXTERNAL')
@@ -326,7 +349,8 @@ export class SectionResourcesEditorComponent {
     });
   }
 
+  /** i18n key of the label of a content type. */
   contentTypeLabel(type: CourseContent['type']): string {
-    return type === 'FILE' ? 'Archivo' : type === 'LINK' ? 'Enlace' : 'Video externo';
+    return contentTypeLabel(type);
   }
 }

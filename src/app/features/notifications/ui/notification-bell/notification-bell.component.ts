@@ -18,10 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
-import {
-  chatNotificationAuthorId,
-  chatNotificationTitle,
-} from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
 import type { UserNotification } from '../../data-access/models/notification.model';
 import { NotificationsService } from '../../data-access/services/notifications.service';
 

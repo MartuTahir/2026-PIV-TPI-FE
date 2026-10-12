@@ -1,3 +1,5 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { Provider, Signal, computed, signal } from '@angular/core';
 
 import es from '../../../assets/i18n/es.json';
@@ -57,7 +59,16 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
   );
 }
 
+/**
+ * `FakeI18nPort` backed by the real Spanish dictionary, for plain functions tested outside a TestBed.
+ * Registers `es-AR` like `provideI18n()` does, so pipes formatting with `locale()` work in specs.
+ */
+export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
+  registerLocaleData(localeEsAr, 'es-AR');
+  return new FakeI18nPort({ ...flatten(es), ...extra });
+}
+
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
 export function provideSpanishI18n(extra: Record<string, string> = {}): Provider {
-  return provideFakeI18n({ ...flatten(es), ...extra });
+  return { provide: I18nPort, useValue: spanishI18n(extra) };
 }
