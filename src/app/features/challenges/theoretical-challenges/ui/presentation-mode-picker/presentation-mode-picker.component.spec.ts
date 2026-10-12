@@ -38,7 +38,9 @@ describe('PresentationModePickerComponent', () => {
 
     expect(fixture.componentInstance.value()).toBe('ARCADE');
     expect(radio(host, 'ARCADE').checked).toBe(true);
-    expect(host.textContent).toContain('mundo del roadmap');
+    // The scene comes from the roadmap world: there is nothing to choose for it here.
+    expect(host.querySelectorAll('input[type="radio"]').length).toBe(2);
+    expect(host.querySelector('select')).toBeNull();
   });
 
   it('goes back to the classic mode from the arcade', () => {

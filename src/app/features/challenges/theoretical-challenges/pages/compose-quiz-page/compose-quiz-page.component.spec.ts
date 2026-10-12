@@ -271,6 +271,59 @@ describe('ComposeQuizPageComponent', () => {
     expect(values).toContain('MISSING_WORD');
   });
 
+  it('puts new questions at the top of the list, in the order they were added', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.quantityInput.set('2');
+    page.addDrafts();
+    page.pendingDraftType.set('NUMERIC');
+    page.addDrafts();
+    fixture.detectChanges();
+
+    expect(
+      page.selected().map(selection => (selection.kind === 'draft' ? selection.type : 'bank')),
+    ).toEqual(['NUMERIC', 'TRUE_FALSE', 'TRUE_FALSE', 'bank']);
+    expect(element.querySelector('#question-card-0 app-theory-item-form')).not.toBeNull();
+  });
+
+  it('previews a new question like a bank one once the professor marks it ready', () => {
+    start();
+    page.pendingDraftType.set('TRUE_FALSE');
+    page.addDrafts();
+    fixture.detectChanges();
+    const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+      .componentInstance as TheoryItemFormComponent;
+    form.statement.set('El sol es una estrella');
+    page.setPoints(0, '100');
+    fixture.detectChanges();
+    const card = (): HTMLElement => element.querySelector<HTMLElement>('#question-card-0')!;
+
+    // While it is being written there is the editor, not a preview.
+    expect(card().querySelector('generic-disclosure')).toBeNull();
+
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+
+    const preview = card().querySelector('generic-disclosure');
+    expect(preview?.getAttribute('title') ?? preview?.textContent).toContain('Vista previa');
+    const view = preview?.querySelector('app-theory-question-view');
+    expect(view?.textContent).toContain('El sol es una estrella');
+    expect(view?.textContent).toContain('Verdadero');
+    expect(view?.textContent).toContain('100,00 pts');
+  });
+
+  it('opens the preview of a chosen question from its arrow alone', () => {
+    start();
+    page.addItem(firstQuestion);
+    fixture.detectChanges();
+
+    const preview = element.querySelector('#question-card-0 generic-disclosure');
+    expect(preview?.classList.contains('arrow-only')).toBe(true);
+    expect(preview?.getAttribute('summary') ?? '').toBe('');
+    expect(preview?.textContent).not.toContain('Cómo verá esta pregunta el estudiante');
+  });
+
   it('creates an inline question in the bank before composing the quiz', () => {
     start();
     page.pendingDraftType.set('TRUE_FALSE');
@@ -617,14 +670,14 @@ describe('ComposeQuizPageComponent', () => {
     const items = page.navigatorItems();
     expect(items.length).toBe(2);
 
-    expect(items[0].statement).toBe(firstQuestion.statement);
-    expect(items[0].kind).toBe('bank');
-    expect(items[0].isComplete).toBe(true);
-    expect(items[0].points).toBe('50');
+    expect(items[0].kind).toBe('draft');
+    expect(items[0].isComplete).toBe(false);
+    expect(items[0].points).toBe('');
 
-    expect(items[1].kind).toBe('draft');
-    expect(items[1].isComplete).toBe(false);
-    expect(items[1].points).toBe('');
+    expect(items[1].statement).toBe(firstQuestion.statement);
+    expect(items[1].kind).toBe('bank');
+    expect(items[1].isComplete).toBe(true);
+    expect(items[1].points).toBe('50');
   });
 
   it('highlights the target question card and sets activeQuestionIndex on jump', () => {
@@ -810,6 +863,169 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(firstQuestion);
 
       expect(page.arcadeMechanic(page.selected()[0])).toBeNull();
+    });
+  });
+
+  describe('step by step composition', () => {
+    const panel = (id: string): HTMLElement =>
+      element.querySelector<HTMLElement>(`[data-step="${id}"]`)!;
+    const visiblePanels = (): string[] =>
+      Array.from(element.querySelectorAll<HTMLElement>('[data-step]'))
+        .filter(node => !node.hidden)
+        .map(node => node.dataset['step']!);
+    const footerButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLButtonElement>('.step-footer button')).find(
+        button => button.textContent?.trim() === label,
+      );
+
+    it('shows the four steps in order and starts on the game mode', () => {
+      start();
+
+      expect(page.steps().map(step => step.label)).toEqual([
+        'Modo de juego',
+        'Preguntas',
+        'Puntaje',
+        'Revisar y guardar',
+      ]);
+      expect(element.querySelector('generic-stepper')).not.toBeNull();
+      expect(visiblePanels()).toEqual(['mode']);
+    });
+
+    it('lets the stepper say what the steps are, without a description under the title', () => {
+      start();
+
+      expect(element.querySelector('.page-description')).toBeNull();
+      expect(element.textContent).not.toContain('Reuní las preguntas');
+    });
+
+    it('keeps the game mode apart from the questions', () => {
+      start();
+
+      expect(panel('mode').querySelector('app-quiz-mode-step')).not.toBeNull();
+      expect(panel('mode').querySelector('.question-list, .empty-frame')).toBeNull();
+      expect(panel('questions').querySelector('app-quiz-mode-step')).toBeNull();
+    });
+
+    it('does not let the professor past the questions step without questions', () => {
+      start();
+      page.nextStep();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['questions']);
+      expect(footerButton('Siguiente')?.disabled).toBe(true);
+      expect(element.querySelector('.step-footer')?.textContent).toContain(
+        'Agregá al menos una pregunta',
+      );
+      expect(page.steps()[2].locked).toBe(true);
+      expect(page.steps()[3].locked).toBe(true);
+
+      page.nextStep();
+      page.goToStep(3);
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['questions']);
+    });
+
+    it('moves the points out of the question cards into the points step', () => {
+      start();
+      page.addItem(firstQuestion);
+      fixture.detectChanges();
+
+      expect(panel('questions').querySelector('.points-field')).toBeNull();
+      expect(panel('points').querySelectorAll('app-quiz-points-step generic-input').length).toBe(1);
+    });
+
+    it('walks forward to the review and saves only from there', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.nextStep();
+      page.nextStep();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['points']);
+      expect(footerButton('Guardar cuestionario')).toBeUndefined();
+      expect(footerButton('Siguiente')?.disabled).toBe(true);
+
+      page.splitPointsEvenly();
+      page.nextStep();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['review']);
+      expect(panel('review').textContent).toContain('Clásico');
+      expect(panel('review').textContent).toContain(firstQuestion.statement);
+      footerButton('Guardar cuestionario')!.click();
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to any earlier step, and the review links to each one', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.splitPointsEvenly();
+      page.goToStep(3);
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['review']);
+
+      page.previousStep();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['points']);
+
+      page.goToStep(3);
+      fixture.detectChanges();
+      const editMode = panel('review').querySelector<HTMLButtonElement>(
+        '[data-edit-step="0"] button',
+      );
+      editMode!.click();
+      fixture.detectChanges();
+      expect(visiblePanels()).toEqual(['mode']);
+    });
+
+    it('keeps an unfinished new question while the professor visits other steps', () => {
+      start();
+      page.goToStep(1);
+      page.pendingDraftType.set('TRUE_FALSE');
+      page.addDrafts();
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+        .componentInstance as TheoryItemFormComponent;
+      form.statement.set('El sol es una estrella');
+
+      page.goToStep(0);
+      fixture.detectChanges();
+      page.goToStep(1);
+      fixture.detectChanges();
+
+      expect(page.draftStatement(page.selected()[0].key)).toBe('El sol es una estrella');
+    });
+
+    it('takes the professor back to the questions when the bank rejects a new one', () => {
+      start();
+      page.pendingDraftType.set('TRUE_FALSE');
+      page.addDrafts();
+      fixture.detectChanges();
+      const form = fixture.debugElement.query(By.directive(TheoryItemFormComponent))
+        .componentInstance as TheoryItemFormComponent;
+      form.statement.set('El sol es una estrella');
+      fixture.detectChanges();
+      page.setPoints(0, '100');
+      createItem.mockReturnValue(
+        throwError(() => ({ error: { message: 'statement: El enunciado ya existe' } })),
+      );
+      page.goToStep(3);
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(visiblePanels()).toEqual(['questions']);
+    });
+
+    it('starts over on the game mode when the page is reused for another challenge', () => {
+      start();
+      page.addItem(firstQuestion);
+      page.goToStep(1);
+
+      fixture.componentRef.setInput('challengeId', '22222222-2222-4222-8222-222222222222');
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(page.currentStep()).toBe(0);
     });
   });
 });

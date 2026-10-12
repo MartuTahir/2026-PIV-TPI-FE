@@ -1295,7 +1295,6 @@
   "myQuiz": {
     "back": "Catálogo de desafíos",
     "title": "Mi cuestionario",
-    "description": "Reuní las preguntas, revisá cómo se ven y asigná el puntaje.",
     "information": {
       "title": "Información del cuestionario",
       "description": "La información disponible corresponde al contrato actual de desafíos teóricos.",
@@ -1306,7 +1305,7 @@
     },
     "questions": {
       "title": "Preguntas",
-      "description": "Agregá preguntas de tu banco, ordenalas y repartí el puntaje.",
+      "description": "Agregá preguntas de tu banco o creá nuevas, y ordenalas.",
       "number": "Pregunta",
       "points": "Puntaje",
       "pointsPlaceholder": "0"
@@ -1438,8 +1437,6 @@
       "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico."
     },
     "mode": {
-      "title": "Modo de juego y navegación",
-      "description": "Elegí cómo lo ve el alumno y si puede volver a preguntas anteriores.",
       "navigation": "Navegación",
       "navigationFree": "Libre",
       "navigationForward": "Solo avanzar",
@@ -1452,6 +1449,34 @@
       "sceneDescription": "El escenario lo pone el mundo del roadmap donde está el desafío.",
       "openAnswersTitle": "Respuestas abiertas",
       "openAnswersDescription": "Tiene respuestas abiertas: el alumno las escribe en el atril, pero va a ver su nota recién cuando las corrijas."
+    },
+    "steps": {
+      "label": "Pasos para armar el cuestionario",
+      "mode": "Modo de juego",
+      "questions": "Preguntas",
+      "points": "Puntaje",
+      "review": "Revisar y guardar",
+      "previous": "Anterior",
+      "next": "Siguiente"
+    },
+    "points": {
+      "title": "Puntaje por pregunta",
+      "description": "Asigná el puntaje de cada pregunta. La suma tiene que llegar exactamente al total de la escala.",
+      "fieldLabel": "Puntaje de la pregunta {{position}}"
+    },
+    "review": {
+      "title": "Revisá el cuestionario",
+      "description": "Así lo va a recibir el alumno. Si algo no está bien, volvé al paso que corresponde.",
+      "mode": "Modo",
+      "scale": "Escala de nota",
+      "total": "Puntaje asignado",
+      "questions": "Preguntas",
+      "edit": "Editar",
+      "blockedTitle": "Todavía no se puede guardar",
+      "modes": {
+        "CLASSIC": "Clásico",
+        "ARCADE": "Arcade"
+      }
     }
   },
   "marketplace": {
