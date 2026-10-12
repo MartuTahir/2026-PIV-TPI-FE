@@ -59,18 +59,33 @@ Partial loads are shown with a warning instead of an empty screen:
 - Closures without an academic result (annulled, expired, abandoned, closed without
   result) use an outlined badge, so an annulled attempt is not read as a failed grade.
 - Annulment is `FAILED` with `closureReason: CANCELLED`. Only known open statuses
-  show the action, labelled with the student's name. Courses must confirm the
-  cohort role as `PROFESSOR` or `GESTOR`; missing roles and read-only professors
-  get no action column. This only hides the control: Motor authorizes the annulment.
+  show the action, labelled with the student's name. The action column appears
+  when the cohort role allows annulment (`PROFESSOR` or `GESTOR`) or when the
+  viewer has the `viewAttemptEvidence` capability on a `PRACTICAL` challenge.
+  The evidence hand-off is offered per attempt row and only for practical
+  challenges: the evidence route belongs to the practical slice, and a
+  theoretical attempt has no evidence route. Annulment itself remains limited
+  to `canWrite` (the `PROFESSOR`/`GESTOR` cohort role). Hiding the control is UX
+  only; the backend enforces authorization.
+
+## Evidence hand-off
+
+The per-row entry point is `EvidenceEntryLinkComponent`, imported through the
+feature barrel at `src/app/features/challenges/index.ts`. It navigates to
+`/challenges/practical/attempts/:intentoId/evidence`; both the control and the
+route guard require the `viewAttemptEvidence` capability. The deprecated Monaco
+workspace no longer offers this entry point.
 
 ## Catalog integration
 
 The catalog breadcrumb returns to `/challenges` and the challenge breadcrumb opens
 `/challenges/:challengeId`. The back link preserves `?challenge=<id>&cohortId=<id>`
 and navigates through the router, without reloading the application. The catalog
-migration is a separate branch: its inbound tracking link and consuming these
-parameters to expand a row must be integrated there. This screen does not modify
-the catalog or shell.
+migration is a separate branch, and the catalog-to-tracking navigation is not
+part of this change; it remains pending follow-up work. The teacher catalog has
+no tracking output, and tracking requires an explicit `cohortId` query parameter.
+The cohort-selection UX for that navigation is still undecided. This screen does
+not modify the catalog or shell.
 
 ## Verification
 

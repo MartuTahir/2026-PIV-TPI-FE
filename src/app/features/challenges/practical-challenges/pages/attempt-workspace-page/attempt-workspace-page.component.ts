@@ -60,7 +60,6 @@ import { EvaluationResultPanelComponent } from '../../ui/evaluation-result-panel
 import { ResolutionSpaceComponent } from '../../ui/resolution-space/resolution-space.component';
 import { AttemptTutorPanelComponent } from '../../ui/attempt-tutor-panel/attempt-tutor-panel.component';
 import { WorkspaceDiffViewerComponent } from '../../ui/workspace-diff-viewer/workspace-diff-viewer.component';
-import { EvidenceEntryLinkComponent } from '../../evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
 /**
@@ -120,7 +119,6 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
     DesktopOnlyNoticeComponent,
     DraftConflictDialogComponent,
     EvaluationResultPanelComponent,
-    EvidenceEntryLinkComponent,
     ResolutionSpaceComponent,
     WorkspaceDiffViewerComponent,
   ],
@@ -196,9 +194,6 @@ const createInitialTutorMessages = (): GenericChatMessage[] => [
                 <header class="workspace__header">
                   <h1 class="workspace__title">{{ attemptData.challengeTitle }}</h1>
                   <div class="workspace__header-actions">
-                    @if (intentoId(); as attemptId) {
-                      <app-evidence-entry-link [intentoId]="attemptId" />
-                    }
                     <app-attempt-status-badge [status]="attemptData.status" />
                   </div>
                 </header>
@@ -612,9 +607,9 @@ export class AttemptWorkspacePageComponent {
   /**
    * Whether the challenge modality is one the workspace can currently host.
    *
-   * `ready` requires this to be true (see {@link resolveWorkspaceState}), so the
-   * evidence entry link — rendered only inside the ready workspace — always opens
-   * a supported coding attempt with captured data; no extra gate is needed there.
+   * `ready` requires this to be true (see {@link resolveWorkspaceState}), so a
+   * workspace that renders always belongs to a supported coding attempt with
+   * captured data; no extra gate is needed downstream.
    */
   readonly modalitySupported = computed(() => isSupportedModality(this.challengeDetail()?.type));
 

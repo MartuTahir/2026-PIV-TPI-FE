@@ -7,6 +7,7 @@ import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -72,6 +73,7 @@ const data: TrackingSnapshot = {
 };
 
 describe('SubmissionTrackingPageComponent', () => {
+  let hasEvidenceCapability = false;
   const response = signal<TrackingSnapshot | undefined>(data);
   const loading = signal(false);
   const error = signal<unknown>(undefined);
@@ -86,6 +88,7 @@ describe('SubmissionTrackingPageComponent', () => {
     reload,
   };
   beforeEach(() => {
+    hasEvidenceCapability = false;
     response.set(data);
     loading.set(false);
     error.set(undefined);
@@ -112,6 +115,13 @@ describe('SubmissionTrackingPageComponent', () => {
           useValue: { resource: (): typeof resource => resource, annul },
         },
         { provide: ToastService, useValue: { success } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'viewAttemptEvidence' && hasEvidenceCapability,
+          },
+        },
       ],
     });
   });
@@ -197,6 +207,75 @@ describe('SubmissionTrackingPageComponent', () => {
     page.openAnnulment(page.rows()[0]);
     expect(page.selected()).toBeNull();
     expect(page.canAnnul(page.rows()[0])).toBe(false);
+  });
+  it('shows the evidence hand-off to a read-only professor with the capability, without annulment', () => {
+    hasEvidenceCapability = true;
+    response.set({ ...data, cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' } });
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(page.columns().map(column => column.key)).toContain('action');
+    expect(element.querySelector('app-evidence-entry-link generic-button')).not.toBeNull();
+    expect(page.annullable(page.rows()[0])).toBe(false);
+    expect(
+      Array.from(element.querySelectorAll('generic-table generic-button')).some(button =>
+        button.textContent?.includes('Anular'),
+      ),
+    ).toBe(false);
+  });
+  it('does not render the evidence hand-off without the capability', () => {
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-evidence-entry-link generic-button')).toBeNull();
+  });
+  it('does not render the evidence hand-off for theoretical challenges', () => {
+    hasEvidenceCapability = true;
+    response.set({
+      ...data,
+      challenge: { ...data.challenge, type: 'THEORETICAL' },
+    });
+    const element = render().nativeElement as HTMLElement;
+
+    expect(element.querySelector('app-evidence-entry-link')).toBeNull();
+  });
+  it('offers no action column for a theoretical challenge a read-only professor may review', () => {
+    hasEvidenceCapability = true;
+    response.set({
+      ...data,
+      challenge: { ...data.challenge, type: 'THEORETICAL' },
+      cohort: { ...data.cohort, professorRole: 'PROFESSOR_READ_ONLY' },
+    });
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(page.showsEvidence()).toBe(false);
+    expect(page.columns().map(column => column.key)).not.toContain('action');
+    expect(element.querySelector('app-evidence-entry-link')).toBeNull();
+  });
+  it('names the student in the per-row evidence control for a practical challenge', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'app-evidence-entry-link button',
+    );
+
+    expect(button).not.toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe('Ver evidencia de Test Student');
+  });
+  it('navigates from a practical attempt row to its evidence panel', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      'app-evidence-entry-link generic-button',
+    );
+
+    expect(link).not.toBeNull();
+    link?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a1', 'evidence']);
   });
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
