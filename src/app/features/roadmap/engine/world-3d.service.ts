@@ -3773,20 +3773,24 @@ export class World3dService {
     else if (model.includes('/rock_')) this.sand(g, 0x9a9ca6, true);
   }
 
+  /**
+   * Takes a group of cloned kit models out of the scene. Clones share their geometry (and the
+   * materials they did not tint) with the asset cache, which frees those itself, so only the
+   * materials this service cloned (`userData.ownedByWorld`) are disposed here.
+   */
   private disposeGroup(group: THREE.Group | null): void {
     if (!group) return;
     this.scene.remove(group);
+    const owned = new Set<THREE.Material>();
     group.traverse(obj => {
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh;
-        mesh.geometry?.dispose();
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach(m => m.dispose());
-        } else {
-          mesh.material?.dispose();
-        }
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (m?.userData['ownedByWorld']) owned.add(m);
       }
     });
+    owned.forEach(m => m.dispose());
   }
 
   /** Brings a Japan kit model to the hexagon pack's scale (on top of the layout's own `s`). */
@@ -3810,10 +3814,32 @@ export class World3dService {
     this.disposeGroup(this.japanCityGroup);
     this.japanCityGroup = null;
 
+    // The skyline is scenery: a model that fails to load or parse must not take the world down
+    try {
+      await this.buildDistantCities(cx, cz, islandR);
+    } catch (err) {
+      this.logger.error('Failed to build the Japan distant cities', err);
+    }
+  }
+
+  private async buildDistantCities(cx: number, cz: number, islandR: number): Promise<void> {
     const cityBase = await this.assets.load(JAPAN_KIT.cityDistant);
     if (this.isDestroyed || this.biome !== 'japan') return;
 
     const group = new THREE.Group();
+    // One tinted copy per source material, shared by all the clusters
+    const tinted = new Map<THREE.Material, THREE.Material>();
+    const tintOf = (src: THREE.Material): THREE.Material => {
+      let mat = tinted.get(src);
+      if (!mat) {
+        mat = src.clone();
+        // Soft aerial perspective tinting matching Japan sky
+        (mat as THREE.MeshStandardMaterial).color?.lerp(new THREE.Color(0xd8b4fe), 0.25);
+        mat.userData['ownedByWorld'] = true;
+        tinted.set(src, mat);
+      }
+      return mat;
+    };
 
     // Place 24 city clusters in two concentric rings around the island
     const count = 24;
@@ -3831,14 +3857,10 @@ export class World3dService {
       cluster.scale.setScalar(0.75 + (i % 3) * 0.2);
       cluster.rotation.y = angle + Math.PI + (i % 4) * 0.25;
 
-      // Soft aerial perspective tinting matching Japan sky
       cluster.traverse(o => {
-        if ((o as THREE.Mesh).isMesh) {
-          const m = o as THREE.Mesh;
-          const mat = (m.material as THREE.MeshStandardMaterial).clone();
-          mat.color.lerp(new THREE.Color(0xd8b4fe), 0.25);
-          m.material = mat;
-        }
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.material = Array.isArray(m.material) ? m.material.map(tintOf) : tintOf(m.material);
       });
 
       group.add(cluster);
@@ -3896,11 +3918,11 @@ export class World3dService {
       this.japanApartmentGroup = null;
     }
     try {
-      const aptModel = await this.assets.load(JAPAN_KIT.apartment);
+      // `load` already hands back a clone of the cached model
+      const apt = await this.assets.load(JAPAN_KIT.apartment);
       if (this.isDestroyed || !this.inStore || this.biome !== 'japan') return;
 
       const group = new THREE.Group();
-      const apt = aptModel.clone();
       const scale = Math.max(0.18, (islandRadius / 15) * 0.18);
       apt.scale.setScalar(scale);
       apt.position.set(this.islandCenterX, -1.02, this.islandCenterZ);
@@ -3909,9 +3931,6 @@ export class World3dService {
 
       this.japanApartmentGroup = group;
       this.scene.add(group);
-    } catch (err) {
-      this.logger.error('Failed to build the Japan apartment environment', err);
-      throw err;
     } finally {
       this.apartmentBuildPromise = null;
     }
