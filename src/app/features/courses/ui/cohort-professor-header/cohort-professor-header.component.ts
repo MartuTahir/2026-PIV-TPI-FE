@@ -66,17 +66,41 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           </span>
         </generic-button>
 
-        <generic-button
-          variant="primary"
-          size="sm"
-          aria-label="Abrir el curso en Modo Aventura Roadmap 3D"
-          (click)="openRoadmap.emit()"
-        >
-          <span class="back-button-content">
-            <generic-icon name="star" [size]="14" />
-            <span>Modo Aventura (Roadmap 3D)</span>
-          </span>
-        </generic-button>
+        <div class="top-actions-right">
+          @if (isGestor() && !isArchived()) {
+            <generic-button
+              variant="primary"
+              size="sm"
+              aria-label="Asignar profesores a este curso"
+              (click)="assignProfessors.emit()"
+            >
+              Asignar profesores
+            </generic-button>
+          }
+
+          @if (canWrite() && !isArchived()) {
+            <generic-button
+              variant="gold"
+              size="sm"
+              aria-label="Gestionar vitrina de recompensas del curso"
+              (click)="manageVitrina.emit()"
+            >
+              Gestionar vitrina
+            </generic-button>
+          }
+
+          <generic-button
+            variant="primary"
+            size="sm"
+            aria-label="Abrir el curso en Modo Aventura Roadmap 3D"
+            (click)="openRoadmap.emit()"
+          >
+            <span class="back-button-content">
+              <generic-icon name="star" [size]="14" />
+              <span>Modo Aventura (Roadmap 3D)</span>
+            </span>
+          </generic-button>
+        </div>
       </div>
 
       <div class="header-grid">
@@ -91,9 +115,9 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             }
             <h1 class="course-title">{{ displayName() }}</h1>
             @if (displayName() !== cohort().courseBaseName) {
-              <span class="course-base-name">{{ cohort().courseBaseName }}</span>
+              <span class="course-base-name">Materia: {{ cohort().courseBaseName }}</span>
             }
-            <div class="badges-row" role="group" aria-label="Estados y permisos de la cohorte">
+            <div class="badges-row" role="group" aria-label="Estados y permisos del curso">
               <generic-badge
                 [tone]="statusInfo().tone"
                 appearance="solid"
@@ -120,8 +144,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             </div>
           </div>
 
-          @if (settings().description) {
-            <p class="course-description">{{ settings().description }}</p>
+          @if (longDescription()) {
+            <p class="course-description">{{ longDescription() }}</p>
           }
 
           <div class="meta-chips-row" aria-label="Información de la cursada">
@@ -306,6 +330,13 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .top-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
       flex-wrap: wrap;
     }
 
@@ -666,17 +697,30 @@ export class CohortProfessorHeaderComponent {
   readonly canWrite = input<boolean>(true);
   readonly isStudent = input<boolean>(false);
   readonly roleLabel = input<string>('Profesor');
+  readonly isGestor = input<boolean>(false);
+  readonly isArchived = input<boolean>(false);
   readonly regenerating = input<boolean>(false);
   readonly regenerateError = input<string>('');
 
   readonly back = output<void>();
   readonly regenerate = output<void>();
   readonly openRoadmap = output<void>();
+  readonly assignProfessors = output<void>();
+  readonly manageVitrina = output<void>();
 
   readonly copySuccess = signal(false);
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
+  readonly longDescription = computed<string>(() => {
+    return (
+      this.cohort().longDescription ??
+      this.settings().longDescription ??
+      this.cohort().courseBaseLongDescription ??
+      this.settings().description ??
+      ''
+    );
+  });
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.ACTIVE;
