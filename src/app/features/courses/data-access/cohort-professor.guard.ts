@@ -22,7 +22,7 @@ const ALLOWED_PROFESSOR_ROLES: ReadonlySet<string> = new Set<string>([
  */
 export const cohortProfessorGuard: CanActivateFn = (
   route: ActivatedRouteSnapshot,
-): Observable<boolean | UrlTree> | UrlTree => {
+): Observable<boolean | UrlTree> | UrlTree | boolean => {
   const router = inject(Router);
   const membershipService = inject(CohortMembershipService);
   const cohortFacade = inject(CohortContextFacade);
@@ -31,6 +31,15 @@ export const cohortProfessorGuard: CanActivateFn = (
     route.paramMap.get(COHORT_ID_PARAM) ?? route.parent?.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
     return router.parseUrl(ACCESS_DENIED_PATH);
+  }
+
+  const cachedMembership = cohortFacade.membership();
+  if (cachedMembership?.courseCohortId === cohortId) {
+    if (!ALLOWED_PROFESSOR_ROLES.has(cachedMembership.role) || !cachedMembership.canRead) {
+      return router.parseUrl(`/courses/${cohortId}/general`);
+    }
+    cohortFacade.loadCohort(cohortId);
+    return true;
   }
 
   return membershipService.getMembership(cohortId).pipe(

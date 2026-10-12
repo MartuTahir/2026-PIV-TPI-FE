@@ -4,6 +4,7 @@
  */
 
 export interface CohortTutorInfo {
+  readonly id?: string;
   readonly name: string;
   readonly email?: string;
   readonly role?: string;
@@ -76,10 +77,16 @@ export function extractTutorsList(
               : undefined;
 
         const isCurrentUser = isTutorCurrentUser({ id, email, name }, currentUser);
-        return { name, email, role, isCurrentUser };
+        return {
+          ...(id !== undefined ? { id } : {}),
+          name,
+          email,
+          role,
+          isCurrentUser,
+        };
       }
       const str = String(p);
       const isCurrentUser = isTutorCurrentUser({ name: str }, currentUser);
-      return { name: str, isCurrentUser };
+      return { id: str, name: str, isCurrentUser };
     });
 }

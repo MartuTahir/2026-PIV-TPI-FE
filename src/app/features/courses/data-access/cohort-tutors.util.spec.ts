@@ -49,12 +49,14 @@ describe('cohort-tutors.util', () => {
       const result = extractTutorsList(settings, currentUser);
       expect(result).toEqual([
         {
+          id: 'user-1',
           name: 'Ana Gomez',
           email: 'ana@frc.utn.edu.ar',
           role: 'Titular',
           isCurrentUser: true,
         },
         {
+          id: 'user-2',
           name: 'Carlos Diaz',
           email: undefined,
           role: 'Adjunto',
@@ -70,8 +72,8 @@ describe('cohort-tutors.util', () => {
 
       const result = extractTutorsList(settings, currentUser);
       expect(result).toEqual([
-        { name: 'Ana Gomez', isCurrentUser: true },
-        { name: 'Profesor X', isCurrentUser: false },
+        { id: 'Ana Gomez', name: 'Ana Gomez', isCurrentUser: true },
+        { id: 'Profesor X', name: 'Profesor X', isCurrentUser: false },
       ]);
     });
   });

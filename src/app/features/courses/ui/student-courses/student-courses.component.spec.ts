@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
@@ -42,7 +41,6 @@ describe('StudentCoursesComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCoursesComponent],
-      providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);
@@ -118,5 +116,15 @@ describe('StudentCoursesComponent', () => {
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);
+  });
+
+  it('emits homeClicked when breadcrumb home is clicked', () => {
+    let clicked = false;
+    fixture.componentInstance.homeClicked.subscribe(() => {
+      clicked = true;
+    });
+
+    fixture.componentInstance.goHome();
+    expect(clicked).toBe(true);
   });
 });

@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  input,
-  output,
-  signal,
-} from '@angular/core';
-import { Router } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import {
   GenericBreadcrumb,
@@ -213,12 +204,11 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCoursesComponent {
-  private readonly router = inject(Router);
-
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
@@ -257,6 +247,6 @@ export class StudentCoursesComponent {
   }
 
   goHome(): void {
-    void this.router.navigate(['/dashboard']);
+    this.homeClicked.emit();
   }
 }

@@ -130,6 +130,7 @@ export function toStudentCourse(
     professors ??
     (settings?.['professors']
       ? extractTutorsList(settings, currentUser).map(t => ({
+          ...(t.id !== undefined ? { id: t.id } : {}),
           name: t.name,
           ...(t.email !== undefined ? { email: t.email } : {}),
           ...(t.role !== undefined ? { role: t.role } : {}),

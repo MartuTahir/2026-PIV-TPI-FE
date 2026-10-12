@@ -20,6 +20,9 @@ export class CohortContextFacade {
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
 
+  /** Tracks in-flight load requests to avoid duplicate concurrent HTTP calls. */
+  private inFlightCohortId: string | null = null;
+
   /** Resolved membership permissions for the authenticated professor. */
   readonly membership = signal<CohortMembershipResponse | null>(null);
 
@@ -122,10 +125,15 @@ export class CohortContextFacade {
    * Avoids redundant roundtrips when navigating between cohort child routes.
    */
   loadCohort(cohortId: string, force = false): void {
-    if (!force && this.cohort()?.id === cohortId && !this.error()) {
+    if (
+      !force &&
+      (this.cohort()?.id === cohortId || this.inFlightCohortId === cohortId) &&
+      !this.error()
+    ) {
       return;
     }
 
+    this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
 
@@ -149,6 +157,7 @@ export class CohortContextFacade {
           return of(null);
         }),
         finalize(() => {
+          this.inFlightCohortId = null;
           this.isLoading.set(false);
         }),
       )

@@ -154,6 +154,7 @@ export class CohortLayoutPageComponent {
   readonly currentUser = computed(() => this.auth.currentUser());
 
   readonly studentStats = computed(() => {
+    if (!this.isStudent()) return null;
     const id = this.cohort()?.id;
     if (!id) return null;
     const balance = this.accounting.userAccounting.value()?.courses.find(c => c.courseId === id);

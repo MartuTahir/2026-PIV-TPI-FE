@@ -112,7 +112,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             <div class="teaching-team" aria-label="Equipo docente">
               <span class="team-label">Equipo docente:</span>
               <div class="tutors-chips-group">
-                @for (tutor of tutorsList(); track tutor.name) {
+                @for (tutor of tutorsList(); track tutor.id ?? tutor.email ?? tutor.name) {
                   <div
                     class="tutor-chip"
                     [class.is-current-user]="tutor.isCurrentUser"

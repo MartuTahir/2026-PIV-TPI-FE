@@ -132,7 +132,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               <div class="teaching-team" aria-label="Equipo docente">
                 <span class="team-label">Equipo docente:</span>
                 <div class="professors-chips">
-                  @for (prof of course().professors; track prof.name) {
+                  @for (prof of course().professors; track prof.id ?? prof.email ?? prof.name) {
                     <div
                       class="prof-chip"
                       [class.is-current-user]="isProfCurrentUser(prof)"
@@ -317,7 +317,7 @@ const NUMBER = new Intl.NumberFormat('es-AR');
               <div class="teaching-team" aria-label="Equipo docente">
                 <span class="team-label">Equipo docente:</span>
                 <div class="professors-chips">
-                  @for (prof of course().professors; track prof.name) {
+                  @for (prof of course().professors; track prof.id ?? prof.email ?? prof.name) {
                     <div
                       class="prof-chip"
                       [class.is-current-user]="isProfCurrentUser(prof)"

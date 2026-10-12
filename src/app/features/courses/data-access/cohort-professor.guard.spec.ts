@@ -141,13 +141,27 @@ describe('cohortProfessorGuard', () => {
     expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('never trusts a membership left in the facade by a previous navigation or session', async () => {
+  it('reuses the membership cached in the facade for the same cohort without calling the membership service', async () => {
     facade.setMembership(membershipAs('PROFESSOR', true));
-    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(membershipService.getMembershipCallCount).toBe(0);
+    expect(result).toBe(true);
+  });
+
+  it('fetches fresh membership when the facade has a membership for a different cohort', async () => {
+    facade.setMembership({
+      courseCohortId: 'different-cohort',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    membershipService.membershipResponse = of(membershipAs('PROFESSOR', true));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(membershipService.getMembershipCallCount).toBe(1);
-    expect(result).toBe(router.mockRedirectTree);
+    expect(result).toBe(true);
   });
 });

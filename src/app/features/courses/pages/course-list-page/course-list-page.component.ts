@@ -91,6 +91,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (chatOpened)="openCourseChat($event)"
+            (homeClicked)="onHomeClicked()"
           />
         }
       </section>
@@ -367,6 +368,9 @@ export class CourseListPageComponent {
    * enriched with accounting / gamification stats.
    */
   readonly studentCourses = computed(() => {
+    if (!this.isStudentView()) {
+      return [];
+    }
     const cohorts = this.facade.cohorts();
     const accountingData = this.accounting.userAccounting.value();
     const courseAccountingMap = new Map<string, CourseBalance>();
@@ -466,6 +470,11 @@ export class CourseListPageComponent {
   /** Opens the people of this course the student can talk to. */
   openCourseChat(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId, 'chat']);
+  }
+
+  /** Navigates home/dashboard from student breadcrumb. */
+  onHomeClicked(): void {
+    void this.router.navigate(['/dashboard']);
   }
 
   /** Navigates to the cohort detail overview page. */
