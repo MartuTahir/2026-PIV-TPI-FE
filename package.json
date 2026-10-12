@@ -13,6 +13,8 @@
     "lint": "ng lint",
     "auth": "node scripts/auth.mjs",
     "mock:auth": "node mock-server/server.mjs",
+    "mock:ai-snapshot": "node mock-server/ai-consumption-snapshot.mjs",
+    "dev:ai-mock": "ng serve --port 4200 --proxy-config proxy.conf.ai-mock.cjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:all": "ng lint && stylelint \"src/**/*.{css,scss}\" && prettier --check . && node scripts/check-overlay-focus-coverage.mjs",
