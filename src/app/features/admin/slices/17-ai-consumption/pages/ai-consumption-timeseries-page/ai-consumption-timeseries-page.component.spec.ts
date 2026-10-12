@@ -395,7 +395,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(text()).toContain('Dominio: Todos los dominios');
   });
 
-  it('keeps the last answer on screen, dimmed, while new filters load', async () => {
+  it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
     await respond(WEEK_BODY);
 
     pickGranularity('Mes');
@@ -422,13 +422,50 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('false');
   });
 
+  /** Text of the live region read by a screen reader. */
+  const announcement = (): string =>
+    host().querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
+
+  describe('screen reader announcements', () => {
+    it('has its live region on the page before the first answer, so the answer is spoken', async () => {
+      await create();
+
+      expect(host().querySelector('[aria-live="polite"]')).not.toBeNull();
+      expect(announcement()).toBe('');
+    });
+
+    it('says what the answer brings once it arrives: grouping, periods and total', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+
+      expect(announcement()).toBe(
+        'Resultados actualizados. Costo por semana. Períodos: 12. Total: US$ 78,00.',
+      );
+    });
+
+    it('keeps quiet while new filters load and speaks again when their answer arrives', async () => {
+      await respond(TWELVE_WEEKS_BODY);
+
+      pickGranularity('Mes');
+      await settle();
+      expect(announcement()).toContain('Costo por semana');
+
+      lastRequest().flush({ ...TWELVE_WEEKS_BODY, granularity: 'month' });
+      await afterResponse();
+      expect(announcement()).toContain('Costo por mes');
+    });
+
+    it('says there is no consumption when every period is zero, with the empty state on screen', async () => {
+      await respond(ZERO_BODY);
+
+      expect(announcement()).toBe('Resultados actualizados. No hay consumo en el rango.');
+    });
+  });
+
   describe('pagination', () => {
     const chartLabels = (): string[] =>
       Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(
         label => label.textContent?.trim() ?? '',
       );
-    const announcement = (): string =>
-      host().querySelector('[aria-live="polite"]')?.textContent?.trim() ?? '';
 
     /** Clicks "Página siguiente" in the pager under the chart. */
     function nextPage(): void {
@@ -511,8 +548,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       await settle();
       lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
-      // The silent reset empties the live region, so the same text later is spoken again.
-      expect(announcement()).toBe('');
+      // The new answer replaces the page text, so the same page text later is spoken again.
+      expect(announcement()).toContain('Resultados actualizados');
 
       nextPage();
       expect(announcement()).toBe('Períodos 9 a 12 de 12');

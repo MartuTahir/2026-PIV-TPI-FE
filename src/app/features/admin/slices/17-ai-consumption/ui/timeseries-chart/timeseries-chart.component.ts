@@ -138,6 +138,16 @@ let nextChartId = 0;
     .bar-amount {
       font-size: 0.875rem;
       color: var(--tpi-text);
+    }
+
+    /* A long label ("sept 2026 (recortado)", or any with larger text) wraps inside its column
+       instead of running over the bar (WCAG 1.4.4, 1.4.10). */
+    .bar-label {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .bar-amount {
       white-space: nowrap;
     }
 

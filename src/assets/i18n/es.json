@@ -2652,6 +2652,8 @@
         },
         "periodsNoun": "períodos",
         "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+        "resultsAnnouncement": "Resultados actualizados. {{ caption }}. Períodos: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "Resultados actualizados. No hay consumo en el rango.",
         "pagination": {
           "showing": "Mostrando",
           "of": "de",

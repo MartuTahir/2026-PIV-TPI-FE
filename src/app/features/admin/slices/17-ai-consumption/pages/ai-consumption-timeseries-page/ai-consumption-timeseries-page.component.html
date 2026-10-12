@@ -102,10 +102,12 @@
               </div>
             }
           </section>
-
-          <p class="tpi-sr-only" aria-live="polite">{{ pageAnnouncement() }}</p>
         </div>
       </app-consumption-state>
     }
   </section>
+
+  <!-- Outside the results: it is on the page from the start (a region added with its text is not
+       read) and outside their aria-busy, and the empty state keeps it. -->
+  <p class="tpi-sr-only" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
 </section>

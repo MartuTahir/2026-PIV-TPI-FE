@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   linkedSignal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -379,13 +380,15 @@ export class AiConsumptionTimeseriesPageComponent {
   });
 
   /**
-   * Range of periods on screen, read by the live region after a page change. It is emptied with the
-   * page when the filters change, so going back to the same page later says it again: a live region
-   * only speaks when its text changes.
+   * Text of the live region: what each new answer brings once it arrives (the spinner only says it
+   * is updating), and the range of periods on screen after a page change. A live region only speaks
+   * when its text changes; each answer replaces the page text, so going back to the same page after
+   * new filters says it again.
    */
-  readonly pageAnnouncement = linkedSignal<TimeseriesQuery | undefined, string>({
-    source: () => this.query(),
-    computation: () => '',
+  readonly announcement = linkedSignal<ConsumptionTimeseries | undefined, string>({
+    source: () => this.response(),
+    computation: (response, previous) =>
+      response ? untracked(() => this.resultsAnnouncement(response)) : (previous?.value ?? ''),
   });
 
   protected readonly periodsPerPage = PERIODS_PER_PAGE;
@@ -560,10 +563,32 @@ export class AiConsumptionTimeseriesPageComponent {
     const total = this.points().length;
     const first = page * PERIODS_PER_PAGE + 1;
     const last = Math.min(total, first + PERIODS_PER_PAGE - 1);
-    this.pageAnnouncement.set(
+    this.announcement.set(
       this.i18n.t('admin.aiConsumption.timeseries.pageAnnouncement', { first, last, total }),
     );
     this.chartHeading()?.nativeElement.focus();
+  }
+
+  /**
+   * What a new answer brings, for the live region: the grouping, how many periods and the total
+   * cost, or that the range had no consumption.
+   *
+   * @param response Answer that just arrived.
+   */
+  private resultsAnnouncement(response: ConsumptionTimeseries): string {
+    const key = 'admin.aiConsumption.timeseries.resultsAnnouncement';
+    if (hasNoConsumption(response.points)) {
+      return this.i18n.t(`${key}Empty`);
+    }
+    return this.i18n.t(key, {
+      caption: this.i18n.t(`admin.aiConsumption.timeseries.chartCaption.${response.granularity}`),
+      count: response.points.length,
+      total: formatUsd(
+        sumUsd(response.points.map(point => point.costUsd)),
+        this.locale(),
+        SHORT_USD_DIGITS,
+      ),
+    });
   }
 
   private pageOf<T>(items: readonly T[]): T[] {

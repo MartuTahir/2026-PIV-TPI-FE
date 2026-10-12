@@ -2652,6 +2652,8 @@
         },
         "periodsNoun": "periods",
         "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
+        "resultsAnnouncement": "Results updated. {{ caption }}. Periods: {{ count }}. Total: {{ total }}.",
+        "resultsAnnouncementEmpty": "Results updated. There is no consumption in the range.",
         "pagination": {
           "showing": "Showing",
           "of": "of",
