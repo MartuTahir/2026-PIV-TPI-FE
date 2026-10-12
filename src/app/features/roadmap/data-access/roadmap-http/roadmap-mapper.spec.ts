@@ -209,6 +209,11 @@ describe('roadmap-mapper', () => {
     expect(fromBackendBiome(undefined)).toBeUndefined();
   });
 
+  it('reads backend PIRATE_ISLAND as front pirate instead of meadow', () => {
+    expect(fromBackendBiome('PIRATE_ISLAND')).toBe('pirate');
+    expect(toBackendBiome('pirate')).toBe('PIRATE_ISLAND');
+  });
+
   it('builds backend section and node bodies with known fields only', () => {
     // The biome always goes (null when none is chosen): the PUT is a full replacement
     expect(toBackendSectionBody('Unit', 2, undefined)).toEqual({
