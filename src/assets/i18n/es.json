@@ -2359,11 +2359,12 @@
         "ceiling": {
           "title": "Uso del techo mensual",
           "percent": "{{ percent }} del techo",
-          "detail": "{{ cost }} de {{ ceiling }}",
+          "barLabel": "Uso del techo mensual: {{ cost }} de {{ ceiling }}",
           "levels": {
             "ok": "Uso normal",
             "warning": "Atención: se acerca al techo",
             "critical": "Crítico: el techo está por agotarse",
+            "exceeded": "Techo alcanzado o superado",
             "unknown": "Sin dato del techo"
           }
         },

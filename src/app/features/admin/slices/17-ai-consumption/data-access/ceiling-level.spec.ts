@@ -1,17 +1,19 @@
 import {
   CEILING_CRITICAL_PCT,
+  CEILING_EXCEEDED_PCT,
   CEILING_WARNING_PCT,
   barValueOf,
   ceilingLevelOf,
 } from './ceiling-level';
 
 describe('thresholds of the monthly ceiling', () => {
-  it('warns from 70 % and turns critical from 90 %', () => {
+  it('warns from 70 %, turns critical from 90 % and is exceeded from 100 %', () => {
     // GIVEN the thresholds the Backoffice agreed on
     // WHEN they are read
     // THEN
     expect(CEILING_WARNING_PCT).toBe(70);
     expect(CEILING_CRITICAL_PCT).toBe(90);
+    expect(CEILING_EXCEEDED_PCT).toBe(100);
   });
 });
 
@@ -34,13 +36,20 @@ describe('ceilingLevelOf', () => {
     expect(ceilingLevelOf('89.99')).toBe('warning');
   });
 
-  it('is critical from exactly 90 %, also when the ceiling is already exceeded', () => {
-    // GIVEN usage on and above the critical border
-    // WHEN
+  it('is critical from exactly 90 % while the ceiling still holds', () => {
+    // GIVEN usage on and above the critical border, under the ceiling
+    // WHEN the level is read
     // THEN
     expect(ceilingLevelOf('90.00')).toBe('critical');
-    expect(ceilingLevelOf('100.00')).toBe('critical');
-    expect(ceilingLevelOf('135.40')).toBe('critical');
+    expect(ceilingLevelOf('99.99')).toBe('critical');
+  });
+
+  it('is exceeded from exactly 100 %, when the ceiling is reached or passed', () => {
+    // GIVEN usage that spent the whole ceiling or went over it
+    // WHEN the level is read
+    // THEN it says so, instead of saying the ceiling is about to run out
+    expect(ceilingLevelOf('100.00')).toBe('exceeded');
+    expect(ceilingLevelOf('135.40')).toBe('exceeded');
   });
 
   it('is unknown when the service sends no usable percentage', () => {
@@ -51,6 +60,14 @@ describe('ceilingLevelOf', () => {
     expect(ceilingLevelOf(undefined)).toBe('unknown');
     expect(ceilingLevelOf('')).toBe('unknown');
     expect(ceilingLevelOf('n/a')).toBe('unknown');
+  });
+
+  it('is unknown when the percentage is negative, since a usage cannot be below zero', () => {
+    // GIVEN an anomaly of the service: a negative percentage
+    // WHEN the level is read
+    // THEN it is not shown as normal usage
+    expect(ceilingLevelOf('-5.00')).toBe('unknown');
+    expect(ceilingLevelOf('-0.01')).toBe('unknown');
   });
 });
 

@@ -62,6 +62,18 @@ describe('FundsBalanceComponent', () => {
     expect(element().textContent).toContain('Suma de los proveedores con uso');
   });
 
+  it('titles the block with a second-level heading and keeps the amounts a list', () => {
+    // GIVEN the total balance of the providers
+    // WHEN the block renders
+    render();
+
+    // THEN the heading keeps the order of the page, and the list keeps its role without bullets
+    const heading = element().querySelector('[role="heading"]');
+    expect(heading?.textContent).toContain('Saldo total de proveedores');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(element().querySelector('ul.stats')?.getAttribute('role')).toBe('list');
+  });
+
   it('keeps the sign of a negative remaining amount, which a provider can reach', () => {
     // GIVEN a balance that was overspent
     // WHEN

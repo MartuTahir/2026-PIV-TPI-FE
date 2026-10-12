@@ -53,6 +53,18 @@ describe('MonthMetricsComponent', () => {
     expect(element().textContent).toContain('Datos de Octubre de 2026');
   });
 
+  it('titles the block with a second-level heading and keeps the stats a list', () => {
+    // GIVEN the month the service measured
+    // WHEN the block renders
+    render();
+
+    // THEN the heading keeps the order of the page, and the list keeps its role without bullets
+    const heading = element().querySelector('[role="heading"]');
+    expect(heading?.textContent).toContain('Datos de Octubre de 2026');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(element().querySelector('ul.stats')?.getAttribute('role')).toBe('list');
+  });
+
   it('writes the cost and the ceiling exactly, in US dollars', () => {
     // GIVEN
     // WHEN

@@ -49,7 +49,8 @@ describe('CeilingUsageComponent', () => {
     ['70.00', 'gold', 'warning', 'Atención'],
     ['89.99', 'gold', 'warning', 'Atención'],
     ['90.00', 'danger', 'danger', 'Crítico'],
-    ['100.00', 'danger', 'danger', 'Crítico'],
+    ['99.99', 'danger', 'danger', 'Crítico'],
+    ['100.00', 'danger', 'danger', 'Techo alcanzado o superado'],
   ];
 
   for (const [usedPct, barTone, iconTone, text] of LEVELS) {
@@ -89,10 +90,11 @@ describe('CeilingUsageComponent', () => {
     // WHEN
     render('135.40', '67.7000', '50.0000');
 
-    // THEN
+    // THEN the words say the ceiling was passed and the name of the bar carries the amounts
     expect(progress().value()).toBe(100);
     expect(element().textContent).toContain('135,4 %');
-    expect(levelText()).toContain('Crítico');
+    expect(levelText()).toContain('Techo alcanzado o superado');
+    expect(progress().label()).toBe('Uso del techo mensual: US$ 67,70 de US$ 50,00');
   });
 
   it('says there is no data when the service sends no percentage', () => {
@@ -100,24 +102,45 @@ describe('CeilingUsageComponent', () => {
     // WHEN
     render('');
 
-    // THEN
-    expect(progress().value()).toBe(0);
-    expect(progress().tone()).toBe('primary');
+    // THEN there is no bar: an empty one would announce a usage of 0 %
+    expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
     expect(levelText()).toContain('Sin dato del techo');
     expect(element().textContent).toContain('—');
   });
 
-  it('names the bar by the amounts it measures, not by a repeat of the heading', () => {
+  it('says there is no data when the percentage is negative, instead of calling it normal usage', () => {
+    // GIVEN an anomaly of the service: a negative percentage
+    // WHEN the block renders
+    render('-5.00');
+
+    // THEN
+    expect(fixture.debugElement.query(By.directive(GenericProgress))).toBeNull();
+    expect(levelText()).toContain('Sin dato del techo');
+    expect(element().textContent).not.toContain('Uso normal');
+  });
+
+  it('names the bar by what it measures and by its amounts, not by the amounts alone', () => {
     // GIVEN a month with a cost and a ceiling
-    // WHEN
+    // WHEN the block renders
     render('25.50', '12.7500', '50.0000');
 
-    // THEN the heading says what the block is, the bar says what it measures
+    // THEN a screen reader on the bar hears the measure before the numbers
     expect(element().querySelector('generic-title')?.textContent).toContain(
       'Uso del techo mensual',
     );
-    expect(progress().label()).toBe('US$ 12,75 de US$ 50,00');
+    expect(progress().label()).toBe('Uso del techo mensual: US$ 12,75 de US$ 50,00');
     expect(element().querySelectorAll('.detail').length).toBe(0);
+  });
+
+  it('titles the block with a second-level heading, right under the title of the page', () => {
+    // GIVEN a month that used a quarter of its ceiling
+    // WHEN the block renders
+    render('25.50');
+
+    // THEN
+    const heading = element().querySelector('[role="heading"]');
+    expect(heading?.textContent).toContain('Uso del techo mensual');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
   });
 
   it('hides the decorative icon from screen readers, the words already carry the level', () => {

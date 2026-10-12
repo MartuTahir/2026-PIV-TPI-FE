@@ -30,7 +30,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  *   month, which needs none: the service measures it up to today by its own clock.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
  *   empty month (no calls).
- * - The screen opens with its own title: the layout of the tab has none.
+ * - The screen opens with its own title, the only `h1` of the page: neither the shell nor the tab
+ *   brings one, and each block below is an `h2`. The filters sit in a `fieldset` with a legend.
  */
 @Component({
   selector: 'app-ai-consumption-summary',
@@ -49,15 +50,14 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
   template: `
     <section class="summary" [attr.aria-busy]="summary.isLoading()">
       <header>
-        <generic-title [level]="2">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
+        <generic-title [level]="1">{{ 'admin.aiConsumption.summary.title' | t }}</generic-title>
         <p class="description">{{ 'admin.aiConsumption.summary.description' | t }}</p>
       </header>
 
-      <div
-        class="filters"
-        role="group"
-        [attr.aria-label]="'admin.aiConsumption.summary.filters.label' | t"
-      >
+      <fieldset class="filters">
+        <legend class="visually-hidden">
+          {{ 'admin.aiConsumption.summary.filters.label' | t }}
+        </legend>
         <generic-select
           [label]="'admin.aiConsumption.summary.filters.month' | t"
           [options]="monthOptions()"
@@ -68,7 +68,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
           [description]="'admin.aiConsumption.summary.filters.includeNonAiHint' | t"
           [(checked)]="includeNonAi"
         />
-      </div>
+      </fieldset>
 
       <app-estimated-amounts-note />
 
@@ -118,6 +118,18 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
       flex-wrap: wrap;
       align-items: flex-end;
       gap: 1.5rem;
+      min-inline-size: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

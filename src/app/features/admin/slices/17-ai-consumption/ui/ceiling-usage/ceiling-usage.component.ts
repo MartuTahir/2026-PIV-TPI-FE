@@ -18,6 +18,7 @@ const BAR_TONE: Readonly<Record<CeilingLevel, 'success' | 'gold' | 'danger' | 'p
   ok: 'success',
   warning: 'gold',
   critical: 'danger',
+  exceeded: 'danger',
   unknown: 'primary',
 };
 
@@ -26,6 +27,7 @@ const ICON_TONE: Readonly<Record<CeilingLevel, GenericStatusTone>> = {
   ok: 'success',
   warning: 'warning',
   critical: 'danger',
+  exceeded: 'danger',
   unknown: 'info',
 };
 
@@ -36,8 +38,10 @@ const FULL_BAR = 100;
 
 /**
  * How much of the monthly ceiling the month has used: a bar and, beside it, the level in words with
- * an icon (normal, warning, critical) and the amounts behind the percentage. The service only sends
- * the percentage; the level comes from the thresholds in `ceiling-level`.
+ * an icon (normal, warning, critical, exceeded) and the amounts behind the percentage. The service
+ * only sends the percentage; the level comes from the thresholds in `ceiling-level`. The bar is
+ * named by what it measures and by its amounts, and it is left out when there is no percentage to
+ * draw: an empty bar would read as a usage of 0 %.
  */
 @Component({
   selector: 'app-ceiling-usage',
@@ -45,15 +49,17 @@ const FULL_BAR = 100;
   imports: [GenericProgress, GenericStatusIcon, GenericTitle, TPipe],
   template: `
     <section class="ceiling" aria-labelledby="ceiling-usage-title">
-      <generic-title id="ceiling-usage-title" [level]="3">
+      <generic-title id="ceiling-usage-title" [level]="2">
         {{ summary + '.ceiling.title' | t }}
       </generic-title>
-      <generic-progress
-        [value]="barValue()"
-        [max]="fullBar"
-        [tone]="barTone()"
-        [label]="summary + '.ceiling.detail' | t: { cost: costText(), ceiling: ceilingText() }"
-      />
+      @if (level() !== 'unknown') {
+        <generic-progress
+          [value]="barValue()"
+          [max]="fullBar"
+          [tone]="barTone()"
+          [label]="summary + '.ceiling.barLabel' | t: { cost: costText(), ceiling: ceilingText() }"
+        />
+      }
       <p class="level" [attr.data-level]="level()">
         <span aria-hidden="true"><generic-status-icon [tone]="iconTone()" /></span>
         <strong>{{ levelKey() | t }}</strong>

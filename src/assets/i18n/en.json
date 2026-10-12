@@ -2359,11 +2359,12 @@
         "ceiling": {
           "title": "Monthly ceiling usage",
           "percent": "{{ percent }} of the ceiling",
-          "detail": "{{ cost }} of {{ ceiling }}",
+          "barLabel": "Monthly ceiling usage: {{ cost }} of {{ ceiling }}",
           "levels": {
             "ok": "Normal usage",
             "warning": "Warning: getting close to the ceiling",
             "critical": "Critical: the ceiling is about to run out",
+            "exceeded": "Ceiling reached or exceeded",
             "unknown": "No ceiling data"
           }
         },

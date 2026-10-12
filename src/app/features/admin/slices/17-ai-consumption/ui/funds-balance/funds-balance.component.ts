@@ -19,11 +19,11 @@ const BALANCE = 'admin.aiConsumption.summary.balance';
   imports: [GenericStat, GenericTitle, TPipe],
   template: `
     <section class="balance" aria-labelledby="funds-balance-title">
-      <generic-title id="funds-balance-title" [level]="3">
+      <generic-title id="funds-balance-title" [level]="2">
         {{ balanceKey + '.title' | t }}
       </generic-title>
       <p class="hint">{{ balanceKey + '.hint' | t }}</p>
-      <ul class="stats">
+      <ul class="stats" role="list">
         <li>
           <generic-stat [label]="balanceKey + '.funded' | t" [value]="usd(balance().fundedUsd)" />
         </li>

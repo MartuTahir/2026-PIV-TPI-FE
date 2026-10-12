@@ -22,14 +22,14 @@ const MONTH = 'admin.aiConsumption.summary.month';
   template: `
     <section class="metrics" aria-labelledby="month-metrics-title">
       <header>
-        <generic-title id="month-metrics-title" [level]="3">
+        <generic-title id="month-metrics-title" [level]="2">
           {{ monthKeys + '.measured' | t: { month: monthLabel() } }}
         </generic-title>
         <generic-badge [tone]="month().isPartial ? 'gold' : 'neutral'">
           {{ (month().isPartial ? monthKeys + '.partial' : monthKeys + '.closed') | t }}
         </generic-badge>
       </header>
-      <ul class="stats">
+      <ul class="stats" role="list">
         <li>
           <generic-stat [label]="monthKeys + '.cost' | t" [value]="usd(month().costUsd)" />
         </li>

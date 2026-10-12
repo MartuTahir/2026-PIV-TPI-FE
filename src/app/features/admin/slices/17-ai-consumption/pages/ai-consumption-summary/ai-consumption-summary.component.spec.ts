@@ -105,19 +105,35 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
-  it('opens with its own title and groups the filters under a name', async () => {
+  it('opens with its own title and groups the filters in a fieldset with a legend', async () => {
     // GIVEN
     // WHEN
     open();
     expectSummary().flush(wireSummary());
     await settle();
 
-    // THEN
+    // THEN the native fieldset names the group, there is no role on a div
     expect(element().querySelector('generic-title')?.textContent).toContain('Resumen del mes');
-    expect(element().querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
+    expect(element().querySelector('fieldset.filters legend')?.textContent).toContain(
       'Filtros del resumen',
     );
+    expect(element().querySelector('[role="group"]')).toBeNull();
     expect(select().label()).toBe('Mes');
+  });
+
+  it('has a single first-level heading and skips no level, since the shell brings none', async () => {
+    // GIVEN the month on screen
+    open();
+    expectSummary().flush(wireSummary());
+
+    // WHEN the page settles
+    await settle();
+
+    // THEN the title is the only h1 and each of the three blocks is an h2
+    const levels = Array.from(element().querySelectorAll('[role="heading"]')).map(heading =>
+      Number(heading.getAttribute('aria-level')),
+    );
+    expect(levels).toEqual([1, 2, 2, 2]);
   });
 
   it('marks the screen as busy while the summary loads and says so with a spinner', async () => {
