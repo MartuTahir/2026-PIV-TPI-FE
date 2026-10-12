@@ -652,11 +652,15 @@ describe('world-gen v2 (world per section)', () => {
     expect(at(wC1.islets)).toEqual(at(wP.islets));
     expect(at(wC1.ridge)).toEqual(at(wP.ridge));
     expect(wC1.roads).toEqual(wP.roads);
-    // Node buildings come from the graveyard kit: everything but their model stays the same
-    const placed = <T extends { model: string; parts?: string[] }>(bs: T[]): unknown[] =>
-      bs.map(b => ({ ...b, model: '', parts: undefined }));
-    expect(placed(wC1.modules)).toEqual(placed(wP.modules));
-    expect(placed(wC1.attachments)).toEqual(placed(wP.attachments));
+    // Node buildings come from the graveyard kit: everything but their model stays the same.
+    // Market, flag and Biblioteca (`__` ids) keep the medieval pack, so those are compared whole.
+    const placed = <T extends { model: string; parts?: string[]; moduleId: string }>(
+      bs: T[],
+      fromKit: (b: T) => boolean,
+    ): unknown[] => bs.map(b => (fromKit(b) ? { ...b, model: '', parts: undefined } : b));
+    const isTower = (m: { moduleId: string }): boolean => !m.moduleId.startsWith('__');
+    expect(placed(wC1.modules, isTower)).toEqual(placed(wP.modules, isTower));
+    expect(placed(wC1.attachments, () => true)).toEqual(placed(wP.attachments, () => true));
     expect(wC1.castle).toEqual(wP.castle);
     expect([wC1.spawn, wC1.boundR]).toEqual([wP.spawn, wP.boundR]);
     // Only the librarian: keepers and annexes by character stay on the moon
