@@ -38,51 +38,49 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     OverlayFocusDirective,
   ],
   template: `
-    <article class="archive-card">
-      <div class="card-copy">
-        <div class="card-title">
-          <generic-icon name="lock" [size]="20" label="Archivado" />
-          <h3>Archivado</h3>
-        </div>
-        <p>
-          Archivar cierra formalmente la cursada: la cohorte queda en solo lectura y se conservan
-          sus resultados académicos. No se puede deshacer desde la interfaz.
-        </p>
-
-        <ul class="requirements" aria-label="Requisitos para archivar la cohorte">
-          <li>La cohorte debe estar activa.</li>
-          <li>No puede haber solicitudes de matrícula pendientes.</li>
-          <li>Todos los alumnos deben tener su situación académica final.</li>
-          <li>Todos deben haber entregado los cuestionarios bloqueantes.</li>
-          <li>No puede haber desafíos abiertos en el Motor de Desafíos.</li>
-        </ul>
+    <article class="side-card archive-card">
+      <div class="card-title">
+        <generic-icon name="lock" [size]="20" label="Archivar curso" />
+        <h3>Archivar curso</h3>
       </div>
 
-      <div class="card-action">
+      <p class="card-desc">
+        Cierra formalmente la cursada pasando el curso a solo lectura. No se puede deshacer.
+      </p>
+
+      <ul class="requirements" aria-label="Requisitos para archivar el curso">
+        <li>El curso debe estar activo.</li>
+        <li>Sin solicitudes de matrícula pendientes.</li>
+        <li>Todos los alumnos con situación académica final.</li>
+        <li>Cuestionarios bloqueantes entregados y sin desafíos abiertos.</li>
+      </ul>
+
+      <div class="card-footer-action">
         <generic-button
           variant="danger"
+          size="sm"
           [disabled]="archiveDisabled()"
-          aria-label="Archivar cohorte"
+          aria-label="Archivar curso"
           (click)="openConfirmation()"
         >
-          Archivar cohorte
+          Archivar curso
         </generic-button>
 
         @if (status() === 'ARCHIVED') {
-          <span class="action-hint">La cohorte ya está archivada.</span>
+          <span class="action-hint">El curso ya está archivado.</span>
         } @else if (!canWrite()) {
           <span class="action-hint">
-            Solo un Gestor o un profesor con permiso de escritura puede archivar.
+            Solo un Gestor o un profesor con permiso de edición puede archivar.
           </span>
         } @else if (status() !== 'ACTIVE') {
-          <span class="action-hint">Solo se puede archivar una cohorte activa.</span>
+          <span class="action-hint">Solo se puede archivar un curso activo.</span>
         }
       </div>
     </article>
 
     <generic-modal
       [(open)]="confirmationOpen"
-      title="Archivar cohorte"
+      title="Archivar curso"
       [subtitle]="trimmedName()"
       tone="danger"
       size="md"
@@ -101,7 +99,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
         />
       }
 
-      <p class="modal-message">{{ confirmationQuestion() }} La cohorte quedará en solo lectura.</p>
+      <p class="modal-message">{{ confirmationQuestion() }} El curso quedará en solo lectura.</p>
 
       <div footer class="modal-actions">
         <generic-button variant="ghost" [disabled]="archiving()" (click)="closeConfirmation()">
@@ -115,7 +113,7 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
         >
           @if (archiving()) {
             <span class="loading-label">
-              <generic-spinner size="sm" label="Archivando cohorte" />
+              <generic-spinner size="sm" label="Archivando curso" />
               Archivando...
             </span>
           } @else {
@@ -135,57 +133,54 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
       margin: 0;
     }
 
-    .archive-card,
-    .card-title,
-    .card-action,
-    .modal-actions,
-    .loading-label {
+    .side-card {
       display: flex;
-      align-items: center;
-    }
-
-    .archive-card {
-      justify-content: space-between;
-      gap: 2rem;
-      padding: 1.5rem;
-      border: 1px solid var(--border-subtle, #333);
-      border-radius: 10px;
-      background: var(--bg-surface, #1e2024);
-    }
-
-    .card-copy {
-      max-width: 45rem;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 1.25rem;
+      border: 1px solid var(--tpi-border);
+      border-radius: 12px;
+      background: var(--tpi-surface);
     }
 
     .card-title {
+      display: flex;
+      align-items: center;
       gap: 0.6rem;
-      margin-bottom: 0.6rem;
     }
 
     .card-title h3 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
+      color: var(--tpi-text);
+      margin: 0;
+    }
+
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--tpi-text-secondary);
+      line-height: 1.4;
+      margin: 0;
     }
 
     .requirements {
       display: grid;
-      gap: 0.4rem;
-      margin: 1rem 0 0;
+      gap: 0.35rem;
+      margin: 0.25rem 0 0;
       padding-left: 1.25rem;
-      color: var(--text-primary, #fff);
+      font-size: 0.825rem;
+      color: var(--tpi-text);
     }
 
-    .card-action {
+    .card-footer-action {
+      display: flex;
       flex-direction: column;
-      align-items: flex-end;
       gap: 0.5rem;
-      flex-shrink: 0;
+      margin-top: 0.25rem;
     }
 
     .action-hint {
-      max-width: 16rem;
       font-size: 0.8rem;
-      text-align: right;
-      color: var(--text-muted, #9ca3af);
+      color: var(--tpi-text-secondary);
     }
 
     .early-ack {
@@ -198,28 +193,15 @@ import { CohortStatus } from '../../data-access/course-cohort.models';
     }
 
     .modal-actions {
+      display: flex;
       justify-content: flex-end;
       gap: 0.75rem;
     }
 
     .loading-label {
+      display: flex;
+      align-items: center;
       gap: 0.5rem;
-    }
-
-    @media (max-width: 46rem) {
-      .archive-card {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .card-action {
-        align-items: stretch;
-      }
-
-      .action-hint {
-        max-width: none;
-        text-align: left;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -256,7 +238,7 @@ export class CohortArchiveCardComponent {
     const name = this.trimmedName();
     return name
       ? `¿Confirmás que querés archivar «${name}»?`
-      : '¿Confirmás que querés archivar esta cohorte?';
+      : '¿Confirmás que querés archivar este curso?';
   });
   readonly earlyArchiveWarning = computed(
     () =>
