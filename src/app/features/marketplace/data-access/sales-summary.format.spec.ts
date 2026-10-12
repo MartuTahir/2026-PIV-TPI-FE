@@ -1,4 +1,7 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { normalizeSearch, offerDisplayName, salesNumberFormat } from './sales-summary.format';
+
+const i18n = spanishI18n();
 
 describe('sales summary formatting', () => {
   it('groups thousands in Spanish, four-digit numbers included', () => {
@@ -16,7 +19,7 @@ describe('sales summary formatting', () => {
   });
 
   it('turns an item type code into its Spanish name and leaves a custom name alone', () => {
-    expect(offerDisplayName('SHIELD')).toBe('Escudo');
-    expect(offerDisplayName('Escudo Arcano')).toBe('Escudo Arcano');
+    expect(offerDisplayName(i18n, 'SHIELD')).toBe('Escudo');
+    expect(offerDisplayName(i18n, 'Escudo Arcano')).toBe('Escudo Arcano');
   });
 });

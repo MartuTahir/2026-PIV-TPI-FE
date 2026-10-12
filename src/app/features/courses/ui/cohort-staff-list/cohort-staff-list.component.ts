@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
   GenericCallout,
@@ -8,23 +8,18 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   CourseCohortProfessorItem,
   ProfessorAssignmentRole,
   ProfessorCandidate,
 } from '../../data-access/professor-assignment.models';
 
-const STAFF_COLUMNS: GenericTableColumn[] = [
-  { key: 'nombre', header: 'Nombre', sortable: true },
-  { key: 'permiso', header: 'Permiso', sortable: true, filterable: true },
-  { key: 'incorporado', header: 'Incorporado', sortable: true },
+const KNOWN_ROLES: readonly ProfessorAssignmentRole[] = [
+  'GESTOR',
+  'PROFESSOR',
+  'PROFESSOR_READ_ONLY',
 ];
-
-const ROLE_LABELS: Record<ProfessorAssignmentRole, string> = {
-  GESTOR: 'Gestor',
-  PROFESSOR: 'Profesor con escritura',
-  PROFESSOR_READ_ONLY: 'Profesor solo lectura',
-};
 
 function formatDate(isoDate: string): string {
   const parsed = new Date(isoDate);
@@ -41,28 +36,28 @@ function formatDate(isoDate: string): string {
 @Component({
   selector: 'app-cohort-staff-list',
   standalone: true,
-  imports: [GenericCallout, GenericSpinner, GenericTable],
+  imports: [GenericCallout, GenericSpinner, GenericTable, TPipe],
   template: `
     <section class="staff-list" aria-labelledby="staff-list-title">
       <h3 id="staff-list-title">
-        Equipo docente
+        {{ 'courses.staffList.title' | t }}
         @if (!loading() && !error()) {
           <span class="count">({{ rows().length }})</span>
         }
       </h3>
 
       @if (loading()) {
-        <generic-spinner label="Cargando equipo docente..." />
+        <generic-spinner [label]="'courses.staffList.loading' | t" />
       } @else if (error()) {
-        <generic-callout tone="red" title="No se pudo cargar el equipo docente">
+        <generic-callout tone="red" [title]="'courses.staffList.errorTitle' | t">
           <p>{{ error() }}</p>
         </generic-callout>
       } @else {
         <generic-table
-          [columns]="columns"
+          [columns]="columns()"
           [rows]="rows()"
           [pageSize]="10"
-          emptyMessage="Todavía no hay docentes asignados a esta cohorte."
+          [emptyMessage]="'courses.staffList.empty' | t"
         />
       }
     </section>
@@ -93,16 +88,37 @@ export class CohortStaffListComponent {
   readonly candidates = input<ProfessorCandidate[]>([]);
   readonly loading = input(false);
   readonly error = input('');
+  readonly currentUserId = input<string | null>(null);
 
-  readonly columns = STAFF_COLUMNS;
+  private readonly i18n = inject(I18nPort);
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string => this.i18n.t(`courses.staffList.columns.${key}`);
+    return [
+      { key: 'nombre', header: header('nombre'), sortable: true },
+      { key: 'permiso', header: header('permiso'), sortable: true, filterable: true },
+      { key: 'incorporado', header: header('incorporado'), sortable: true },
+    ];
+  });
 
   readonly rows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
     const namesById = new Map(this.candidates().map(user => [user.id, user.fullName]));
-    return this.members().map(member => ({
-      id: member.id,
-      nombre: namesById.get(member.professorId) ?? `Usuario …${member.professorId.slice(-8)}`,
-      permiso: ROLE_LABELS[member.rol] ?? member.rol,
-      incorporado: formatDate(member.createdAt),
-    }));
+    const currentUserId = this.currentUserId();
+    return this.members().map(member => {
+      const isYou = currentUserId && member.professorId === currentUserId;
+      const baseName =
+        namesById.get(member.professorId) ??
+        this.i18n.t('courses.staffList.unknownUser', { id: member.professorId.slice(-8) });
+      return {
+        id: member.id,
+        nombre: isYou ? this.i18n.t('courses.staffList.you', { name: baseName }) : baseName,
+        permiso: KNOWN_ROLES.includes(member.rol)
+          ? this.i18n.t(`courses.staffList.roles.${member.rol}`)
+          : member.rol,
+        incorporado: formatDate(member.createdAt),
+      };
+    });
   });
 }

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { StorefrontOffer } from '../../data-access/offer-detail.models';
@@ -28,6 +29,7 @@ describe('OfferDetailComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [OfferDetailComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(OfferDetailComponent);

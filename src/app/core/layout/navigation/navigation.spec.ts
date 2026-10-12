@@ -23,13 +23,7 @@ describe('shell navigation', () => {
   });
 
   it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/challenges',
-      '/ranking',
-      '/accounting',
-    ]);
+    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses', '/ranking', '/accounting']);
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
@@ -38,6 +32,7 @@ describe('shell navigation', () => {
       '/dashboard',
       '/courses',
       '/challenges',
+      '/roadmap',
       '/ranking',
       '/marketplace',
     ]);
@@ -50,12 +45,14 @@ describe('shell navigation', () => {
       '/admin/users',
       '/admin/parameters',
       '/admin/llm/providers',
+      '/admin/ai-consumption',
       '/admin/alerts',
       '/admin/reports/builder',
     ]);
     expect(NAVIGATION_BY_ROLE.ADMIN.secondary.map(item => item.path)).toEqual([
       '/courses',
       '/challenges',
+      '/roadmap',
     ]);
   });
 

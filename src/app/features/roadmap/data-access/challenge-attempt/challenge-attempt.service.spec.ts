@@ -1,0 +1,182 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { authInterceptor } from '../../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import { HttpGenericService } from '../../../../core/http';
+import { OpenAttemptCommand } from './challenge-attempt.models';
+import { ChallengeAttemptService } from './challenge-attempt.service';
+
+describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
+  let service: ChallengeAttemptService;
+  let httpTesting: HttpTestingController;
+  let navigate: ReturnType<typeof vi.fn>;
+  let toastInfo: ReturnType<typeof vi.fn>;
+  let clearLocalSession: ReturnType<typeof vi.fn>;
+
+  const command: OpenAttemptCommand = {
+    courseId: 'c-1',
+    nodeId: 'n-1',
+    challengeId: 'chal-1',
+    nodeType: 'practical-challenge',
+  };
+
+  beforeEach(() => {
+    navigate = vi.fn().mockResolvedValue(true);
+    toastInfo = vi.fn();
+    clearLocalSession = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        HttpGenericService,
+        ChallengesService,
+        ChallengeAttemptService,
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'stu-1' }), clearLocalSession },
+        },
+        { provide: ToastService, useValue: { info: toastInfo } },
+        { provide: Router, useValue: { navigate } },
+      ],
+    });
+
+    service = TestBed.inject(ChallengeAttemptService);
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  const gateUrl = '/api/roadmap/courses/c-1/students/stu-1/nodes/n-1/eligibility';
+
+  it('asks the gate first and creates the attempt with the gate attempt_type in snake_case', () => {
+    service.open(command);
+
+    const gate = httpTesting.expectOne(gateUrl);
+    expect(gate.request.method).toBe('GET');
+    gate.flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-9', attempt_type: 'LIVES' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-9/intentos');
+    expect(attempt.request.method).toBe('POST');
+    expect(attempt.request.body).toEqual({
+      course_id: 'c-1',
+      node_id: 'n-1',
+      attempt_type: 'LIVES',
+    });
+    attempt.flush({ attempt_id: 'att-1', challenge_id: 'chal-9', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-1'], {
+      queryParams: { desafioId: 'chal-9', alumnoId: 'stu-1' },
+    });
+    expect(service.opening()).toBe(false);
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
+  it('shows the gate reason and never creates an attempt when the node is blocked', () => {
+    service.open(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: false, reason: 'no_lives', challenge_id: 'chal-9', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-9/intentos');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('vidas'));
+    expect(service.opening()).toBe(false);
+  });
+
+  it('skips a gate it cannot evaluate and lets the Motor decide, keeping the node challenge', () => {
+    service.open(command);
+
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: 'about:blank', title: 'Forbidden', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    const attempt = httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(attempt.request.body).toEqual({
+      course_id: 'c-1',
+      node_id: 'n-1',
+      attempt_type: 'NORMAL',
+    });
+    attempt.flush({ attempt_id: 'att-2', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-2'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+    });
+  });
+
+  it('keeps the session and opens the attempt when the gate returns not-authenticated', () => {
+    service.open(command);
+
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: '/errors/not-authenticated', title: 'Not Authenticated', status: 401 },
+        { status: 401, statusText: 'Unauthorized' },
+      );
+
+    expect(clearLocalSession).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-401', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-401'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1' },
+    });
+    expect(service.opening()).toBe(false);
+  });
+
+  it('never lets a second click open a second attempt while the round-trip is in flight', () => {
+    service.open(command);
+    service.open(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    httpTesting
+      .expectOne('/api/engine-challenge/challenges/chal-1/intentos')
+      .flush({ attempt_id: 'att-3', challenge_id: 'chal-1', status: 'IN_PROGRESS' });
+  });
+
+  it('maps an unknown gate reason to the generic message instead of breaking', () => {
+    service.open(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: {
+        eligible: false,
+        reason: 'brand_new_reason',
+        challenge_id: null,
+        attempt_type: 'NORMAL',
+      },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(toastInfo).toHaveBeenCalledWith(expect.stringContaining('No disponible'));
+  });
+});

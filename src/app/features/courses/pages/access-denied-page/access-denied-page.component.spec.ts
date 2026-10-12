@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccessDeniedPageComponent } from './access-denied-page.component';
 
 describe('AccessDeniedPageComponent', () => {
@@ -11,7 +12,7 @@ describe('AccessDeniedPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AccessDeniedPageComponent],
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(AccessDeniedPageComponent);
     fixture.detectChanges();

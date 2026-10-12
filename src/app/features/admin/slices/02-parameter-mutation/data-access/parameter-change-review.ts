@@ -76,8 +76,15 @@ function lowestBase(
   return lowest;
 }
 
-/** Deep equality of JSON-like values; the order of the keys of an object does not matter. */
+/**
+ * Deep equality of JSON-like values; the order of the keys of an object does not matter, the
+ * order of the items of an array does (a level curve can be saved as a list). The values come
+ * from a JSON body or the edit form, so they never hold cycles or sparse arrays.
+ */
 function isSameValue(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((item, index) => isSameValue(item, b[index]));
+  }
   if (isRecord(a) && isRecord(b)) {
     const keys = Object.keys(a);
     return (

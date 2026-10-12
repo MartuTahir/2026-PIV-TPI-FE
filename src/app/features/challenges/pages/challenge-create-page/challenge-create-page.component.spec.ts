@@ -41,7 +41,7 @@ class ChallengesServiceStub {
 describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
   let fixture: ComponentFixture<ChallengeCreatePageComponent>;
-  const navigate = vi.fn<(commands: string[]) => Promise<boolean>>().mockResolvedValue(true);
+  const navigate = vi.fn<Router['navigate']>().mockResolvedValue(true);
   let serviceStub: ChallengesServiceStub;
 
   beforeEach(async () => {
@@ -65,18 +65,38 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('initializes on basic information with defaults and standard mode (no tabs)', () => {
+  it('initializes on basic information with defaults and standard mode (settings tabs locked)', () => {
     expect(component.activeTab()).toBe('basic');
     expect(component.isAdvancedMode()).toBe(false);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
     ).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]').length).toBe(0);
+    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+      '[role="tab"]',
+    );
+    expect([...tabs].filter(tab => !tab.disabled).length).toBe(1);
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('70');
+  });
+
+  it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
+    component.title.set('Programming');
+    fixture.detectChanges();
+    component.onSubmit();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges',
+      'practical',
+      'authoring',
+      'challenge-123',
+    ]);
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
 
   it('has a tab per settings group and preserves values across tabs when advanced mode is on', async () => {
@@ -89,7 +109,8 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
     component.description.set('A description');
-    component.deadline.set('2030-01-01T12:00');
+    component.deadlineDate.set('2030-01-01');
+    component.deadlineTime.set('12:00');
     component.setTab('rewards');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -120,7 +141,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('switches to basic tab and focuses an invalid description', async () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(101));
+    component.description.set('B'.repeat(501));
     component.setTab('rewards');
     component.onSubmit();
     await fixture.whenStable();
@@ -168,13 +189,13 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates description max length of 100 characters', () => {
+  it('validates description max length of 500 characters', () => {
     component.title.set('Algoritmos');
-    component.description.set('B'.repeat(101));
+    component.description.set('B'.repeat(501));
     component.onSubmit();
 
     expect(component.descriptionError()).toBe(
-      'La descripción no puede superar los 100 caracteres.',
+      'La descripción no puede superar los 500 caracteres.',
     );
     expect(serviceStub.callCount).toBe(0);
   });

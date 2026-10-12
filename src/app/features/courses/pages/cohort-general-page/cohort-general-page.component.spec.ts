@@ -1,11 +1,12 @@
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -214,6 +215,7 @@ describe('CohortGeneralPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: SectionsService, useValue: sectionsService },
@@ -231,27 +233,9 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders course name and general header', () => {
+  it('renders general workspace header', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Programación IV');
     expect(compiled.textContent).toContain('Contenido del curso');
-  });
-
-  it('opens the marketplace management page for staff', () => {
-    const router = TestBed.inject(Router);
-    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-
-    fixture.componentInstance.openMarketplace();
-
-    expect(navigateSpy).toHaveBeenCalledWith(['/marketplace/manage', 'cohort-200']);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Gestionar vitrina');
-  });
-
-  it('hides the marketplace management of an archived cohort', () => {
-    facade.setCohort({ ...mockCohort, status: 'ARCHIVED' });
-    fixture.detectChanges();
-
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Gestionar vitrina');
   });
 
   describe('archived cohort write guards (US-06, CA6)', () => {
@@ -264,20 +248,6 @@ describe('CohortGeneralPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
         'Asignar profesores',
       );
-    });
-
-    it('ignores the professor assignment handlers', () => {
-      const component = fixture.componentInstance;
-
-      component.openAssignModal();
-      component.assignProfessor({
-        professorId: 'prof-001',
-        rol: 'PROFESSOR',
-      } satisfies InviteProfessorRequest);
-
-      expect(component.isAssignModalOpen()).toBe(false);
-      expect(service.getProfessors).not.toHaveBeenCalled();
-      expect(service.inviteProfessor).not.toHaveBeenCalled();
     });
 
     it('ignores the section creation handlers', () => {
@@ -320,15 +290,6 @@ describe('CohortGeneralPageComponent', () => {
       expect(component.isReorderMode()).toBe(false);
       expect(sectionsService.getAllActiveSections).not.toHaveBeenCalled();
       expect(sectionsService.reorderSections).not.toHaveBeenCalled();
-    });
-
-    it('does not navigate to the marketplace management', () => {
-      const router = TestBed.inject(Router);
-      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-
-      fixture.componentInstance.openMarketplace();
-
-      expect(navigateSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -563,194 +524,19 @@ describe('CohortGeneralPageComponent', () => {
     );
   });
 
-  it('hides the professor assignment action for non-gestor professors', () => {
+  it('does not display professor assignment actions on the general page', () => {
+    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
+    fixture.detectChanges();
+
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('Asignar profesores');
-  });
-
-  it('shows the professor assignment action for gestor users', () => {
-    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Asignar profesores');
-  });
-
-  it('opens and closes the assignment modal for gestor users', () => {
-    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-    fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    const button = Array.from(compiled.querySelectorAll<HTMLElement>('generic-button')).find(btn =>
-      btn.textContent?.includes('Asignar profesores'),
-    )!;
-    button.click();
-    fixture.detectChanges();
-
-    expect(compiled.querySelector('app-professor-assignment-modal')).toBeTruthy();
-
-    const component = fixture.componentInstance;
-    component.closeAssignModal();
-    fixture.detectChanges();
-
-    expect(compiled.querySelector('app-professor-assignment-modal')).toBeFalsy();
-  });
-
-  it('assigns a professor and reflects the result after a successful invitation', () => {
-    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-    fixture.detectChanges();
-
-    const component = fixture.componentInstance;
-    component.assignProfessor({
-      professorId: 'prof-001',
-      rol: 'PROFESSOR',
-    } satisfies InviteProfessorRequest);
-    fixture.detectChanges();
-
-    expect(service.inviteProfessor).toHaveBeenCalledWith('cohort-200', {
-      professorId: 'prof-001',
-      rol: 'PROFESSOR',
-    });
-    expect(component.isAssignModalOpen()).toBe(false);
-    expect(service.rosterResource.reload).toHaveBeenCalled();
-  });
-
-  it('surfaces a conflict error when the professor is already assigned', () => {
-    facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-    fixture.detectChanges();
-
-    const component = fixture.componentInstance;
-    component.openAssignModal();
-
-    service.inviteProfessor.mockReturnValueOnce(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 409,
-            error: { status: 409, code: 'CONFLICT', message: 'User already assigned' },
-          }),
-      ),
-    );
-
-    component.assignProfessor({
-      professorId: 'prof-001',
-      rol: 'PROFESSOR',
-    } satisfies InviteProfessorRequest);
-    fixture.detectChanges();
-
-    expect(component.assignmentError()).toBe(
-      'El usuario ya está asignado como profesor de esta cohorte.',
-    );
-    expect(component.isAssignModalOpen()).toBe(true);
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('generic-callout')).toBeTruthy();
-  });
-
-  describe('invitation error messages', () => {
-    function failInvitationWith(error: unknown): string {
-      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-      fixture.detectChanges();
-      service.inviteProfessor.mockReturnValueOnce(
-        throwError(() => new HttpErrorResponse({ status: 400, error })),
-      );
-      fixture.componentInstance.assignProfessor({ professorId: 'prof-001', rol: 'PROFESSOR' });
-      return fixture.componentInstance.assignmentError();
-    }
-
-    it('explains a missing gestor permission', () => {
-      expect(failInvitationWith({ code: 'FORBIDDEN' })).toBe(
-        'No tenés permisos de gestor para realizar esta asignación.',
-      );
-    });
-
-    it('explains a missing gestor role rejected by the backend authorization', () => {
-      expect(failInvitationWith({ code: 'ACCESS_DENIED' })).toBe(
-        'No tenés permisos de gestor para realizar esta asignación.',
-      );
-    });
-
-    it('explains a missing or inactive cohort', () => {
-      expect(failInvitationWith({ code: 'NOT_FOUND' })).toBe(
-        'La cohorte no existe o no está activa.',
-      );
-    });
-
-    it('shows the backend message for other errors', () => {
-      expect(failInvitationWith({ code: 'BAD_REQUEST', message: 'rol is required' })).toBe(
-        'rol is required',
-      );
-    });
-
-    it('suggests checking the backend when the error has no body', () => {
-      expect(failInvitationWith(null)).toBe('Revisá que el backend esté activo.');
-    });
+    expect(compiled.querySelector('app-professor-assignment-modal')).toBeNull();
   });
 
   describe('teaching staff list', () => {
-    function rosterWith(
-      ...members: [professorId: string, rol: 'PROFESSOR' | 'PROFESSOR_READ_ONLY'][]
-    ): CourseCohortProfessorPageResponse {
-      return {
-        content: members.map(([professorId, rol]) => ({
-          id: `assignment-${professorId}`,
-          courseCohortId: mockCohort.id,
-          professorId,
-          rol,
-          activo: true,
-          createdAt: '2026-03-10T12:00:00Z',
-        })),
-        page: 0,
-        size: 20,
-        totalElements: members.length,
-        totalPages: 1,
-      } satisfies CourseCohortProfessorPageResponse;
-    }
-
-    function staffText(): string {
+    it('does not show the staff list in the general page', () => {
       const compiled = fixture.nativeElement as HTMLElement;
-      return compiled.querySelector('app-cohort-staff-list')?.textContent ?? '';
-    }
-
-    it('does not request nor show the staff list to non-gestor professors', () => {
-      const compiled = fixture.nativeElement as HTMLElement;
-
-      expect(service.rosterIdSignal()).toBeUndefined();
       expect(compiled.querySelector('app-cohort-staff-list')).toBeNull();
-    });
-
-    it('shows the cohort staff with their permission to gestors', () => {
-      service.rosterValue.set(rosterWith(['2db91e4f-a408-4b4f-85ec-a68804984cad', 'PROFESSOR']));
-      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-      fixture.detectChanges();
-
-      expect(service.rosterIdSignal()).toBe('cohort-200');
-      expect(staffText()).toContain('Equipo docente');
-      expect(fixture.componentInstance.roster().data[0].rol).toBe('PROFESSOR');
-    });
-
-    it('reflects the invited user in the staff list once the roster reloads', () => {
-      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-      fixture.detectChanges();
-      const invitedId = '60796241-af6a-89aa-8fe7-db6567145100';
-
-      fixture.componentInstance.assignProfessor({
-        professorId: invitedId,
-        rol: 'PROFESSOR_READ_ONLY',
-      });
-      service.rosterValue.set(rosterWith([invitedId, 'PROFESSOR_READ_ONLY']));
-      fixture.detectChanges();
-
-      expect(service.rosterResource.reload).toHaveBeenCalled();
-      expect(fixture.componentInstance.roster().data.map(m => m.professorId)).toContain(invitedId);
-      expect(staffText()).toContain('(1)');
-    });
-
-    it('explains the error when the staff list cannot be loaded', () => {
-      service.rosterError.set(new Error('503'));
-      facade.setCohort({ ...mockCohort, professorRole: 'GESTOR' });
-      fixture.detectChanges();
-
-      expect(staffText()).toContain('No se pudo cargar el equipo docente');
     });
   });
 });
@@ -779,6 +565,7 @@ describe('CohortGeneralPageComponent empty sections', () => {
     await TestBed.configureTestingModule({
       imports: [CohortGeneralPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         { provide: CoursesService, useValue: new CoursesServiceStub() },
         { provide: SectionsService, useValue: sectionsStub },

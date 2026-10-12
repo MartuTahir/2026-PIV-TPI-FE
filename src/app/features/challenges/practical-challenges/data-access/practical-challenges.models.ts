@@ -67,6 +67,8 @@ export interface AttemptDetail {
  * Full detail of a practical challenge, matching `PracticalChallengeResponse`.
  */
 export interface PracticalChallengeDetail {
+  /** Stored authoring destination, absent on legacy challenges. */
+  readonly courseCohortId?: string | null;
   readonly id: string;
   readonly title: string;
   readonly statement: string;
@@ -173,24 +175,6 @@ export interface EvaluationResult {
   readonly feedback: readonly string[] | null;
   readonly evaluatedAt: string | null;
 }
-
-/**
- * End-user labels for the evaluation statuses.
- */
-export const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
-  [EvaluationStatus.PartialPending]: 'Evaluando tu entrega...',
-  [EvaluationStatus.Completed]: 'Evaluación completada',
-  [EvaluationStatus.NoCompile]: 'La entrega no compila',
-  [EvaluationStatus.Error]: 'No se pudo evaluar la entrega',
-};
-
-/**
- * End-user labels for the evaluation verdicts.
- */
-export const EVALUATION_VERDICT_LABELS: Record<EvaluationVerdict, string> = {
-  [EvaluationVerdict.Passed]: 'Aprobado',
-  [EvaluationVerdict.NotPassed]: 'No aprobado',
-};
 
 /**
  * End-user labels for the correction reasons, shown when the evaluation could
@@ -311,14 +295,6 @@ export const PROGRAMMING_LANGUAGE_LABELS: Record<ProgrammingLanguage, string> = 
  */
 export const PROGRAMMING_LANGUAGE_MONACO_IDS: Record<ProgrammingLanguage, string> = {
   [ProgrammingLanguage.Java]: 'java',
-};
-
-/**
- * End-user labels for attempt statuses.
- */
-export const ATTEMPT_STATUS_LABELS: Record<AttemptStatus, string> = {
-  [AttemptStatus.Started]: 'En curso',
-  [AttemptStatus.Submitted]: 'Entregado',
 };
 
 /**

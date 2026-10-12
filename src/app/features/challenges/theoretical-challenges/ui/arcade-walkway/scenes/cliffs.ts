@@ -1,0 +1,91 @@
+import { ART, SceneArt } from '../scene-types';
+
+/**
+ * The meadow: the scene of the MEADOW world, and of the PLATFORM world, which has no scene of its
+ * own (see its CREDITS.md in `cliffs/`). It replaced the forest meadow, which was retired.
+ */
+export const MEADOW_SCENE: SceneArt = {
+  key: 'MEADOW',
+  backdrop: '#9ff0e8',
+  layers: [
+    { image: `${ART}/cliffs/background/layer-1.png`, depth: 0 },
+    { image: `${ART}/cliffs/background/layer-2.png`, depth: 0.15 },
+    { image: `${ART}/cliffs/background/layer-3.png`, depth: 0.35 },
+    { image: `${ART}/cliffs/background/layer-4.png`, depth: 1 },
+  ],
+  characters: [4, 4, 6].map((frames, index) => ({
+    idle: { image: `${ART}/cliffs/characters/npc-${index + 1}-idle.png`, frames },
+    portrait: `${ART}/cliffs/portraits/npc-${index + 1}.png`,
+  })),
+  charactersFaceRight: false,
+  player: {
+    idle: { image: `${ART}/cliffs/characters/player-idle.png`, frames: 4 },
+    walk: { image: `${ART}/cliffs/characters/player-walk.png`, frames: 6 },
+  },
+  // The 48 px frames at 2.5 times the scale of the 304 px background.
+  spriteSize: 39.5,
+  // A pet pixel is 3 background pixels of the 304 px cliffs.
+  petSize: 23.7,
+  floor: 13.8,
+  door: null,
+  sign: {
+    board: '#1d3028',
+    edge: '#112024',
+    ink: '#e1f9e9',
+    accent: '#e6d133',
+    accentInk: '#112024',
+    // The stone board and the paper ribbon, drawn for this scene.
+    art: {
+      board: `${ART}/cliffs/props/sign-board.png`,
+      boardSlice: 12,
+      ribbon: `${ART}/cliffs/props/sign-ribbon.png`,
+      ribbonSlice: 20,
+    },
+  },
+  props: {
+    // One art pixel is 2 background pixels of the 304 px cliffs: 100 / 304 × 2.
+    pixel: 0.658,
+    chestClosed: `${ART}/cliffs/props/chest-closed.png`,
+    chestOpen: `${ART}/cliffs/props/chest-open.png`,
+    plank: `${ART}/cliffs/props/plank.png`,
+    bottle: `${ART}/cliffs/props/bottle.png`,
+    anchor: `${ART}/cliffs/props/anchor.png`,
+    box: `${ART}/cliffs/props/box.png`,
+    barrel: `${ART}/cliffs/props/barrel.png`,
+  },
+  terrain: {
+    // Each question stands on a platform of 0 to 2 levels: a flat step, a low one and a high one.
+    pattern: [0, 1, 2, 1, 0],
+    // A level is one 32 px tile: 32 × 100 / 304 × 2.
+    levelStep: 21.06,
+    platformTop: `${ART}/cliffs/props/platform-top.png`,
+    platformFill: `${ART}/cliffs/props/platform-fill.png`,
+    platformTopLeft: `${ART}/cliffs/props/platform-top-left.png`,
+    platformTopRight: `${ART}/cliffs/props/platform-top-right.png`,
+    platformLeft: `${ART}/cliffs/props/platform-left.png`,
+    platformRight: `${ART}/cliffs/props/platform-right.png`,
+    ladder: `${ART}/cliffs/props/ladder.png`,
+    ladderWidth: 14,
+    // The sea at the foot of the cliffs: the water surface over a deep teal, the sky's glow above it.
+    pit: {
+      surface: `${ART}/cliffs/props/pit-surface.png`,
+      sparkle: `${ART}/cliffs/props/pit-sparkle.png`,
+      top: '#2f7f86',
+      bottom: '#0f2d36',
+      above: '#a1f2ec',
+    },
+  },
+  // A magic door cut in the rock, on the ground, like the meadow's house.
+  finale: {
+    image: `${ART}/cliffs/props/finale.png`,
+    // The 72 px door at 2 background pixels per art pixel: 72 × 100 / 304 × 2.
+    size: 47.4,
+    // The door stands on the floor line, so nothing goes under it.
+    sink: 0,
+    // The door stands on the ground, like a big door.
+    deckLevel: 0,
+    // The door starts at its left wall, and the player submits in front of it, in the middle.
+    deckFrom: 0,
+    helmAt: 0.5,
+  },
+};

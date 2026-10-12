@@ -2,6 +2,7 @@ import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { CourseContent, CourseContentCreated } from './course-content.models';
 import { CourseContentService } from './course-content.service';
@@ -110,7 +111,11 @@ describe('CourseContentService', () => {
     };
     globalThis.fetch = stubbedFetch as typeof fetch;
     TestBed.configureTestingModule({
-      providers: [CourseContentService, { provide: HttpGenericService, useValue: http }],
+      providers: [
+        provideSpanishI18n(),
+        CourseContentService,
+        { provide: HttpGenericService, useValue: http },
+      ],
     });
     service = TestBed.inject(CourseContentService);
   });

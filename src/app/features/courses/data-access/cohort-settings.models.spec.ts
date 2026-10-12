@@ -3,6 +3,9 @@ import { CohortSettings, cohortDisplayName, readCohortSettings } from './cohort-
 const EMPTY_SETTINGS: CohortSettings = {
   displayName: '',
   description: '',
+  shortDescription: '',
+  longDescription: '',
+  generalLinks: [],
   color: '',
   modality: '',
   startTime: '',
@@ -41,6 +44,9 @@ describe('cohort settings helpers', () => {
     ).toEqual({
       displayName: 'Comisión 1',
       description: 'Martes',
+      shortDescription: 'Martes',
+      longDescription: 'Martes',
+      generalLinks: [],
       color: '#3A86FF',
       modality: 'HYBRID',
       startTime: '18:30',
@@ -54,6 +60,47 @@ describe('cohort settings helpers', () => {
       invitationLinkTtlHours: 168,
       registrationAlertDays: 7,
       gitOrganization: 'utn-frc-piv-2026',
+    });
+  });
+
+  it('reads snake_case wire keys and comma-separated tags from backend', () => {
+    expect(
+      readCohortSettings({
+        display_name: 'Comisión Noche',
+        description: 'Cursada intensiva',
+        color: '#FF5733',
+        modality: 'VIRTUAL',
+        start_time: '19:00',
+        end_time: '23:00',
+        classroom: 'Meet',
+        enrollment_start_date: '2026-03-01',
+        enrollment_deadline: '2026-03-20',
+        max_students: 50,
+        tags: 'utn, noche, virtual',
+        visibility: 'PUBLIC',
+        invitation_link_ttl_hours: 72,
+        registration_alert_days: 3,
+        git_organization: 'utn-noche',
+      }),
+    ).toEqual({
+      displayName: 'Comisión Noche',
+      description: 'Cursada intensiva',
+      shortDescription: 'Cursada intensiva',
+      longDescription: 'Cursada intensiva',
+      generalLinks: [],
+      color: '#FF5733',
+      modality: 'VIRTUAL',
+      startTime: '19:00',
+      endTime: '23:00',
+      classroom: 'Meet',
+      enrollmentStartDate: '2026-03-01',
+      enrollmentDeadline: '2026-03-20',
+      maxStudents: 50,
+      tags: ['utn', 'noche', 'virtual'],
+      visibility: 'PUBLIC',
+      invitationLinkTtlHours: 72,
+      registrationAlertDays: 3,
+      gitOrganization: 'utn-noche',
     });
   });
 

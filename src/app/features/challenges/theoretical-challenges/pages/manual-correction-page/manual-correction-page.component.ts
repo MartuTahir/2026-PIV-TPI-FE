@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -14,6 +24,10 @@ import {
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../../ui/statement-view/statement-view.component';
 
 import {
   formatCents,
@@ -22,6 +36,11 @@ import {
   toScaleCents,
   toStoredCents,
 } from '../../data-access/grade-scale';
+import {
+  earliestDueAt,
+  formatTimeLeft,
+  isCorrectionExpired,
+} from '../../data-access/correction-deadline';
 import {
   CorrectionHistoryEntry,
   PendingCorrection,
@@ -32,6 +51,7 @@ import {
 } from '../../data-access/manual-correction.service';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 /** The two decimals the service keeps for every score (CI-69). */
 const MAX_DECIMALS = 2;
@@ -52,11 +72,13 @@ export const isAlreadySettled = (item: PendingCorrection): boolean =>
 
 /**
  * Validates the reason for modifying an already settled grade.
+ * @param i18n translation port, read in the active language
  * @param reason typed reason
  * @param isSettled whether the grade was already settled before
  * @returns error message or null if valid
  */
 export const reasonError = (
+  i18n: I18nPort,
   reason: string | null | undefined,
   isSettled: boolean,
 ): string | null => {
@@ -65,13 +87,13 @@ export const reasonError = (
   }
   const trimmed = (reason ?? '').trim();
   if (!trimmed) {
-    return 'Escribí el motivo de la modificación.';
+    return i18n.t('manualCorrection.validation.reasonRequired');
   }
   if (trimmed.length < MIN_REASON_LENGTH) {
-    return `El motivo tiene que tener al menos ${MIN_REASON_LENGTH} caracteres.`;
+    return i18n.t('manualCorrection.validation.reasonTooShort', { min: MIN_REASON_LENGTH });
   }
   if (!/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(trimmed)) {
-    return 'Escribí un motivo válido con una explicación clara.';
+    return i18n.t('manualCorrection.validation.reasonInvalid');
   }
   return null;
 };
@@ -87,22 +109,27 @@ const typedCents = (typed: string): number =>
 /**
  * Validates a grade typed in the content's scale. It compares in cents, like
  * the rest of the slice, so the maximum is the same one the card shows.
+ * @param i18n translation port, read in the active language
  * @param typed what the professor typed
  * @param item the answer being graded
  * @returns the error message, or null when the grade can be sent
  */
-export const gradeError = (typed: string, item: PendingCorrection): string | null => {
+export const gradeError = (
+  i18n: I18nPort,
+  typed: string,
+  item: PendingCorrection,
+): string | null => {
   const text = typed.trim().replace(',', '.');
   if (!text) {
-    return 'Escribí la nota.';
+    return i18n.t('manualCorrection.validation.gradeRequired');
   }
   const cents = typedCents(text);
   const maxCents = toScaleCents(item.points, item.gradeScale);
   if (!Number.isFinite(cents) || cents < 0 || cents > maxCents) {
-    return `La nota tiene que estar entre 0 y ${formatCents(maxCents)}.`;
+    return i18n.t('manualCorrection.validation.gradeRange', { max: formatCents(maxCents) });
   }
   const decimals = text.includes('.') ? text.split('.')[1].length : 0;
-  return decimals > MAX_DECIMALS ? 'Usá hasta 2 decimales.' : null;
+  return decimals > MAX_DECIMALS ? i18n.t('manualCorrection.validation.gradeDecimals') : null;
 };
 
 /**
@@ -113,6 +140,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
+    StatementTextPipe,
+    StatementViewComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -126,17 +155,22 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
     GenericTextarea,
     GenericTitle,
     TheoryNavComponent,
+    TPipe,
   ],
   template: `
     <section class="correction-page">
       <app-theory-nav />
       <header class="page-header">
         <div>
-          <generic-title [level]="2">Corrección pendiente</generic-title>
-          <generic-subtitle>
-            Las respuestas abiertas de tus cuestionarios, de la más vieja a la más nueva. No se
-            muestra quién las escribió.
-          </generic-subtitle>
+          <generic-title [level]="2">{{ 'manualCorrection.title' | t }}</generic-title>
+          <generic-subtitle>{{ 'manualCorrection.subtitle' | t }}</generic-subtitle>
+          @if (nextDeadline(); as deadline) {
+            <p class="deadline">
+              {{ 'manualCorrection.deadlineBefore' | t: { timeLeft: deadline.timeLeft } }}
+              <time [attr.datetime]="deadline.dueAt">{{ deadline.when }}</time>
+              {{ 'manualCorrection.deadlineAfter' | t }}
+            </p>
+          }
         </div>
         @if (total() > 0) {
           <generic-badge tone="cyan" appearance="outline">{{ totalLabel() }}</generic-badge>
@@ -144,31 +178,38 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
       </header>
 
       @if (notice(); as message) {
-        <generic-callout tone="green" title="Nota asentada">
+        <generic-callout tone="green" [title]="'manualCorrection.settledTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
+      @if (expired()) {
+        <div class="expired-notice" tabindex="-1" #expiredNotice>
+          <generic-callout tone="danger" [title]="'manualCorrection.expiredTitle' | t">
+            <p>{{ 'manualCorrection.expiredBody' | t }}</p>
+          </generic-callout>
+        </div>
+      }
       @if (stale(); as message) {
-        <generic-callout tone="gold" title="Esa respuesta ya no está en tu cola">
+        <generic-callout tone="gold" [title]="'manualCorrection.staleTitle' | t">
           <p>{{ message }}</p>
         </generic-callout>
       }
 
       @if (pending.isLoading() && !pending.value()) {
-        <generic-spinner label="Buscando respuestas pendientes..." />
+        <generic-spinner [label]="'manualCorrection.searching' | t" />
       } @else if (pending.error()) {
         <generic-empty-state
-          title="No pudimos traer tu cola de corrección"
-          description="Probá de nuevo en unos segundos."
+          [title]="'manualCorrection.loadErrorTitle' | t"
+          [description]="'manualCorrection.loadErrorDescription' | t"
         >
           <generic-button action variant="ghost" (click)="service.reload()">
-            Reintentar
+            {{ 'manualCorrection.retry' | t }}
           </generic-button>
         </generic-empty-state>
       } @else if (items().length === 0) {
         <generic-empty-state
-          title="No tenés respuestas para corregir"
-          description="Cuando un alumno entregue un cuestionario con preguntas abiertas, sus respuestas aparecen acá."
+          [title]="'manualCorrection.emptyTitle' | t"
+          [description]="'manualCorrection.emptyDescription' | t"
         />
       } @else {
         <ol class="queue">
@@ -178,52 +219,62 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                 <article class="answer-card" [attr.data-correction]="item.correctionId">
                   <header class="answer-header">
                     <div class="answer-header-main">
-                      <h3>{{ item.statement }}</h3>
+                      <h3>{{ item.statement | statementText }}</h3>
+                      @if (item.dueSoon) {
+                        <generic-badge tone="gold" appearance="soft" size="sm">
+                          {{ 'manualCorrection.dueSoon' | t }}
+                        </generic-badge>
+                      }
                       @if (isSettled(item)) {
                         <generic-badge tone="gold" appearance="outline" size="sm">
-                          Nota previa: {{ previousScoreOf(item) }}
+                          {{
+                            'manualCorrection.previousScore' | t: { score: previousScoreOf(item) }
+                          }}
                         </generic-badge>
                       }
                     </div>
                     <div class="answer-header-actions">
                       <generic-badge tone="neutral" appearance="outline" size="sm">
-                        Vale {{ maxOf(item) }} / {{ item.gradeScale }}
+                        {{
+                          'manualCorrection.worth' | t: { max: maxOf(item), scale: item.gradeScale }
+                        }}
                       </generic-badge>
                       @if (historyAvailable) {
                         <generic-button variant="ghost" size="sm" (click)="openHistory(item)">
-                          Historial
+                          {{ 'manualCorrection.history' | t }}
                         </generic-button>
                       }
                     </div>
                   </header>
+                  <app-statement-view [statement]="item.statement" [showText]="false" />
 
                   @if (item.instructions) {
                     <p class="instructions">
-                      <strong>Consigna:</strong>
+                      <strong>{{ 'manualCorrection.instructions' | t }}</strong>
                       {{ item.instructions }}
                     </p>
                   }
                   @if (item.rubric) {
                     <p class="rubric">
-                      <strong>Rúbrica:</strong>
+                      <strong>{{ 'manualCorrection.rubric' | t }}</strong>
                       {{ item.rubric }}
                     </p>
                   }
 
                   <div class="answer">
-                    <span class="answer-label">Respuesta</span>
+                    <span class="answer-label">{{ 'manualCorrection.answer' | t }}</span>
                     @if (item.answer) {
                       <p class="answer-text">{{ item.answer }}</p>
                     } @else {
-                      <p class="answer-empty">Sin respuesta.</p>
+                      <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
                     }
                   </div>
 
                   @if (isSettled(item)) {
                     <div class="reason-row">
                       <generic-textarea
-                        label="Motivo de la modificación"
-                        placeholder="Explicá por qué modificás la nota asentada (mínimo 10 caracteres)"
+                        [label]="'manualCorrection.reasonLabel' | t"
+                        [placeholder]="'manualCorrection.reasonPlaceholder' | t"
                         [value]="reasons()[item.correctionId] ?? ''"
                         (valueChange)="typeReason(item.correctionId, $event)"
                         [error]="reasonErrors()[item.correctionId] ?? ''"
@@ -234,7 +285,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 
                   <div class="grade-row">
                     <generic-input
-                      [label]="'Nota (0 a ' + maxOf(item) + ')'"
+                      [label]="'manualCorrection.gradeLabel' | t: { max: maxOf(item) }"
                       [value]="typed()[item.correctionId] ?? ''"
                       (valueChange)="type(item.correctionId, $event)"
                       [error]="errors()[item.correctionId] ?? ''"
@@ -244,7 +295,12 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                       [disabled]="submitting() !== null"
                       (click)="settle(item)"
                     >
-                      {{ submitting() === item.correctionId ? 'Guardando...' : 'Asentar nota' }}
+                      {{
+                        (submitting() === item.correctionId
+                          ? 'manualCorrection.saving'
+                          : 'manualCorrection.settle'
+                        ) | t
+                      }}
                     </generic-button>
                   </div>
                 </article>
@@ -257,21 +313,21 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
       @if (selectedHistoryItem(); as selectedItem) {
         <generic-drawer
           [open]="true"
-          title="Historial auditado de corrección"
-          [subtitle]="selectedItem.statement"
+          [title]="'manualCorrection.historyTitle' | t"
+          [subtitle]="selectedItem.statement | statementText"
           size="lg"
           (closed)="closeHistory()"
         >
           @if (historyLoading()) {
-            <generic-spinner label="Cargando historial..." />
+            <generic-spinner [label]="'manualCorrection.historyLoading' | t" />
           } @else if (historyError()) {
-            <generic-callout tone="red" title="Error">
-              <p>No se pudo cargar el historial de esta corrección.</p>
+            <generic-callout tone="red" [title]="'manualCorrection.errorTitle' | t">
+              <p>{{ 'manualCorrection.historyLoadError' | t }}</p>
             </generic-callout>
           } @else if (historyEntries().length === 0) {
             <generic-empty-state
-              title="Sin historial registrado"
-              description="Esta corrección no registra cambios de nota previos."
+              [title]="'manualCorrection.historyEmptyTitle' | t"
+              [description]="'manualCorrection.historyEmptyDescription' | t"
             />
           } @else {
             <ol class="history-list">
@@ -283,13 +339,15 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                     </span>
                     @if (entry.previousScore === null) {
                       <generic-badge tone="cyan" appearance="outline" size="sm">
-                        Primera corrección
+                        {{ 'manualCorrection.firstCorrection' | t }}
                       </generic-badge>
                     }
                   </header>
 
                   <div class="history-entry-scores">
-                    <span class="history-score-label">Nota:</span>
+                    <span class="history-score-label">
+                      {{ 'manualCorrection.historyScore' | t }}
+                    </span>
                     @if (entry.previousScore !== null) {
                       <span class="history-score-prev">
                         {{ formatHistoryScore(entry.previousScore, selectedItem.gradeScale) }}
@@ -304,7 +362,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 
                   @if (entry.reason) {
                     <div class="history-entry-reason">
-                      <strong>Motivo:</strong>
+                      <strong>{{ 'manualCorrection.historyReason' | t }}</strong>
                       {{ entry.reason }}
                     </div>
                   }
@@ -313,7 +371,9 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
             </ol>
           }
 
-          <generic-button footer variant="ghost" (click)="closeHistory()">Cerrar</generic-button>
+          <generic-button footer variant="ghost" (click)="closeHistory()">
+            {{ 'manualCorrection.close' | t }}
+          </generic-button>
         </generic-drawer>
       }
     </section>
@@ -395,6 +455,15 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         margin: 0.25rem 0 0;
         font-style: italic;
         color: var(--tpi-text-secondary, #9ca3af);
+      }
+
+      .deadline {
+        margin: 0.5rem 0 0;
+        color: var(--tpi-text-secondary);
+      }
+
+      .expired-notice:focus {
+        outline: none;
       }
 
       .reason-row {
@@ -486,6 +555,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualCorrectionPageComponent {
+  private readonly i18n = inject(I18nPort);
+
   protected readonly service = inject(ManualCorrectionService);
 
   /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
@@ -504,10 +575,46 @@ export class ManualCorrectionPageComponent {
 
   /** The badge text, with how many contents the answers are spread across. */
   protected readonly totalLabel = computed(() => {
+    this.i18n.lang();
     const contents = (this.service.pendingByContent.value() ?? []).length;
-    const answers = this.total() === 1 ? '1 respuesta' : `${this.total()} respuestas`;
-    return contents > 1 ? `${answers} en ${contents} cuestionarios` : answers;
+    const answers =
+      this.total() === 1
+        ? this.i18n.t('manualCorrection.answersOne')
+        : this.i18n.t('manualCorrection.answersMany', { count: this.total() });
+    return contents > 1
+      ? this.i18n.t('manualCorrection.inContents', { answers, contents })
+      : answers;
   });
+
+  /**
+   * HU82: the closest correction deadline among the professor's contents. Each
+   * answer only says whether it is due soon (HU56), so the instant comes from the counts.
+   */
+  protected readonly nextDeadline = computed(() => {
+    this.i18n.lang();
+    const dueAt = earliestDueAt(this.service.pendingByContent.value() ?? []);
+    if (dueAt === null) {
+      return null;
+    }
+    return {
+      dueAt,
+      timeLeft: formatTimeLeft(this.i18n, dueAt, new Date()),
+      when: new Date(dueAt).toLocaleString(this.i18n.locale(), {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
+  });
+
+  /** HU82: the last grade arrived after the correction deadline. */
+  protected readonly expired = signal(false);
+
+  /** The deadline notice, focused when it shows up so it is not missed (HU82). */
+  private readonly expiredNotice = viewChild<ElementRef<HTMLElement>>('expiredNotice');
+
+  private readonly injector = inject(Injector);
 
   /** What the professor typed for each answer, in the content's scale. */
   protected readonly typed = signal<Record<string, string>>({});
@@ -596,7 +703,7 @@ export class ManualCorrectionPageComponent {
    */
   protected settle(item: PendingCorrection): void {
     const typed = this.typed()[item.correctionId] ?? '';
-    const invalid = gradeError(typed, item);
+    const invalid = gradeError(this.i18n, typed, item);
     if (invalid) {
       this.setError(item.correctionId, invalid);
       return;
@@ -604,7 +711,7 @@ export class ManualCorrectionPageComponent {
 
     const settled = isAlreadySettled(item);
     const reason = this.reasons()[item.correctionId] ?? '';
-    const invalidReason = reasonError(reason, settled);
+    const invalidReason = reasonError(this.i18n, reason, settled);
     if (invalidReason) {
       this.setReasonError(item.correctionId, invalidReason);
       return;
@@ -614,6 +721,7 @@ export class ManualCorrectionPageComponent {
     this.submitting.set(item.correctionId);
     this.notice.set(null);
     this.stale.set(null);
+    this.expired.set(false);
     const save$ = settled
       ? this.service.settle(item.correctionId, points, reason.trim())
       : this.service.settle(item.correctionId, points);
@@ -623,9 +731,9 @@ export class ManualCorrectionPageComponent {
         this.typed.update(({ [item.correctionId]: _sent, ...rest }) => rest);
         this.reasons.update(({ [item.correctionId]: _sent, ...rest }) => rest);
         this.notice.set(
-          res.challengeGraded
-            ? 'Era la última respuesta abierta de esa entrega: la nota del desafío ya quedó calculada.'
-            : 'Quedan otras respuestas abiertas de esa entrega; la nota del desafío se calcula con la última.',
+          this.i18n.t(
+            res.challengeGraded ? 'manualCorrection.lastOpen' : 'manualCorrection.moreOpen',
+          ),
         );
         this.service.reload();
       },
@@ -633,7 +741,16 @@ export class ManualCorrectionPageComponent {
         this.submitting.set(null);
         const response = error as HttpErrorResponse;
         const message =
-          (response.error as { message?: string } | null)?.message ?? 'No se pudo asentar la nota.';
+          (response.error as { message?: string } | null)?.message ??
+          this.i18n.t('manualCorrection.settleFailed');
+        if (isCorrectionExpired(response)) {
+          this.expired.set(true);
+          this.service.reload();
+          afterNextRender(() => this.expiredNotice()?.nativeElement.focus(), {
+            injector: this.injector,
+          });
+          return;
+        }
         if (STALE_STATUSES.has(response.status)) {
           this.stale.set(message);
           this.service.reload();
@@ -668,7 +785,7 @@ export class ManualCorrectionPageComponent {
       },
       error: () => {
         this.historyLoading.set(false);
-        this.historyError.set('No se pudo cargar el historial de esta corrección.');
+        this.historyError.set(this.i18n.t('manualCorrection.historyLoadError'));
       },
     });
   }
@@ -701,7 +818,7 @@ export class ManualCorrectionPageComponent {
     if (isNaN(date.getTime())) {
       return dateStr;
     }
-    return date.toLocaleString('es-AR', {
+    return date.toLocaleString(this.i18n.locale(), {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',

@@ -1,441 +1,995 @@
-@if (type() === 'TRUE_FALSE') {
-  <!-- TRUE / FALSE: one statement and its answer on a single row -->
-  <fieldset class="form-section">
-    <legend class="section-legend">Enunciado y respuesta</legend>
-    <div class="tf-row">
-      <div class="tf-statement">
-        <generic-input
-          placeholder="Escriba la afirmación..."
-          [value]="statement()"
-          (valueChange)="statement.set($event)"
-          [error]="getFieldError('statement')"
-        />
-      </div>
-      <div class="tf-selector-group" role="group" aria-label="Respuesta correcta">
-        <generic-button
-          size="sm"
-          title="Verdadero"
-          [variant]="tfCorrectValue() ? 'green' : 'ghost'"
-          (click)="tfCorrectValue.set(true)"
-        >
-          V
-        </generic-button>
-        <generic-button
-          size="sm"
-          title="Falso"
-          [variant]="tfCorrectValue() ? 'ghost' : 'magenta'"
-          (click)="tfCorrectValue.set(false)"
-        >
-          F
-        </generic-button>
-      </div>
-    </div>
-
-    @if (getFieldError('payload')) {
-      <div class="field-error-banner">{{ getFieldError('payload') }}</div>
-    }
-
-    <generic-checkbox
-      label="Si responde mal, resta lo que vale la pregunta"
-      description="Sin responder siempre vale 0."
-      [checked]="penalty()"
-      (checkedChange)="penalty.set($event)"
-    />
-
-    @if (
-      getFieldError('criterion.correct_value') ||
-      getFieldError('criterion.scoring.floor') ||
-      getFieldError('criterion')
-    ) {
-      <div class="field-error-banner">
-        {{
-          getFieldError('criterion.correct_value') ||
-            getFieldError('criterion.scoring.floor') ||
-            getFieldError('criterion')
-        }}
-      </div>
-    }
-  </fieldset>
-} @else {
-  <fieldset class="form-section">
-    <legend class="section-legend">Enunciado</legend>
-    <generic-textarea
-      placeholder="Escriba aquí la consigna detallada..."
-      [rows]="3"
-      [value]="statement()"
-      (valueChange)="statement.set($event)"
-      [error]="getFieldError('statement')"
-    />
-  </fieldset>
-}
-
-@switch (type()) {
-  <!-- 1. MULTIPLE CHOICE -->
-  @case ('MULTIPLE_CHOICE') {
+<div class="item-form-lead">
+  <ng-content select="[formLead]" />
+  @if (type() === 'TRUE_FALSE') {
+    <!-- TRUE / FALSE: one statement and its answer on a single row -->
     <fieldset class="form-section">
-      <legend class="section-legend">Opciones y clave de corrección</legend>
-      <div class="scoring-row">
-        <div class="scoring-mode">
-          <generic-select
-            label="Cómo se corrige"
-            [options]="mcModeOptions"
-            [value]="mcMode()"
-            (valueChange)="setMcMode($any($event))"
-            [error]="getFieldError('criterion.scoring.mode')"
+      <legend class="section-legend">{{ 'theoryForm.statementAndAnswer' | t }}</legend>
+      <div class="tf-row">
+        <div class="tf-statement">
+          <generic-input
+            [placeholder]="'theoryForm.tfStatementPlaceholder' | t"
+            [value]="statement()"
+            (valueChange)="statement.set($event)"
+            [error]="getFieldError('statement')"
           />
         </div>
-        <p class="section-desc">{{ mcModeHelp() }}</p>
-      </div>
-
-      <generic-checkbox
-        [label]="mcPenaltyLabel()"
-        description="Sin responder siempre vale 0."
-        [checked]="penalty()"
-        (checkedChange)="penalty.set($event)"
-      />
-
-      @if (mcUsesWeights()) {
-        <div class="weights-summary">
-          @if (mcWeightsValid()) {
-            <generic-badge tone="green" appearance="solid" size="md">
-              ✓ Las correctas suman 100 %
-            </generic-badge>
-          } @else if (mcHasInvalidWeightRange()) {
-            <generic-badge tone="red" appearance="solid" size="md">
-              ⚠️ Cada peso tiene que ser un entero de -100 a 100 %
-            </generic-badge>
-          } @else {
-            <generic-badge tone="red" appearance="solid" size="md">
-              ⚠️ Las correctas deben sumar 100 % (suma actual: {{ mcPositiveWeightsSum() }} %)
-            </generic-badge>
-          }
-          @if (mcNegativeWeightsSum() < 0) {
-            <generic-badge tone="neutral" appearance="outline" size="md">
-              Marcar todas las incorrectas resta {{ -mcNegativeWeightsSum() }} %
-            </generic-badge>
-          }
-          <generic-button variant="ghost" size="sm" (click)="splitMcWeightsEvenly()">
-            Repartir equitativamente
+        <div
+          class="tf-selector-group"
+          role="group"
+          [attr.aria-label]="'theoryForm.correctAnswer' | t"
+        >
+          <generic-button
+            size="sm"
+            [title]="'theoryForm.true' | t"
+            [variant]="tfCorrectValue() ? 'green' : 'ghost'"
+            (click)="tfCorrectValue.set(true)"
+          >
+            {{ 'theoryForm.trueShort' | t }}
+          </generic-button>
+          <generic-button
+            size="sm"
+            [title]="'theoryForm.false' | t"
+            [variant]="tfCorrectValue() ? 'ghost' : 'magenta'"
+            (click)="tfCorrectValue.set(false)"
+          >
+            {{ 'theoryForm.falseShort' | t }}
           </generic-button>
         </div>
-      }
-
-      @if (getFieldError('payload.options') || getFieldError('payload')) {
-        <div class="field-error-banner">
-          {{ getFieldError('payload.options') || getFieldError('payload') }}
-        </div>
-      }
-
-      <div class="options-list">
-        @for (opt of mcOptions(); track $index) {
-          <div
-            class="option-row"
-            [class.is-correct]="isMcOptionCorrect($index)"
-            [class.is-penalty]="mcUsesWeights() && (mcWeights()[$index] ?? 0) < 0"
-          >
-            <button
-              type="button"
-              class="correct-selector-btn"
-              [class.selected]="isMcOptionCorrect($index)"
-              (click)="toggleMcCorrectOption($index)"
-              [title]="
-                mcMultipleAnswers()
-                  ? 'Alternar como opción correcta'
-                  : 'Marcar como opción correcta'
-              "
-            >
-              @if (isMcOptionCorrect($index)) {
-                ✓ Correcta
-              } @else {
-                Marcar correcta
-              }
-            </button>
-
-            <div class="option-input-wrapper">
-              <generic-input
-                [placeholder]="'Texto de la opción ' + ($index + 1)"
-                [value]="opt"
-                (valueChange)="updateMcOption($index, $event)"
-              />
-            </div>
-
-            @if (mcUsesWeights()) {
-              <div class="weight-input-wrapper">
-                <span class="weight-label">Peso (%):</span>
-                <generic-input
-                  [placeholder]="'0'"
-                  [value]="getMcWeight($index)"
-                  (valueChange)="updateMcWeight($index, +$event)"
-                />
-              </div>
-            }
-
-            @if (mcOptions().length > 2) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                (click)="removeMcOption($index)"
-                title="Eliminar opción"
-              >
-                ✕
-              </generic-button>
-            }
-          </div>
-        }
       </div>
-
-      @if (
-        getFieldError('criterion.weights') ||
-        getFieldError('criterion.correct_indexes') ||
-        getFieldError('criterion.correct_index') ||
-        getFieldError('criterion.scoring.floor') ||
-        getFieldError('criterion')
-      ) {
-        <div class="field-error-banner">
-          {{
-            getFieldError('criterion.weights') ||
-              getFieldError('criterion.correct_indexes') ||
-              getFieldError('criterion.correct_index') ||
-              getFieldError('criterion.scoring.floor') ||
-              getFieldError('criterion')
-          }}
-        </div>
-      }
-
-      <div class="section-actions">
-        <generic-button variant="cyan" size="sm" (click)="addMcOption()">
-          + Agregar Opción
-        </generic-button>
-      </div>
-    </fieldset>
-  }
-
-  <!-- 3. MATCHING -->
-  @case ('MATCHING') {
-    <fieldset class="form-section">
-      <legend class="section-legend">Columnas de emparejamiento</legend>
-      <p class="section-desc">
-        Ingrese los conceptos en la columna izquierda y las opciones o definiciones en la columna
-        derecha.
-      </p>
 
       @if (getFieldError('payload')) {
         <div class="field-error-banner">{{ getFieldError('payload') }}</div>
       }
 
-      <div class="matching-columns-grid">
-        <!-- Left Column -->
-        <div class="matching-col">
-          <h3 class="col-title">Columna Izquierda (Conceptos)</h3>
-          @if (getFieldError('payload.left')) {
-            <div class="field-error-banner">{{ getFieldError('payload.left') }}</div>
-          }
-          <div class="col-items-list">
-            @for (item of matchingLeft(); track $index) {
-              <div class="matching-item-row">
-                <span class="item-badge">{{ $index + 1 }}</span>
-                <div class="item-input">
-                  <generic-input
-                    [placeholder]="'Concepto ' + ($index + 1)"
-                    [value]="item"
-                    (valueChange)="updateMatchingLeft($index, $event)"
-                  />
-                </div>
-                @if (matchingLeft().length > 1) {
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    (click)="removeMatchingLeft($index)"
-                    title="Eliminar"
-                  >
-                    ✕
-                  </generic-button>
-                }
-              </div>
-            }
-          </div>
-          <generic-button variant="cyan" size="sm" (click)="addMatchingLeft()">
-            + Agregar Concepto
-          </generic-button>
-        </div>
-
-        <!-- Right Column -->
-        <div class="matching-col">
-          <h3 class="col-title">Columna Derecha (Definiciones / Opciones)</h3>
-          @if (getFieldError('payload.right')) {
-            <div class="field-error-banner">{{ getFieldError('payload.right') }}</div>
-          }
-          <div class="col-items-list">
-            @for (item of matchingRight(); track $index) {
-              <div class="matching-item-row">
-                <span class="item-badge">{{ $index + 1 }}</span>
-                <div class="item-input">
-                  <generic-input
-                    [placeholder]="'Definición ' + ($index + 1)"
-                    [value]="item"
-                    (valueChange)="updateMatchingRight($index, $event)"
-                  />
-                </div>
-                @if (matchingRight().length > 1) {
-                  <generic-button
-                    variant="ghost"
-                    size="sm"
-                    (click)="removeMatchingRight($index)"
-                    title="Eliminar"
-                  >
-                    ✕
-                  </generic-button>
-                }
-              </div>
-            }
-          </div>
-          <generic-button variant="cyan" size="sm" (click)="addMatchingRight()">
-            + Agregar Opción
-          </generic-button>
-        </div>
-      </div>
-
-      <!-- Pairs Matching Sub-section -->
-      <div class="pairs-definition-section">
-        <h3 class="col-title">Asignación de Pares Correctos</h3>
-        <p class="section-desc">
-          Asocie cada concepto izquierdo con su correspondiente respuesta correcta del lado derecho.
-        </p>
-
-        @if (getFieldError('criterion.pairs') || getFieldError('criterion')) {
-          <div class="field-error-banner">
-            {{ getFieldError('criterion.pairs') || getFieldError('criterion') }}
-          </div>
-        }
-
-        <div class="pairs-list">
-          @for (leftItem of matchingLeft(); track $index) {
-            @if (leftItem.trim()) {
-              <div class="pair-assignment-row">
-                <span class="pair-left-name">«{{ leftItem }}»</span>
-                <span class="pair-arrow">➔ corresponde a:</span>
-                <select
-                  class="pair-select"
-                  [value]="getMatchedRightFor(leftItem)"
-                  (change)="setMatchingPair(leftItem, $any($event.target).value)"
-                >
-                  <option value="">-- Seleccionar respuesta correspondiente --</option>
-                  @for (rightItem of matchingRight(); track $index) {
-                    @if (rightItem.trim()) {
-                      <option [value]="rightItem">{{ rightItem }}</option>
-                    }
-                  }
-                </select>
-              </div>
-            }
-          }
-        </div>
-      </div>
-    </fieldset>
-  }
-
-  <!-- 4. ORDERING -->
-  @case ('ORDERING') {
-    <fieldset class="form-section">
-      <legend class="section-legend">Elementos a ordenar</legend>
-      <p class="section-desc">
-        Ingrese los elementos en el orden cronológico o lógico correcto. El alumno los verá
-        desordenados al resolver.
-      </p>
+      <generic-checkbox
+        [label]="'theoryForm.penaltyLabel' | t"
+        [description]="'theoryForm.unansweredZero' | t"
+        [checked]="penalty()"
+        (checkedChange)="penalty.set($event)"
+      />
 
       @if (
-        getFieldError('payload.items') ||
-        getFieldError('payload') ||
-        getFieldError('criterion.order')
+        getFieldError('criterion.correct_value') ||
+        getFieldError('criterion.scoring.floor') ||
+        getFieldError('criterion')
       ) {
         <div class="field-error-banner">
           {{
-            getFieldError('payload.items') ||
-              getFieldError('payload') ||
-              getFieldError('criterion.order')
+            getFieldError('criterion.correct_value') ||
+              getFieldError('criterion.scoring.floor') ||
+              getFieldError('criterion')
           }}
         </div>
       }
+    </fieldset>
+  } @else {
+    <fieldset class="form-section">
+      <legend class="section-legend">{{ 'theoryForm.statement' | t }}</legend>
+      <generic-textarea
+        [placeholder]="'theoryForm.statementPlaceholder' | t"
+        [rows]="3"
+        [value]="statement()"
+        (valueChange)="statement.set($event)"
+        [error]="getFieldError('statement')"
+      />
+    </fieldset>
+  }
 
-      <div class="ordering-list">
-        @for (item of orderingItems(); track $index) {
-          <div class="ordering-item-row">
-            <span class="order-rank">{{ $index + 1 }}º</span>
-            <div class="ordering-input">
-              <generic-input
-                [placeholder]="'Elemento en la posición ' + ($index + 1)"
-                [value]="item"
-                (valueChange)="updateOrderingItem($index, $event)"
-              />
-            </div>
-            <div class="reorder-buttons">
+  <!-- Code the student reads to answer: it travels inside the statement, never run. -->
+  @if (hasCode()) {
+    <fieldset class="form-section statement-code">
+      <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
+      <div class="code-toolbar">
+        <generic-select
+          [label]="'theoryForm.language' | t"
+          [options]="codeLanguageOptions"
+          [value]="codeLanguage()"
+          (valueChange)="codeLanguage.set($event)"
+        />
+        <generic-button variant="ghost" size="sm" [destructive]="true" (click)="removeCode()">
+          {{ 'theoryForm.removeCode' | t }}
+        </generic-button>
+      </div>
+      <generic-textarea
+        class="code-source"
+        [placeholder]="'theoryForm.codePlaceholder' | t"
+        [rows]="6"
+        [value]="codeSource()"
+        (valueChange)="codeSource.set($event)"
+      />
+    </fieldset>
+  } @else {
+    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
+      {{ 'theoryForm.addCode' | t }}
+    </generic-button>
+  }
+</div>
+
+<div class="item-form-answer">
+  @switch (type()) {
+    <!-- 1. MULTIPLE CHOICE -->
+    @case ('MULTIPLE_CHOICE') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.mcLegend' | t }}</legend>
+        <div class="scoring-row">
+          <div class="scoring-mode">
+            <generic-select
+              [label]="'theoryForm.howGraded' | t"
+              [options]="mcModeOptions()"
+              [value]="mcMode()"
+              (valueChange)="setMcMode($any($event))"
+              [error]="getFieldError('criterion.scoring.mode')"
+            />
+          </div>
+          <p class="section-desc">{{ mcModeHelp() }}</p>
+        </div>
+
+        <generic-checkbox
+          [label]="mcPenaltyLabel()"
+          [description]="'theoryForm.unansweredZero' | t"
+          [checked]="penalty()"
+          (checkedChange)="penalty.set($event)"
+        />
+
+        @if (mcUsesWeights()) {
+          <div class="weights-summary">
+            @if (mcWeightsValid()) {
+              <generic-badge tone="green" appearance="solid" size="md">
+                ✓ {{ 'theoryForm.weightsAllCorrect' | t }}
+              </generic-badge>
+            } @else if (mcHasInvalidWeightRange()) {
+              <generic-badge tone="red" appearance="solid" size="md">
+                ⚠️ {{ 'theoryForm.weightsRange' | t }}
+              </generic-badge>
+            } @else {
+              <generic-badge tone="red" appearance="solid" size="md">
+                ⚠️ {{ 'theoryForm.weightsSum' | t: { sum: mcPositiveWeightsSum() } }}
+              </generic-badge>
+            }
+            @if (mcNegativeWeightsSum() < 0) {
+              <generic-badge tone="neutral" appearance="outline" size="md">
+                {{ 'theoryForm.negativeSum' | t: { sum: -mcNegativeWeightsSum() } }}
+              </generic-badge>
+            }
+            <generic-button variant="ghost" size="sm" (click)="splitMcWeightsEvenly()">
+              {{ 'theoryForm.splitEvenly' | t }}
+            </generic-button>
+          </div>
+        }
+
+        @if (getFieldError('payload.options') || getFieldError('payload')) {
+          <div class="field-error-banner">
+            {{ getFieldError('payload.options') || getFieldError('payload') }}
+          </div>
+        }
+
+        <div class="options-list">
+          @for (opt of mcOptions(); track $index) {
+            <div
+              class="option-row"
+              [class.is-correct]="isMcOptionCorrect($index)"
+              [class.is-penalty]="mcUsesWeights() && (mcWeights()[$index] ?? 0) < 0"
+            >
               <button
                 type="button"
-                class="move-btn"
-                [disabled]="$index === 0"
-                (click)="moveOrderingItemUp($index)"
-                title="Subir posición"
+                class="correct-selector-btn"
+                [class.selected]="isMcOptionCorrect($index)"
+                (click)="toggleMcCorrectOption($index)"
+                [title]="
+                  (mcMultipleAnswers()
+                    ? 'theoryForm.toggleCorrect'
+                    : 'theoryForm.markCorrectOption'
+                  ) | t
+                "
               >
-                ▲
+                @if (isMcOptionCorrect($index)) {
+                  ✓ {{ 'theoryForm.correctMarked' | t }}
+                } @else {
+                  {{ 'theoryForm.markCorrectShort' | t }}
+                }
               </button>
-              <button
-                type="button"
-                class="move-btn"
-                [disabled]="$index === orderingItems().length - 1"
-                (click)="moveOrderingItemDown($index)"
-                title="Bajar posición"
-              >
-                ▼
-              </button>
+
+              <div class="option-input-wrapper">
+                <generic-input
+                  [placeholder]="'theoryForm.optionText' | t: { n: $index + 1 }"
+                  [value]="opt"
+                  (valueChange)="updateMcOption($index, $event)"
+                />
+              </div>
+
+              @if (mcUsesWeights()) {
+                <div class="weight-input-wrapper">
+                  <span class="weight-label">{{ 'theoryForm.weightLabel' | t }}</span>
+                  <generic-input
+                    [placeholder]="'0'"
+                    [value]="getMcWeight($index)"
+                    (valueChange)="updateMcWeight($index, +$event)"
+                  />
+                </div>
+              }
+
+              @if (mcOptions().length > 2) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  (click)="removeMcOption($index)"
+                  [title]="'theoryForm.removeOption' | t"
+                >
+                  ✕
+                </generic-button>
+              }
             </div>
-            @if (orderingItems().length > 2) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                (click)="removeOrderingItem($index)"
-                title="Eliminar elemento"
-              >
-                ✕
-              </generic-button>
+          }
+        </div>
+
+        @if (
+          getFieldError('criterion.weights') ||
+          getFieldError('criterion.correct_indexes') ||
+          getFieldError('criterion.correct_index') ||
+          getFieldError('criterion.scoring.floor') ||
+          getFieldError('criterion')
+        ) {
+          <div class="field-error-banner">
+            {{
+              getFieldError('criterion.weights') ||
+                getFieldError('criterion.correct_indexes') ||
+                getFieldError('criterion.correct_index') ||
+                getFieldError('criterion.scoring.floor') ||
+                getFieldError('criterion')
+            }}
+          </div>
+        }
+
+        <div class="section-actions">
+          <generic-button variant="cyan" size="sm" (click)="addMcOption()">
+            {{ 'theoryForm.addOption' | t }}
+          </generic-button>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 3. MATCHING -->
+    @case ('MATCHING') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
+        @if (getFieldError('payload')) {
+          <div class="field-error-banner">{{ getFieldError('payload') }}</div>
+        }
+
+        <div class="matching-columns-grid">
+          <!-- Left Column -->
+          <div class="matching-col">
+            <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
+            @if (getFieldError('payload.left')) {
+              <div class="field-error-banner">{{ getFieldError('payload.left') }}</div>
+            }
+            <div class="col-items-list">
+              @for (item of matchingLeft(); track $index) {
+                <div class="matching-item-row">
+                  <span class="item-badge">{{ $index + 1 }}</span>
+                  <div class="item-input">
+                    <generic-input
+                      [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
+                      [value]="item"
+                      (valueChange)="updateMatchingLeft($index, $event)"
+                    />
+                  </div>
+                  @if (matchingLeft().length > 1) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="removeMatchingLeft($index)"
+                      [title]="'theoryForm.remove' | t"
+                    >
+                      ✕
+                    </generic-button>
+                  }
+                </div>
+              }
+            </div>
+            <generic-button variant="cyan" size="sm" (click)="addMatchingLeft()">
+              {{ 'theoryForm.addConcept' | t }}
+            </generic-button>
+          </div>
+
+          <!-- Right Column -->
+          <div class="matching-col">
+            <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
+            @if (getFieldError('payload.right')) {
+              <div class="field-error-banner">{{ getFieldError('payload.right') }}</div>
+            }
+            <div class="col-items-list">
+              @for (item of matchingRight(); track $index) {
+                <div class="matching-item-row">
+                  <span class="item-badge">{{ $index + 1 }}</span>
+                  <div class="item-input">
+                    <generic-input
+                      [placeholder]="'theoryForm.definitionN' | t: { n: $index + 1 }"
+                      [value]="item"
+                      (valueChange)="updateMatchingRight($index, $event)"
+                    />
+                  </div>
+                  @if (matchingRight().length > 1) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="removeMatchingRight($index)"
+                      [title]="'theoryForm.remove' | t"
+                    >
+                      ✕
+                    </generic-button>
+                  }
+                </div>
+              }
+            </div>
+            <generic-button variant="cyan" size="sm" (click)="addMatchingRight()">
+              {{ 'theoryForm.addOption' | t }}
+            </generic-button>
+          </div>
+        </div>
+
+        <!-- Pairs Matching Sub-section -->
+        <div class="pairs-definition-section">
+          <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
+          @if (getFieldError('criterion.pairs') || getFieldError('criterion')) {
+            <div class="field-error-banner">
+              {{ getFieldError('criterion.pairs') || getFieldError('criterion') }}
+            </div>
+          }
+
+          <div class="pairs-list">
+            @for (leftItem of matchingLeft(); track $index) {
+              @if (leftItem.trim()) {
+                <div class="pair-assignment-row">
+                  <span class="pair-left-name">«{{ leftItem }}»</span>
+                  <span class="pair-arrow">➔ {{ 'theoryForm.correspondsTo' | t }}</span>
+                  <select
+                    class="pair-select"
+                    [value]="getMatchedRightFor(leftItem)"
+                    (change)="setMatchingPair(leftItem, $any($event.target).value)"
+                  >
+                    <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
+                    @for (rightItem of matchingRight(); track $index) {
+                      @if (rightItem.trim()) {
+                        <option [value]="rightItem">{{ rightItem }}</option>
+                      }
+                    }
+                  </select>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 4. ORDERING -->
+    @case ('ORDERING') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.orderingTitle' | t }}</legend>
+        <p class="section-desc">{{ 'theoryForm.orderingHelp' | t }}</p>
+
+        @if (
+          getFieldError('payload.items') ||
+          getFieldError('payload') ||
+          getFieldError('criterion.order')
+        ) {
+          <div class="field-error-banner">
+            {{
+              getFieldError('payload.items') ||
+                getFieldError('payload') ||
+                getFieldError('criterion.order')
+            }}
+          </div>
+        }
+
+        <div class="ordering-list">
+          @for (item of orderingItems(); track $index) {
+            <div class="ordering-item-row">
+              <span class="order-rank">{{ 'theoryForm.rank' | t: { n: $index + 1 } }}</span>
+              <div class="ordering-input">
+                <generic-input
+                  [placeholder]="'theoryForm.itemAtPosition' | t: { n: $index + 1 }"
+                  [value]="item"
+                  (valueChange)="updateOrderingItem($index, $event)"
+                />
+              </div>
+              <div class="reorder-buttons">
+                <button
+                  type="button"
+                  class="move-btn"
+                  [disabled]="$index === 0"
+                  (click)="moveOrderingItemUp($index)"
+                  [title]="'theoryForm.moveUp' | t"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  class="move-btn"
+                  [disabled]="$index === orderingItems().length - 1"
+                  (click)="moveOrderingItemDown($index)"
+                  [title]="'theoryForm.moveDown' | t"
+                >
+                  ▼
+                </button>
+              </div>
+              @if (orderingItems().length > 2) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  (click)="removeOrderingItem($index)"
+                  [title]="'theoryForm.removeItem' | t"
+                >
+                  ✕
+                </generic-button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="section-actions">
+          <generic-button variant="cyan" size="sm" (click)="addOrderingItem()">
+            {{ 'theoryForm.addItem' | t }}
+          </generic-button>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 5. SHORT_ANSWER -->
+    @case ('SHORT_ANSWER') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.acceptedAnswers' | t }}</legend>
+        @if (getFieldError('criterion.answers') || getFieldError('criterion')) {
+          <div class="field-error-banner">
+            {{ getFieldError('criterion.answers') || getFieldError('criterion') }}
+          </div>
+        }
+
+        <div class="col-items-list">
+          @for (answer of saAnswers(); track $index) {
+            <div class="matching-item-row">
+              <span class="item-badge">{{ $index + 1 }}</span>
+              <div class="item-input">
+                <generic-input
+                  [placeholder]="'theoryForm.variantN' | t: { n: $index + 1 }"
+                  [value]="answer"
+                  (valueChange)="updateSaAnswer($index, $event)"
+                />
+              </div>
+              @if (saAnswers().length > 1) {
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  (click)="removeSaAnswer($index)"
+                  [title]="'theoryForm.remove' | t"
+                >
+                  ✕
+                </generic-button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="section-actions">
+          <generic-button variant="cyan" size="sm" (click)="addSaAnswer()">
+            {{ 'theoryForm.addVariant' | t }}
+          </generic-button>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 6. NUMERIC -->
+    @case ('NUMERIC') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.numericTitle' | t }}</legend>
+        <p class="section-desc">{{ 'theoryForm.numericHelp' | t }}</p>
+
+        @if (
+          getFieldError('criterion.expected_value') ||
+          getFieldError('criterion.tolerance') ||
+          getFieldError('criterion')
+        ) {
+          <div class="field-error-banner">
+            {{
+              getFieldError('criterion.expected_value') ||
+                getFieldError('criterion.tolerance') ||
+                getFieldError('criterion')
+            }}
+          </div>
+        }
+
+        <div class="numeric-fields-row">
+          <div class="numeric-field-item">
+            <generic-input
+              [label]="'theoryForm.expectedNumeric' | t"
+              type="number"
+              [placeholder]="'theoryForm.numericPlaceholder' | t"
+              [value]="numExpectedValue()"
+              (valueChange)="numExpectedValue.set($event)"
+              [error]="getFieldError('criterion.expected_value')"
+            />
+          </div>
+          <div class="numeric-field-item">
+            <generic-input
+              [label]="'theoryForm.tolerance' | t"
+              type="number"
+              placeholder="0"
+              [value]="numTolerance()"
+              (valueChange)="numTolerance.set($event)"
+              [error]="getFieldError('criterion.tolerance')"
+            />
+          </div>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 7. MISSING_WORD -->
+    @case ('MISSING_WORD') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.mwTitle' | t }}</legend>
+        <p class="section-desc">
+          {{ 'theoryForm.mwHelp' | t }}
+        </p>
+
+        @if (
+          getFieldError('payload.text') ||
+          getFieldError('payload.gaps') ||
+          getFieldError('criterion.gaps') ||
+          getFieldError('payload') ||
+          getFieldError('criterion')
+        ) {
+          <div class="field-error-banner">
+            {{
+              getFieldError('payload.text') ||
+                getFieldError('payload.gaps') ||
+                getFieldError('criterion.gaps') ||
+                getFieldError('payload') ||
+                getFieldError('criterion')
+            }}
+          </div>
+        }
+
+        <div class="mw-toolbar">
+          <generic-button variant="cyan" size="sm" (click)="insertMwMarker()">
+            {{ 'theoryForm.insertMarker' | t }}
+          </generic-button>
+        </div>
+
+        <generic-textarea
+          [label]="'theoryForm.paragraphLabel' | t"
+          [placeholder]="'theoryForm.paragraphPlaceholder' | t"
+          [rows]="4"
+          [value]="mwText()"
+          (valueChange)="mwText.set($event)"
+          [error]="getFieldError('payload.text')"
+        />
+
+        <div class="mw-gaps-section">
+          <h4 class="col-title">{{ 'theoryForm.gapsConfig' | t: { count: mwGaps().length } }}</h4>
+
+          <div class="mw-gaps-list">
+            @for (gap of mwGaps(); track $index; let gapIdx = $index) {
+              <div class="mw-gap-card">
+                <div class="mw-gap-header">
+                  <span class="order-rank">{{ 'theoryForm.gapN' | t: { n: gapIdx + 1 } }}</span>
+                  @if (mwGaps().length > 1) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="removeMwGap(gapIdx)"
+                      [title]="'theoryForm.removeGapTitle' | t"
+                    >
+                      ✕ {{ 'theoryForm.removeGap' | t }}
+                    </generic-button>
+                  }
+                </div>
+
+                <div class="options-list">
+                  @for (opt of gap.options; track $index; let optIdx = $index) {
+                    <div class="option-row" [class.is-correct]="gap.correctIndex === optIdx">
+                      <button
+                        type="button"
+                        class="correct-selector-btn"
+                        [class.selected]="gap.correctIndex === optIdx"
+                        (click)="setMwGapCorrectIndex(gapIdx, optIdx)"
+                        [title]="'theoryForm.markCorrectForGap' | t"
+                      >
+                        @if (gap.correctIndex === optIdx) {
+                          ✓ {{ 'theoryForm.correctMarked' | t }}
+                        } @else {
+                          {{ 'theoryForm.markCorrectShort' | t }}
+                        }
+                      </button>
+
+                      <div class="option-input-wrapper">
+                        <generic-input
+                          [placeholder]="'theoryForm.optionN' | t: { n: optIdx + 1 }"
+                          [value]="opt"
+                          (valueChange)="updateMwGapOption(gapIdx, optIdx, $event)"
+                        />
+                      </div>
+
+                      @if (gap.options.length > 2) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeMwGapOption(gapIdx, optIdx)"
+                          [title]="'theoryForm.removeOption' | t"
+                        >
+                          ✕
+                        </generic-button>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <div class="section-actions">
+                  <generic-button variant="ghost" size="sm" (click)="addMwGapOption(gapIdx)">
+                    {{ 'theoryForm.addOptionLower' | t }}
+                  </generic-button>
+                </div>
+              </div>
+            }
+          </div>
+
+          <div class="section-actions">
+            <generic-button variant="cyan" size="sm" (click)="addMwGap()">
+              {{ 'theoryForm.addAnotherGap' | t }}
+            </generic-button>
+          </div>
+        </div>
+      </fieldset>
+    }
+
+    <!-- 7. OPEN_ANSWER (HU13) -->
+    @case ('OPEN_ANSWER') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.openTitle' | t }}</legend>
+        <p class="section-desc">{{ 'theoryForm.openHelp' | t }}</p>
+
+        <generic-textarea
+          [label]="'theoryForm.promptLabel' | t"
+          [placeholder]="'theoryForm.promptPlaceholder' | t"
+          [rows]="3"
+          [value]="openInstructions()"
+          (valueChange)="openInstructions.set($event)"
+          [error]="getFieldError('payload.instructions') || getFieldError('payload')"
+        />
+
+        <generic-textarea
+          [label]="'theoryForm.rubricLabel' | t"
+          [placeholder]="'theoryForm.rubricPlaceholder' | t"
+          [rows]="4"
+          [value]="openRubric()"
+          (valueChange)="openRubric.set($event)"
+          [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
+        />
+      </fieldset>
+    }
+
+    <!-- 6. CLOZE (HU40): one text, and a card per `___` with its own subtype and points -->
+    @case ('CLOZE') {
+      <fieldset class="form-section">
+        <legend class="section-legend">{{ 'theoryForm.clozeTitle' | t }}</legend>
+        <p class="section-desc">
+          {{ 'theoryForm.clozeHelp' | t: { total: clozeTotalPoints } }}
+        </p>
+
+        @if (getFieldError('payload.text') || getFieldError('payload')) {
+          <div class="field-error-banner">
+            {{ getFieldError('payload.text') || getFieldError('payload') }}
+          </div>
+        }
+
+        <generic-textarea
+          [placeholder]="'theoryForm.clozePlaceholder' | t"
+          [rows]="3"
+          [value]="clozeText()"
+          (valueChange)="setClozeText($event)"
+        />
+
+        @if (
+          getFieldError('payload.blanks') ||
+          getFieldError('criterion.blanks') ||
+          getFieldError('criterion.total_points') ||
+          getFieldError('criterion')
+        ) {
+          <div class="field-error-banner">
+            {{
+              getFieldError('payload.blanks') ||
+                getFieldError('criterion.blanks') ||
+                getFieldError('criterion.total_points') ||
+                getFieldError('criterion')
+            }}
+          </div>
+        }
+
+        <div class="weights-summary">
+          @if (clozePointsSum() === clozeTotalPoints) {
+            <generic-badge tone="green" appearance="solid" size="md">
+              ✓ {{ 'theoryForm.clozeSumOk' | t: { total: clozeTotalPoints } }}
+            </generic-badge>
+          } @else {
+            <generic-badge tone="red" appearance="solid" size="md">
+              ⚠️
+              {{ 'theoryForm.clozeSumBad' | t: { sum: clozePointsSum(), total: clozeTotalPoints } }}
+            </generic-badge>
+          }
+          @if (clozeBlanks().length > 0) {
+            <generic-button variant="ghost" size="sm" (click)="splitClozePointsEvenly()">
+              {{ 'theoryForm.splitEvenly' | t }}
+            </generic-button>
+          }
+        </div>
+
+        @for (blank of clozeBlanks(); track $index; let b = $index) {
+          <div class="cloze-blank-card">
+            <div class="cloze-blank-header">
+              <span class="item-badge">{{ b + 1 }}</span>
+              <span class="cloze-blank-title">{{ 'theoryForm.blankN' | t: { n: b + 1 } }}</span>
+              <div class="cloze-blank-type">
+                <generic-select
+                  [label]="'theoryForm.answerType' | t"
+                  [options]="clozeBlankTypeOptions()"
+                  [value]="blank.type"
+                  (valueChange)="updateClozeBlank(b, { type: $any($event) })"
+                />
+              </div>
+              <div class="cloze-blank-points">
+                <generic-input
+                  [label]="'theoryForm.points' | t"
+                  placeholder="0"
+                  [value]="blank.points"
+                  (valueChange)="updateClozeBlank(b, { points: $event })"
+                />
+              </div>
+            </div>
+
+            @if (getClozeBlankError(b)) {
+              <div class="field-error-banner">{{ getClozeBlankError(b) }}</div>
+            }
+
+            @switch (blank.type) {
+              @case ('MULTIPLE_CHOICE') {
+                <div class="options-list">
+                  @for (opt of blank.options; track $index; let j = $index) {
+                    <div class="option-row" [class.is-correct]="blank.correctIndex === j">
+                      <button
+                        type="button"
+                        class="correct-selector-btn"
+                        [class.selected]="blank.correctIndex === j"
+                        (click)="setClozeCorrectOption(b, j)"
+                        [title]="'theoryForm.markCorrectOption' | t"
+                      >
+                        @if (blank.correctIndex === j) {
+                          ✓ {{ 'theoryForm.correctMarked' | t }}
+                        } @else {
+                          {{ 'theoryForm.markCorrectShort' | t }}
+                        }
+                      </button>
+                      <div class="option-input-wrapper">
+                        <generic-input
+                          [placeholder]="'theoryForm.optionText' | t: { n: j + 1 }"
+                          [value]="opt"
+                          (valueChange)="updateClozeOption(b, j, $event)"
+                        />
+                      </div>
+                      @if (blank.options.length > 2) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeClozeOption(b, j)"
+                          [title]="'theoryForm.removeOption' | t"
+                        >
+                          ✕
+                        </generic-button>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="section-actions">
+                  <generic-button variant="cyan" size="sm" (click)="addClozeOption(b)">
+                    {{ 'theoryForm.addOption' | t }}
+                  </generic-button>
+                </div>
+              }
+              @case ('TRUE_FALSE') {
+                <div
+                  class="tf-selector-group"
+                  role="group"
+                  [attr.aria-label]="'theoryForm.blankCorrectAnswer' | t"
+                >
+                  <generic-button
+                    size="sm"
+                    [title]="'theoryForm.true' | t"
+                    [variant]="blank.correctValue ? 'green' : 'ghost'"
+                    (click)="updateClozeBlank(b, { correctValue: true })"
+                  >
+                    {{ 'theoryForm.trueShort' | t }}
+                  </generic-button>
+                  <generic-button
+                    size="sm"
+                    [title]="'theoryForm.false' | t"
+                    [variant]="blank.correctValue ? 'ghost' : 'magenta'"
+                    (click)="updateClozeBlank(b, { correctValue: false })"
+                  >
+                    {{ 'theoryForm.falseShort' | t }}
+                  </generic-button>
+                </div>
+              }
+              @case ('SHORT_ANSWER') {
+                <p class="section-desc">
+                  {{ 'theoryForm.acceptedAny' | t }}
+                </p>
+                <div class="ordering-list">
+                  @for (answer of blank.answers; track $index; let j = $index) {
+                    <div class="ordering-item-row">
+                      <div class="ordering-input">
+                        <generic-input
+                          [placeholder]="'theoryForm.acceptedN' | t: { n: j + 1 }"
+                          [value]="answer"
+                          (valueChange)="updateClozeAnswer(b, j, $event)"
+                        />
+                      </div>
+                      @if (blank.answers.length > 1) {
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeClozeAnswer(b, j)"
+                          [title]="'theoryForm.removeAnswer' | t"
+                        >
+                          ✕
+                        </generic-button>
+                      }
+                    </div>
+                  }
+                </div>
+                <div class="section-actions">
+                  <generic-button variant="cyan" size="sm" (click)="addClozeAnswer(b)">
+                    {{ 'theoryForm.addAcceptedAnswer' | t }}
+                  </generic-button>
+                </div>
+              }
+              @case ('NUMERIC') {
+                <div class="cloze-numeric-row">
+                  <generic-input
+                    [label]="'theoryForm.expectedValue' | t"
+                    placeholder="0"
+                    [value]="blank.expectedValue"
+                    (valueChange)="updateClozeBlank(b, { expectedValue: $event })"
+                  />
+                  <generic-input
+                    [label]="'theoryForm.tolerance' | t"
+                    placeholder="0"
+                    [value]="blank.tolerance"
+                    (valueChange)="updateClozeBlank(b, { tolerance: $event })"
+                  />
+                </div>
+              }
             }
           </div>
         }
-      </div>
-
-      <div class="section-actions">
-        <generic-button variant="cyan" size="sm" (click)="addOrderingItem()">
-          + Agregar Elemento
-        </generic-button>
-      </div>
-    </fieldset>
+      </fieldset>
+    }
   }
 
-  <!-- 5. OPEN_ANSWER (HU13) -->
-  @case ('OPEN_ANSWER') {
+  <!-- CALCULATED, CALCULATED_SIMPLE, CALCULATED_MULTIPLE_CHOICE (HU38): variables and a formula over them -->
+  @if (isCalculatedType()) {
     <fieldset class="form-section">
-      <legend class="section-legend">Consigna y rúbrica</legend>
+      <legend class="section-legend">{{ 'theoryForm.variables' | t }}</legend>
       <p class="section-desc">
-        El alumno responde con un texto libre y la respuesta la corregís vos: el cuestionario que
-        incluya esta pregunta se corrige en diferido.
+        {{ 'theoryForm.variablesHelp' | t }}
       </p>
 
-      <generic-textarea
-        label="Consigna"
-        placeholder="Qué tiene que hacer el alumno, por ejemplo: «Explicalo con un ejemplo propio»"
-        [rows]="3"
-        [value]="openInstructions()"
-        (valueChange)="openInstructions.set($event)"
-        [error]="getFieldError('payload.instructions') || getFieldError('payload')"
+      @if (getFieldError('payload.variables') || getFieldError('payload')) {
+        <div class="field-error-banner">
+          {{ getFieldError('payload.variables') || getFieldError('payload') }}
+        </div>
+      }
+
+      @for (variable of calcVariables(); track $index; let v = $index) {
+        <div class="calc-variable-row">
+          <generic-input
+            [label]="'theoryForm.varName' | t"
+            placeholder="b"
+            [value]="variable.name"
+            (valueChange)="updateCalcVariable(v, { name: $event })"
+            [error]="getCalcVariableError(v)"
+          />
+          <generic-input
+            [label]="'theoryForm.varMin' | t"
+            placeholder="1"
+            [value]="variable.min"
+            (valueChange)="updateCalcVariable(v, { min: $event })"
+          />
+          <generic-input
+            [label]="'theoryForm.varMax' | t"
+            placeholder="10"
+            [value]="variable.max"
+            (valueChange)="updateCalcVariable(v, { max: $event })"
+          />
+          <generic-select
+            [label]="'theoryForm.varType' | t"
+            [options]="calcVariableTypeOptions()"
+            [value]="variable.type"
+            (valueChange)="updateCalcVariable(v, { type: $any($event) })"
+          />
+          @if (calcVariables().length > 1) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              (click)="removeCalcVariable(v)"
+              [title]="'theoryForm.removeVariable' | t"
+            >
+              ✕
+            </generic-button>
+          }
+        </div>
+      }
+
+      @if (!isCalculatedSimple() && calcVariables().length < calcMaxVariables) {
+        <div class="section-actions">
+          <generic-button variant="cyan" size="sm" (click)="addCalcVariable()">
+            {{ 'theoryForm.addVariable' | t }}
+          </generic-button>
+        </div>
+      }
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend class="section-legend">
+        {{
+          (isCalculatedMultipleChoice()
+            ? 'theoryForm.formulaDistractors'
+            : 'theoryForm.formulaTolerance'
+          ) | t
+        }}
+      </legend>
+      <p class="section-desc">
+        {{ 'theoryForm.formulaHelp' | t }}
+      </p>
+
+      @if (getFieldError('criterion') && !getFieldError('criterion.formula')) {
+        <div class="field-error-banner">{{ getFieldError('criterion') }}</div>
+      }
+
+      <generic-input
+        [label]="'theoryForm.formula' | t"
+        placeholder="b * h"
+        [value]="calcFormula()"
+        (valueChange)="calcFormula.set($event)"
+        [error]="getFieldError('criterion.formula')"
       />
 
-      <generic-textarea
-        label="Rúbrica (opcional)"
-        placeholder="Qué vas a mirar al corregir. El alumno no la ve."
-        [rows]="4"
-        [value]="openRubric()"
-        (valueChange)="openRubric.set($event)"
-        [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
-      />
+      @if (isCalculatedMultipleChoice()) {
+        <generic-input
+          [label]="'theoryForm.distractorsCount' | t"
+          type="number"
+          placeholder="3"
+          [value]="calcDistractors()"
+          (valueChange)="calcDistractors.set($event)"
+          [error]="getFieldError('criterion.distractor_count')"
+        />
+        <p class="section-desc">
+          {{
+            'theoryForm.distractorsHelp'
+              | t: { min: calcDistractorRange.min, max: calcDistractorRange.max }
+          }}
+        </p>
+      } @else {
+        <generic-input
+          [label]="'theoryForm.tolerance' | t"
+          type="number"
+          placeholder="0"
+          [value]="calcTolerance()"
+          (valueChange)="calcTolerance.set($event)"
+          [error]="getFieldError('criterion.tolerance')"
+        />
+        <p class="section-desc">
+          {{ 'theoryForm.toleranceHelp' | t }}
+        </p>
+      }
     </fieldset>
   }
-}
+</div>

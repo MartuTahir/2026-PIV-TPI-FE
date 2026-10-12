@@ -58,11 +58,6 @@ import { RecentCoursesComponent } from '../../ui/recent-courses/recent-courses.c
           <generic-button variant="ghost" size="sm" routerLink="/courses">
             Ver Mis Cursos
           </generic-button>
-          @if (isStudent()) {
-            <generic-button variant="primary" size="sm" routerLink="/challenges">
-              Ir a Desafíos
-            </generic-button>
-          }
         </div>
       </header>
 
@@ -150,6 +145,6 @@ export class DashboardPageComponent {
   });
 
   openCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    void this.router.navigate(['/courses', cohortId, 'general']);
   }
 }

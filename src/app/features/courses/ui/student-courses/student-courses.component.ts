@@ -7,11 +7,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBreadcrumb,
-  GenericButton,
   GenericEmptyState,
   GenericSearchField,
   GenericSelect,
@@ -23,6 +21,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   StudentCourse,
   StudentCourseSort,
@@ -30,12 +29,6 @@ import {
   filterStudentCourses,
 } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from '../student-course-card/student-course-card.component';
-
-const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
-  active: 'Tus asignaturas activas en curso de la Tecnicatura Universitaria en Programación.',
-  history: 'Materias de cuatrimestres anteriores e historial académico en modo consulta.',
-  all: 'Todas las asignaturas registradas en tu plan de la Tecnicatura Universitaria en Programación.',
-};
 
 /**
  * Student "Mis Cursos" screen section.
@@ -50,9 +43,7 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   selector: 'app-student-courses',
   standalone: true,
   imports: [
-    RouterLink,
     GenericBreadcrumb,
-    GenericButton,
     GenericEmptyState,
     GenericSearchField,
     GenericSelect,
@@ -61,63 +52,59 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
     GenericTitle,
     GenericViewToggle,
     StudentCourseCardComponent,
+    TPipe,
   ],
   template: `
     <generic-breadcrumb
-      [items]="trail"
+      [items]="trail()"
       [showHome]="true"
-      homeLabel="Inicio"
-      navLabel="Miga de pan"
+      [homeLabel]="'courses.common.home' | t"
+      [navLabel]="'courses.common.breadcrumb' | t"
       (homeClick)="goHome()"
     />
 
     <div class="page-head">
       <div>
-        <generic-title [level]="1">Mis Cursos</generic-title>
-        <generic-text [muted]="true">{{ subtitle() }}</generic-text>
-      </div>
-      <div class="head-tools">
-        <generic-button variant="primary" size="sm" routerLink="/challenges">
-          Ir a Desafíos
-        </generic-button>
+        <generic-title [level]="1">{{ 'courses.list.title' | t }}</generic-title>
+        <generic-text [muted]="true">{{ 'courses.student.subtitles.' + tab() | t }}</generic-text>
       </div>
     </div>
 
-    <nav class="tabs-nav" aria-label="Filtrar por ciclo de cursada">
-      <generic-tabs [tabs]="tabs" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
+    <nav class="tabs-nav" [attr.aria-label]="'courses.student.tabsAria' | t">
+      <generic-tabs [tabs]="tabs()" [activeId]="tab()" (activeIdChange)="onTabChange($event)" />
     </nav>
 
     <div class="toolbar">
       <div class="toolbar-left">
         <generic-search-field
           class="toolbar-search"
-          label="Buscar materia"
-          placeholder="Buscar materia..."
-          clearLabel="Limpiar búsqueda"
+          [label]="'courses.student.searchLabel' | t"
+          [placeholder]="'courses.student.searchPlaceholder' | t"
+          [clearLabel]="'courses.list.searchClear' | t"
           [(value)]="search"
         />
-        <div class="toolbar-sort" role="group" aria-label="Ordenar cursos">
+        <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
           <generic-select
-            [options]="sortOptions"
+            [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"
           />
         </div>
       </div>
       <generic-view-toggle
-        groupLabel="Modo de visualización"
-        cardsLabel="Tarjeta"
-        cardsTitle="Vista de Tarjetas con Portada"
-        listLabel="Filas"
-        listTitle="Vista de Filas Compactas"
+        [groupLabel]="'courses.list.view.group' | t"
+        [cardsLabel]="'courses.list.view.cards' | t"
+        [cardsTitle]="'courses.list.view.cardsTitle' | t"
+        [listLabel]="'courses.list.view.list' | t"
+        [listTitle]="'courses.list.view.listTitle' | t"
         [(mode)]="view"
       />
     </div>
 
     @if (visible().length === 0) {
       <generic-empty-state
-        title="Sin materias"
-        description="No se encontraron materias con el criterio ingresado."
+        [title]="'courses.student.emptyTitle' | t"
+        [description]="'courses.student.emptyDescription' | t"
       />
     } @else if (view() === 'list') {
       <div class="courses-rows" aria-live="polite">
@@ -157,11 +144,6 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
       gap: 1.5rem;
       flex-wrap: wrap;
       margin: 1rem 0 1.25rem;
-    }
-
-    .head-tools {
-      display: flex;
-      gap: 0.75rem;
     }
 
     .tabs-nav {
@@ -226,32 +208,39 @@ const TAB_SUBTITLES: Record<StudentCourseTab, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentCoursesComponent {
-  private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
   readonly opened = output<string>();
   readonly chatOpened = output<string>();
+  readonly homeClicked = output<void>();
 
   readonly tab = signal<StudentCourseTab>('active');
   readonly sort = signal<StudentCourseSort>('recent');
   readonly search = signal('');
   readonly view = signal<ViewMode>('cards');
 
-  readonly trail = [{ id: 'courses', label: 'Mis Cursos' }];
+  readonly trail = computed(() => {
+    this.i18n.lang();
+    return [{ id: 'courses', label: this.i18n.t('courses.list.title') }];
+  });
 
-  readonly sortOptions = [
-    { value: 'recent', label: 'Ordenar por último acceso' },
-    { value: 'name', label: 'Ordenar por nombre' },
-  ];
+  readonly sortOptions = computed(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
 
-  readonly tabs: GenericTabItem[] = [
-    { id: 'active', label: 'En curso' },
-    { id: 'history', label: 'Historial / Anteriores' },
-    { id: 'all', label: 'Todas' },
-  ];
-
-  readonly subtitle = computed<string>(() => TAB_SUBTITLES[this.tab()]);
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return (['active', 'history', 'all'] as const).map(id => ({
+      id,
+      label: this.i18n.t(`courses.student.tabs.${id}`),
+    }));
+  });
 
   readonly visible = computed(() =>
     filterStudentCourses(this.courses(), this.tab(), this.sort(), this.search()),
@@ -270,6 +259,6 @@ export class StudentCoursesComponent {
   }
 
   goHome(): void {
-    void this.router.navigate(['/dashboard']);
+    this.homeClicked.emit();
   }
 }

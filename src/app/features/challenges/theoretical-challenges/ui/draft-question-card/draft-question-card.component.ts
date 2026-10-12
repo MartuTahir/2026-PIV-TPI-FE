@@ -1,0 +1,484 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+} from '@angular/core';
+
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericDisclosure,
+  GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericTextarea,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TheoryTranslate } from '../../data-access/theory-translate';
+
+import {
+  MULTIPLE_CHOICE_OPTIONS,
+  canApproveQuestion,
+  canRegenerate,
+  editOf,
+  toQuestionEdit,
+  validateQuestionEdit,
+} from '../../data-access/draft-review.rules';
+import {
+  DraftQuestion,
+  DraftQuestionEdit,
+  DraftQuestionReviewStatus,
+  GENERATED_QUESTION_DIFFICULTY_LABELS,
+  GENERATED_QUESTION_TYPE_LABELS,
+} from '../../data-access/question-generator.models';
+
+/** Translation key of each review state; always shown as text, never by color alone. */
+export const REVIEW_STATUS_LABELS: Record<DraftQuestionReviewStatus, string> = {
+  PENDING: 'theoretical.draftQuestion.status.PENDING',
+  APPROVED: 'theoretical.draftQuestion.status.APPROVED',
+  DISCARDED: 'theoretical.draftQuestion.status.DISCARDED',
+};
+
+const REVIEW_STATUS_TONES: Record<DraftQuestionReviewStatus, 'neutral' | 'success' | 'danger'> = {
+  PENDING: 'neutral',
+  APPROVED: 'success',
+  DISCARDED: 'danger',
+};
+
+const TRUE_FALSE_OPTIONS: GenericRadioOption[] = [
+  { value: 'true', label: 'theoretical.draftQuestion.answer.true' },
+  { value: 'false', label: 'theoretical.draftQuestion.answer.false' },
+];
+
+/** What the professor asked to do with a question. */
+export type DraftQuestionAction =
+  | { kind: 'review'; status: DraftQuestionReviewStatus }
+  | { kind: 'edit'; edit: DraftQuestionEdit }
+  | { kind: 'regenerate' };
+
+/**
+ * One generated question of the draft (HU86): what the student would see, the
+ * answer, the fragment of the material it was written from and the review
+ * actions. Everything the model wrote is shown as text, never as HTML (CA8).
+ * Presentational: the page sends the actions to llm-service.
+ */
+@Component({
+  selector: 'app-draft-question-card',
+  imports: [
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericDisclosure,
+    GenericInput,
+    GenericRadioGroup,
+    GenericTextarea,
+  ],
+  template: `
+    @let q = question();
+    <article
+      class="question"
+      [class.highlighted]="highlighted()"
+      [attr.aria-labelledby]="'question-' + q.id"
+    >
+      <header class="header">
+        <h3 class="title" [id]="'question-' + q.id">
+          {{ 'theoretical.draftQuestion.question' | t: { number: q.position } }}
+        </h3>
+        <span class="meta">
+          {{ typeLabels[q.type] | t }} · {{ difficultyLabels[q.difficulty] | t }}
+        </span>
+        <generic-badge [tone]="statusTones[q.reviewStatus]" appearance="outline" size="sm">
+          {{ statusLabels[q.reviewStatus] | t }}
+        </generic-badge>
+        @if (highlighted()) {
+          <span class="flag">{{ 'theoretical.draftQuestion.highlight' | t }}</span>
+        }
+      </header>
+
+      @if (q.generationFailed) {
+        <generic-callout tone="warning" [title]="'theoretical.draftQuestion.generationError' | t">
+          <p>{{ 'theoretical.draftQuestion.generationHint' | t }}</p>
+          @if (q.failureReasons?.length) {
+            <ul>
+              @for (reason of q.failureReasons; track reason) {
+                <li>{{ reason }}</li>
+              }
+            </ul>
+          }
+        </generic-callout>
+      }
+
+      @if (editing()) {
+        <div class="edit">
+          <generic-textarea
+            [label]="'theoretical.draftQuestion.statement' | t"
+            [rows]="3"
+            [value]="draft().statement"
+            (valueChange)="patch({ statement: $event })"
+          />
+          @switch (q.type) {
+            @case ('MULTIPLE_CHOICE') {
+              @for (index of optionIndexes; track index) {
+                <generic-input
+                  [label]="'theoretical.draftQuestion.option' | t: { number: index + 1 }"
+                  [value]="draft().options?.[index] ?? ''"
+                  (valueChange)="setOption(index, $event)"
+                />
+              }
+              <generic-radio-group
+                [label]="'theoretical.draftQuestion.correctOption' | t"
+                [name]="'correct-' + q.id"
+                [options]="optionChoices()"
+                [value]="draft().correctOptionIndex?.toString()"
+                (valueChange)="patch({ correctOptionIndex: toIndex($event) })"
+              />
+            }
+            @case ('TRUE_FALSE') {
+              <generic-radio-group
+                [label]="'theoretical.draftQuestion.trueFalse' | t"
+                [name]="'answer-' + q.id"
+                [options]="trueFalseOptions()"
+                [value]="draft().correctAnswer?.toString()"
+                (valueChange)="patch({ correctAnswer: $event === 'true' })"
+              />
+            }
+            @case ('SINGLE_WORD') {
+              <generic-input
+                [label]="'theoretical.draftQuestion.expectedWord' | t"
+                [value]="draft().expectedAnswer ?? ''"
+                (valueChange)="patch({ expectedAnswer: $event })"
+              />
+            }
+            @default {
+              <generic-textarea
+                [label]="'theoretical.draftQuestion.guide' | t"
+                [rows]="4"
+                [value]="draft().expectedAnswer ?? ''"
+                (valueChange)="patch({ expectedAnswer: $event })"
+              />
+            }
+          }
+          @if (editErrors().length > 0) {
+            <ul class="errors" role="alert">
+              @for (error of editErrors(); track error) {
+                <li>{{ error }}</li>
+              }
+            </ul>
+          }
+          <div class="actions">
+            <generic-button variant="ghost" size="sm" (click)="cancelEdit()">
+              {{ 'theoretical.draftQuestion.cancel' | t }}
+            </generic-button>
+            <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="saveEdit()">
+              {{
+                (busy() ? 'theoretical.draftQuestion.saving' : 'theoretical.draftQuestion.save') | t
+              }}
+            </generic-button>
+          </div>
+        </div>
+      } @else {
+        <p class="statement">{{ q.statement }}</p>
+        <div class="answer">
+          @switch (q.type) {
+            @case ('MULTIPLE_CHOICE') {
+              <ol class="options">
+                @for (option of q.options ?? []; track $index) {
+                  <li [class.correct]="$index === q.correctOptionIndex">
+                    {{ option }}
+                    @if ($index === q.correctOptionIndex) {
+                      <strong>{{ 'theoretical.draftQuestion.correct' | t }}</strong>
+                    }
+                  </li>
+                }
+              </ol>
+            }
+            @case ('TRUE_FALSE') {
+              <p>
+                {{ 'theoretical.draftQuestion.answerLabel' | t }}
+                <strong>
+                  {{
+                    (q.correctAnswer
+                      ? 'theoretical.draftQuestion.answer.true'
+                      : 'theoretical.draftQuestion.answer.false'
+                    ) | t
+                  }}
+                </strong>
+              </p>
+            }
+            @case ('SINGLE_WORD') {
+              <p>
+                {{ 'theoretical.draftQuestion.expected' | t }}
+                <strong>{{ q.expectedAnswer }}</strong>
+              </p>
+            }
+            @default {
+              <p class="guide">
+                {{ 'theoretical.draftQuestion.guideLabel' | t }} {{ q.expectedAnswer }}
+              </p>
+            }
+          }
+        </div>
+      }
+
+      @if (q.source; as source) {
+        <generic-disclosure
+          [title]="'theoretical.draftQuestion.sourceTitle' | t"
+          [summary]="
+            'theoretical.draftQuestion.sourceSummary'
+              | t: { name: source.documentName, page: source.pageNumber }
+          "
+        >
+          @if (source.instructionSuspect) {
+            <generic-callout tone="warning" [title]="'theoretical.draftQuestion.suspicious' | t">
+              <p>{{ 'theoretical.draftQuestion.suspiciousHint' | t }}</p>
+            </generic-callout>
+          }
+          <blockquote class="source">{{ source.text }}</blockquote>
+        </generic-disclosure>
+      }
+
+      @if (editable() && !editing()) {
+        <div class="actions">
+          @if (q.reviewStatus !== 'APPROVED') {
+            <generic-button
+              variant="success"
+              size="sm"
+              [disabled]="busy() || !approvable()"
+              (click)="action.emit({ kind: 'review', status: 'APPROVED' })"
+            >
+              {{ 'theoretical.draftQuestion.approve' | t }}
+            </generic-button>
+          }
+          @if (q.reviewStatus !== 'DISCARDED') {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="busy()"
+              (click)="action.emit({ kind: 'review', status: 'DISCARDED' })"
+            >
+              {{ 'theoretical.draftQuestion.discard' | t }}
+            </generic-button>
+          }
+          @if (q.reviewStatus !== 'PENDING') {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="busy()"
+              (click)="action.emit({ kind: 'review', status: 'PENDING' })"
+            >
+              {{ 'theoretical.draftQuestion.pending' | t }}
+            </generic-button>
+          }
+          @if (!q.generationFailed) {
+            <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="startEdit()">
+              {{ 'theoretical.draftQuestion.edit' | t }}
+            </generic-button>
+          }
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="busy() || !regenerable()"
+            (click)="action.emit({ kind: 'regenerate' })"
+          >
+            {{ regenerateLabel() }}
+          </generic-button>
+        </div>
+        @if (!regenerable()) {
+          <p class="hint">{{ 'theoretical.draftQuestion.limit' | t }}</p>
+        }
+      }
+    </article>
+  `,
+  styles: [
+    `
+      .question {
+        display: grid;
+        gap: 0.75rem;
+        padding: 1rem;
+        border: 1px solid var(--tpi-border);
+        border-radius: 0.5rem;
+      }
+
+      .question.highlighted {
+        border-color: var(--tpi-warning);
+        border-width: 2px;
+      }
+
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+      }
+
+      .title {
+        margin: 0;
+        font-size: 1rem;
+        color: var(--tpi-text);
+      }
+
+      .meta,
+      .hint {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+
+      .flag {
+        font-weight: 600;
+        color: var(--tpi-warning);
+      }
+
+      .statement,
+      .guide {
+        margin: 0;
+        white-space: pre-wrap;
+        color: var(--tpi-text);
+      }
+
+      .options {
+        margin: 0;
+        padding-inline-start: 1.5rem;
+      }
+
+      .options .correct {
+        font-weight: 600;
+      }
+
+      .source {
+        margin: 0;
+        padding-inline-start: 0.75rem;
+        border-inline-start: 3px solid var(--tpi-border);
+        white-space: pre-wrap;
+        color: var(--tpi-text-secondary);
+      }
+
+      .edit {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      .errors {
+        margin: 0;
+        color: var(--tpi-danger);
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DraftQuestionCardComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly t: TheoryTranslate = (key, params) => {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
+  };
+
+  /** The question of the draft. */
+  readonly question = input.required<DraftQuestion>();
+  /** Whether the version is in review; an approved one is read-only (CA6). */
+  readonly editable = input(false);
+  /** Whether an action on this question is in flight. */
+  readonly busy = input(false);
+  /** Whether the page asks the professor to look at it (pending or from retired material). */
+  readonly highlighted = input(false);
+  /** The professor asked to review, edit or regenerate the question. */
+  readonly action = output<DraftQuestionAction>();
+
+  protected readonly typeLabels = GENERATED_QUESTION_TYPE_LABELS;
+  protected readonly difficultyLabels = GENERATED_QUESTION_DIFFICULTY_LABELS;
+  protected readonly statusLabels = REVIEW_STATUS_LABELS;
+  protected readonly statusTones = REVIEW_STATUS_TONES;
+  protected readonly trueFalseOptions = computed(() =>
+    TRUE_FALSE_OPTIONS.map(option => ({ ...option, label: this.t(option.label) })),
+  );
+  protected readonly optionIndexes = Array.from({ length: MULTIPLE_CHOICE_OPTIONS }, (_, i) => i);
+
+  protected readonly editing = signal(false);
+
+  /** The edition in progress; it restarts from the question each time it changes. */
+  protected readonly draft = linkedSignal<DraftQuestion, DraftQuestionEdit>({
+    source: this.question,
+    computation: question => editOf(question),
+  });
+
+  private readonly triedToSave = signal(false);
+
+  protected readonly editErrors = computed(() =>
+    this.triedToSave() ? validateQuestionEdit(this.question().type, this.draft(), this.t) : [],
+  );
+
+  protected readonly approvable = computed(() => canApproveQuestion(this.question()));
+
+  protected readonly regenerable = computed(() => canRegenerate(this.question()));
+
+  protected readonly regenerateLabel = computed(() => {
+    if (this.busy()) {
+      return this.t('theoretical.draftQuestion.working');
+    }
+    const left = this.question().regenerationsLeft;
+    return this.t('theoretical.draftQuestion.regenerate', { count: left });
+  });
+
+  protected readonly optionChoices = computed<GenericRadioOption[]>(() =>
+    this.optionIndexes.map(index => {
+      const text = this.draft().options?.[index]?.trim() ?? '';
+      return {
+        value: String(index),
+        label:
+          text === ''
+            ? this.t('theoretical.draftQuestion.optionFallback', { number: index + 1 })
+            : text,
+      };
+    }),
+  );
+
+  protected toIndex(value: string | undefined): number | undefined {
+    return value === undefined ? undefined : Number(value);
+  }
+
+  protected patch(change: Partial<DraftQuestionEdit>): void {
+    this.draft.update(current => ({ ...current, ...change }));
+  }
+
+  protected setOption(index: number, text: string): void {
+    const options = [...(this.draft().options ?? [])];
+    while (options.length < MULTIPLE_CHOICE_OPTIONS) {
+      options.push('');
+    }
+    options[index] = text;
+    this.patch({ options });
+  }
+
+  protected startEdit(): void {
+    this.draft.set(editOf(this.question()));
+    this.triedToSave.set(false);
+    this.editing.set(true);
+  }
+
+  protected cancelEdit(): void {
+    this.editing.set(false);
+  }
+
+  protected saveEdit(): void {
+    this.triedToSave.set(true);
+    if (this.editErrors().length > 0) {
+      return;
+    }
+    this.action.emit({ kind: 'edit', edit: toQuestionEdit(this.question().type, this.draft()) });
+    this.editing.set(false);
+  }
+}

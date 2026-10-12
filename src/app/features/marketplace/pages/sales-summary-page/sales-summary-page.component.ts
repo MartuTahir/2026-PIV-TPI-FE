@@ -179,7 +179,9 @@ export class SalesSummaryPageComponent {
     const offers = this.data()?.offers ?? [];
     return term
       ? offers.filter(offer =>
-          normalizeSearch(offer.offerName && offerDisplayName(offer.offerName)).includes(term),
+          normalizeSearch(offer.offerName && offerDisplayName(this.i18n, offer.offerName)).includes(
+            term,
+          ),
         )
       : offers;
   });

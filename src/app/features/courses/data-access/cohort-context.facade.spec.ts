@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from './cohort-context.facade';
 import { CourseCohortDetail } from './cohort-detail.models';
 import { CourseCohortResponse } from './course-cohort.models';
 import { CoursesService } from './courses.service';
+
+const es = spanishI18n();
 
 function problemDetail(detail: string): ProblemDetails {
   return {
@@ -58,7 +61,11 @@ describe('CohortContextFacade', () => {
     coursesService = new CoursesServiceStub();
 
     TestBed.configureTestingModule({
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: coursesService }],
+      providers: [
+        provideSpanishI18n(),
+        CohortContextFacade,
+        { provide: CoursesService, useValue: coursesService },
+      ],
     });
 
     facade = TestBed.inject(CohortContextFacade);
@@ -121,7 +128,7 @@ describe('CohortContextFacade', () => {
     });
     expect(facade.canWrite()).toBe(true);
     expect(facade.isReadOnly()).toBe(false);
-    expect(facade.roleLabel()).toBe('Gestor');
+    expect(es.t(facade.roleLabel())).toBe('Gestor');
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
@@ -131,7 +138,7 @@ describe('CohortContextFacade', () => {
     });
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
-    expect(facade.roleLabel()).toBe('Profesor Solo Lectura');
+    expect(es.t(facade.roleLabel())).toBe('Profesor Solo Lectura');
 
     facade.setMembership({
       courseCohortId: 'cohort-100',
@@ -140,7 +147,7 @@ describe('CohortContextFacade', () => {
       canWrite: true,
     });
     expect(facade.canWrite()).toBe(true);
-    expect(facade.roleLabel()).toBe('Profesor');
+    expect(es.t(facade.roleLabel())).toBe('Profesor');
   });
 
   it('leaves an archived cohort read-only without changing the role shown (CA6)', () => {
@@ -156,7 +163,7 @@ describe('CohortContextFacade', () => {
     expect(facade.hasWriteRole()).toBe(true);
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
-    expect(facade.roleLabel()).toBe('Profesor');
+    expect(es.t(facade.roleLabel())).toBe('Profesor');
   });
 
   it('falls back to the cohort role while no membership is resolved', () => {

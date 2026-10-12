@@ -1,6 +1,10 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
@@ -21,10 +25,32 @@ describe('CohortLayoutPageComponent', () => {
     professorRole: 'PROFESSOR',
   };
 
+  const authStub = {
+    currentUser: signal({
+      id: 'prof-1',
+      email: 'prof@utn.edu.ar',
+      firstName: 'Profesor',
+      lastName: 'Prueba',
+      role: 'teacher',
+    }),
+  };
+
+  const accountingStub = {
+    userAccounting: {
+      value: signal({ userId: 'prof-1', courses: [] }),
+    },
+  };
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
-      providers: [CohortContextFacade, provideRouter([])],
+      providers: [
+        provideSpanishI18n(),
+        CohortContextFacade,
+        provideRouter([]),
+        { provide: AuthService, useValue: authStub },
+        { provide: AccountingService, useValue: accountingStub },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);
