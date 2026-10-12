@@ -63,93 +63,16 @@
       <!-- Main Layout: Circular Wheel Navigator + Active Letter Editor -->
       <div class="creator-workspace">
         <!-- Left: 360-Degree Circular Rosco Wheel -->
-        <div class="letters-wheel-panel">
-          <div class="wheel-panel-header">
-            <span class="panel-title">Rueda de El Rosco</span>
-            <span class="panel-subtitle">Hacé clic en una letra para seleccionarla</span>
-          </div>
-
-          <div class="wheel-canvas-wrap">
-            <div class="wheel-stage" role="tablist" aria-label="Rueda circular de El Rosco">
-              <!-- Circular Track Ring Background -->
-              <div class="wheel-perimeter-ring" aria-hidden="true"></div>
-
-              <!-- 27 Circular Letter Nodes positioned along perimeter -->
-              @for (node of wheelNodes(); track node.letter) {
-                <button
-                  type="button"
-                  class="wheel-node-btn"
-                  [class.selected]="node.isSelected"
-                  [class.complete]="node.isComplete"
-                  [class.disabled]="!node.enabled"
-                  [style.left.px]="node.x"
-                  [style.top.px]="node.y"
-                  (click)="selectLetter(node.letter)"
-                  [attr.aria-label]="
-                    'Letra ' +
-                    node.letter +
-                    (node.enabled
-                      ? node.isComplete
-                        ? ' (configurada)'
-                        : ' (pendiente)'
-                      : ' (excluida)')
-                  "
-                >
-                  <span class="node-char">{{ node.letter }}</span>
-                  @if (node.enabled && node.isComplete) {
-                    <span class="node-badge-ok" aria-hidden="true">✓</span>
-                  } @else if (!node.enabled) {
-                    <span class="node-badge-off" aria-hidden="true">✕</span>
-                  }
-                </button>
-              }
-
-              <!-- Circular Centerpiece Hub -->
-              <div class="wheel-center-hub">
-                <span class="hub-letter">{{ selectedLetter() }}</span>
-                <span
-                  class="hub-status-text"
-                  [class.status-ready]="currentDraft().enabled && isCurrentComplete()"
-                  [class.status-disabled]="!currentDraft().enabled"
-                >
-                  {{
-                    !currentDraft().enabled
-                      ? 'Excluida'
-                      : isCurrentComplete()
-                        ? 'Configurada'
-                        : 'Pendiente'
-                  }}
-                </span>
-                <generic-button
-                  size="sm"
-                  [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
-                  (click)="toggleLetterEnabled(selectedLetter())"
-                  [attr.aria-label]="
-                    (currentDraft().enabled ? 'Excluir' : 'Activar') + ' letra ' + selectedLetter()
-                  "
-                >
-                  {{ currentDraft().enabled ? '✓ Activa' : '+ Activar' }}
-                </generic-button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Wheel Legend -->
-          <div class="wheel-legend">
-            <div class="legend-item">
-              <span class="legend-swatch swatch-complete"></span>
-              <span>Lista</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch swatch-pending"></span>
-              <span>Pendiente</span>
-            </div>
-            <div class="legend-item">
-              <span class="legend-swatch swatch-disabled"></span>
-              <span>Excluida</span>
-            </div>
-          </div>
-        </div>
+        <div
+          class="letters-wheel-panel"
+          app-rosco-letter-wheel
+          [nodes]="wheelNodes()"
+          [selectedLetter]="selectedLetter()"
+          [currentDraft]="currentDraft()"
+          [currentComplete]="isCurrentComplete()"
+          (letterSelected)="selectLetter($event)"
+          (enabledToggled)="toggleLetterEnabled($event)"
+        ></div>
 
         <!-- Right: Active Letter Editor Form -->
         <div class="letter-editor-panel">

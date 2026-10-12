@@ -1,0 +1,78 @@
+<div class="wheel-panel-header">
+  <span class="panel-title">Rueda de El Rosco</span>
+  <span class="panel-subtitle">Hacé clic en una letra para seleccionarla</span>
+</div>
+
+<div class="wheel-canvas-wrap">
+  <div class="wheel-stage">
+    <div class="wheel-perimeter-ring" aria-hidden="true"></div>
+
+    <div role="tablist" aria-label="Rueda circular de El Rosco">
+      @for (node of nodes(); track node.letter) {
+        <button
+          type="button"
+          #letterTab
+          class="wheel-node-btn"
+          role="tab"
+          [attr.aria-selected]="node.isSelected"
+          [attr.tabindex]="node.isSelected ? 0 : -1"
+          [class.selected]="node.isSelected"
+          [class.complete]="node.isComplete"
+          [class.disabled]="!node.enabled"
+          [style.left.px]="node.x"
+          [style.top.px]="node.y"
+          (click)="letterSelected.emit(node.letter)"
+          (keydown)="onLetterKeydown($event, node.letter)"
+          [attr.aria-label]="
+            'Letra ' +
+            node.letter +
+            (node.enabled ? (node.isComplete ? ' (configurada)' : ' (pendiente)') : ' (excluida)')
+          "
+        >
+          <span class="node-char">{{ node.letter }}</span>
+          @if (node.enabled && node.isComplete) {
+            <span class="node-badge-ok" aria-hidden="true">✓</span>
+          } @else if (!node.enabled) {
+            <span class="node-badge-off" aria-hidden="true">✕</span>
+          }
+        </button>
+      }
+    </div>
+
+    <div class="wheel-center-hub">
+      <span class="hub-letter">{{ selectedLetter() }}</span>
+      <span
+        class="hub-status-text"
+        [class.status-ready]="currentDraft().enabled && currentComplete()"
+        [class.status-disabled]="!currentDraft().enabled"
+      >
+        {{ !currentDraft().enabled ? 'Excluida' : currentComplete() ? 'Configurada' : 'Pendiente' }}
+      </span>
+      <generic-button
+        size="sm"
+        [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
+        (click)="enabledToggled.emit(selectedLetter())"
+        [attr.aria-label]="
+          (currentDraft().enabled ? 'Excluir' : 'Activar') + ' letra ' + selectedLetter()
+        "
+      >
+        {{ currentDraft().enabled ? '✓ Activa' : '+ Activar' }}
+      </generic-button>
+    </div>
+  </div>
+</div>
+
+<div class="wheel-legend">
+  <div class="legend-item">
+    <span class="legend-swatch swatch-complete"></span>
+    <span>Lista</span>
+  </div>
+  <div class="legend-item">
+    <span class="legend-swatch swatch-pending"></span>
+    <span>Pendiente</span>
+  </div>
+  <div class="legend-item">
+    <span class="legend-swatch swatch-disabled"></span>
+    <span>Excluida</span>
+  </div>
+</div>
