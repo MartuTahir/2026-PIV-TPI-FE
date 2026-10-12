@@ -1,7 +1,9 @@
-<h3 id="finish-sign-title" class="finish-title">¡Cuestionario completado!</h3>
-<p class="finish-score">{{ score() }} de {{ total() }} correctas</p>
+<h3 id="finish-sign-title" class="finish-title">{{ 'arcadeWalkway.finishTitle' | t }}</h3>
+<p class="finish-score">
+  {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
+</p>
 @if (grade(); as gradeLabel) {
-  <p class="finish-grade">Nota {{ gradeLabel }}</p>
+  <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
 }
 <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
 <button
@@ -10,5 +12,5 @@
   (keydown)="$event.stopPropagation()"
   (click)="detail.emit()"
 >
-  Ver detalle
+  {{ 'arcadeWalkway.seeDetail' | t }}
 </button>

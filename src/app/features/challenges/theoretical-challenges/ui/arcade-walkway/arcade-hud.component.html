@@ -5,14 +5,16 @@
       class="pixel-button speed-toggle"
       [disabled]="disabled()"
       [attr.aria-label]="speedAriaLabel()"
-      title="Cambiar la velocidad del personaje"
+      [title]="'arcadeWalkway.speedTitle' | t"
       (click)="cycleSpeed.emit()"
       (keydown.enter)="$event.stopPropagation()"
       (keydown.space)="$event.stopPropagation()"
     >
       {{ speedLabel() }}
     </button>
-    <span class="hud-count">Respondidas {{ answeredCount() }}/{{ questionCount() }}</span>
+    <span class="hud-count">
+      {{ 'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questionCount() } }}
+    </span>
   </div>
   <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
   @if (!submitted()) {
@@ -34,7 +36,9 @@
   >
     ◀
   </button>
-  <button type="button" tabindex="-1" (click)="interact.emit()">Hablar</button>
+  <button type="button" tabindex="-1" (click)="interact.emit()">
+    {{ 'arcadeWalkway.talk' | t }}
+  </button>
   <button
     type="button"
     tabindex="-1"

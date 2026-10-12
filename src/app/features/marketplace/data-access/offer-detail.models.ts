@@ -1,3 +1,5 @@
+import { I18nPort } from '../../../core/i18n';
+
 /** Item types offered by the Market base templates. */
 export type OfferItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE';
 
@@ -50,8 +52,14 @@ export interface StorefrontOffer {
 /**
  * Formats a publication expiration timestamp into student-facing "Disponible hasta dd/mm/aaaa".
  * Returns null when there is no expiration timestamp or when it cannot be parsed.
+ * @param i18n translation port, read in the active language
+ * @param expiresAt the publication expiration instant
+ * @returns the sentence, or null
  */
-export function formatPublicationExpiry(expiresAt: string | null | undefined): string | null {
+export function formatPublicationExpiry(
+  i18n: I18nPort,
+  expiresAt: string | null | undefined,
+): string | null {
   if (!expiresAt) {
     return null;
   }
@@ -71,5 +79,5 @@ export function formatPublicationExpiry(expiresAt: string | null | undefined): s
       year = String(d.getFullYear());
     }
   }
-  return `Disponible hasta ${day}/${month}/${year}`;
+  return i18n.t('marketplace.shop.availableUntil', { date: `${day}/${month}/${year}` });
 }

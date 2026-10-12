@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import {
   GenericBadge,
+  GenericButton,
   GenericButtonStyle,
   GenericCard,
   GenericSpinner,
@@ -20,7 +21,15 @@ import { CopyFlowPhase } from '../../types/challenge-marketplace-copy';
  */
 @Component({
   selector: 'app-challenge-marketplace-card',
-  imports: [TPipe, GenericBadge, GenericButtonStyle, GenericCard, GenericSpinner, GenericTitle],
+  imports: [
+    TPipe,
+    GenericBadge,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCard,
+    GenericSpinner,
+    GenericTitle,
+  ],
   templateUrl: './challenge-marketplace-card.component.html',
   styleUrl: './challenge-marketplace-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +43,8 @@ export class ChallengeMarketplaceCardComponent {
   readonly sharedAtText = input.required<string>();
   /** Heading level inside the page outline; cards sit under the page `h1` and list `h2`. */
   readonly headingLevel = input<2 | 3>(3);
+  /** Requests the preview for this challenge from the containing page. */
+  readonly previewRequested = output<MarketplaceChallenge>();
   /** Copy flow phase of this challenge; only its own button reacts to it. */
   readonly copyPhase = input<CopyFlowPhase>('idle');
   /** Requests a copy of this challenge in the page container. */

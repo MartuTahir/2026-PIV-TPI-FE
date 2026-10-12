@@ -1,8 +1,7 @@
-import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { I18nPort } from '../../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeHudComponent } from './arcade-hud.component';
 
 describe('ArcadeHudComponent', () => {
@@ -10,15 +9,7 @@ describe('ArcadeHudComponent', () => {
 
   beforeEach((): void => {
     TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: I18nPort,
-          useValue: {
-            lang: computed(() => 'es' as const),
-            t: (key: string) => key,
-          },
-        },
-      ],
+      providers: [provideSpanishI18n()],
     });
     fixture = TestBed.createComponent(ArcadeHudComponent);
     fixture.componentRef.setInput('speedLabel', '×1');

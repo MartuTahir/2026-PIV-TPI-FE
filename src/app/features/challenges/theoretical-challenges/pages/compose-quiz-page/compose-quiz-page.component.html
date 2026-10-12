@@ -126,8 +126,6 @@
                 [expanded]="isExpanded(selection.key)"
                 [modality]="selection.kind === 'bank' ? modalityLabel(selection.item) : ''"
                 [mechanic]="arcadeMechanic(selection)"
-                [mechanicLabels]="mechanicLabels"
-                [mechanicHints]="mechanicHints"
                 [problems]="draftProblems(selection.key)"
                 [fieldErrors]="draftErrors()[selection.key] ?? {}"
                 [preview]="

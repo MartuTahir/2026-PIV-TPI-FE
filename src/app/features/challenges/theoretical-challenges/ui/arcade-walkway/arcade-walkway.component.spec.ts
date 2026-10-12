@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
@@ -37,7 +37,7 @@ const FLAT_SCENE: SceneArt = {
 beforeEach(() => {
   TestBed.configureTestingModule({
     providers: [
-      provideFakeI18n({
+      provideSpanishI18n({
         'theoretical.attempt.walkway.outcomeLabel': 'Pregunta {{ number }}: {{ outcome }}',
         'theoretical.attempt.review.outcome.partial': 'parcial',
       }),
@@ -430,7 +430,7 @@ describe('ArcadeWalkwayComponent', () => {
       renderIn(null);
 
       expect(walkway.art()).toBe(sceneArt('MEADOW'));
-      expect(walkway.art().label).toBe('Pradera');
+      expect(walkway.art().key).toBe('MEADOW');
     });
 
     it('draws the PLATFORM world as the meadow, its cliffs having become the meadow', () => {
@@ -661,7 +661,7 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
 
       const dialog = host.querySelector('.dialog')!;
-      expect(dialog.getAttribute('aria-label')).toContain('questionNamed');
+      expect(dialog.getAttribute('aria-label')).toContain('Pregunta');
       const anchors = dialog.parentElement!.querySelectorAll('.cdk-focus-trap-anchor');
       expect(anchors.length).toBe(2);
     });
@@ -1951,8 +1951,8 @@ describe('ArcadeWalkwayComponent', () => {
       const button = speedButton(host);
 
       expect(button?.textContent?.trim()).toBe('×1');
-      // The fake i18n answers with the key: the label is translated, not written in the template.
-      expect(button?.getAttribute('aria-label')).toBe('theoretical.arcade.walkway.speed');
+      // The label is translated, not written in the template.
+      expect(button?.getAttribute('aria-label')).toContain('Velocidad del personaje');
       expect(button?.getAttribute('title')).toBe('Cambiar la velocidad del personaje');
     });
 

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { mockOverlayLayout, press } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
 import {
   ChallengeMarketplacePageComponent,
   MARKETPLACE_COPY_POLL_MS,
@@ -20,6 +21,10 @@ import {
 } from './challenge-marketplace-page.component';
 
 const endpoint = '/api/engine-challenge/challenges/marketplace';
+
+function previewEndpoint(id: string): string {
+  return `${endpoint}/${encodeURIComponent(id)}/preview`;
+}
 
 /** Catalog item exactly as the engine sends it on the wire. */
 type WireItem = Record<string, string | number>;
@@ -40,6 +45,34 @@ function wireItem(id: string, title: string, difficulty = 'MEDIUM'): WireItem {
 
 const recursion = wireItem('c1', 'Recursión básica');
 const sorting = wireItem('c2', 'Ordenamiento', 'ADVANCED');
+
+const wirePreview = {
+  id: 'c1',
+  title: 'Recursión básica',
+  difficulty: 'MEDIUM',
+  type: 'THEORETICAL',
+  author_id: 'teacher-c1',
+  source_version: 2,
+  sharing_id: 'sharing-c1',
+  shared_at: '2026-10-11T15:00:00Z',
+  revision_current: true,
+  total_points: 10,
+  correction: 'IMMEDIATE',
+  grade_scale: 10,
+  quiz_mode: 'STANDARD',
+  presentation_mode: 'CLASSIC',
+  navigation: 'FREE',
+  level_kind: 'WALKWAY',
+  questions: [
+    {
+      order: 1,
+      points: 10,
+      type: 'MULTIPLE_CHOICE',
+      statement: '¿Qué es la recursión?',
+      payload: { options: ['Una llamada a sí misma'], correct_option: 0 },
+    },
+  ],
+};
 
 describe('ChallengeMarketplacePageComponent', () => {
   let fixture: ComponentFixture<ChallengeMarketplacePageComponent>;
@@ -62,11 +95,18 @@ describe('ChallengeMarketplacePageComponent', () => {
     component = fixture.componentInstance;
     root = fixture.nativeElement as HTMLElement;
     http = TestBed.inject(HttpTestingController);
+    mockOverlayLayout();
+    document.body.appendChild(root);
     fixture.detectChanges();
   });
 
   afterEach(() => {
-    http.verify({ ignoreCancelled: true });
+    try {
+      http.verify({ ignoreCancelled: true });
+    } finally {
+      vi.restoreAllMocks();
+      root.remove();
+    }
     localStorage.removeItem(MARKETPLACE_VIEW_KEY);
     vi.useRealTimers();
   });
@@ -88,6 +128,19 @@ describe('ChallengeMarketplacePageComponent', () => {
       total_elements: total,
       total_pages: Math.ceil(total / MARKETPLACE_PAGE_SIZE),
     });
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  async function respondToPreview(status = 200, body: object = wirePreview): Promise<void> {
+    TestBed.tick();
+    const request = http.expectOne(previewEndpoint('c1'));
+    expect(request.request.method).toBe('GET');
+    if (status === 200) {
+      request.flush(body);
+    } else {
+      request.flush(body, { status, statusText: 'Preview error' });
+    }
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -146,6 +199,20 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(table.textContent).toContain('teacher-c2');
     });
 
+    it('offers the same preview action in the cards and table presentations', async () => {
+      await respond();
+      expect(
+        root.querySelector('button[aria-label="Vista previa de Recursión básica"]'),
+      ).not.toBeNull();
+
+      component.setViewMode('list');
+      fixture.detectChanges();
+      expect(
+        root.querySelector('button[aria-label="Vista previa de Recursión básica"]'),
+      ).not.toBeNull();
+      http.expectNone(request => request.url.includes('/preview'));
+    });
+
     it('remembers the chosen view for the next visit', async () => {
       await respond();
       component.setViewMode('list');
@@ -178,6 +245,176 @@ describe('ChallengeMarketplacePageComponent', () => {
 
       http.expectNone(req => req.url === endpoint);
       expect(component.snapshot()?.page).toBe(1);
+    });
+  });
+
+  describe('preview drawer', () => {
+    it('loads the selected publication from the preview endpoint and shows the current content', async () => {
+      await respond([recursion]);
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'button[aria-label="Vista previa de Recursión básica"]',
+      )!;
+      trigger.click();
+      fixture.detectChanges();
+
+      expect(root.querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
+      await respondToPreview();
+
+      const drawer = root.querySelector<HTMLElement>('generic-drawer [role="dialog"]')!;
+      expect(drawer.textContent).toContain('Recursión básica');
+      expect(drawer.textContent).toContain('¿Qué es la recursión?');
+      expect(drawer.textContent).toContain('Una llamada a sí misma');
+      expect(drawer.textContent).not.toContain('El contenido cambió desde la publicación');
+      expect(drawer.textContent).not.toContain('correct_option');
+      expect(drawer.textContent).not.toContain('criterion');
+    });
+
+    it('hides all current descriptor content when its revision is stale', async () => {
+      await respond([recursion]);
+      component.openPreview({
+        id: 'c1',
+        title: 'Recursión básica',
+        difficulty: 'MEDIUM',
+        type: 'THEORETICAL',
+        authorId: 'teacher-c1',
+        sourceVersion: 2,
+        sharingId: 'sharing-c1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      });
+      fixture.detectChanges();
+      await respondToPreview(200, { ...wirePreview, revision_current: false });
+
+      const drawer = root.querySelector<HTMLElement>('generic-drawer [role="dialog"]')!;
+      expect(drawer.textContent).toContain('El contenido cambió desde la publicación');
+      expect(drawer.textContent).not.toContain('¿Qué es la recursión?');
+      expect(drawer.querySelector('generic-disclosure')).toBeNull();
+      expect(drawer.querySelector('ol.question-list')).toBeNull();
+      expect(drawer.textContent).not.toContain('Puntaje total');
+    });
+
+    it('shows loading feedback before the preview response arrives', async () => {
+      await respond([recursion]);
+      component.openPreview({
+        id: 'c1',
+        title: 'Recursión básica',
+        difficulty: 'MEDIUM',
+        type: 'THEORETICAL',
+        authorId: 'teacher-c1',
+        sourceVersion: 2,
+        sharingId: 'sharing-c1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(root.querySelector('.preview-loading')?.getAttribute('aria-label')).toContain(
+        'Cargando la vista previa',
+      );
+      await respondToPreview();
+    });
+
+    it.each([
+      [404, 'Este desafío ya no está compartido.', false],
+      [409, 'Teóricos ya no tiene el contenido de este desafío.', false],
+      [401, 'Solo los profesores pueden ver el marketplace de desafíos.', false],
+      [403, 'Solo los profesores pueden ver el marketplace de desafíos.', false],
+      [503, 'Teóricos no está disponible.', true],
+      [500, 'No se pudo cargar la vista previa.', true],
+    ])('maps preview status %i to its recovery message', async (status, message, retry) => {
+      await respond([recursion]);
+      component.openPreview({
+        id: 'c1',
+        title: 'Recursión básica',
+        difficulty: 'MEDIUM',
+        type: 'THEORETICAL',
+        authorId: 'teacher-c1',
+        sourceVersion: 2,
+        sharingId: 'sharing-c1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      });
+      fixture.detectChanges();
+      await respondToPreview(status);
+
+      expect(root.querySelector('generic-drawer')?.textContent).toContain(message);
+      expect(root.querySelector('generic-drawer generic-button') !== null).toBe(retry);
+    });
+
+    it('retries a transient preview failure and renders the result', async () => {
+      await respond([recursion]);
+      component.openPreview({
+        id: 'c1',
+        title: 'Recursión básica',
+        difficulty: 'MEDIUM',
+        type: 'THEORETICAL',
+        authorId: 'teacher-c1',
+        sourceVersion: 2,
+        sharingId: 'sharing-c1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      });
+      fixture.detectChanges();
+      await respondToPreview(503);
+
+      root.querySelector<HTMLButtonElement>('.preview-error button')?.click();
+      TestBed.tick();
+      const retry = http.expectOne(previewEndpoint('c1'));
+      expect(retry.request.method).toBe('GET');
+      retry.flush(wirePreview);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(root.querySelector('app-challenge-marketplace-preview')).not.toBeNull();
+    });
+
+    it('keeps the drawer closed when an in-flight preview responds after closing', async () => {
+      await respond([recursion]);
+      component.openPreview({
+        id: 'c1',
+        title: 'Recursión básica',
+        difficulty: 'MEDIUM',
+        type: 'THEORETICAL',
+        authorId: 'teacher-c1',
+        sourceVersion: 2,
+        sharingId: 'sharing-c1',
+        sharedAt: '2026-10-11T15:00:00Z',
+      });
+      fixture.detectChanges();
+      TestBed.tick();
+      const pendingPreview = http.expectOne(previewEndpoint('c1'));
+
+      component.closePreview();
+      fixture.detectChanges();
+
+      expect(component.previewId()).toBeUndefined();
+      expect(root.querySelector('generic-drawer')).toBeNull();
+      pendingPreview.flush(wirePreview);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('generic-drawer')).toBeNull();
+    });
+
+    it('traps focus in the preview and returns it to its trigger on Escape', async () => {
+      await respond([recursion]);
+      const trigger = root.querySelector<HTMLButtonElement>(
+        'button[aria-label="Vista previa de Recursión básica"]',
+      )!;
+      trigger.focus();
+      trigger.click();
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne(previewEndpoint('c1')).flush(wirePreview);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      const dialog = root.querySelector('generic-drawer [role="dialog"]');
+      expect(dialog).not.toBeNull();
+      expect(dialog?.contains(document.activeElement)).toBe(true);
+
+      press('Escape');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(root.querySelector('generic-drawer')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
     });
   });
 

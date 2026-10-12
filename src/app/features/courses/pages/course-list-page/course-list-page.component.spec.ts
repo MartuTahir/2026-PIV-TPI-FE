@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
@@ -190,6 +191,11 @@ describe('CourseListPageComponent', () => {
   let accountingService: AccountingServiceStub;
   let router: Router;
 
+  const toastMessages = (): string[] =>
+    TestBed.inject(ToastService)
+      .toasts()
+      .map(toast => toast.message);
+
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
@@ -228,8 +234,20 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
 
-      expect(component.institutionLookupError()).toBe('No autorizada');
+      expect(toastMessages()).toEqual(['No autorizada']);
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('explains a 403 on the subject lookup instead of echoing the raw denial', () => {
+      coursesService.institutionResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
+      );
+
+      component.openCreateModal();
+
+      expect(toastMessages()).toEqual([
+        'Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.',
+      ]);
     });
 
     it('closes the modal and shows success after creating a Course Base', () => {
@@ -571,7 +589,21 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateCohortModal();
 
-      expect(component.cohortLookupError()).toBe('Error al obtener cursos bases');
+      expect(toastMessages()).toEqual(['Error al obtener cursos bases']);
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+    });
+
+    it('tells a professor without permission why the course cannot be created', () => {
+      coursesService.courseBasesResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
+      );
+
+      component.openCreateCohortModal();
+
+      expect(toastMessages()).toEqual([
+        'Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.',
+      ]);
+      expect(compiled.textContent).not.toContain('Access Denied');
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 

@@ -47,9 +47,10 @@ export interface ArcadeQuestionSignView {
       };
 }
 
+import { TPipe } from '../../../../../core/i18n';
 @Component({
   selector: 'app-arcade-question-sign',
-  imports: [StatementViewComponent],
+  imports: [StatementViewComponent, TPipe],
   templateUrl: './arcade-question-sign.component.html',
   styleUrl: './arcade-question-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

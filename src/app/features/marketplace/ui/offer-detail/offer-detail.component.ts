@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericBadge, GenericCard, GenericItemIcon, ItemKind, Tone } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../core/i18n';
 import { StorefrontOffer, formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import {
   describeItemType,
@@ -119,10 +120,15 @@ interface OfferDetailRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Offer to show. */
   readonly offer = input.required<StorefrontOffer>();
 
-  protected readonly itemTypeLabel = computed(() => describeItemType(this.offer().itemType));
+  protected readonly itemTypeLabel = computed(() => {
+    this.i18n.lang();
+    return describeItemType(this.i18n, this.offer().itemType);
+  });
 
   protected readonly itemKind = computed<ItemKind>(() => {
     const icon = this.offer().icon?.toLowerCase();
@@ -168,20 +174,25 @@ export class OfferDetailComponent {
   });
 
   protected readonly rows = computed<readonly OfferDetailRow[]>(() => {
+    this.i18n.lang();
+    const i18n = this.i18n;
     const offer = this.offer();
     const rows: OfferDetailRow[] = [
-      { label: 'Precio', value: describePrice(offer.coinPrice) },
-      { label: 'Disponibilidad', value: describeStock(offer) },
-      ...describeOfferEffect(offer),
+      { label: i18n.t('marketplace.shop.rowPrice'), value: describePrice(i18n, offer.coinPrice) },
+      {
+        label: i18n.t('marketplace.shop.rowAvailability'),
+        value: describeStock(i18n, offer),
+      },
+      ...describeOfferEffect(i18n, offer),
     ];
-    const expiry = formatPublicationExpiry(offer.publicationExpiresAt);
+    const expiry = formatPublicationExpiry(i18n, offer.publicationExpiresAt);
     if (expiry) {
-      rows.push({ label: 'Vigencia', value: expiry });
+      rows.push({ label: i18n.t('marketplace.shop.rowValidity'), value: expiry });
     }
     // The backend summary complements the explained parameters, it never replaces them.
     const summary = offer.configuration.effectSummary?.trim();
     if (summary) {
-      rows.push({ label: 'Resumen', value: summary });
+      rows.push({ label: i18n.t('marketplace.shop.rowSummary'), value: summary });
     }
     return rows;
   });

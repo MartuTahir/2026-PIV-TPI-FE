@@ -2,8 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the LAVA world (see its CREDITS.md in `lava/`). */
 export const LAVA_SCENE: SceneArt = {
-  label: 'Infierno',
-  description: 'Una caverna sobre un río de lava; los demonios y las bestias hacen las preguntas.',
+  key: 'LAVA',
   backdrop: '#2f1f33',
   layers: [
     { image: `${ART}/lava/background/layer-1.png`, depth: 0.2 },

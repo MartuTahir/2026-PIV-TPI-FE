@@ -1,12 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 
 describe('ArcadeFinishSignComponent', () => {
   let fixture: ComponentFixture<ArcadeFinishSignComponent>;
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     fixture = TestBed.createComponent(ArcadeFinishSignComponent);
     fixture.componentRef.setInput('score', 2);
     fixture.componentRef.setInput('total', 3);

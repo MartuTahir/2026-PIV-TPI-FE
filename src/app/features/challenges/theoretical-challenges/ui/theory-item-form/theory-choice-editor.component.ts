@@ -9,10 +9,11 @@ import {
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
 
+import { TPipe } from '../../../../../core/i18n';
 /** Multiple-choice editor view; scoring state and validation stay in the form. */
 @Component({
   selector: 'app-theory-choice-editor',
-  imports: [GenericBadge, GenericButton, GenericCheckbox, GenericInput, GenericSelect],
+  imports: [GenericBadge, GenericButton, GenericCheckbox, GenericInput, GenericSelect, TPipe],
   templateUrl: './theory-choice-editor.component.html',
   styleUrl: './theory-choice-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

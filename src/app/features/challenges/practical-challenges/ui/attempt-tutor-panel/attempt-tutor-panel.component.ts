@@ -4,11 +4,14 @@ import {
   ElementRef,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
   GenericButton,
@@ -32,26 +35,28 @@ const MAX_QUESTION_LENGTH = 1000;
  */
 @Component({
   selector: 'app-attempt-tutor-panel',
-  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea],
+  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea, TPipe],
   template: `
-    <aside class="tutor-panel" aria-label="Asistencia del tutor de IA">
+    <aside class="tutor-panel" [attr.aria-label]="'practicalUi.tutor.ariaLabel' | t">
       <header class="tutor-panel__header">
         <div class="tutor-panel__heading">
-          <h2 class="tutor-panel__title">Asistencia de IA</h2>
-          <p class="tutor-panel__subtitle">Pedí orientación sin recibir la solución final.</p>
+          <h2 class="tutor-panel__title">{{ 'practicalUi.tutor.title' | t }}</h2>
+          <p class="tutor-panel__subtitle">{{ 'practicalUi.tutor.subtitle' | t }}</p>
         </div>
-        <generic-button variant="ghost" size="sm" (click)="closed.emit()">Ocultar</generic-button>
+        <generic-button variant="ghost" size="sm" (click)="closed.emit()">
+          {{ 'practicalUi.tutor.hide' | t }}
+        </generic-button>
       </header>
 
       <div #history class="tutor-panel__history">
-        <generic-chat name="Tutor IA" tone="gold" [messages]="messages()" />
+        <generic-chat [name]="'practicalUi.tutor.name' | t" tone="gold" [messages]="messages()" />
         @if (sending()) {
           <div
             class="tutor-panel__thinking"
             role="status"
-            aria-label="El tutor está pensando una respuesta"
+            [attr.aria-label]="'practicalUi.tutor.thinkingAria' | t"
           >
-            <span class="tutor-panel__thinking-label">El tutor está pensando</span>
+            <span class="tutor-panel__thinking-label">{{ 'practicalUi.tutor.thinking' | t }}</span>
             <span class="tutor-panel__dots" aria-hidden="true">
               <span class="tutor-panel__dot"></span>
               <span class="tutor-panel__dot"></span>
@@ -62,11 +67,8 @@ const MAX_QUESTION_LENGTH = 1000;
 
         @if (usageLimitReached()) {
           <div class="tutor-panel__limit" role="status" aria-live="polite">
-            <generic-callout tone="gold" title="Límite de consultas alcanzado">
-              <p>
-                Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar
-                el desafío normalmente.
-              </p>
+            <generic-callout tone="gold" [title]="'practicalUi.tutor.limitTitle' | t">
+              <p>{{ 'practicalUi.tutor.limitBody' | t }}</p>
             </generic-callout>
           </div>
         }
@@ -74,7 +76,7 @@ const MAX_QUESTION_LENGTH = 1000;
 
       @if (error(); as message) {
         <div class="tutor-panel__error">
-          <generic-callout tone="red" title="No se pudo enviar la consulta">
+          <generic-callout tone="red" [title]="'practicalUi.tutor.errorTitle' | t">
             <p>{{ message }}</p>
           </generic-callout>
         </div>
@@ -82,8 +84,8 @@ const MAX_QUESTION_LENGTH = 1000;
 
       <div class="tutor-panel__composer">
         <generic-textarea
-          label="Tu consulta"
-          placeholder="Escribí una duda concreta sobre tu resolución…"
+          [label]="'practicalUi.tutor.questionLabel' | t"
+          [placeholder]="'practicalUi.tutor.placeholder' | t"
           [rows]="4"
           [maxLength]="maxQuestionLength"
           [showCount]="true"
@@ -101,7 +103,7 @@ const MAX_QUESTION_LENGTH = 1000;
             [disabled]="!canSubmit()"
             (click)="submitQuestion()"
           >
-            {{ sending() ? 'Enviando…' : 'Enviar' }}
+            {{ (sending() ? 'practicalUi.tutor.sending' : 'practicalUi.tutor.send') | t }}
           </generic-button>
         </div>
       </div>
@@ -251,6 +253,8 @@ const MAX_QUESTION_LENGTH = 1000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptTutorPanelComponent {
+  protected readonly i18n = inject(I18nPort);
+
   /**
    * Messages already available in the current attempt conversation.
    */
@@ -312,16 +316,17 @@ export class AttemptTutorPanelComponent {
    * Contextual explanation shown next to the submit action.
    */
   readonly composerHint = computed(() => {
+    this.i18n.lang();
     if (this.disabled()) {
-      return 'El intento entregado queda disponible en modo lectura.';
+      return this.i18n.t('practicalUi.tutor.hintSubmitted');
     }
     if (this.usageLimitReached()) {
-      return 'El límite del tutor fue alcanzado para este intento.';
+      return this.i18n.t('practicalUi.tutor.hintLimit');
     }
     if (this.sending()) {
-      return 'El tutor está procesando tu consulta…';
+      return this.i18n.t('practicalUi.tutor.hintSending');
     }
-    return 'También podés enviar con Ctrl + Enter.';
+    return this.i18n.t('practicalUi.tutor.hintDefault');
   });
 
   private readonly historyContainer = viewChild<ElementRef<HTMLDivElement>>('history');

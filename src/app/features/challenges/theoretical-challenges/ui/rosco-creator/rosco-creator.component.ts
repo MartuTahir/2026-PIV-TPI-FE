@@ -27,6 +27,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RoscoLetterWheelComponent } from '../rosco-letter-wheel/rosco-letter-wheel.component';
 import { RoscoCreatorNodeView, RoscoLetterDraft } from './rosco-creator.models';
+import { TPipe } from '../../../../../core/i18n';
 
 export { ROSCO_ALPHABET } from '../../data-access/rosco.models';
 export type { RoscoCreatorNodeView, RoscoLetterDraft } from './rosco-creator.models';
@@ -266,6 +267,7 @@ export function buildRoscoQuestionsFromDrafts(
 @Component({
   selector: 'app-rosco-creator',
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericInput,

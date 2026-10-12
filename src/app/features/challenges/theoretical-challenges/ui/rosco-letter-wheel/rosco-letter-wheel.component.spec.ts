@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect, vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { RoscoLetterDraft } from '../rosco-creator/rosco-creator.models';
 
 import { RoscoLetterWheelComponent } from './rosco-letter-wheel.component';
@@ -18,6 +19,7 @@ describe('RoscoLetterWheelComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [RoscoLetterWheelComponent],
+      providers: [provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(RoscoLetterWheelComponent);
     fixture.componentRef.setInput('nodes', [

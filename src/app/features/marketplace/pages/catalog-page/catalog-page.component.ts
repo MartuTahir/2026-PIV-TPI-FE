@@ -27,7 +27,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -355,6 +355,7 @@ export function normalizeCatalogSearch(value: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
@@ -445,9 +446,10 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const start = this.page() * PAGE_SIZE;
     const balance = this.balance();
+    this.i18n.lang();
     return this.shownOffers()
       .slice(start, start + PAGE_SIZE)
-      .map(offer => toShopOffer(offer, balance));
+      .map(offer => toShopOffer(this.i18n, offer, balance));
   });
 
   readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));

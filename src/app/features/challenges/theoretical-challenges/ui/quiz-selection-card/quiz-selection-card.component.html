@@ -29,9 +29,9 @@
           tone="magenta"
           appearance="solid"
           size="sm"
-          [attr.title]="mechanicHints()[currentMechanic]"
+          [attr.title]="'arcadeAssets.mechanic.' + currentMechanic + '.hint' | t"
         >
-          {{ mechanicLabels()[currentMechanic] }}
+          {{ 'arcadeAssets.mechanic.' + currentMechanic + '.label' | t }}
         </generic-badge>
       }
     </div>

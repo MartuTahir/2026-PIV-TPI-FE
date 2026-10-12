@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, model } from '@angular/core';
 
 import { GenericBadge, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { describePrice } from '../../data-access/offer-effect.text';
 import { lackWords } from '../catalog-offer/catalog-offer-view';
@@ -16,9 +17,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 @Component({
   selector: 'app-offer-detail-modal',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericBadge, GenericItemIcon, GenericModal],
+  imports: [OverlayFocusDirective, GenericBadge, GenericItemIcon, GenericModal, TPipe],
   template: `
-    <generic-modal [(open)]="open" title="Confirmar compra" size="md">
+    <generic-modal [(open)]="open" [title]="'marketplace.shop.confirmPurchase' | t" size="md">
       @if (shop(); as current) {
         <div class="detail">
           <div class="item" [class]="'tone-' + current.view.tone">
@@ -35,28 +36,26 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
               </generic-badge>
               <h3 class="tpi-offer-name">{{ current.offer.name }}</h3>
               <p>
-                {{
-                  current.offer.description || 'Esta recompensa no tiene una descripción adicional.'
-                }}
+                {{ current.offer.description || ('marketplace.shop.noDescription' | t) }}
               </p>
             </div>
           </div>
 
           <dl class="facts">
             <div>
-              <dt>Efecto</dt>
-              <dd>{{ current.view.effect || 'Sin detalle adicional.' }}</dd>
+              <dt>{{ 'marketplace.shop.effect' | t }}</dt>
+              <dd>{{ current.view.effect || ('marketplace.shop.noEffect' | t) }}</dd>
             </div>
             <div>
-              <dt>Disponibles</dt>
+              <dt>{{ 'marketplace.shop.available' | t }}</dt>
               <dd>
                 @if (!current.offer.limitedStock) {
-                  Sin límite
+                  {{ 'marketplace.shop.unlimited' | t }}
                 } @else if (
                   current.offer.totalStock !== null && current.offer.totalStock !== undefined
                 ) {
                   <b>{{ current.offer.availableStock ?? 0 }}</b>
-                  de
+                  {{ 'marketplace.shop.of' | t }}
                   <b>{{ current.offer.totalStock }}</b>
                 } @else {
                   <b>{{ current.offer.availableStock ?? 0 }}</b>
@@ -65,7 +64,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
             </div>
             @if (current.view.validity; as expiry) {
               <div>
-                <dt>Vigencia</dt>
+                <dt>{{ 'marketplace.shop.validityTerm' | t }}</dt>
                 <dd>{{ expiry }}</dd>
               </div>
             }
@@ -73,15 +72,15 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
           @if (money(); as money) {
             <dl class="balance">
-              <dt>Tu saldo</dt>
+              <dt>{{ 'marketplace.shop.yourBalance' | t }}</dt>
               <dd>{{ money.balance }}</dd>
-              <dt>Precio</dt>
+              <dt>{{ 'marketplace.shop.priceTerm' | t }}</dt>
               <dd class="neg">
-                <span class="visually-hidden">menos</span>
+                <span class="visually-hidden">{{ 'marketplace.shop.minus' | t }}</span>
                 <span aria-hidden="true">−</span>
                 {{ money.price }}
               </dd>
-              <dt>{{ money.short ? money.words.verb : 'Te quedan' }}</dt>
+              <dt>{{ money.short ? money.words.verb : ('marketplace.shop.youHaveLeft' | t) }}</dt>
               <dd [class.neg]="money.short">{{ money.rest }}</dd>
             </dl>
           }
@@ -200,6 +199,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferDetailModalComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly offer = input<MarketplaceOffer | null>(null);
 
   /** Coins of the student in the course; `null` or `undefined` when unknown (the balance block hides). */
@@ -209,7 +210,8 @@ export class OfferDetailModalComponent {
 
   protected readonly shop = computed<ShopOffer | null>(() => {
     const offer = this.offer();
-    return offer ? toShopOffer(offer, null) : null;
+    this.i18n.lang();
+    return offer ? toShopOffer(this.i18n, offer, null) : null;
   });
 
   protected readonly money = computed(() => {
@@ -220,11 +222,11 @@ export class OfferDetailModalComponent {
     }
     const left = balance - offer.coinPrice;
     return {
-      balance: describePrice(balance),
-      price: describePrice(offer.coinPrice),
-      rest: describePrice(Math.abs(left)),
+      balance: describePrice(this.i18n, balance),
+      price: describePrice(this.i18n, offer.coinPrice),
+      rest: describePrice(this.i18n, Math.abs(left)),
       short: left < 0,
-      words: lackWords(Math.abs(left)),
+      words: lackWords(this.i18n, Math.abs(left)),
     };
   });
 }

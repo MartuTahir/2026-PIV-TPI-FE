@@ -1,3 +1,5 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
@@ -22,6 +24,8 @@ const OFFER: CourseCatalogManageOffer = {
   effectSummary: 'Absorbe un fallo.',
 };
 
+const i18n = spanishI18n();
+
 describe('CatalogOfferComponent', () => {
   let fixture: ComponentFixture<CatalogOfferComponent>;
 
@@ -30,7 +34,7 @@ describe('CatalogOfferComponent', () => {
     inputs: Record<string, unknown> = {},
   ): HTMLElement {
     fixture = TestBed.createComponent(CatalogOfferComponent);
-    fixture.componentRef.setInput('offer', toCatalogOfferView(OFFER, state));
+    fixture.componentRef.setInput('offer', toCatalogOfferView(i18n, OFFER, state));
     for (const [name, value] of Object.entries(inputs)) {
       fixture.componentRef.setInput(name, value);
     }
@@ -45,7 +49,10 @@ describe('CatalogOfferComponent', () => {
   }
 
   beforeEach(() =>
-    TestBed.configureTestingModule({ imports: [CatalogOfferComponent] }).compileComponents(),
+    TestBed.configureTestingModule({
+      imports: [CatalogOfferComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents(),
   );
 
   describe('cards view', () => {
@@ -88,7 +95,7 @@ describe('CatalogOfferComponent', () => {
       fixture = TestBed.createComponent(CatalogOfferComponent);
       fixture.componentRef.setInput(
         'offer',
-        toCatalogOfferView({ ...OFFER, itemValidityDays: undefined }, 'ACTIVE'),
+        toCatalogOfferView(i18n, { ...OFFER, itemValidityDays: undefined }, 'ACTIVE'),
       );
       fixture.componentRef.setInput('view', 'list');
       fixture.detectChanges();
@@ -101,6 +108,7 @@ describe('CatalogOfferComponent', () => {
 
   describe('shop mode', () => {
     const SHOP = toShopOffer(
+      i18n,
       {
         id: 7,
         courseId: 'C1',

@@ -47,6 +47,7 @@ import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchme
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
 import {
+  BooleanWords,
   blankAnswerText,
   blankCountOf,
   blankOf,
@@ -309,6 +310,12 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
 })
 export class ArcadeWalkwayComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** How a true or false is worded on the signs, in the active language. */
+  private readonly booleanWords = computed((): BooleanWords => {
+    this.i18n.lang();
+    return { true: this.i18n.t('arcadeWalkway.true'), false: this.i18n.t('arcadeWalkway.false') };
+  });
   private readonly injector = inject(Injector);
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
@@ -379,7 +386,10 @@ export class ArcadeWalkwayComponent {
   readonly playerGround = computed(() => petArt(this.pet())?.ground ?? 0);
 
   /** How each question is answered by walking, or null for the ones answered in the dialog. */
-  readonly stations = computed(() => this.questions().map(question => stationOf(question)));
+  readonly stations = computed(() => {
+    const words = this.booleanWords();
+    return this.questions().map(question => stationOf(question, words));
+  });
 
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
@@ -560,7 +570,7 @@ export class ArcadeWalkwayComponent {
   readonly speedFactor = computed(() => SPEED_STEPS[this.speedStep()]);
 
   /** The speed on the button, with a decimal comma, such as `×1,25`. */
-  readonly speedLabel = computed(() => `×${String(this.speedFactor()).replace('.', ',')}`);
+  readonly speedLabel = computed(() => `×${this.speedFactor().toLocaleString(this.i18n.locale())}`);
 
   /** Frame time of the jog, for the template: the legs keep up with the speed. */
   readonly jogFrameSeconds = computed(() => JOG_FRAME_SECONDS / this.speedFactor());
@@ -937,10 +947,14 @@ export class ArcadeWalkwayComponent {
 
   /** What the status line says about the tour, for screen readers; empty before it. */
   readonly tourStatus = computed(() => {
+    this.i18n.lang();
     if (this.tourDone()) {
-      return `¡Cuestionario completado! ${this.correctCount()} de ${this.questions().length} correctas.`;
+      return this.i18n.t('arcadeWalkway.tourDone', {
+        correct: this.correctCount(),
+        total: this.questions().length,
+      });
     }
-    return this.tourX() !== null ? 'Mirá cómo te fue con cada personaje' : '';
+    return this.tourX() !== null ? this.i18n.t('arcadeWalkway.tourLook') : '';
   });
 
   /**
@@ -963,21 +977,29 @@ export class ArcadeWalkwayComponent {
 
   /** The floating hint over the player: the ladder in reach when nothing else is near. */
   readonly promptLabel = computed(() => {
+    this.i18n.lang();
     if (this.submitted()) {
       return null;
     }
     const near = this.nearby();
     if (near === 'door') {
-      return this.disabled() ? null : 'Entregar (E)';
+      return this.disabled() ? null : this.i18n.t('arcadeWalkway.prompt.submit');
     }
     const at = this.nearbySpot();
     if (at !== null) {
       return this.spotPrompt(at.question, at.spot);
     }
     if (near === null) {
-      return ladderPrompt(this.terrain(), this.playerState());
+      const ladder = ladderPrompt(this.terrain(), this.playerState());
+      return ladder === null
+        ? null
+        : this.i18n.t(
+            ladder === 'up' ? 'arcadeWalkway.prompt.ladderUp' : 'arcadeWalkway.prompt.ladderDown',
+          );
     }
-    return this.isLocked(near) ? 'Ya respondiste' : 'Hablar (E)';
+    return this.i18n.t(
+      this.isLocked(near) ? 'arcadeWalkway.prompt.answered' : 'arcadeWalkway.prompt.talk',
+    );
   });
 
   /** The question of the open dialog. */
@@ -1140,7 +1162,7 @@ export class ArcadeWalkwayComponent {
    */
   blankText(index: number, gap: number, blank: ClozeSegment['blank']): string | null {
     const response = this.answers()[this.questions()[index].itemVersionId];
-    return blankAnswerText(blank, clozeBlankResponse(response, gap));
+    return blankAnswerText(blank, clozeBlankResponse(response, gap), this.booleanWords());
   }
 
   /**
@@ -1725,71 +1747,68 @@ export class ArcadeWalkwayComponent {
     if (!spot) {
       return null;
     }
+    const say = (key: string, params?: Record<string, string | number>): string =>
+      this.i18n.t(`arcadeWalkway.prompt.${key}`, params);
     if (spot.kind === 'typewriter' || spot.kind === 'calculator' || spot.kind === 'lectern') {
       if (this.machineLocked(index)) {
-        return 'Ya respondiste';
+        return say('answered');
       }
-      if (spot.kind === 'lectern') {
-        return 'E: escribir en el atril';
-      }
-      return spot.kind === 'typewriter'
-        ? 'E: usar la máquina de escribir'
-        : 'E: usar la calculadora';
+      return say(spot.kind);
     }
     if (this.isLocked(index) || this.disabled()) {
-      return 'Ya respondiste';
+      return say('answered');
     }
     const response = this.answers()[this.questions()[index].itemVersionId];
     const carried = this.carried();
     if (spot.kind === 'door') {
-      return isChosen(spot, response) ? `Elegiste ${spot.letter}` : `Entrar por ${spot.letter} (E)`;
+      return isChosen(spot, response)
+        ? say('doorChosen', { letter: spot.letter })
+        : say('doorEnter', { letter: spot.letter });
     }
     if (spot.kind === 'plank') {
       return this.carriesPlank(index, spot.gap, spot.option)
-        ? `Dejar «${spot.label}» (E)`
-        : `Agarrar «${spot.label}» (E)`;
+        ? say('plankDrop', { label: spot.label })
+        : say('plankGrab', { label: spot.label });
     }
     if (spot.kind === 'item') {
       if (this.carriesItem(index, spot.left)) {
-        return `Dejar «${spot.left}» (E)`;
+        return say('itemDrop', { item: spot.left });
       }
       const on = this.pedestalOf(index, spot.left);
-      return on ? `Ya está en ${on}` : `Agarrar «${spot.left}» (E)`;
+      return on ? say('itemOn', { place: on }) : say('itemGrab', { item: spot.left });
     }
     if (spot.kind === 'pedestal') {
       const holder = this.occupant(index, spot.right);
       if (carried) {
         if (carried.kind !== 'item' || carried.question !== index) {
-          return 'Eso no va acá';
+          return say('wrongPlace');
         }
         return holder
-          ? `Cambiar «${holder}» por «${carried.label}» en ${spot.letter} (E)`
-          : `Poner «${carried.label}» en ${spot.letter} (E)`;
+          ? say('pedestalSwap', { holder, carried: carried.label, letter: spot.letter })
+          : say('pedestalPut', { carried: carried.label, letter: spot.letter });
       }
-      return holder ? `Sacar «${holder}» de ${spot.letter} (E)` : 'Traé un objeto';
+      return holder ? say('pedestalTake', { holder, letter: spot.letter }) : say('pedestalBring');
     }
     if (spot.kind === 'scroll') {
       const collected = this.collectedOf(index);
       const place = collected.indexOf(spot.item);
       return place === -1
-        ? `Juntar «${spot.item}» como n.º ${collected.length + 1} (E)`
-        : `Ya lo juntaste: n.º ${place + 1}`;
+        ? say('scrollCollect', { item: spot.item, n: collected.length + 1 })
+        : say('scrollDone', { n: place + 1 });
     }
     if (spot.kind === 'altar') {
-      return this.collectedOf(index).length > 0
-        ? 'Devolver los pergaminos (E)'
-        : 'Juntá los pergaminos en orden';
+      return say(this.collectedOf(index).length > 0 ? 'altarReturn' : 'altarCollect');
     }
     if (carried) {
       if (carried.kind !== 'plank') {
-        return 'Eso no va acá';
+        return say('wrongPlace');
       }
       return carried.question === index && carried.gap === spot.gap
-        ? `Poner «${carried.label}» (E)`
-        : 'Esa tabla va en otro hueco';
+        ? say('plankPut', { carried: carried.label })
+        : say('plankOther');
     }
     const word = this.plankIn(index, spot.gap);
-    return word ? `Sacar «${word}» (E)` : 'Traé una tabla';
+    return word ? say('plankTake', { word }) : say('plankBring');
   }
 
   private emitAnswer(index: number, response: unknown): void {

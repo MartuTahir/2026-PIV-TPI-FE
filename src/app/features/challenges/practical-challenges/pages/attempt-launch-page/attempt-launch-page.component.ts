@@ -18,6 +18,7 @@ import {
   GenericStepper,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
   PairingFailureView,
@@ -25,7 +26,7 @@ import {
   describeSessionStatus,
 } from '../../data-access/assessment-pairing-messages';
 import { AssessmentPairingService } from '../../data-access/assessment-pairing.service';
-import { DOCKER_DIAGNOSTICS, DOCKER_RUN_TROUBLES } from '../../data-access/docker-run-help';
+import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import {
   RunCommandResult,
   RunCommandShell,
@@ -39,18 +40,10 @@ import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop
 export const SESSION_STATUS_POLL_MS = 10_000;
 
 /** What the student does with the command (SWF-003, container mode). */
-export const RUN_STEPS = [
-  { id: 'pull', label: 'Descargá la app con el primer comando (solo la primera vez)' },
-  { id: 'run', label: 'Pegá el segundo comando en la misma terminal y presioná Enter' },
-  { id: 'consent', label: 'En la ventana de la app, leé y aceptá el consentimiento' },
-  { id: 'code', label: 'Si el código venció, pedí otro acá y escribilo en la app' },
-];
+export const RUN_STEP_IDS = ['pull', 'run', 'consent', 'code'] as const;
 
 /** Shells the page offers (Windows only for now). */
-export const SHELLS: readonly { readonly id: RunCommandShell; readonly label: string }[] = [
-  { id: 'powershell', label: 'PowerShell' },
-  { id: 'cmd', label: 'Símbolo del sistema (cmd)' },
-];
+export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
 
 /**
  * Seconds from now until an instant, never negative.
@@ -81,23 +74,20 @@ export function secondsUntil(instant: string, nowMs: number): number {
     GenericCodeBlock,
     GenericCountdownTimer,
     GenericStepper,
+    TPipe,
   ],
   template: `
     <section class="launch">
-      <h1 class="launch__title">Resolver el desafío práctico</h1>
+      <h1 class="launch__title">{{ 'attemptLaunch.title' | t }}</h1>
 
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt()) {
-        <generic-callout tone="red" title="No se pudo abrir el intento">
-          <p>Volvé al desafío y abrilo de nuevo.</p>
+        <generic-callout tone="red" [title]="'attemptLaunch.notOpenTitle' | t">
+          <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
-        <p class="launch__lead">
-          Los desafíos prácticos se resuelven en la app de evaluación, que corre en Docker en tu
-          computadora. Desde acá generás el comando que la abre, ves el estado de tu sesión y el
-          plazo.
-        </p>
+        <p class="launch__lead">{{ 'attemptLaunch.lead' | t }}</p>
 
         <!--
           Only the status sentence goes in the callout, which the UI library may expose as a live
@@ -105,15 +95,28 @@ export function secondsUntil(instant: string, nowMs: number): number {
           never be announced.
         -->
         <div class="launch__status">
-          <generic-callout [tone]="statusView().tone" title="Estado de la app">
+          <generic-callout [tone]="statusView().tone" [title]="'attemptLaunch.statusTitle' | t">
             <p data-testid="session-status">{{ statusView().label }}</p>
           </generic-callout>
           @if (status()?.lastSignalAt; as lastSignal) {
-            <p class="launch__meta">Última señal recibida: {{ lastSignal | date: 'HH:mm:ss' }}</p>
+            <p class="launch__meta">
+              {{
+                'attemptLaunch.lastSignal'
+                  | t: { time: (lastSignal | date: 'HH:mm:ss' : undefined : i18n.locale()) ?? '' }
+              }}
+            </p>
           }
           @if (deadlineList().length > 0) {
             <p class="launch__meta" data-testid="deadline">
-              Plazo: {{ status()?.deadline | date: 'dd/MM HH:mm' }} — quedan
+              {{
+                'attemptLaunch.deadline'
+                  | t
+                    : {
+                        date:
+                          (status()?.deadline | date: 'dd/MM HH:mm' : undefined : i18n.locale()) ??
+                          '',
+                      }
+              }}
               @for (deadline of deadlineList(); track deadline) {
                 <generic-countdown-timer [durationSeconds]="secondsLeft(deadline)" />
               }
@@ -122,7 +125,7 @@ export function secondsUntil(instant: string, nowMs: number): number {
         </div>
 
         @if (failure(); as fail) {
-          <generic-callout tone="red" title="No se pudo pedir el código">
+          <generic-callout tone="red" [title]="'attemptLaunch.requestFailedTitle' | t">
             <p>{{ fail.message }}</p>
           </generic-callout>
         }
@@ -134,17 +137,21 @@ export function secondsUntil(instant: string, nowMs: number): number {
             (click)="requestCode()"
             data-testid="request-command"
           >
-            {{ visibleCode() ? 'Pedir otro código' : 'Generar el comando para abrir la app' }}
+            {{ (visibleCode() ? 'attemptLaunch.requestAnother' : 'attemptLaunch.generate') | t }}
           </generic-button>
         </div>
-        <p class="launch__meta">Para entregar, usá el botón "Entregar" de la app de evaluación.</p>
+        <p class="launch__meta">{{ 'attemptLaunch.submitHint' | t }}</p>
 
         @if (visibleCode(); as current) {
           <section class="launch__command" aria-labelledby="launch-command-title">
-            <h2 id="launch-command-title">Abrí la app con Docker</h2>
+            <h2 id="launch-command-title">{{ 'attemptLaunch.commandTitle' | t }}</h2>
 
-            <div class="launch__shells" role="radiogroup" aria-label="Terminal">
-              @for (option of shells; track option.id) {
+            <div
+              class="launch__shells"
+              role="radiogroup"
+              [attr.aria-label]="'attemptLaunch.terminalLabel' | t"
+            >
+              @for (option of shells(); track option.id) {
                 <label>
                   <input
                     type="radio"
@@ -160,19 +167,22 @@ export function secondsUntil(instant: string, nowMs: number): number {
 
             @if (runCommand(); as command) {
               @if (!command.ok) {
-                <generic-callout tone="red" title="No se pudo armar el comando">
-                  <p>{{ command.error.message }} Consultá a tu docente.</p>
+                <generic-callout tone="red" [title]="'attemptLaunch.commandErrorTitle' | t">
+                  <p>
+                    {{ 'attemptLaunch.commandError.' + command.error.code | t }}
+                    {{ 'attemptLaunch.contactTeacher' | t }}
+                  </p>
                 </generic-callout>
               } @else {
                 @if (pullCommand(); as pull) {
-                  <p>1. Descargá la app (puede tardar varios minutos solo la primera vez):</p>
+                  <p>{{ 'attemptLaunch.pullIntro' | t }}</p>
                   <generic-code-block [code]="pull" language="powershell" [showCopyButton]="true" />
                 }
                 <p>
-                  @if (pullCommand()) {
-                    2.
-                  }
-                  Abrí la app con tu código (el comando vence junto con el código):
+                  {{
+                    (pullCommand() ? 'attemptLaunch.runIntroNumbered' : 'attemptLaunch.runIntro')
+                      | t
+                  }}
                 </p>
                 <generic-code-block
                   [code]="command.value"
@@ -182,70 +192,60 @@ export function secondsUntil(instant: string, nowMs: number): number {
                 />
               }
             } @else {
-              <generic-callout tone="gold" title="La app todavía no está publicada">
-                <p>
-                  Todavía no hay una imagen de la app de evaluación disponible. Usá el código de
-                  abajo cuando la app esté instalada, o consultá a tu docente.
-                </p>
+              <generic-callout tone="gold" [title]="'attemptLaunch.imageMissingTitle' | t">
+                <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
               </generic-callout>
             }
 
-            <h3>Tu código</h3>
+            <h3>{{ 'attemptLaunch.codeTitle' | t }}</h3>
             @if (codeExpired()) {
-              <generic-callout tone="gold" title="El código venció">
-                <p>Pedí otro código. Si la app ya está abierta, escribilo en su ventana.</p>
+              <generic-callout tone="gold" [title]="'attemptLaunch.codeExpiredTitle' | t">
+                <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
               </generic-callout>
             } @else {
               <p>
-                Vale una sola vez y vence en
+                {{ 'attemptLaunch.codeValidity' | t }}
                 @for (item of codeList(); track item.code) {
                   <generic-countdown-timer
                     [durationSeconds]="secondsLeft(item.expiresAt)"
                     (expired)="codeExpired.set(true)"
                   />
                 }
-                . Si la app ya está abierta, escribilo en "Type the pairing code".
+                {{ 'attemptLaunch.codeValidityHint' | t }}
               </p>
               <generic-code-block [code]="current.code" language="text" [showCopyButton]="true" />
             }
 
-            <generic-stepper [steps]="runSteps" orientation="vertical" />
+            <generic-stepper [steps]="runSteps()" orientation="vertical" />
           </section>
 
           <section class="launch__info" aria-labelledby="launch-trouble-title">
-            <h2 id="launch-trouble-title">Si la terminal muestra un error</h2>
+            <h2 id="launch-trouble-title">{{ 'attemptLaunch.troubleTitle' | t }}</h2>
             <dl class="launch__troubles">
-              @for (trouble of troubles; track trouble.symptom) {
+              @for (trouble of troubles(); track trouble.symptom) {
                 <dt>{{ trouble.symptom }}</dt>
                 <dd>{{ trouble.remedy }}</dd>
               }
             </dl>
-            <p>Para revisar que Docker y WSL estén listos podés ejecutar:</p>
+            <p>{{ 'attemptLaunch.diagnosticsIntro' | t }}</p>
             <generic-code-block [code]="diagnostics" language="powershell" />
           </section>
         }
 
         <section class="launch__info" aria-labelledby="launch-requirements-title">
-          <h2 id="launch-requirements-title">Requisitos de tu computadora</h2>
+          <h2 id="launch-requirements-title">{{ 'attemptLaunch.requirementsTitle' | t }}</h2>
           <ul>
-            <li>Windows 10 (21H2 o posterior) u 11.</li>
-            <li>Docker Desktop instalado, con el backend WSL 2, y en ejecución.</li>
-            <li>
-              WSL actualizado con WSLg: "wsl --version" tiene que mostrar una versión de WSLg.
-            </li>
-            <li>Al menos 8 GB de memoria y 15 GB libres en disco.</li>
+            <li>{{ 'attemptLaunch.requirementOs' | t }}</li>
+            <li>{{ 'attemptLaunch.requirementDocker' | t }}</li>
+            <li>{{ 'attemptLaunch.requirementWsl' | t }}</li>
+            <li>{{ 'attemptLaunch.requirementResources' | t }}</li>
           </ul>
-          <p>Contar con un equipo adecuado es responsabilidad de cada estudiante.</p>
+          <p>{{ 'attemptLaunch.requirementsNote' | t }}</p>
         </section>
 
         <section class="launch__info" aria-labelledby="launch-record-title">
-          <h2 id="launch-record-title">Qué se registra mientras resolvés</h2>
-          <p>
-            La app registra la actividad dentro del entorno de evaluación: archivos, terminal,
-            versiones de Git y conversaciones con el tutor de IA. No registra el resto de tu
-            computadora. Los registros se conservan cinco años y los ven tus docentes del curso. La
-            app te muestra el texto completo y te pide aceptarlo antes de empezar.
-          </p>
+          <h2 id="launch-record-title">{{ 'attemptLaunch.recordTitle' | t }}</h2>
+          <p>{{ 'attemptLaunch.recordBody' | t }}</p>
         </section>
       }
     </section>
@@ -324,13 +324,26 @@ export function secondsUntil(instant: string, nowMs: number): number {
 export class AttemptLaunchPageComponent {
   private readonly pairing = inject(AssessmentPairingService);
   private readonly viewport = inject(ViewportService);
+  protected readonly i18n = inject(I18nPort);
 
   /** Attempt id, bound from the `attempts/:attemptId` route parameter. */
   readonly attemptId = input<string>();
 
-  readonly runSteps = RUN_STEPS;
-  readonly shells = SHELLS;
-  readonly troubles = DOCKER_RUN_TROUBLES;
+  readonly runSteps = computed(() => {
+    this.i18n.lang();
+    return RUN_STEP_IDS.map(id => ({ id, label: this.i18n.t(`attemptLaunch.steps.${id}`) }));
+  });
+  readonly shells = computed(() => {
+    this.i18n.lang();
+    return SHELL_IDS.map(id => ({
+      id,
+      label: id === 'cmd' ? this.i18n.t('attemptLaunch.shells.cmd') : 'PowerShell',
+    }));
+  });
+  readonly troubles = computed(() => {
+    this.i18n.lang();
+    return dockerRunTroubles(this.i18n);
+  });
   readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
   readonly isDesktop = this.viewport.isDesktop;
   readonly code = signal<PairingCode | null>(null);
@@ -361,7 +374,10 @@ export class AttemptLaunchPageComponent {
   private readonly waitUntilMs = signal(0);
 
   readonly validAttempt = computed(() => /^[A-Za-z0-9-]{1,64}$/.test(this.attemptId() ?? ''));
-  readonly statusView = computed(() => describeSessionStatus(this.status() ?? { session: 'NONE' }));
+  readonly statusView = computed(() => {
+    this.i18n.lang();
+    return describeSessionStatus(this.i18n, this.status() ?? { session: 'NONE' });
+  });
   /** The current code, hidden once the attempt is closed: a closed attempt offers no launch. */
   readonly visibleCode = computed(() => (this.statusView().closed ? null : this.code()));
   /**
@@ -440,7 +456,7 @@ export class AttemptLaunchPageComponent {
       },
       error: (error: unknown) => {
         this.requesting.set(false);
-        const view = describePairingFailure(error);
+        const view = describePairingFailure(this.i18n, error);
         this.failure.set(view);
         if (view.retryAfterSeconds !== undefined) {
           this.waitFor(view.retryAfterSeconds);

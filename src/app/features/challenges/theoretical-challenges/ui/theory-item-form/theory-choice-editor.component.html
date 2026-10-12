@@ -1,9 +1,9 @@
 <fieldset class="form-section">
-  <legend class="section-legend">Opciones y clave de corrección</legend>
+  <legend class="section-legend">{{ 'theoryForm.mcLegend' | t }}</legend>
   <div class="scoring-row">
     <div class="scoring-mode">
       <generic-select
-        label="Cómo se corrige"
+        [label]="'theoryForm.howGraded' | t"
         [options]="modeOptions()"
         [value]="mode()"
         (valueChange)="modeChanged.emit($any($event))"
@@ -14,7 +14,7 @@
   </div>
   <generic-checkbox
     [label]="penaltyLabel()"
-    description="Sin responder siempre vale 0."
+    [description]="'theoryForm.unansweredZero' | t"
     [checked]="penalty()"
     (checkedChange)="penaltyChanged.emit($event)"
   />
@@ -22,24 +22,24 @@
     <div class="weights-summary">
       @if (weightsValid()) {
         <generic-badge tone="green" appearance="solid" size="md">
-          ✓ Las correctas suman 100 %
+          ✓ {{ 'theoryForm.weightsAllCorrect' | t }}
         </generic-badge>
       } @else if (invalidWeightRange()) {
         <generic-badge tone="red" appearance="solid" size="md">
-          ⚠️ Cada peso tiene que ser un entero de -100 a 100 %
+          ⚠️ {{ 'theoryForm.weightsRange' | t }}
         </generic-badge>
       } @else {
         <generic-badge tone="red" appearance="solid" size="md">
-          ⚠️ Las correctas deben sumar 100 % (suma actual: {{ positiveWeightsSum() }} %)
+          ⚠️ {{ 'theoryForm.weightsSum' | t: { sum: positiveWeightsSum() } }}
         </generic-badge>
       }
       @if (negativeWeightsSum() < 0) {
         <generic-badge tone="neutral" appearance="outline" size="md">
-          Marcar todas las incorrectas resta {{ -negativeWeightsSum() }} %
+          {{ 'theoryForm.negativeSum' | t: { sum: -negativeWeightsSum() } }}
         </generic-badge>
       }
       <generic-button variant="ghost" size="sm" (click)="splitWeights.emit()">
-        Repartir equitativamente
+        {{ 'theoryForm.splitEvenly' | t }}
       </generic-button>
     </div>
   }
@@ -59,25 +59,25 @@
           [class.selected]="isCorrect($index)"
           (click)="correctToggled.emit($index)"
           [title]="
-            multipleAnswers() ? 'Alternar como opción correcta' : 'Marcar como opción correcta'
+            (multipleAnswers() ? 'theoryForm.toggleCorrect' : 'theoryForm.markCorrectOption') | t
           "
         >
           @if (isCorrect($index)) {
-            ✓ Correcta
+            ✓ {{ 'theoryForm.correctMarked' | t }}
           } @else {
-            Marcar correcta
+            {{ 'theoryForm.markCorrectShort' | t }}
           }
         </button>
         <div class="option-input-wrapper">
           <generic-input
-            [placeholder]="'Texto de la opción ' + ($index + 1)"
+            [placeholder]="'theoryForm.optionText' | t: { n: $index + 1 }"
             [value]="opt"
             (valueChange)="optionChanged.emit({ index: $index, value: $event })"
           />
         </div>
         @if (usesWeights()) {
           <div class="weight-input-wrapper">
-            <span class="weight-label">Peso (%):</span>
+            <span class="weight-label">{{ 'theoryForm.weightLabel' | t }}</span>
             <generic-input
               placeholder="0"
               [value]="weight($index)"
@@ -90,7 +90,7 @@
             variant="ghost"
             size="sm"
             (click)="optionRemoved.emit($index)"
-            title="Eliminar opción"
+            [title]="'theoryForm.removeOption' | t"
           >
             ✕
           </generic-button>
@@ -117,7 +117,7 @@
   }
   <div class="section-actions">
     <generic-button variant="cyan" size="sm" (click)="optionAdded.emit()">
-      + Agregar Opción
+      {{ 'theoryForm.addOption' | t }}
     </generic-button>
   </div>
 </fieldset>

@@ -2,11 +2,13 @@ import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrollin
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   input,
   output,
+  signal,
   viewChild,
 } from '@angular/core';
 
@@ -15,6 +17,7 @@ import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { ConfidenceLabel, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import {
   EvidenceDetailActionState,
@@ -100,8 +103,14 @@ const CONFIDENCE_TRANSLATION_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
   CLIENT_REPORTED: 'clientReported',
 };
 
-/** Fixed row height, in pixels, for the virtual scroll viewport. */
-const ROW_HEIGHT_PX = 88;
+/** Row height at the regular layout: meta, a two-line summary and one labels line. */
+const ROW_HEIGHT_PX = 96;
+
+/** Taller rows on narrow screens, where the labels wrap to a second line. */
+const NARROW_ROW_HEIGHT_PX = 176;
+
+/** Viewport width at or below which the rows switch to the tall layout. */
+const NARROW_QUERY = '(max-width: 480px)';
 
 /**
  * How many rows before the end the next page is requested. It gives the request
@@ -156,7 +165,8 @@ const PREFETCH_THRESHOLD_ROWS = 10;
 
     <cdk-virtual-scroll-viewport
       #viewport
-      [itemSize]="rowHeight"
+      [itemSize]="rowHeight()"
+      [style.--timeline-row-height]="rowHeight() + 'px'"
       class="timeline__viewport"
       (scrolledIndexChange)="onScrolledIndex($event)"
     >
@@ -179,12 +189,13 @@ const PREFETCH_THRESHOLD_ROWS = 10;
           </div>
         } @else {
           <div class="timeline__meta">
-            <span class="timeline__time">{{ row.item.serverTs }}</span>
+            <span class="timeline__time">{{ timestamp(row.item.serverTs) }}</span>
             <span class="timeline__type">{{ row.item.type }}</span>
           </div>
           <p class="timeline__summary">{{ row.item.summary }}</p>
           <div class="timeline__labels">
             <app-confidence-label
+              [compact]="true"
               [label]="row.item.confidence"
               [explanation]="row.item.confidenceExplanation"
             />
@@ -245,16 +256,23 @@ const PREFETCH_THRESHOLD_ROWS = 10;
       font-size: 0.8125rem;
     }
     .timeline__viewport {
-      height: 28rem;
+      height: 60vh;
+      min-height: 20rem;
+      max-height: 44rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
       border-radius: var(--tpi-radius-md, 0.375rem);
+      /* The timeline scrolls itself: reaching its end must never drag the page along. */
+      overscroll-behavior: contain;
     }
     .timeline__row {
-      height: 88px;
+      height: var(--timeline-row-height, 96px);
       box-sizing: border-box;
       padding: 0.375rem 0.75rem;
       border-bottom: 1px solid var(--tpi-border, #e5e7eb);
       background: var(--tpi-surface, #ffffff);
+      /* A guard: miscalculated content clips inside its row, it never bleeds
+         over the next one. */
+      overflow: hidden;
     }
     .timeline__row:focus-visible {
       outline: 2px solid var(--accent, #2563eb);
@@ -281,23 +299,34 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     }
     .timeline__summary {
       margin: 0.125rem 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      /* A file path or command can be one unbreakable token: let it break, or it
+         would stretch the virtual scroll wrapper's shrink-to-fit width. */
+      overflow-wrap: anywhere;
     }
     .timeline__labels {
       display: flex;
       gap: 0.5rem;
       align-items: center;
+      min-width: 0;
+      flex-wrap: wrap;
+      row-gap: 0.25rem;
     }
     .timeline__detail {
       margin-left: auto;
     }
     .timeline__skew,
-    .timeline__flag {
-      font-size: 0.75rem;
-      color: var(--tpi-text-secondary, #4b5563);
-    }
+    .timeline__flag,
     .timeline__payload {
       font-size: 0.75rem;
       color: var(--tpi-text-secondary, #4b5563);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .timeline__payload--erased {
       font-style: italic;
@@ -371,8 +400,13 @@ export class EvidenceTimelineComponent {
   /** The confidence labels offered as filters. */
   readonly confidenceFilters = TIMELINE_CONFIDENCE_FILTERS;
 
-  /** Fixed row height for the viewport. */
-  readonly rowHeight = ROW_HEIGHT_PX;
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Whether the viewport is narrow enough for the wrapping, taller rows. */
+  private readonly narrow = signal(false);
+
+  /** Height of one row; the virtual scroll item size and the CSS share it. */
+  readonly rowHeight = computed(() => (this.narrow() ? NARROW_ROW_HEIGHT_PX : ROW_HEIGHT_PX));
 
   /**
    * The rows to render: one per event, with the time-anchored gaps interleaved
@@ -449,8 +483,8 @@ export class EvidenceTimelineComponent {
       this.i18n.lang();
       return gap.kind === 'HEARTBEAT_GAP'
         ? this.i18n.t('evidencePanel.gaps.row.silence', {
-            from: gap.fromAt ?? '?',
-            to: gap.toAt ?? '?',
+            from: this.timestamp(gap.fromAt),
+            to: this.timestamp(gap.toAt),
             status: gap.status,
           })
         : this.i18n.t('evidencePanel.gaps.row.sequence', {
@@ -462,14 +496,25 @@ export class EvidenceTimelineComponent {
     return `${row.item.type} ${row.item.summary}`;
   }
 
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant, or null/blank when the wire carried none
+   * @returns the formatted instant, or `?`
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
+
   /** Localized confidence label shown in the filter option. */
   confidenceText(label: ConfidenceLabel): string {
     return this.i18n.t(`evidencePanel.confidence.labels.${CONFIDENCE_TRANSLATION_KEYS[label]}`);
   }
 
-  /** Localized clock-skew annotation. */
+  /** Localized clock-skew annotation, with the client instant in local time. */
   clockSkewLabel(timestamp: string | null): string {
-    return this.i18n.t('evidencePanel.timeline.clockSkew', { timestamp: timestamp ?? '?' });
+    return this.i18n.t('evidencePanel.timeline.clockSkew', {
+      timestamp: this.timestamp(timestamp),
+    });
   }
 
   /** Localized count of flags attached to an event. */
@@ -522,6 +567,17 @@ export class EvidenceTimelineComponent {
   private restoreIndex: number | null = null;
 
   constructor() {
+    // Rows grow on narrow screens, where the labels wrap to a second line: the
+    // virtual scroll item size and the row's CSS height must agree, so both
+    // read `rowHeight`.
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const narrow = window.matchMedia(NARROW_QUERY);
+      this.narrow.set(narrow.matches);
+      const onChange = (event: MediaQueryListEvent): void => this.narrow.set(event.matches);
+      narrow.addEventListener('change', onChange);
+      this.destroyRef.onDestroy(() => narrow.removeEventListener('change', onChange));
+    }
+
     // Restore the visible position after a page append. The parent sets items
     // via the input; this effect watches for changes and scrolls back to the
     // saved position so the user does not lose their place.

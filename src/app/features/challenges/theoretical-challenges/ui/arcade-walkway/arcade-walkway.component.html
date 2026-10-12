@@ -9,9 +9,10 @@
   [style.--px]="pixels(1) + 'cqh'"
   [attr.tabindex]="interactive() ? 0 : null"
   [attr.role]="interactive() ? 'application' : null"
-  aria-roledescription="pasarela"
+  [attr.aria-roledescription]="'arcadeWalkway.roleDescription' | t"
   [attr.aria-label]="
-    'theoretical.arcade.walkway.scene' | t: { count: questions().length, scene: art().label }
+    'theoretical.arcade.walkway.scene'
+      | t: { count: questions().length, scene: 'arcadeAssets.scene.' + art().key | t }
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
@@ -420,7 +421,9 @@
             answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
           "
         />
-        <button type="button" class="pixel-button" (click)="closeDialog()">Seguir caminando</button>
+        <button type="button" class="pixel-button" (click)="closeDialog()">
+          {{ 'arcadeWalkway.keepWalking' | t }}
+        </button>
       </div>
     </div>
   }
@@ -447,7 +450,7 @@
           [statement]="machine.question.statement"
         />
         @if (machine.gap !== null) {
-          <p class="machine-statement">Hueco {{ machine.gap + 1 }}</p>
+          <p class="machine-statement">{{ 'arcadeWalkway.gapN' | t: { n: machine.gap + 1 } }}</p>
         }
         @if (machine.mechanic === 'CALCULATOR') {
           <app-calculator-pad
@@ -481,11 +484,11 @@
             [attr.aria-pressed]="soundOn()"
             (click)="toggleSound()"
           >
-            Sonido: {{ soundOn() ? 'sí' : 'no' }}
+            {{ (soundOn() ? 'arcadeWalkway.soundOn' : 'arcadeWalkway.soundOff') | t }}
           </button>
           @if (machine.locked) {
             <button type="button" class="pixel-button" (click)="closeMachine()">
-              Seguir caminando
+              {{ 'arcadeWalkway.keepWalking' | t }}
             </button>
           } @else {
             <button type="button" class="pixel-button" (click)="deliverMachine()">
@@ -520,20 +523,25 @@
         aria-hidden="true"
       ></div>
       <div class="dialog-body">
-        <p id="exit-question" class="exit-question">¿Estás seguro de que querés entregar?</p>
+        <p id="exit-question" class="exit-question">{{ 'arcadeWalkway.exitQuestion' | t }}</p>
         @if (pendingCount() > 0) {
           <p class="exit-warning">
-            Te
             {{
-              pendingCount() === 1 ? 'falta 1 pregunta' : 'faltan ' + pendingCount() + ' preguntas'
+              (pendingCount() === 1
+                ? 'arcadeWalkway.exitMissingOne'
+                : 'arcadeWalkway.exitMissingMany'
+              ) | t: { count: pendingCount() }
             }}
-            por responder.
           </p>
         }
-        <p class="exit-note">Después no vas a poder cambiar las respuestas.</p>
+        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
         <div class="exit-actions">
-          <button type="button" class="pixel-button" (click)="confirmExit()">Sí</button>
-          <button type="button" class="pixel-button secondary" (click)="cancelExit()">No</button>
+          <button type="button" class="pixel-button" (click)="confirmExit()">
+            {{ 'arcadeWalkway.yes' | t }}
+          </button>
+          <button type="button" class="pixel-button secondary" (click)="cancelExit()">
+            {{ 'arcadeWalkway.no' | t }}
+          </button>
         </div>
       </div>
     </div>

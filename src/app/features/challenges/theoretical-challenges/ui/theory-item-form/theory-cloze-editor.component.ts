@@ -10,10 +10,11 @@ import {
 import { CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
 import type { ClozeBlankDraft } from './theory-item-form.component';
 
+import { TPipe } from '../../../../../core/i18n';
 /** Cloze editor view; draft mutations and request construction remain in the form. */
 @Component({
   selector: 'app-theory-cloze-editor',
-  imports: [GenericBadge, GenericButton, GenericInput, GenericSelect, GenericTextarea],
+  imports: [GenericBadge, GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
   templateUrl: './theory-cloze-editor.component.html',
   styleUrl: './theory-cloze-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

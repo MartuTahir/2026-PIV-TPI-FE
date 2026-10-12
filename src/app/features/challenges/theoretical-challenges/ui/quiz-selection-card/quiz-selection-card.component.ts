@@ -49,8 +49,6 @@ export class QuizSelectionCardComponent {
   readonly expanded = input.required<boolean>();
   readonly modality = input<string>('');
   readonly mechanic = input<MechanicKey | null>(null);
-  readonly mechanicLabels = input.required<Readonly<Record<MechanicKey, string>>>();
-  readonly mechanicHints = input.required<Readonly<Record<MechanicKey, string>>>();
   readonly problems = input<readonly string[]>([]);
   readonly fieldErrors = input<FieldErrors>({});
   readonly preview = input<TheoryItem | null>(null);

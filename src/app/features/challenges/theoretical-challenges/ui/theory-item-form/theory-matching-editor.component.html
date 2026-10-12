@@ -1,11 +1,11 @@
 <fieldset class="form-section">
-  <legend class="section-legend">Columnas de emparejamiento</legend>
+  <legend class="section-legend">{{ 'theoryForm.matchingColumns' | t }}</legend>
   @if (error('payload')) {
     <div class="field-error-banner">{{ error('payload') }}</div>
   }
   <div class="matching-columns-grid">
     <div class="matching-col">
-      <h3 class="col-title">Columna Izquierda (Conceptos)</h3>
+      <h3 class="col-title">{{ 'theoryForm.leftColumn' | t }}</h3>
       @if (error('payload.left')) {
         <div class="field-error-banner">{{ error('payload.left') }}</div>
       }
@@ -15,7 +15,7 @@
             <span class="item-badge">{{ $index + 1 }}</span>
             <div class="item-input">
               <generic-input
-                [placeholder]="'Concepto ' + ($index + 1)"
+                [placeholder]="'theoryForm.conceptN' | t: { n: $index + 1 }"
                 [value]="item"
                 (valueChange)="updateLeft.emit({ index: $index, value: $event })"
               />
@@ -25,7 +25,7 @@
                 variant="ghost"
                 size="sm"
                 (click)="removeLeft.emit($index)"
-                title="Eliminar"
+                [title]="'theoryForm.remove' | t"
               >
                 ✕
               </generic-button>
@@ -34,11 +34,11 @@
         }
       </div>
       <generic-button variant="cyan" size="sm" (click)="addLeft.emit()">
-        + Agregar Concepto
+        {{ 'theoryForm.addConcept' | t }}
       </generic-button>
     </div>
     <div class="matching-col">
-      <h3 class="col-title">Columna Derecha (Definiciones / Opciones)</h3>
+      <h3 class="col-title">{{ 'theoryForm.rightColumn' | t }}</h3>
       @if (error('payload.right')) {
         <div class="field-error-banner">{{ error('payload.right') }}</div>
       }
@@ -48,7 +48,7 @@
             <span class="item-badge">{{ $index + 1 }}</span>
             <div class="item-input">
               <generic-input
-                [placeholder]="'Definición ' + ($index + 1)"
+                [placeholder]="'theoryForm.definitionN' | t: { n: $index + 1 }"
                 [value]="item"
                 (valueChange)="updateRight.emit({ index: $index, value: $event })"
               />
@@ -58,7 +58,7 @@
                 variant="ghost"
                 size="sm"
                 (click)="removeRight.emit($index)"
-                title="Eliminar"
+                [title]="'theoryForm.remove' | t"
               >
                 ✕
               </generic-button>
@@ -67,12 +67,12 @@
         }
       </div>
       <generic-button variant="cyan" size="sm" (click)="addRight.emit()">
-        + Agregar Opción
+        {{ 'theoryForm.addOption' | t }}
       </generic-button>
     </div>
   </div>
   <div class="pairs-definition-section">
-    <h3 class="col-title">Asignación de Pares Correctos</h3>
+    <h3 class="col-title">{{ 'theoryForm.pairsTitle' | t }}</h3>
     @if (error('criterion.pairs') || error('criterion')) {
       <div class="field-error-banner">{{ error('criterion.pairs') || error('criterion') }}</div>
     }
@@ -81,13 +81,13 @@
         @if (leftItem.trim()) {
           <div class="pair-assignment-row">
             <span class="pair-left-name">«{{ leftItem }}»</span>
-            <span class="pair-arrow">➔ corresponde a:</span>
+            <span class="pair-arrow">➔ {{ 'theoryForm.correspondsTo' | t }}</span>
             <select
               class="pair-select"
               [value]="matchedRight(leftItem)"
               (change)="pairChanged.emit({ left: leftItem, right: $any($event.target).value })"
             >
-              <option value="">-- Seleccionar respuesta correspondiente --</option>
+              <option value="">{{ 'theoryForm.selectMatch' | t }}</option>
               @for (rightItem of right(); track $index) {
                 @if (rightItem.trim()) {
                   <option [value]="rightItem">{{ rightItem }}</option>

@@ -1,13 +1,13 @@
 <div class="wheel-panel-header">
-  <span class="panel-title">Rueda de El Rosco</span>
-  <span class="panel-subtitle">Hacé clic en una letra para seleccionarla</span>
+  <span class="panel-title">{{ 'roscoCreator.wheelTitle' | t }}</span>
+  <span class="panel-subtitle">{{ 'roscoCreator.wheelSubtitle' | t }}</span>
 </div>
 
 <div class="wheel-canvas-wrap">
   <div class="wheel-stage">
     <div class="wheel-perimeter-ring" aria-hidden="true"></div>
 
-    <div role="tablist" aria-label="Rueda circular de El Rosco">
+    <div role="tablist" [attr.aria-label]="'roscoCreator.wheelAria' | t">
       @for (node of nodes(); track node.letter) {
         <button
           type="button"
@@ -24,9 +24,18 @@
           (click)="letterSelected.emit(node.letter)"
           (keydown)="onLetterKeydown($event, node.letter)"
           [attr.aria-label]="
-            'Letra ' +
-            node.letter +
-            (node.enabled ? (node.isComplete ? ' (configurada)' : ' (pendiente)') : ' (excluida)')
+            'roscoCreator.letterAria'
+              | t
+                : {
+                    letter: node.letter,
+                    status:
+                      (node.enabled
+                        ? node.isComplete
+                          ? 'roscoCreator.statusConfigured'
+                          : 'roscoCreator.statusPending'
+                        : 'roscoCreator.statusExcluded'
+                      ) | t,
+                  }
           "
         >
           <span class="node-char">{{ node.letter }}</span>
@@ -46,17 +55,26 @@
         [class.status-ready]="currentDraft().enabled && currentComplete()"
         [class.status-disabled]="!currentDraft().enabled"
       >
-        {{ !currentDraft().enabled ? 'Excluida' : currentComplete() ? 'Configurada' : 'Pendiente' }}
+        {{
+          (!currentDraft().enabled
+            ? 'roscoCreator.hubExcluded'
+            : currentComplete()
+              ? 'roscoCreator.hubConfigured'
+              : 'roscoCreator.hubPending'
+          ) | t
+        }}
       </span>
       <generic-button
         size="sm"
         [variant]="currentDraft().enabled ? 'primary' : 'ghost'"
         (click)="enabledToggled.emit(selectedLetter())"
         [attr.aria-label]="
-          (currentDraft().enabled ? 'Excluir' : 'Activar') + ' letra ' + selectedLetter()
+          (currentDraft().enabled ? 'roscoCreator.exclude' : 'roscoCreator.activate')
+            | t: { letter: selectedLetter() }
         "
       >
-        {{ currentDraft().enabled ? '✓ Activa' : '+ Activar' }}
+        {{ currentDraft().enabled ? '✓' : '+' }}
+        {{ (currentDraft().enabled ? 'roscoCreator.active' : 'roscoCreator.activateShort') | t }}
       </generic-button>
     </div>
   </div>
@@ -65,14 +83,14 @@
 <div class="wheel-legend">
   <div class="legend-item">
     <span class="legend-swatch swatch-complete"></span>
-    <span>Lista</span>
+    <span>{{ 'roscoCreator.legendReady' | t }}</span>
   </div>
   <div class="legend-item">
     <span class="legend-swatch swatch-pending"></span>
-    <span>Pendiente</span>
+    <span>{{ 'roscoCreator.legendPending' | t }}</span>
   </div>
   <div class="legend-item">
     <span class="legend-swatch swatch-disabled"></span>
-    <span>Excluida</span>
+    <span>{{ 'roscoCreator.legendExcluded' | t }}</span>
   </div>
 </div>

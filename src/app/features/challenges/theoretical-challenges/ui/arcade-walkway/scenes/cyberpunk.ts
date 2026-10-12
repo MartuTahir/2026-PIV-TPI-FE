@@ -2,8 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the CYBERPUNK world (see its CREDITS.md in `cyberpunk/`). */
 export const CYBERPUNK_SCENE: SceneArt = {
-  label: 'Ciudad cyberpunk',
-  description: 'Una azotea con neones; robots y terminales hacen las preguntas.',
+  key: 'CYBERPUNK',
   machineSkin: 'chrome',
   backdrop: '#0b0a26',
   layers: [

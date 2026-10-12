@@ -9,12 +9,13 @@ import {
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import { RoscoCreatorNodeView, RoscoLetterDraft } from '../rosco-creator/rosco-creator.models';
 
 /** Presents the Rosco wheel and reports letter selection and activation actions. */
 @Component({
   selector: 'div[app-rosco-letter-wheel]',
-  imports: [GenericButton],
+  imports: [GenericButton, TPipe],
   templateUrl: './rosco-letter-wheel.component.html',
   styleUrl: './rosco-letter-wheel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

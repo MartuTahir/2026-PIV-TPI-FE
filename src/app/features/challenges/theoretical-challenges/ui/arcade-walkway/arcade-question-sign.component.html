@@ -12,7 +12,7 @@
           <span class="sign-letter">{{ entry.letter }}</span>
           {{ entry.label }}
           @if (entry.chosen) {
-            <span class="sign-mark">(tu elección)</span>
+            <span class="sign-mark">{{ 'arcadeWalkway.yourChoice' | t }}</span>
           }
         </li>
       }
@@ -36,7 +36,7 @@
           <span class="sign-letter">{{ n + 1 }}</span>
           {{ entry.item }}
           @if (!entry.collected) {
-            <span class="sign-mark">(sin juntar)</span>
+            <span class="sign-mark">{{ 'arcadeWalkway.notCollected' | t }}</span>
           }
         </li>
       }

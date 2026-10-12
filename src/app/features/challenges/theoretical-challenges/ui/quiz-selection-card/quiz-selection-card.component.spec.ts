@@ -3,7 +3,6 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryItemSummary } from '../../data-access/theory-bank.models';
-import { MECHANIC_HINTS, MECHANIC_LABELS } from '../arcade-walkway/mechanic-labels';
 
 import { QuizSelectionCardComponent } from './quiz-selection-card.component';
 import { QuizSelection } from './quiz-selection-card.models';
@@ -41,8 +40,6 @@ describe('QuizSelectionCardComponent', () => {
     fixture.componentRef.setInput('typeText', 'Verdadero o falso');
     fixture.componentRef.setInput('complete', true);
     fixture.componentRef.setInput('expanded', false);
-    fixture.componentRef.setInput('mechanicLabels', MECHANIC_LABELS);
-    fixture.componentRef.setInput('mechanicHints', MECHANIC_HINTS);
     fixture.componentRef.setInput('gradeScale', 100);
     fixture.detectChanges();
   });

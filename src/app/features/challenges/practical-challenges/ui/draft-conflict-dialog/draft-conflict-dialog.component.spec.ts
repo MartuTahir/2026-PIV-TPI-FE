@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { DraftConflictDialogComponent } from './draft-conflict-dialog.component';
 
@@ -22,7 +24,10 @@ describe('DraftConflictDialogComponent', () => {
   ];
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [DraftConflictDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [DraftConflictDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
     fixture = TestBed.createComponent(DraftConflictDialogComponent);
   });
 
