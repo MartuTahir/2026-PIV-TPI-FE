@@ -1,13 +1,43 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
+import { finalize } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CoursesService } from '../../data-access/courses.service';
+import {
+  InviteProfessorRequest,
+  ProfessorCandidate,
+  toCourseCohortProfessorsPaginatedResponse,
+} from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
+
+function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
+      ? body.code
+      : '';
+  if (code === 'CONFLICT') return 'El usuario ya está asignado como profesor de esta cohorte.';
+  if (code === 'NOT_FOUND') return 'La cohorte no existe o no está activa.';
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
+    return 'No tenés permisos de gestor para realizar esta asignación.';
+  return 'No se pudo asignar el profesor. Revisá que el backend esté activo.';
+}
 
 /**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
@@ -20,6 +50,7 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
     GenericSpinner,
@@ -51,12 +82,16 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
           [studentStats]="studentStats()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
+          [isGestor]="isGestor()"
+          [isArchived]="isArchived()"
           [roleLabel]="roleLabel()"
           [regenerating]="isRegeneratingCode()"
           [regenerateError]="regenerateCodeError()"
           (back)="goBack()"
           (regenerate)="regenerateInvitationCode()"
           (openRoadmap)="openRoadmap(currentCohort.id)"
+          (assignProfessors)="openAssignModal()"
+          (manageVitrina)="openMarketplace(currentCohort.id)"
         />
 
         <app-cohort-professor-nav
@@ -85,6 +120,17 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
             <router-outlet />
           </div>
         </main>
+
+        @if (isAssignModalOpen()) {
+          <app-professor-assignment-modal
+            [candidates]="candidates()"
+            [assignedIds]="assignedIds()"
+            [submitting]="isSubmittingAssignment()"
+            [requestError]="assignmentError()"
+            (cancelled)="closeAssignModal()"
+            (submitted)="assignProfessor($event)"
+          />
+        }
       }
     </section>
   `,
@@ -120,12 +166,13 @@ import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohor
 
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem;
+      padding: 1.5rem 2rem;
     }
 
     .cohort-inner-content {
-      max-width: 80rem;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -134,6 +181,7 @@ export class CohortLayoutPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
+  private readonly coursesService = inject(CoursesService);
   readonly facade = inject(CohortContextFacade);
 
   /** Cohort ID input bound from route parameter `:cohortId` or `:courseId`. */
@@ -150,6 +198,29 @@ export class CohortLayoutPageComponent {
   readonly isArchived = this.facade.isArchived;
   readonly isRegeneratingCode = this.facade.isRegeneratingCode;
   readonly regenerateCodeError = this.facade.regenerateCodeError;
+
+  readonly isGestor = computed(() => {
+    const membershipRole = this.facade.membership()?.role;
+    if (membershipRole === 'GESTOR') {
+      return true;
+    }
+    return this.cohort()?.professorRole === 'GESTOR';
+  });
+
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
+    this.isGestor() ? this.cohort()?.id : undefined,
+  );
+
+  readonly assignedIds = computed(() =>
+    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
+      professor => professor.professorId,
+    ),
+  );
+
+  readonly candidates = signal<ProfessorCandidate[]>([]);
+  readonly isAssignModalOpen = signal(false);
+  readonly isSubmittingAssignment = signal(false);
+  readonly assignmentError = signal('');
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -192,5 +263,58 @@ export class CohortLayoutPageComponent {
 
   openRoadmap(cohortId: string): void {
     void this.router.navigate(['/roadmap/play', cohortId]);
+  }
+
+  openMarketplace(cohortId: string): void {
+    if (cohortId && !this.isArchived()) {
+      void this.router.navigate(['/marketplace/manage', cohortId]);
+    }
+  }
+
+  openAssignModal(): void {
+    if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
+    this.assignmentError.set('');
+    this.coursesService.getProfessors().subscribe({
+      next: profs => {
+        this.candidates.set(
+          profs.map(p => ({
+            id: p.id,
+            fullName: p.name,
+            role: p.role === 'student' ? 'student' : 'teacher',
+          })),
+        );
+      },
+      error: () => {
+        this.candidates.set([]);
+        this.assignmentError.set(
+          'No se pudo obtener la lista de profesores. Verificá que el servicio de usuarios esté activo.',
+        );
+      },
+    });
+    this.isAssignModalOpen.set(true);
+  }
+
+  closeAssignModal(): void {
+    if (!this.isSubmittingAssignment()) {
+      this.isAssignModalOpen.set(false);
+    }
+  }
+
+  assignProfessor(payload: InviteProfessorRequest): void {
+    const cohortId = this.cohort()?.id;
+    if (!this.isGestor() || this.isArchived() || !cohortId) return;
+    this.isSubmittingAssignment.set(true);
+    this.assignmentError.set('');
+    this.coursesService
+      .inviteProfessor(cohortId, payload)
+      .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
+      .subscribe({
+        next: () => {
+          this.isAssignModalOpen.set(false);
+          this.rosterResource.reload();
+        },
+        error: (error: HttpErrorResponse) =>
+          this.assignmentError.set(professorAssignmentErrorMessage(error)),
+      });
   }
 }

@@ -3,6 +3,9 @@ import { CohortSettings, cohortDisplayName, readCohortSettings } from './cohort-
 const EMPTY_SETTINGS: CohortSettings = {
   displayName: '',
   description: '',
+  shortDescription: '',
+  longDescription: '',
+  generalLinks: [],
   color: '',
   modality: '',
   startTime: '',
@@ -41,6 +44,9 @@ describe('cohort settings helpers', () => {
     ).toEqual({
       displayName: 'Comisión 1',
       description: 'Martes',
+      shortDescription: 'Martes',
+      longDescription: 'Martes',
+      generalLinks: [],
       color: '#3A86FF',
       modality: 'HYBRID',
       startTime: '18:30',
@@ -79,6 +85,9 @@ describe('cohort settings helpers', () => {
     ).toEqual({
       displayName: 'Comisión Noche',
       description: 'Cursada intensiva',
+      shortDescription: 'Cursada intensiva',
+      longDescription: 'Cursada intensiva',
+      generalLinks: [],
       color: '#FF5733',
       modality: 'VIRTUAL',
       startTime: '19:00',

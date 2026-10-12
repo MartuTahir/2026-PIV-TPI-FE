@@ -58,9 +58,10 @@ interface NavTab {
     }
 
     .cohort-nav {
-      max-width: 80rem;
-      margin: 0 auto;
-      padding: 0 1.5rem;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      padding: 0 2rem;
     }
 
     .nav-container {

@@ -22,10 +22,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import {
   CLASSROOM_MAX_LENGTH,
-  COHORT_COLOR_OPTIONS,
   COHORT_MODALITY_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
+  CourseGeneralLink,
   DEFAULT_INVITATION_LINK_TTL_HOURS,
   DEFAULT_REGISTRATION_ALERT_DAYS,
   DESCRIPTION_MAX_LENGTH,
@@ -38,6 +38,8 @@ import {
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
+import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
 
 /**
  * Presentational form to edit the configurable data of a Course Cohort. It only
@@ -46,51 +48,38 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 @Component({
   selector: 'app-cohort-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericInput,
+    GenericSelect,
+    GenericTextarea,
+    CohortColorPickerComponent,
+    CohortGeneralLinksComponent,
+    TPipe,
+  ],
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
       <fieldset class="group">
         <legend>Identificación</legend>
 
-        <generic-input
-          label="Nombre de la cohorte"
-          [placeholder]="courseBaseName() || 'Nombre de la cohorte'"
-          [error]="displayNameError()"
-          [disabled]="locked()"
-          [(value)]="displayName"
-        />
-        <p class="hint">
-          Si lo dejás vacío se muestra el nombre del curso base{{
-            courseBaseName() ? ' (' + courseBaseName() + ')' : ''
-          }}.
-        </p>
-
-        <generic-textarea
-          label="Descripción"
-          placeholder="Por ejemplo: días y horarios de cursada o aula."
-          [maxLength]="descriptionMaxLength"
-          [showCount]="true"
-          [rows]="4"
-          [disabled]="locked()"
-          [(value)]="description"
-        />
-
         <div class="two-columns">
-          <div class="color-row">
-            <generic-select
-              label="Color"
-              [options]="colorOptions()"
+          <div>
+            <generic-input
+              label="Nombre del curso"
+              [placeholder]="courseBaseName() || 'Nombre del curso'"
+              [error]="displayNameError()"
               [disabled]="locked()"
-              [value]="selectsReady() ? color() : ''"
-              (valueChange)="color.set($event)"
+              [(value)]="displayName"
             />
-            @if (color()) {
-              <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
-            }
+            <p class="hint">
+              Si lo dejás vacío se muestra el nombre de la materia{{
+                courseBaseName() ? ' (' + courseBaseName() + ')' : ''
+              }}.
+            </p>
           </div>
 
           <generic-select
-            label="Quién puede ver la cohorte"
+            label="Quién puede ver el curso"
             [options]="visibilityOptions"
             [disabled]="locked()"
             [value]="selectsReady() ? visibility() : ''"
@@ -98,13 +87,43 @@ import { CohortModality } from '../../data-access/course-cohort.models';
           />
         </div>
 
+        <div class="two-columns">
+          <generic-input
+            label="Descripción corta"
+            placeholder="Breve resumen de la materia / curso (se ve en las tarjetas)"
+            [maxlength]="150"
+            [disabled]="locked()"
+            [(value)]="shortDescription"
+          />
+
+          <generic-textarea
+            label="Descripción larga"
+            placeholder="Detalles de cursada, requisitos, contenidos o modalidad (se ve en el encabezado)."
+            [maxLength]="descriptionMaxLength"
+            [showCount]="true"
+            [rows]="3"
+            [disabled]="locked()"
+            [(value)]="longDescription"
+          />
+        </div>
+
+        <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
+
         <generic-input
           label="Etiquetas / Tags (separados por coma)"
           placeholder="Ej. programacion, turno-noche, react"
           [disabled]="locked()"
           [(value)]="tags"
         />
-        <p class="hint">Etiquetas para clasificar y filtrar la cohorte.</p>
+        <p class="hint">Etiquetas para clasificar y filtrar el curso.</p>
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>Enlaces generales</legend>
+        <p class="hint">
+          Enlaces útiles para los participantes del curso (ej. drive, discord, bibliografía).
+        </p>
+        <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
       </fieldset>
 
       <fieldset class="group">
@@ -125,15 +144,24 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       <fieldset class="group">
         <legend>Cursada</legend>
 
-        <generic-select
-          label="Modalidad"
-          [options]="modalityOptions"
-          [disabled]="locked()"
-          [value]="selectsReady() ? modality() : ''"
-          (valueChange)="modality.set($event)"
-        />
-
         <div class="two-columns">
+          <generic-select
+            label="Modalidad"
+            [options]="modalityOptions"
+            [disabled]="locked()"
+            [value]="selectsReady() ? modality() : ''"
+            (valueChange)="modality.set($event)"
+          />
+          <generic-input
+            label="Aula / Espacio o enlace de reunión"
+            placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+            [error]="classroomError()"
+            [disabled]="locked()"
+            [(value)]="classroom"
+          />
+        </div>
+
+        <div class="four-columns">
           <generic-input
             label="Fecha de inicio"
             type="date"
@@ -147,9 +175,6 @@ import { CohortModality } from '../../data-access/course-cohort.models';
             [disabled]="locked()"
             [(value)]="endDate"
           />
-        </div>
-
-        <div class="two-columns">
           <generic-input
             label="Horario desde"
             type="time"
@@ -164,20 +189,12 @@ import { CohortModality } from '../../data-access/course-cohort.models';
             [(value)]="endTime"
           />
         </div>
-
-        <generic-input
-          label="Aula / Espacio o enlace de reunión"
-          placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
-          [error]="classroomError()"
-          [disabled]="locked()"
-          [(value)]="classroom"
-        />
       </fieldset>
 
       <fieldset class="group">
         <legend>Inscripción</legend>
 
-        <div class="two-columns">
+        <div class="three-columns">
           <generic-input
             label="Inscripción desde"
             type="date"
@@ -191,23 +208,19 @@ import { CohortModality } from '../../data-access/course-cohort.models';
             [disabled]="locked()"
             [(value)]="enrollmentDeadline"
           />
+          <generic-input
+            label="Cupo máximo de alumnos"
+            type="number"
+            placeholder="Sin límite"
+            [error]="maxStudentsError()"
+            [disabled]="locked()"
+            [(value)]="maxStudents"
+          />
         </div>
         <p class="hint">
           Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
-          definís, los alumnos pueden inscribirse mientras la cohorte esté activa.
-        </p>
-
-        <generic-input
-          label="Cupo máximo de alumnos"
-          type="number"
-          placeholder="Sin límite"
-          [error]="maxStudentsError()"
-          [disabled]="locked()"
-          [(value)]="maxStudents"
-        />
-        <p class="hint">
-          Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
-          (hasta {{ maxStudentsLimit }}).
+          definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta
+          {{ maxStudentsLimit }}).
         </p>
       </fieldset>
 
@@ -257,7 +270,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
         >
           Descartar cambios
         </generic-button>
-        <generic-button type="submit" variant="cyan" [disabled]="locked()">
+        <generic-button type="submit" variant="primary" [disabled]="locked()">
           {{ submitting() ? 'Guardando...' : 'Guardar cambios' }}
         </generic-button>
       </div>
@@ -268,13 +281,13 @@ import { CohortModality } from '../../data-access/course-cohort.models';
   styles: `
     .settings-form {
       display: grid;
-      gap: 1.5rem;
-      max-width: 40rem;
+      gap: 1.15rem;
+      width: 100%;
     }
 
     .group {
       display: grid;
-      gap: 1rem;
+      gap: 0.75rem;
       margin: 0;
       padding: 0;
       border: 0;
@@ -292,7 +305,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 
     .hint,
     .status {
-      margin: -0.5rem 0 0;
+      margin: -0.35rem 0 0;
       font-size: 0.8rem;
       color: var(--text-muted);
     }
@@ -301,24 +314,25 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       display: none;
     }
 
-    .color-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.75rem;
-    }
-
-    .swatch {
-      width: 2rem;
-      height: 2rem;
-      flex-shrink: 0;
-      border-radius: 50%;
-      border: 1px solid var(--border-subtle);
-    }
-
     .two-columns {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .three-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .four-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 0.85rem;
+      align-items: start;
     }
 
     .actions {
@@ -327,8 +341,19 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       gap: 0.75rem;
     }
 
+    @media (max-width: 48rem) {
+      .four-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .three-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 36rem) {
-      .two-columns {
+      .two-columns,
+      .four-columns {
         grid-template-columns: 1fr;
       }
 
@@ -363,6 +388,13 @@ export class CohortSettingsFormComponent {
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly description = linkedSignal(() => this.settings().description);
+  readonly shortDescription = linkedSignal(() => this.settings().shortDescription ?? '');
+  readonly longDescription = linkedSignal(
+    () => this.settings().longDescription ?? this.settings().description,
+  );
+  readonly generalLinks = linkedSignal<CourseGeneralLink[]>(
+    () => this.settings().generalLinks ?? [],
+  );
   readonly color = linkedSignal(() => this.settings().color);
   readonly visibility = linkedSignal<'PUBLIC' | 'PRIVATE'>(
     () => this.settings().visibility || 'PRIVATE',
@@ -405,14 +437,6 @@ export class CohortSettingsFormComponent {
       this.visibility.set(value);
     }
   }
-
-  readonly colorOptions = computed<GenericSelectOption[]>(() => {
-    const current = this.settings().color;
-    const known = COHORT_COLOR_OPTIONS.some(option => option.value === current);
-    return known || !current
-      ? COHORT_COLOR_OPTIONS
-      : [...COHORT_COLOR_OPTIONS, { value: current, label: `Personalizado (${current})` }];
-  });
 
   readonly displayNameError = computed(() =>
     this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
@@ -514,23 +538,41 @@ export class CohortSettingsFormComponent {
   );
 
   /** Settings as currently typed in the form. */
-  private readonly currentSettings = computed<CohortSettings>(() => ({
-    displayName: this.displayName().trim(),
-    description: this.description().trim(),
-    color: this.color(),
-    modality: this.modality() as CohortModality | '',
-    startTime: this.startTime(),
-    endTime: this.endTime(),
-    classroom: this.classroom().trim(),
-    enrollmentStartDate: this.enrollmentStartDate(),
-    enrollmentDeadline: this.enrollmentDeadline(),
-    maxStudents: this.parsedMaxStudents(),
-    tags: this.parsedTags(),
-    visibility: this.visibility(),
-    invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
-    registrationAlertDays: this.parsedRegistrationAlertDays(),
-    gitOrganization: this.gitOrganization().trim(),
-  }));
+  private readonly currentSettings = computed<CohortSettings>(() => {
+    const saved = this.settings();
+    const shortDesc = this.shortDescription().trim();
+    const longDesc = this.longDescription().trim();
+    const rawDesc = this.description().trim();
+
+    let desc = rawDesc;
+    if (
+      shortDesc !== (saved.shortDescription || '') ||
+      longDesc !== (saved.longDescription || '')
+    ) {
+      desc = shortDesc || longDesc || rawDesc;
+    }
+
+    return {
+      displayName: this.displayName().trim(),
+      description: desc,
+      shortDescription: shortDesc,
+      longDescription: longDesc,
+      generalLinks: this.generalLinks(),
+      color: this.color(),
+      modality: this.modality() as CohortModality | '',
+      startTime: this.startTime(),
+      endTime: this.endTime(),
+      classroom: this.classroom().trim(),
+      enrollmentStartDate: this.enrollmentStartDate(),
+      enrollmentDeadline: this.enrollmentDeadline(),
+      maxStudents: this.parsedMaxStudents(),
+      tags: this.parsedTags(),
+      visibility: this.visibility(),
+      invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
+      registrationAlertDays: this.parsedRegistrationAlertDays(),
+      gitOrganization: this.gitOrganization().trim(),
+    };
+  });
 
   /** Fields that differ from the saved configuration, ready to send to the backend. */
   readonly changes = computed<UpdateCohortConfigurationRequest>(() => {
@@ -544,6 +586,12 @@ export class CohortSettingsFormComponent {
         const savedTags = saved.tags || [];
         if (JSON.stringify(currentTags) !== JSON.stringify(savedTags)) {
           settings['tags'] = currentTags.length === 0 ? null : currentTags;
+        }
+      } else if (key === 'generalLinks') {
+        const currentLinks = current.generalLinks || [];
+        const savedLinks = saved.generalLinks || [];
+        if (JSON.stringify(currentLinks) !== JSON.stringify(savedLinks)) {
+          settings['generalLinks'] = currentLinks;
         }
       } else if (key === 'invitationLinkTtlHours' || key === 'registrationAlertDays') {
         // The form shows the product default when the cohort stores none, so
@@ -602,6 +650,9 @@ export class CohortSettingsFormComponent {
     const saved = this.settings();
     this.displayName.set(saved.displayName);
     this.description.set(saved.description);
+    this.shortDescription.set(saved.shortDescription ?? '');
+    this.longDescription.set(saved.longDescription ?? saved.description);
+    this.generalLinks.set(saved.generalLinks ?? []);
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);
     this.tags.set((saved.tags || []).join(', '));

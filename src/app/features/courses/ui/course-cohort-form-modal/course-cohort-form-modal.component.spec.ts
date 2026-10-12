@@ -99,7 +99,7 @@ describe('CourseCohortFormModalComponent', () => {
     component.courseBaseId.set('');
     component.nextStep();
     expect(component.currentStep()).toBe(0);
-    expect(component.courseBaseIdError()).toBe('Tenés que seleccionar un curso base.');
+    expect(component.courseBaseIdError()).toBe('Tenés que seleccionar una materia.');
   });
 
   it('shows immediate error when startDate is set before today', () => {

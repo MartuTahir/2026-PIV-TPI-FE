@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -16,15 +9,19 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
+  GenericSearchField,
+  GenericSelect,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { CourseBalance } from '../../../accounting/data-access/accounting.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -32,7 +29,6 @@ import {
   CourseCohortItem,
   CourseCohortResponse,
   CreateCourseCohortRequest,
-  MyCohortSummary,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CohortFacade } from '../../data-access/cohort.facade';
@@ -75,8 +71,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
+    GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
+    GenericViewToggle,
   ],
   template: `
     @if (isStudentView()) {
@@ -110,7 +109,8 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           <div class="page-titles">
             <h1>Mis Cursos</h1>
             <p class="page-subtitle">
-              Visualizá y gestioná las cohortes a las que estás asociado según tus permisos.
+              Visualizá y gestioná las materias y cursos a los que estás asociado según tus
+              permisos.
             </p>
           </div>
           <div class="header-actions">
@@ -120,7 +120,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 [disabled]="isLoadingInstitution()"
                 (click)="openCreateModal()"
               >
-                {{ isLoadingInstitution() ? 'Cargando...' : 'Crear curso base' }}
+                {{ isLoadingInstitution() ? 'Cargando...' : 'Crear materia' }}
               </generic-button>
             }
             <generic-button
@@ -128,7 +128,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               [disabled]="isLoadingCohortData()"
               (click)="openCreateCohortModal()"
             >
-              {{ isLoadingCohortData() ? 'Cargando...' : 'Crear cohorte' }}
+              {{ isLoadingCohortData() ? 'Cargando...' : 'Crear curso' }}
             </generic-button>
           </div>
         </header>
@@ -140,21 +140,21 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         }
 
         @if (cohortLookupError()) {
-          <generic-callout tone="danger" title="No se pudieron cargar los cursos bases">
+          <generic-callout tone="danger" title="No se pudieron cargar las materias">
             <p>{{ cohortLookupError() }}</p>
           </generic-callout>
         }
 
         @if (createdCourseName()) {
-          <generic-callout tone="success" title="Curso base creado">
-            <p>“{{ createdCourseName() }}” se creó correctamente.</p>
+          <generic-callout tone="success" title="Materia creada">
+            <p>La materia “{{ createdCourseName() }}” se creó correctamente.</p>
           </generic-callout>
         }
 
         @if (createdCohort(); as cohort) {
-          <generic-callout tone="success" title="Cohorte creada exitosamente">
+          <generic-callout tone="success" title="Curso creado exitosamente">
             <p>
-              Cohorte registrada desde
+              Curso registrado desde
               <strong>{{ cohort.startDate }}</strong>
               hasta
               <strong>{{ cohort.endDate }}</strong>
@@ -170,13 +170,13 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
         }
 
         @if (deletedCohortMessage()) {
-          <generic-callout tone="success" title="Borrador dado de baja">
+          <generic-callout tone="success" title="Curso dado de baja">
             <p>{{ deletedCohortMessage() }}</p>
           </generic-callout>
         }
 
         <!-- Status Filter Tabs (WAI-ARIA accessible via Tab and Arrow keys) -->
-        <nav class="filter-tabs-nav" aria-label="Filtro de cohortes por estado">
+        <nav class="filter-tabs-nav" aria-label="Filtro de cursos por estado">
           <generic-tabs
             [tabs]="tabs"
             [activeId]="selectedTab()"
@@ -184,16 +184,43 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
           />
         </nav>
 
+        <div class="toolbar">
+          <div class="toolbar-left">
+            <generic-search-field
+              class="toolbar-search"
+              label="Buscar curso o materia"
+              placeholder="Buscar curso o materia..."
+              clearLabel="Limpiar búsqueda"
+              [(value)]="search"
+            />
+            <div class="toolbar-sort" role="group" aria-label="Ordenar cursos">
+              <generic-select
+                [options]="sortOptions"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
+          </div>
+          <generic-view-toggle
+            groupLabel="Modo de visualización"
+            cardsLabel="Tarjeta"
+            cardsTitle="Vista de Tarjetas con Portada"
+            listLabel="Filas"
+            listTitle="Vista de Filas Compactas"
+            [(mode)]="view"
+          />
+        </div>
+
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
           @if (isLoading()) {
-            <div class="state-container" aria-label="Cargando cohortes" aria-busy="true">
-              <generic-spinner label="Cargando tus cursos y cohortes..." />
+            <div class="state-container" aria-label="Cargando cursos" aria-busy="true">
+              <generic-spinner label="Cargando tus materias y cursos..." />
             </div>
           } @else if (error()) {
-            <generic-callout tone="danger" title="Error al cargar las cohortes">
+            <generic-callout tone="danger" title="Error al cargar los cursos">
               <p>
-                No se pudieron obtener las cohortes asignadas. Verificá que el backend esté activo.
+                No se pudieron obtener los cursos asignados. Verificá que el backend esté activo.
               </p>
               <div class="retry-action">
                 <generic-button variant="ghost" size="sm" (click)="reloadCohorts()">
@@ -201,36 +228,49 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                 </generic-button>
               </div>
             </generic-callout>
-          } @else if (cohorts().length === 0) {
+          } @else if (visibleCohorts().length === 0) {
             <generic-empty-state
-              title="No se encontraron cohortes"
-              [description]="emptyStateDescription()"
+              title="No se encontraron cursos"
+              [description]="
+                search().trim().length > 0
+                  ? 'No se encontraron cursos con el criterio ingresado.'
+                  : emptyStateDescription()
+              "
             />
-          } @else {
-            <div class="cohorts-grid" role="region" aria-label="Listado de cohortes del profesor">
-              @for (cohort of cohorts(); track cohort.id) {
+          } @else if (view() === 'list') {
+            <div class="cohorts-rows" role="region" aria-label="Listado de cursos del profesor">
+              @for (cohort of visibleCohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
+                  [view]="view()"
                   (viewCohort)="onViewCohort($event)"
-                  (manageCohort)="onManageCohort($event)"
-                  (cloneCohort)="onCloneCohort($event)"
-                  (deleteCohort)="onDeleteCohort($event)"
                 />
               }
             </div>
+          } @else {
+            <div class="cohorts-grid" role="region" aria-label="Listado de cursos del profesor">
+              @for (cohort of visibleCohorts(); track cohort.id) {
+                <app-cohort-card
+                  [cohort]="cohort"
+                  [currentUser]="currentUser()"
+                  [view]="view()"
+                  (viewCohort)="onViewCohort($event)"
+                />
+              }
+            </div>
+          }
 
-            @if (totalPages() > 1) {
-              <generic-pagination
-                class="pagination"
-                [page]="page()"
-                (pageChange)="goToPage($event)"
-                [pageSize]="pageSize()"
-                [pageSizeOptions]="[]"
-                [total]="totalElements()"
-                noun="cohortes"
-              />
-            }
+          @if (totalPages() > 1 && visibleCohorts().length > 0) {
+            <generic-pagination
+              class="pagination"
+              [page]="page()"
+              (pageChange)="goToPage($event)"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="[]"
+              [total]="totalElements()"
+              noun="cursos"
+            />
           }
         </main>
       </section>
@@ -316,6 +356,42 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
       margin-bottom: 0.5rem;
     }
 
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.5rem;
+      background: var(--tpi-surface);
+      border: 1px solid var(--tpi-border);
+      border-radius: var(--radius-card, 12px);
+    }
+
+    .toolbar-left {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .toolbar-search {
+      flex: 1 1 15rem;
+      max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 15rem;
+    }
+
+    .cohorts-rows {
+      display: grid;
+      gap: 0.75rem;
+    }
+
     /* The kit styles its own tabs since 0.5.0 (.tpi-tabs/.tpi-tab);
        the old ::ng-deep overrides targeting .tablist/.tab are removed. */
 
@@ -372,11 +448,9 @@ export class CourseListPageComponent {
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
 
-  private readonly enrichedCohorts = signal<Map<string, CourseCohortDetail>>(new Map());
-
   /**
    * Courses of the student variant: active and archived cohorts of the authenticated user,
-   * enriched with accounting / gamification stats and cohort detail settings.
+   * enriched with accounting / gamification stats.
    */
   readonly studentCourses = computed(() => {
     if (!this.isStudentView()) {
@@ -390,25 +464,12 @@ export class CourseListPageComponent {
     });
 
     const currentUser = this.auth.currentUser();
-    const details = this.enrichedCohorts();
 
     return cohorts
       .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
       .map(cohort => {
-        const detail = details.get(cohort.id);
-        const mergedCohort: MyCohortSummary = {
-          ...cohort,
-          courseBaseName:
-            cohort.courseBaseName.length > 0
-              ? cohort.courseBaseName
-              : (detail?.courseBaseName ?? ''),
-          settings: {
-            ...(detail?.settings ?? {}),
-            ...(cohort.settings ?? {}),
-          },
-        };
         const acc = courseAccountingMap.get(cohort.id);
-        return toStudentCourse(mergedCohort, acc, undefined, undefined, currentUser);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
       });
   });
 
@@ -434,34 +495,12 @@ export class CourseListPageComponent {
   ];
 
   constructor() {
-    effect(() => {
-      if (this.isStudentView()) {
-        // The student list tabs (En curso / Historial) filter client-side, so
-        // load every cohort in one page instead of the board's paginated view.
-        this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
-        this.facade.setTab('ALL');
-      }
-    });
-
-    effect(() => {
-      if (!this.isStudentView()) return;
-      const cohorts = this.facade.cohorts();
-      const currentMap = this.enrichedCohorts();
-      const missing = cohorts.filter(c => !currentMap.has(c.id));
-      if (missing.length === 0) return;
-
-      missing.forEach(cohort => {
-        this.service.getCohortById(cohort.id).subscribe({
-          next: detail => {
-            this.enrichedCohorts.update(map => {
-              const next = new Map(map);
-              next.set(cohort.id, detail);
-              return next;
-            });
-          },
-        });
-      });
-    });
+    if (this.isStudentView()) {
+      // The student list tabs (En curso / Historial) filter client-side, so
+      // load every cohort in one page instead of the board's paginated view.
+      this.facade.pageSize.set(STUDENT_COHORTS_PAGE_SIZE);
+      this.facade.setTab('ALL');
+    }
   }
 
   readonly selectedTab = this.facade.selectedTab;
@@ -474,6 +513,47 @@ export class CourseListPageComponent {
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
+
+  // Toolbar state
+  readonly search = signal('');
+  readonly sort = signal<'recent' | 'name'>('recent');
+  readonly view = signal<ViewMode>('cards');
+
+  readonly sortOptions = [
+    { value: 'recent', label: 'Ordenar por último acceso' },
+    { value: 'name', label: 'Ordenar por nombre' },
+  ];
+
+  readonly visibleCohorts = computed(() => {
+    let list = this.cohorts();
+    const query = this.search().trim().toLowerCase();
+    if (query.length > 0) {
+      list = list.filter(cohort => {
+        const name = (cohortDisplayName(cohort) ?? '').toLowerCase();
+        const baseName = (cohort.courseBaseName ?? '').toLowerCase();
+        const shortDesc = (
+          cohort.shortDescription ??
+          cohort.courseBaseShortDescription ??
+          ''
+        ).toLowerCase();
+        return name.includes(query) || baseName.includes(query) || shortDesc.includes(query);
+      });
+    }
+    if (this.sort() === 'name') {
+      return [...list].sort((a, b) => {
+        const nameA = cohortDisplayName(a);
+        const nameB = cohortDisplayName(b);
+        return nameA.localeCompare(nameB);
+      });
+    }
+    return list;
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
 
   // Modal & Course Base state
   readonly isCreateModalOpen = signal(false);

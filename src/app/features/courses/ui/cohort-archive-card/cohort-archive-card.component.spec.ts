@@ -47,11 +47,11 @@ describe('CohortArchiveCardComponent', () => {
   it('lists every requirement checked by the backend', () => {
     render({});
 
-    expect(text()).toContain('La cohorte debe estar activa.');
+    expect(text()).toContain('El curso debe estar activo.');
     expect(text()).toContain('solicitudes de matrícula pendientes');
     expect(text()).toContain('situación académica final');
-    expect(text()).toContain('cuestionarios bloqueantes');
-    expect(text()).toContain('desafíos abiertos');
+    expect(text()).toContain('Cuestionarios bloqueantes entregados');
+    expect(text()).toContain('sin desafíos abiertos');
   });
 
   it('does not let a read-only user archive', () => {
@@ -61,12 +61,12 @@ describe('CohortArchiveCardComponent', () => {
 
     expect(component.archiveDisabled()).toBe(true);
     expect(component.confirmationOpen()).toBe(false);
-    expect(text()).toContain('Solo un Gestor o un profesor con permiso de escritura');
+    expect(text()).toContain('Solo un Gestor o un profesor con permiso de edición');
   });
 
   const closedStatuses: readonly (readonly [CohortStatus, string])[] = [
-    ['DRAFT', 'Solo se puede archivar una cohorte activa.'],
-    ['ARCHIVED', 'La cohorte ya está archivada.'],
+    ['DRAFT', 'Solo se puede archivar un curso activo.'],
+    ['ARCHIVED', 'El curso ya está archivado.'],
   ];
 
   for (const [status, hint] of closedStatuses) {
@@ -99,10 +99,10 @@ describe('CohortArchiveCardComponent', () => {
     expect(component.confirmationQuestion()).toBe('¿Confirmás que querés archivar «Comisión 1»?');
 
     fixture.componentRef.setInput('cohortName', '');
-    expect(component.confirmationQuestion()).toBe('¿Confirmás que querés archivar esta cohorte?');
+    expect(component.confirmationQuestion()).toBe('¿Confirmás que querés archivar este curso?');
 
     fixture.componentRef.setInput('cohortName', null);
-    expect(component.confirmationQuestion()).toBe('¿Confirmás que querés archivar esta cohorte?');
+    expect(component.confirmationQuestion()).toBe('¿Confirmás que querés archivar este curso?');
   });
 
   it('resets the acknowledgement every time the confirmation opens', () => {

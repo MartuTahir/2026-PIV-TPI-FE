@@ -239,16 +239,16 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmitting()).toBe(false);
     });
 
-    it('renders "Crear curso base" button when user is a gestor', () => {
+    it('renders "Crear materia" button when user is a gestor', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
-        btn => btn.textContent?.includes('Crear curso base'),
+        btn => btn.textContent?.includes('Crear materia'),
       );
       expect(createBtn).toBeTruthy();
     });
 
-    it('hides "Crear curso base" button and prevents openCreateModal when user is not a gestor', () => {
+    it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -277,7 +277,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isGestor()).toBe(false);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
-        btn => btn.textContent?.includes('Crear curso base'),
+        btn => btn.textContent?.includes('Crear materia'),
       );
       expect(createBtn).toBeFalsy();
 
@@ -414,6 +414,42 @@ describe('CourseListPageComponent', () => {
       expect(component.page()).toBe(0);
     });
 
+    it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
+      expect(compiled.querySelector('.toolbar')).toBeTruthy();
+      expect(compiled.querySelector('generic-search-field')).toBeTruthy();
+      expect(compiled.querySelector('generic-select')).toBeTruthy();
+      expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
+    });
+
+    it('filters visible cohorts when searching', () => {
+      expect(component.visibleCohorts().length).toBe(2);
+
+      component.search.set('Bases');
+      fixture.detectChanges();
+
+      expect(component.visibleCohorts().length).toBe(1);
+      expect(component.visibleCohorts()[0].courseBaseName).toBe('Bases de Datos');
+    });
+
+    it('sorts visible cohorts alphabetically by name', () => {
+      component.onSortChange('name');
+      fixture.detectChanges();
+
+      const sortedNames = component.visibleCohorts().map(c => c.courseBaseName);
+      expect(sortedNames).toEqual(['Bases de Datos', 'Programación IV']);
+    });
+
+    it('toggles between cards grid and rows list view', () => {
+      expect(compiled.querySelector('.cohorts-grid')).toBeTruthy();
+      expect(compiled.querySelector('.cohorts-rows')).toBeFalsy();
+
+      component.view.set('list');
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.cohorts-grid')).toBeFalsy();
+      expect(compiled.querySelector('.cohorts-rows')).toBeTruthy();
+    });
+
     it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
@@ -431,7 +467,7 @@ describe('CourseListPageComponent', () => {
 
       const errorCallout = compiled.querySelector('generic-callout[tone="danger"]');
       expect(errorCallout).toBeTruthy();
-      expect(errorCallout?.textContent).toContain('Error al cargar las cohortes');
+      expect(errorCallout?.textContent).toContain('Error al cargar los cursos');
 
       let reloadCalled = false;
       component.facade.reload = (): void => {
@@ -620,7 +656,7 @@ describe('CourseListPageComponent', () => {
     it('opens the create modal through the template button click', () => {
       component.institutionId.set('institution-1');
 
-      clickButtonByText('Crear curso base');
+      clickButtonByText('Crear materia');
 
       expect(component.isCreateModalOpen()).toBe(true);
     });
