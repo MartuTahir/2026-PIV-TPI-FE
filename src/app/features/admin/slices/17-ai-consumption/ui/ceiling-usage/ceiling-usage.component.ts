@@ -10,7 +10,12 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { PercentString } from '../../data-access/ai-consumption.models';
-import { CeilingLevel, barValueOf, ceilingLevelOf } from '../../data-access/ceiling-level';
+import {
+  CeilingLevel,
+  FULL_BAR,
+  barValueOf,
+  ceilingLevelOf,
+} from '../../data-access/ceiling-level';
 import { DecimalUsd, formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /** Tones a `GenericProgress` bar accepts for each level of the ceiling. */
@@ -32,9 +37,6 @@ const ICON_TONE: Readonly<Record<CeilingLevel, GenericStatusTone>> = {
 };
 
 const SUMMARY = 'admin.aiConsumption.summary';
-
-/** The bar is a percentage: it always goes from 0 to 100. */
-const FULL_BAR = 100;
 
 /**
  * How much of the monthly ceiling the month has used: a bar and, beside it, the level in words with

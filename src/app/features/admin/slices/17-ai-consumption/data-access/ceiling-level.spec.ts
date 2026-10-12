@@ -2,6 +2,7 @@ import {
   CEILING_CRITICAL_PCT,
   CEILING_EXCEEDED_PCT,
   CEILING_WARNING_PCT,
+  FULL_BAR,
   barValueOf,
   ceilingLevelOf,
 } from './ceiling-level';
@@ -14,6 +15,14 @@ describe('thresholds of the monthly ceiling', () => {
     expect(CEILING_WARNING_PCT).toBe(70);
     expect(CEILING_CRITICAL_PCT).toBe(90);
     expect(CEILING_EXCEEDED_PCT).toBe(100);
+  });
+
+  it('has a full bar of 100, the usage at which the ceiling is spent, in one place', () => {
+    // GIVEN the bar a component draws and the level that says the ceiling is spent
+    // WHEN both read the same value
+    // THEN the full bar is the exceeded threshold, so it cannot drift from it
+    expect(FULL_BAR).toBe(100);
+    expect(FULL_BAR).toBe(CEILING_EXCEEDED_PCT);
   });
 });
 

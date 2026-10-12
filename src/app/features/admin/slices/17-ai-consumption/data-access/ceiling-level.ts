@@ -14,8 +14,10 @@ export const CEILING_CRITICAL_PCT = 90;
 /** Usage from which the ceiling is spent: reached or passed. */
 export const CEILING_EXCEEDED_PCT = 100;
 
-/** Full bar. A month may go over its ceiling, the bar never does. */
-const FULL_BAR = 100;
+/**
+ * Full bar, the usage at which the ceiling is spent. A month may go over it, the bar never does.
+ */
+export const FULL_BAR = CEILING_EXCEEDED_PCT;
 
 /**
  * How close the monthly ceiling is. `unknown` when the service sends no usable percentage: none, not

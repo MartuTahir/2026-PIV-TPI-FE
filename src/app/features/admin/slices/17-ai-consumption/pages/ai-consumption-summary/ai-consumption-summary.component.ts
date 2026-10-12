@@ -138,7 +138,11 @@ export class AiConsumptionSummaryComponent {
   private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
 
-  /** Instant the screen opened: it decides which month is the current one. */
+  /**
+   * Instant the screen opened: it decides which month is the current one. It is read once, on
+   * purpose: a screen left open across the turn of the month keeps offering the old months until it
+   * is reloaded, a rare case that is not worth a timer.
+   */
   private readonly now = new Date();
 
   /** Month on display; the current one when the screen opens. */
