@@ -208,6 +208,16 @@ describe('ChallengeSidePanelComponent', () => {
     expect(component.title()).toBe('Otro');
   });
 
+  it('keeps unsaved edits when the same challenge is reloaded', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    component.title.set('Sin guardar');
+    fixture.componentRef.setInput('challenge', { ...mockChallenge });
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Sin guardar');
+  });
+
   it('edits the basic definition inline and emits the update payload', async () => {
     let payload: UpdateChallengeRequest | undefined;
     component.save.subscribe(value => (payload = value));

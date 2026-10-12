@@ -25,18 +25,21 @@
     />
     <generic-select
       class="filter-select"
+      [label]="'teacherCatalog.type' | t"
       [options]="typeOptions()"
       [value]="activeFilters().type"
       (valueChange)="setType($event)"
     />
     <generic-select
       class="filter-select"
+      [label]="'teacherCatalog.material' | t"
       [options]="materialOptions()"
       [value]="material()"
       (valueChange)="setMaterial($event)"
     />
     <generic-select
       class="filter-select"
+      [label]="'teacherCatalog.difficulty' | t"
       [options]="difficultyOptions()"
       [value]="activeFilters().difficulty"
       (valueChange)="setDifficulty($event)"

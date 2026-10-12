@@ -134,11 +134,14 @@ export class ChallengeSidePanelComponent {
       : '';
   });
 
+  /** Only the id, so a reload that returns a new object for the same challenge keeps unsaved edits. */
+  private readonly challengeId = computed(() => this.challenge().id);
+
   constructor() {
-    // Fill the form whenever edit mode opens or the challenge changes while it is open.
+    // Fill the form whenever edit mode opens or another challenge is selected while it is open.
     effect(() => {
       // Reading the id first keeps it tracked even when edit mode stays open.
-      if (this.challenge().id && this.editing()) untracked(() => this.fillForm());
+      if (this.challengeId() && this.editing()) untracked(() => this.fillForm());
     });
   }
 

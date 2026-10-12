@@ -17,6 +17,7 @@ import {
   ChallengeResponse,
   ChallengeQueryFilters,
   ChallengeVersion,
+  UpdateChallengeRequest,
 } from '../../types/challenge-response';
 import { ChallengeListPageComponent } from './challenge-list-page.component';
 
@@ -45,6 +46,8 @@ describe('ChallengeListPageComponent', () => {
   let readVersionIdFn: (() => string | undefined) | undefined;
   const publish = vi.fn<(id: string) => Observable<unknown>>();
   const withdraw = vi.fn<(id: string) => Observable<void>>();
+  const updateChallenge =
+    vi.fn<(id: string, payload: UpdateChallengeRequest) => Observable<unknown>>();
   const navigate = vi.fn<(commands: unknown[], extras?: unknown) => Promise<boolean>>(() =>
     Promise.resolve(true),
   );
@@ -60,6 +63,7 @@ describe('ChallengeListPageComponent', () => {
     versionsReload.mockClear();
     publish.mockReset();
     withdraw.mockReset();
+    updateChallenge.mockReset();
     value.set(undefined);
     error.set(undefined);
     versionsValue.set(undefined);
@@ -70,6 +74,7 @@ describe('ChallengeListPageComponent', () => {
         {
           provide: ChallengesService,
           useValue: {
+            updateChallenge,
             getChallengesResource: (
               filters: () => ChallengeQueryFilters,
             ): {
@@ -210,6 +215,69 @@ describe('ChallengeListPageComponent', () => {
     page.openDetail(createdChallenge);
     expect(navigate).toHaveBeenCalledWith(['/challenges', createdChallenge.id]);
     expect(createdChallenge.status).toBe('DRAFT');
+  });
+
+  describe('panel quick edit', () => {
+    const payload: UpdateChallengeRequest = {
+      title: 'Nuevo',
+      description: '',
+      difficulty: 'ADVANCED',
+      mandatory: true,
+      retries: 2,
+      approvalThreshold: 70,
+      baseVersion: 1,
+    };
+
+    beforeEach(() => {
+      value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
+      page.openPanelEdit(createdChallenge);
+    });
+
+    it('opens the panel in edit mode for the chosen challenge', () => {
+      expect(page.selectedChallenge()).toEqual(createdChallenge);
+      expect(page.activeDrawerTab()).toBe('details');
+      expect(page.panelEditing()).toBe(true);
+    });
+
+    it('saves, leaves edit mode and reloads the catalog', () => {
+      updateChallenge.mockReturnValue(of(createdChallenge));
+      page.saveFromPanel(payload);
+
+      expect(updateChallenge).toHaveBeenCalledWith('challenge-1', payload);
+      expect(page.panelEditing()).toBe(false);
+      expect(page.panelSaving()).toBe(false);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps edit mode and shows the error when the save fails', () => {
+      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      page.saveFromPanel(payload);
+
+      expect(page.panelEditing()).toBe(true);
+      expect(page.panelSaving()).toBe(false);
+      expect(page.panelSaveError()).toBeTruthy();
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('ignores a second save while one is in flight', () => {
+      updateChallenge.mockReturnValue(new Subject<unknown>());
+      page.saveFromPanel(payload);
+      page.saveFromPanel(payload);
+
+      expect(updateChallenge).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears a previous save error when edit mode closes or reopens', () => {
+      updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      page.saveFromPanel(payload);
+
+      page.setPanelEditing(false);
+      expect(page.panelSaveError()).toBeNull();
+
+      page.saveFromPanel(payload);
+      page.setPanelEditing(true);
+      expect(page.panelSaveError()).toBeNull();
+    });
   });
 
   it('returns to the previous filtered page and closes drawer if deleting the open challenge', () => {
