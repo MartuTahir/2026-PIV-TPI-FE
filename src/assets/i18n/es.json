@@ -6134,6 +6134,7 @@
   },
   "hexWorld": {
     "notFound": "Mundo no encontrado",
+    "loadFailed": "No se pudo cargar el mundo",
     "backToClasses": "← Volver a Mis clases",
     "backTitle": "Volver a Mis clases",
     "myClasses": "← Mis clases",

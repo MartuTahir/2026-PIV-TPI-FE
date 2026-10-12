@@ -651,7 +651,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
       })
       .catch(e => {
-        this.error.set(e instanceof Error ? e.message : 'No se pudo cargar el mundo');
+        this.error.set(e instanceof Error ? e.message : this.i18n.t('hexWorld.loadFailed'));
         this.loading.set(false);
       });
   }
