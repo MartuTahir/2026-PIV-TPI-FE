@@ -1,94 +1,134 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 
-import { GenericProgress } from '@2026-p4-fe/ui';
+import { GenericButton, GenericProgress } from '@2026-p4-fe/ui';
 
-/** One bar of the chart: a period with its cost. */
+/** One figure of the detail of a period, already formatted and translated. */
+export interface TimeseriesBarDetail {
+  readonly term: string;
+  readonly value: string;
+}
+
+/** One bar of the chart: a period with its cost and, on demand, its exact figures. */
 export interface TimeseriesBar {
-  /** Period label, with "(parcial)" already appended to the running one. */
+  /** Stable identity of the period (its start date), to remember which details are open. */
+  readonly key: string;
+  /** Period label, with "(parcial)" or "(recortado)" already appended when it is incomplete. */
   readonly label: string;
   /** Cost as a number, only to size the bar; never shown. */
   readonly value: number;
-  /** Cost formatted for display, from the exact decimal string. */
+  /** Cost formatted for display, rounded to the cent. */
   readonly amount: string;
-  readonly isPartial: boolean;
+  /**
+   * The period does not count all its days: it is still running, or the range cuts it. It is told
+   * apart by the label and the italics, the tone only repeats it.
+   */
+  readonly isIncomplete: boolean;
+  /** Exact figures of the period, shown under its row when the admin asks for them. */
+  readonly details: readonly TimeseriesBarDetail[];
 }
-
-/** Sequence for the caption ids, so two charts on a page never share one. */
-let nextChartId = 0;
 
 // TODO(ui-kit): GenericChart draws every label and value at a fixed size in a 300×160 viewBox, so
 // they overlap from about eight bars on (weeks over three months, any range of days). Until it can
-// thin or rotate labels and format or hide values, the cost per period is drawn as one row per
-// period composed with GenericProgress, which scales to any number of periods.
+// thin or rotate labels and format or hide values (issue drafted for the UI kit: column chart with
+// a value axis), the cost per period is drawn as one row per period composed with GenericProgress,
+// which scales to any number of periods.
+// TODO(ui-kit): GenericButton has no input for aria-expanded/aria-controls, so the open state of a
+// detail is told by the label of the button ("Ver detalle" / "Ocultar detalle"); bind them once the
+// kit exposes them. GenericDisclosure is not used per row: it draws a card with an h2 per item.
 /**
  * Horizontal bar chart of the cost per period: one row per period with its label, a bar sized
- * against the most expensive period and the exact amount as text. The running period says
- * "(parcial)" in its label and uses another tone, so it is told apart without color. The bars are
- * hidden from screen readers: each row already reads as "label, amount".
+ * against `scale` and the amount rounded to the cent. Each row has its own "Ver detalle" that opens
+ * the exact figures (dates, cost, calls, tokens, status) right under it, inline, so the screen shows
+ * one summary and the detail only of the periods the admin wants (overlays-and-disclosure skill).
+ * The heading lives in the page and names the list through `labelledBy`. The bars are hidden from
+ * screen readers: each row already reads as "label, amount", and the detail follows its button.
  */
 @Component({
   selector: 'app-timeseries-chart',
   standalone: true,
-  imports: [GenericProgress],
+  imports: [GenericButton, GenericProgress],
   template: `
-    <figure class="chart">
-      <figcaption class="caption" [id]="captionId">{{ caption() }}</figcaption>
-      <div class="frame">
-        <ul class="bars" [attr.aria-labelledby]="captionId">
-          @for (bar of bars(); track bar.label) {
-            <li class="bar-row" [class.is-partial]="bar.isPartial">
-              <span class="bar-label">{{ bar.label }}</span>
-              <generic-progress
-                class="bar-track"
-                aria-hidden="true"
-                size="sm"
-                [value]="bar.value"
-                [max]="max()"
-                [tone]="bar.isPartial ? 'gold' : 'primary'"
-              />
-              <span class="bar-amount">{{ bar.amount }}</span>
-            </li>
-          }
-        </ul>
-      </div>
+    <div class="chart">
       @if (note()) {
         <p class="note">{{ note() }}</p>
       }
-    </figure>
+      <ul class="bars" [attr.aria-labelledby]="labelledBy() || null">
+        @for (bar of bars(); track bar.key) {
+          @let isOpen = openKeys().has(bar.key);
+          <li class="bar-row" [class.is-incomplete]="bar.isIncomplete" [class.is-open]="isOpen">
+            <span class="bar-label">{{ bar.label }}</span>
+            <generic-progress
+              class="bar-track"
+              aria-hidden="true"
+              size="sm"
+              [value]="bar.value"
+              [max]="max()"
+              [tone]="bar.isIncomplete ? 'gold' : 'primary'"
+            />
+            <span class="bar-amount">{{ bar.amount }}</span>
+            <generic-button
+              class="bar-toggle"
+              variant="quiet"
+              size="sm"
+              [ariaLabel]="(isOpen ? hideDetailLabel() : showDetailLabel()) + ' ' + bar.label"
+              (click)="toggle(bar.key)"
+            >
+              {{ isOpen ? hideDetailLabel() : showDetailLabel() }}
+            </generic-button>
+            @if (isOpen) {
+              <dl class="bar-detail">
+                @for (detail of bar.details; track detail.term) {
+                  <div class="detail-item">
+                    <dt>{{ detail.term }}</dt>
+                    <dd>{{ detail.value }}</dd>
+                  </div>
+                }
+              </dl>
+            }
+          </li>
+        }
+      </ul>
+    </div>
   `,
   styles: `
     .chart {
-      margin: 0;
       display: grid;
-      gap: 0.5rem;
+      gap: 0.75rem;
     }
 
-    .caption {
-      font-weight: 600;
-      color: var(--tpi-text);
+    .note {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: 0.875rem;
     }
 
-    /* The list shows every period at its full height: no inner scroll, the page scrolls instead. */
-    .frame {
-      border: 1px solid var(--tpi-border);
-      border-radius: 0.5rem;
-      padding: 0.5rem 0.75rem;
-    }
-
+    /* The list shows every period of the page at its full height: no inner scroll. */
     .bars {
       display: grid;
-      gap: 0.375rem;
       margin: 0;
-      padding: 0;
+      padding: 0.25rem 0;
       list-style: none;
+      border: 1px solid var(--tpi-border);
+      border-radius: 0.5rem;
     }
 
     .bar-row {
       display: grid;
-      grid-template-columns: minmax(7rem, 9rem) 1fr minmax(6.5rem, auto);
-      gap: 0.75rem;
+      /* Fixed toggle column: Ver/Ocultar detalle differ in width and must not shift the bar. */
+      grid-template-columns: minmax(6.5rem, 9rem) minmax(0, 1fr) minmax(5.5rem, auto) 8.5rem;
+      gap: 0.25rem 0.75rem;
       align-items: center;
-      min-height: 1.5rem;
+      padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    }
+
+    .bar-row + .bar-row {
+      border-top: 1px solid var(--tpi-border);
+    }
+
+    /* Helps the eye follow a row across the wide bar, from the period to its amount. */
+    .bar-row:hover,
+    .bar-row.is-open {
+      background: var(--tpi-surface);
     }
 
     .bar-label,
@@ -98,24 +138,53 @@ let nextChartId = 0;
       white-space: nowrap;
     }
 
+    .bar-toggle {
+      justify-self: end;
+    }
+
     .bar-amount {
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
 
-    .is-partial .bar-label {
+    .is-incomplete .bar-label {
       font-style: italic;
+      color: var(--tpi-text-secondary);
     }
 
-    .note {
-      margin: 0;
+    /* The exact figures open right under their row, across the whole width. */
+    .bar-detail {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+      gap: 0.75rem 1.5rem;
+      margin: 0.25rem 0 0.5rem;
+      padding: 0.75rem 0;
+      border-top: 1px dashed var(--tpi-border);
+    }
+
+    .detail-item {
+      display: grid;
+      gap: 0.125rem;
+      min-width: 0;
+    }
+
+    .detail-item dt {
+      font-size: 0.75rem;
       color: var(--tpi-text-secondary);
+    }
+
+    .detail-item dd {
+      margin: 0;
       font-size: 0.875rem;
+      color: var(--tpi-text);
+      font-variant-numeric: tabular-nums;
     }
 
     @media (max-width: 32rem) {
       .bar-row {
-        grid-template-columns: 1fr auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        padding-block: 0.375rem;
       }
 
       .bar-track {
@@ -127,17 +196,52 @@ let nextChartId = 0;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TimeseriesChartComponent {
-  /** One bar per period, in the order the server sent them. */
+  /** One bar per period on screen, in the order the server sent them. */
   readonly bars = input.required<TimeseriesBar[]>();
 
-  /** Visible title of the chart and name of its list of bars, e.g. "Costo por semana". */
-  readonly caption = input.required<string>();
+  /** Id of the heading that names the chart, e.g. the page's "Costo por semana". */
+  readonly labelledBy = input('');
 
-  /** Text under the chart: how to read it and where the exact figures are. */
+  /** Text above the bars: how to read them. */
   readonly note = input('');
 
-  protected readonly captionId = `timeseries-chart-caption-${nextChartId++}`;
+  /** Label of the button that opens the detail of a period, e.g. "Ver detalle". */
+  readonly showDetailLabel = input('');
 
-  /** Longest bar: the most expensive period. Never zero, so every bar has a valid scale. */
-  protected readonly max = computed(() => Math.max(0, ...this.bars().map(bar => bar.value)) || 1);
+  /** Label of the same button while the detail is open, e.g. "Ocultar detalle". */
+  readonly hideDetailLabel = input('');
+
+  /**
+   * Value of a full bar. A paged chart passes the most expensive period of the whole range, so a
+   * bar keeps its length from page to page; by default it is the longest bar shown.
+   */
+  readonly scale = input<number | undefined>(undefined);
+
+  /**
+   * Periods whose detail is open. They all close when other periods come in (another page or other
+   * filters); a new language or a reformatted amount keeps them open.
+   */
+  protected readonly openKeys = linkedSignal<string, ReadonlySet<string>>({
+    source: () =>
+      this.bars()
+        .map(bar => bar.key)
+        .join('|'),
+    computation: () => new Set<string>(),
+  });
+
+  /** Value of a full bar. Never zero, so every bar has a valid scale. */
+  protected readonly max = computed(
+    () => (this.scale() ?? Math.max(0, ...this.bars().map(bar => bar.value))) || 1,
+  );
+
+  /** Opens or closes the detail of one period; the others stay as they are. */
+  protected toggle(key: string): void {
+    this.openKeys.update(keys => {
+      const next = new Set(keys);
+      if (!next.delete(key)) {
+        next.add(key);
+      }
+      return next;
+    });
+  }
 }

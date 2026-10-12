@@ -112,6 +112,57 @@ export function validateRange(from: IsoDate, to: IsoDate): RangeProblem | null {
   return compare(end, plusDays(plusMonths(start, MAX_RANGE_MONTHS), -1)) > 0 ? 'tooLong' : null;
 }
 
+/** Date field a range problem is shown on. */
+export type RangeField = 'from' | 'to';
+
+/**
+ * Field to show a range problem on: the date that is missing, unreadable or out of the years, and
+ * "Hasta" for a range that is reversed or too long, since that is the date usually moved to fix it.
+ *
+ * @param from Start of the range.
+ * @param to End of the range.
+ * @param problem Problem found by {@link validateRange}.
+ */
+export function rangeProblemField(from: IsoDate, to: IsoDate, problem: RangeProblem): RangeField {
+  switch (problem) {
+    case 'missing':
+      return from ? 'to' : 'from';
+    case 'invalidDate':
+      return parseIsoDate(from) ? 'to' : 'from';
+    case 'yearOutOfRange': {
+      const start = parseIsoDate(from);
+      return start && start.year >= MIN_YEAR && start.year <= MAX_YEAR ? 'to' : 'from';
+    }
+    default:
+      return 'to';
+  }
+}
+
+/**
+ * Range of the same length that ends the day before `from`, to compare the total against it.
+ *
+ * @param from Start of a valid range.
+ * @param to End of a valid range.
+ * @returns The previous range, or `null` when the range is invalid or the previous one would
+ *   start before the years the server accepts.
+ */
+export function previousRange(from: IsoDate, to: IsoDate): { from: IsoDate; to: IsoDate } | null {
+  const start = parseIsoDate(from);
+  const end = parseIsoDate(to);
+  if (!start || !end || validateRange(from, to)) {
+    return null;
+  }
+  const days = Math.round(
+    (Date.UTC(end.year, end.month - 1, end.day) -
+      Date.UTC(start.year, start.month - 1, start.day)) /
+      86_400_000,
+  );
+  const previousEnd = plusDays(start, -1);
+  const previous = { from: toIso(plusDays(previousEnd, -days)), to: toIso(previousEnd) };
+  // Same days, but around a 29th of February the 12-month rule of the server may still refuse it.
+  return validateRange(previous.from, previous.to) ? null : previous;
+}
+
 /**
  * Range the screen opens with: the last three calendar months up to today, both in UTC. It fits in
  * the 12-month limit and shows a few weeks or months whatever the granularity.

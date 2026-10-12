@@ -1,4 +1,15 @@
 {
+  "common": {
+    "pagination": {
+      "showing": "Showing",
+      "of": "of",
+      "pageSize": "Per page",
+      "nav": "Pagination of",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page"
+    }
+  },
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
@@ -3001,17 +3012,49 @@
       "title": "Consumption over time",
       "subtitle": "AI cost per day, week or month, in total or by domain.",
       "scopeLabel": "Scope of the data",
-      "timezone": "Time zone: {{ zone }}",
+      "estimatedHint": "Computed from the tokens the provider reports and the price table.",
       "domainScope": "Domain: {{ domain }}",
       "allDomains": "All domains",
-      "resultsTitle": "Cost per period",
+      "resultsLabel": "Results",
       "loading": "Loading the consumption over time…",
+      "refreshing": "Updating with the new filters…",
       "fixRange": "Fix the date range to see the consumption over time.",
       "empty": "No consumption in the range",
       "emptyHint": "Try another date range, another domain or including the courses without AI.",
-      "chartNote": "The exact figures of each period are in the table.",
-      "tableTitle": "Detail per period",
-      "partialSuffix": "(partial)",
+      "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
+      "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+      "showDetail": "See detail",
+      "hideDetail": "Hide detail",
+      "detail": {
+        "periodStart": "From",
+        "periodEnd": "To",
+        "cost": "Exact cost",
+        "calls": "Calls",
+        "average": "Cost per call",
+        "tokensIn": "Input tokens",
+        "tokensOut": "Output tokens",
+        "status": "Status"
+      },
+      "periodsNoun": "periods",
+      "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
+      "suffix": {
+        "partial": "(partial)",
+        "clipped": "(clipped)"
+      },
+      "summary": {
+        "label": "Totals of the range",
+        "cost": "Total cost",
+        "calls": "Calls",
+        "callsHint": "Over {{ periods }} periods",
+        "average": "Cost per call",
+        "averageHint": "Average of the range",
+        "tokens": "Tokens",
+        "tokensHint": "{{ in }} input · {{ out }} output",
+        "change": "{{ percent }}% vs {{ range }}",
+        "noPreviousCost": "No consumption in {{ range }} to compare",
+        "comparing": "Comparing with the previous period…",
+        "noComparison": "No comparison with the previous period"
+      },
       "chartCaption": {
         "day": "Cost per day",
         "week": "Cost per week",
@@ -3030,27 +3073,19 @@
         "to": "To",
         "rangeHint": "Dates in UTC. Range of up to 12 months.",
         "includeNonAi": "Include courses without AI",
-        "includeNonAiHint": "Adds the consumption of the courses that do not have AI enabled."
+        "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
       },
       "range": {
         "missing": "Fill in both dates.",
         "invalidDate": "Enter a valid date.",
         "yearOutOfRange": "Dates must be between the years 2000 and 2100.",
-        "fromAfterTo": "The from date cannot be after the to date.",
+        "fromAfterTo": "“To” cannot be before “From”.",
         "tooLong": "The range cannot exceed 12 months."
       },
       "status": {
         "partial": "Partial",
+        "clipped": "Clipped",
         "closed": "Closed"
-      },
-      "table": {
-        "periodStart": "From",
-        "periodEnd": "To",
-        "cost": "Cost",
-        "calls": "Calls",
-        "tokensIn": "Input tokens",
-        "tokensOut": "Output tokens",
-        "status": "Status"
       }
     }
   }

@@ -1,4 +1,15 @@
 {
+  "common": {
+    "pagination": {
+      "showing": "Mostrando",
+      "of": "de",
+      "pageSize": "Por página",
+      "nav": "Paginación de",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "page": "Página"
+    }
+  },
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
@@ -3001,17 +3012,49 @@
       "title": "Evolución del consumo",
       "subtitle": "Costo de IA por día, semana o mes, en total o por dominio.",
       "scopeLabel": "Alcance de los datos",
-      "timezone": "Zona horaria: {{ zone }}",
+      "estimatedHint": "Se calculan con los tokens que informa el proveedor y la tabla de precios.",
       "domainScope": "Dominio: {{ domain }}",
       "allDomains": "Todos los dominios",
-      "resultsTitle": "Costo por período",
+      "resultsLabel": "Resultados",
       "loading": "Cargando la evolución del consumo…",
+      "refreshing": "Actualizando con los filtros nuevos…",
       "fixRange": "Corregí el rango de fechas para ver la evolución.",
       "empty": "No hay consumo en el rango",
       "emptyHint": "Probá con otro rango de fechas, otro dominio o incluyendo los cursos sin IA.",
-      "chartNote": "Las cifras exactas de cada período están en la tabla.",
-      "tableTitle": "Detalle por período",
-      "partialSuffix": "(parcial)",
+      "chartNote": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas.",
+      "chartNoteClipped": "Montos redondeados al centavo. Abrí «Ver detalle» en un período para ver sus cifras exactas. «Recortado»: el período empieza o termina fuera del rango y solo suma los días de adentro.",
+      "showDetail": "Ver detalle",
+      "hideDetail": "Ocultar detalle",
+      "detail": {
+        "periodStart": "Desde",
+        "periodEnd": "Hasta",
+        "cost": "Costo exacto",
+        "calls": "Llamadas",
+        "average": "Costo por llamada",
+        "tokensIn": "Tokens de entrada",
+        "tokensOut": "Tokens de salida",
+        "status": "Estado"
+      },
+      "periodsNoun": "períodos",
+      "pageAnnouncement": "Períodos {{ first }} a {{ last }} de {{ total }}",
+      "suffix": {
+        "partial": "(parcial)",
+        "clipped": "(recortado)"
+      },
+      "summary": {
+        "label": "Totales del rango",
+        "cost": "Costo total",
+        "calls": "Llamadas",
+        "callsHint": "En {{ periods }} períodos",
+        "average": "Costo por llamada",
+        "averageHint": "Promedio del rango",
+        "tokens": "Tokens",
+        "tokensHint": "{{ in }} de entrada · {{ out }} de salida",
+        "change": "{{ percent }} % frente a {{ range }}",
+        "noPreviousCost": "Sin consumo en {{ range }} para comparar",
+        "comparing": "Comparando con el período anterior…",
+        "noComparison": "Sin comparación con el período anterior"
+      },
       "chartCaption": {
         "day": "Costo por día",
         "week": "Costo por semana",
@@ -3030,27 +3073,19 @@
         "to": "Hasta",
         "rangeHint": "Fechas en UTC. Rango de hasta 12 meses.",
         "includeNonAi": "Incluir cursos sin IA",
-        "includeNonAiHint": "Suma el consumo de los cursos que no tienen IA habilitada."
+        "includeNonAiHint": "Por defecto se excluyen. Marcalo para sumar también el consumo registrado en cursos que no tienen la IA habilitada."
       },
       "range": {
         "missing": "Completá las dos fechas.",
         "invalidDate": "Ingresá una fecha válida.",
         "yearOutOfRange": "Las fechas tienen que estar entre los años 2000 y 2100.",
-        "fromAfterTo": "La fecha desde no puede ser posterior a la fecha hasta.",
+        "fromAfterTo": "«Hasta» no puede ser anterior a «Desde».",
         "tooLong": "El rango no puede superar los 12 meses."
       },
       "status": {
         "partial": "Parcial",
+        "clipped": "Recortado",
         "closed": "Cerrado"
-      },
-      "table": {
-        "periodStart": "Desde",
-        "periodEnd": "Hasta",
-        "cost": "Costo",
-        "calls": "Llamadas",
-        "tokensIn": "Tokens de entrada",
-        "tokensOut": "Tokens de salida",
-        "status": "Estado"
       }
     }
   }

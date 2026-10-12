@@ -1,10 +1,14 @@
+/* minmax(0, 1fr) on every grid: the wide table scrolls inside its own wrapper instead of
+   widening the page past a phone screen. */
 .timeseries-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
 }
 
 .page-head {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -29,19 +33,75 @@
   font-size: 0.875rem;
 }
 
-.results,
-.table-block {
+.results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+/* Totals, chart and table: more room between the blocks than inside each one. */
+.data {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  transition: opacity 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* The previous answer stays while the new filters load, dimmed so it is not read as current. */
+.data.is-stale {
+  opacity: 0.55;
+}
+
+.refreshing {
+  justify-self: start;
 }
 
 .retry-action {
   margin-top: 0.75rem;
 }
 
-.table-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--tpi-text);
+/* Pager under each block, centered in the content column (list-views skill). */
+.pagination {
+  display: flex;
+  justify-content: center;
+  padding-block: 0.25rem 0;
+}
+
+.pagination generic-pagination {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The focus lands on these headings after a page change or the jump to the table: it must be seen,
+   and clear the sticky top bar. */
+.block-heading {
+  scroll-margin-top: 5rem;
+}
+
+.block-heading:focus {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 4px;
+  border-radius: 0.25rem;
+}
+
+/* Announces the periods on screen after a page change; read, not seen. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data {
+    transition: none;
+  }
 }

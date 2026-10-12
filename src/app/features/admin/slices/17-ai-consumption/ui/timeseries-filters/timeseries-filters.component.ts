@@ -51,7 +51,7 @@ import { TPipe } from '../../../../../../core/i18n';
         type="date"
         [label]="'adminAiConsumption.timeseries.filters.from' | t"
         [value]="from()"
-        [error]="rangeError()"
+        [error]="fromError()"
         (valueChange)="fromChange.emit($event)"
       />
       <generic-input
@@ -60,6 +60,7 @@ import { TPipe } from '../../../../../../core/i18n';
         [label]="'adminAiConsumption.timeseries.filters.to' | t"
         [hint]="'adminAiConsumption.timeseries.filters.rangeHint' | t"
         [value]="to()"
+        [error]="toError()"
         (valueChange)="toChange.emit($event)"
       />
       <generic-checkbox
@@ -86,7 +87,7 @@ import { TPipe } from '../../../../../../core/i18n';
 
     @media (max-width: 56rem) {
       .filters {
-        grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
       }
     }
   `,
@@ -108,8 +109,11 @@ export class TimeseriesFiltersComponent {
   readonly to = input.required<string>();
   readonly includeNonAi = input.required<boolean>();
 
-  /** Problem of the range, already translated; empty when the range is valid. */
-  readonly rangeError = input('');
+  /** Range problem shown on "Desde", already translated; empty when it is not about that date. */
+  readonly fromError = input('');
+
+  /** Range problem shown on "Hasta", already translated; empty when it is not about that date. */
+  readonly toError = input('');
 
   readonly granularityChange = output<string>();
   readonly domainChange = output<string>();

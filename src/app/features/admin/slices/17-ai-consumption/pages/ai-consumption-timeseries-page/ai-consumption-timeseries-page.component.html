@@ -11,9 +11,7 @@
           {{ 'adminAiConsumption.estimatedAmounts' | t }}
         </generic-badge>
       </li>
-      <li class="scope-item">
-        {{ 'adminAiConsumption.timeseries.timezone' | t: { zone: response()?.timezone ?? 'UTC' } }}
-      </li>
+      <li class="scope-item">{{ 'adminAiConsumption.timeseries.estimatedHint' | t }}</li>
       <li class="scope-item">
         {{ 'adminAiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
       </li>
@@ -28,7 +26,8 @@
     [from]="from()"
     [to]="to()"
     [includeNonAi]="includeNonAi()"
-    [rangeError]="rangeError()"
+    [fromError]="fromError()"
+    [toError]="toError()"
     (granularityChange)="setGranularity($event)"
     (domainChange)="setDomain($event)"
     (fromChange)="setFrom($event)"
@@ -36,15 +35,13 @@
     (includeNonAiChange)="setIncludeNonAi($event)"
   />
 
-  <section class="results" aria-labelledby="h-results" [attr.aria-busy]="timeseries.isLoading()">
-    <generic-title id="h-results" [level]="3">
-      {{ 'adminAiConsumption.timeseries.resultsTitle' | t }}
-    </generic-title>
-
+  <section
+    class="results"
+    [attr.aria-label]="'adminAiConsumption.timeseries.resultsLabel' | t"
+    [attr.aria-busy]="timeseries.isLoading()"
+  >
     @if (rangeProblem()) {
       <p class="range-pending">{{ 'adminAiConsumption.timeseries.fixRange' | t }}</p>
-    } @else if (timeseries.isLoading()) {
-      <generic-spinner [label]="'adminAiConsumption.timeseries.loading' | t" />
     } @else if (loadError(); as message) {
       <generic-callout tone="danger" [title]="'adminAiConsumption.errors.title' | t">
         <p>{{ message }}</p>
@@ -54,28 +51,68 @@
           </generic-button>
         </div>
       </generic-callout>
-    } @else if (timeseries.hasValue()) {
-      @if (isEmpty()) {
-        <generic-callout tone="info" [title]="'adminAiConsumption.timeseries.empty' | t">
-          <p>{{ 'adminAiConsumption.timeseries.emptyHint' | t }}</p>
-        </generic-callout>
-      } @else {
-        <app-timeseries-chart
-          [bars]="chartBars()"
-          [caption]="chartCaption()"
-          [note]="'adminAiConsumption.timeseries.chartNote' | t"
+    } @else if (shown()) {
+      @if (isRefreshing()) {
+        <generic-spinner
+          class="refreshing"
+          size="sm"
+          [label]="'adminAiConsumption.timeseries.refreshing' | t"
         />
-        <section class="table-block" aria-labelledby="h-table">
-          <h4 id="h-table" class="table-title">
-            {{ 'adminAiConsumption.timeseries.tableTitle' | t }}
-          </h4>
-          <app-timeseries-table
-            [columns]="tableColumns()"
-            [rows]="tableRows()"
-            [emptyMessage]="'adminAiConsumption.timeseries.empty' | t"
-          />
-        </section>
       }
+      <div class="data" [class.is-stale]="isRefreshing()">
+        @if (isEmpty()) {
+          <generic-callout tone="info" [title]="'adminAiConsumption.timeseries.empty' | t">
+            <p>{{ 'adminAiConsumption.timeseries.emptyHint' | t }}</p>
+          </generic-callout>
+        } @else {
+          <app-timeseries-summary
+            [items]="summaryItems()"
+            [label]="'adminAiConsumption.timeseries.summary.label' | t"
+          />
+
+          <section class="block" aria-labelledby="h-chart">
+            <generic-title id="h-chart" class="block-heading" tabindex="-1" [level]="3">
+              {{ chartCaption() }}
+            </generic-title>
+            <app-timeseries-chart
+              labelledBy="h-chart"
+              [bars]="pageBars()"
+              [scale]="chartScale()"
+              [note]="
+                (hasClippedPeriods()
+                  ? 'adminAiConsumption.timeseries.chartNoteClipped'
+                  : 'adminAiConsumption.timeseries.chartNote'
+                ) | t
+              "
+              [showDetailLabel]="'adminAiConsumption.timeseries.showDetail' | t"
+              [hideDetailLabel]="'adminAiConsumption.timeseries.hideDetail' | t"
+            />
+            @if (hasPages()) {
+              <div class="pagination">
+                <generic-pagination
+                  [page]="page()"
+                  (pageChange)="goToPage($event)"
+                  [pageSize]="periodsPerPage"
+                  [pageSizeOptions]="[]"
+                  [total]="points().length"
+                  [noun]="'adminAiConsumption.timeseries.periodsNoun' | t"
+                  [showingLabel]="'common.pagination.showing' | t"
+                  [ofLabel]="'common.pagination.of' | t"
+                  [pageSizeLabel]="'common.pagination.pageSize' | t"
+                  [navLabel]="'common.pagination.nav' | t"
+                  [previousLabel]="'common.pagination.previous' | t"
+                  [nextLabel]="'common.pagination.next' | t"
+                  [pageLabel]="'common.pagination.page' | t"
+                />
+              </div>
+            }
+          </section>
+
+          <p class="sr-only" aria-live="polite">{{ pageAnnouncement() }}</p>
+        }
+      </div>
+    } @else if (timeseries.isLoading()) {
+      <generic-spinner [label]="'adminAiConsumption.timeseries.loading' | t" />
     }
   </section>
 </section>

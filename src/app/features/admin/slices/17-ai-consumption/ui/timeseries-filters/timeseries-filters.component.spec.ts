@@ -54,11 +54,13 @@ describe('TimeseriesFiltersComponent', () => {
     expect(picked).toEqual(['tutor']);
   });
 
-  it('shows the range problem on the date field', () => {
-    fixture.componentRef.setInput('rangeError', 'El rango no puede superar los 12 meses.');
+  it('shows a range problem on the date field it is about', () => {
+    fixture.componentRef.setInput('toError', 'El rango no puede superar los 12 meses.');
     fixture.detectChanges();
 
+    const [from, to] = Array.from(host().querySelectorAll('input[type="date"]'));
     expect(host().textContent).toContain('El rango no puede superar los 12 meses.');
-    expect(host().querySelector('input[type="date"]')?.getAttribute('aria-invalid')).toBe('true');
+    expect(to.getAttribute('aria-invalid')).toBe('true');
+    expect(from.getAttribute('aria-invalid')).not.toBe('true');
   });
 });

@@ -21,18 +21,36 @@ const MIN_FRACTION_DIGITS = 2;
  *
  * @param amount Decimal string from llm-service, e.g. `"1234.5000"`.
  * @param locale Active locale, e.g. `es-AR`.
+ * @param fractionDigits Fixed number of decimals, rounded half up on the text; by default every
+ *   significant decimal is kept. A fixed count lines the amounts up in a column.
  * @returns The amount with the `US$` prefix, e.g. `US$ 1.234,50`; the text as it came when it is
  *   not a decimal string.
  */
-export function formatUsd(amount: DecimalUsd, locale: string): string {
+export function formatUsd(amount: DecimalUsd, locale: string, fractionDigits?: number): string {
   const match = DECIMAL_USD.exec(amount.trim());
   if (!match) {
     return amount;
   }
-  const [, sign, integerDigits, fractionDigits = ''] = match;
-  const integer = new Intl.NumberFormat(locale).format(BigInt(integerDigits));
-  const fraction = fractionDigits.replace(/0+$/, '').padEnd(MIN_FRACTION_DIGITS, '0');
-  return `US$ ${sign}${integer}${decimalSeparator(locale)}${fraction}`;
+  const [, sign, integerDigits, decimals = ''] = match;
+  const [integerPart, fraction] =
+    fractionDigits === undefined
+      ? [integerDigits, decimals.replace(/0+$/, '').padEnd(MIN_FRACTION_DIGITS, '0')]
+      : roundDecimals(integerDigits, decimals, fractionDigits);
+  const integer = new Intl.NumberFormat(locale).format(BigInt(integerPart));
+  const separator = fraction ? decimalSeparator(locale) : '';
+  return `US$ ${sign}${integer}${separator}${fraction}`;
+}
+
+/** Rounds the digits of a decimal half up to `digits` decimals, on the text, with `BigInt`. */
+function roundDecimals(integerDigits: string, decimals: string, digits: number): [string, string] {
+  if (decimals.length <= digits) {
+    return [integerDigits, decimals.padEnd(digits, '0')];
+  }
+  const roundUp = Number(decimals[digits]) >= 5 ? 1n : 0n;
+  const scaled = (BigInt(integerDigits + decimals.slice(0, digits)) + roundUp)
+    .toString()
+    .padStart(digits + 1, '0');
+  return [scaled.slice(0, scaled.length - digits), scaled.slice(scaled.length - digits)];
 }
 
 function decimalSeparator(locale: string): string {

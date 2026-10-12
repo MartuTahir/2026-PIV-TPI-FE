@@ -39,6 +39,19 @@ describe('formatUsd', () => {
     expect(formatUsd('98765432109876.1234', 'es-AR')).toBe('US$ 98.765.432.109.876,1234');
   });
 
+  it('rounds half up to a fixed number of decimals, on the text', () => {
+    expect(formatUsd('2.6786', 'es-AR', 2)).toBe('US$ 2,68');
+    expect(formatUsd('2.913', 'es-AR', 2)).toBe('US$ 2,91');
+    expect(formatUsd('0.995', 'es-AR', 2)).toBe('US$ 1,00');
+    expect(formatUsd('9999.9950', 'es-AR', 2)).toBe('US$ 10.000,00');
+    expect(formatUsd('0.0040', 'es-AR', 2)).toBe('US$ 0,00');
+  });
+
+  it('pads to a fixed number of decimals so a column lines up', () => {
+    expect(formatUsd('1.8', 'es-AR', 4)).toBe('US$ 1,8000');
+    expect(formatUsd('16', 'es-AR', 4)).toBe('US$ 16,0000');
+  });
+
   it('follows the locale separators', () => {
     expect(formatUsd('1234.5000', 'en')).toBe('US$ 1,234.50');
   });
