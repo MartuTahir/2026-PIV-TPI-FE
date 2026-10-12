@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -109,7 +110,11 @@ describe('PendingRequestsPageComponent', () => {
     service = new CoursesServiceStub();
     await TestBed.configureTestingModule({
       imports: [PendingRequestsPageComponent],
-      providers: [CohortContextFacade, { provide: CoursesService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        CohortContextFacade,
+        { provide: CoursesService, useValue: service },
+      ],
     }).compileComponents();
 
     facade = TestBed.inject(CohortContextFacade);

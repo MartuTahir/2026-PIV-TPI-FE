@@ -25,6 +25,7 @@ import {
   calculateRoscoNodePosition,
 } from '../../data-access/rosco.models';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { TPipe } from '../../../../../core/i18n';
 
 export { ROSCO_ALPHABET } from '../../data-access/rosco.models';
 
@@ -280,6 +281,7 @@ export function buildRoscoQuestionsFromDrafts(
 @Component({
   selector: 'app-rosco-creator',
   imports: [
+    TPipe,
     GenericBadge,
     GenericButton,
     GenericInput,

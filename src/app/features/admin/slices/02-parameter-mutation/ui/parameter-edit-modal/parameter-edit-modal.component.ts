@@ -1,7 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
+  inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -56,10 +60,14 @@ interface ReasonFormModel {
   reason: string;
 }
 
-/** The question the panel is asking the admin; `null` when it is not asking anything. */
+/**
+ * The question the panel is asking the admin; `null` when it is not asking anything.
+ * `then` is what the admin wanted to do when the discard question came up (open another
+ * parameter); without it, discarding just closes the panel.
+ */
 type PendingDialog =
   | { readonly kind: 'low-xp'; readonly items: readonly LowXpDifficulty[] }
-  | { readonly kind: 'discard' };
+  | { readonly kind: 'discard'; readonly then?: () => void };
 
 /** Level curve: new options are the next levels, so their names are not typed. */
 const LEVEL_CURVE_KEY = 'PAR-09';
@@ -101,7 +109,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     ParameterValueComponent,
   ],
   host: {
-    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown.escape)': 'onEscape($event)',
   },
   template: `
     <div class="edit-panel" role="region" aria-label="Modificar parámetro">
@@ -115,7 +123,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           size="sm"
           type="button"
           aria-label="Cerrar panel de edición"
-          [disabled]="submitting()"
+          [disabled]="isLocked()"
           (click)="requestClose()"
         >
           <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -125,7 +133,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       </header>
 
       <form class="form" (submit)="submit($event)" novalidate>
-        <div class="form-body">
+        <!-- While a question is open, the fields are inert: the admin answers it first. -->
+        <div class="form-body" [attr.inert]="dialog() ? '' : null">
           @if (requestError()) {
             <generic-callout tone="danger" title="No se pudo modificar el parámetro">
               <p>{{ requestError() }}</p>
@@ -133,7 +142,10 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           }
 
           <generic-callout tone="warning" title="Este cambio no es retroactivo">
-            <p>Este cambio entra en vigencia de ahora en adelante y no recalcula históricos.</p>
+            <p>
+              La modificación entrará en vigencia a partir de su guardado y no afectará registros
+              históricos.
+            </p>
           </generic-callout>
 
           <!-- Current parameter value presentation -->
@@ -154,7 +166,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 <select
                   id="par15-select"
                   class="field-select"
-                  [disabled]="submitting()"
+                  [disabled]="isLocked()"
                   [value]="stringScalarValue()"
                   (change)="onSelectChange($event)"
                 >
@@ -177,7 +189,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                           size="sm"
                           type="button"
                           [attr.aria-label]="'Quitar ' + field.label"
-                          [disabled]="submitting() || isDeleteDisabled(field.key)"
+                          [disabled]="isLocked() || isDeleteDisabled(field.key)"
                           (click)="removeExistingField(field.key)"
                         >
                           <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -195,7 +207,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                         type="number"
                         class="field-input"
                         [value]="field.value ?? ''"
-                        [disabled]="submitting()"
+                        [disabled]="isLocked()"
                         (input)="onObjectPropertyChange(field.key, $event)"
                       />
                       @if (unitLabel()) {
@@ -226,7 +238,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                           placeholder="Nombre, ej. Muy fácil"
                           maxlength="40"
                           [value]="row.name"
-                          [disabled]="submitting()"
+                          [disabled]="isLocked()"
                           (input)="onExtraName(row.id, $event)"
                         />
                       </div>
@@ -240,7 +252,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                         class="field-input"
                         [attr.aria-label]="'Valor de ' + (row.label || 'la opción nueva')"
                         [value]="row.value ?? ''"
-                        [disabled]="submitting()"
+                        [disabled]="isLocked()"
                         (input)="onExtraValue(row.id, $event)"
                       />
                       @if (unitLabel()) {
@@ -252,7 +264,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       size="sm"
                       type="button"
                       [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
-                      [disabled]="submitting() || (isLevelCurve() && isDeleteLevelsDisabled())"
+                      [disabled]="isLocked() || (isLevelCurve() && isDeleteLevelsDisabled())"
                       (click)="removeOption(row.id)"
                     >
                       <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -267,7 +279,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   size="sm"
                   type="button"
                   class="add-option"
-                  [disabled]="submitting() || isAddLevelsDisabled()"
+                  [disabled]="isLocked() || isAddLevelsDisabled()"
                   (click)="addOption()"
                 >
                   <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -287,7 +299,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                     class="field-input"
                     aria-label="Nuevo valor numérico"
                     [value]="numericScalarValue()"
-                    [disabled]="submitting()"
+                    [disabled]="isLocked()"
                     (input)="onNumericChange($event)"
                     placeholder="Ingrese el nuevo valor numérico"
                   />
@@ -303,7 +315,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   class="field-input text-field"
                   aria-label="Nuevo valor de texto"
                   [value]="stringScalarValue()"
-                  [disabled]="submitting()"
+                  [disabled]="isLocked()"
                   (input)="onStringChange($event)"
                 />
               </div>
@@ -318,7 +330,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
             @if (showPendingNotice()) {
               <generic-callout tone="info" title="Cambio sin guardar">
-                <p>Escribí el motivo del cambio y presioná «Guardar cambio» para aplicarlo.</p>
+                <p>Indicá el motivo y presioná “Guardar cambio” para aplicarlo.</p>
               </generic-callout>
             }
           </div>
@@ -335,11 +347,42 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           />
         </div>
 
+        @if (dialog(); as pending) {
+          @if (pending.kind === 'low-xp') {
+            <app-parameter-confirm-dialog
+              title="XP menor que otras dificultades"
+              confirmLabel="Confirmar y guardar"
+              cancelLabel="Revisar el valor"
+              (confirmed)="acceptLowXp()"
+              (cancelled)="dismissDialog()"
+            >
+              @for (line of lowXpLines(); track line) {
+                <p>{{ line }}</p>
+              }
+              <p>
+                Una dificultad nueva suele otorgar más XP que las existentes. ¿Confirmás que el
+                valor es correcto?
+              </p>
+            </app-parameter-confirm-dialog>
+          } @else {
+            <app-parameter-confirm-dialog
+              title="Hay cambios sin guardar"
+              confirmLabel="Salir sin guardar"
+              cancelLabel="Seguir editando"
+              confirmVariant="danger"
+              (confirmed)="discardChanges()"
+              (cancelled)="dismissDialog()"
+            >
+              <p>{{ discardMessage() }}</p>
+            </app-parameter-confirm-dialog>
+          }
+        }
+
         <div class="actions">
           <generic-button
             type="button"
             variant="ghost"
-            [disabled]="submitting()"
+            [disabled]="isLocked()"
             (click)="requestClose()"
           >
             Cancelar
@@ -350,34 +393,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         </div>
       </form>
     </div>
-
-    @if (dialog(); as pending) {
-      @if (pending.kind === 'low-xp') {
-        <app-parameter-confirm-dialog
-          title="XP menor que la dificultad más baja"
-          confirmLabel="Sí, aplicar el cambio"
-          cancelLabel="Revisar el valor"
-          (confirmed)="acceptLowXp()"
-          (cancelled)="dismissDialog()"
-        >
-          @for (line of lowXpLines(); track line) {
-            <p>{{ line }}</p>
-          }
-          <p>Es poco habitual y suele ser un error de carga. ¿Querés aplicar el cambio igual?</p>
-        </app-parameter-confirm-dialog>
-      } @else {
-        <app-parameter-confirm-dialog
-          title="Hay cambios sin guardar"
-          confirmLabel="Descartar cambios"
-          cancelLabel="Seguir editando"
-          confirmVariant="danger"
-          (confirmed)="discardChanges()"
-          (cancelled)="dismissDialog()"
-        >
-          <p>{{ discardMessage() }}</p>
-        </app-parameter-confirm-dialog>
-      }
-    }
   `,
   styles: `
     :host {
@@ -392,8 +407,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       height: 100%;
       overflow: hidden;
       /* Same frame as the table next to it, so both edges line up. */
-      background: var(--bg-surface, #14171f);
-      border: var(--border-width, 1px) solid var(--border-subtle, #282f3d);
+      background: var(--bg-surface);
+      border: var(--border-width, 1px) solid var(--border-subtle);
       border-radius: var(--radius-card, 8px);
       font-family: var(--font-arcade), sans-serif;
     }
@@ -405,14 +420,14 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       gap: 0.75rem;
       flex: none;
       padding: 1rem 1.25rem 0.625rem;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
+      border-bottom: 1px solid var(--tpi-border);
     }
 
     .panel-title {
       margin: 0;
       font-size: 1.125rem;
       font-weight: 700;
-      color: var(--tpi-text, #e4e2dc);
+      color: var(--tpi-text);
       line-height: 1.25;
     }
 
@@ -421,7 +436,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       margin-top: 0.25rem;
       font-size: 0.8125rem;
       font-weight: 600;
-      color: var(--tpi-text-secondary, #8f918e);
+      color: var(--tpi-text-secondary);
     }
 
     .form {
@@ -430,6 +445,11 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex-direction: column;
       min-height: 0;
       font-family: var(--font-arcade), sans-serif;
+    }
+
+    /* Locked while a question is open: it reads as paused, not as editable. */
+    .form-body[inert] {
+      opacity: 0.55;
     }
 
     .form-body {
@@ -458,15 +478,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      color: var(--text-muted, #8f918e);
+      color: var(--text-muted);
       font-family: var(--font-arcade), sans-serif;
       user-select: text;
     }
 
     .current-value-card {
       padding: 0.65rem 0.85rem;
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
       user-select: text;
     }
@@ -480,7 +500,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .field-label {
       font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
     }
 
@@ -493,7 +513,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
 
     .level-curve-hint {
       font-size: 0.8rem;
-      color: var(--tpi-text-secondary, #8f918e);
+      color: var(--tpi-text-secondary);
       font-family: var(--font-arcade), sans-serif;
       margin-top: 0.25rem;
     }
@@ -507,15 +527,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .input-with-unit {
       display: flex;
       align-items: center;
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
       overflow: hidden;
       transition: border-color 0.15s ease;
     }
 
     .input-with-unit:focus-within {
-      border-color: var(--border-highlight, #b8a87a);
+      border-color: var(--border-highlight);
       outline: 3px solid var(--focus-glow);
       outline-offset: 2px;
     }
@@ -530,7 +550,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     .extra-name-fixed {
       font-size: 0.8rem;
       font-weight: 600;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
     }
 
     .add-option {
@@ -548,15 +568,15 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       border: none;
       outline: none;
       padding: 0.5rem 0.65rem;
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       min-width: 0;
     }
 
     .field-input.text-field {
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
     }
 
@@ -565,16 +585,16 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       padding: 0 0.6rem;
       font-size: 0.75rem;
       font-weight: 600;
-      color: var(--accent-secondary, #6a92a3);
+      color: var(--accent-secondary);
       font-family: var(--font-arcade), monospace;
       user-select: text;
     }
 
     .field-select {
-      background: var(--bg-surface-alt, #18191b);
-      border: 1px solid var(--border-subtle, #3a3b3e);
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-subtle);
       border-radius: var(--radius-control, 4px);
-      color: var(--text-primary, #e4e2dc);
+      color: var(--text-primary);
       font-family: var(--font-arcade), sans-serif;
       font-size: 0.9rem;
       padding: 0.5rem 0.75rem;
@@ -583,17 +603,17 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
     }
 
     .field-select:focus {
-      border-color: var(--border-highlight, #b8a87a);
+      border-color: var(--border-highlight);
     }
 
     .field-select option {
-      background: var(--bg-surface, #1e1f21);
-      color: var(--text-primary, #e4e2dc);
+      background: var(--bg-surface);
+      color: var(--text-primary);
     }
 
     .field-error-msg {
       font-size: 0.8rem;
-      color: var(--accent-danger, #c45c52);
+      color: var(--accent-danger);
       font-family: var(--font-arcade), sans-serif;
       margin-top: 0.25rem;
     }
@@ -604,7 +624,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       flex: none;
       gap: 0.75rem;
       padding: 0.75rem 1.25rem;
-      border-top: 1px solid var(--tpi-border, #282f3d);
+      border-top: 1px solid var(--tpi-border);
     }
 
     @media (max-width: 32rem) {
@@ -628,6 +648,9 @@ export class ParameterEditModalComponent {
   /** Emits when the admin cancels or dismisses the modal. */
   readonly cancelled = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   // The form state is linked to the parameter: when the container reuses this
   // instance for another parameter, the value is preloaded again and the
   // reason and submit attempt start over instead of leaking from the last one.
@@ -647,7 +670,7 @@ export class ParameterEditModalComponent {
    * textarea (required mark, length limit and disabled state), so the template does not repeat them.
    */
   readonly reasonForm = form(this.reasonModel, path => {
-    disabled(path.reason, () => this.submitting());
+    disabled(path.reason, () => this.isLocked());
     requiredText(path.reason);
     validate(path.reason, ({ value }) => {
       const length = value().trim().length;
@@ -901,8 +924,11 @@ export class ParameterEditModalComponent {
   readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
 
   /** Saving unlocks once the reason is long enough; the value is checked on submit. */
+  /** Fields and buttons are locked while saving or while a question is open in the panel. */
+  readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
+
   readonly canSubmit = computed(() => {
-    if (this.submitting()) return false;
+    if (this.isLocked()) return false;
     if (!this.isReasonValid()) return false;
     if (
       this.isLevelCurve() &&
@@ -929,7 +955,9 @@ export class ParameterEditModalComponent {
   });
 
   /** Whether the reason is written and long enough, which is what unlocks Guardar cambio. */
-  private readonly isReasonValid = computed(() => this.reasonForm.reason().valid());
+  // Read from the text, not from the field's validity: a locked field is always valid, so the
+  // answer would change as soon as a question opens.
+  private readonly isReasonValid = computed(() => this.reason().trim().length >= REASON_MIN_LENGTH);
 
   /** The admin changed the value, whether by editing, adding or removing an option. */
   private readonly hasValueChanged = computed(() =>
@@ -947,7 +975,7 @@ export class ParameterEditModalComponent {
    */
   readonly showPendingNotice = computed(() => this.hasValueChanged() && !this.isReasonValid());
 
-  /** One sentence per added difficulty that grants less XP than the lowest base one. */
+  /** One sentence per added difficulty, naming every base difficulty that grants more XP. */
   readonly lowXpLines = computed(() => {
     const pending = this.dialog();
     if (pending?.kind !== 'low-xp') return [];
@@ -956,23 +984,23 @@ export class ParameterEditModalComponent {
     const name = (key: string): string =>
       rowLabels.get(key) ?? ownValue(labels, key) ?? humanizeEntryKey(key);
     const amount = (xp: number): string => `${this.prefixLabel()}${xp} ${this.unitLabel()}`.trim();
-    return pending.items.map(
-      item =>
-        `«${name(item.key)}» otorga ${amount(item.xp)}, menos que «${name(item.baseKey)}» (${amount(item.baseXp)}).`,
-    );
+    return pending.items.map(item => {
+      const bases = item.lowerThan.map(base => `“${name(base.key)}” (${amount(base.xp)})`);
+      return `“${name(item.key)}” otorga ${amount(item.xp)}, menos que ${joinNames(bases)}.`;
+    });
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
   readonly discardMessage = computed(() =>
     this.isReasonValid()
-      ? 'Todavía no guardaste este cambio. Presioná «Guardar cambio» para aplicarlo. Si cerrás ahora, se pierde.'
-      : 'Todavía no guardaste este cambio. Para aplicarlo, escribí el motivo del cambio y presioná «Guardar cambio». Si cerrás ahora, se pierde.',
+      ? 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.'
+      : 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario, indicá el motivo y presioná “Guardar cambio”.',
   );
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
     // Enter can submit again before the disabled button reaches the DOM.
-    if (this.submitting()) return;
+    if (this.isLocked()) return;
     this.hasSubmitted.set(true);
     if (this.valueError() || this.extrasError() || this.reasonError()) return;
 
@@ -991,7 +1019,7 @@ export class ParameterEditModalComponent {
 
   /** Closes the panel, or asks first when that would lose changes that were not saved. */
   requestClose(): void {
-    if (this.submitting() || this.dialog()) return;
+    if (this.isLocked()) return;
     if (this.hasUnsavedWork()) {
       this.dialog.set({ kind: 'discard' });
       return;
@@ -1005,18 +1033,84 @@ export class ParameterEditModalComponent {
     this.emitConfirmed();
   }
 
-  /** The admin gave up the changes and closes the panel. */
+  /**
+   * Lets the parent leave this parameter (open another one, or the history) without losing
+   * work silently: with changes that were not saved it asks first, and `next` only runs if
+   * the admin agrees to discard them.
+   *
+   * @param next What the admin wanted to do.
+   */
+  requestLeave(next: () => void): void {
+    // A change is being sent: nothing can be left until it ends.
+    if (this.submitting()) return;
+    // Another question is already open (the discard one, or the low-XP one), or there are
+    // changes that were not saved. Either way leaving would lose them, so the click becomes
+    // what the admin wants once they agree to discard; it is never ignored without a word.
+    if (this.dialog() !== null || this.hasUnsavedWork()) {
+      this.dialog.set({ kind: 'discard', then: next });
+      return;
+    }
+    next();
+  }
+
+  /** The admin gave up the changes: it runs what they wanted to do, or closes the panel. */
   discardChanges(): void {
+    const pending = this.dialog();
     this.dialog.set(null);
+    if (pending?.kind === 'discard' && pending.then) {
+      pending.then();
+      return;
+    }
     this.cancelled.emit();
   }
 
-  /** Back to editing: the form keeps everything the admin did. */
+  /**
+   * Back to editing: the form keeps everything the admin did. The focus goes to the value that
+   * raised the question, or to the reason when the question was about leaving.
+   */
   dismissDialog(): void {
+    const pending = this.dialog();
     this.dialog.set(null);
+    const flaggedKey = pending?.kind === 'low-xp' ? pending.items[0]?.key : undefined;
+    afterNextRender(
+      () =>
+        (
+          this.valueFieldOf(flaggedKey) ??
+          this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')
+        )?.focus(),
+      { injector: this.injector },
+    );
   }
 
-  protected onEscape(): void {
+  /** The number field of an option, whether it was just added or was already saved. */
+  private valueFieldOf(key: string | undefined): HTMLInputElement | null {
+    if (!key) return null;
+    const root = this.host.nativeElement;
+    const added = this.extraRows().findIndex(row => row.key === key);
+    if (added >= 0) {
+      return (
+        root.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[added] ?? null
+      );
+    }
+    return (
+      Array.from(root.querySelectorAll<HTMLInputElement>('.object-fields-grid input')).find(
+        input => input.id === `field-${key}`,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Esc answers the open question as "go back", and only closes the panel when none is open.
+   * An Esc that something else already used (a row menu, an overlay) is not for this panel.
+   */
+  protected onEscape(event: Event): void {
+    if (event.defaultPrevented) {
+      return;
+    }
+    if (this.dialog()) {
+      this.dismissDialog();
+      return;
+    }
     this.requestClose();
   }
 
@@ -1026,6 +1120,14 @@ export class ParameterEditModalComponent {
       reason: this.reason().trim(),
     });
   }
+}
+
+/** Joins names the Spanish way: "A", "A y B", "A, B y C". */
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) {
+    return names.join('');
+  }
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }
 
 /** Number of a level key such as "level_3"; 0 for any other key. */

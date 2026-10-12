@@ -14,6 +14,7 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
 import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 
 /** Translation key suffixes for confidence labels (same keys as the timeline). */
 const CONFIDENCE_LABEL_KEYS: Readonly<Record<ConfidenceLabel, string>> = {
@@ -197,7 +198,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   @if (d.startedAt) {
                     <div class="detail__field">
                       <dt>{{ fieldLabel('startedAt') }}</dt>
-                      <dd>{{ d.startedAt }}</dd>
+                      <dd>{{ timestamp(d.startedAt) }}</dd>
                     </div>
                   }
                 </dl>
@@ -665,9 +666,18 @@ export class EvidenceEventDetailComponent {
     this.i18n.lang();
     return this.i18n.t('evidencePanel.detail.drawer.title', {
       type: this.item().type,
-      timestamp: this.item().serverTs,
+      timestamp: this.timestamp(this.item().serverTs),
     });
   });
+
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant, or null/blank when the wire carried none
+   * @returns the formatted instant, or `?`
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
 
   /** The drawer subtitle: how well the fact is proven. */
   readonly drawerSubtitle = computed(() => {

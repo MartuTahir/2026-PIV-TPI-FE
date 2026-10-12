@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { RosterStudent } from '../../data-access/roster.models';
 import { RosterTableComponent } from './roster-table.component';
 
@@ -24,6 +25,7 @@ describe('RosterTableComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [RosterTableComponent],
     }).compileComponents();
 

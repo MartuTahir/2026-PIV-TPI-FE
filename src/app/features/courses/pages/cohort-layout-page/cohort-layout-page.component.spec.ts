@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -44,6 +45,7 @@ describe('CohortLayoutPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortLayoutPageComponent],
       providers: [
+        provideSpanishI18n(),
         CohortContextFacade,
         provideRouter([]),
         { provide: AuthService, useValue: authStub },

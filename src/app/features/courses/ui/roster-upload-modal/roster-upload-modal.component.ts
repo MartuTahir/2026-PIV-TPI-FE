@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -62,29 +63,37 @@ type ChannelState = 'idle' | 'success' | 'error';
     GenericModal,
     GenericSpinner,
     GenericTabs,
+    TPipe,
   ],
   template: `
     <generic-modal
       [open]="true"
-      title="Cargar padrón de alumnos"
-      subtitle="Elegí cómo querés sumar alumnos a esta cohorte."
+      [title]="'courses.rosterUpload.title' | t"
+      [subtitle]="'courses.rosterUpload.subtitle' | t"
       size="lg"
       [dismissable]="!isAnyLoading()"
       (closed)="cancelled.emit()"
     >
       <div class="upload-body">
-        <generic-tabs [tabs]="tabs" [activeId]="channel()" (activeIdChange)="setChannel($event)" />
+        <generic-tabs
+          [tabs]="tabs()"
+          [activeId]="channel()"
+          (activeIdChange)="setChannel($event)"
+        />
 
         @switch (channel()) {
           @case ('MANUAL') {
             <form class="panel" (submit)="submitManual($event)" novalidate>
               @if (manualState() === 'error' && manualError()) {
-                <generic-callout tone="danger" title="No se pudo agregar el alumno">
+                <generic-callout
+                  tone="danger"
+                  [title]="'courses.rosterUpload.manualErrorTitle' | t"
+                >
                   <p>{{ manualError() }}</p>
                 </generic-callout>
               }
               @if (manualState() === 'success') {
-                <generic-callout [tone]="manualCalloutTone()" [title]="manualCalloutTitle()">
+                <generic-callout [tone]="manualCalloutTone()" [title]="manualCalloutTitle() | t">
                   <p>{{ manualSuccess() }}</p>
                   @if (manualResult(); as result) {
                     @if (result.errors.length > 0) {
@@ -99,7 +108,7 @@ type ChannelState = 'idle' | 'success' | 'error';
               }
 
               <generic-input
-                label="Email institucional"
+                [label]="'courses.rosterUpload.email' | t"
                 type="email"
                 placeholder="nombre.apellido@academia.utn.edu.ar"
                 [value]="email()"
@@ -115,10 +124,13 @@ type ChannelState = 'idle' | 'success' | 'error';
                   [disabled]="isManualLoading()"
                   (click)="cancelled.emit()"
                 >
-                  Cancelar
+                  {{ 'courses.common.cancel' | t }}
                 </generic-button>
                 <generic-button type="submit" variant="primary" [disabled]="isManualLoading()">
-                  {{ isManualLoading() ? 'Agregando...' : 'Agregar alumno' }}
+                  {{
+                    (isManualLoading() ? 'courses.rosterUpload.adding' : 'courses.rosterUpload.add')
+                      | t
+                  }}
                 </generic-button>
               </div>
             </form>
@@ -127,12 +139,15 @@ type ChannelState = 'idle' | 'success' | 'error';
           @case ('CSV') {
             <div class="panel">
               @if (csvState() === 'error' && csvError()) {
-                <generic-callout tone="danger" title="No se pudo procesar el archivo">
+                <generic-callout tone="danger" [title]="'courses.rosterUpload.csvErrorTitle' | t">
                   <p>{{ csvError() }}</p>
                 </generic-callout>
               }
               @if (csvState() === 'success') {
-                <generic-callout tone="success" title="Archivo procesado">
+                <generic-callout
+                  tone="success"
+                  [title]="'courses.rosterUpload.csvSuccessTitle' | t"
+                >
                   <p>{{ csvSuccess() }}</p>
                 </generic-callout>
               }
@@ -156,13 +171,13 @@ type ChannelState = 'idle' | 'success' | 'error';
                   <strong>{{ file.name }}</strong>
                   <span>{{ fileSizeLabel(file) }}</span>
                 } @else {
-                  <strong>Arrastrá el archivo CSV acá</strong>
-                  <span>o hacé clic para elegirlo. Solo se aceptan archivos .csv.</span>
+                  <strong>{{ 'courses.rosterUpload.dropTitle' | t }}</strong>
+                  <span>{{ 'courses.rosterUpload.dropHint' | t }}</span>
                 }
               </label>
 
               @if (fileError()) {
-                <generic-callout tone="gold" title="Revisá el archivo">
+                <generic-callout tone="gold" [title]="'courses.rosterUpload.fileErrorTitle' | t">
                   <p>{{ fileError() }}</p>
                 </generic-callout>
               }
@@ -174,14 +189,19 @@ type ChannelState = 'idle' | 'success' | 'error';
                   [disabled]="isCsvLoading()"
                   (click)="cancelled.emit()"
                 >
-                  Cancelar
+                  {{ 'courses.common.cancel' | t }}
                 </generic-button>
                 <generic-button
                   variant="primary"
                   [disabled]="isCsvLoading() || !selectedFile()"
                   (click)="submitCsv()"
                 >
-                  {{ isCsvLoading() ? 'Procesando...' : 'Subir padrón' }}
+                  {{
+                    (isCsvLoading()
+                      ? 'courses.rosterUpload.processing'
+                      : 'courses.rosterUpload.upload'
+                    ) | t
+                  }}
                 </generic-button>
               </div>
             </div>
@@ -190,7 +210,7 @@ type ChannelState = 'idle' | 'success' | 'error';
 
         @if (channel() === 'CSV' && isCsvLoading()) {
           <div class="busy" aria-live="polite">
-            <generic-spinner size="sm" label="Procesando el archivo CSV..." />
+            <generic-spinner size="sm" [label]="'courses.rosterUpload.processingCsv' | t" />
           </div>
         }
       </div>
@@ -268,6 +288,7 @@ type ChannelState = 'idle' | 'success' | 'error';
 export class RosterUploadModalComponent {
   private readonly uploadService = inject(RosterUploadService);
   private readonly facade = inject(CohortContextFacade);
+  private readonly i18n = inject(I18nPort);
 
   /** Cohort the students will be added to; falls back to the active context. */
   readonly cohortId = input<string>();
@@ -278,10 +299,13 @@ export class RosterUploadModalComponent {
   /** Emitted when the professor dismisses the modal. */
   readonly cancelled = output<void>();
 
-  readonly tabs: GenericTabItem[] = [
-    { id: 'CSV', label: 'CSV', icon: 'upload' },
-    { id: 'MANUAL', label: 'Manual', icon: 'user' },
-  ];
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'CSV', label: this.i18n.t('courses.rosterUpload.tabs.CSV'), icon: 'upload' },
+      { id: 'MANUAL', label: this.i18n.t('courses.rosterUpload.tabs.MANUAL'), icon: 'user' },
+    ];
+  });
 
   readonly channel = signal<RosterUploadChannel>('CSV');
   readonly email = signal('');
@@ -333,8 +357,11 @@ export class RosterUploadModalComponent {
     this.wasManualDuplicate() ? 'gold' : 'success',
   );
 
+  /** i18n key of the manual result callout title. */
   readonly manualCalloutTitle = computed(() =>
-    this.wasManualDuplicate() ? 'El alumno ya estaba en el padrón' : 'Alumno agregado',
+    this.wasManualDuplicate()
+      ? 'courses.rosterUpload.duplicateTitle'
+      : 'courses.rosterUpload.addedTitle',
   );
 
   private get effectiveCohortId(): string {
@@ -358,16 +385,16 @@ export class RosterUploadModalComponent {
 
     const email = this.email().trim();
     if (!email) {
-      this.emailError.set('Ingresá el email institucional del alumno.');
+      this.emailError.set(this.i18n.t('courses.rosterUpload.emailRequired'));
       return;
     }
     if (!isValidInstitutionalEmail(email)) {
-      this.emailError.set('El email institucional no tiene un formato válido.');
+      this.emailError.set(this.i18n.t('courses.rosterUpload.emailInvalid'));
       return;
     }
     if (this.isReadOnly()) {
       this.manualState.set('error');
-      this.manualError.set('No tenés permisos de edición en esta cohorte.');
+      this.manualError.set(this.i18n.t('courses.rosterUpload.noPermission'));
       return;
     }
 
@@ -387,11 +414,9 @@ export class RosterUploadModalComponent {
           this.manualState.set('success');
           this.email.set('');
           if ((result.duplicateCount ?? 0) > 0) {
-            this.manualSuccess.set(
-              `${email} ya estaba en el padrón de la cohorte, así que no se agregó de nuevo.`,
-            );
+            this.manualSuccess.set(this.i18n.t('courses.rosterUpload.duplicate', { email }));
           } else {
-            this.manualSuccess.set(`Se agregó ${email} al padrón de la cohorte.`);
+            this.manualSuccess.set(this.i18n.t('courses.rosterUpload.added', { email }));
           }
           // Emitted for duplicates too: the counters travel with it so the page
           // can skip the refetch when nothing was actually written.
@@ -437,12 +462,12 @@ export class RosterUploadModalComponent {
 
     if (!file.name.toLowerCase().endsWith(CSV_FILE_EXTENSION)) {
       this.selectedFile.set(null);
-      this.fileError.set('El archivo debe tener extensión .csv.');
+      this.fileError.set(this.i18n.t('courses.rosterUpload.extension'));
       return;
     }
     if (file.size > CSV_MAX_SIZE_BYTES) {
       this.selectedFile.set(null);
-      this.fileError.set('El archivo supera el máximo de 5 MB.');
+      this.fileError.set(this.i18n.t('courses.rosterUpload.tooLarge'));
       return;
     }
     this.selectedFile.set(file);
@@ -454,7 +479,7 @@ export class RosterUploadModalComponent {
 
     if (this.isReadOnly()) {
       this.csvState.set('error');
-      this.csvError.set('No tenés permisos de edición en esta cohorte.');
+      this.csvError.set(this.i18n.t('courses.rosterUpload.noPermission'));
       return;
     }
 
@@ -471,7 +496,10 @@ export class RosterUploadModalComponent {
           this.csvState.set('success');
           this.csvSummary.set(result);
           this.csvSuccess.set(
-            `Se procesaron ${result.processedCount} filas y se agregaron ${result.addedCount} alumnos.`,
+            this.i18n.t('courses.rosterUpload.processed', {
+              processed: result.processedCount,
+              added: result.addedCount,
+            }),
           );
           this.completed.emit({ channel: 'CSV', result });
         },

@@ -2,6 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /**
  * Purchase button for Marketplace offers (US-139 · Task #988).
  *
@@ -18,7 +20,7 @@ import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 @Component({
   selector: 'app-purchase-button',
   standalone: true,
-  imports: [GenericButton, GenericSpinner],
+  imports: [GenericButton, GenericSpinner, TPipe],
   template: `
     <generic-button variant="primary" size="md" [disabled]="isDisabled()" (click)="onClick()">
       @if (processing()) {
@@ -29,7 +31,7 @@ import { GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
     <span class="visually-hidden" aria-live="polite">
       @if (processing()) {
-        Procesando la compra, esperá un momento.
+        {{ 'marketplace.shop.processing' | t }}
       }
     </span>
   `,

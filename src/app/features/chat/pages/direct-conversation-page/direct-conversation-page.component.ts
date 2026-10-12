@@ -70,14 +70,7 @@ export class DirectConversationPageComponent {
 
   private readonly routeId = signal<string | undefined>(this.readRouteId());
 
-  /** The input wins when it is set; an empty id falls back to the one of the route. */
-  readonly roomId = computed((): string | undefined => {
-    const conversationId = this.conversationId();
-    if (conversationId) {
-      return conversationId;
-    }
-    return this.routeId();
-  });
+  readonly roomId = computed((): string | undefined => this.conversationId() ?? this.routeId());
 
   readonly accessResource = this.chat.access(() => this.roomId());
   readonly historyResource = this.chat.history(() => this.roomId());
@@ -94,11 +87,8 @@ export class DirectConversationPageComponent {
     const room = this.accessResource.value();
     const self = this.actorId();
     const peerId = room?.memberIds.find(id => id !== self);
-    const peerName = peerId ? this.people.nameOf(peerId) : '';
-    if (peerName) {
-      return peerName;
-    }
-    return 'Chat';
+    const peerName = peerId ? this.people.nameOf(peerId) : undefined;
+    return peerName ?? 'Chat';
   });
 
   readonly readOnly = computed(

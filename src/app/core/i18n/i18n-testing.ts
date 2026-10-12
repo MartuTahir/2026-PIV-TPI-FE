@@ -1,8 +1,14 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { Provider, Signal, computed, signal } from '@angular/core';
 
 import es from '../../../assets/i18n/es.json';
 import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
+
+// The app registers `es-AR` in `provideI18n()`; specs that format dates with the
+// active locale need the same data, so the fake mirrors it.
+registerLocaleData(localeEsAr, 'es-AR');
 
 /** In-memory `I18nPort` for specs: returns dictionary values or the key. */
 export class FakeI18nPort extends I18nPort {
@@ -57,7 +63,16 @@ function flatten(node: unknown, prefix = ''): Record<string, string> {
   );
 }
 
+/**
+ * `FakeI18nPort` backed by the real Spanish dictionary, for plain functions tested outside a TestBed.
+ * Registers `es-AR` like `provideI18n()` does, so pipes formatting with `locale()` work in specs.
+ */
+export function spanishI18n(extra: Record<string, string> = {}): FakeI18nPort {
+  registerLocaleData(localeEsAr, 'es-AR');
+  return new FakeI18nPort({ ...flatten(es), ...extra });
+}
+
 /** Provides `FakeI18nPort` backed by the real Spanish dictionary, for specs that assert on copy. */
 export function provideSpanishI18n(extra: Record<string, string> = {}): Provider {
-  return provideFakeI18n({ ...flatten(es), ...extra });
+  return { provide: I18nPort, useValue: spanishI18n(extra) };
 }

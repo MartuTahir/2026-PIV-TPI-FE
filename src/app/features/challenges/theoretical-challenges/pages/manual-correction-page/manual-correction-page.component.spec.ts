@@ -1,3 +1,4 @@
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -113,7 +114,11 @@ describe('ManualCorrectionPageComponent', () => {
     service.reload.mockReset();
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: ManualCorrectionService, useValue: service }],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ManualCorrectionService, useValue: service },
+      ],
     });
   });
 
@@ -512,45 +517,49 @@ describe('ManualCorrectionPageComponent', () => {
   });
 });
 
+const i18n = spanishI18n();
+
 describe('gradeError', () => {
   it('accepts 0, the maximum and a comma as decimal separator', () => {
-    expect(gradeError('0', answer())).toBeNull();
-    expect(gradeError('25', answer())).toBeNull();
-    expect(gradeError('12,75', answer())).toBeNull();
+    expect(gradeError(i18n, '0', answer())).toBeNull();
+    expect(gradeError(i18n, '25', answer())).toBeNull();
+    expect(gradeError(i18n, '12,75', answer())).toBeNull();
   });
 
   it('rejects empty, negative, non numeric, above the maximum and more than 2 decimals', () => {
-    expect(gradeError(' ', answer())).toBe('Escribí la nota.');
-    expect(gradeError('-1', answer())).toContain('entre 0 y 25');
-    expect(gradeError('abc', answer())).toContain('entre 0 y 25');
-    expect(gradeError('25.01', answer())).toContain('entre 0 y 25');
-    expect(gradeError('1.234', answer())).toBe('Usá hasta 2 decimales.');
+    expect(gradeError(i18n, ' ', answer())).toBe('Escribí la nota.');
+    expect(gradeError(i18n, '-1', answer())).toContain('entre 0 y 25');
+    expect(gradeError(i18n, 'abc', answer())).toContain('entre 0 y 25');
+    expect(gradeError(i18n, '25.01', answer())).toContain('entre 0 y 25');
+    expect(gradeError(i18n, '1.234', answer())).toBe('Usá hasta 2 decimales.');
   });
 });
 
 describe('reasonError (HU34)', () => {
   it('allows empty reason when grade is not previously settled', () => {
-    expect(reasonError('', false)).toBeNull();
-    expect(reasonError(null, false)).toBeNull();
-    expect(reasonError('   ', false)).toBeNull();
+    expect(reasonError(i18n, '', false)).toBeNull();
+    expect(reasonError(i18n, null, false)).toBeNull();
+    expect(reasonError(i18n, '   ', false)).toBeNull();
   });
 
   it('requires reason when grade is already settled', () => {
-    expect(reasonError('', true)).toBe('Escribí el motivo de la modificación.');
-    expect(reasonError('   ', true)).toBe('Escribí el motivo de la modificación.');
+    expect(reasonError(i18n, '', true)).toBe('Escribí el motivo de la modificación.');
+    expect(reasonError(i18n, '   ', true)).toBe('Escribí el motivo de la modificación.');
   });
 
   it('requires at least 10 characters', () => {
-    expect(reasonError('cambio', true)).toBe('El motivo tiene que tener al menos 10 caracteres.');
+    expect(reasonError(i18n, 'cambio', true)).toBe(
+      'El motivo tiene que tener al menos 10 caracteres.',
+    );
   });
 
   it('rejects meaningless punctuation only reason', () => {
-    expect(reasonError('..........', true)).toBe(
+    expect(reasonError(i18n, '..........', true)).toBe(
       'Escribí un motivo válido con una explicación clara.',
     );
   });
 
   it('accepts valid reason with letters and 10+ characters', () => {
-    expect(reasonError('se contempló el desarrollo del punto 3', true)).toBeNull();
+    expect(reasonError(i18n, 'se contempló el desarrollo del punto 3', true)).toBeNull();
   });
 });

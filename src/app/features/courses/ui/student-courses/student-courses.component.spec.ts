@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
@@ -40,6 +42,7 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);

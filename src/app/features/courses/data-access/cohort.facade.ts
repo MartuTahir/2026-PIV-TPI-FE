@@ -86,17 +86,17 @@ export class CohortFacade {
     return !this.isLoading() && !this.error() && this.cohorts().length === 0;
   });
 
-  /** Context-aware empty state message matching the active tab. */
+  /** i18n key of the context-aware empty state message matching the active tab. */
   readonly emptyStateDescription = computed<string>(() => {
     switch (this.selectedTab()) {
       case 'ACTIVE':
-        return 'No tenés cohortes activas asociadas actualmente.';
+        return 'courses.list.empty.ACTIVE';
       case 'DRAFT':
-        return 'No tenés cohortes en estado borrador.';
+        return 'courses.list.empty.DRAFT';
       case 'ARCHIVED':
-        return 'No tenés cohortes archivadas.';
+        return 'courses.list.empty.ARCHIVED';
       default:
-        return 'No tenés ninguna cohorte asociada a tu cuenta docente.';
+        return 'courses.list.empty.ALL';
     }
   });
 

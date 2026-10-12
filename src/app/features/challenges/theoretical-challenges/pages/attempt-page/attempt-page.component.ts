@@ -830,7 +830,11 @@ export class AttemptPageComponent {
   }
 
   /** Who plays a test attempt: the pet's name. */
-  protected readonly petLabel = computed(() => petArt(this.pets.pet())?.label ?? '');
+  protected readonly petLabel = computed(() => {
+    this.i18n.lang();
+    const pet = this.pets.pet();
+    return pet && petArt(pet) ? this.i18n.t(`arcadeAssets.pet.${pet.kind}`) : '';
+  });
 
   /**
    * Test attempts only: plays with the next pet, and after the last one with the first again.
@@ -843,7 +847,10 @@ export class AttemptPageComponent {
   }
 
   /** The name of the scene a test attempt is drawn in. */
-  protected readonly worldLabel = computed(() => sceneArt(this.worlds.world()).label);
+  protected readonly worldLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(`arcadeAssets.scene.${sceneArt(this.worlds.world()).key}`);
+  });
 
   /**
    * Test attempts only: moves to the next world that has a scene, and after the last one back to

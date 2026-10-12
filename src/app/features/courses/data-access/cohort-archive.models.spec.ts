@@ -1,6 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { archiveErrorMessage, endsAfter, toLocalIsoDate } from './cohort-archive.models';
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
+import { archiveErrorKey, endsAfter, toLocalIsoDate } from './cohort-archive.models';
+
+const i18n = spanishI18n();
+
+/** Spanish copy of the archive error, as the page shows it. */
+function archiveErrorMessage(error: HttpErrorResponse): string {
+  return i18n.t(archiveErrorKey(error));
+}
 
 function failure(status: number, error: unknown = null): HttpErrorResponse {
   return new HttpErrorResponse({ status, error });

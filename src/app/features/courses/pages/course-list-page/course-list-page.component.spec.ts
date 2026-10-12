@@ -5,7 +5,9 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { User } from '../../../auth/data-access/auth.models';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
@@ -20,8 +22,11 @@ import {
   CourseCohortResponse,
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
+
+const es = spanishI18n();
 
 class AccountingServiceStub {
   readonly userAccounting = {
@@ -151,6 +156,17 @@ class CoursesServiceStub {
     return of(undefined);
   }
 
+  getCohortById(id: string): Observable<CourseCohortDetail> {
+    return of({
+      id,
+      courseBaseId: 'course-1',
+      courseBaseName: 'Programación IV',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-15',
+    });
+  }
+
   getMyCohortsResource(
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
@@ -175,6 +191,11 @@ describe('CourseListPageComponent', () => {
   let accountingService: AccountingServiceStub;
   let router: Router;
 
+  const toastMessages = (): string[] =>
+    TestBed.inject(ToastService)
+      .toasts()
+      .map(toast => toast.message);
+
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
@@ -182,6 +203,7 @@ describe('CourseListPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
@@ -212,8 +234,20 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateModal();
 
-      expect(component.institutionLookupError()).toBe('No autorizada');
+      expect(toastMessages()).toEqual(['No autorizada']);
       expect(component.isCreateModalOpen()).toBe(false);
+    });
+
+    it('explains a 403 on the subject lookup instead of echoing the raw denial', () => {
+      coursesService.institutionResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
+      );
+
+      component.openCreateModal();
+
+      expect(toastMessages()).toEqual([
+        'Tu rol no puede crear materias. Pedile a un gestor de tu institución que lo haga.',
+      ]);
     });
 
     it('closes the modal and shows success after creating a Course Base', () => {
@@ -227,16 +261,16 @@ describe('CourseListPageComponent', () => {
       expect(component.isSubmitting()).toBe(false);
     });
 
-    it('renders "Crear curso base" button when user is a gestor', () => {
+    it('renders "Crear materia" button when user is a gestor', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
-        btn => btn.textContent?.includes('Crear curso base'),
+        btn => btn.textContent?.includes('Crear materia'),
       );
       expect(createBtn).toBeTruthy();
     });
 
-    it('hides "Crear curso base" button and prevents openCreateModal when user is not a gestor', () => {
+    it('hides "Crear materia" button and prevents openCreateModal when user is not a gestor', () => {
       authService.currentUser.set({
         id: 'user-regular',
         email: 'prof@utn.edu.ar',
@@ -265,7 +299,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isGestor()).toBe(false);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
-        btn => btn.textContent?.includes('Crear curso base'),
+        btn => btn.textContent?.includes('Crear materia'),
       );
       expect(createBtn).toBeFalsy();
 
@@ -402,6 +436,42 @@ describe('CourseListPageComponent', () => {
       expect(component.page()).toBe(0);
     });
 
+    it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
+      expect(compiled.querySelector('.toolbar')).toBeTruthy();
+      expect(compiled.querySelector('generic-search-field')).toBeTruthy();
+      expect(compiled.querySelector('generic-select')).toBeTruthy();
+      expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
+    });
+
+    it('filters visible cohorts when searching', () => {
+      expect(component.visibleCohorts().length).toBe(2);
+
+      component.search.set('Bases');
+      fixture.detectChanges();
+
+      expect(component.visibleCohorts().length).toBe(1);
+      expect(component.visibleCohorts()[0].courseBaseName).toBe('Bases de Datos');
+    });
+
+    it('sorts visible cohorts alphabetically by name', () => {
+      component.onSortChange('name');
+      fixture.detectChanges();
+
+      const sortedNames = component.visibleCohorts().map(c => c.courseBaseName);
+      expect(sortedNames).toEqual(['Bases de Datos', 'Programación IV']);
+    });
+
+    it('toggles between cards grid and rows list view', () => {
+      expect(compiled.querySelector('.cohorts-grid')).toBeTruthy();
+      expect(compiled.querySelector('.cohorts-rows')).toBeFalsy();
+
+      component.view.set('list');
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('.cohorts-grid')).toBeFalsy();
+      expect(compiled.querySelector('.cohorts-rows')).toBeTruthy();
+    });
+
     it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
@@ -419,7 +489,7 @@ describe('CourseListPageComponent', () => {
 
       const errorCallout = compiled.querySelector('generic-callout[tone="danger"]');
       expect(errorCallout).toBeTruthy();
-      expect(errorCallout?.textContent).toContain('Error al cargar las cohortes');
+      expect(errorCallout?.textContent).toContain('Error al cargar los cursos');
 
       let reloadCalled = false;
       component.facade.reload = (): void => {
@@ -441,7 +511,7 @@ describe('CourseListPageComponent', () => {
 
       const emptyState = compiled.querySelector('generic-empty-state');
       expect(emptyState).toBeTruthy();
-      expect(component.emptyStateDescription()).toContain('No tenés cohortes activas');
+      expect(es.t(component.emptyStateDescription())).toContain('No tenés cohortes activas');
     });
 
     it('navigates to course detail on onViewCohort and onManageCohort', () => {
@@ -519,7 +589,21 @@ describe('CourseListPageComponent', () => {
 
       component.openCreateCohortModal();
 
-      expect(component.cohortLookupError()).toBe('Error al obtener cursos bases');
+      expect(toastMessages()).toEqual(['Error al obtener cursos bases']);
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+    });
+
+    it('tells a professor without permission why the course cannot be created', () => {
+      coursesService.courseBasesResponse = throwError(
+        () => new HttpErrorResponse({ error: { message: 'Access Denied' }, status: 403 }),
+      );
+
+      component.openCreateCohortModal();
+
+      expect(toastMessages()).toEqual([
+        'Tu rol no puede crear cursos. Pedile a un gestor de tu institución que lo haga.',
+      ]);
+      expect(compiled.textContent).not.toContain('Access Denied');
       expect(component.isCreateCohortModalOpen()).toBe(false);
     });
 
@@ -608,7 +692,7 @@ describe('CourseListPageComponent', () => {
     it('opens the create modal through the template button click', () => {
       component.institutionId.set('institution-1');
 
-      clickButtonByText('Crear curso base');
+      clickButtonByText('Crear materia');
 
       expect(component.isCreateModalOpen()).toBe(true);
     });

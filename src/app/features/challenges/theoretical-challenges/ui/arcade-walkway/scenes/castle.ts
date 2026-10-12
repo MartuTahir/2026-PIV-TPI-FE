@@ -2,8 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the MEDIEVAL world (see its CREDITS.md in `castle/`). */
 export const MEDIEVAL_SCENE: SceneArt = {
-  label: 'Medieval',
-  description: 'El interior de un castillo de noche; las criaturas hacen las preguntas.',
+  key: 'MEDIEVAL',
   backdrop: '#0f2229',
   layers: [
     { image: `${ART}/castle/background/layer-1.png`, depth: 0.55 },

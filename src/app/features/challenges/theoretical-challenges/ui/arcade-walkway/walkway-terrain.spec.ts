@@ -245,8 +245,8 @@ describe('walkway terrain', () => {
   });
 
   it('shows the hint for the ladder in reach, from the level it can be taken', () => {
-    expect(ladderPrompt(terrain, walker(100, 0))).toBe('↑: subir');
-    expect(ladderPrompt(terrain, walker(119, 1))).toBe('↓: bajar');
+    expect(ladderPrompt(terrain, walker(100, 0))).toBe('up');
+    expect(ladderPrompt(terrain, walker(119, 1))).toBe('down');
     expect(ladderPrompt(terrain, walker(50, 0))).toBeNull();
     expect(ladderPrompt(terrain, walker(100, 1))).toBeNull();
     expect(ladderPrompt(terrain, { x: 105, level: 0, mode: 'climb', ladder: 0 })).toBeNull();

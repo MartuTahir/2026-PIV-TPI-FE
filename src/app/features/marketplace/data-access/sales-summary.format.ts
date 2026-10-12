@@ -1,4 +1,4 @@
-import { LangCode } from '../../../core/i18n';
+import { I18nPort, LangCode } from '../../../core/i18n';
 
 import { MARKETPLACE_ITEM_TYPES } from './marketplace.models';
 import { describeItemType } from './offer-effect.text';
@@ -22,9 +22,12 @@ export function normalizeSearch(text: string | null | undefined): string {
 
 /**
  * Name to show for an offer. The backend names an offer without a custom name
- * after its item type (`SHIELD`), so that code becomes the type's Spanish name.
+ * after its item type (`SHIELD`), so that code becomes the type's name in the active language.
+ * @param i18n translation port, read in the active language
+ * @param name the name the backend sends
+ * @returns the name to show
  */
-export function offerDisplayName(name: string): string {
+export function offerDisplayName(i18n: I18nPort, name: string): string {
   const itemType = MARKETPLACE_ITEM_TYPES.find(type => type === name);
-  return itemType ? describeItemType(itemType) : name;
+  return itemType ? describeItemType(i18n, itemType) : name;
 }

@@ -60,7 +60,17 @@ describe('ParameterConfirmDialogComponent', () => {
     expect(fixture.componentInstance.confirmedCount).toBe(0);
   });
 
-  it('marks the safe option as the initial focus', () => {
-    expect(buttonWithText('Revisar').closest('[cdkFocusInitial]')).not.toBeNull();
+  it('is an inline alert dialog, not a full-screen modal', () => {
+    const question = host.querySelector('[role="alertdialog"]');
+
+    expect(question).not.toBeNull();
+    expect(host.querySelector('generic-modal')).toBeNull();
+  });
+
+  it('takes the focus on the safe option when it appears', () => {
+    fixture.detectChanges();
+    TestBed.flushEffects();
+
+    expect(document.activeElement).toBe(buttonWithText('Revisar'));
   });
 });

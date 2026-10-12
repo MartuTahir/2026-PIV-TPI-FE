@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { CourseContentService } from './course-content.service';
 
@@ -41,6 +42,7 @@ describe('course content wire contract (interceptor conversion)', () => {
     globalThis.fetch = stubbedFetch as typeof fetch;
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
       ],

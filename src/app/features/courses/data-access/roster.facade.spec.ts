@@ -2,6 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { CohortRosterPageResponse, RosterStudent } from './roster.models';
 import { RosterFacade } from './roster.facade';
 import { CoursesService } from './courses.service';
@@ -88,7 +89,11 @@ describe('RosterFacade', () => {
     serviceMock = new MockCoursesService();
 
     TestBed.configureTestingModule({
-      providers: [RosterFacade, { provide: CoursesService, useValue: serviceMock }],
+      providers: [
+        provideSpanishI18n(),
+        RosterFacade,
+        { provide: CoursesService, useValue: serviceMock },
+      ],
     });
 
     facade = TestBed.inject(RosterFacade);

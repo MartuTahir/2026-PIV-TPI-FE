@@ -19,6 +19,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 
 import {
@@ -28,28 +29,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
-const ROLE_OPTIONS: GenericRadioOption[] = [
-  {
-    value: 'PROFESSOR',
-    label: 'Profesor de escritura',
-    description: 'Puede editar el contenido y gestionar la cohorte.',
-  },
-  {
-    value: 'PROFESSOR_READ_ONLY',
-    label: 'Profesor de lectura',
-    description: 'Solo puede visualizar el contenido de la cohorte.',
-  },
-];
-
-const CANDIDATE_COLUMNS: GenericTableColumn[] = [
-  { key: 'nombre', header: 'Nombre', sortable: true },
-  { key: 'rol', header: 'Rol', sortable: true, filterable: true },
-  { key: 'estado', header: 'Estado', sortable: true },
-];
-
-function roleLabel(role: 'teacher' | 'student'): string {
-  return role === 'teacher' ? 'Docente' : 'Estudiante';
-}
+const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
 
 /**
  * Presentational modal to assign a user (teacher or student) as professor
@@ -68,45 +48,48 @@ function roleLabel(role: 'teacher' | 'student'): string {
     GenericDrawer,
     GenericRadioGroup,
     GenericTable,
+    TPipe,
   ],
   template: `
     <generic-drawer
       [open]="true"
-      title="Asignar profesor"
-      subtitle="Elegí un usuario y el rol que tendrá sobre la cohorte."
+      [title]="'courses.professorAssignment.title' | t"
+      [subtitle]="'courses.professorAssignment.subtitle' | t"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="red" title="No se pudo asignar el profesor">
+          <generic-callout tone="red" [title]="'courses.professorAssignment.errorTitle' | t">
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
 
         <generic-table
-          [columns]="candidateColumns"
+          [columns]="candidateColumns()"
           [rows]="candidateRows()"
           [searchable]="true"
-          searchPlaceholder="Buscar por nombre..."
+          [searchPlaceholder]="'courses.professorAssignment.searchPlaceholder' | t"
           [pageSize]="6"
-          emptyMessage="No hay usuarios que coincidan con la búsqueda."
+          [emptyMessage]="'courses.professorAssignment.empty' | t"
           (rowClick)="onCandidateRowClick($event)"
         />
 
         @if (assignedNotice()) {
           <p class="selected error">{{ assignedNotice() }}</p>
         } @else if (selectedUserName()) {
-          <p class="selected">Usuario seleccionado: {{ selectedUserName() }}</p>
+          <p class="selected">
+            {{ 'courses.professorAssignment.selectedUser' | t: { name: selectedUserName() } }}
+          </p>
         } @else if (selectionError()) {
           <p class="selected error">{{ selectionError() }}</p>
         }
 
         <generic-radio-group
           name="professor-rol"
-          label="Rol a asignar"
-          [options]="roleOptions"
+          [label]="'courses.professorAssignment.role' | t"
+          [options]="roleOptions()"
           [value]="selectedRol()"
           (valueChange)="onRolChange($event)"
         />
@@ -118,10 +101,15 @@ function roleLabel(role: 'teacher' | 'student'): string {
             [disabled]="submitting()"
             (click)="cancelled.emit()"
           >
-            Cancelar
+            {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="cyan" [disabled]="submitting()">
-            {{ submitting() ? 'Asignando...' : 'Asignar profesor' }}
+            {{
+              (submitting()
+                ? 'courses.professorAssignment.assigning'
+                : 'courses.professorAssignment.title'
+              ) | t
+            }}
           </generic-button>
         </div>
       </form>
@@ -164,6 +152,7 @@ function roleLabel(role: 'teacher' | 'student'): string {
 })
 export class ProfessorAssignmentModalComponent {
   private readonly logger = inject(LoggerService);
+  private readonly i18n = inject(I18nPort);
 
   readonly candidates = input.required<ProfessorCandidate[]>();
   readonly submitting = input(false);
@@ -178,21 +167,42 @@ export class ProfessorAssignmentModalComponent {
   readonly submitted = output<InviteProfessorRequest>();
   readonly cancelled = output<void>();
 
-  readonly roleOptions = ROLE_OPTIONS;
-  readonly candidateColumns = CANDIDATE_COLUMNS;
+  readonly roleOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return ROLE_VALUES.map(value => ({
+      value,
+      label: this.i18n.t(`courses.professorAssignment.roles.${value}`),
+      description: this.i18n.t(`courses.professorAssignment.roles.${value}_DESC`),
+    }));
+  });
+  readonly candidateColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`courses.professorAssignment.columns.${key}`);
+    return [
+      { key: 'nombre', header: header('nombre'), sortable: true },
+      { key: 'rol', header: header('rol'), sortable: true, filterable: true },
+      { key: 'estado', header: header('estado'), sortable: true },
+    ];
+  });
   readonly selectedUserId = signal('');
   readonly selectedRol = signal<AssignableProfessorRole>('PROFESSOR');
   readonly hasSubmitted = signal(false);
   readonly assignedNotice = signal('');
 
   readonly candidateRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
     const assigned = new Set(this.assignedIds());
     return this.candidates()
       .map(candidate => ({
         id: candidate.id,
         nombre: candidate.fullName,
-        rol: roleLabel(candidate.role),
-        estado: assigned.has(candidate.id) ? 'Asignado' : 'Disponible',
+        rol: this.i18n.t(`courses.professorAssignment.candidateRoles.${candidate.role}`),
+        estado: this.i18n.t(
+          assigned.has(candidate.id)
+            ? 'courses.professorAssignment.assigned'
+            : 'courses.professorAssignment.available',
+        ),
       }))
       .sort((a, b) => {
         const aAssigned = assigned.has(a.id);
@@ -200,7 +210,7 @@ export class ProfessorAssignmentModalComponent {
         if (aAssigned !== bAssigned) {
           return aAssigned ? -1 : 1;
         }
-        return a.nombre.localeCompare(b.nombre, 'es');
+        return a.nombre.localeCompare(b.nombre, this.i18n.locale());
       });
   });
 
@@ -214,7 +224,7 @@ export class ProfessorAssignmentModalComponent {
     if (!this.hasSubmitted() || this.selectedUserId()) {
       return '';
     }
-    return 'Debés seleccionar un usuario.';
+    return this.i18n.t('courses.professorAssignment.selectUser');
   });
 
   onCandidateRowClick(row: GenericTableRow): void {
@@ -223,8 +233,10 @@ export class ProfessorAssignmentModalComponent {
       const candidate = this.candidates().find(c => c.id === id);
       this.assignedNotice.set(
         candidate
-          ? `${candidate.fullName} ya es profesor de esta cohorte.`
-          : 'El usuario ya es profesor de esta cohorte.',
+          ? this.i18n.t('courses.professorAssignment.alreadyAssignedNamed', {
+              name: candidate.fullName,
+            })
+          : this.i18n.t('courses.professorAssignment.alreadyAssigned'),
       );
       return;
     }

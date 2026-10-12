@@ -42,9 +42,9 @@ export function isInstitutionalEmail(value: string): boolean {
   imports: [GenericButton, GenericCallout, GenericImportButton, GenericInput, TPipe],
   template: `
     <section class="import-panel" aria-labelledby="import-panel-title">
-      <h2 id="import-panel-title">Importar padrón de estudiantes</h2>
+      <h2 id="import-panel-title">{{ 'courses.csvPanel.title' | t }}</h2>
       <p class="intro" id="import-panel-intro">
-        Descargá la plantilla CSV, completala y subí el archivo para enviarlo al sistema.
+        {{ 'courses.csvPanel.intro' | t }}
         {{ 'csvImport.intro.newTemplate' | t }}
         <code>institutional_email</code>
         {{ 'csvImport.intro.legacyTemplate' | t }}
@@ -54,7 +54,9 @@ export function isInstitutionalEmail(value: string): boolean {
 
       <div class="controls" role="group" aria-labelledby="import-panel-title">
         <div class="control">
-          <span class="control-label" id="template-download-label">Plantilla</span>
+          <span class="control-label" id="template-download-label">
+            {{ 'courses.csvPanel.template' | t }}
+          </span>
           <generic-button
             type="button"
             variant="primary"
@@ -62,21 +64,23 @@ export function isInstitutionalEmail(value: string): boolean {
             aria-labelledby="template-download-label"
             (click)="requestDownload()"
           >
-            {{ submitting() ? 'Descargando...' : 'Descargar plantilla CSV' }}
+            {{ (submitting() ? 'courses.csvPanel.downloading' : 'courses.csvPanel.download') | t }}
           </generic-button>
         </div>
 
         <div class="control">
-          <span class="control-label" id="roster-upload-label">Padrón completado</span>
+          <span class="control-label" id="roster-upload-label">
+            {{ 'courses.csvPanel.completedRoster' | t }}
+          </span>
           <generic-import-button
             [accept]="CSV_MIME_TYPES"
             [multiple]="false"
-            label="Elegir archivo CSV"
+            [label]="'courses.csvPanel.chooseFile' | t"
             [disabled]="submitting()"
             aria-labelledby="roster-upload-label"
             (filesSelected)="onFilesSelected($event)"
           />
-          <p class="hint">Solo archivos {{ CSV_FILE_EXTENSION }} (máximo 5 MB).</p>
+          <p class="hint">{{ 'courses.csvPanel.hint' | t: { extension: CSV_FILE_EXTENSION } }}</p>
         </div>
       </div>
 
@@ -109,13 +113,13 @@ export function isInstitutionalEmail(value: string): boolean {
 
       <div aria-live="polite" class="status-region">
         @if (selectionError()) {
-          <generic-callout tone="red" title="Archivo no válido">
+          <generic-callout tone="red" [title]="'courses.csvPanel.invalidFileTitle' | t">
             <p>{{ selectionError() }}</p>
           </generic-callout>
         }
 
         @if (errorMessage()) {
-          <generic-callout tone="red" title="No se pudo importar el padrón">
+          <generic-callout tone="red" [title]="'courses.csvPanel.importErrorTitle' | t">
             <p>{{ errorMessage() }}</p>
           </generic-callout>
         }
@@ -130,7 +134,7 @@ export function isInstitutionalEmail(value: string): boolean {
       @if (selectedFile(); as file) {
         <div class="staged">
           <p>
-            Archivo seleccionado:
+            {{ 'courses.csvPanel.selectedFile' | t }}
             <strong>{{ file.name }}</strong>
           </p>
           <generic-button
@@ -141,7 +145,7 @@ export function isInstitutionalEmail(value: string): boolean {
             [disabled]="submitting()"
             (click)="clearSelection()"
           >
-            Quitar
+            {{ 'courses.csvPanel.remove' | t }}
           </generic-button>
 
           <generic-button
@@ -150,7 +154,7 @@ export function isInstitutionalEmail(value: string): boolean {
             [disabled]="submitting()"
             (click)="submitFile()"
           >
-            {{ submitting() ? 'Enviando...' : 'Enviar padrón' }}
+            {{ (submitting() ? 'courses.csvPanel.sending' : 'courses.csvPanel.send') | t }}
           </generic-button>
         </div>
       }
@@ -332,11 +336,13 @@ export class CsvImportPanelComponent {
     if (!file) return;
 
     if (!isCsvFile(file)) {
-      this.selectionError.set(`El archivo debe ser CSV${CSV_FILE_EXTENSION}.`);
+      this.selectionError.set(
+        this.i18n.t('courses.csvPanel.mustBeCsv', { extension: CSV_FILE_EXTENSION }),
+      );
       return;
     }
     if (!isWithinSizeLimit(file)) {
-      this.selectionError.set('El archivo supera el tamaño máximo de 5 MB.');
+      this.selectionError.set(this.i18n.t('courses.csvPanel.tooLarge'));
       return;
     }
 

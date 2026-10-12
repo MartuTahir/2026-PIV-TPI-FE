@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
+  inject,
   input,
   linkedSignal,
   output,
@@ -23,6 +25,7 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseContent } from '../../data-access/course-content.models';
 import {
   SectionDisplayStyle,
@@ -79,17 +82,22 @@ export interface TinyMceEditorConfig {
     SectionResourcesEditorComponent,
     FormsModule,
     EditorComponent,
+    TPipe,
   ],
   providers: [{ provide: TINYMCE_SCRIPT_SRC, useValue: '/tinymce/tinymce.min.js' }],
   template: `
-    <section class="settings-editor" aria-label="Configuración de la sección">
-      <nav class="editor-navigation" aria-label="Configuración de la sección">
+    <section class="settings-editor" [attr.aria-label]="'courses.sectionEditor.aria' | t">
+      <nav class="editor-navigation" [attr.aria-label]="'courses.sectionEditor.aria' | t">
         <generic-tabs
-          [tabs]="editorTabs"
+          [tabs]="editorTabs()"
           [activeId]="activeTab()"
           (activeIdChange)="setActiveTab($event)"
         />
-        <generic-dropdown label="Más" [items]="moreItems" align="right" />
+        <generic-dropdown
+          [label]="'courses.sectionEditor.more' | t"
+          [items]="moreItems()"
+          align="right"
+        />
       </nav>
 
       @if (activeTab() === 'resources') {
@@ -105,7 +113,7 @@ export interface TinyMceEditorConfig {
       } @else {
         <form class="editor-form" (submit)="submit($event)" novalidate>
           @if (requestError()) {
-            <generic-callout tone="red" title="No se pudo guardar la sección">
+            <generic-callout tone="red" [title]="'courses.sectionEditor.saveErrorTitle' | t">
               <p>{{ requestError() }}</p>
             </generic-callout>
           }
@@ -113,20 +121,22 @@ export interface TinyMceEditorConfig {
           <details class="settings-group" open>
             <summary class="group-heading">
               <div>
-                <h3 id="identity-title">Identificación</h3>
-                <p>Información principal que se muestra en el contenido del curso.</p>
+                <h3 id="identity-title">{{ 'courses.sectionEditor.identification' | t }}</h3>
+                <p>{{ 'courses.sectionEditor.identificationHint' | t }}</p>
               </div>
               <span class="group-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="group-content">
               <generic-input
-                label="Título"
+                [label]="'courses.sectionForm.title' | t"
                 [value]="title()"
                 [error]="titleError()"
                 [disabled]="saving()"
                 (valueChange)="title.set($event)"
               />
-              <label class="rich-text-label" for="section-description-editor">Descripción</label>
+              <label class="rich-text-label" for="section-description-editor">
+                {{ 'courses.sectionForm.description' | t }}
+              </label>
               <editor
                 id="section-description-editor"
                 licenseKey="gpl"
@@ -136,12 +146,9 @@ export interface TinyMceEditorConfig {
                 [ngModelOptions]="{ standalone: true }"
                 (ngModelChange)="setDescription($event)"
               />
-              <p class="field-help">
-                Podés aplicar formato, crear listas y tablas, e insertar enlaces y bloques de
-                código.
-              </p>
+              <p class="field-help">{{ 'courses.sectionEditor.descriptionHelp' | t }}</p>
               <generic-switch
-                label="Visible para estudiantes"
+                [label]="'courses.sectionForm.visible' | t"
                 [disabled]="saving()"
                 [checked]="isVisible()"
                 (checkedChange)="isVisible.set($event)"
@@ -152,29 +159,29 @@ export interface TinyMceEditorConfig {
           <details class="settings-group">
             <summary class="group-heading">
               <div>
-                <h3 id="presentation-title">Presentación</h3>
-                <p>Aspecto y comportamiento del bloque dentro del curso.</p>
+                <h3 id="presentation-title">{{ 'courses.sectionEditor.presentation' | t }}</h3>
+                <p>{{ 'courses.sectionEditor.presentationHint' | t }}</p>
               </div>
               <span class="group-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="group-content">
               <div class="settings-grid">
                 <generic-select
-                  label="Diseño"
-                  [options]="displayOptions"
+                  [label]="'courses.sectionEditor.design' | t"
+                  [options]="displayOptions()"
                   [value]="displayStyle()"
                   [disabled]="saving()"
                   (valueChange)="setDisplayStyle($event)"
                 />
                 <generic-input
-                  label="Color de la sección"
+                  [label]="'courses.sectionEditor.accentColor' | t"
                   type="color"
                   [value]="accentColor()"
                   [disabled]="saving()"
                   (valueChange)="accentColor.set($event)"
                 />
                 <generic-input
-                  label="Ícono"
+                  [label]="'courses.sectionEditor.icon' | t"
                   placeholder="book"
                   [value]="icon()"
                   [disabled]="saving()"
@@ -183,25 +190,25 @@ export interface TinyMceEditorConfig {
               </div>
               <div class="switch-grid">
                 <generic-switch
-                  label="Permitir plegar la sección"
+                  [label]="'courses.sectionEditor.collapsible' | t"
                   [disabled]="saving()"
                   [checked]="collapsible()"
                   (checkedChange)="setCollapsible($event)"
                 />
                 <generic-switch
-                  label="Iniciar plegada"
+                  [label]="'courses.sectionEditor.collapsedByDefault' | t"
                   [disabled]="saving() || !collapsible()"
                   [checked]="collapsedByDefault()"
                   (checkedChange)="collapsedByDefault.set($event)"
                 />
                 <generic-switch
-                  label="Mostrar resumen"
+                  [label]="'courses.sectionEditor.showDescription' | t"
                   [disabled]="saving()"
                   [checked]="showDescription()"
                   (checkedChange)="showDescription.set($event)"
                 />
                 <generic-switch
-                  label="Mostrar cantidad de actividades"
+                  [label]="'courses.sectionEditor.showActivityCount' | t"
                   [disabled]="saving()"
                   [checked]="showActivityCount()"
                   (checkedChange)="showActivityCount.set($event)"
@@ -217,10 +224,10 @@ export interface TinyMceEditorConfig {
               [disabled]="saving()"
               (click)="cancelled.emit()"
             >
-              Cancelar
+              {{ 'courses.common.cancel' | t }}
             </generic-button>
             <generic-button type="submit" variant="primary" [disabled]="saving()">
-              {{ saving() ? 'Guardando...' : 'Guardar cambios' }}
+              {{ (saving() ? 'courses.common.saving' : 'courses.sectionForm.saveChanges') | t }}
             </generic-button>
           </div>
         </form>
@@ -351,6 +358,8 @@ export class SectionSettingsEditorComponent {
   readonly contentDeleteRequested = output<string>();
   readonly activeTabChanged = output<'settings' | 'resources'>();
 
+  private readonly i18n = inject(I18nPort);
+
   readonly title = linkedSignal(() => this.section().title);
   readonly description = linkedSignal(() => this.section().description ?? '');
   readonly isVisible = linkedSignal(() => this.section().isVisible);
@@ -372,24 +381,41 @@ export class SectionSettingsEditorComponent {
   );
   readonly activeTab = linkedSignal(() => this.initialTab());
 
-  readonly editorTabs: GenericTabItem[] = [
-    { id: 'settings', label: 'Configuración' },
-    { id: 'resources', label: 'Subir recursos', icon: 'upload' },
-  ];
-  readonly moreItems: GenericMenuItem[] = [
-    { id: 'permissions', label: 'Permisos', disabled: true },
-    { id: 'cohorts', label: 'Cohortes', disabled: true },
-    { id: 'filters', label: 'Filtros', disabled: true },
-    { id: 'restore', label: 'Restaurar sección', disabled: true },
-    { id: 'learning-plans', label: 'Plantillas de plan de aprendizaje', disabled: true },
-    { id: 'competencies', label: 'Marcos de competencias', disabled: true },
-    { id: 'content-bank', label: 'Banco de contenidos', disabled: true },
-  ];
-  readonly displayOptions: GenericSelectOption[] = [
-    { value: 'CARD', label: 'Tarjeta' },
-    { value: 'BANNER', label: 'Banner destacado' },
-    { value: 'COMPACT', label: 'Compacta' },
-  ];
+  readonly editorTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'settings', label: this.i18n.t('courses.sectionEditor.tabs.settings') },
+      {
+        id: 'resources',
+        label: this.i18n.t('courses.sectionEditor.tabs.resources'),
+        icon: 'upload',
+      },
+    ];
+  });
+  readonly moreItems = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    const items: [string, string][] = [
+      ['permissions', 'permissions'],
+      ['cohorts', 'cohorts'],
+      ['filters', 'filters'],
+      ['restore', 'restore'],
+      ['learning-plans', 'learningPlans'],
+      ['competencies', 'competencies'],
+      ['content-bank', 'contentBank'],
+    ];
+    return items.map(([id, key]) => ({
+      id,
+      label: this.i18n.t(`courses.sectionEditor.moreItems.${key}`),
+      disabled: true,
+    }));
+  });
+  readonly displayOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return (['CARD', 'BANNER', 'COMPACT'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`courses.sectionEditor.displayOptions.${value}`),
+    }));
+  });
   readonly editorConfig: TinyMceEditorConfig = {
     base_url: '/tinymce',
     suffix: '.min',
@@ -470,7 +496,7 @@ export class SectionSettingsEditorComponent {
     event.preventDefault();
     const title = this.title().trim();
     if (!title) {
-      this.titleError.set('El título es obligatorio.');
+      this.titleError.set(this.i18n.t('courses.sectionForm.errors.titleRequired'));
       return;
     }
     this.titleError.set('');

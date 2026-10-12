@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportSummaryComponent } from './csv-import-summary.component';
 
@@ -46,6 +47,7 @@ describe('CsvImportSummaryComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [CsvImportSummaryComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(CsvImportSummaryComponent);

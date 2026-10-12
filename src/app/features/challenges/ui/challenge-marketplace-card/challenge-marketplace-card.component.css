@@ -51,6 +51,7 @@ generic-card {
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  gap: 0.5rem;
   min-height: 2rem;
   border-top: 1px solid var(--tpi-border);
   padding-top: 0.75rem;

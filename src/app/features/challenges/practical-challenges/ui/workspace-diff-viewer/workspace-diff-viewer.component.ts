@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 import { GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { WorkspaceFileDiffKind, diffFiles } from '../../data-access/workspace-draft.store';
 import { MonacoDiffEditorComponent } from '../monaco/monaco-diff-editor.component';
@@ -27,12 +36,12 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
 @Component({
   selector: 'app-workspace-diff-viewer',
   standalone: true,
-  imports: [GenericEmptyState, MonacoDiffEditorComponent],
+  imports: [GenericEmptyState, MonacoDiffEditorComponent, TPipe],
   template: `
     @if (changes().length === 0) {
       <generic-empty-state
-        title="Sin diferencias"
-        description="El borrador local coincide con la última versión guardada."
+        [title]="'practicalUi.diff.emptyTitle' | t"
+        [description]="'practicalUi.diff.emptyDescription' | t"
       />
     } @else {
       <div class="diff-viewer__tabs" role="tablist">
@@ -60,7 +69,7 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
           [language]="language()"
         />
       } @placeholder {
-        <div class="diff-viewer__loading">Preparando el comparador…</div>
+        <div class="diff-viewer__loading">{{ 'practicalUi.diff.loading' | t }}</div>
       }
     }
   `,
@@ -138,6 +147,8 @@ const contentOf = (files: readonly WorkspaceFileDto[], path: string | undefined)
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class WorkspaceDiffViewerComponent {
+  protected readonly i18n = inject(I18nPort);
+
   /**
    * Files of the saved version.
    */
@@ -205,13 +216,7 @@ export class WorkspaceDiffViewerComponent {
    * @returns the localized label
    */
   kindLabel(kind: WorkspaceFileDiffKind): string {
-    switch (kind) {
-      case 'added':
-        return 'Nuevo';
-      case 'removed':
-        return 'Quitado';
-      default:
-        return 'Modificado';
-    }
+    this.i18n.lang();
+    return this.i18n.t(`practicalUi.diffKind.${kind}`);
   }
 }
