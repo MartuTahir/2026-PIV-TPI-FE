@@ -22,19 +22,19 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
     label: 'Activa',
     tone: 'green',
     icon: 'check',
-    ariaLabel: 'Estado de la cohorte: Activa',
+    ariaLabel: 'Estado del curso: Activa',
   },
   DRAFT: {
     label: 'Borrador',
     tone: 'gold',
     icon: 'clock',
-    ariaLabel: 'Estado de la cohorte: Borrador',
+    ariaLabel: 'Estado del curso: Borrador',
   },
   ARCHIVED: {
     label: 'Archivada',
     tone: 'neutral',
     icon: 'folder',
-    ariaLabel: 'Estado de la cohorte: Archivada',
+    ariaLabel: 'Estado del curso: Archivada',
   },
 };
 
@@ -70,7 +70,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
             {{ displayName() }}
           </h2>
           @if (displayName() !== cohort().courseBaseName) {
-            <p class="course-base-name">{{ cohort().courseBaseName }}</p>
+            <p class="course-base-name">Materia: {{ cohort().courseBaseName }}</p>
           }
         </div>
 
@@ -90,8 +90,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       </header>
 
       <div class="card-body">
-        @if (settings().description) {
-          <p class="course-description">{{ settings().description }}</p>
+        @if (shortDescription()) {
+          <p class="course-description cohort-short-desc">{{ shortDescription() }}</p>
         }
 
         <div class="meta-chips-grid">
@@ -187,37 +187,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
           >
             Ver curso
           </generic-button>
-
-          @if (canMutate()) {
-            @if (cohort().status === 'DRAFT') {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                class="btn-delete"
-                [attr.aria-label]="'Dar de baja borrador de ' + displayName()"
-                (click)="onDeleteCohort()"
-              >
-                Dar de baja
-              </generic-button>
-            }
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="'Clonar cohorte ' + displayName()"
-              (click)="onCloneCohort()"
-            >
-              Clonar
-            </generic-button>
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [attr.aria-label]="'Gestionar cohorte ' + displayName()"
-              (click)="onManageCohort()"
-            >
-              Gestionar
-            </generic-button>
-          } @else {
-            <span class="read-only-indicator" aria-label="Modo solo lectura">Solo lectura</span>
+          @if (!canMutate()) {
+            <span class="read-only-indicator">Solo lectura</span>
           }
         </div>
       </footer>
@@ -537,6 +508,15 @@ export class CohortCardComponent {
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly color = computed(() => this.settings().color);
+  readonly shortDescription = computed<string>(() => {
+    return (
+      this.cohort().shortDescription ??
+      this.settings().shortDescription ??
+      this.cohort().courseBaseShortDescription ??
+      this.settings().description ??
+      ''
+    );
+  });
 
   readonly statusInfo = computed<StatusConfig>(() => {
     return STATUS_CONFIGS[this.cohort().status] ?? STATUS_CONFIGS.DRAFT;

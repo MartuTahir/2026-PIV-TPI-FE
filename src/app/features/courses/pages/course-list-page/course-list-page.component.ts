@@ -204,9 +204,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   (viewCohort)="onViewCohort($event)"
-                  (manageCohort)="onManageCohort($event)"
-                  (cloneCohort)="onCloneCohort($event)"
-                  (deleteCohort)="onDeleteCohort($event)"
                 />
               }
             </div>
