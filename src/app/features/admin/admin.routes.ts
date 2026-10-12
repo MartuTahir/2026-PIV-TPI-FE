@@ -137,12 +137,18 @@ export const ADMIN_ROUTES: Routes = [
           },
           {
             path: 'domains/:domain',
-            loadComponent: loadPlaceholder,
+            loadComponent: () =>
+              import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
+                m => m.DomainDetailPageComponent,
+              ),
             data: { sectionTitle: 'Detalle del dominio' },
           },
           {
             path: 'domains',
-            loadComponent: loadPlaceholder,
+            loadComponent: () =>
+              import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
+                m => m.DomainsRankingPageComponent,
+              ),
             data: { sectionTitle: 'Consumo por dominio' },
           },
           {

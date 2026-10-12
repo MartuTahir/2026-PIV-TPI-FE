@@ -1,0 +1,286 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+
+import { GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
+
+import { TPipe } from '../../../../../../core/i18n';
+
+import { ConsumptionFilters } from '../../data-access/ai-consumption.models';
+import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
+import { toConsumptionProblem } from '../../data-access/consumption-error';
+import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
+import { DomainCostShareChartComponent } from '../../ui/domain-cost-share-chart/domain-cost-share-chart.component';
+import { DomainsRankingCardsComponent } from '../../ui/domains-ranking-cards/domains-ranking-cards.component';
+import { DomainsRankingTableComponent } from '../../ui/domains-ranking-table/domains-ranking-table.component';
+import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
+
+/**
+ * Container page for the AI consumption ranking by functional domain (Prompt 3).
+ * Manages query parameters, reactive filters and delegates visual presentation
+ * to presentational components (chart, table, cards, states).
+ */
+@Component({
+  selector: 'app-domains-ranking-page',
+  standalone: true,
+  imports: [
+    GenericViewToggle,
+    TPipe,
+    ConsumptionStateComponent,
+    DomainCostShareChartComponent,
+    DomainsRankingCardsComponent,
+    DomainsRankingTableComponent,
+    EstimatedAmountsNoteComponent,
+  ],
+  template: `
+    <section class="domains-ranking-page" aria-labelledby="domains-page-title">
+      <header class="page-header">
+        <div>
+          <h2 id="domains-page-title" class="page-title">
+            {{ 'admin.aiConsumption.domainsRanking.title' | t }}
+          </h2>
+          <p class="page-subtitle">
+            {{ 'admin.aiConsumption.domainsRanking.subtitle' | t }}
+          </p>
+        </div>
+
+        <div class="header-actions">
+          <generic-view-toggle
+            [(mode)]="viewMode"
+            [groupLabel]="'admin.aiConsumption.domainsRanking.viewMode' | t"
+            [cardsLabel]="'admin.aiConsumption.domainsRanking.viewCards' | t"
+            [listLabel]="'admin.aiConsumption.domainsRanking.viewList' | t"
+          />
+        </div>
+      </header>
+
+      <div class="filters-bar" role="search" aria-label="Filtros de consumo">
+        <div class="filter-field">
+          <label for="filter-from" class="filter-label">
+            {{ 'admin.aiConsumption.domainsRanking.filterFrom' | t }}
+          </label>
+          <input
+            id="filter-from"
+            type="date"
+            class="filter-input"
+            [value]="from() ?? ''"
+            (change)="onFromChange($event)"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="filter-to" class="filter-label">
+            {{ 'admin.aiConsumption.domainsRanking.filterTo' | t }}
+          </label>
+          <input
+            id="filter-to"
+            type="date"
+            class="filter-input"
+            [value]="to() ?? ''"
+            (change)="onToChange($event)"
+          />
+        </div>
+
+        <div class="filter-checkbox-field">
+          <label class="checkbox-label">
+            <input
+              type="checkbox"
+              class="checkbox-control"
+              [checked]="includeNonAi()"
+              (change)="onIncludeNonAiChange($event)"
+            />
+            <span>{{ 'admin.aiConsumption.domainsRanking.includeNonAi' | t }}</span>
+          </label>
+        </div>
+      </div>
+
+      <app-consumption-state
+        [loading]="query.isLoading()"
+        [problem]="problem()"
+        [empty]="items().length === 0"
+        [emptyTitleKey]="'admin.aiConsumption.domainsRanking.emptyTitle'"
+        [emptyDescriptionKey]="'admin.aiConsumption.domainsRanking.emptyDescription'"
+        (retry)="query.reload()"
+      >
+        <app-estimated-amounts-note />
+
+        <app-domain-cost-share-chart [items]="items()" />
+
+        @if (viewMode() === 'list') {
+          <app-domains-ranking-table [items]="items()" [filters]="filters()" />
+        } @else {
+          <app-domains-ranking-cards [items]="items()" [filters]="filters()" />
+        }
+      </app-consumption-state>
+    </section>
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .domains-ranking-page {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .page-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin: 0 0 0.25rem 0;
+      color: var(--tpi-text, #f8fafc);
+    }
+    .page-subtitle {
+      font-size: 0.875rem;
+      color: var(--tpi-text-secondary, #94a3b8);
+      margin: 0;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .filters-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: 1rem;
+      background: var(--tpi-surface, #1e1f21);
+      border: 1px solid var(--tpi-border, #282f3d);
+      border-radius: 6px;
+    }
+    .filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .filter-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--tpi-text-secondary, #94a3b8);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .filter-input {
+      background: var(--tpi-surface-alt, #18191b);
+      border: 1px solid var(--tpi-border, #282f3d);
+      border-radius: 4px;
+      color: var(--tpi-text, #f8fafc);
+      padding: 0.45rem 0.65rem;
+      font-size: 0.875rem;
+      font-family: inherit;
+    }
+    .filter-input:focus-visible {
+      outline: 2px solid var(--tpi-primary, #60a5fa);
+      outline-offset: 1px;
+    }
+    .filter-checkbox-field {
+      display: flex;
+      align-items: center;
+      padding-bottom: 0.45rem;
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      color: var(--tpi-text, #f8fafc);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-control {
+      cursor: pointer;
+      accent-color: var(--tpi-primary, #60a5fa);
+      width: 1rem;
+      height: 1rem;
+    }
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DomainsRankingPageComponent {
+  private readonly service = inject(AiConsumptionService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+
+  readonly viewMode = signal<ViewMode>('list');
+  readonly from = signal<string | undefined>(undefined);
+  readonly to = signal<string | undefined>(undefined);
+  readonly includeNonAi = signal(false);
+
+  readonly filters = computed<ConsumptionFilters>(() => ({
+    from: this.from(),
+    to: this.to(),
+    includeNonAi: this.includeNonAi(),
+  }));
+
+  readonly query = this.service.domainsResource(this.filters);
+
+  readonly items = computed(() => this.query.value()?.items ?? []);
+
+  readonly problem = computed(() => {
+    const error = this.query.error();
+    return error ? toConsumptionProblem(error) : null;
+  });
+
+  constructor() {
+    // Read initial query params from the URL snapshot
+    const q = this.route.snapshot.queryParamMap;
+    const initialFrom = q.get('from');
+    const initialTo = q.get('to');
+    const initialInclude = q.get('include_non_ai');
+    const initialView = q.get('view');
+
+    if (initialFrom) this.from.set(initialFrom);
+    if (initialTo) this.to.set(initialTo);
+    if (initialInclude === 'true') this.includeNonAi.set(true);
+    if (initialView === 'cards' || initialView === 'list') this.viewMode.set(initialView);
+
+    // Sync state changes to URL query parameters
+    effect(() => {
+      const currentFilters = this.filters();
+      const currentView = this.viewMode();
+      const params: Record<string, string | number | boolean> = {
+        ...toFilterParams(currentFilters),
+      };
+      if (currentView !== 'list') {
+        params['view'] = currentView;
+      }
+
+      untracked(() => {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: params,
+          replaceUrl: true,
+        });
+      });
+    });
+  }
+
+  protected onFromChange(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.from.set(val ? val : undefined);
+  }
+
+  protected onToChange(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.to.set(val ? val : undefined);
+  }
+
+  protected onIncludeNonAiChange(event: Event): void {
+    this.includeNonAi.set((event.target as HTMLInputElement).checked);
+  }
+}

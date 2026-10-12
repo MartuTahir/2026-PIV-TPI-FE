@@ -28,6 +28,8 @@ import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-d
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 import { AiConsumptionLayoutComponent } from './slices/17-ai-consumption/pages/ai-consumption-layout/ai-consumption-layout.component';
+import { DomainDetailPageComponent } from './slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component';
+import { DomainsRankingPageComponent } from './slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
   route => route.path === '' && Boolean(route.children),
@@ -333,10 +335,17 @@ describe('AI usage routes (17-ai-consumption)', () => {
   });
 
   for (const [path, title] of SCREENS) {
-    it(`declares "${path}" as a screen of the tab, a placeholder until its owner swaps it`, async () => {
+    it(`declares "${path}" as a screen of the tab`, async () => {
       const screen = consumptionRoute().children?.find(child => child.path === path);
 
-      expect(await screen?.loadComponent?.()).toBe(AdminRoutePlaceholderComponent);
+      const expectedComponent: Type<unknown> =
+        path === 'domains'
+          ? DomainsRankingPageComponent
+          : path === 'domains/:domain'
+            ? DomainDetailPageComponent
+            : AdminRoutePlaceholderComponent;
+
+      expect(await screen?.loadComponent?.()).toBe(expectedComponent);
       expect(screen?.data?.['sectionTitle']).toBe(title);
     });
   }
