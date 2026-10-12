@@ -10,6 +10,7 @@ export type Biome =
   | 'Snow'
   | 'Nether'
   | 'Space'
+  | 'Japan'
   | 'Cyberpunk'
   | 'Zombie'
   | 'Cemetery'
