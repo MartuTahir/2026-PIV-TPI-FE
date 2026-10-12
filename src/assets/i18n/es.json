@@ -2296,6 +2296,48 @@
         "LOCKED": "Bloqueada"
       }
     },
+    "aiConsumption": {
+      "estimated": {
+        "title": "Importes estimados",
+        "body": "Los costos se calculan con los tokens y la tabla de precios, así que pueden diferir de la factura del proveedor."
+      },
+      "state": {
+        "loading": "Cargando el consumo de IA…",
+        "errorTitle": "No se pudo cargar el consumo",
+        "deniedTitle": "No tenés acceso al consumo de IA",
+        "retry": "Reintentar",
+        "retryAfter": "Podés reintentar en {{ seconds }} segundos.",
+        "emptyTitle": "No hay consumo para mostrar",
+        "emptyDescription": "No se registró consumo de IA con estos filtros."
+      },
+      "errors": {
+        "forbidden": "No tenés permisos para ver el consumo de IA.",
+        "notFound": "No encontramos lo que buscabas.",
+        "invalidParameter": "Revisá los filtros: alguno no es válido.",
+        "invalidParameterNamed": "Revisá el filtro «{{ parameter }}»: no es válido.",
+        "invalidAmount": "El monto no es válido. Usá 0 o más, con hasta 4 decimales.",
+        "invalidAmountMinimum": "El monto no puede ser menor a {{ minimum }}, lo ya consumido o asignado.",
+        "idempotencyConflict": "Ese envío ya se registró con otros datos. Revisalos y volvé a enviar.",
+        "budgetExceeded": "El monto supera lo disponible en el curso.",
+        "budgetExceededAvailable": "El monto supera lo disponible en el curso: quedan {{ available }}.",
+        "dependencyUnavailable": "El servicio de IA no responde en este momento.",
+        "unauthenticated": "Tu sesión expiró. Iniciá sesión de nuevo.",
+        "network": "No hay conexión con el servidor.",
+        "unexpected": "Ocurrió un error inesperado. Probá de nuevo más tarde."
+      },
+      "domains": {
+        "tutor": "Tutor IA",
+        "agent": "Agente",
+        "personalizedChallenge": "Desafíos personalizados",
+        "evaluator": "Evaluador",
+        "rag": "Búsqueda en materiales (RAG)",
+        "moderation": "Moderación",
+        "generator": "Generador de contenidos",
+        "openAnswerGrader": "Corrección de respuestas abiertas",
+        "platform": "Plataforma",
+        "unattributed": "Sin dominio informado"
+      }
+    },
     "backoffice": {
       "title": "Backoffice",
       "nav": {
@@ -2306,6 +2348,7 @@
         "accounts": "Cuentas",
         "config": "Configuración",
         "ai": "IA",
+        "aiUsage": "Consumo de IA",
         "monitoring": "Monitoreo",
         "reports": "Reportes y auditoría"
       },
@@ -2316,6 +2359,11 @@
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
+        "aiSummary": "Resumen",
+        "aiProviders": "Saldo por proveedor",
+        "aiDomains": "Dominios",
+        "aiTimeseries": "Evolución del costo",
+        "aiUsers": "Usuarios y cursos",
         "alerts": "Alertas y umbrales",
         "ingestion": "Monitor de datos",
         "teacherPanel": "Panel docente",
@@ -2327,6 +2375,7 @@
         "parameterHistory": "Historial de {{ name }}",
         "goldenSetRuns": "Corridas de calibración",
         "goldenSetCases": "Casos del golden set",
+        "aiDomain": "{{ name }}",
         "course": "Curso {{ name }}",
         "userCreate": "Nuevo administrador",
         "userRole": "Cambiar rol"
