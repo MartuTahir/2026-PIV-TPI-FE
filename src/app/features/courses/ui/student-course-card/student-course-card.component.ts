@@ -233,10 +233,10 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
           }
 
           @if (course().period) {
-            <p class="tile-period" [attr.aria-label]="'courses.card.periodAria' | t">
+            <div class="tile-period" role="group" [attr.aria-label]="'courses.card.periodAria' | t">
               <generic-icon name="clock" [size]="16" />
               <span class="dates-text">{{ course().period }}</span>
-            </p>
+            </div>
           }
 
           @if (course().professors && course().professors!.length > 0) {
@@ -256,7 +256,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
                   </span>
                 }
               </span>
-              <span class="team-summary">{{ teamSummary() }}</span>
+              <span class="team-summary" aria-hidden="true">{{ teamSummary() }}</span>
+              <span class="visually-hidden">{{ teamNames() }}</span>
             </div>
           }
 
@@ -389,11 +390,12 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
       .tile-card:hover {
         transform: translateY(-2px);
+        box-shadow: var(--shadow-card, 0 8px 18px -8px rgb(0 0 0 / 35%));
       }
 
       :root:not([data-appearance='sober']) .tile-card:hover {
         transform: translate(-2px, -2px);
-        box-shadow: 5px 5px 0 #000;
+        box-shadow: 5px 5px 0 var(--tpi-text);
       }
 
       @media (prefers-reduced-motion: no-preference) {
@@ -500,6 +502,15 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 
       .avatar-stack .prof-avatar + .prof-avatar {
         margin-left: -0.4rem;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .team-summary {
@@ -823,13 +834,17 @@ export class StudentCourseCardComponent {
     return this.course().modality ?? '';
   });
 
-  protected readonly teamNames = computed(() =>
-    (this.course().professors ?? []).map(prof => prof.name).join(', '),
+  private readonly teamLabels = computed(() =>
+    (this.course().professors ?? [])
+      .map(prof => prof.name.trim() || prof.email?.trim() || '')
+      .filter(label => label.length > 0),
   );
+
+  protected readonly teamNames = computed(() => this.teamLabels().join(', '));
 
   /** "Ana, Beto +1": the first two names and how many more there are. */
   protected readonly teamSummary = computed(() => {
-    const names = (this.course().professors ?? []).map(prof => prof.name);
+    const names = this.teamLabels();
     const rest = names.length - 2;
     return names.slice(0, 2).join(', ') + (rest > 0 ? ` +${rest}` : '');
   });

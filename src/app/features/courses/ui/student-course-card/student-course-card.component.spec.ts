@@ -77,6 +77,27 @@ describe('StudentCourseCardComponent', () => {
     });
   }
 
+  it('exposes the period as a labelled group', () => {
+    const period = element().querySelector('.tile-period');
+    expect(period?.getAttribute('role')).toBe('group');
+    expect(period?.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('reads every teacher to assistive tech while the visible summary stays compact', () => {
+    fixture.componentRef.setInput('course', {
+      ...course,
+      professors: [{ name: 'Ana' }, { name: '  ', email: 'beto@utn.edu.ar' }, { name: 'Carla' }],
+    });
+    fixture.detectChanges();
+
+    const summary = element().querySelector('.team-summary');
+    expect(summary?.getAttribute('aria-hidden')).toBe('true');
+    expect(summary?.textContent?.trim()).toBe('Ana, beto@utn.edu.ar +1');
+    expect(element().querySelector('.tile-team .visually-hidden')?.textContent).toBe(
+      'Ana, beto@utn.edu.ar, Carla',
+    );
+  });
+
   it('emits the cohort id once when continuing from the grid', () => {
     const opened: string[] = [];
     fixture.componentInstance.opened.subscribe(id => opened.push(id));

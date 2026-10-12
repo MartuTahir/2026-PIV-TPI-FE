@@ -181,10 +181,11 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
       flex: 0 1 15rem;
     }
 
-    /* The cards are square: narrower columns keep them from turning into tall blocks. */
+    /* The cards are square: capped columns keep one or two courses from stretching into huge squares. */
     .courses-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 24rem));
+      justify-content: start;
       gap: 1.5rem;
     }
 
