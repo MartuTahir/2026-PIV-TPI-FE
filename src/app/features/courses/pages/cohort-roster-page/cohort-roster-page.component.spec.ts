@@ -43,16 +43,16 @@ class CohortContextFacadeStub {
 class RosterFacadeStub {
   readonly students = signal<RosterStudent[]>([
     {
+      institutionalEmail: 'pgonzalez@alumnos.frc.utn.edu.ar',
       studentNumber: '11999',
-      firstName: 'Patricia',
-      lastName: 'Gonzalez',
-      institutionalEmail: 'pgonzalez@academia.utn.edu.ar',
+      originChannel: 'CSV_PROFESOR',
+      status: 'APPROVED',
     },
     {
+      institutionalEmail: 'mrodriguez@alumnos.frc.utn.edu.ar',
       studentNumber: '11998',
-      firstName: 'Mariana',
-      lastName: 'Rodriguez',
-      institutionalEmail: 'mrodriguez@academia.utn.edu.ar',
+      originChannel: 'CSV_PROFESOR',
+      status: 'APPROVED',
     },
   ]);
   readonly searchTerm = signal('');
@@ -218,39 +218,44 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('generic-pagination')).toBeNull();
   });
 
-  it('renders the import and export actions when canWrite is true', () => {
+  it('renders accessible "Importar padrón" and "Exportar CSV" buttons when canWrite is true', () => {
     const toolbar = compiled.querySelector('.roster-toolbar');
+    expect(toolbar?.textContent).toContain('Importar padrón');
+    expect(toolbar?.textContent).toContain('Exportar CSV');
     expect(toolbar?.textContent).toContain('alumnos en el padrón');
 
-    const importButton = fixture.debugElement
-      .queryAll(By.css('.header-actions generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón CSV'));
-    expect(importButton).toBeDefined();
+    const toolbarButtons = fixture.debugElement
+      .queryAll(By.css('.roster-toolbar generic-button'))
+      .map(btn => (btn.nativeElement as HTMLElement).textContent ?? '');
+    expect(toolbarButtons.some(text => text.includes('Importar padrón'))).toBe(true);
+    expect(toolbarButtons.some(text => text.includes('Exportar CSV'))).toBe(true);
     expect(compiled.querySelector('app-roster-table')).not.toBeNull();
   });
 
-  it('offers import and export actions directly, without a chooser modal', () => {
-    const labels = fixture.debugElement
-      .queryAll(By.css('.header-actions generic-button'))
-      .map(btn => (btn.nativeElement as HTMLElement).textContent?.trim());
-    expect(labels).toContain('Importar padrón CSV');
-    expect(labels).toContain('Exportar padrón CSV');
-    expect(fixture.debugElement.query(By.css('generic-modal'))).toBeNull();
-  });
-
-  it('navigates to the import page when "Importar padrón CSV" is clicked', () => {
+  it('opens the upload popup when "Importar padrón" is clicked without navigating away', () => {
     let navigatedUrl: unknown[] = [];
     router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
       navigatedUrl = [...commands];
       return Promise.resolve(true);
     };
 
-    component.goToImport();
-    expect(navigatedUrl).toEqual(['/courses', 'cohort-101', 'import']);
+    expect(component.isUploadModalOpen()).toBe(false);
+
+    fixture.debugElement
+      .queryAll(By.css('.roster-toolbar generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Importar padrón'))
+      ?.triggerEventHandler('click', undefined);
+
+    expect(component.isUploadModalOpen()).toBe(true);
+    // Import happens in the shared popup, so the page must not navigate away.
+    expect(navigatedUrl).toEqual([]);
   });
 
-  it('exports the full roster as a CSV file when "Exportar padrón CSV" is clicked', () => {
-    component.exportRoster();
+  it('exports the full roster as a CSV file when "Exportar CSV" is clicked', () => {
+    fixture.debugElement
+      .queryAll(By.css('.roster-toolbar generic-button'))
+      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Exportar CSV'))
+      ?.triggerEventHandler('click', undefined);
     fixture.detectChanges();
 
     expect(saveSpy.mock.calls.length).toBe(1);
@@ -270,29 +275,15 @@ describe('CohortRosterPageComponent', () => {
     expect(callout?.textContent).toContain('No se pudo exportar el padrón');
   });
 
-  it('navigates back to the cohort detail', () => {
-    let navigatedUrl: unknown[] = [];
-    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
-      navigatedUrl = [...commands];
-      return Promise.resolve(true);
-    };
-
-    fixture.debugElement
-      .queryAll(By.css('generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('Volver al detalle'))
-      ?.triggerEventHandler('click', undefined);
-
-    expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
-  });
-
   it('hides the import and export buttons when canWrite is false', () => {
     cohortFacade.canWrite.set(false);
     fixture.detectChanges();
 
-    const cargarButton = fixture.debugElement
+    const toolbarButtons = fixture.debugElement
       .queryAll(By.css('.roster-toolbar generic-button'))
-      .find(btn => (btn.nativeElement as HTMLElement).textContent?.includes('padrón CSV'));
-    expect(cargarButton).toBeUndefined();
+      .map(btn => (btn.nativeElement as HTMLElement).textContent ?? '');
+    expect(toolbarButtons.some(text => text.includes('Importar padrón'))).toBe(false);
+    expect(toolbarButtons.some(text => text.includes('Exportar CSV'))).toBe(false);
   });
 
   it('surfaces ApiError detail when CSV export fails with ProblemDetails', () => {

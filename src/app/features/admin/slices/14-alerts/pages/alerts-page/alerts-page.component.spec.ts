@@ -1,27 +1,30 @@
-import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { Alert, AlertThreshold } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
 import { AlertsPageComponent } from './alerts-page.component';
 
 class AlertsServiceStub {
+  readonly thresholdsSignal: WritableSignal<AlertThreshold[]> = signal<AlertThreshold[]>([
+    {
+      id: 'th-1',
+      indicator: 'FAILURE_RATE',
+      courseId: null,
+      minValue: 0,
+      maxValue: 30,
+      enabled: true,
+      createdAt: '2026-10-07T12:00:00Z',
+      updatedAt: null,
+    },
+  ]);
+
   readonly thresholdsResource = (): HttpResourceRef<AlertThreshold[] | undefined> =>
     ({
-      value: signal<AlertThreshold[]>([
-        {
-          id: 'th-1',
-          indicator: 'FAILURE_RATE',
-          courseId: null,
-          minValue: 0,
-          maxValue: 30,
-          enabled: true,
-          createdAt: '2026-10-07T12:00:00Z',
-          updatedAt: null,
-        },
-      ]),
+      value: this.thresholdsSignal,
       isLoading: signal(false),
       error: signal(null),
       status: signal('resolved'),
@@ -129,6 +132,47 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackSuccess()).toBe('Evaluación de umbrales ejecutada con éxito.');
   });
 
+  it('triggerEvaluation_whenNoThresholdsExist_disablesButtonWithTooltip', () => {
+    const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    stub.thresholdsSignal.set([]);
+    fixture.detectChanges();
+
+    expect(component.hasEnabledThresholds()).toBe(false);
+    expect(component.isEvaluationDisabled()).toBe(true);
+    expect(component.evaluationButtonTitle()).toBe('No hay umbrales habilitados para evaluar.');
+
+    const evalBtn = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.header-actions generic-button button',
+    )[0] as HTMLButtonElement;
+    expect(evalBtn.disabled).toBe(true);
+  });
+
+  it('triggerEvaluation_whenAllThresholdsDisabled_disablesButtonWithTooltip', () => {
+    const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    stub.thresholdsSignal.set([
+      {
+        id: 'th-1',
+        indicator: 'FAILURE_RATE',
+        courseId: null,
+        minValue: 0,
+        maxValue: 30,
+        enabled: false,
+        createdAt: '2026-10-07T12:00:00Z',
+        updatedAt: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(component.hasEnabledThresholds()).toBe(false);
+    expect(component.isEvaluationDisabled()).toBe(true);
+    expect(component.evaluationButtonTitle()).toBe('No hay umbrales habilitados para evaluar.');
+
+    const evalBtn = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.header-actions generic-button button',
+    )[0] as HTMLButtonElement;
+    expect(evalBtn.disabled).toBe(true);
+  });
+
   it('opens delete confirmation modal and executes delete', () => {
     const threshold: AlertThreshold = {
       id: 'th-1',
@@ -164,5 +208,73 @@ describe('AlertsPageComponent', () => {
 
     component.resolveAlert(alert);
     expect(component.feedbackSuccess()).toBe('La alerta ha sido marcada como resuelta.');
+  });
+
+  it('saveThreshold_duplicateConflict409_displaysConflictErrorMessageAndKeepsPanelOpen', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    vi.spyOn(service, 'createThreshold').mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { status: 409, error: 'Conflict', message: 'Duplicate threshold' },
+          }),
+      ),
+    );
+
+    // WHEN
+    component.openCreateModal();
+    component.saveThreshold({
+      indicator: 'FAILURE_RATE',
+      minValue: 0,
+      maxValue: 10,
+    });
+
+    // THEN
+    expect(component.feedbackError()).toBe(
+      'Ya existe un umbral configurado para ese indicador y curso.',
+    );
+    expect(component.isMutating()).toBe(false);
+    expect(component.isModalOpen()).toBe(true);
+  });
+
+  it('saveThreshold_genericError_displaysGenericErrorMessageAndKeepsPanelOpen', () => {
+    // GIVEN
+    const service = TestBed.inject(AlertsService);
+    vi.spyOn(service, 'createThreshold').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500, error: 'Server error' })),
+    );
+
+    // WHEN
+    component.openCreateModal();
+    component.saveThreshold({
+      indicator: 'FAILURE_RATE',
+      minValue: 0,
+      maxValue: 10,
+    });
+
+    // THEN
+    expect(component.feedbackError()).toBe('Ocurrió un error al guardar el umbral de alerta.');
+    expect(component.isMutating()).toBe(false);
+    expect(component.isModalOpen()).toBe(true);
+  });
+
+  it('openCreateModal_rendersCreationSidePanelWithProperLabelWithoutRedundantLandmark', () => {
+    // GIVEN
+    expect(component.isModalOpen()).toBe(false);
+
+    // WHEN
+    component.openCreateModal();
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.isModalOpen()).toBe(true);
+    expect(component.selectedThreshold()).toBeNull();
+    const aside = (fixture.nativeElement as HTMLElement).querySelector('aside.side-panel-area');
+    expect(aside).toBeTruthy();
+    expect(aside?.getAttribute('aria-label')).toBeNull();
+    const sidePanel = (fixture.nativeElement as HTMLElement).querySelector('app-side-panel');
+    expect(sidePanel?.getAttribute('aria-label')).toBe('Nuevo umbral de alerta');
   });
 });

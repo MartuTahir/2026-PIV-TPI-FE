@@ -652,8 +652,15 @@ describe('world-gen v2 (world per section)', () => {
     expect(at(wC1.islets)).toEqual(at(wP.islets));
     expect(at(wC1.ridge)).toEqual(at(wP.ridge));
     expect(wC1.roads).toEqual(wP.roads);
-    expect(wC1.modules).toEqual(wP.modules);
-    expect(wC1.attachments).toEqual(wP.attachments);
+    // Node buildings come from the graveyard kit: everything but their model stays the same.
+    // Market, flag and Biblioteca (`__` ids) keep the medieval pack, so those are compared whole.
+    const placed = <T extends { model: string; parts?: string[]; moduleId: string }>(
+      bs: T[],
+      fromKit: (b: T) => boolean,
+    ): unknown[] => bs.map(b => (fromKit(b) ? { ...b, model: '', parts: undefined } : b));
+    const isTower = (m: { moduleId: string }): boolean => !m.moduleId.startsWith('__');
+    expect(placed(wC1.modules, isTower)).toEqual(placed(wP.modules, isTower));
+    expect(placed(wC1.attachments, () => true)).toEqual(placed(wP.attachments, () => true));
     expect(wC1.castle).toEqual(wP.castle);
     expect([wC1.spawn, wC1.boundR]).toEqual([wP.spawn, wP.boundR]);
     // Only the librarian: keepers and annexes by character stay on the moon
@@ -747,6 +754,31 @@ describe('world-gen v2 (world per section)', () => {
       // Same seed, same layout: only the models change with the biome
       expect(w.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
     }
+  });
+
+  it('cemetery node buildings: a roofed crypt per challenge and tombs for the annexes, same tiles as meadow', () => {
+    const towersOf = (w: WorldLayout): WorldLayout['modules'] =>
+      w.modules.filter(m => !m.moduleId.startsWith('__'));
+    const graveyard = genSectionWorld(section({ biome: 'cemetery' }), 'a1');
+    const meadow = genSectionWorld(section({ biome: 'meadow' }), 'a1');
+    const kit = BIOME_BUILDINGS.cemetery!;
+    expect(towersOf(graveyard).every(t => t.model === kit.tower!.model)).toBe(true);
+    expect(towersOf(graveyard).every(t => t.parts === kit.tower!.parts)).toBe(true);
+    expect(graveyard.attachments.map(x => x.model)).toEqual(
+      graveyard.attachments.map((_, i) => kit.annexes![i % kit.annexes!.length]),
+    );
+    // Kit files must be lowercase .glb (an uppercase path 404s silently)
+    const kitFiles = [kit.tower!.model, ...kit.tower!.parts!, ...kit.annexes!];
+    expect(kitFiles.every(f => /\/decoration\/cemetery\/[a-z0-9_]+\.glb$/.test(f))).toBe(true);
+    // The annex tombs are not the props scattered as decor, so a chest is told apart from scenery
+    const decor = new Set(graveyard.decor.map(d => d.model));
+    expect(kitFiles.some(f => decor.has(f))).toBe(false);
+    // Same seed, same layout: only the models change with the biome
+    const tiles = (w: WorldLayout): number[][] => [
+      ...towersOf(w).map(t => [t.q, t.r, t.rotY]),
+      ...w.attachments.map(x => [x.q, x.r, x.rotY]),
+    ];
+    expect(tiles(graveyard)).toEqual(tiles(meadow));
   });
 
   it('the Biblioteca in every biome: its building and the librarian, but keepers only on the moon', () => {

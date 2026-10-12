@@ -115,4 +115,14 @@ describe('CohortSectionDetailPageComponent', () => {
     component.goBack();
     expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
   });
+
+  it('toggles subsection disclosure state', () => {
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+
+    component.setSubsectionOpen('subsection-1', false);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(false);
+
+    component.setSubsectionOpen('subsection-1', true);
+    expect(component.isSubsectionOpen('subsection-1')).toBe(true);
+  });
 });

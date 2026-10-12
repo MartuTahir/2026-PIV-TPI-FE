@@ -58,13 +58,13 @@ export interface BackendInventory {
 export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
 
 /**
- * Lives, balance and items of a student, as Roadmap reads them (`EquipSummaryResponse`).
- * It stays in camelCase on the wire until Roadmap accepts snake_case.
+ * Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). It stays in
+ * camelCase on the wire until Roadmap accepts snake_case. The response also carries the
+ * balance, which the screen reads from `/me` instead.
  */
 export interface BackendEquipSummary {
   currentLives: number;
   reservedLives: number;
-  availableBalance: number;
   /** Every item instance of the account, in any state. */
   items: BackendEquipSummaryItem[];
 }
@@ -128,4 +128,23 @@ export interface BackendItemHistoryEntry {
   consumedChallengeId: string | null;
   consumedDatetime: string | null;
   createdDatetime: string;
+}
+
+/** Kind of Market order a coin hold backs (`HoldOrderType`). */
+export type BackendHoldOrderType = 'DIRECT_PURCHASE' | 'AUCTION_BID';
+
+/** One PENDING coin hold of the student (`ActiveCoinHoldView`). */
+export interface BackendActiveCoinHold {
+  holdId: string;
+  orderId: string;
+  orderType: BackendHoldOrderType;
+  /** Coins held. */
+  amount: number;
+  /** When the reservation expires, ISO-8601 UTC. */
+  expiresAt: string;
+}
+
+/** PENDING coin holds of the student, soonest expiration first (`ActiveCoinHoldsResponse`). */
+export interface BackendActiveCoinHolds {
+  activeHolds: BackendActiveCoinHold[];
 }

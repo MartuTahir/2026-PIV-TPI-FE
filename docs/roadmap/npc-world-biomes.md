@@ -4,13 +4,13 @@ The hexagonal world (`/roadmap/play/:courseId/:sectionId`) renders one section a
 challenge node is a **tower** and the content nodes before it are its **chests**. The moon biome
 (`space`) is the prototype of a different way to play the same section:
 
-|                                  | Every other biome (today)                         | Moon (`space`)                                                |
-| -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------- |
-| Content nodes (PDF, video, link) | Chests along the road                             | No chests: the challenge's **keeper** hands them in a talk    |
-| Theoretical challenge            | Tower                                             | The keeper **is** the challenge (no tower drawn)              |
-| Practical challenge              | Tower                                             | Tower + keeper next to it; a locked tower says who to talk to |
-| Annexes already read             | Re-open the chest                                 | **Librarian** at the **Biblioteca** (every biome)             |
-| Node buildings                   | Medieval pack (cyberpunk: its own kit, see below) | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
+|                                  | Every other biome (today)                        | Moon (`space`)                                                |
+| -------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
+| Content nodes (PDF, video, link) | Chests along the road                            | No chests: the challenge's **keeper** hands them in a talk    |
+| Theoretical challenge            | Tower                                            | The keeper **is** the challenge (no tower drawn)              |
+| Practical challenge              | Tower                                            | Tower + keeper next to it; a locked tower says who to talk to |
+| Annexes already read             | Re-open the chest                                | **Librarian** at the **Biblioteca** (every biome)             |
+| Node buildings                   | Medieval pack (cyberpunk and cemetery: own kits) | Per-biome table (`BIOME_BUILDINGS`): radar tower              |
 
 Nothing changes in the backend: towers and chests keep the node ids, so reading an annex still
 calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detail (HU-05) and a
@@ -164,6 +164,58 @@ and hazed by the fog, so it reads as depth. No graphic violence (blood is a flat
 
 **Not done:** guardians and annexes handed by characters (as on the moon, HU-51) — optional task
 T-56.4.
+
+### Cemetery (HU-52)
+
+Biome `cemetery` (front `Cemetery`, editor option "🪦 Cementerio"). The backend stores it as
+`CEMETERY` (`Biome` enum, `section.biome`). It keeps the standard section layout (no keepers:
+chests, challenge towers and annexes as in the other non-moon biomes); only models and ambience
+change, so the seeded layout is the same as meadow's.
+
+**Assets** — `decoration/cemetery/` (Kenney _Graveyard Kit_ 5.0, **CC0**, with its `LICENSE.txt`):
+30 models sharing one texture (`textures/colormap.png`), **0.72 MB** in the repo. Files are
+renamed to lowercase snake_case and only the texture URI inside each `.glb` is lowercased; the
+geometry is unchanged. The kit is close to the hexagon pack's size, so the engine only fine-tunes
+each model (`CEMETERY_SCALE`, `CEMETERY_LIFT` in `world-3d.service.ts`; a model without an entry
+takes `CEMETERY_DEFAULT_SCALE`).
+
+**Buildings** (`BIOME_BUILDINGS.cemetery`): the challenge tower is a walled crypt
+(`crypt_small`) with its roof (`crypt_small_roof`) as a part. The kit's roof does not snap onto
+the walls by origin as the moon pieces do, so the engine seats it on top of the walls, measured
+from the model (`addParts`, `CEMETERY_ROOFS`). Annexes rotate between two tombs (`crypt_a`,
+`crypt_b`) and a stone altar (`altar_stone`); none of them is scattered as decor, so a chest is
+told apart from scenery. Castle, market, flag and Biblioteca keep the medieval pack.
+
+**Terrain and decor** (`world-gen.ts`): gravestones, crosses, autumn pines and rocks on free
+tiles; crypt, obelisk, fence, lamps and pumpkins on the peninsulas; a coffin and urns next to the
+market; bare mountains on the outer ring. A monument (`CEMETERY_LANDMARKS`) and a lit prop
+(`CEMETERY_LIGHTS`) are always placed, so the biome reads as a graveyard at a glance. Palette in
+`BIOME_STYLE.cemetery`: night sky, withered grass, dark earth path and murky water.
+
+**Ambience** (all in `world-3d.service.ts`):
+
+| Effect             | What it is                                                     | With **X** off       |
+| ------------------ | -------------------------------------------------------------- | -------------------- |
+| Ground mist        | 16 sprites drifting low over random tiles                      | Hidden               |
+| Will-o'-the-wisps  | 36 pale green points in a single draw call                     | Hidden               |
+| Lamp lights        | A point light and a glow on the first 3 lampposts and lanterns | Intensity 0, no glow |
+| Night sky, palette | Scenery, not an effect                                         | Stays                |
+
+The lights are turned off by intensity instead of visibility: hiding a light changes the light
+count and recompiles shaders. With reduced motion the mist, wisps and lamps stay but stop moving
+and flickering. The biome carries no information about progress.
+
+**Worlds hub:** the section's island has its own palette, a stone crypt on the peak tile and
+gravestones on the nature tile (`archipelago-3d.service.ts`); the card and the HUD show 🪦.
+
+Weight: measured from the file sizes of the models a unit's layout places (4 challenges, 8
+annexes; tiles, roads and the avatar are the same in every biome and are not counted, and it was
+not read from the Network tab): **1.29 MB against 2.04 MB for meadow, −37 %**, within the 10 %
+limit.
+
+**Not done:** keepers and annexes handed by characters (as on the moon, HU-51) — optional task
+T-52.4. The kit ships five rigged characters (ghost, keeper, skeleton, vampire, zombie) with
+`idle`, `walk` and `emote-yes`/`emote-no` clips, 0.11–0.25 MB each, that are not imported.
 
 ## Known limitations
 

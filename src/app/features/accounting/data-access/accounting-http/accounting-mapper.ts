@@ -5,11 +5,14 @@ import {
   CourseAccounting,
   CourseRef,
   EquipSummary,
+  ITEM_SCOPE_SECTIONS,
   ItemScope,
+  PendingPurchase,
 } from '../accounting.models';
 import { levelFromXp } from '../level-curve';
 import {
   BackendAccountState,
+  BackendActiveCoinHolds,
   BackendEquipSummary,
   BackendEquipSummaryItem,
   BackendInventoryItem,
@@ -27,6 +30,22 @@ const ITEM_TYPE_ICONS: Readonly<Record<string, GenericIconName>> = {
 };
 
 const DEFAULT_ITEM_ICON: GenericIconName = 'scroll';
+
+/** Scopes Accounting may send; `OTHER` is only this screen's name for the rest. */
+const KNOWN_SCOPES: ReadonlySet<string> = new Set(
+  ITEM_SCOPE_SECTIONS.map(section => section.scope).filter(scope => scope !== 'OTHER'),
+);
+
+/**
+ * Scope of an item: a null one means any challenge, as Accounting reads it, and a value
+ * this screen does not know is kept as `OTHER` so the item is still shown and counted.
+ */
+function scopeOf(raw: string | null | undefined): ItemScope {
+  if (raw === null || raw === undefined) {
+    return 'ALL';
+  }
+  return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : 'OTHER';
+}
 
 /** Owned items of a course split by state. Consumed instances are left out. */
 export interface ItemsByStatus {
@@ -55,14 +74,13 @@ export function backendItemsToAccountingItems(items: BackendEquipSummaryItem[]):
       existing.instanceIds?.push(instance.itemInstanceId);
       continue;
     }
-    const scope: ItemScope = instance.applicableChallengeScope ?? 'UNSPECIFIED';
     grouped.set(id, {
       id,
       name: instance.itemName,
       icon: ITEM_TYPE_ICONS[instance.itemType] ?? DEFAULT_ITEM_ICON,
       kind: instance.itemType,
       ...(instance.itemEffect ? { effect: instance.itemEffect } : {}),
-      scope,
+      scope: scopeOf(instance.applicableChallengeScope),
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
@@ -114,4 +132,16 @@ export function toEquipSummary(summary: BackendEquipSummary): EquipSummary {
     equipped,
     reserved,
   };
+}
+
+/** Purchases in progress, soonest expiration first, from the student's PENDING coin holds. */
+export function toPendingPurchases(response: BackendActiveCoinHolds): PendingPurchase[] {
+  return response.activeHolds
+    .map(hold => ({
+      holdId: hold.holdId,
+      kind: hold.orderType,
+      amount: hold.amount,
+      expiresAt: new Date(hold.expiresAt),
+    }))
+    .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
 }

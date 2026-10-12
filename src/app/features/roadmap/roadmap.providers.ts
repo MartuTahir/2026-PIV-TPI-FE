@@ -4,6 +4,7 @@ import { BadgesDataPort } from './data-access/badges/badges-data.port';
 import { HttpBadgesAdapter } from './data-access/badges-http/http-badges.adapter';
 import { BankDataPort } from './data-access/bank/bank-data.port';
 import { InMemoryBankAdapter } from './data-access/bank/in-memory-bank.adapter';
+import { ChallengePoolStore } from './data-access/challenge-pool/challenge-pool.store';
 import { GroupProgressDataPort } from './data-access/group-progress/group-progress-data.port';
 import { HttpGroupProgressAdapter } from './data-access/group-progress/http-group-progress.adapter';
 import { InventoryDataPort } from './data-access/inventory/inventory-data.port';
@@ -23,13 +24,16 @@ import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
  * `BadgesDataPort` points at `HttpBadgesAdapter` (HU-20, T-20.4) against `tpi-roadmap`'s
  * `/courses/{courseId}/badges` endpoints.
  *
+ * `ChallengePoolStore` (HU-47) reads `tpi-roadmap`'s `/courses/{courseId}/challenge-pool`
+ * endpoint with `httpResource`.
+ *
  * `InventoryDataPort` already reads from the real endpoint (HU-40, T-40.3):
  * `HttpInventoryAdapter` against `tpi-roadmap`'s GET `/courses/{courseId}/inventory`.
  *
  * Bank stays on its in-memory adapter until its backend exists.
  *
- * `RoadmapStore` is listed here on purpose: it depends on the ports,
- * so it must be instantiated by this route injector and not by the root one.
+ * `RoadmapStore` and `ChallengePoolStore` are listed here on purpose: they depend on the ports
+ * and on each other, so they must be instantiated by this route injector and not by the root one.
  */
 export const ROADMAP_PROVIDERS: Provider[] = [
   { provide: RoadmapDataPort, useClass: HttpRoadmapAdapter },
@@ -46,4 +50,5 @@ export const ROADMAP_PROVIDERS: Provider[] = [
   // degradation to unavailable if the "service" fails.
   { provide: BankDataPort, useClass: InMemoryBankAdapter },
   RoadmapStore,
+  ChallengePoolStore,
 ];

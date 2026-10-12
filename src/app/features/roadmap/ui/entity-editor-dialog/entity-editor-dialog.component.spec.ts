@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { EntityEditorDialogComponent, type EditorResult } from './entity-editor-dialog.component';
 
@@ -9,6 +11,33 @@ const READY: MaterialChoices = {
     { contentId: 'mat-1', title: 'Guía de lectura' },
     { contentId: 'mat-2', title: 'Apunte teórico' },
   ],
+};
+
+const CHALLENGE_POOL: ChallengePoolCatalog = {
+  PRACTICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '11111111-1111-1111-1111-111111111111',
+        type: 'PRACTICAL',
+        title: 'Práctica de punteros',
+        difficulty: 'MEDIUM',
+        authorId: 'author-1',
+      },
+    ],
+  },
+  THEORETICAL: {
+    status: 'ready',
+    challenges: [
+      {
+        challengeId: '22222222-2222-2222-2222-222222222222',
+        type: 'THEORETICAL',
+        title: 'Quiz de memoria',
+        difficulty: 'BASIC',
+        authorId: 'author-1',
+      },
+    ],
+  },
 };
 
 describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', () => {
@@ -41,7 +70,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers no material plus the files of the unit, with the linked one selected', async () => {
@@ -156,7 +188,10 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ imports: [EntityEditorDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
   });
 
   it('offers the zombie biome next to the others', async () => {
@@ -196,5 +231,206 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
     select.dispatchEvent(new Event('change'));
 
     expect(component.biome()).toBe('meadow');
+  });
+});
+
+describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  /** Renders the dialog for a challenge node and waits for the initial values to be applied. */
+  async function openChallenge(
+    pool: ChallengePoolCatalog,
+    nodeType: 'practical-challenge' | 'theoretical-challenge' = 'theoretical-challenge',
+    initialChallengeId = '',
+  ): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('initialTitle', 'Desafío 1');
+    fixture.componentRef.setInput('initialNodeType', nodeType);
+    fixture.componentRef.setInput('initialChallengeId', initialChallengeId);
+    fixture.componentRef.setInput('challengePool', pool);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('offers the challenges of the modality of the selected node type', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(text()).toContain('Desafío del Motor');
+    expect(text()).toContain('Quiz de memoria');
+  });
+
+  it('saves the chosen challenge', async () => {
+    await openChallenge(CHALLENGE_POOL);
+
+    component.challengeId.set('22222222-2222-2222-2222-222222222222');
+
+    expect(saved().challengeId).toBe('22222222-2222-2222-2222-222222222222');
+  });
+
+  it('keeps a linked challenge the catalog no longer lists', async () => {
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'challenge-gone');
+
+    expect(component.challengeOptions()[0]).toEqual({
+      value: 'challenge-gone',
+      label: 'Desafío actual (no está en el catálogo)',
+    });
+    expect(saved().challengeId).toBe('challenge-gone');
+  });
+
+  it('drops the challenge when the node changes modality, and restores it when it goes back', async () => {
+    await openChallenge(CHALLENGE_POOL, 'theoretical-challenge', 'challenge-gone');
+
+    component.changeNodeType('practical-challenge');
+
+    expect(component.challengeId()).toBe('');
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '11111111-1111-1111-1111-111111111111',
+    ]);
+
+    component.changeNodeType('theoretical-challenge');
+
+    expect(component.challengeId()).toBe('challenge-gone');
+  });
+
+  it('never offers a challenge picked for the other modality as the current one', async () => {
+    await openChallenge(CHALLENGE_POOL, 'practical-challenge');
+    component.challengeId.set('11111111-1111-1111-1111-111111111111');
+
+    component.changeNodeType('theoretical-challenge');
+
+    expect(component.challengeOptions().map(option => option.value)).toEqual([
+      '22222222-2222-2222-2222-222222222222',
+    ]);
+    expect(saved().challengeId).toBe('');
+  });
+
+  it('announces the loading, empty and error states with aria-live', async () => {
+    await openChallenge({
+      PRACTICAL: { status: 'loading', challenges: [] },
+      THEORETICAL: { status: 'loading', challenges: [] },
+    });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[aria-live="polite"]'),
+    ).toBeTruthy();
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'empty', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text()).toContain('Sin desafíos disponibles');
+
+    fixture.componentRef.setInput('challengePool', {
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'error', challenges: [] },
+    });
+    fixture.detectChanges();
+    expect(text()).toContain('No se pudieron cargar los desafíos');
+  });
+
+  it('asks to read the challenge pool again from the error message', async () => {
+    await openChallenge({
+      PRACTICAL: { status: 'empty', challenges: [] },
+      THEORETICAL: { status: 'error', challenges: [] },
+    });
+    let retries = 0;
+    component.retryChallengePool.subscribe(() => retries++);
+
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+
+    expect(retries).toBe(1);
+  });
+});
+
+describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function openSection(initialBiome?: 'cemetery'): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'section');
+    fixture.componentRef.setInput('initialTitle', 'Unidad 1');
+    if (initialBiome) fixture.componentRef.setInput('initialBiome', initialBiome);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function biomeSelect(): HTMLSelectElement {
+    const select = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('select'),
+    ).find(s => Array.from(s.options).some(o => o.value === 'meadow'));
+    if (!select) throw new Error('The biome select is not rendered');
+    return select;
+  }
+
+  function saved(): EditorResult {
+    let result: EditorResult | undefined;
+    component.saveResult.subscribe(r => (result = r));
+    component.save();
+    if (!result) throw new Error('The dialog did not emit a result');
+    return result;
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  it('offers the cemetery biome next to the others', async () => {
+    await openSection();
+
+    const cemetery = Array.from(biomeSelect().options).find(o => o.value === 'cemetery');
+    expect(cemetery).toBeDefined();
+    expect(cemetery?.textContent).toContain('Cementerio');
+  });
+
+  it('selects the cemetery biome when the section already has it', async () => {
+    await openSection('cemetery');
+
+    expect(component.biome()).toBe('cemetery');
+  });
+
+  it('picks the cemetery biome from the select and saves it', async () => {
+    await openSection();
+    const select = biomeSelect();
+
+    select.value = 'cemetery';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(component.biome()).toBe('cemetery');
+    expect(saved().biome).toBe('cemetery');
   });
 });
