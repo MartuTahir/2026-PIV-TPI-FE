@@ -112,4 +112,58 @@ describe('hasUnsavedChanges', () => {
   it('treats a cleared number as a change', () => {
     expect(hasUnsavedChanges(3, undefined, '')).toBe(true);
   });
+
+  describe('with a level curve saved as a list', () => {
+    const curve = [0, 250, 600];
+
+    it('is false when the items are the same', () => {
+      expect(hasUnsavedChanges(curve, [0, 250, 600], '')).toBe(false);
+    });
+
+    it('is true when an item changed', () => {
+      expect(hasUnsavedChanges(curve, [0, 300, 600], '')).toBe(true);
+    });
+
+    it('is true when an item was removed', () => {
+      expect(hasUnsavedChanges(curve, [0, 250], '')).toBe(true);
+    });
+
+    it('is true when an item was added', () => {
+      expect(hasUnsavedChanges([0, 250], [0, 250, 600], '')).toBe(true);
+    });
+
+    it('is true when the same items come in another order', () => {
+      expect(hasUnsavedChanges(curve, [0, 600, 250], '')).toBe(true);
+    });
+
+    it('is false when the same level objects come again', () => {
+      const levels = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 250 },
+      ];
+
+      expect(hasUnsavedChanges(levels, structuredClone(levels), '')).toBe(false);
+    });
+
+    it('is true when the XP of a level object changed', () => {
+      const levels = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 250 },
+      ];
+      const next = [
+        { level: 1, xp: 0 },
+        { level: 2, xp: 300 },
+      ];
+
+      expect(hasUnsavedChanges(levels, next, '')).toBe(true);
+    });
+  });
+
+  it('never treats a list and an object as the same value', () => {
+    expect(hasUnsavedChanges([0, 250], { 0: 0, 1: 250 }, '')).toBe(true);
+  });
+
+  it('is false when a saved 0 is typed again as -0', () => {
+    expect(hasUnsavedChanges(0, -0, '')).toBe(false);
+  });
 });

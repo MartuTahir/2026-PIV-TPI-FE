@@ -307,6 +307,16 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       gap: 0.5rem;
     }
 
+    .invitation-box {
+      min-height: 2.25rem;
+    }
+
+    .invitation-box generic-button {
+      min-width: 5.5rem;
+      display: inline-flex;
+      justify-content: center;
+    }
+
     .card-header {
       align-items: flex-start;
       padding-bottom: 0.75rem;
@@ -502,6 +512,8 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       font-size: 0.875rem;
       font-weight: 700;
       color: var(--accent-gold);
+      min-width: 7.5rem;
+      text-align: left;
     }
 
     .card-footer {

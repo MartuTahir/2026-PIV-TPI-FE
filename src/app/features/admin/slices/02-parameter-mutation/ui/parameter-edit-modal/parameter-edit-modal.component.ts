@@ -36,6 +36,7 @@ import {
 } from '../../data-access/parameter-mutation.models';
 import {
   BASE_DIFFICULTIES,
+  MAX_LEVEL_CURVE_COUNT,
   MIN_LEVEL_CURVE_COUNT,
   validateParameterValue,
 } from '../../data-access/parameter-value.validator';
@@ -44,7 +45,10 @@ import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/par
 /** Parameters whose set of options the admin can grow with the + button. */
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
 
-/** Longest reason the backend keeps. */
+/**
+ * Longest reason the panel accepts. It is a limit of this form only: the backend asks for at
+ * least `REASON_MIN_LENGTH` characters and stores the reason as `TEXT`, with no maximum.
+ */
 const REASON_MAX_LENGTH = 500;
 
 /** Values of the form: the reason is its only text field, so it is the only signal form. */
@@ -202,9 +206,9 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 }
               </div>
 
-              @if (isLevelCurve() && totalLevelsCount() <= minLevelCount) {
+              @if (isLevelCurve()) {
                 <div class="field-hint level-curve-hint">
-                  La curva debe tener al menos 10 niveles.
+                  La curva debe tener exactamente {{ minLevelCount }} niveles.
                 </div>
               }
 
@@ -263,7 +267,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   size="sm"
                   type="button"
                   class="add-option"
-                  [disabled]="submitting()"
+                  [disabled]="submitting() || isAddLevelsDisabled()"
                   (click)="addOption()"
                 >
                   <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -741,6 +745,11 @@ export class ParameterEditModalComponent {
     () => this.isLevelCurve() && this.totalLevelsCount() <= MIN_LEVEL_CURVE_COUNT,
   );
 
+  /** The level curve has exactly 10 levels (RF-NIV-04): no level is added past the tenth. */
+  readonly isAddLevelsDisabled = computed(
+    () => this.isLevelCurve() && this.totalLevelsCount() >= MAX_LEVEL_CURVE_COUNT,
+  );
+
   /** Fields of an object parameter, in the order of its label dictionary (jsonb reorders keys). */
   readonly objectFields = computed(() => {
     const draft = this.draftValue();
@@ -811,6 +820,9 @@ export class ParameterEditModalComponent {
   }
 
   addOption(): void {
+    if (this.isAddLevelsDisabled()) {
+      return;
+    }
     this.extras.update(list => [...list, { id: this.nextExtraId++, name: '', value: undefined }]);
   }
 
@@ -892,7 +904,11 @@ export class ParameterEditModalComponent {
   readonly canSubmit = computed(() => {
     if (this.submitting()) return false;
     if (!this.isReasonValid()) return false;
-    if (this.isLevelCurve() && this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT) {
+    if (
+      this.isLevelCurve() &&
+      (this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT ||
+        this.totalLevelsCount() > MAX_LEVEL_CURVE_COUNT)
+    ) {
       return false;
     }
     return true;

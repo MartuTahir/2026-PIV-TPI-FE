@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, Injector, signal } from '@angular/core';
 import { catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -6,6 +6,7 @@ import { ApiError } from '../../../core/models/problem-details.model';
 
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
 import { CohortRole, MembershipRole } from './course-cohort.models';
+import { CohortFacade } from './cohort.facade';
 import { CoursesService } from './courses.service';
 
 /**
@@ -16,6 +17,7 @@ import { CoursesService } from './courses.service';
 export class CohortContextFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly injector = inject(Injector);
 
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
@@ -230,6 +232,14 @@ export class CohortContextFacade {
           // new fields over the already loaded detail instead of replacing it
           // outright, so the header does not lose those fields.
           this.cohort.update(current => (current ? { ...current, ...updated } : current));
+          if (updated.invitationCode) {
+            try {
+              const facade = this.injector.get(CohortFacade, null, { optional: true });
+              facade?.updateInvitationCode(cohortId, updated.invitationCode);
+            } catch {
+              // Ignore in isolated test environments where CohortFacade is not provided
+            }
+          }
         }),
         catchError((err: unknown) => {
           let message = 'No se pudo regenerar el código de invitación.';
