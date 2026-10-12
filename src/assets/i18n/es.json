@@ -1,4 +1,22 @@
 {
+  "teachingDestination": {
+    "title": "Destino de la plantilla",
+    "loading": "Cargando cursos y comisiones…",
+    "failed": "No se pudieron cargar tus comisiones",
+    "failedHint": "Volvé a intentar antes de preparar la plantilla.",
+    "empty": "No tenés comisiones disponibles",
+    "emptyHint": "Necesitás una comisión con permisos de edición. Consultá al responsable del curso.",
+    "course": "Curso (requerido)",
+    "cohort": "Comisión (requerida)",
+    "chooseCourse": "Elegí un curso",
+    "chooseCohort": "Elegí una comisión",
+    "preview": "Se preparará en: {{ destination }}",
+    "invalidContext": "El destino del enlace no está entre tus comisiones. Elegí un destino válido.",
+    "manual": "La selección por lista no está disponible para tu rol. Ingresá los identificadores del destino.",
+    "conflict": "Este desafío ya estaba preparado en otra comisión. No se cambió su destino. Revisá el desafío existente.",
+    "change": "Cambiar destino",
+    "retry": "Reintentar"
+  },
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
