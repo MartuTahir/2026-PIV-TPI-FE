@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +18,7 @@ describe('InventoryHudComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [InventoryHudComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
   });
 

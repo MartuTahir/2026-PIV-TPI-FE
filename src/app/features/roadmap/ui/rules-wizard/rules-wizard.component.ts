@@ -2,6 +2,7 @@
   Component,
   ChangeDetectionStrategy,
   computed,
+  inject,
   input,
   OnInit,
   output,
@@ -19,6 +20,7 @@ import {
   GenericStepper,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   Connection,
   PrerequisiteMode,
@@ -47,22 +49,23 @@ interface WizardStep {
 }
 
 const STEPS: WizardStep[] = [
-  { id: 'node', label: '1. Nodo' },
-  { id: 'mode', label: '2. Modo' },
-  { id: 'prerequisites', label: '3. Prerrequisitos' },
-  { id: 'review', label: '4. Revisión' },
+  { id: 'node', label: 'rulesWizard.step.node' },
+  { id: 'mode', label: 'rulesWizard.step.mode' },
+  { id: 'prerequisites', label: 'rulesWizard.step.prerequisites' },
+  { id: 'review', label: 'rulesWizard.step.review' },
 ];
 
 const MODES: PrerequisiteMode[] = ['AND', 'OR'];
 
+/** Dictionary keys of the mode labels and descriptions. */
 const MODE_LABEL: Record<PrerequisiteMode, string> = {
-  AND: 'Todas',
-  OR: 'Alguna',
+  AND: 'rulesWizard.mode.AND',
+  OR: 'rulesWizard.mode.OR',
 };
 
 const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
-  AND: 'El alumno debe superar todos los prerrequisitos.',
-  OR: 'Alcanza con superar alguno de los prerrequisitos.',
+  AND: 'rulesWizard.modeDesc.AND',
+  OR: 'rulesWizard.modeDesc.OR',
 };
 
 /**
@@ -85,13 +88,14 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
     GenericRadioGroup,
     GenericSelect,
     GenericStepper,
+    TPipe,
   ],
   template: `
     <generic-drawer
       [open]="true"
       size="lg"
-      title="🔗 Asistente de reglas"
-      subtitle="Modo y prerrequisitos del nodo antes de guardar"
+      [title]="'rulesWizard.title' | t"
+      [subtitle]="'rulesWizard.subtitle' | t"
       (closed)="cancelled.emit()"
     >
       <generic-stepper
@@ -103,15 +107,15 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
       <!-- Paso 1: nodo destino -->
       @if (activeStepId() === 'node') {
         <div class="pane">
-          <h3>¿Qué nodo exige los prerrequisitos?</h3>
+          <h3>{{ 'rulesWizard.nodeQuestion' | t }}</h3>
           @if (nodeOptions().length === 0) {
-            <generic-callout tone="gold" title="Sin nodos">
-              Creá primero un nodo en el constructor; el asistente lo va a listar acá.
+            <generic-callout tone="gold" [title]="'rulesWizard.noNodesTitle' | t">
+              {{ 'rulesWizard.noNodesBody' | t }}
             </generic-callout>
           } @else {
             <generic-select
-              label="Nodo"
-              placeholder="Elegí el nodo…"
+              [label]="'rulesWizard.node' | t"
+              [placeholder]="'rulesWizard.nodePlaceholder' | t"
               [options]="nodeOptions()"
               [(value)]="nodeIdValue"
             />
@@ -119,7 +123,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
           <div class="actions">
             <span class="spacer"></span>
             <generic-button variant="cyan" (click)="goToStep('mode')" [disabled]="!nodeId()">
-              Siguiente: modo →
+              {{ 'rulesWizard.nextMode' | t }}
             </generic-button>
           </div>
         </div>
@@ -128,26 +132,28 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
       <!-- Paso 2: modo de combinación -->
       @if (activeStepId() === 'mode') {
         <div class="pane">
-          <h3>¿Cómo se combinan?</h3>
+          <h3>{{ 'rulesWizard.modeQuestion' | t }}</h3>
           <generic-radio-group
             name="rule-mode"
-            label="Modo"
+            [label]="'rulesWizard.modeLabel' | t"
             [options]="modeOptions()"
             [(value)]="modeValue"
           />
-          <generic-callout tone="neutral" [title]="MODE_LABEL[mode()]">
-            {{ MODE_DESCRIPTION[mode()] }}
+          <generic-callout tone="neutral" [title]="MODE_LABEL[mode()] | t">
+            {{ MODE_DESCRIPTION[mode()] | t }}
           </generic-callout>
           @if (mode() === 'OR' && selectedIds().length <= 1) {
-            <generic-callout tone="gold" title="Ojo">
-              Con un solo prerrequisito, «Alguna» funciona igual que «Todas».
+            <generic-callout tone="gold" [title]="'rulesWizard.warnTitle' | t">
+              {{ 'rulesWizard.warnBody' | t }}
             </generic-callout>
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('node')">← Nodo</generic-button>
+            <generic-button variant="ghost" (click)="goToStep('node')">
+              {{ 'rulesWizard.backNode' | t }}
+            </generic-button>
             <span class="spacer"></span>
             <generic-button variant="cyan" (click)="goToStep('prerequisites')">
-              Siguiente: prerrequisitos →
+              {{ 'rulesWizard.nextPrereq' | t }}
             </generic-button>
           </div>
         </div>
@@ -156,7 +162,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
       <!-- Paso 3: prerrequisitos con advertencias -->
       @if (activeStepId() === 'prerequisites') {
         <div class="pane">
-          <h3>¿Qué hay que superar antes?</h3>
+          <h3>{{ 'rulesWizard.prereqQuestion' | t }}</h3>
           @for (candidate of candidates(); track candidate.id) {
             <generic-checkbox
               [label]="candidate.name"
@@ -166,29 +172,31 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
               (checkedChange)="toggle(candidate.id, $event)"
             />
             @if (candidate.blocked) {
-              <p class="warn">⛔ Cierra un ciclo con «{{ nodeName() }}».</p>
+              <p class="warn">{{ 'rulesWizard.closesCycle' | t: { name: nodeName() } }}</p>
             }
           } @empty {
-            <generic-callout tone="gold" title="Sin candidatos">
-              No hay otros nodos en el curso para pedir como prerrequisito.
+            <generic-callout tone="gold" [title]="'rulesWizard.noCandidatesTitle' | t">
+              {{ 'rulesWizard.noCandidatesBody' | t }}
             </generic-callout>
           }
           @for (warning of warnings(); track warning) {
             @if (warning === 'first-node') {
-              <generic-callout tone="gold" title="Primera vía de entrada">
-                Es el primer nodo del roadmap: pedirle prerrequisitos deja al alumno sin entrada.
+              <generic-callout tone="gold" [title]="'rulesWizard.firstNodeTitle' | t">
+                {{ 'rulesWizard.firstNodeBody' | t }}
               </generic-callout>
             } @else {
-              <generic-callout tone="gold" title="Depende de otra unidad">
-                Un nodo de la primera unidad que depende de otra unidad complica el arranque.
+              <generic-callout tone="gold" [title]="'rulesWizard.otherUnitTitle' | t">
+                {{ 'rulesWizard.otherUnitBody' | t }}
               </generic-callout>
             }
           }
           <div class="actions">
-            <generic-button variant="ghost" (click)="goToStep('mode')">← Modo</generic-button>
+            <generic-button variant="ghost" (click)="goToStep('mode')">
+              {{ 'rulesWizard.backMode' | t }}
+            </generic-button>
             <span class="spacer"></span>
             <generic-button variant="cyan" (click)="goToStep('review')">
-              Siguiente: revisión →
+              {{ 'rulesWizard.nextReview' | t }}
             </generic-button>
           </div>
         </div>
@@ -197,22 +205,22 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
       <!-- Paso 4: revisión y guardado -->
       @if (activeStepId() === 'review') {
         <div class="pane">
-          <h3>Revisá antes de guardar</h3>
+          <h3>{{ 'rulesWizard.reviewTitle' | t }}</h3>
           <generic-card tone="default" padding="md">
             <dl class="review">
               <div>
-                <dt>Nodo</dt>
+                <dt>{{ 'rulesWizard.reviewNode' | t }}</dt>
                 <dd>{{ nodeName() }}</dd>
               </div>
               <div>
-                <dt>Modo</dt>
-                <dd>{{ MODE_LABEL[mode()] }}</dd>
+                <dt>{{ 'rulesWizard.reviewMode' | t }}</dt>
+                <dd>{{ MODE_LABEL[mode()] | t }}</dd>
               </div>
               <div>
-                <dt>Prerrequisitos</dt>
+                <dt>{{ 'rulesWizard.reviewPrereq' | t }}</dt>
                 <dd>
                   @if (selectedIds().length === 0) {
-                    Ninguno: queda abierto a todos.
+                    {{ 'rulesWizard.none' | t }}
                   } @else {
                     {{ selectedNames().join(', ') }}
                   }
@@ -222,10 +230,12 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
           </generic-card>
           <div class="actions">
             <generic-button variant="ghost" (click)="goToStep('prerequisites')">
-              ← Prerrequisitos
+              {{ 'rulesWizard.backPrereq' | t }}
             </generic-button>
             <span class="spacer"></span>
-            <generic-button variant="green" (click)="save()">✓ Guardar reglas</generic-button>
+            <generic-button variant="green" (click)="save()">
+              {{ 'rulesWizard.save' | t }}
+            </generic-button>
           </div>
         </div>
       }
@@ -280,6 +290,7 @@ const MODE_DESCRIPTION: Record<PrerequisiteMode, string> = {
   `,
 })
 export class RulesWizardComponent implements OnInit {
+  private readonly i18n = inject(I18nPort);
   protected readonly MODE_DESCRIPTION = MODE_DESCRIPTION;
   protected readonly MODE_LABEL = MODE_LABEL;
 
@@ -329,16 +340,23 @@ export class RulesWizardComponent implements OnInit {
     () => this.allNodes().find(n => n.id === this.nodeId())?.name ?? '—',
   );
 
-  protected readonly steps = computed<WizardStep[]>(() =>
-    STEPS.map(step => ({
+  protected readonly steps = computed<WizardStep[]>(() => {
+    this.i18n.lang();
+    return STEPS.map(step => ({
       ...step,
+      label: this.i18n.t(step.label),
       locked: step.id !== 'node' && step.id !== 'mode' && !this.nodeId(),
-    })),
-  );
+    }));
+  });
 
-  protected readonly modeOptions = computed(() =>
-    MODES.map(m => ({ value: m, label: MODE_LABEL[m], description: MODE_DESCRIPTION[m] })),
-  );
+  protected readonly modeOptions = computed(() => {
+    this.i18n.lang();
+    return MODES.map(m => ({
+      value: m,
+      label: this.i18n.t(MODE_LABEL[m]),
+      description: this.i18n.t(MODE_DESCRIPTION[m]),
+    }));
+  });
 
   /** String bridge of the radio with the mode union. */
   get modeValue(): string {

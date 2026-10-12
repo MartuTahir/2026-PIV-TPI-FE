@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -44,6 +45,7 @@ describe('TeacherHomePageComponent (courses in nodes)', () => {
     await TestBed.configureTestingModule({
       imports: [TeacherHomePageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([{ path: '**', children: [] }]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: CohortFacade, useFactory: fakeCohortFacade, deps: [RoadmapStore] },

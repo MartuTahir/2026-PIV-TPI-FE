@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 
 import { GenericBadge, GenericButton, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import type { Section } from '../../domain/world-gen/world-types';
 
 /** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericSpinner],
+  imports: [GenericBadge, GenericButton, GenericSpinner, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="island-card" aria-live="polite">
@@ -19,17 +20,27 @@ import type { Section } from '../../domain/world-gen/world-types';
             <h2 class="island-title title-font">{{ section().title }}</h2>
             <generic-badge tone="neutral" size="sm">{{ biomeLabel() }}</generic-badge>
             @if (complete()) {
-              <generic-badge tone="green" size="sm">✅ Completada</generic-badge>
+              <generic-badge tone="green" size="sm">{{ 'islandCard.complete' | t }}</generic-badge>
             }
           </div>
-          <p class="island-desc">{{ section().description || 'Sin descripción' }}</p>
+          <p class="island-desc">{{ section().description || ('islandCard.noDescription' | t) }}</p>
           <div class="island-badges">
             <generic-badge tone="cyan" size="sm">
-              {{ section().modules.length }}
-              {{ section().modules.length === 1 ? 'torre' : 'torres' }}
+              {{
+                'islandCard.towers'
+                  | t
+                    : {
+                        n: section().modules.length,
+                        word:
+                          (section().modules.length === 1
+                            ? 'islandCard.towerOne'
+                            : 'islandCard.towerMany'
+                          ) | t,
+                      }
+              }}
             </generic-badge>
             <generic-badge tone="cyan" size="sm">
-              ⭐ {{ visited() }}/{{ total() }} estrellas
+              {{ 'islandCard.stars' | t: { visited: visited(), total: total() } }}
             </generic-badge>
           </div>
         </div>
@@ -38,12 +49,12 @@ import type { Section } from '../../domain/world-gen/world-types';
           class="island-enter"
           variant="cyan"
           [disabled]="docking()"
-          title="Entrar a los desafíos de esta isla [Enter]"
+          [title]="'islandCard.enterTitle' | t"
           (click)="enter.emit()"
         >
           @if (docking()) {
             <generic-spinner size="sm" />
-            <span>⛵ ATRACANDO EN EL PUERTO...</span>
+            <span>{{ 'islandCard.docking' | t }}</span>
           } @else {
             <span>{{ label() }}</span>
           }

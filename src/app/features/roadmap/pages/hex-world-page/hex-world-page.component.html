@@ -105,8 +105,8 @@
         @if (inventory.isLoading()) {
           <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
         } @else if (inventoryError(); as copy) {
-          <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
-            <p>{{ copy.body }}</p>
+          <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title | t">
+            <p>{{ copy.body | t }}</p>
           </generic-callout>
           @if (copy.retryable) {
             <generic-button
