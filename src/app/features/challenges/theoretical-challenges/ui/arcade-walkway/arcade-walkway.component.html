@@ -9,9 +9,10 @@
   [style.--px]="pixels(1) + 'cqh'"
   [attr.tabindex]="interactive() ? 0 : null"
   [attr.role]="interactive() ? 'application' : null"
-  aria-roledescription="pasarela"
+  [attr.aria-roledescription]="'arcadeWalkway.roleDescription' | t"
   [attr.aria-label]="
-    'theoretical.arcade.walkway.scene' | t: { count: questions().length, scene: art().label }
+    'theoretical.arcade.walkway.scene'
+      | t: { count: questions().length, scene: 'arcadeAssets.scene.' + art().key | t }
   "
   (keydown)="onKeyDown($event)"
   (keyup)="onKeyUp($event)"
@@ -431,7 +432,7 @@
                 <span class="sign-letter">{{ spot.letter }}</span>
                 {{ spot.label }}
                 @if (isChosen(spot, answers()[station.question.itemVersionId])) {
-                  <span class="sign-mark">(tu elección)</span>
+                  <span class="sign-mark">{{ 'arcadeWalkway.yourChoice' | t }}</span>
                 }
               </li>
             }
@@ -445,7 +446,7 @@
               <span class="sign-letter">{{ n + 1 }}</span>
               {{ entry.item }}
               @if (!entry.collected) {
-                <span class="sign-mark">(sin juntar)</span>
+                <span class="sign-mark">{{ 'arcadeWalkway.notCollected' | t }}</span>
               }
             </li>
           }
@@ -524,7 +525,9 @@
             answer.emit({ itemVersionId: dialog.question.itemVersionId, response: $event })
           "
         />
-        <button type="button" class="pixel-button" (click)="closeDialog()">Seguir caminando</button>
+        <button type="button" class="pixel-button" (click)="closeDialog()">
+          {{ 'arcadeWalkway.keepWalking' | t }}
+        </button>
       </div>
     </div>
   }
@@ -551,7 +554,7 @@
           [statement]="machine.question.statement"
         />
         @if (machine.gap !== null) {
-          <p class="machine-statement">Hueco {{ machine.gap + 1 }}</p>
+          <p class="machine-statement">{{ 'arcadeWalkway.gapN' | t: { n: machine.gap + 1 } }}</p>
         }
         @if (machine.mechanic === 'CALCULATOR') {
           <app-calculator-pad
@@ -585,11 +588,11 @@
             [attr.aria-pressed]="soundOn()"
             (click)="toggleSound()"
           >
-            Sonido: {{ soundOn() ? 'sí' : 'no' }}
+            {{ (soundOn() ? 'arcadeWalkway.soundOn' : 'arcadeWalkway.soundOff') | t }}
           </button>
           @if (machine.locked) {
             <button type="button" class="pixel-button" (click)="closeMachine()">
-              Seguir caminando
+              {{ 'arcadeWalkway.keepWalking' | t }}
             </button>
           } @else {
             <button type="button" class="pixel-button" (click)="deliverMachine()">
@@ -629,20 +632,25 @@
         aria-hidden="true"
       ></div>
       <div class="dialog-body">
-        <p id="exit-question" class="exit-question">¿Estás seguro de que querés entregar?</p>
+        <p id="exit-question" class="exit-question">{{ 'arcadeWalkway.exitQuestion' | t }}</p>
         @if (pendingCount() > 0) {
           <p class="exit-warning">
-            Te
             {{
-              pendingCount() === 1 ? 'falta 1 pregunta' : 'faltan ' + pendingCount() + ' preguntas'
+              (pendingCount() === 1
+                ? 'arcadeWalkway.exitMissingOne'
+                : 'arcadeWalkway.exitMissingMany'
+              ) | t: { count: pendingCount() }
             }}
-            por responder.
           </p>
         }
-        <p class="exit-note">Después no vas a poder cambiar las respuestas.</p>
+        <p class="exit-note">{{ 'arcadeWalkway.exitNote' | t }}</p>
         <div class="exit-actions">
-          <button type="button" class="pixel-button" (click)="confirmExit()">Sí</button>
-          <button type="button" class="pixel-button secondary" (click)="cancelExit()">No</button>
+          <button type="button" class="pixel-button" (click)="confirmExit()">
+            {{ 'arcadeWalkway.yes' | t }}
+          </button>
+          <button type="button" class="pixel-button secondary" (click)="cancelExit()">
+            {{ 'arcadeWalkway.no' | t }}
+          </button>
         </div>
       </div>
     </div>
@@ -656,13 +664,17 @@
           class="pixel-button speed-toggle"
           [disabled]="disabled() || !interactive()"
           [attr.aria-label]="'theoretical.arcade.walkway.speed' | t: { speed: speedLabel() }"
-          title="Cambiar la velocidad del personaje"
+          [title]="'arcadeWalkway.speedTitle' | t"
           (click)="cycleSpeed()"
           (keydown)="keepEnterAndSpaceOffScene($event)"
         >
           {{ speedLabel() }}
         </button>
-        <span class="hud-count">Respondidas {{ answeredCount() }}/{{ questions().length }}</span>
+        <span class="hud-count">
+          {{
+            'arcadeWalkway.answered' | t: { answered: answeredCount(), total: questions().length }
+          }}
+        </span>
       </div>
       <p class="tour-status" aria-live="polite" [hidden]="!tourStatus()">{{ tourStatus() }}</p>
       <!-- Once submitted there is nothing left to answer, so the jump would only open a question under the finish sign. -->
@@ -689,7 +701,9 @@
       >
         ◀
       </button>
-      <button type="button" tabindex="-1" (click)="interact()">Hablar</button>
+      <button type="button" tabindex="-1" (click)="interact()">
+        {{ 'arcadeWalkway.talk' | t }}
+      </button>
       <button
         type="button"
         tabindex="-1"
@@ -740,10 +754,14 @@
       [style.--sign-art-board]="signArt('board')"
       [style.--sign-art-ribbon]="signArt('ribbon')"
     >
-      <h3 id="finish-sign-title" class="finish-title">¡Cuestionario completado!</h3>
-      <p class="finish-score">{{ correctCount() }} de {{ questions().length }} correctas</p>
+      <h3 id="finish-sign-title" class="finish-title">{{ 'arcadeWalkway.finishTitle' | t }}</h3>
+      <p class="finish-score">
+        {{
+          'arcadeWalkway.finishScore' | t: { correct: correctCount(), total: questions().length }
+        }}
+      </p>
       @if (gradeLabel(); as grade) {
-        <p class="finish-grade">Nota {{ grade }}</p>
+        <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade } }}</p>
       }
       <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
       <button
@@ -752,7 +770,7 @@
         (keydown)="$event.stopPropagation()"
         (click)="detail.emit()"
       >
-        Ver detalle
+        {{ 'arcadeWalkway.seeDetail' | t }}
       </button>
     </section>
   }

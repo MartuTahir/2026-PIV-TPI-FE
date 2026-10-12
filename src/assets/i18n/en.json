@@ -5061,5 +5061,136 @@
       "publicTest": "a public test",
       "privateTests": "the private tests"
     }
+  },
+  "arcadeWalkway": {
+    "true": "True",
+    "false": "False",
+    "yourChoice": "(your choice)",
+    "notCollected": "(not collected)",
+    "keepWalking": "Keep walking",
+    "gapN": "Gap {{ n }}",
+    "soundOn": "Sound: on",
+    "soundOff": "Sound: off",
+    "exitQuestion": "Are you sure you want to submit?",
+    "exitMissingOne": "You have 1 question left to answer.",
+    "exitMissingMany": "You have {{ count }} questions left to answer.",
+    "exitNote": "You will not be able to change your answers afterwards.",
+    "yes": "Yes",
+    "no": "No",
+    "speedTitle": "Change the character's speed",
+    "answered": "Answered {{ answered }}/{{ total }}",
+    "talk": "Talk",
+    "finishTitle": "Quiz completed!",
+    "finishScore": "{{ correct }} of {{ total }} correct",
+    "finishGrade": "Grade {{ grade }}",
+    "seeDetail": "See details",
+    "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
+    "tourLook": "See how you did with each character",
+    "prompt": {
+      "submit": "Submit (E)",
+      "talk": "Talk (E)",
+      "answered": "Already answered",
+      "ladderUp": "↑: climb",
+      "ladderDown": "↓: go down",
+      "lectern": "E: write on the lectern",
+      "typewriter": "E: use the typewriter",
+      "calculator": "E: use the calculator",
+      "doorChosen": "You chose {{ letter }}",
+      "doorEnter": "Enter through {{ letter }} (E)",
+      "plankDrop": "Drop «{{ label }}» (E)",
+      "plankGrab": "Grab «{{ label }}» (E)",
+      "itemDrop": "Drop «{{ item }}» (E)",
+      "itemOn": "Already on {{ place }}",
+      "itemGrab": "Grab «{{ item }}» (E)",
+      "wrongPlace": "That does not go here",
+      "pedestalSwap": "Swap «{{ holder }}» for «{{ carried }}» on {{ letter }} (E)",
+      "pedestalPut": "Place «{{ carried }}» on {{ letter }} (E)",
+      "pedestalTake": "Take «{{ holder }}» off {{ letter }} (E)",
+      "pedestalBring": "Bring an object",
+      "scrollCollect": "Collect «{{ item }}» as no. {{ n }} (E)",
+      "scrollDone": "Already collected: no. {{ n }}",
+      "altarReturn": "Return the scrolls (E)",
+      "altarCollect": "Collect the scrolls in order",
+      "plankOther": "That plank goes in another gap",
+      "plankPut": "Place «{{ carried }}» (E)",
+      "plankTake": "Take «{{ word }}» (E)",
+      "plankBring": "Bring a plank"
+    },
+    "roleDescription": "walkway"
+  },
+  "arcadeAssets": {
+    "scene": {
+      "MEADOW": "Meadow",
+      "MEDIEVAL": "Medieval",
+      "CYBERPUNK": "Cyberpunk city",
+      "CEMETERY": "Cemetery",
+      "SNOW": "Snow",
+      "LAVA": "Inferno",
+      "SPACE": "Space",
+      "WILD_WEST": "Wild West",
+      "PIRATE_ISLAND": "Pirate island",
+      "JAPAN": "Japan",
+      "ZOMBIE_APOCALYPSE": "Zombie apocalypse",
+      "PYRAMIDS": "Pyramids"
+    },
+    "pet": {
+      "CHICKEN": "Chicken",
+      "FOX": "Fox",
+      "DEMON": "Demon",
+      "FLYING_DEMON": "Flying demon",
+      "PENGUIN": "Penguin",
+      "SNOWMAN": "Snowman",
+      "YETI": "Yeti",
+      "CACTUS_MAN": "Cactus man",
+      "ALIEN": "Alien",
+      "FLYING_ALIEN": "Flying alien",
+      "BAT": "Bat",
+      "GHOST": "Ghost",
+      "NINJA": "Ninja",
+      "ZOMBIE": "Zombie",
+      "MUMMY": "Mummy",
+      "CAT": "Cat",
+      "DRAGON": "Dragon",
+      "OWL": "Owl",
+      "DRONE": "Drone"
+    },
+    "mechanic": {
+      "DOORS": {
+        "label": "Doors",
+        "hint": "Doors: the student answers by walking through the door of the chosen option."
+      },
+      "BRIDGE": {
+        "label": "Bridge",
+        "hint": "Bridge: the student fills in the bridge gaps with the planks on the floor."
+      },
+      "SCROLLS": {
+        "label": "Scrolls",
+        "hint": "Scrolls: the student collects the scrolls in the correct order."
+      },
+      "DELIVERY": {
+        "label": "Delivery",
+        "hint": "Delivery: the student carries each object to its pedestal."
+      },
+      "TYPEWRITER": {
+        "label": "Typewriter",
+        "hint": "Typewriter: the student types the answer on the machine."
+      },
+      "CALCULATOR": {
+        "label": "Calculator",
+        "hint": "Calculator: the student enters the result on the calculator."
+      },
+      "LECTERN": {
+        "label": "Lectern",
+        "hint": "Lectern: the student writes the answer on the lectern's parchment."
+      },
+      "CLOZE": {
+        "label": "Blanks",
+        "hint": "Blanks: the student fills in each blank of the text with its door, typewriter or calculator."
+      },
+      "DIALOG": {
+        "label": "Dialog",
+        "hint": "Dialog: it does not fit any mechanic of the scene; it is answered by talking to the character."
+      }
+    }
   }
 }

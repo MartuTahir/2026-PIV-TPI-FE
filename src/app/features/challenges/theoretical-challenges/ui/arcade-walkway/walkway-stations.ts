@@ -136,17 +136,27 @@ export const MAX_PLANKS = 4;
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
+/** How a true or false is worded on a sign, in the language of the student. */
+export interface BooleanWords {
+  readonly true: string;
+  readonly false: string;
+}
+
+/** Placeholder words, for callers that only look at the mechanic and never show the signs. */
+export const NEUTRAL_WORDS: BooleanWords = { true: 'true', false: 'false' };
+
 /** The `gap` field of a spot of a `CLOZE` blank, or nothing for a whole question. */
 const at = (gap?: number): { gap?: number } => (gap === undefined ? {} : { gap });
 
 /**
  * The two doors of a true or false: `gap` is the blank they answer, in a `CLOZE`.
+ * @param words the words of the doors
  * @param gap the blank, from 0, or undefined for a whole question
  * @returns the doors, V and F
  */
-const trueFalseDoors = (gap?: number): DoorSpot[] => [
-  { kind: 'door', letter: 'V', label: 'Verdadero', response: { value: true }, ...at(gap) },
-  { kind: 'door', letter: 'F', label: 'Falso', response: { value: false }, ...at(gap) },
+const trueFalseDoors = (words: BooleanWords, gap?: number): DoorSpot[] => [
+  { kind: 'door', letter: 'V', label: words.true, response: { value: true }, ...at(gap) },
+  { kind: 'door', letter: 'F', label: words.false, response: { value: false }, ...at(gap) },
 ];
 
 /**
@@ -179,9 +189,9 @@ const choiceDoors = (
  * @param question the question
  * @returns its doors, or null when it is not one of those
  */
-const doorSpots = (question: StudentQuestion): DoorSpot[] | null => {
+const doorSpots = (question: StudentQuestion, words: BooleanWords): DoorSpot[] | null => {
   if (question.type === 'TRUE_FALSE') {
-    return trueFalseDoors();
+    return trueFalseDoors(words);
   }
   if (question.type === 'CALCULATED_MULTIPLE_CHOICE') {
     return choiceDoors(responseField(question.payload, 'options'), option =>
@@ -261,14 +271,14 @@ const machineStation = (question: StudentQuestion): Station | null => {
  * @param gap the blank, from 0
  * @returns its spots, or null when its subtype or its options do not fit
  */
-const blankSpots = (blank: unknown, gap: number): Spot[] | null => {
+const blankSpots = (blank: unknown, gap: number, words: BooleanWords): Spot[] | null => {
   const type = responseField(blank, 'type');
   const payload = responseField(blank, 'payload');
   if (type === 'MULTIPLE_CHOICE') {
     return choiceDoors(responseField(payload, 'options'), option => String(option), gap);
   }
   if (type === 'TRUE_FALSE') {
-    return trueFalseDoors(gap);
+    return trueFalseDoors(words, gap);
   }
   if (type === 'SHORT_ANSWER') {
     return [{ kind: 'typewriter', gap }];
@@ -286,7 +296,7 @@ const blankSpots = (blank: unknown, gap: number): Spot[] | null => {
  * @param question the question
  * @returns the spots of all its blanks, or null when it keeps the dialog
  */
-const clozeStation = (question: StudentQuestion): Station | null => {
+const clozeStation = (question: StudentQuestion, words: BooleanWords): Station | null => {
   if (question.type !== 'CLOZE') {
     return null;
   }
@@ -301,7 +311,7 @@ const clozeStation = (question: StudentQuestion): Station | null => {
   ) {
     return null;
   }
-  const perBlank = blanks.map((blank, gap) => blankSpots(blank, gap));
+  const perBlank = blanks.map((blank, gap) => blankSpots(blank, gap, words));
   if (perBlank.some(spots => spots === null)) {
     return null;
   }
@@ -312,10 +322,14 @@ const clozeStation = (question: StudentQuestion): Station | null => {
  * How a question is answered by walking, if it can be. The types without a
  * mechanic keep the dialog.
  * @param question the question
+ * @param words how a true or false is worded on its signs
  * @returns its station, or null when it keeps the dialog
  */
-export const stationOf = (question: StudentQuestion): Station | null => {
-  const doors = doorSpots(question);
+export const stationOf = (
+  question: StudentQuestion,
+  words: BooleanWords = NEUTRAL_WORDS,
+): Station | null => {
+  const doors = doorSpots(question, words);
   if (doors) {
     return { mechanic: 'DOORS', spots: doors };
   }
@@ -334,7 +348,7 @@ export const stationOf = (question: StudentQuestion): Station | null => {
   if (delivery) {
     return { mechanic: 'DELIVERY', spots: delivery };
   }
-  return clozeStation(question) ?? machineStation(question);
+  return clozeStation(question, words) ?? machineStation(question);
 };
 
 /**
@@ -499,11 +513,13 @@ export const clozeComplete = (response: unknown, blanks: number): boolean =>
  * typed text, or the number with a decimal comma.
  * @param blank the blank, as the student gets it
  * @param response the answer of the blank, in its subtype's shape
+ * @param words how a true or false is worded
  * @returns the text, or null when the blank has no answer
  */
 export const blankAnswerText = (
   blank: ClozeBlankView | undefined,
   response: unknown,
+  words: BooleanWords = NEUTRAL_WORDS,
 ): string | null => {
   const selected = responseField(response, 'selectedIndex');
   if (typeof selected === 'number') {
@@ -511,7 +527,7 @@ export const blankAnswerText = (
   }
   const value = responseField(response, 'value');
   if (typeof value === 'boolean') {
-    return value ? 'Verdadero' : 'Falso';
+    return value ? words.true : words.false;
   }
   if (typeof value === 'number') {
     return formatCalculatedValue(value);

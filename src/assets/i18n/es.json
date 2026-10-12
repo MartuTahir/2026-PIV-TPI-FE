@@ -5061,5 +5061,136 @@
       "publicTest": "un test público",
       "privateTests": "los tests privados"
     }
+  },
+  "arcadeWalkway": {
+    "true": "Verdadero",
+    "false": "Falso",
+    "yourChoice": "(tu elección)",
+    "notCollected": "(sin juntar)",
+    "keepWalking": "Seguir caminando",
+    "gapN": "Hueco {{ n }}",
+    "soundOn": "Sonido: sí",
+    "soundOff": "Sonido: no",
+    "exitQuestion": "¿Estás seguro de que querés entregar?",
+    "exitMissingOne": "Te falta 1 pregunta por responder.",
+    "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
+    "exitNote": "Después no vas a poder cambiar las respuestas.",
+    "yes": "Sí",
+    "no": "No",
+    "speedTitle": "Cambiar la velocidad del personaje",
+    "answered": "Respondidas {{ answered }}/{{ total }}",
+    "talk": "Hablar",
+    "finishTitle": "¡Cuestionario completado!",
+    "finishScore": "{{ correct }} de {{ total }} correctas",
+    "finishGrade": "Nota {{ grade }}",
+    "seeDetail": "Ver detalle",
+    "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
+    "tourLook": "Mirá cómo te fue con cada personaje",
+    "prompt": {
+      "submit": "Entregar (E)",
+      "talk": "Hablar (E)",
+      "answered": "Ya respondiste",
+      "ladderUp": "↑: subir",
+      "ladderDown": "↓: bajar",
+      "lectern": "E: escribir en el atril",
+      "typewriter": "E: usar la máquina de escribir",
+      "calculator": "E: usar la calculadora",
+      "doorChosen": "Elegiste {{ letter }}",
+      "doorEnter": "Entrar por {{ letter }} (E)",
+      "plankDrop": "Dejar «{{ label }}» (E)",
+      "plankGrab": "Agarrar «{{ label }}» (E)",
+      "itemDrop": "Dejar «{{ item }}» (E)",
+      "itemOn": "Ya está en {{ place }}",
+      "itemGrab": "Agarrar «{{ item }}» (E)",
+      "wrongPlace": "Eso no va acá",
+      "pedestalSwap": "Cambiar «{{ holder }}» por «{{ carried }}» en {{ letter }} (E)",
+      "pedestalPut": "Poner «{{ carried }}» en {{ letter }} (E)",
+      "pedestalTake": "Sacar «{{ holder }}» de {{ letter }} (E)",
+      "pedestalBring": "Traé un objeto",
+      "scrollCollect": "Juntar «{{ item }}» como n.º {{ n }} (E)",
+      "scrollDone": "Ya lo juntaste: n.º {{ n }}",
+      "altarReturn": "Devolver los pergaminos (E)",
+      "altarCollect": "Juntá los pergaminos en orden",
+      "plankOther": "Esa tabla va en otro hueco",
+      "plankPut": "Poner «{{ carried }}» (E)",
+      "plankTake": "Sacar «{{ word }}» (E)",
+      "plankBring": "Traé una tabla"
+    },
+    "roleDescription": "pasarela"
+  },
+  "arcadeAssets": {
+    "scene": {
+      "MEADOW": "Pradera",
+      "MEDIEVAL": "Medieval",
+      "CYBERPUNK": "Ciudad cyberpunk",
+      "CEMETERY": "Cementerio",
+      "SNOW": "Nieve",
+      "LAVA": "Infierno",
+      "SPACE": "Espacio",
+      "WILD_WEST": "Lejano Oeste",
+      "PIRATE_ISLAND": "Isla pirata",
+      "JAPAN": "Japón",
+      "ZOMBIE_APOCALYPSE": "Apocalipsis zombie",
+      "PYRAMIDS": "Pirámides"
+    },
+    "pet": {
+      "CHICKEN": "Gallina",
+      "FOX": "Zorro",
+      "DEMON": "Demonio",
+      "FLYING_DEMON": "Demonio volador",
+      "PENGUIN": "Pingüino",
+      "SNOWMAN": "Hombre de nieve",
+      "YETI": "Yeti",
+      "CACTUS_MAN": "Hombre cactus",
+      "ALIEN": "Alien",
+      "FLYING_ALIEN": "Alien volador",
+      "BAT": "Murciélago",
+      "GHOST": "Fantasma",
+      "NINJA": "Ninja",
+      "ZOMBIE": "Zombie",
+      "MUMMY": "Momia",
+      "CAT": "Gato",
+      "DRAGON": "Dragón",
+      "OWL": "Búho",
+      "DRONE": "Dron"
+    },
+    "mechanic": {
+      "DOORS": {
+        "label": "Puertas",
+        "hint": "Puertas: el alumno responde pasando por la puerta de la opción elegida."
+      },
+      "BRIDGE": {
+        "label": "Puente",
+        "hint": "Puente: el alumno completa los huecos del puente con las tablas del suelo."
+      },
+      "SCROLLS": {
+        "label": "Pergaminos",
+        "hint": "Pergaminos: el alumno junta los pergaminos en el orden correcto."
+      },
+      "DELIVERY": {
+        "label": "Reparto",
+        "hint": "Reparto: el alumno lleva cada objeto a su pedestal."
+      },
+      "TYPEWRITER": {
+        "label": "Máquina de escribir",
+        "hint": "Máquina de escribir: el alumno escribe la respuesta en la máquina."
+      },
+      "CALCULATOR": {
+        "label": "Calculadora",
+        "hint": "Calculadora: el alumno ingresa el resultado en la calculadora."
+      },
+      "LECTERN": {
+        "label": "Atril",
+        "hint": "Atril: el alumno escribe la respuesta en el pergamino del atril."
+      },
+      "CLOZE": {
+        "label": "Huecos",
+        "hint": "Huecos: el alumno completa cada hueco del texto con su puerta, su máquina de escribir o su calculadora."
+      },
+      "DIALOG": {
+        "label": "Diálogo",
+        "hint": "Diálogo: no entra en ninguna mecánica de la escena; se responde hablando con el personaje."
+      }
+    }
   }
 }
