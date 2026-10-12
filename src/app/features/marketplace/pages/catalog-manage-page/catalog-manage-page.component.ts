@@ -28,7 +28,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
@@ -280,6 +280,7 @@ const CLOSED_SUBTITLE = 'Estás viendo la vitrina de una cursada terminada, en s
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CatalogManagePageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -434,9 +435,10 @@ export class CatalogManagePageComponent {
 
   readonly pageOffers = computed(() => {
     const start = this.page() * PAGE_SIZE;
+    this.i18n.lang();
     return this.displayedOffers()
       .slice(start, start + PAGE_SIZE)
-      .map(offer => toCatalogOfferView(offer, this.stateOf(offer)));
+      .map(offer => toCatalogOfferView(this.i18n, offer, this.stateOf(offer)));
   });
 
   /** One polite line for assistive technology: how many offers the filters leave. */
