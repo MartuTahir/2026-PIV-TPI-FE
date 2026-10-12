@@ -1,4 +1,22 @@
 {
+  "teachingDestination": {
+    "title": "Template destination",
+    "loading": "Loading courses and cohorts…",
+    "failed": "Your cohorts could not be loaded",
+    "failedHint": "Try again before preparing the template.",
+    "empty": "No cohorts available",
+    "emptyHint": "You need a cohort with editing permissions. Contact the course manager.",
+    "course": "Course (required)",
+    "cohort": "Cohort (required)",
+    "chooseCourse": "Choose a course",
+    "chooseCohort": "Choose a cohort",
+    "preview": "Will be prepared in: {{ destination }}",
+    "invalidContext": "The destination in this link is not one of your cohorts. Choose a valid destination.",
+    "manual": "List selection is unavailable for your role. Enter the destination identifiers.",
+    "conflict": "This challenge was already prepared in another cohort. Its destination was not changed. Check the existing challenge.",
+    "change": "Change destination",
+    "retry": "Retry"
+  },
   "challengeForm": {
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",

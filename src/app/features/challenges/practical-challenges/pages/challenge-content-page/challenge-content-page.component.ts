@@ -22,6 +22,14 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+
+import {
+  TeachingDestination,
+  validTeachingDestination,
+} from '../../data-access/teaching-options.models';
+import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
   AUTHORING_DRAFT_VERSION,
@@ -308,6 +316,8 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericEmptyState,
     GenericSpinner,
     MonacoEditorComponent,
+    TeachingDestinationPickerComponent,
+    TPipe,
   ],
   template: `
     <section class="content">
@@ -321,10 +331,24 @@ const writeEditorHeight = (key: string, height: number): void => {
             la plantilla de trabajo del desafío.
           </p>
           <form [formGroup]="courseForm" (ngSubmit)="chooseCourse()">
-            <label for="course">Curso</label>
-            <input id="course" formControlName="course" placeholder="ID del curso" />
-            <label for="cohort">Comisión (opcional)</label>
-            <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
+            @if (teaching.enabled()) {
+              <app-teaching-destination-picker
+                [options]="teaching.options()"
+                [loading]="teaching.loading()"
+                [failed]="!!teaching.error()"
+                [(selection)]="destination"
+                (retry)="teaching.reload()"
+              />
+              @if (invalidDestinationContext()) {
+                <p role="status">{{ 'teachingDestination.invalidContext' | t }}</p>
+              }
+            } @else {
+              <p>{{ 'teachingDestination.manual' | t }}</p>
+              <label for="course">Curso</label>
+              <input id="course" formControlName="course" placeholder="ID del curso" />
+              <label for="cohort">Comisión (opcional)</label>
+              <input id="cohort" formControlName="cohort" placeholder="ID de la comisión" />
+            }
             <div class="add__row">
               <div class="add__field">
                 <label for="language">Lenguaje</label>
@@ -342,7 +366,16 @@ const writeEditorHeight = (key: string, height: number): void => {
               </div>
             </div>
             <p class="add__hint">Por ahora, Java es el único lenguaje soportado.</p>
-            <generic-button variant="gold" size="sm" type="submit" [disabled]="courseForm.invalid">
+            <generic-button
+              variant="gold"
+              size="sm"
+              type="submit"
+              [disabled]="
+                teaching.enabled()
+                  ? !destination()?.courseId || teaching.loading() || !!teaching.error()
+                  : courseForm.invalid
+              "
+            >
               Preparar desafío
             </generic-button>
           </form>
@@ -352,9 +385,17 @@ const writeEditorHeight = (key: string, height: number): void => {
       } @else if (ensureError(); as message) {
         <generic-callout tone="red" title="No se pudo preparar el desafío">
           <p>{{ message }}</p>
+          @if (destination()) {
+            <p>{{ 'teachingDestination.preview' | t: { destination: destinationLabel() } }}</p>
+          }
           <generic-button variant="ghost" size="sm" (click)="retryEnsure()">
             Reintentar
           </generic-button>
+          @if (teaching.enabled()) {
+            <generic-button variant="ghost" size="sm" (click)="changeDestination()">
+              {{ 'teachingDestination.change' | t }}
+            </generic-button>
+          }
         </generic-callout>
       } @else if (challenge.error() || filesResource.error()) {
         <generic-callout tone="red" title="No se pudo cargar el desafío">
@@ -809,6 +850,25 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * Service that loads and edits the challenge content, exposed for the template.
    */
   readonly service = inject(ChallengeAuthoringService);
+  readonly teaching = inject(TeachingOptionsService);
+  private readonly i18n = inject(I18nPort);
+  readonly destination = signal<TeachingDestination | undefined>(undefined);
+  readonly destinationLabel = computed(() => {
+    const chosen = this.destination();
+    const options = this.teaching.options();
+    return (
+      options.cohorts.find(cohort => cohort.value === chosen?.cohortId)?.label ??
+      options.courses.find(course => course.value === chosen?.courseId)?.label ??
+      ''
+    );
+  });
+  readonly invalidDestinationContext = computed(
+    () =>
+      this.teaching.enabled() &&
+      !this.teaching.loading() &&
+      (Boolean(this.courseId()) || Boolean(this.cohortId())) &&
+      !validTeachingDestination(this.teaching.options(), this.courseId(), this.cohortId()),
+  );
 
   private readonly fb = inject(NonNullableFormBuilder);
 
@@ -1170,6 +1230,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
   private seededWorkingCopyId: string | undefined;
 
   constructor() {
+    this.teaching.load();
     // Angular reuses this instance when only the route parameter changes (for
     // example, browser back and forward between two authoring URLs), so the
     // per-challenge state resets first, before anything runs with the previous
@@ -1185,6 +1246,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       this.ensureError.set(undefined);
       this.courseChosen.set(undefined);
       this.cohortChosen.set(undefined);
+      this.destination.set(undefined);
       this.typeChosen.set(ChallengeType.AlgorithmsWithAutomaticTests);
       this.courseForm.reset({
         course: '',
@@ -1206,16 +1268,30 @@ export class ChallengeContentPageComponent implements OnDestroy {
     // route, when the hand-off knows them.
     effect(() => {
       const courseId = this.courseId();
-      if (courseId?.trim() && !this.courseChosen()) {
+      if (!this.teaching.enabled() && courseId?.trim() && !this.courseChosen()) {
         this.courseChosen.set(courseId.trim());
       }
       const cohortId = this.cohortId();
-      if (cohortId?.trim() && !this.cohortChosen()) {
+      if (!this.teaching.enabled() && cohortId?.trim() && !this.cohortChosen()) {
         this.cohortChosen.set(cohortId.trim());
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
         this.typeChosen.set(typeFromRoute);
+      }
+    });
+
+    // Prefill only after authoritative options arrive; preparation still needs confirmation.
+    effect(() => {
+      const options = this.teaching.options();
+      if (!this.teaching.enabled() || this.teaching.loading() || this.destination()) return;
+      if (validTeachingDestination(options, this.courseId(), this.cohortId())) {
+        this.destination.set({ courseId: this.courseId()!, cohortId: this.cohortId() ?? '' });
+      } else if (!this.courseId() && !this.cohortId() && options.cohorts.length === 1) {
+        this.destination.set({
+          courseId: options.cohorts[0].courseId,
+          cohortId: options.cohorts[0].value,
+        });
       }
     });
 
@@ -1511,11 +1587,15 @@ export class ChallengeContentPageComponent implements OnDestroy {
     this.ensuring.set(true);
     this.ensureError.set(undefined);
     this.service.ensureFromMotor(id, course, type, cohort).subscribe({
-      next: () => {
+      next: created => {
         if (generation !== this.ensureGeneration) {
           return;
         }
         this.ensuring.set(false);
+        if (cohort && created.courseCohortId !== cohort) {
+          this.ensureError.set(this.i18n.t('teachingDestination.conflict'));
+          return;
+        }
         this.service.select(id);
       },
       error: (error: unknown) => {
@@ -1533,15 +1613,36 @@ export class ChallengeContentPageComponent implements OnDestroy {
    * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
-    const course = this.courseForm.controls.course.value.trim();
+    const choice = this.destination();
+    if (
+      this.teaching.enabled() &&
+      (!choice ||
+        this.teaching.loading() ||
+        this.teaching.error() ||
+        !validTeachingDestination(this.teaching.options(), choice.courseId, choice.cohortId))
+    )
+      return;
+    const course = this.teaching.enabled()
+      ? choice!.courseId
+      : this.courseForm.controls.course.value.trim();
     if (!course) {
       return;
     }
     this.courseChosen.set(course);
-    const cohort = this.courseForm.controls.cohort.value.trim();
+    const cohort = this.teaching.enabled()
+      ? choice!.cohortId
+      : this.courseForm.controls.cohort.value.trim();
     this.cohortChosen.set(cohort || undefined);
     this.typeChosen.set(this.courseForm.controls.type.value);
     this.rememberCourseInUrl(course, this.cohortChosen());
+  }
+
+  changeDestination(): void {
+    this.ensureGeneration++;
+    this.courseChosen.set(undefined);
+    this.cohortChosen.set(undefined);
+    this.ensureError.set(undefined);
+    this.ensuring.set(false);
   }
 
   /**
