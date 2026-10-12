@@ -133,4 +133,28 @@ describe('World3dService Japan scenery', () => {
     expect(internals.npcBaseScale('adventurer', ADVENTURER_NPC_MODEL)).toBeUndefined();
     expect(internals.npcBaseScale('alien', 'assets/space/alien.glb')).toBe(0.38);
   });
+
+  it('shows the skyline outside and the apartment inside, and hides both with the X key', async () => {
+    const model = (): Promise<THREE.Group> => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+      return Promise.resolve(g);
+    };
+    const { world, internals } = setup(model);
+    await internals.addDistantCities(0, 0, 10);
+    await world.setInStore(true);
+    const city = internals.japanCityGroup!;
+    const apartment = internals.japanApartmentGroup!;
+
+    expect([city.visible, apartment.visible]).toEqual([false, true]);
+
+    world.setEffectsEnabled(false);
+    expect([city.visible, apartment.visible]).toEqual([false, false]);
+
+    await world.setInStore(false);
+    expect([city.visible, apartment.visible]).toEqual([false, false]);
+
+    world.setEffectsEnabled(true);
+    expect([city.visible, apartment.visible]).toEqual([true, false]);
+  });
 });

@@ -1312,6 +1312,7 @@ export class World3dService {
     for (const m of this.neonGlow) m.visible = on;
     for (const c of this.skylineClouds) c.visible = on;
     for (const p of this.volcanoSmoke) p.s.visible = on;
+    this.applyJapanVisibility();
     for (const v of this.volcanoes) v.light.visible = on;
     for (const b of this.lavaBombs) {
       if (!on) b.mesh.visible = false;
@@ -3789,6 +3790,15 @@ export class World3dService {
     owned.forEach(m => m.dispose());
   }
 
+  /**
+   * Outside the store the skyline frames the horizon; inside, the apartment does. Both are
+   * ambience, so the X key (effects off) hides them.
+   */
+  private applyJapanVisibility(): void {
+    if (this.japanCityGroup) this.japanCityGroup.visible = this.effectsOn && !this.inStore;
+    if (this.japanApartmentGroup) this.japanApartmentGroup.visible = this.effectsOn && this.inStore;
+  }
+
   /** Scale a character's model is fitted to (`undefined`: the rig is already at its own size). */
   private npcBaseScale(kind: NpcKind, model: string): number | undefined {
     if (isJapanProp(model)) return japanFitOf(model).s;
@@ -3889,6 +3899,7 @@ export class World3dService {
 
     this.japanCityGroup = group;
     this.scene.add(group);
+    this.applyJapanVisibility();
   }
 
   /**
@@ -3914,20 +3925,8 @@ export class World3dService {
           return;
         }
       }
-      if (this.japanApartmentGroup) {
-        this.japanApartmentGroup.visible = this.inStore;
-      }
-      if (this.japanCityGroup) {
-        this.japanCityGroup.visible = !this.inStore;
-      }
-    } else {
-      if (this.japanApartmentGroup) {
-        this.japanApartmentGroup.visible = false;
-      }
-      if (this.japanCityGroup) {
-        this.japanCityGroup.visible = true;
-      }
     }
+    this.applyJapanVisibility();
   }
 
   private async buildJapanApartmentEnvironment(islandRadius: number): Promise<void> {
@@ -3945,10 +3944,10 @@ export class World3dService {
       apt.scale.setScalar(scale);
       apt.position.set(this.islandCenterX, -1.02, this.islandCenterZ);
       group.add(apt);
-      group.visible = this.inStore;
 
       this.japanApartmentGroup = group;
       this.scene.add(group);
+      this.applyJapanVisibility();
     } finally {
       this.apartmentBuildPromise = null;
     }
