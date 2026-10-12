@@ -5,7 +5,7 @@
  */
 
 /** Route of the tab: the summary lives here and the other screens below it. */
-export const AI_CONSUMPTION_ROUTE = '/admin/llm/consumption';
+export const AI_CONSUMPTION_ROUTE = '/admin/ai-consumption';
 
 /** One screen of the tab. */
 export interface AiConsumptionScreen {

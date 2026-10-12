@@ -118,7 +118,7 @@ export const ADMIN_ROUTES: Routes = [
       // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): one tab of the AI
       // group, its screens as children of a layout with sub-tabs. Each owner swaps their placeholder.
       {
-        path: 'llm/consumption',
+        path: 'ai-consumption',
         canMatch: [permissionGuard('editGlobalConfig')],
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-consumption-layout/ai-consumption-layout.component').then(

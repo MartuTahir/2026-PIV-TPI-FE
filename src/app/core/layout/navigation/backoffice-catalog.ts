@@ -90,8 +90,8 @@ export const GROUPS: readonly BackofficeGroup[] = [
       {
         id: 'consumption',
         labelKey: `${NAV}.consumption`,
-        route: '/admin/llm/consumption',
-        match: '/admin/llm/consumption',
+        route: '/admin/ai-consumption',
+        match: '/admin/ai-consumption',
         capability: 'editGlobalConfig',
       },
     ],
@@ -179,27 +179,27 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
-    segments: ['admin', 'llm', 'consumption', 'providers'],
+    segments: ['admin', 'ai-consumption', 'providers'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionProviders',
   },
   {
-    segments: ['admin', 'llm', 'consumption', 'domains'],
+    segments: ['admin', 'ai-consumption', 'domains'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionDomains',
   },
   {
-    segments: ['admin', 'llm', 'consumption', 'domains', ':domain'],
+    segments: ['admin', 'ai-consumption', 'domains', ':domain'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionDomain',
   },
   {
-    segments: ['admin', 'llm', 'consumption', 'timeseries'],
+    segments: ['admin', 'ai-consumption', 'timeseries'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionTimeseries',
   },
   {
-    segments: ['admin', 'llm', 'consumption', 'users'],
+    segments: ['admin', 'ai-consumption', 'users'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionUsers',
   },

@@ -39,7 +39,7 @@ describe('AiConsumptionLayoutComponent', () => {
       .map(tabName);
 
   it('shows one sub-tab per screen, in order, inside a named navigation', async () => {
-    const host = await renderAt('/admin/llm/consumption');
+    const host = await renderAt('/admin/ai-consumption');
 
     expect(tabs(host).map(tabName)).toEqual([
       'Resumen',
@@ -54,19 +54,19 @@ describe('AiConsumptionLayoutComponent', () => {
   });
 
   it('selects the summary on the route of the tab', async () => {
-    const host = await renderAt('/admin/llm/consumption');
+    const host = await renderAt('/admin/ai-consumption');
 
     expect(selected(host)).toEqual(['Resumen']);
   });
 
   it('keeps Dominios selected on the detail of a domain', async () => {
-    const host = await renderAt('/admin/llm/consumption/domains/rag');
+    const host = await renderAt('/admin/ai-consumption/domains/rag');
 
     expect(selected(host)).toEqual(['Dominios']);
   });
 
   it('renders the routed screen as the panel of the selected sub-tab', async () => {
-    const host = await renderAt('/admin/llm/consumption/timeseries');
+    const host = await renderAt('/admin/ai-consumption/timeseries');
     const active = tabs(host).find(tab => tab.getAttribute('aria-selected') === 'true');
     const panel = host.querySelector('[role="tabpanel"]');
 
@@ -76,7 +76,7 @@ describe('AiConsumptionLayoutComponent', () => {
   });
 
   it('opens a screen when its sub-tab is clicked', async () => {
-    const host = await renderAt('/admin/llm/consumption');
+    const host = await renderAt('/admin/ai-consumption');
 
     tabs(host)
       .find(tab => tabName(tab) === 'Saldo por proveedor')
@@ -84,7 +84,7 @@ describe('AiConsumptionLayoutComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(router.url).toBe('/admin/llm/consumption/providers');
+    expect(router.url).toBe('/admin/ai-consumption/providers');
     expect(selected(host)).toEqual(['Saldo por proveedor']);
   });
 });

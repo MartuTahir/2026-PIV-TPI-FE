@@ -147,7 +147,7 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('keeps the AI usage tab selected on every one of its screens', async () => {
-      const { host } = await renderAt('/admin/llm/consumption/domains/rag', [allowing('all')]);
+      const { host } = await renderAt('/admin/ai-consumption/domains/rag', [allowing('all')]);
 
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
       expect(selected.map(tabName)).toEqual(['Consumo de IA']);
@@ -298,19 +298,19 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('names the AI usage tab on its summary', async () => {
-      const { shell } = await openAt('/admin/llm/consumption');
+      const { shell } = await openAt('/admin/ai-consumption');
 
       expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA');
     });
 
     it('adds the AI usage screen that hangs from the tab', async () => {
-      const { shell } = await openAt('/admin/llm/consumption/providers');
+      const { shell } = await openAt('/admin/ai-consumption/providers');
 
       expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Saldo por proveedor');
     });
 
     it('names the domain of the AI usage detail', async () => {
-      const { shell } = await openAt('/admin/llm/consumption/domains/rag');
+      const { shell } = await openAt('/admin/ai-consumption/domains/rag');
 
       expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Dominio rag');
     });

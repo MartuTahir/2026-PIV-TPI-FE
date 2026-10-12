@@ -310,9 +310,9 @@ describe('ADMIN_ROUTES', () => {
 
 describe('AI usage routes (17-ai-consumption)', () => {
   const consumptionRoute = (): Route => {
-    const route = BACKOFFICE_ROUTES.find(candidate => candidate.path === 'llm/consumption');
+    const route = BACKOFFICE_ROUTES.find(candidate => candidate.path === 'ai-consumption');
     if (!route) {
-      throw new Error('Expected the Backoffice routes to contain "llm/consumption"');
+      throw new Error('Expected the Backoffice routes to contain "ai-consumption"');
     }
     return route;
   };
