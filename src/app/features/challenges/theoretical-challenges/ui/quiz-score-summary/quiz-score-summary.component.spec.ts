@@ -23,37 +23,31 @@ describe('QuizScoreSummaryComponent', () => {
     return Array.from(host.querySelectorAll('button'));
   }
 
-  it('shows the total against the full score and why saving is blocked', () => {
-    fixture.componentRef.setInput('disabledReason', 'Falta el puntaje');
+  it('shows the total against the full score', () => {
     fixture.detectChanges();
 
-    expect(host.querySelector('.score-copy strong')?.textContent?.trim()).toBe('7 / 10');
-    expect(host.querySelector('.score-status')?.textContent?.trim()).toBe('Falta el puntaje');
+    expect(host.querySelector('.score-indicator')?.textContent?.trim()).toBe('7/10');
   });
 
-  it('shows the save error when there is one', () => {
-    fixture.componentRef.setInput('submitError', 'No se pudo guardar');
-    fixture.detectChanges();
-
-    expect(host.querySelector('generic-callout')?.textContent).toContain('No se pudo guardar');
-  });
-
-  it('disables the actions it cannot run and emits the ones it can', () => {
+  it('splits the points only when there are questions to split them between', () => {
     let distributed = 0;
-    let saved = 0;
     fixture.componentInstance.distribute.subscribe(() => distributed++);
-    fixture.componentInstance.save.subscribe(() => saved++);
+    fixture.detectChanges();
+    expect(buttons()[0].disabled).toBe(true);
+
+    fixture.componentRef.setInput('canDistribute', true);
+    fixture.detectChanges();
+    buttons()[0].click();
+
+    expect(distributed).toBe(1);
+  });
+
+  it('leaves saving to the last step of the composition', () => {
     fixture.componentRef.setInput('canDistribute', true);
     fixture.detectChanges();
 
-    const [distribute, save] = buttons();
-    expect(save.disabled).toBe(true);
-    distribute.click();
-    expect(distributed).toBe(1);
-
-    fixture.componentRef.setInput('canSave', true);
-    fixture.detectChanges();
-    buttons()[1].click();
-    expect(saved).toBe(1);
+    expect(buttons().map(button => button.textContent?.trim())).toEqual([
+      'Repartir equitativamente',
+    ]);
   });
 });

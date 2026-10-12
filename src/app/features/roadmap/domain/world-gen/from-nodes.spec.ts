@@ -130,6 +130,7 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf('Nether')).toBe('lava');
     expect(worldBiomeOf('Space')).toBe('space');
     expect(worldBiomeOf('Zombie')).toBe('zombie');
+    expect(worldBiomeOf('pirate')).toBe('pirate');
     expect(worldBiomeOf('Forest')).toBe('meadow');
     expect(worldBiomeOf('Cyberpunk')).toBe('cyberpunk');
     expect(worldBiomeOf('Cemetery')).toBe('cemetery');

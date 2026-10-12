@@ -294,15 +294,15 @@ describe('ParameterEditModalComponent', () => {
     it('adds a row with a name and a value, and saves it next to the existing options', () => {
       openParameter(difficulties);
       addOption();
-      typeInto(newOptionName(), 'Muy fácil');
-      typeInto(newOptionValue(), '50');
+      typeInto(newOptionName(), 'Legendaria');
+      typeInto(newOptionValue(), '1500');
       typeInto(reasonField(), validReason);
 
       submitForm();
 
       expect(confirmed).toEqual([
         {
-          value: { easy: 100, medium: 250, hard: 500, muy_fácil: 50 },
+          value: { easy: 100, medium: 250, hard: 500, legendaria: 1500 },
           reason: validReason,
         },
       ]);
@@ -359,6 +359,263 @@ describe('ParameterEditModalComponent', () => {
           reason: validReason,
         },
       ]);
+    });
+
+    describe('warning about a difficulty with less XP than the easiest one', () => {
+      const low = 'Revisar el valor';
+      const accept = 'Sí, aplicar el cambio';
+
+      function addUltraWith(xp: string): void {
+        openParameter(difficulties);
+        addOption();
+        typeInto(newOptionName(), 'Ultra');
+        typeInto(newOptionValue(), xp);
+        typeInto(reasonField(), validReason);
+      }
+
+      function dialogText(): string {
+        return host.querySelector('generic-modal')?.textContent ?? '';
+      }
+
+      it('asks before saving and names both difficulties with their XP', () => {
+        addUltraWith('50');
+
+        submitForm();
+
+        expect(confirmed).toEqual([]);
+        expect(dialogText()).toContain('Ultra');
+        expect(dialogText()).toContain('50');
+        expect(dialogText()).toContain('Fácil');
+        expect(dialogText()).toContain('100');
+      });
+
+      it('saves the value once the admin accepts', () => {
+        addUltraWith('50');
+        submitForm();
+
+        buttonWithText(accept).click();
+        fixture.detectChanges();
+
+        expect(confirmed).toEqual([
+          { value: { easy: 100, medium: 250, hard: 500, ultra: 50 }, reason: validReason },
+        ]);
+        expect(host.querySelector('generic-modal')).toBeNull();
+      });
+
+      it('goes back to the form, with everything typed, when the admin refuses', () => {
+        addUltraWith('50');
+        submitForm();
+
+        buttonWithText(low).click();
+        fixture.detectChanges();
+
+        expect(confirmed).toEqual([]);
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(newOptionValue().value).toBe('50');
+        expect(reasonField().value).toBe(validReason);
+      });
+
+      it('does not ask when the new difficulty grants more than the easiest one does', () => {
+        addUltraWith('150');
+
+        submitForm();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(confirmed.length).toBe(1);
+      });
+
+      it('asks again if the admin submits a second time with the same low XP', () => {
+        addUltraWith('50');
+        submitForm();
+        buttonWithText(low).click();
+        fixture.detectChanges();
+
+        submitForm();
+
+        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(confirmed).toEqual([]);
+      });
+
+      it('does not ask while the form still has errors', () => {
+        addUltraWith('50');
+        typeInto(reasonField(), 'short');
+
+        submitForm();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
+      });
+
+      it('compares PAR-02 with its own lowest difficulty', () => {
+        openParameter({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 }, version: 1 });
+        addOption();
+        typeInto(newOptionName(), 'Tiny');
+        typeInto(newOptionValue(), '5');
+        typeInto(reasonField(), validReason);
+
+        submitForm();
+
+        expect(dialogText()).toContain('Baja');
+      });
+    });
+
+    describe('closing the panel with changes that were not saved', () => {
+      const withTest: ParameterToEdit = {
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500, test: 11111 },
+        version: 1,
+      };
+      const keepEditing = 'Seguir editando';
+      const discard = 'Descartar cambios';
+
+      function removeTest(): void {
+        host.querySelector<HTMLButtonElement>('button[aria-label="Quitar Test"]')?.click();
+        fixture.detectChanges();
+      }
+
+      function closeWithX(): void {
+        host
+          .querySelector<HTMLButtonElement>('button[aria-label="Cerrar panel de edición"]')
+          ?.click();
+        fixture.detectChanges();
+      }
+
+      function pressEscape(): void {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+      }
+
+      function dialogText(): string {
+        return host.querySelector('generic-modal')?.textContent ?? '';
+      }
+
+      it('reminds the admin of the reason while a removal is pending, before closing', () => {
+        openParameter(withTest);
+        expect(host.textContent).not.toContain('Cambio sin guardar');
+
+        removeTest();
+
+        expect(host.textContent).toContain('Cambio sin guardar');
+        expect(host.textContent).toContain('Escribí el motivo');
+      });
+
+      it('stops reminding once the reason is long enough', () => {
+        openParameter(withTest);
+        removeTest();
+
+        typeInto(reasonField(), validReason);
+
+        expect(host.textContent).not.toContain('Cambio sin guardar');
+      });
+
+      it('asks before closing with Cancelar after removing an option', () => {
+        openParameter(withTest);
+        removeTest();
+
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        expect(cancelledCount).toBe(0);
+        expect(dialogText()).toContain('Guardar cambio');
+        expect(dialogText()).toContain('motivo');
+      });
+
+      it('asks before closing with the X button and with Escape', () => {
+        openParameter(withTest);
+        removeTest();
+
+        closeWithX();
+        expect(host.querySelector('generic-modal')).not.toBeNull();
+        buttonWithText(keepEditing).click();
+        fixture.detectChanges();
+
+        pressEscape();
+        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('keeps the edit, with its removal, when the admin chooses to keep editing', () => {
+        openParameter(withTest);
+        removeTest();
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        buttonWithText(keepEditing).click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(cancelledCount).toBe(0);
+        expect(host.querySelector('#field-test')).toBeNull();
+      });
+
+      it('closes the panel only when the admin agrees to discard', () => {
+        openParameter(withTest);
+        removeTest();
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        buttonWithText(discard).click();
+        fixture.detectChanges();
+
+        expect(cancelledCount).toBe(1);
+      });
+
+      it('does not discard when Escape closes the warning itself', () => {
+        openParameter(withTest);
+        removeTest();
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        pressEscape();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('asks when only the reason was typed', () => {
+        openParameter(withTest);
+        typeInto(reasonField(), 'algo');
+
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('asks only to press Guardar cambio when the reason is already written', () => {
+        openParameter(withTest);
+        removeTest();
+        typeInto(reasonField(), validReason);
+
+        buttonWithText('Cancelar').click();
+        fixture.detectChanges();
+
+        expect(dialogText()).toContain('Guardar cambio');
+        expect(dialogText()).not.toContain('escribí el motivo');
+      });
+
+      it('closes right away when nothing was changed', () => {
+        openParameter(withTest);
+
+        buttonWithText('Cancelar').click();
+        pressEscape();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(cancelledCount).toBe(2);
+      });
+
+      it('does not close or ask while the change is being saved', () => {
+        openParameter(withTest);
+        removeTest();
+        fixture.componentRef.setInput('submitting', true);
+        fixture.detectChanges();
+
+        pressEscape();
+
+        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
     });
 
     it('disables deletion when the level curve has 10 levels and shows the minimum hint', () => {

@@ -15,7 +15,6 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 import {
   ALL_TYPES,
   DEFAULT_SORT,
-  SEARCH_DELAY_MS,
   TheoryBankPageComponent,
   parseSortOption,
 } from './theory-bank-page.component';
@@ -61,6 +60,7 @@ describe('TheoryBankPageComponent', () => {
     currentPage.set(0);
   });
   const reload = vi.fn();
+  const resetFilters = vi.fn();
 
   const serviceStub = {
     selectedType,
@@ -71,6 +71,7 @@ describe('TheoryBankPageComponent', () => {
     goToPage,
     searchStatements,
     sortBy,
+    resetFilters,
     items: {
       value,
       hasValue: (): boolean => value() !== undefined,
@@ -103,6 +104,8 @@ describe('TheoryBankPageComponent', () => {
     goToPage.mockClear();
     searchStatements.mockClear();
     sortBy.mockClear();
+    resetFilters.mockClear();
+    reload.mockClear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), { provide: TheoryBankService, useValue: serviceStub }],
     });
@@ -112,7 +115,8 @@ describe('TheoryBankPageComponent', () => {
     const page = render();
 
     expect(page.typeOptions[0]).toEqual({ value: ALL_TYPES, label: 'Todos los tipos' });
-    expect(page.typeOptions.length).toBe(10);
+    // "Todos los tipos" plus the 13 question types (10 of them, and the 3 calculated ones, HU38).
+    expect(page.typeOptions.length).toBe(14);
     expect(page.selectedTypeValue()).toBe(ALL_TYPES);
   });
 
@@ -190,17 +194,34 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
     };
 
-    it('searches once the professor stops typing, not on every keystroke', () => {
-      vi.useFakeTimers();
+    it('does not search while typing until clicking Buscar or pressing Enter', () => {
       render();
 
-      typeSearch('en');
       typeSearch('encap');
       expect(searchStatements).not.toHaveBeenCalled();
 
-      vi.advanceTimersByTime(SEARCH_DELAY_MS);
-      expect(searchStatements).toHaveBeenCalledTimes(1);
+      const host = fixture.nativeElement as HTMLElement;
+      const searchBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
+        btn.textContent?.includes('Buscar'),
+      );
+      searchBtn?.click();
+
       expect(searchStatements).toHaveBeenCalledWith('encap');
+    });
+
+    it('searches immediately when pressing Enter on search input', () => {
+      render();
+
+      typeSearch('polimorfismo');
+      expect(searchStatements).not.toHaveBeenCalled();
+
+      const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="search"]',
+      );
+      box?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(searchStatements).toHaveBeenCalledWith('polimorfismo');
     });
 
     it('says nothing matched the search and offers to clear it', () => {
@@ -274,5 +295,97 @@ describe('TheoryBankPageComponent', () => {
 
     page.onRowClick({ itemId: 42 });
     expect(navigateSpy).toHaveBeenCalledWith(['/challenges/theoretical/questions', 42, 'edit']);
+  });
+
+  it('keeps the header to the title, the count and the actions', () => {
+    fixture = TestBed.createComponent(TheoryBankPageComponent);
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('Banco de preguntas');
+    expect(pageText()).not.toContain('Las preguntas que cargaste');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-subtitle')).toBeNull();
+  });
+
+  it('shows a success banner when created query param is present and lets user dismiss it', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(TheoryBankPageComponent);
+    fixture.componentRef.setInput('created', '42');
+    fixture.detectChanges();
+
+    expect(pageText()).toContain('Pregunta #42 creada');
+    expect(pageText()).not.toContain('ya está guardada');
+    expect(resetFilters).toHaveBeenCalled();
+    expect(reload).toHaveBeenCalled();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const dismissBtn = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
+      btn.textContent?.includes('Cerrar'),
+    );
+    expect(dismissBtn).toBeDefined();
+    dismissBtn?.click();
+    fixture.detectChanges();
+
+    expect(pageText()).not.toContain('Pregunta #42 creada');
+    expect(navigateSpy).toHaveBeenCalledWith([], {
+      queryParams: { created: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  describe('stale-while-revalidate loading and error states', () => {
+    it('shows spinner on initial load when no cached data exists', () => {
+      value.set(undefined);
+      loading.set(true);
+      render();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('generic-spinner')).not.toBeNull();
+      expect(host.querySelector('app-theory-bank-table')).toBeNull();
+    });
+
+    it('keeps table rendered without flashing spinner when re-fetching with existing data', () => {
+      value.set(bankPage([question(10)]));
+      loading.set(false);
+      render();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+
+      loading.set(true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-spinner')).toBeNull();
+    });
+
+    it('keeps table rendered seamlessly even when httpResource temporarily resets value to undefined during refetch', () => {
+      value.set(bankPage([question(10)]));
+      loading.set(false);
+      render();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+
+      // Simulate Angular's httpResource resetting its value to undefined on request param change:
+      value.set(undefined);
+      loading.set(true);
+      fixture.detectChanges();
+
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(host.querySelector('generic-spinner')).toBeNull();
+    });
+
+    it('shows update error callout while keeping stale data if re-fetching fails', () => {
+      value.set(bankPage([question(10)]));
+      error.set(new Error('Network error'));
+      render();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-theory-bank-table')).not.toBeNull();
+      expect(pageText()).toContain('No pudimos actualizar las preguntas');
+    });
   });
 });

@@ -20,19 +20,22 @@ describe('TheoryNavComponent', () => {
     });
   });
 
-  it('renders Mis cuestionarios, Banco de preguntas and Corrección pendiente (HU36), in that order', () => {
+  it('renders Mis cuestionarios, Banco de preguntas, Generar con IA (HU85) and Corrección pendiente (HU36), in that order', () => {
     const { fixture } = render();
     const root = fixture.nativeElement as HTMLElement;
     const links = root.querySelectorAll('a');
 
-    expect(links.length).toBe(3);
+    expect(links.length).toBe(4);
     expect(links[0]?.textContent?.trim()).toBe('Mis cuestionarios');
     expect(links[0]?.getAttribute('href')).toBe('/challenges/theoretical/quizzes');
 
     expect(links[1]?.textContent?.trim()).toBe('Banco de preguntas');
     expect(links[1]?.getAttribute('href')).toBe('/challenges/theoretical/bank');
 
-    expect(links[2]?.textContent?.trim()).toBe('Corrección pendiente');
-    expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    expect(links[2]?.textContent?.trim()).toBe('Generar con IA');
+    expect(links[2]?.getAttribute('href')).toBe('/challenges/theoretical/generator');
+
+    expect(links[3]?.textContent?.trim()).toBe('Corrección pendiente');
+    expect(links[3]?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
   });
 });

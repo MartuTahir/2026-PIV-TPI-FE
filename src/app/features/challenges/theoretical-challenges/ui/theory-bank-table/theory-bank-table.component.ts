@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import { GenericCard, GenericTable, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
 
+import { statementText } from '../../data-access/statement-code';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemSummary } from '../../data-access/theory-bank.models';
 
 /**
@@ -49,7 +50,7 @@ export const formatUsage = (count: number): string => {
 export const toBankRows = (items: readonly TheoryItemSummary[]): GenericTableRow[] =>
   items.map(item => ({
     itemId: item.itemId,
-    statement: item.statement,
+    statement: statementText(item.statement),
     type: THEORY_ITEM_TYPE_LABELS[item.type] ?? item.type,
     version: `v${item.versionNumber} de ${item.totalVersions}`,
     usage: formatUsage(item.usedInContents),

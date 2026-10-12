@@ -14,6 +14,7 @@ import {
   AttemptResultStatus,
   StudentQuestion,
 } from '../../data-access/student-attempt.models';
+import { StatementViewComponent } from '../statement-view/statement-view.component';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
 export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
@@ -73,6 +74,11 @@ const STATUS_NOTICES: Readonly<Partial<Record<AttemptResultStatus, StatusNotice>
     title: 'Entregado sin respuestas',
     message:
       'El intento se cerró sin ninguna respuesta guardada, así que no hay nada para corregir.',
+  },
+  CORRECTION_EXPIRED: {
+    tone: 'gold',
+    title: 'Venció el plazo de corrección',
+    message: 'El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota.',
   },
 };
 
@@ -137,7 +143,7 @@ export const toResultRows = (
  */
 @Component({
   selector: 'app-attempt-result',
-  imports: [GenericCallout, GenericCard],
+  imports: [StatementViewComponent, GenericCallout, GenericCard],
   template: `
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
@@ -145,7 +151,8 @@ export const toResultRows = (
       </generic-callout>
     }
     @if (
-      result().status === 'GRADED' || (result().status === 'UNDER_REVIEW' && rows().length > 0)
+      result().status === 'GRADED' ||
+      (detail() && result().status === 'UNDER_REVIEW' && rows().length > 0)
     ) {
       <generic-card padding="md">
         <h3>{{ result().status === 'GRADED' ? 'Resultado' : 'Corrección parcial' }}</h3>
@@ -156,7 +163,7 @@ export const toResultRows = (
             / {{ scale() }}
           </p>
         }
-        @if (rows().length > 0) {
+        @if (detail() && rows().length > 0) {
           @if (result().status === 'GRADED') {
             <p class="summary">
               {{ correctCount() }} de {{ rows().length }}
@@ -168,7 +175,11 @@ export const toResultRows = (
               <li class="result-row" [class]="'outcome-' + row.outcome">
                 <span class="outcome-icon" aria-hidden="true">{{ row.icon }}</span>
                 <div class="result-body">
-                  <p class="statement">{{ row.position }}. {{ row.statement }}</p>
+                  <app-statement-view
+                    class="statement"
+                    [prefix]="row.position + '. '"
+                    [statement]="row.statement"
+                  />
                   <p class="outcome-label">{{ row.outcomeLabel }}</p>
                 </div>
                 <span class="points">{{ row.pointsLabel }} pts</span>
@@ -252,6 +263,12 @@ export class AttemptResultComponent {
 
   /** The questions of the student view, to show each statement in its order. */
   readonly questions = input<readonly StudentQuestion[]>([]);
+
+  /**
+   * Whether the detail per question shows. Without it only the grade does: the student asks for
+   * the rest with "Ver mis respuestas".
+   */
+  readonly detail = input(true);
 
   /** The notice of a state without a grade, or null when there is none to show. */
   readonly notice = computed(() => STATUS_NOTICES[this.result().status] ?? null);

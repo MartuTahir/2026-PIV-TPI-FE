@@ -1,0 +1,231 @@
+import { ValueProvider } from '@angular/core';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { describe, expect, it } from 'vitest';
+
+import { GenerationMaterialDocument } from './question-generator.models';
+import {
+  DEFAULT_GENERATION_FORM,
+  GenerationFormValue,
+  POLL_FAST_MS,
+  POLL_SLOW_MS,
+  describeGeneratorError as describeGeneratorErrorRule,
+  failureMessage as failureMessageRule,
+  formatWait as formatWaitRule,
+  nextPollDelay,
+  toGenerationPayload,
+  validateGenerationForm as validateGenerationFormRule,
+} from './question-generator.rules';
+
+import { FakeI18nPort, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+
+const i18n = (provideSpanishI18n() as ValueProvider).useValue as FakeI18nPort;
+const validateGenerationForm: typeof validateGenerationFormRule = (...args) =>
+  validateGenerationFormRule(args[0], args[1], (key, params) => i18n.t(key, params));
+const describeGeneratorError: typeof describeGeneratorErrorRule = (...args) =>
+  describeGeneratorErrorRule(args[0], (key, params) => i18n.t(key, params));
+const failureMessage: typeof failureMessageRule = (...args) =>
+  failureMessageRule(args[0], (key, params) => i18n.t(key, params));
+const formatWait: typeof formatWaitRule = (...args) =>
+  formatWaitRule(args[0], (key, params) => i18n.t(key, params));
+
+const material: GenerationMaterialDocument[] = [
+  { id: 'doc-1', name: 'Apuntes.pdf', pageCount: 12 },
+  { id: 'doc-2', name: 'Guia.pdf', pageCount: 4 },
+];
+
+const validForm = (overrides: Partial<GenerationFormValue> = {}): GenerationFormValue => ({
+  ...DEFAULT_GENERATION_FORM,
+  documents: [{ documentId: 'doc-1', pageFrom: null, pageTo: null }],
+  ...overrides,
+});
+
+const problem = (status: number, body: object, headers?: HttpHeaders): HttpErrorResponse =>
+  new HttpErrorResponse({ status, error: body, headers });
+
+describe('validateGenerationForm (HU85)', () => {
+  it('accepts the default split with one document', () => {
+    expect(validateGenerationForm(validForm(), material)).toEqual({});
+  });
+
+  it('CA2 - marks the split by type when it does not add up to 100', () => {
+    const errors = validateGenerationForm(
+      validForm({ typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 10 } }),
+      material,
+    );
+
+    expect(errors.typePercent).toContain('Ahora suma 90 %');
+    expect(errors.difficultyPercent).toBeUndefined();
+  });
+
+  it('CA2 - marks the split by difficulty when a field is empty or not whole', () => {
+    const errors = validateGenerationForm(
+      validForm({ difficultyPercent: { easy: Number.NaN, medium: 50.5, hard: 49.5 } }),
+      material,
+    );
+
+    expect(errors.difficultyPercent).toContain('número entero');
+  });
+
+  it.each([0, 31, 2.5, Number.NaN])('CA2 - rejects %s questions', total => {
+    expect(
+      validateGenerationForm(validForm({ totalQuestions: total }), material).totalQuestions,
+    ).toBe('Pedí entre 1 y 30 preguntas.');
+  });
+
+  it('CA2 - asks for at least one document', () => {
+    expect(validateGenerationForm(validForm({ documents: [] }), material).documents).toContain(
+      'al menos un documento',
+    );
+  });
+
+  it('CA2 - rejects the same document twice', () => {
+    const repeated = { documentId: 'doc-1', pageFrom: null, pageTo: null };
+
+    expect(
+      validateGenerationForm(validForm({ documents: [repeated, repeated] }), material).documents,
+    ).toContain('más de una vez');
+  });
+
+  it('CA2 - rejects pages beyond the page count of the document', () => {
+    const errors = validateGenerationForm(
+      validForm({ documents: [{ documentId: 'doc-2', pageFrom: 1, pageTo: 5 }] }),
+      material,
+    );
+
+    expect(errors.documents).toBe('En "Guia.pdf", las páginas van de 1 a 4.');
+  });
+
+  it('CA2 - rejects a first page after the last one', () => {
+    const errors = validateGenerationForm(
+      validForm({ documents: [{ documentId: 'doc-1', pageFrom: 8, pageTo: 3 }] }),
+      material,
+    );
+
+    expect(errors.documents).toContain('no puede ser mayor que la final');
+  });
+
+  it('rejects a document that is no longer in the material', () => {
+    expect(
+      validateGenerationForm(
+        validForm({ documents: [{ documentId: 'gone', pageFrom: null, pageTo: null }] }),
+        material,
+      ).documents,
+    ).toContain('ya no está disponible');
+  });
+
+  it('limits the focus topic and the instructions', () => {
+    const errors = validateGenerationForm(
+      validForm({ focusTopic: 'x'.repeat(201), instructions: 'y'.repeat(1001) }),
+      material,
+    );
+
+    expect(errors.focusTopic).toContain('200');
+    expect(errors.instructions).toContain('1000');
+  });
+});
+
+describe('toGenerationPayload (HU85)', () => {
+  it('always asks for THEORY and leaves out the empty optional fields', () => {
+    expect(toGenerationPayload(validForm({ focusTopic: '  ', instructions: '' }))).toEqual({
+      kind: 'THEORY',
+      totalQuestions: 10,
+      typePercent: { multipleChoice: 50, trueFalse: 20, singleWord: 10, essay: 20 },
+      difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+      documents: [{ documentId: 'doc-1' }],
+    });
+  });
+
+  it('keeps the page range and trims the texts', () => {
+    const payload = toGenerationPayload(
+      validForm({
+        documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 6 }],
+        focusTopic: ' pilas ',
+        instructions: ' sin código ',
+      }),
+    );
+
+    expect(payload.documents).toEqual([{ documentId: 'doc-1', pageFrom: 2, pageTo: 6 }]);
+    expect(payload.focusTopic).toBe('pilas');
+    expect(payload.instructions).toBe('sin código');
+  });
+});
+
+describe('nextPollDelay (HU85)', () => {
+  it('checks every 3 s during the first minute and every 10 s after it', () => {
+    expect(nextPollDelay(0)).toBe(POLL_FAST_MS);
+    expect(nextPollDelay(59_999)).toBe(POLL_FAST_MS);
+    expect(nextPollDelay(60_000)).toBe(POLL_SLOW_MS);
+  });
+});
+
+describe('failureMessage (HU85 CA6)', () => {
+  it('explains INSUFFICIENT_MATERIAL and suggests more material', () => {
+    expect(failureMessage('INSUFFICIENT_MATERIAL')).toContain('más documentos o más páginas');
+  });
+
+  it('never shows an unknown code as the cause', () => {
+    expect(failureMessage('SOMETHING_NEW')).toBe(
+      'No se pudieron generar las preguntas. Probá de nuevo con un pedido nuevo.',
+    );
+  });
+});
+
+describe('formatWait', () => {
+  it.each([
+    [30, 'menos de un minuto'],
+    [60, '1 min'],
+    [600, '10 min'],
+    [3600, '1 h'],
+    [5400, '1 h 30 min'],
+  ])('says %s s as "%s"', (seconds, words) => {
+    expect(formatWait(seconds)).toBe(words);
+  });
+});
+
+describe('describeGeneratorError (HU85, contract section 6)', () => {
+  it('CA3 - keeps the violations of a 400 validation_error', () => {
+    const view = describeGeneratorError(
+      problem(400, {
+        error: 'validation_error',
+        violations: ['documents: page_to fuera de rango'],
+      }),
+    );
+
+    expect(view.violations).toEqual(['documents: page_to fuera de rango']);
+    expect(view.retryable).toBe(false);
+  });
+
+  it('CA4 - says how long to wait after 429 quota_exceeded, from retry_after', () => {
+    const view = describeGeneratorError(
+      problem(429, { error: 'quota_exceeded', retryAfter: 5400 }),
+    );
+
+    expect(view.message).toContain('Podés volver a pedir en 1 h 30 min.');
+  });
+
+  it('CA4 - falls back to the Retry-After header', () => {
+    const view = describeGeneratorError(
+      problem(429, { error: 'quota_exceeded' }, new HttpHeaders({ 'Retry-After': '120' })),
+    );
+
+    expect(view.message).toContain('2 min');
+  });
+
+  it('tells a budget problem apart from the daily quota', () => {
+    expect(describeGeneratorError(problem(429, { error: 'budget_exceeded' })).message).toContain(
+      'presupuesto',
+    );
+  });
+
+  it('decides by status, not by detail', () => {
+    expect(
+      describeGeneratorError(problem(403, { error: 'forbidden', detail: 'whatever' })).message,
+    ).toContain('No sos profesor de este curso');
+  });
+
+  it('lets the professor retry when the generator is unavailable', () => {
+    expect(describeGeneratorError(problem(503, { error: 'provider_unavailable' })).retryable).toBe(
+      true,
+    );
+  });
+});

@@ -30,6 +30,9 @@ describe('ContentCatalogService', () => {
         challengeId: 'challenge-1',
         items: ITEMS,
         gradeScale: 10,
+        presentationMode: 'CLASSIC',
+        navigation: 'FREE',
+        levelKind: 'WALKWAY',
       });
     });
 
@@ -40,7 +43,31 @@ describe('ContentCatalogService', () => {
         challengeId: 'challenge-1',
         items: ITEMS,
         gradeScale: 100,
+        presentationMode: 'CLASSIC',
+        navigation: 'FREE',
+        levelKind: 'WALKWAY',
       });
+    });
+  });
+
+  describe('navigation and level (HU74)', () => {
+    it('sends the navigation and the level the professor chose', () => {
+      service().compose('challenge-1', ITEMS, 100, 'ARCADE', 'FORWARD_ONLY', 'TOWER').subscribe();
+
+      expect(post).toHaveBeenCalledWith(CONTENTS_PATH, {
+        challengeId: 'challenge-1',
+        items: ITEMS,
+        gradeScale: 100,
+        presentationMode: 'ARCADE',
+        navigation: 'FORWARD_ONLY',
+        levelKind: 'TOWER',
+      });
+    });
+
+    it('sends a free walkway when none is given', () => {
+      service().compose('challenge-1', ITEMS, 100, 'ARCADE').subscribe();
+
+      expect(post.mock.calls[0]?.[1]).toMatchObject({ navigation: 'FREE', levelKind: 'WALKWAY' });
     });
   });
 });
