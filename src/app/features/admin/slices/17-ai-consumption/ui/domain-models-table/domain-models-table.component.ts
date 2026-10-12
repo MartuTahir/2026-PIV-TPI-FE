@@ -1,17 +1,39 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import {
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ModelConsumption } from '../../data-access/ai-consumption.models';
 import { formatUsd } from '../../data-access/decimal-usd';
 
+/** Display row contract for GenericTable in the domain models view. */
+export interface DomainModelRow extends GenericTableRow {
+  [key: string]: string | number | boolean | null;
+  key: string;
+  providerKey: string;
+  model: string;
+  calls: number;
+  callsFormatted: string;
+  tokensFormatted: string;
+  costFormatted: string;
+  errors: number;
+  errorsFormatted: string;
+}
+
 /**
  * Presentational table displaying the models used inside a domain and their consumption.
+ * Uses institutional GenericTable.
  */
 @Component({
   selector: 'app-domain-models-table',
   standalone: true,
-  imports: [TPipe],
+  imports: [GenericTable, GenericTableCell, TPipe],
   template: `
     <section class="models-section" aria-labelledby="models-heading">
       <h3 id="models-heading" class="section-title">
@@ -19,44 +41,43 @@ import { formatUsd } from '../../data-access/decimal-usd';
       </h3>
 
       @if (models().length > 0) {
-        <div class="table-container">
-          <table
-            class="models-table"
-            [attr.aria-label]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
+        <div
+          class="table-wrapper"
+          role="region"
+          [attr.aria-label]="'admin.aiConsumption.domainDetail.modelsCaption' | t"
+        >
+          <generic-table
+            [columns]="columns()"
+            [rows]="rows()"
+            [searchable]="false"
+            [pageSize]="rows().length"
           >
-            <thead>
-              <tr>
-                <th scope="col">{{ 'admin.aiConsumption.domainDetail.provider' | t }}</th>
-                <th scope="col">{{ 'admin.aiConsumption.domainDetail.model' | t }}</th>
-                <th scope="col" class="num-col">
-                  {{ 'admin.aiConsumption.domainsRanking.calls' | t }}
-                </th>
-                <th scope="col" class="num-col">
-                  {{ 'admin.aiConsumption.domainsRanking.tokens' | t }}
-                </th>
-                <th scope="col" class="num-col">
-                  {{ 'admin.aiConsumption.domainsRanking.cost' | t }}
-                </th>
-                <th scope="col" class="num-col">
-                  {{ 'admin.aiConsumption.domainsRanking.errors' | t }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (item of rows(); track item.key) {
-                <tr>
-                  <td class="provider-key">{{ item.providerKey }}</td>
-                  <td class="model-name">{{ item.model }}</td>
-                  <td class="num-col">{{ item.callsFormatted }}</td>
-                  <td class="num-col">{{ item.tokensFormatted }}</td>
-                  <td class="num-col cost-val">{{ item.costFormatted }}</td>
-                  <td class="num-col" [class.has-errors]="item.errors > 0">
-                    {{ item.errorsFormatted }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+            <ng-template genericTableCell="providerKey" let-row>
+              <span class="provider-key">{{ row.providerKey }}</span>
+            </ng-template>
+
+            <ng-template genericTableCell="model" let-row>
+              <span class="model-name">{{ row.model }}</span>
+            </ng-template>
+
+            <ng-template genericTableCell="calls" let-row>
+              <span class="num-cell">{{ row.callsFormatted }}</span>
+            </ng-template>
+
+            <ng-template genericTableCell="tokens" let-row>
+              <span class="num-cell">{{ row.tokensFormatted }}</span>
+            </ng-template>
+
+            <ng-template genericTableCell="cost" let-row>
+              <span class="num-cell cost-val">{{ row.costFormatted }}</span>
+            </ng-template>
+
+            <ng-template genericTableCell="errors" let-row>
+              <span class="num-cell" [class.has-errors]="row.errors > 0">
+                {{ row.errorsFormatted }}
+              </span>
+            </ng-template>
+          </generic-table>
         </div>
       } @else {
         <p class="empty-models">
@@ -78,31 +99,8 @@ import { formatUsd } from '../../data-access/decimal-usd';
       color: var(--tpi-text, #f8fafc);
       margin: 0 0 1rem 0;
     }
-    .table-container {
-      overflow-x: auto;
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      background: var(--tpi-surface, #1e1f21);
-    }
-    .models-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.875rem;
-    }
-    .models-table th,
-    .models-table td {
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
-      text-align: left;
-    }
-    .models-table th {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-      white-space: nowrap;
-      background: var(--tpi-surface-alt, #18191b);
-    }
-    .models-table tr:last-child td {
-      border-bottom: none;
+    .table-wrapper {
+      min-width: 0;
     }
     .provider-key {
       font-weight: 600;
@@ -113,7 +111,8 @@ import { formatUsd } from '../../data-access/decimal-usd';
       font-weight: 600;
       color: var(--tpi-text, #f8fafc);
     }
-    .num-col {
+    .num-cell {
+      display: block;
       text-align: right;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -138,7 +137,16 @@ export class DomainModelsTableComponent {
 
   private readonly i18n = inject(I18nPort);
 
-  protected readonly rows = computed(() => {
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'providerKey', header: this.i18n.t('admin.aiConsumption.domainDetail.provider') },
+    { key: 'model', header: this.i18n.t('admin.aiConsumption.domainDetail.model') },
+    { key: 'calls', header: this.i18n.t('admin.aiConsumption.domainsRanking.calls') },
+    { key: 'tokens', header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens') },
+    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost') },
+    { key: 'errors', header: this.i18n.t('admin.aiConsumption.domainsRanking.errors') },
+  ]);
+
+  protected readonly rows = computed<DomainModelRow[]>(() => {
     const locale = this.i18n.locale();
     const numberFormatter = new Intl.NumberFormat(locale);
 

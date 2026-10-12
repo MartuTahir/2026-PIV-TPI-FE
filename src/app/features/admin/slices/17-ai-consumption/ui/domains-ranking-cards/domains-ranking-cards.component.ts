@@ -8,7 +8,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { toFilterParams } from '../../data-access/ai-consumption.service';
-import { formatUsd } from '../../data-access/decimal-usd';
+import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 
 /**
  * Presentational cards view for domain consumption ranking, following the container/presentational
@@ -19,49 +19,51 @@ import { formatUsd } from '../../data-access/decimal-usd';
   standalone: true,
   imports: [GenericCard, RouterLink, TPipe],
   template: `
-    <div class="cards-grid">
+    <ul class="cards-grid" role="list">
       @for (item of cards(); track item.domain) {
-        <generic-card>
-          <header class="card-header">
-            <h4 class="domain-title">{{ item.label }}</h4>
-            <span class="cost-badge">{{ item.costFormatted }}</span>
-          </header>
+        <li class="card-item">
+          <generic-card>
+            <header class="card-header">
+              <h3 class="domain-title">{{ item.label }}</h3>
+              <span class="cost-badge">{{ item.costFormatted }}</span>
+            </header>
 
-          <dl class="metrics-grid">
-            <div class="metric">
-              <dt>{{ 'admin.aiConsumption.domainsRanking.calls' | t }}</dt>
-              <dd>{{ item.callsFormatted }}</dd>
-            </div>
-            <div class="metric">
-              <dt>{{ 'admin.aiConsumption.domainsRanking.avgCost' | t }}</dt>
-              <dd>{{ item.avgCostFormatted }}</dd>
-            </div>
-            <div class="metric">
-              <dt>{{ 'admin.aiConsumption.domainsRanking.tokens' | t }}</dt>
-              <dd>{{ item.tokensFormatted }}</dd>
-            </div>
-            <div class="metric">
-              <dt>{{ 'admin.aiConsumption.domainsRanking.errors' | t }}</dt>
-              <dd [class.has-errors]="item.errors > 0">{{ item.errorsFormatted }}</dd>
-            </div>
-          </dl>
+            <dl class="metrics-grid">
+              <div class="metric">
+                <dt>{{ 'admin.aiConsumption.domainsRanking.calls' | t }}</dt>
+                <dd>{{ item.callsFormatted }}</dd>
+              </div>
+              <div class="metric">
+                <dt>{{ 'admin.aiConsumption.domainsRanking.avgCost' | t }}</dt>
+                <dd>{{ item.avgCostFormatted }}</dd>
+              </div>
+              <div class="metric">
+                <dt>{{ 'admin.aiConsumption.domainsRanking.tokens' | t }}</dt>
+                <dd>{{ item.tokensFormatted }}</dd>
+              </div>
+              <div class="metric">
+                <dt>{{ 'admin.aiConsumption.domainsRanking.errors' | t }}</dt>
+                <dd [class.has-errors]="item.errors > 0">{{ item.errorsFormatted }}</dd>
+              </div>
+            </dl>
 
-          <footer class="card-footer">
-            <a
-              class="detail-link"
-              [routerLink]="['/admin/ai-consumption/domains', item.domain]"
-              [queryParams]="queryParams()"
-              [attr.aria-label]="
-                'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
-              "
-            >
-              {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
-              <span aria-hidden="true">&rarr;</span>
-            </a>
-          </footer>
-        </generic-card>
+            <footer class="card-footer">
+              <a
+                class="detail-link"
+                [routerLink]="['/admin/ai-consumption/domains', item.domain]"
+                [queryParams]="queryParams()"
+                [attr.aria-label]="
+                  'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
+                "
+              >
+                {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
+                <span aria-hidden="true">&rarr;</span>
+              </a>
+            </footer>
+          </generic-card>
+        </li>
       }
-    </div>
+    </ul>
   `,
   styles: `
     :host {
@@ -71,6 +73,12 @@ import { formatUsd } from '../../data-access/decimal-usd';
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
       gap: 1rem;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .card-item {
+      display: contents;
     }
     .card-header {
       display: flex;
@@ -160,7 +168,9 @@ export class DomainsRankingCardsComponent {
       avgCostFormatted: formatUsd(item.avgCostPerCallUsd, locale),
       errors: item.errors,
       errorsFormatted:
-        item.errors > 0 ? `${numberFormatter.format(item.errors)} (${item.errorRatePct} %)` : '0',
+        item.errors > 0
+          ? `${numberFormatter.format(item.errors)} (${formatPercent(item.errorRatePct, locale)})`
+          : '0',
     }));
   });
 }

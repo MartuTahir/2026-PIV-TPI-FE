@@ -1,12 +1,5 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
@@ -14,7 +7,7 @@ import { GenericViewToggle, ViewMode } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters } from '../../data-access/ai-consumption.models';
-import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
+import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainCostShareChartComponent } from '../../ui/domain-cost-share-chart/domain-cost-share-chart.component';
@@ -53,7 +46,8 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
 
         <div class="header-actions">
           <generic-view-toggle
-            [(mode)]="viewMode"
+            [mode]="viewMode()"
+            (modeChange)="onViewModeChange($event)"
             [groupLabel]="'admin.aiConsumption.domainsRanking.viewMode' | t"
             [cardsLabel]="'admin.aiConsumption.domainsRanking.viewCards' | t"
             [listLabel]="'admin.aiConsumption.domainsRanking.viewList' | t"
@@ -61,7 +55,11 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
         </div>
       </header>
 
-      <div class="filters-bar" role="search" aria-label="Filtros de consumo">
+      <div
+        class="filters-bar"
+        role="search"
+        [attr.aria-label]="'admin.aiConsumption.domainsRanking.filtersAria' | t"
+      >
         <div class="filter-field">
           <label for="filter-from" class="filter-label">
             {{ 'admin.aiConsumption.domainsRanking.filterFrom' | t }}
@@ -71,6 +69,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
             type="date"
             class="filter-input"
             [value]="from() ?? ''"
+            [max]="to() ?? ''"
             (change)="onFromChange($event)"
           />
         </div>
@@ -84,6 +83,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
             type="date"
             class="filter-input"
             [value]="to() ?? ''"
+            [min]="from() ?? ''"
             (change)="onToChange($event)"
           />
         </div>
@@ -216,10 +216,38 @@ export class DomainsRankingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly viewMode = signal<ViewMode>('list');
-  readonly from = signal<string | undefined>(undefined);
-  readonly to = signal<string | undefined>(undefined);
-  readonly includeNonAi = signal(false);
+  private readonly queryParamMap = this.route.queryParamMap
+    ? toSignal(this.route.queryParamMap)
+    : undefined;
+
+  readonly from = computed(() => {
+    return (
+      this.queryParamMap?.()?.get('from') ??
+      this.route.snapshot?.queryParamMap?.get('from') ??
+      undefined
+    );
+  });
+
+  readonly to = computed(() => {
+    return (
+      this.queryParamMap?.()?.get('to') ??
+      this.route.snapshot?.queryParamMap?.get('to') ??
+      undefined
+    );
+  });
+
+  readonly includeNonAi = computed(() => {
+    const val =
+      this.queryParamMap?.()?.get('include_non_ai') ??
+      this.route.snapshot?.queryParamMap?.get('include_non_ai');
+    return val === 'true';
+  });
+
+  readonly viewMode = computed<ViewMode>(() => {
+    const v =
+      this.queryParamMap?.()?.get('view') ?? this.route.snapshot?.queryParamMap?.get('view');
+    return v === 'cards' ? 'cards' : 'list';
+  });
 
   readonly filters = computed<ConsumptionFilters>(() => ({
     from: this.from(),
@@ -236,51 +264,42 @@ export class DomainsRankingPageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  constructor() {
-    // Read initial query params from the URL snapshot
-    const q = this.route.snapshot.queryParamMap;
-    const initialFrom = q.get('from');
-    const initialTo = q.get('to');
-    const initialInclude = q.get('include_non_ai');
-    const initialView = q.get('view');
-
-    if (initialFrom) this.from.set(initialFrom);
-    if (initialTo) this.to.set(initialTo);
-    if (initialInclude === 'true') this.includeNonAi.set(true);
-    if (initialView === 'cards' || initialView === 'list') this.viewMode.set(initialView);
-
-    // Sync state changes to URL query parameters
-    effect(() => {
-      const currentFilters = this.filters();
-      const currentView = this.viewMode();
-      const params: Record<string, string | number | boolean> = {
-        ...toFilterParams(currentFilters),
-      };
-      if (currentView !== 'list') {
-        params['view'] = currentView;
-      }
-
-      untracked(() => {
-        void this.router.navigate([], {
-          relativeTo: this.route,
-          queryParams: params,
-          replaceUrl: true,
-        });
-      });
+  protected onViewModeChange(mode: ViewMode): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: mode === 'cards' ? 'cards' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 
   protected onFromChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
-    this.from.set(val ? val : undefined);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { from: val ? val : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected onToChange(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
-    this.to.set(val ? val : undefined);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { to: val ? val : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected onIncludeNonAiChange(event: Event): void {
-    this.includeNonAi.set((event.target as HTMLInputElement).checked);
+    const checked = (event.target as HTMLInputElement).checked;
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { include_non_ai: checked ? 'true' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 }

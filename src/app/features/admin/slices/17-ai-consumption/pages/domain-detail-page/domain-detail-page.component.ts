@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { GenericBackLink, GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
@@ -9,7 +10,7 @@ import { AiDomain, ConsumptionFilters, isAiDomain } from '../../data-access/ai-c
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { AiConsumptionService, toFilterParams } from '../../data-access/ai-consumption.service';
 import { toConsumptionProblem } from '../../data-access/consumption-error';
-import { formatUsd } from '../../data-access/decimal-usd';
+import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { DomainModelsTableComponent } from '../../ui/domain-models-table/domain-models-table.component';
 import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
@@ -32,7 +33,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
   ],
   template: `
     <article class="domain-detail-page" aria-labelledby="domain-detail-title">
-      <nav class="back-nav" aria-label="Navegación de retorno">
+      <nav class="back-nav" [attr.aria-label]="'admin.aiConsumption.domainDetail.backNavAria' | t">
         <generic-back-link
           [href]="backUrl()"
           [label]="'admin.aiConsumption.domainDetail.backToRanking' | t"
@@ -104,7 +105,7 @@ import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/e
                     {{ 'admin.aiConsumption.domainDetail.errorRate' | t }}
                   </span>
                   <span class="kpi-value" [class.danger]="data.errors > 0">
-                    {{ data.errorRatePct }} %
+                    {{ formatErrorRate(data.errorRatePct) }}
                     <small class="error-count">({{ formatNumber(data.errors) }})</small>
                   </span>
                 </div>
@@ -273,30 +274,42 @@ export class DomainDetailPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
+  readonly domain = input<string | undefined>(undefined);
+
+  private readonly paramMap = this.route.paramMap ? toSignal(this.route.paramMap) : undefined;
+  private readonly queryParamMap = this.route.queryParamMap
+    ? toSignal(this.route.queryParamMap)
+    : undefined;
+
   readonly rawDomain = computed(() => {
-    return this.route.snapshot.paramMap.get('domain') ?? '';
+    return (
+      this.domain() ??
+      this.paramMap?.()?.get('domain') ??
+      this.route.snapshot?.paramMap?.get('domain') ??
+      ''
+    );
   });
 
   readonly isValidDomain = computed(() => {
     return isAiDomain(this.rawDomain());
   });
 
-  readonly domain = computed<AiDomain | undefined>(() => {
+  readonly targetDomain = computed<AiDomain | undefined>(() => {
     const raw = this.rawDomain();
     return isAiDomain(raw) ? raw : undefined;
   });
 
   readonly domainLabel = computed(() => {
-    const d = this.domain();
+    const d = this.targetDomain();
     return d ? this.i18n.t(domainLabelKey(d)) : '';
   });
 
   readonly filters = computed<ConsumptionFilters>(() => {
-    const q = this.route.snapshot.queryParamMap;
+    const q = this.queryParamMap?.() ?? this.route.snapshot?.queryParamMap;
     return {
-      from: q.get('from') ?? undefined,
-      to: q.get('to') ?? undefined,
-      includeNonAi: q.get('include_non_ai') === 'true',
+      from: q?.get('from') ?? undefined,
+      to: q?.get('to') ?? undefined,
+      includeNonAi: q?.get('include_non_ai') === 'true',
     };
   });
 
@@ -314,7 +327,7 @@ export class DomainDetailPageComponent {
     return queryStr ? `/admin/ai-consumption/domains?${queryStr}` : '/admin/ai-consumption/domains';
   });
 
-  readonly query = this.service.domainDetailResource(this.domain, this.filters);
+  readonly query = this.service.domainDetailResource(this.targetDomain, this.filters);
 
   readonly detail = computed(() => this.query.value());
 
@@ -329,6 +342,9 @@ export class DomainDetailPageComponent {
   });
 
   protected onBackClick(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
     event.preventDefault();
     this.goToRanking();
   }
@@ -341,6 +357,10 @@ export class DomainDetailPageComponent {
 
   protected formatCost(val: string): string {
     return formatUsd(val, this.i18n.locale());
+  }
+
+  protected formatErrorRate(val: string): string {
+    return formatPercent(val, this.i18n.locale());
   }
 
   protected formatNumber(num: number): string {

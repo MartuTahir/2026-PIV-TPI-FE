@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
@@ -8,12 +8,19 @@ import { DomainDetail } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
 import { DomainDetailPageComponent } from './domain-detail-page.component';
 
-function createMockResource<T>(data: T | null, error: unknown): HttpResourceRef<T | undefined> {
+function createMockResource<T>(
+  data: T | null,
+  error: unknown,
+  onReload?: () => void,
+): HttpResourceRef<T | undefined> {
   return {
     value: () => (error ? undefined : (data ?? undefined)),
     isLoading: () => false,
     error: () => error,
-    reload: () => false,
+    reload: () => {
+      onReload?.();
+      return true;
+    },
     status: () => (error ? 'error' : 'resolved'),
   } as unknown as HttpResourceRef<T | undefined>;
 }
@@ -138,5 +145,61 @@ describe('DomainDetailPageComponent', () => {
         include_non_ai: true,
       },
     });
+  });
+
+  it('renders error state with retry button when service fails', () => {
+    createComponent(
+      'tutor',
+      {},
+      null,
+      new HttpErrorResponse({ status: 503, error: { error: 'dependency_unavailable' } }),
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('No se pudo cargar el consumo');
+    expect(host.textContent).toContain('El servicio de IA no responde en este momento.');
+    expect(host.querySelector('generic-button')).not.toBeNull();
+  });
+
+  it('triggers reload when retry button is clicked in error state', () => {
+    let reloaded = false;
+    mockService = {
+      domainDetailResource: (): HttpResourceRef<DomainDetail | undefined> =>
+        createMockResource<DomainDetail>(
+          null,
+          new HttpErrorResponse({ status: 503, error: { error: 'dependency_unavailable' } }),
+          () => {
+            reloaded = true;
+          },
+        ),
+    };
+
+    TestBed.configureTestingModule({
+      imports: [DomainDetailPageComponent],
+      providers: [
+        { provide: Router, useValue: { navigate: (): Promise<boolean> => Promise.resolve(true) } },
+        provideSpanishI18n(),
+        { provide: AiConsumptionService, useValue: mockService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              paramMap: convertToParamMap({ domain: 'tutor' }),
+              queryParamMap: convertToParamMap({}),
+            },
+          },
+        },
+      ],
+    });
+
+    fixture = TestBed.createComponent(DomainDetailPageComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const retryBtn = host.querySelector<HTMLButtonElement>('generic-button button');
+    expect(retryBtn).not.toBeNull();
+    retryBtn?.click();
+
+    expect(reloaded).toBe(true);
   });
 });

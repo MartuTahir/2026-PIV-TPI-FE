@@ -1,122 +1,112 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import {
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
+
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { ConsumptionFilters, DomainConsumption } from '../../data-access/ai-consumption.models';
 import { domainLabelKey } from '../../data-access/ai-domain-labels';
 import { toFilterParams } from '../../data-access/ai-consumption.service';
-import { formatUsd } from '../../data-access/decimal-usd';
+import { formatPercent, formatUsd } from '../../data-access/decimal-usd';
+
+/** Display row contract for the GenericTable in the domains ranking view. */
+export interface DomainsRankingRow extends GenericTableRow {
+  [key: string]: string | number | boolean | null;
+  domain: string;
+  label: string;
+  calls: number;
+  callsFormatted: string;
+  tokensFormatted: string;
+  costFormatted: string;
+  avgCostFormatted: string;
+  errors: number;
+  errorsFormatted: string;
+}
 
 /**
  * Presentational table displaying the domain consumption ranking, preserving the order
- * given by the backend (highest cost first).
+ * given by the backend (highest cost first). Uses institutional GenericTable.
  */
 @Component({
   selector: 'app-domains-ranking-table',
   standalone: true,
-  imports: [RouterLink, TPipe],
+  imports: [GenericTable, GenericTableCell, RouterLink, TPipe],
   template: `
-    <div class="table-container">
-      <table
-        class="ranking-table"
-        [attr.aria-label]="'admin.aiConsumption.domainsRanking.tableCaption' | t"
+    <div
+      class="table-wrapper"
+      role="region"
+      [attr.aria-label]="'admin.aiConsumption.domainsRanking.tableCaption' | t"
+    >
+      <generic-table
+        [columns]="columns()"
+        [rows]="rows()"
+        [searchable]="false"
+        [pageSize]="rows().length"
       >
-        <thead>
-          <tr>
-            <th scope="col">{{ 'admin.aiConsumption.domainsRanking.domain' | t }}</th>
-            <th scope="col" class="num-col">
-              {{ 'admin.aiConsumption.domainsRanking.calls' | t }}
-            </th>
-            <th scope="col" class="num-col">
-              {{ 'admin.aiConsumption.domainsRanking.tokens' | t }}
-            </th>
-            <th scope="col" class="num-col">{{ 'admin.aiConsumption.domainsRanking.cost' | t }}</th>
-            <th scope="col" class="num-col">
-              {{ 'admin.aiConsumption.domainsRanking.avgCost' | t }}
-            </th>
-            <th scope="col" class="num-col">
-              {{ 'admin.aiConsumption.domainsRanking.errors' | t }}
-            </th>
-            <th scope="col" class="action-col"><span class="sr-only">Acciones</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of rows(); track item.domain) {
-            <tr>
-              <td class="domain-name">
-                <a
-                  class="domain-link"
-                  [routerLink]="['/admin/ai-consumption/domains', item.domain]"
-                  [queryParams]="queryParams()"
-                  [attr.aria-label]="
-                    'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
-                  "
-                >
-                  {{ item.label }}
-                </a>
-              </td>
-              <td class="num-col">{{ item.callsFormatted }}</td>
-              <td class="num-col">{{ item.tokensFormatted }}</td>
-              <td class="num-col cost-val">{{ item.costFormatted }}</td>
-              <td class="num-col">{{ item.avgCostFormatted }}</td>
-              <td class="num-col" [class.has-errors]="item.errors > 0">
-                {{ item.errorsFormatted }}
-              </td>
-              <td class="action-col">
-                <a
-                  class="action-link"
-                  [routerLink]="['/admin/ai-consumption/domains', item.domain]"
-                  [queryParams]="queryParams()"
-                  [attr.aria-label]="
-                    'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: item.label }
-                  "
-                >
-                  {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
-                  <span aria-hidden="true">&rarr;</span>
-                </a>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+        <ng-template genericTableCell="domain" let-row>
+          <a
+            class="domain-link"
+            [routerLink]="['/admin/ai-consumption/domains', row.domain]"
+            [queryParams]="queryParams()"
+          >
+            {{ row.label }}
+          </a>
+        </ng-template>
+
+        <ng-template genericTableCell="calls" let-row>
+          <span class="num-cell">{{ row.callsFormatted }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="tokens" let-row>
+          <span class="num-cell">{{ row.tokensFormatted }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="cost" let-row>
+          <span class="num-cell cost-val">{{ row.costFormatted }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="avgCost" let-row>
+          <span class="num-cell">{{ row.avgCostFormatted }}</span>
+        </ng-template>
+
+        <ng-template genericTableCell="errors" let-row>
+          <span class="num-cell" [class.has-errors]="row.errors > 0">
+            {{ row.errorsFormatted }}
+          </span>
+        </ng-template>
+
+        <ng-template genericTableCell="action" let-row>
+          <a
+            class="action-link"
+            [routerLink]="['/admin/ai-consumption/domains', row.domain]"
+            [queryParams]="queryParams()"
+            [attr.aria-label]="
+              'admin.aiConsumption.domainsRanking.viewDetailAria' | t: { domain: row.label }
+            "
+          >
+            {{ 'admin.aiConsumption.domainsRanking.viewDetail' | t }}
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </ng-template>
+      </generic-table>
     </div>
   `,
   styles: `
     :host {
       display: block;
     }
-    .table-container {
-      overflow-x: auto;
-      border: 1px solid var(--tpi-border, #282f3d);
-      border-radius: 6px;
-      background: var(--tpi-surface, #1e1f21);
-    }
-    .ranking-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.875rem;
-    }
-    .ranking-table th,
-    .ranking-table td {
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--tpi-border, #282f3d);
-      text-align: left;
-    }
-    .ranking-table th {
-      color: var(--tpi-text-secondary, #94a3b8);
-      font-weight: 600;
-      white-space: nowrap;
-      background: var(--tpi-surface-alt, #18191b);
-    }
-    .ranking-table tr:last-child td {
-      border-bottom: none;
-    }
-    .domain-name {
-      font-weight: 600;
+    .table-wrapper {
+      min-width: 0;
     }
     .domain-link {
       color: var(--tpi-text, #f8fafc);
+      font-weight: 600;
       text-decoration: none;
     }
     .domain-link:hover,
@@ -124,7 +114,8 @@ import { formatUsd } from '../../data-access/decimal-usd';
       text-decoration: underline;
       color: var(--tpi-primary, #60a5fa);
     }
-    .num-col {
+    .num-cell {
+      display: block;
       text-align: right;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
@@ -136,10 +127,6 @@ import { formatUsd } from '../../data-access/decimal-usd';
     .has-errors {
       color: var(--tpi-danger, #f87171);
     }
-    .action-col {
-      text-align: right;
-      white-space: nowrap;
-    }
     .action-link {
       color: var(--tpi-primary, #60a5fa);
       text-decoration: none;
@@ -147,21 +134,11 @@ import { formatUsd } from '../../data-access/decimal-usd';
       display: inline-flex;
       align-items: center;
       gap: 0.25rem;
+      white-space: nowrap;
     }
     .action-link:hover,
     .action-link:focus-visible {
       text-decoration: underline;
-    }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      border: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -172,11 +149,21 @@ export class DomainsRankingTableComponent {
 
   private readonly i18n = inject(I18nPort);
 
+  protected readonly columns = computed<GenericTableColumn[]>(() => [
+    { key: 'domain', header: this.i18n.t('admin.aiConsumption.domainsRanking.domain') },
+    { key: 'calls', header: this.i18n.t('admin.aiConsumption.domainsRanking.calls') },
+    { key: 'tokens', header: this.i18n.t('admin.aiConsumption.domainsRanking.tokens') },
+    { key: 'cost', header: this.i18n.t('admin.aiConsumption.domainsRanking.cost') },
+    { key: 'avgCost', header: this.i18n.t('admin.aiConsumption.domainsRanking.avgCost') },
+    { key: 'errors', header: this.i18n.t('admin.aiConsumption.domainsRanking.errors') },
+    { key: 'action', header: this.i18n.t('admin.aiConsumption.domainsRanking.actions') },
+  ]);
+
   protected readonly queryParams = computed(() => {
     return toFilterParams(this.filters());
   });
 
-  protected readonly rows = computed(() => {
+  protected readonly rows = computed<DomainsRankingRow[]>(() => {
     const locale = this.i18n.locale();
     const numberFormatter = new Intl.NumberFormat(locale);
 
@@ -190,7 +177,9 @@ export class DomainsRankingTableComponent {
       avgCostFormatted: formatUsd(item.avgCostPerCallUsd, locale),
       errors: item.errors,
       errorsFormatted:
-        item.errors > 0 ? `${numberFormatter.format(item.errors)} (${item.errorRatePct} %)` : '0',
+        item.errors > 0
+          ? `${numberFormatter.format(item.errors)} (${formatPercent(item.errorRatePct, locale)})`
+          : '0',
     }));
   });
 }

@@ -52,7 +52,7 @@ describe('DomainCostShareChartComponent', () => {
 
     const text = host.textContent ?? '';
     expect(text).toContain('Tutor');
-    expect(text).toContain('Mencion/Agent');
+    expect(text).toContain('Mención / Agente');
     expect(text).toContain('60 %');
     expect(text).toContain('40 %');
   });
