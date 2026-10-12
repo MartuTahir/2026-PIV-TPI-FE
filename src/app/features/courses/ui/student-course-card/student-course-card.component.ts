@@ -120,11 +120,11 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             </div>
           }
 
-          @if (course().professors && course().professors!.length > 0) {
+          @if (teamMembers().length > 0) {
             <div class="teaching-team" [attr.aria-label]="'courses.card.teachingTeam' | t">
               <span class="team-label">{{ 'courses.card.teachingTeamLabel' | t }}</span>
               <div class="professors-chips">
-                @for (prof of course().professors; track prof.id ?? prof.email ?? prof.name) {
+                @for (prof of teamMembers(); track $index) {
                   <div
                     class="prof-chip"
                     [class.is-current-user]="isProfCurrentUser(prof)"
@@ -240,13 +240,10 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
             </div>
           }
 
-          @if (course().professors && course().professors!.length > 0) {
+          @if (teamMembers().length > 0) {
             <div class="tile-team" [title]="teamNames()">
               <span class="avatar-stack" aria-hidden="true">
-                @for (
-                  prof of course().professors!.slice(0, 3);
-                  track prof.id ?? prof.email ?? prof.name
-                ) {
+                @for (prof of teamMembers().slice(0, 3); track $index) {
                   <span class="prof-avatar" [class.is-current-user]="isProfCurrentUser(prof)">
                     {{ profInitial(profLabel(prof)) }}
                   </span>
@@ -387,12 +384,10 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
       }
 
       .tile-card:hover {
-        transform: translateY(-2px);
         box-shadow: var(--shadow-card, 0 8px 18px -8px rgb(0 0 0 / 35%));
       }
 
       :root:not([data-appearance='sober']) .tile-card:hover {
-        transform: translate(-2px, -2px);
         box-shadow: 5px 5px 0 var(--tpi-text);
       }
 
@@ -401,6 +396,14 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
           transition:
             transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
             box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .tile-card:hover {
+          transform: translateY(-2px);
+        }
+
+        :root:not([data-appearance='sober']) .tile-card:hover {
+          transform: translate(-2px, -2px);
         }
       }
 
@@ -506,6 +509,8 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
         position: absolute;
         width: 1px;
         height: 1px;
+        margin: -1px;
+        padding: 0;
         overflow: hidden;
         clip-path: inset(50%);
         white-space: nowrap;
@@ -832,9 +837,12 @@ export class StudentCourseCardComponent {
     return this.course().modality ?? '';
   });
 
-  private readonly teamLabels = computed(() =>
-    (this.course().professors ?? []).map(prof => this.profLabel(prof)).filter(label => label !== ''),
+  /** Teachers that have a name or an email to show; the rest would render as ghosts. */
+  protected readonly teamMembers = computed(() =>
+    (this.course().professors ?? []).filter(prof => this.profLabel(prof) !== ''),
   );
+
+  private readonly teamLabels = computed(() => this.teamMembers().map(prof => this.profLabel(prof)));
 
   protected readonly teamNames = computed(() => this.teamLabels().join(', '));
 

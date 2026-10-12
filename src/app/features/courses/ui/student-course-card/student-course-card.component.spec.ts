@@ -98,6 +98,17 @@ describe('StudentCourseCardComponent', () => {
     );
   });
 
+  it('skips teachers with neither a name nor an email instead of drawing ghost avatars', () => {
+    fixture.componentRef.setInput('course', {
+      ...course,
+      professors: [{ name: '' }, { name: ' ' }, { name: 'Ana' }],
+    });
+    fixture.detectChanges();
+
+    expect(element().querySelectorAll('.avatar-stack .prof-avatar').length).toBe(1);
+    expect(element().querySelector('.team-summary')?.textContent?.trim()).toBe('Ana');
+  });
+
   it('shows a teacher with a blank name the same way in the grid and the list', () => {
     fixture.componentRef.setInput('course', {
       ...course,
