@@ -1,4 +1,4 @@
-import { AdminUser } from '../../../data-access/admin-users.model';
+import { UserLookup } from '../../../data-access/user-lookup.service';
 import {
   DataFreshness,
   RiskLevel,
@@ -19,29 +19,32 @@ export type TeacherPanel = Omit<TeacherPanelResponse, 'freshness'> & {
   freshness: DataFreshness | null;
 };
 
-/** Who a student is, as the users directory (T01) knows them. The panel only carries an id. */
+/** Who a student is, as users-service (T01) knows them. The panel only carries an id. */
 export interface StudentIdentity {
   name: string;
-  email: string;
+  /** Null when users-service does not show the email of that account to the caller. */
+  email: string | null;
   legajo: string | null;
 }
 
 /**
- * Indexes the users directory by account id, which is what the panel calls `studentId`. Whether
- * the two ids always match is a contract with T01 that is not written down; a student missing
- * from the map is shown by id.
+ * Indexes the accounts looked up, as the panel names them. The key is always the id that was asked
+ * for (what the panel calls `studentId`), never the `id` of the answer: users-service may write the
+ * same id in another form (e.g. another letter case) and the student would not be found. A student
+ * missing from the map is shown by id.
  */
-export function toIdentityMap(users: readonly AdminUser[]): Map<string, StudentIdentity> {
-  return new Map(
-    users.map(user => [
-      user.id,
-      {
-        name: `${user.firstNames} ${user.lastNames}`.trim(),
-        email: user.email,
-        legajo: user.legajo ?? null,
-      },
-    ]),
-  );
+export function toIdentityMap(
+  users: ReadonlyMap<string, UserLookup>,
+): Map<string, StudentIdentity> {
+  const identities = new Map<string, StudentIdentity>();
+  for (const [requestedId, user] of users) {
+    identities.set(requestedId, {
+      name: `${user.firstNames} ${user.lastNames}`.trim(),
+      email: user.email,
+      legajo: user.legajo ?? null,
+    });
+  }
+  return identities;
 }
 
 /** Risk filter of the panel: every student, or only one level. */
