@@ -1,22 +1,15 @@
-<!-- TODO(ai-consumption-base): add the sub-nav of the "Consumo de IA" section (prompt 0) here. -->
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
     <generic-title id="h-timeseries" [level]="2">
-      {{ 'adminAiConsumption.timeseries.title' | t }}
+      {{ 'admin.aiConsumption.timeseries.title' | t }}
     </generic-title>
-    <p class="page-subtitle">{{ 'adminAiConsumption.timeseries.subtitle' | t }}</p>
-    <ul class="scope" [attr.aria-label]="'adminAiConsumption.timeseries.scopeLabel' | t">
-      <li>
-        <generic-badge tone="neutral" appearance="outline" size="sm">
-          {{ 'adminAiConsumption.estimatedAmounts' | t }}
-        </generic-badge>
-      </li>
-      <li class="scope-item">{{ 'adminAiConsumption.timeseries.estimatedHint' | t }}</li>
-      <li class="scope-item">
-        {{ 'adminAiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
-      </li>
-    </ul>
+    <p class="page-subtitle">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
+    <p class="scope-item">
+      {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
+    </p>
   </header>
+
+  <app-estimated-amounts-note />
 
   <app-timeseries-filters
     [granularityOptions]="granularityOptions()"
@@ -37,41 +30,43 @@
 
   <section
     class="results"
-    [attr.aria-label]="'adminAiConsumption.timeseries.resultsLabel' | t"
+    [attr.aria-label]="'admin.aiConsumption.timeseries.resultsLabel' | t"
     [attr.aria-busy]="timeseries.isLoading()"
   >
     @if (rangeProblem()) {
-      <p class="range-pending">{{ 'adminAiConsumption.timeseries.fixRange' | t }}</p>
-    } @else if (loadError(); as message) {
-      <generic-callout tone="danger" [title]="'adminAiConsumption.errors.title' | t">
-        <p>{{ message }}</p>
-        <div class="retry-action">
-          <generic-button variant="ghost" size="sm" (click)="retry()">
-            {{ 'adminAiConsumption.retry' | t }}
-          </generic-button>
-        </div>
-      </generic-callout>
-    } @else if (shown()) {
-      @if (isRefreshing()) {
-        <generic-spinner
-          class="refreshing"
-          size="sm"
-          [label]="'adminAiConsumption.timeseries.refreshing' | t"
-        />
-      }
-      <div class="data" [class.is-stale]="isRefreshing()">
-        @if (isEmpty()) {
-          <generic-callout tone="info" [title]="'adminAiConsumption.timeseries.empty' | t">
-            <p>{{ 'adminAiConsumption.timeseries.emptyHint' | t }}</p>
-          </generic-callout>
-        } @else {
+      <p class="range-pending">{{ 'admin.aiConsumption.timeseries.fixRange' | t }}</p>
+    } @else {
+      <!-- The previous answer stays on screen while new filters load, so only the first load
+           shows the loading state. -->
+      <app-consumption-state
+        [loading]="timeseries.isLoading() && !shown()"
+        [problem]="problem()"
+        [empty]="isEmpty()"
+        emptyTitleKey="admin.aiConsumption.timeseries.empty"
+        emptyDescriptionKey="admin.aiConsumption.timeseries.emptyHint"
+        (retry)="retry()"
+      >
+        @if (isRefreshing()) {
+          <generic-spinner
+            class="refreshing"
+            size="sm"
+            [label]="'admin.aiConsumption.timeseries.refreshing' | t"
+          />
+        }
+        <div class="data" [class.is-stale]="isRefreshing()">
           <app-timeseries-summary
             [items]="summaryItems()"
-            [label]="'adminAiConsumption.timeseries.summary.label' | t"
+            [label]="'admin.aiConsumption.timeseries.summary.label' | t"
           />
 
           <section class="block" aria-labelledby="h-chart">
-            <generic-title id="h-chart" class="block-heading" tabindex="-1" [level]="3">
+            <generic-title
+              #chartHeading
+              id="h-chart"
+              class="block-heading"
+              tabindex="-1"
+              [level]="3"
+            >
               {{ chartCaption() }}
             </generic-title>
             <app-timeseries-chart
@@ -80,12 +75,12 @@
               [scale]="chartScale()"
               [note]="
                 (hasClippedPeriods()
-                  ? 'adminAiConsumption.timeseries.chartNoteClipped'
-                  : 'adminAiConsumption.timeseries.chartNote'
+                  ? 'admin.aiConsumption.timeseries.chartNoteClipped'
+                  : 'admin.aiConsumption.timeseries.chartNote'
                 ) | t
               "
-              [showDetailLabel]="'adminAiConsumption.timeseries.showDetail' | t"
-              [hideDetailLabel]="'adminAiConsumption.timeseries.hideDetail' | t"
+              [showDetailLabel]="'admin.aiConsumption.timeseries.showDetail' | t"
+              [hideDetailLabel]="'admin.aiConsumption.timeseries.hideDetail' | t"
             />
             @if (hasPages()) {
               <div class="pagination">
@@ -95,7 +90,7 @@
                   [pageSize]="periodsPerPage"
                   [pageSizeOptions]="[]"
                   [total]="points().length"
-                  [noun]="'adminAiConsumption.timeseries.periodsNoun' | t"
+                  [noun]="'admin.aiConsumption.timeseries.periodsNoun' | t"
                   [showingLabel]="'common.pagination.showing' | t"
                   [ofLabel]="'common.pagination.of' | t"
                   [pageSizeLabel]="'common.pagination.pageSize' | t"
@@ -109,10 +104,8 @@
           </section>
 
           <p class="sr-only" aria-live="polite">{{ pageAnnouncement() }}</p>
-        }
-      </div>
-    } @else if (timeseries.isLoading()) {
-      <generic-spinner [label]="'adminAiConsumption.timeseries.loading' | t" />
+        </div>
+      </app-consumption-state>
     }
   </section>
 </section>

@@ -24,16 +24,16 @@ import { TPipe } from '../../../../../../core/i18n';
     <div
       class="filters"
       role="group"
-      [attr.aria-label]="'adminAiConsumption.timeseries.filters.label' | t"
+      [attr.aria-label]="'admin.aiConsumption.timeseries.filters.label' | t"
     >
       <!-- GenericSegmented only names its group for screen readers; the visible label, styled like
            the other fields (kit .tpi-field), keeps the four filters aligned on one row. -->
       <div class="tpi-field granularity">
         <span aria-hidden="true">
-          {{ 'adminAiConsumption.timeseries.filters.granularity' | t }}
+          {{ 'admin.aiConsumption.timeseries.filters.granularity' | t }}
         </span>
         <generic-segmented
-          [label]="'adminAiConsumption.timeseries.filters.granularity' | t"
+          [label]="'admin.aiConsumption.timeseries.filters.granularity' | t"
           [options]="granularityOptions()"
           [value]="granularity()"
           (valueChange)="granularityChange.emit($event)"
@@ -41,7 +41,7 @@ import { TPipe } from '../../../../../../core/i18n';
       </div>
       <generic-select
         class="domain"
-        [label]="'adminAiConsumption.timeseries.filters.domain' | t"
+        [label]="'admin.aiConsumption.timeseries.filters.domain' | t"
         [options]="domainOptions()"
         [value]="domain()"
         (valueChange)="domainChange.emit($event)"
@@ -49,7 +49,7 @@ import { TPipe } from '../../../../../../core/i18n';
       <generic-input
         class="date"
         type="date"
-        [label]="'adminAiConsumption.timeseries.filters.from' | t"
+        [label]="'admin.aiConsumption.timeseries.filters.from' | t"
         [value]="from()"
         [error]="fromError()"
         (valueChange)="fromChange.emit($event)"
@@ -57,16 +57,16 @@ import { TPipe } from '../../../../../../core/i18n';
       <generic-input
         class="date"
         type="date"
-        [label]="'adminAiConsumption.timeseries.filters.to' | t"
-        [hint]="'adminAiConsumption.timeseries.filters.rangeHint' | t"
+        [label]="'admin.aiConsumption.timeseries.filters.to' | t"
+        [hint]="'admin.aiConsumption.timeseries.filters.rangeHint' | t"
         [value]="to()"
         [error]="toError()"
         (valueChange)="toChange.emit($event)"
       />
       <generic-checkbox
         class="non-ai"
-        [label]="'adminAiConsumption.timeseries.filters.includeNonAi' | t"
-        [description]="'adminAiConsumption.timeseries.filters.includeNonAiHint' | t"
+        [label]="'admin.aiConsumption.timeseries.filters.includeNonAi' | t"
+        [description]="'admin.aiConsumption.timeseries.filters.includeNonAiHint' | t"
         [checked]="includeNonAi()"
         (checkedChange)="includeNonAiChange.emit($event)"
       />

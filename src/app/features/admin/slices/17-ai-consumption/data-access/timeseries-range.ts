@@ -1,4 +1,5 @@
-import { IsoDate } from './ai-consumption-timeseries.models';
+/** Calendar date in ISO-8601, UTC, as llm-service reads and writes it (`yyyy-MM-dd`). */
+type IsoDate = string;
 
 /** Longest range the timeseries accepts, in months (llm-service `TimeseriesQuery.MAX_MONTHS`). */
 export const MAX_RANGE_MONTHS = 12;

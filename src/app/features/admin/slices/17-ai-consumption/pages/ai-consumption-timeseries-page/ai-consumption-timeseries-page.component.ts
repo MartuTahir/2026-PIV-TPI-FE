@@ -7,13 +7,11 @@ import {
   inject,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 
 import {
-  GenericBadge,
-  GenericButton,
-  GenericCallout,
   GenericPagination,
   GenericSegmentedOption,
   GenericSelectOption,
@@ -24,18 +22,25 @@ import {
 import { I18nParams, I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
-  AI_CALL_DOMAINS,
-  AiCallDomain,
-  TimeseriesGranularity,
+  AI_DOMAINS,
+  AiDomain,
+  ConsumptionTimeseries,
+  Granularity,
   TimeseriesPoint,
   TimeseriesQuery,
-  TimeseriesResponse,
-} from '../../data-access/ai-consumption-timeseries.models';
-import { AiConsumptionTimeseriesService } from '../../data-access/ai-consumption-timeseries.service';
-import { domainLabelKey, isAiCallDomain } from '../../data-access/ai-call-domain';
-import { problemMessage, readConsumptionProblem } from '../../data-access/consumption-problem';
+  isAiDomain,
+} from '../../data-access/ai-consumption.models';
+import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import { domainLabelKey } from '../../data-access/ai-domain-labels';
+import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import {
+  USD_SCALE,
+  averageUsd,
   formatUsd,
+  percentChange,
+  sumUsd,
+} from '../../data-access/decimal-usd';
+import {
   formatUtcDate,
   hasNoConsumption,
   periodLabel,
@@ -47,7 +52,8 @@ import {
   rangeProblemField,
   validateRange,
 } from '../../data-access/timeseries-range';
-import { USD_SCALE, averageUsd, percentChange, sumUsd } from '../../data-access/usd-math';
+import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
+import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import {
   TimeseriesBar,
   TimeseriesChartComponent,
@@ -59,9 +65,9 @@ import {
 } from '../../ui/timeseries-summary/timeseries-summary.component';
 
 /** Granularity the screen opens with: weeks read well over the default three months. */
-export const DEFAULT_GRANULARITY: TimeseriesGranularity = 'week';
+export const DEFAULT_GRANULARITY: Granularity = 'week';
 
-const GRANULARITIES: readonly TimeseriesGranularity[] = ['day', 'week', 'month'];
+const GRANULARITIES: readonly Granularity[] = ['day', 'week', 'month'];
 
 /**
  * Periods per page of the chart. The server sends every period of the range at once (at most 366
@@ -81,7 +87,7 @@ const QUERY_KEYS = {
   includeNonAi: 'includeNonAi',
 } as const;
 
-function isGranularity(value: string): value is TimeseriesGranularity {
+function isGranularity(value: string): value is Granularity {
   return (GRANULARITIES as readonly string[]).includes(value);
 }
 
@@ -92,7 +98,10 @@ type IncompleteReason = 'partial' | 'clipped' | null;
  * A running period is partial; a closed one that starts before `from` or ends after `to` is cut by
  * the range (an ISO week that began before the 1st), so it only adds the days inside the range.
  */
-function incompleteReason(point: TimeseriesPoint, response: TimeseriesResponse): IncompleteReason {
+function incompleteReason(
+  point: TimeseriesPoint,
+  response: ConsumptionTimeseries,
+): IncompleteReason {
   if (point.isPartial) {
     return 'partial';
   }
@@ -108,14 +117,17 @@ function incompleteReason(point: TimeseriesPoint, response: TimeseriesResponse):
  * before. Below, one row per period ({@link PERIODS_PER_PAGE} per page) with its cost; the exact
  * figures of a period open inline under its row, on demand, instead of a second table that repeated
  * every period. The filters live in the URL, so a view survives a reload and can be shared.
+ *
+ * Built on the base of the slice: `AiConsumptionService` for the request, its models and domain
+ * labels, `consumption-error` and `ConsumptionStateComponent` for the loading, error and empty
+ * states, and `decimal-usd` for every amount.
  */
 @Component({
   selector: 'app-ai-consumption-timeseries-page',
   standalone: true,
   imports: [
-    GenericBadge,
-    GenericButton,
-    GenericCallout,
+    ConsumptionStateComponent,
+    EstimatedAmountsNoteComponent,
     GenericPagination,
     GenericSpinner,
     GenericTitle,
@@ -129,18 +141,22 @@ function incompleteReason(point: TimeseriesPoint, response: TimeseriesResponse):
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiConsumptionTimeseriesPageComponent {
-  private readonly service = inject(AiConsumptionTimeseriesService);
+  private readonly service = inject(AiConsumptionService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Heading of the chart; the focus lands on it after a page change. */
+  private readonly chartHeading = viewChild<string, ElementRef<HTMLElement>>('chartHeading', {
+    read: ElementRef,
+  });
 
   private readonly initialRange = defaultRange(new Date());
   private readonly initialParams: ParamMap = this.route.snapshot.queryParamMap;
 
-  readonly granularity = signal<TimeseriesGranularity>(this.initialGranularity());
+  readonly granularity = signal<Granularity>(this.initialGranularity());
   /** Selected domain; `''` shows the total of every domain. */
-  readonly domain = signal<AiCallDomain | ''>(this.initialDomain());
+  readonly domain = signal<AiDomain | ''>(this.initialDomain());
   readonly from = signal(this.initialParams.get(QUERY_KEYS.from) ?? this.initialRange.from);
   readonly to = signal(this.initialParams.get(QUERY_KEYS.to) ?? this.initialRange.to);
   readonly includeNonAi = signal(this.initialParams.get(QUERY_KEYS.includeNonAi) === 'true');
@@ -149,31 +165,41 @@ export class AiConsumptionTimeseriesPageComponent {
   readonly rangeProblem = computed(() => validateRange(this.from(), this.to()));
 
   /** Filters of the request, or `undefined` while the range is invalid. */
-  readonly query = computed<TimeseriesQuery | undefined>(() =>
-    this.rangeProblem()
-      ? undefined
-      : {
-          granularity: this.granularity(),
-          domain: this.domain() || null,
-          from: this.from(),
-          to: this.to(),
-          includeNonAi: this.includeNonAi(),
-        },
-  );
+  readonly query = computed<TimeseriesQuery | undefined>(() => {
+    if (this.rangeProblem()) {
+      return undefined;
+    }
+    const domain = this.domain();
+    return {
+      granularity: this.granularity(),
+      from: this.from(),
+      to: this.to(),
+      includeNonAi: this.includeNonAi(),
+      ...(domain ? { domain } : {}),
+    };
+  });
 
   readonly timeseries = this.service.timeseriesResource(() => this.query());
 
   /** Range of the same length right before, for the comparison of the total cost. */
   readonly previousPeriod = computed(() => {
     const query = this.query();
-    return query ? previousRange(query.from, query.to) : null;
+    return query?.from && query.to ? previousRange(query.from, query.to) : null;
   });
 
-  /** Same filters over the previous range; months, since only its total is read. */
+  /**
+   * Same filters over the previous range, by months since only its total is read. It is asked only
+   * once the current series has arrived, so a change of filters sends one request at a time and an
+   * invalid or failed series asks for nothing more.
+   * TODO(llm-service): a total of the previous range in the timeseries answer would save this request.
+   */
   readonly previousTimeseries = this.service.timeseriesResource(() => {
     const query = this.query();
     const period = this.previousPeriod();
-    return query && period ? { ...query, ...period, granularity: 'month' as const } : undefined;
+    const currentArrived = this.timeseries.status() === 'resolved';
+    return query && period && currentArrived
+      ? { ...query, ...period, granularity: 'month' as const }
+      : undefined;
   });
 
   private readonly locale = computed(() => this.i18n.locale());
@@ -191,8 +217,8 @@ export class AiConsumptionTimeseriesPageComponent {
    * its height and the admin can compare; an error or an invalid range clears it.
    */
   readonly shown = linkedSignal<
-    { response: TimeseriesResponse | undefined; keep: boolean },
-    TimeseriesResponse | undefined
+    { response: ConsumptionTimeseries | undefined; keep: boolean },
+    ConsumptionTimeseries | undefined
   >({
     source: () => ({
       response: this.response(),
@@ -208,19 +234,15 @@ export class AiConsumptionTimeseriesPageComponent {
 
   readonly isEmpty = computed(() => hasNoConsumption(this.points()));
 
-  /** Message of the failed request, or `null`. */
-  readonly loadError = computed<string | null>(() => {
+  /** Failure of the request as the base reads it, or `null`. */
+  readonly problem = computed<ConsumptionProblem | null>(() => {
     const error = this.timeseries.error();
-    if (!error) {
-      return null;
-    }
-    const message = problemMessage(readConsumptionProblem(error));
-    return this.i18n.t(message.key, message.params);
+    return error ? toConsumptionProblem(error) : null;
   });
 
   private readonly rangeMessage = computed(() => {
     const problem = this.rangeProblem();
-    return problem ? this.i18n.t(`adminAiConsumption.timeseries.range.${problem}`) : '';
+    return problem ? this.i18n.t(`admin.aiConsumption.timeseries.range.${problem}`) : '';
   });
 
   /** Range problem on "Desde", or `''`. */
@@ -233,15 +255,15 @@ export class AiConsumptionTimeseriesPageComponent {
     this.i18n.lang();
     return GRANULARITIES.map(value => ({
       value,
-      label: this.i18n.t(`adminAiConsumption.timeseries.granularity.${value}`),
+      label: this.i18n.t(`admin.aiConsumption.timeseries.granularity.${value}`),
     }));
   });
 
   readonly domainOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
-      { value: '', label: this.i18n.t('adminAiConsumption.timeseries.allDomains') },
-      ...AI_CALL_DOMAINS.map(value => ({ value, label: this.i18n.t(domainLabelKey(value)) })),
+      { value: '', label: this.i18n.t('admin.aiConsumption.timeseries.allDomains') },
+      ...AI_DOMAINS.map(value => ({ value, label: this.i18n.t(domainLabelKey(value)) })),
     ];
   });
 
@@ -250,13 +272,13 @@ export class AiConsumptionTimeseriesPageComponent {
     const domain = this.shown()?.domain ?? (this.domain() || null);
     return domain
       ? this.i18n.t(domainLabelKey(domain))
-      : this.i18n.t('adminAiConsumption.timeseries.allDomains');
+      : this.i18n.t('admin.aiConsumption.timeseries.allDomains');
   });
 
   /** Heading of the chart, after the granularity of the data on screen. */
   readonly chartCaption = computed(() => {
     const granularity = this.shown()?.granularity ?? this.granularity();
-    return this.i18n.t(`adminAiConsumption.timeseries.chartCaption.${granularity}`);
+    return this.i18n.t(`admin.aiConsumption.timeseries.chartCaption.${granularity}`);
   });
 
   /** Zero-based page of the chart; back to the first one whenever the filters change. */
@@ -342,7 +364,7 @@ export class AiConsumptionTimeseriesPageComponent {
     const locale = this.locale();
     const count = new Intl.NumberFormat(locale);
     const term = (key: string): string =>
-      this.i18n.t(`adminAiConsumption.timeseries.detail.${key}`);
+      this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
     return response.points.map(point => {
       const reason = incompleteReason(point, response);
       const label = periodLabel(point, response.granularity, locale);
@@ -350,7 +372,7 @@ export class AiConsumptionTimeseriesPageComponent {
       return {
         key: point.periodStart,
         label: reason
-          ? `${label} ${this.i18n.t(`adminAiConsumption.timeseries.suffix.${reason}`)}`
+          ? `${label} ${this.i18n.t(`admin.aiConsumption.timeseries.suffix.${reason}`)}`
           : label,
         value: toChartValue(point.costUsd),
         amount: formatUsd(point.costUsd, locale, SHORT_USD_DIGITS),
@@ -368,21 +390,29 @@ export class AiConsumptionTimeseriesPageComponent {
           { term: term('tokensOut'), value: count.format(point.tokensOut) },
           {
             term: term('status'),
-            value: this.i18n.t(`adminAiConsumption.timeseries.status.${reason ?? 'closed'}`),
+            value: this.i18n.t(`admin.aiConsumption.timeseries.status.${reason ?? 'closed'}`),
           },
         ],
       };
     });
   });
 
-  /** Keeps the URL in step with the filters, replacing the entry so Back leaves the screen. */
+  /**
+   * Keeps the URL in step with the filters, replacing the entry so Back leaves the screen. Only a
+   * valid query is written: while a date is being typed (or the range is invalid) the URL keeps the
+   * last valid view instead of navigating on every key.
+   */
   private readonly syncUrl = effect(() => {
+    const query = this.query();
+    if (!query) {
+      return;
+    }
     const queryParams = {
-      [QUERY_KEYS.granularity]: this.granularity(),
-      [QUERY_KEYS.domain]: this.domain() || null,
-      [QUERY_KEYS.from]: this.from() || null,
-      [QUERY_KEYS.to]: this.to() || null,
-      [QUERY_KEYS.includeNonAi]: this.includeNonAi() ? 'true' : null,
+      [QUERY_KEYS.granularity]: query.granularity,
+      [QUERY_KEYS.domain]: query.domain ?? null,
+      [QUERY_KEYS.from]: query.from ?? null,
+      [QUERY_KEYS.to]: query.to ?? null,
+      [QUERY_KEYS.includeNonAi]: query.includeNonAi ? 'true' : null,
     };
     void this.router.navigate([], {
       relativeTo: this.route,
@@ -399,7 +429,7 @@ export class AiConsumptionTimeseriesPageComponent {
   }
 
   setDomain(value: string): void {
-    this.domain.set(isAiCallDomain(value) ? value : '');
+    this.domain.set(isAiDomain(value) ? value : '');
   }
 
   setFrom(value: string): void {
@@ -430,9 +460,9 @@ export class AiConsumptionTimeseriesPageComponent {
     const first = page * PERIODS_PER_PAGE + 1;
     const last = Math.min(total, first + PERIODS_PER_PAGE - 1);
     this.pageAnnouncement.set(
-      this.i18n.t('adminAiConsumption.timeseries.pageAnnouncement', { first, last, total }),
+      this.i18n.t('admin.aiConsumption.timeseries.pageAnnouncement', { first, last, total }),
     );
-    this.host.nativeElement.querySelector<HTMLElement>('#h-chart')?.focus();
+    this.chartHeading()?.nativeElement.focus();
   }
 
   private pageOf<T>(items: readonly T[]): T[] {
@@ -476,16 +506,16 @@ export class AiConsumptionTimeseriesPageComponent {
   }
 
   private summaryText(key: string, params?: I18nParams): string {
-    return this.i18n.t(`adminAiConsumption.timeseries.summary.${key}`, params);
+    return this.i18n.t(`admin.aiConsumption.timeseries.summary.${key}`, params);
   }
 
-  private initialGranularity(): TimeseriesGranularity {
+  private initialGranularity(): Granularity {
     const value = this.route.snapshot.queryParamMap.get(QUERY_KEYS.granularity) ?? '';
     return isGranularity(value) ? value : DEFAULT_GRANULARITY;
   }
 
-  private initialDomain(): AiCallDomain | '' {
+  private initialDomain(): AiDomain | '' {
     const value = this.route.snapshot.queryParamMap.get(QUERY_KEYS.domain) ?? '';
-    return isAiCallDomain(value) ? value : '';
+    return isAiDomain(value) ? value : '';
   }
 }

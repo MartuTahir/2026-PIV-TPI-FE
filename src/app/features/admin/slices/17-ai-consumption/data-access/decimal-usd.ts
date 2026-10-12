@@ -27,6 +27,9 @@ const PERCENT_DECIMALS = 2;
 /** Marker written before every amount. */
 const USD_PREFIX = 'US$ ';
 
+/** Most decimals the service sends in an amount; exact sums and averages keep this many. */
+export const USD_SCALE = 4;
+
 /**
  * Whether an amount typed by the admin has the shape the service accepts. The service still has
  * the last word: this only avoids a request that is bound to fail with `422 invalid_amount`.
@@ -39,22 +42,74 @@ export function isValidUsdAmount(value: string): boolean {
 }
 
 /**
- * Writes an amount for the admin without rounding it: the integer part is grouped with the
- * separators of the locale and every significant decimal is kept (at least two).
+ * Writes an amount for the admin: the integer part is grouped with the separators of the locale.
+ * By default nothing is rounded and every significant decimal is kept (at least two). With
+ * `fractionDigits` the amount is rounded half up on its digits (never through a `number`) to that
+ * many decimals, so a column of amounts lines up.
  *
  * @param amount amount as the service sends it.
  * @param locale locale of the active language (`I18nPort.locale()`).
+ * @param fractionDigits fixed number of decimals; every significant decimal when left out.
  * @returns the amount with its USD marker, or the input untouched when it cannot be read.
  */
-export function formatUsd(amount: DecimalUsd, locale: string): string {
+export function formatUsd(amount: DecimalUsd, locale: string, fractionDigits?: number): string {
   const parts = SIGNED_DECIMAL_PATTERN.exec(amount.trim());
   if (!parts) {
     return amount;
   }
-  const [, sign, integer, fraction = ''] = parts;
+  const [, sign, digits, fraction = ''] = parts;
+  const [integer, decimals] =
+    fractionDigits === undefined
+      ? [digits, fraction.padEnd(MIN_DECIMALS, '0').replace(/0+$/, '').padEnd(MIN_DECIMALS, '0')]
+      : roundDecimals(digits, fraction, fractionDigits);
   const grouped = new Intl.NumberFormat(locale, { useGrouping: true }).format(BigInt(integer));
-  const decimals = fraction.padEnd(MIN_DECIMALS, '0').replace(/0+$/, '').padEnd(MIN_DECIMALS, '0');
-  return `${sign}${USD_PREFIX}${grouped}${decimalSeparatorOf(locale)}${decimals}`;
+  const separator = decimals ? decimalSeparatorOf(locale) : '';
+  return `${sign}${USD_PREFIX}${grouped}${separator}${decimals}`;
+}
+
+/**
+ * Adds exact amounts without turning them into a `number`, so the total of many periods keeps every
+ * cent the service sent.
+ *
+ * @param amounts amounts as the service sends them; one that cannot be read counts as zero.
+ * @returns the total with `USD_SCALE` decimals, e.g. `"5.0000"`.
+ */
+export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd {
+  return fromUnits(amounts.reduce((total, amount) => total + (toUnits(amount) ?? 0n), 0n));
+}
+
+/**
+ * Average of an amount over a count (the cost per call), rounded half up to `USD_SCALE` decimals
+ * on integers.
+ *
+ * @param total amount to share out.
+ * @param count how many parts.
+ * @returns the average, or null when the count is zero or the amount cannot be read.
+ */
+export function averageUsd(total: DecimalUsd, count: number): DecimalUsd | null {
+  const units = toUnits(total);
+  if (units === null || count <= 0) {
+    return null;
+  }
+  const divisor = BigInt(count);
+  return fromUnits((units * 2n + divisor) / (divisor * 2n));
+}
+
+/**
+ * Change of an amount against a previous one, in percent. Like `percentOf`, the result is a
+ * `number` only to show it: the amounts themselves are never summed or compared as numbers.
+ *
+ * @param current amount now.
+ * @param previous amount it is compared with.
+ * @returns the change (`25` is +25 %), or null when the previous amount is zero or unreadable.
+ */
+export function percentChange(current: DecimalUsd, previous: DecimalUsd): number | null {
+  const now = toUnits(current);
+  const before = toUnits(previous);
+  if (now === null || before === null || before === 0n) {
+    return null;
+  }
+  return (Number(now - before) / Number(before)) * 100;
 }
 
 /**
@@ -89,6 +144,40 @@ export function formatPercent(value: string | number | null, locale: string): st
     numeric,
   );
   return `${text} %`;
+}
+
+/**
+ * Rounds the digits of an amount half up to `digits` decimals, on the text, with `BigInt`.
+ *
+ * @returns the integer digits and the decimals, padded to `digits`.
+ */
+function roundDecimals(integer: string, fraction: string, digits: number): [string, string] {
+  if (fraction.length <= digits) {
+    return [integer, fraction.padEnd(digits, '0')];
+  }
+  const roundUp = Number(fraction[digits]) >= 5 ? 1n : 0n;
+  const scaled = (BigInt(integer + fraction.slice(0, digits)) + roundUp)
+    .toString()
+    .padStart(digits + 1, '0');
+  return [scaled.slice(0, scaled.length - digits), scaled.slice(scaled.length - digits)];
+}
+
+/** An amount as a whole number of 1/10^`USD_SCALE` dollars, or null when it cannot be read. */
+function toUnits(amount: DecimalUsd): bigint | null {
+  const parts = SIGNED_DECIMAL_PATTERN.exec(amount.trim());
+  if (!parts) {
+    return null;
+  }
+  const [, sign, integer, fraction = ''] = parts;
+  const units = BigInt(integer + fraction.slice(0, USD_SCALE).padEnd(USD_SCALE, '0'));
+  return sign ? -units : units;
+}
+
+/** Writes a whole number of 1/10^`USD_SCALE` dollars back as an amount. */
+function fromUnits(units: bigint): DecimalUsd {
+  const sign = units < 0n ? '-' : '';
+  const digits = (units < 0n ? -units : units).toString().padStart(USD_SCALE + 1, '0');
+  return `${sign}${digits.slice(0, -USD_SCALE)}.${digits.slice(-USD_SCALE)}`;
 }
 
 /**

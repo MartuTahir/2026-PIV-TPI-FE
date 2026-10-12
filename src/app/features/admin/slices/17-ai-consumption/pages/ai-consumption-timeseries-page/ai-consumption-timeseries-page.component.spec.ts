@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 
-import { TIMESERIES_ENDPOINT } from '../../data-access/ai-consumption-timeseries.service';
+import { AI_CONSUMPTION_API_BASE } from '../../data-access/ai-consumption.service';
 import { AiConsumptionTimeseriesPageComponent } from './ai-consumption-timeseries-page.component';
 
 /** Body exactly as llm-service sends it (snake_case), from its `timeseries-week.json` example. */
@@ -46,6 +46,9 @@ const WEEK_BODY = {
 
 /** The same weeks inside a range that covers them whole. */
 const WHOLE_WEEKS_BODY = { ...WEEK_BODY, period: { from: '2026-09-28', to: '2026-10-11' } };
+
+/** URL of the timeseries endpoint of the base service. */
+const TIMESERIES_URL = `/api${AI_CONSUMPTION_API_BASE}/timeseries`;
 
 const ZERO_BODY = {
   ...WEEK_BODY,
@@ -92,16 +95,12 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   /** Requests of the shown range; the one of the previous range ends before it starts. */
   function pending(): TestRequest[] {
     const to = fixture.componentInstance.to();
-    return http.match(
-      req => req.url === `/api${TIMESERIES_ENDPOINT}` && req.params.get('to') === to,
-    );
+    return http.match(req => req.url === TIMESERIES_URL && req.params.get('to') === to);
   }
 
   function previousPending(): TestRequest[] {
     const to = fixture.componentInstance.to();
-    return http.match(
-      req => req.url === `/api${TIMESERIES_ENDPOINT}` && req.params.get('to') !== to,
-    );
+    return http.match(req => req.url === TIMESERIES_URL && req.params.get('to') !== to);
   }
 
   function lastRequest(): TestRequest {
@@ -122,6 +121,8 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
    * request keeps the app unstable.
    */
   async function afterResponse(previous: object = PREVIOUS_BODY): Promise<void> {
+    // The comparison is asked only once the current series has arrived.
+    await settle();
     previousPending().forEach(request => request.flush(previous));
     await fixture.whenStable();
     fixture.detectChanges();
@@ -176,7 +177,11 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(params.has('domain')).toBe(false);
   });
 
-  it('asks the previous range of the same length, by months, to compare the total', async () => {
+  it('asks the previous range only after the current one has arrived, not alongside it', async () => {
+    await settle();
+    expect(previousPending()).toHaveLength(0);
+
+    lastRequest().flush(WEEK_BODY);
     await settle();
     const [previous] = previousPending();
 
@@ -189,7 +194,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     await settle();
 
     const status = host().querySelector('generic-spinner [role="status"]');
-    expect(status?.getAttribute('aria-label')).toBe('Cargando la evolución del consumo…');
+    expect(status?.getAttribute('aria-label')).toBe('Cargando el consumo de IA…');
     expect(host().querySelector('.results')?.getAttribute('aria-busy')).toBe('true');
   });
 
@@ -434,23 +439,39 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(host().querySelector('app-timeseries-summary')).toBeNull();
   });
 
-  it('shows the 422 of the server even when the range passed the local check', async () => {
-    await fail(422, { status: 422, error: 'invalid_parameter', parameter: 'to' });
-
-    expect(text()).toContain('El servidor no aceptó el rango de fechas');
-  });
-
-  it('offers to retry a 503 and says how long to wait', async () => {
-    await fail(503, { status: 503, error: 'dependency_unavailable', retry_after: 30 });
-
-    expect(text()).toContain('Reintentá en 30 segundos');
-    const retry = Array.from(host().querySelectorAll('button')).find(button =>
+  const retryButton = (): HTMLButtonElement | undefined =>
+    Array.from(host().querySelectorAll('button')).find(button =>
       button.textContent?.includes('Reintentar'),
     );
-    expect(retry).toBeDefined();
 
-    retry?.click();
+  it('shows the 422 of the server, naming the filter it refused', async () => {
+    await fail(422, { status: 422, error: 'invalid_parameter', parameter: 'to' });
+
+    expect(text()).toContain('Revisá el filtro «to»: no es válido.');
+    expect(host().querySelector('app-timeseries-chart')).toBeNull();
+  });
+
+  it('holds the retry of a 503 for the time the service asked', async () => {
+    await fail(503, { status: 503, error: 'dependency_unavailable', retry_after: 30 });
+
+    expect(text()).toContain('Podés reintentar en 30 segundos.');
+    expect(retryButton()?.disabled).toBe(true);
+  });
+
+  it('asks again when the admin retries a 503', async () => {
+    await fail(503, { status: 503, error: 'dependency_unavailable' });
+
+    retryButton()?.click();
     await settle();
     expect(pending()).toHaveLength(1);
+  });
+
+  it('writes only a valid range in the URL while a date is being typed', async () => {
+    await respond(WEEK_BODY);
+
+    fixture.componentInstance.setTo('0002-10-12');
+    await settle();
+
+    expect(TestBed.inject(Router).url).toContain('to=2026-10-12');
   });
 });

@@ -2347,6 +2347,84 @@
         "openAnswerGrader": "Open answer grading",
         "platform": "Platform",
         "unattributed": "No domain reported"
+      },
+      "timeseries": {
+        "title": "Cost over time",
+        "subtitle": "AI cost per day, week or month, in total or by domain.",
+        "domainScope": "Domain: {{ domain }}",
+        "allDomains": "All domains",
+        "resultsLabel": "Results",
+        "loading": "Loading the consumption over time…",
+        "refreshing": "Updating with the new filters…",
+        "fixRange": "Fix the date range to see the consumption over time.",
+        "empty": "No consumption in the range",
+        "emptyHint": "Try another date range, another domain or including the courses without AI.",
+        "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
+        "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
+        "showDetail": "See detail",
+        "hideDetail": "Hide detail",
+        "detail": {
+          "periodStart": "From",
+          "periodEnd": "To",
+          "cost": "Exact cost",
+          "calls": "Calls",
+          "average": "Cost per call",
+          "tokensIn": "Input tokens",
+          "tokensOut": "Output tokens",
+          "status": "Status"
+        },
+        "periodsNoun": "periods",
+        "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
+        "suffix": {
+          "partial": "(partial)",
+          "clipped": "(clipped)"
+        },
+        "summary": {
+          "label": "Totals of the range",
+          "cost": "Total cost",
+          "calls": "Calls",
+          "callsHint": "Over {{ periods }} periods",
+          "average": "Cost per call",
+          "averageHint": "Average of the range",
+          "tokens": "Tokens",
+          "tokensHint": "{{ in }} input · {{ out }} output",
+          "change": "{{ percent }}% vs {{ range }}",
+          "noPreviousCost": "No consumption in {{ range }} to compare",
+          "comparing": "Comparing with the previous period…",
+          "noComparison": "No comparison with the previous period"
+        },
+        "chartCaption": {
+          "day": "Cost per day",
+          "week": "Cost per week",
+          "month": "Cost per month"
+        },
+        "granularity": {
+          "day": "Day",
+          "week": "Week",
+          "month": "Month"
+        },
+        "filters": {
+          "label": "Consumption filters",
+          "granularity": "Group by",
+          "domain": "Domain",
+          "from": "From",
+          "to": "To",
+          "rangeHint": "Dates in UTC. Range of up to 12 months.",
+          "includeNonAi": "Include courses without AI",
+          "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
+        },
+        "range": {
+          "missing": "Fill in both dates.",
+          "invalidDate": "Enter a valid date.",
+          "yearOutOfRange": "Dates must be between the years 2000 and 2100.",
+          "fromAfterTo": "“To” cannot be before “From”.",
+          "tooLong": "The range cannot exceed 12 months."
+        },
+        "status": {
+          "partial": "Partial",
+          "clipped": "Clipped",
+          "closed": "Closed"
+        }
       }
     },
     "backoffice": {
@@ -3032,112 +3110,5 @@
     "currentMissing": "Current challenge (not in the catalog)",
     "required": "The Engine challenge is required.",
     "blocked": "Pick an Engine challenge to continue."
-  },
-  "adminAiConsumption": {
-    "estimatedAmounts": "Estimated amounts",
-    "retry": "Retry",
-    "domains": {
-      "tutor": "Tutor",
-      "agent": "Agent",
-      "personalizedChallenge": "Personalized challenge",
-      "evaluator": "Evaluator",
-      "rag": "Course material search (RAG)",
-      "moderation": "Moderation",
-      "generator": "Generator",
-      "openAnswerGrader": "Open answer grader",
-      "platform": "Platform",
-      "unattributed": "No domain reported"
-    },
-    "errors": {
-      "title": "Could not load the consumption",
-      "network": "No connection to the server. Check your connection and retry.",
-      "unauthorized": "Your session expired. Sign in again to see the consumption.",
-      "forbidden": "Only an administrator can see the AI consumption.",
-      "invalidRange": "The server did not accept the date range. Choose a range of up to 12 months.",
-      "invalidParameter": "The server did not accept a filter. Check the filters and retry.",
-      "unavailable": "The AI service is not available right now. Retry in a few minutes.",
-      "unavailableRetryAfter": "The AI service is not available right now. Retry in {{ seconds }} seconds.",
-      "generic": "Something unexpected went wrong. Retry in a few minutes."
-    },
-    "timeseries": {
-      "title": "Consumption over time",
-      "subtitle": "AI cost per day, week or month, in total or by domain.",
-      "scopeLabel": "Scope of the data",
-      "estimatedHint": "Computed from the tokens the provider reports and the price table.",
-      "domainScope": "Domain: {{ domain }}",
-      "allDomains": "All domains",
-      "resultsLabel": "Results",
-      "loading": "Loading the consumption over time…",
-      "refreshing": "Updating with the new filters…",
-      "fixRange": "Fix the date range to see the consumption over time.",
-      "empty": "No consumption in the range",
-      "emptyHint": "Try another date range, another domain or including the courses without AI.",
-      "chartNote": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures.",
-      "chartNoteClipped": "Amounts rounded to the cent. Open “See detail” on a period to see its exact figures. “Clipped”: the period starts or ends outside the range and only adds the days inside it.",
-      "showDetail": "See detail",
-      "hideDetail": "Hide detail",
-      "detail": {
-        "periodStart": "From",
-        "periodEnd": "To",
-        "cost": "Exact cost",
-        "calls": "Calls",
-        "average": "Cost per call",
-        "tokensIn": "Input tokens",
-        "tokensOut": "Output tokens",
-        "status": "Status"
-      },
-      "periodsNoun": "periods",
-      "pageAnnouncement": "Periods {{ first }} to {{ last }} of {{ total }}",
-      "suffix": {
-        "partial": "(partial)",
-        "clipped": "(clipped)"
-      },
-      "summary": {
-        "label": "Totals of the range",
-        "cost": "Total cost",
-        "calls": "Calls",
-        "callsHint": "Over {{ periods }} periods",
-        "average": "Cost per call",
-        "averageHint": "Average of the range",
-        "tokens": "Tokens",
-        "tokensHint": "{{ in }} input · {{ out }} output",
-        "change": "{{ percent }}% vs {{ range }}",
-        "noPreviousCost": "No consumption in {{ range }} to compare",
-        "comparing": "Comparing with the previous period…",
-        "noComparison": "No comparison with the previous period"
-      },
-      "chartCaption": {
-        "day": "Cost per day",
-        "week": "Cost per week",
-        "month": "Cost per month"
-      },
-      "granularity": {
-        "day": "Day",
-        "week": "Week",
-        "month": "Month"
-      },
-      "filters": {
-        "label": "Consumption filters",
-        "granularity": "Group by",
-        "domain": "Domain",
-        "from": "From",
-        "to": "To",
-        "rangeHint": "Dates in UTC. Range of up to 12 months.",
-        "includeNonAi": "Include courses without AI",
-        "includeNonAiHint": "Left out by default. Check it to also add the consumption recorded in courses that do not have AI enabled."
-      },
-      "range": {
-        "missing": "Fill in both dates.",
-        "invalidDate": "Enter a valid date.",
-        "yearOutOfRange": "Dates must be between the years 2000 and 2100.",
-        "fromAfterTo": "“To” cannot be before “From”.",
-        "tooLong": "The range cannot exceed 12 months."
-      },
-      "status": {
-        "partial": "Partial",
-        "clipped": "Clipped",
-        "closed": "Closed"
-      }
-    }
   }
 }
