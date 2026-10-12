@@ -247,6 +247,42 @@ describe('ArcadeWalkwayComponent', () => {
       expect(host.querySelector('.exit-dialog')).toBeNull();
     });
 
+    it('submits with Enter on the box, without the mouse', () => {
+      const host = atDoor();
+      const exit = vi.fn();
+      walkway.exit.subscribe(exit);
+      walkway.interact();
+      fixture.detectChanges();
+
+      host
+        .querySelector('.exit-dialog')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(exit).toHaveBeenCalledTimes(1);
+      expect(host.querySelector('.exit-dialog')).toBeNull();
+    });
+
+    it('leaves Enter to the focused "No", and ignores a held Enter', () => {
+      const host = atDoor();
+      const exit = vi.fn();
+      walkway.exit.subscribe(exit);
+      walkway.interact();
+      fixture.detectChanges();
+      const box = host.querySelector('.exit-dialog')!;
+
+      button(host, 'No').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+      );
+      box.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true }),
+      );
+      fixture.detectChanges();
+
+      expect(exit).not.toHaveBeenCalled();
+      expect(walkway.confirmingExit()).toBe(true);
+    });
+
     it('goes back to the walkway with "No" or Escape, without submitting', () => {
       const host = atDoor();
       const exit = vi.fn();
@@ -290,6 +326,32 @@ describe('ArcadeWalkwayComponent', () => {
 
     expect(walkway.promptLabel()).toBeNull();
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('drops the jump button once the attempt was submitted', () => {
+    const host = render();
+    fixture.componentRef.setInput('submitted', true);
+    fixture.detectChanges();
+
+    const labels = Array.from(host.querySelectorAll('.hud button'), button =>
+      button.textContent?.trim(),
+    );
+    walkway.goToNext();
+
+    expect(labels).not.toContain('Ir al siguiente personaje');
+    expect(walkway.openIndex()).toBeNull();
+  });
+
+  it('opens no question when talking to a character after submitting', () => {
+    render();
+    fixture.componentRef.setInput('submitted', true);
+    walkway.playerX.set(walkway.npcX(0));
+
+    walkway.interact();
+
+    expect(walkway.promptLabel()).toBeNull();
+    expect(walkway.openIndex()).toBeNull();
+    expect(walkway.signIndex()).toBeNull();
   });
 
   it('marks the characters already answered', () => {
@@ -358,10 +420,25 @@ describe('ArcadeWalkwayComponent', () => {
     };
 
     it('draws the meadow when the world is unknown', () => {
-      const host = renderIn(null);
+      renderIn(null);
 
       expect(walkway.art()).toBe(sceneArt('MEADOW'));
-      expect(host.querySelector('.npc.flip')).not.toBeNull();
+      expect(walkway.art().label).toBe('Pradera');
+    });
+
+    it('draws the PLATFORM world as the meadow, its cliffs having become the meadow', () => {
+      renderIn('PLATFORM');
+
+      expect(walkway.art()).toBe(sceneArt('MEADOW'));
+    });
+
+    it('flips the characters of a scene whose sheets look right, to face the player', () => {
+      fixture = TestBed.createComponent(ArcadeWalkwayComponent);
+      fixture.componentRef.setInput('questions', many);
+      fixture.componentRef.setInput('sceneOverride', { ...FLAT_SCENE, charactersFaceRight: true });
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.npc.flip')).not.toBeNull();
     });
 
     it('draws a wooden door without a door picture, and the picture when the scene has one', () => {
@@ -918,14 +995,16 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.playerX()).toBeLessThan(walkway.spotX(0, 5) - walkway.holeHalf());
     });
 
-    it('goToNext opens the dialog of the bridge in the way, not the next character beyond it', () => {
+    it('goToNext shows the sign of the bridge in the way, not the next character beyond it', () => {
       renderBridge({}, 'FREE', [bridge, questions[0]]);
 
       walkway.goToNext();
-      walkway.closeDialog();
+      walkway.closeSign();
       walkway.goToNext();
 
-      expect(walkway.openIndex()).toBe(0);
+      // The bridge is answered on the scene: its sign, as with E, and never the dialog.
+      expect(walkway.signIndex()).toBe(0);
+      expect(walkway.openIndex()).toBeNull();
       expect(walkway.playerX()).toBe(walkway.npcX(0) - TALK_RANGE / 2);
     });
   });
@@ -973,6 +1052,18 @@ describe('ArcadeWalkwayComponent', () => {
       fixture.detectChanges();
       expect(walkway.promptLabel()).toBe('Juntar «editar» como n.º 1 (E)');
       expect(host.querySelector('.sign-order')?.textContent).toContain('(sin juntar)');
+    });
+
+    it('goToNext shows the sign with the order, as E does, and not the dialog', () => {
+      const host = renderScrolls();
+
+      walkway.goToNext();
+      fixture.detectChanges();
+
+      expect(walkway.signIndex()).toBe(0);
+      expect(walkway.openIndex()).toBeNull();
+      expect(host.querySelector('.sign-order')?.textContent).toContain('(sin juntar)');
+      expect(document.activeElement).toBe(host.querySelector('.scene'));
     });
 
     it('answers with the order collected, and the rest after it as they lie on the floor', () => {

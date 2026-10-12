@@ -15,6 +15,7 @@ import { AttemptResult } from '../../data-access/student-attempt.models';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import { PET_KINDS } from '../../data-access/student-pet';
 import {
+  ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
@@ -23,6 +24,9 @@ import {
 
 /** Lets the delivery animation run its course: the plane, the tick, and the result dialog. */
 const ANIMATION_MS = MIN_SENDING_MS + SENT_MS + 50;
+
+/** The same, in the arcade with a grade: the tick stays longer, before the tour back. */
+const ARCADE_ANIMATION_MS = MIN_SENDING_MS + ARCADE_SENT_MS + 50;
 
 /** Waits for the test attempts to load on demand (they come with an `import()`). */
 const settleDevAttempts = async (): Promise<void> => {
@@ -365,7 +369,7 @@ describe('AttemptPageComponent', () => {
     expect(page.view()?.contentId).toBe('c-1');
   });
 
-  it("lets a test attempt go through every pet and the scene's character", async () => {
+  it("lets a test attempt go through every pet, and never offers the scene's character", async () => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
@@ -379,16 +383,16 @@ describe('AttemptPageComponent', () => {
       host.querySelector<HTMLElement>('.player .sprite')?.style.backgroundImage ?? '';
 
     const seen: string[] = [];
-    for (let i = 0; i <= PET_KINDS.length; i++) {
+    for (const _kind of PET_KINDS) {
       seen.push(sprite());
       page.nextPet();
       fixture.detectChanges();
     }
 
-    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual([
-      ...PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
-      'castle/characters/player',
-    ]);
+    // After the last pet comes the first again: the scene's own player is never one of them.
+    expect(seen.map(image => /(pets\/\w+|castle\/characters\/player)/.exec(image)?.[1])).toEqual(
+      PET_KINDS.map(kind => `pets/${kind.toLowerCase()}`),
+    );
     expect(sprite()).toContain('pets/chicken');
   });
 
@@ -426,7 +430,12 @@ describe('AttemptPageComponent', () => {
     expect(firstCharacter()).toContain(`arcade/${folder}/characters/npc-1`);
   });
 
-  it('gives the walkway the outcome of each question once graded, for its tour back (HU74)', async () => {
+  /** Opens the castle test attempt in the arcade and answers one question. */
+  const playCastle = async (): Promise<{
+    fixture: ComponentFixture<AttemptPageComponent>;
+    page: AttemptPageComponent;
+    walkway: ArcadeWalkwayComponent;
+  }> => {
     const fixture = TestBed.createComponent(AttemptPageComponent);
     fixture.componentRef.setInput('attemptId', 'dev-arcade-castle');
     fixture.detectChanges();
@@ -437,14 +446,46 @@ describe('AttemptPageComponent', () => {
     const page = fixture.componentInstance;
     const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))
       .componentInstance as ArcadeWalkwayComponent;
+    page.answer(204, { selectedIndex: 1 });
+    return { fixture, page, walkway };
+  };
+
+  it('gives the walkway the outcome of each question once the delivery dialog goes away (HU74)', async () => {
+    const { fixture, page, walkway } = await playCastle();
 
     expect(walkway.outcomes()).toBeNull();
 
-    page.answer(204, { selectedIndex: 1 });
     page.submit();
     fixture.detectChanges();
 
+    // The outcomes start the tour back: not while "¡Entrega exitosa!" is on screen.
     expect(page.outcomes()).not.toBeNull();
+    expect(walkway.outcomes()).toBeNull();
+
+    // The tick stays long enough to press "Ver resultado": the classic time is not enough.
+    vi.advanceTimersByTime(ANIMATION_MS);
+    fixture.detectChanges();
+    expect(page.delivery()).toBe('sent');
+    expect(walkway.outcomes()).toBeNull();
+
+    vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
+    fixture.detectChanges();
+
+    expect(page.delivery()).toBe('idle');
+    expect(walkway.outcomes()).toEqual(page.outcomes());
+  });
+
+  it('starts the tour back as soon as the student presses "Ver resultado" (HU74)', async () => {
+    const { fixture, page, walkway } = await playCastle();
+    page.submit();
+    vi.advanceTimersByTime(MIN_SENDING_MS + 50);
+    fixture.detectChanges();
+    expect(page.delivery()).toBe('sent');
+    expect(walkway.outcomes()).toBeNull();
+
+    page.showResultNow();
+    fixture.detectChanges();
+
     expect(walkway.outcomes()).toEqual(page.outcomes());
   });
 
@@ -1020,7 +1061,7 @@ describe('AttemptPageComponent', () => {
         const page = render();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
-        vi.advanceTimersByTime(ANIMATION_MS);
+        vi.advanceTimersByTime(ARCADE_ANIMATION_MS);
         expect(page.delivery()).toBe('idle');
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('detail');

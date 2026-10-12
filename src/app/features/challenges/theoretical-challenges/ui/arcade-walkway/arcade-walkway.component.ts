@@ -834,9 +834,12 @@ export class ArcadeWalkwayComponent {
 
   /** The floating hint over the player: the ladder in reach when nothing else is near. */
   readonly promptLabel = computed(() => {
+    if (this.submitted()) {
+      return null;
+    }
     const near = this.nearby();
     if (near === 'door') {
-      return this.submitted() || this.disabled() ? null : 'Entregar (E)';
+      return this.disabled() ? null : 'Entregar (E)';
     }
     const at = this.nearbySpot();
     if (at !== null) {
@@ -1257,11 +1260,18 @@ export class ArcadeWalkwayComponent {
     }
   }
 
-  /** Talks to the character next to the player, uses a spot, or uses the exit. */
+  /**
+   * Talks to the character next to the player, uses a spot, or uses the exit. Once the
+   * attempt is submitted nothing opens: the finish sign would cover it, and the detail
+   * is where the answers are reviewed.
+   */
   interact(): void {
+    if (this.submitted()) {
+      return;
+    }
     const near = this.nearby();
     if (near === 'door') {
-      if (!this.submitted() && !this.disabled()) {
+      if (!this.disabled()) {
         this.askToExit();
       }
       return;
@@ -1666,6 +1676,23 @@ export class ArcadeWalkwayComponent {
     this.scene()?.nativeElement.focus();
   }
 
+  /**
+   * Enter on the box says "Sí", so the student does not need the mouse. On a focused button
+   * Enter already presses that button, and "No" must stay "No". A held key that opened the
+   * box repeats, and a repeat must not submit by itself. The scene must not get the same
+   * Enter after the box closes: at the door it would ask again.
+   * @param event the Enter that reached the box
+   */
+  confirmExitWithEnter(event: Event): void {
+    const held = event instanceof KeyboardEvent && event.repeat;
+    if (held || event.target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.confirmExit();
+  }
+
   /** "No": back to the walkway, in front of the door. */
   cancelExit(): void {
     this.confirmingExit.set(false);
@@ -1777,13 +1804,18 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Jumps in front of the next character still to talk to and opens its
-   * dialog, or goes to the door. It is the way through for whoever does not
-   * want to, or cannot, walk. A question with doors opens its dialog too:
-   * the dialog answers it just like a door. An empty hole of a bridge on the
-   * way is not jumped over: the dialog of its character opens instead.
+   * Jumps in front of the next character still to talk to and talks to it as
+   * E does, or goes to the door. It is the way through for whoever does not
+   * want to, or cannot, walk. A question answered on the scene (doors, a
+   * bridge, scrolls, crates, a machine) shows its sign, not the dialog: the
+   * student answers it on the scene. An empty hole of a bridge on the way is
+   * not jumped over: its character comes first.
    */
   goToNext(): void {
+    // The button is gone once submitted; this keeps a stale click from opening a question.
+    if (this.submitted()) {
+      return;
+    }
     const target = this.nextTarget();
     const destination = target === 'door' ? this.doorX() : this.npcX(target);
     // An empty hole ahead stops the jump: the character whose bridge it is comes first.
@@ -1801,13 +1833,17 @@ export class ArcadeWalkwayComponent {
   }
 
   /**
-   * Jumps in front of a character and opens its dialog.
+   * Jumps in front of a character and talks to it as E does: its sign, or its dialog. A sign
+   * takes no focus, so the scene gets it back from the button and the keys move the player.
    * @param index the question, from 0
    */
   private talkTo(index: number): void {
     this.placeOnGround(this.npcX(index) - TALK_RANGE / 2);
     this.facingLeft.set(false);
-    this.openDialog(index);
+    this.talkOrShowSign(index);
+    if (this.signIndex() === index) {
+      this.scene()?.nativeElement.focus();
+    }
   }
 
   /**
