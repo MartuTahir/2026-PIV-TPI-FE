@@ -1,31 +1,56 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { GenericButton, GenericSpinner, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericIcon,
+  GenericSpinner,
+  GenericStepper,
+  GenericTitle,
+  type GenericIconName,
+  type GenericStep,
+} from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { I18nPort } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { LinkedProvidersComponent } from '../../../profile/ui/linked-providers/linked-providers.component';
 
 interface TourStep {
-  icon: string;
-  title: string;
-  body: string;
+  id: string;
+  icon: GenericIconName;
+  titleKey: string;
+  bodyKey: string;
+  highlightKeys: readonly string[];
 }
 
 const TOUR_STEPS: TourStep[] = [
   {
-    icon: '🛡️',
-    title: 'Tu identidad, un solo lugar',
-    body: 'Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.',
+    id: 'account',
+    icon: 'user',
+    titleKey: 'onboarding.steps.account.title',
+    bodyKey: 'onboarding.steps.account.body',
+    highlightKeys: [
+      'onboarding.steps.account.highlights.challenges',
+      'onboarding.steps.account.highlights.roadmap',
+      'onboarding.steps.account.highlights.explore',
+    ],
   },
   {
-    icon: '🔐',
-    title: 'Doble verificación',
-    body: 'Cada login pide un código que te llega por email, además de tu contraseña.',
+    id: 'security',
+    icon: 'lock',
+    titleKey: 'onboarding.steps.security.title',
+    bodyKey: 'onboarding.steps.security.body',
+    highlightKeys: [
+      'onboarding.steps.security.highlights.password',
+      'onboarding.steps.security.highlights.emailCode',
+      'onboarding.steps.security.highlights.notifications',
+    ],
   },
 ];
+
+const STEP_COUNT = 3;
 
 type Phase = 'checking' | 'entering' | 'tour' | 'link';
 
@@ -36,7 +61,16 @@ type Phase = 'checking' | 'entering' | 'tour' | 'link';
 @Component({
   selector: 'app-github-link-page',
   standalone: true,
-  imports: [GenericButton, GenericSpinner, GenericTitle, LinkedProvidersComponent],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericIcon,
+    GenericSpinner,
+    GenericStepper,
+    GenericTitle,
+    LinkedProvidersComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './github-link-page.component.html',
   styleUrl: './github-link-page.component.css',
@@ -49,8 +83,6 @@ export class GithubLinkPageComponent {
   private readonly i18n = inject(I18nPort);
 
   protected readonly steps = TOUR_STEPS;
-  /** Tour texts plus the provider step. */
-  protected readonly progressDots = [0, 1, 2];
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
   /** Both providers answered provider-not-supported: the tour alone lets in. */
@@ -84,9 +116,18 @@ export class GithubLinkPageComponent {
       : this.i18n.t('onboarding.loading');
   }
 
-  /** Zero-based step shown in the dots. Linking is the last one. */
+  /** Zero-based step shown by the visual-only stepper. Linking is the last one. */
   protected shownStep(): number {
-    return this.phase() === 'link' ? this.progressDots.length - 1 : this.stepIndex();
+    return this.phase() === 'link' ? STEP_COUNT - 1 : this.stepIndex();
+  }
+
+  protected progressSteps(): GenericStep[] {
+    this.i18n.lang();
+    return [
+      { id: 'account', label: this.i18n.t('onboarding.stepper.account'), locked: true },
+      { id: 'security', label: this.i18n.t('onboarding.stepper.security'), locked: true },
+      { id: 'repositories', label: this.i18n.t('onboarding.stepper.repositories'), locked: true },
+    ];
   }
 
   next(): void {

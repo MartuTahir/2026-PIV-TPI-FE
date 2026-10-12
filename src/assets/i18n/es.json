@@ -1543,15 +1543,15 @@
       "missingPoints": "Falta el puntaje de las preguntas {{positions}}.",
       "invalidPoints": "El puntaje de las preguntas {{positions}} no es válido. Usá hasta 3 enteros y 2 decimales.",
       "positivePoints": "El puntaje de las preguntas {{positions}} tiene que ser mayor a 0.",
-      "pointsMissing": "Faltan {{amount}} puntos para llegar a {{total}}.",
-      "pointsOver": "El puntaje supera el total por {{amount}} puntos; debe ser exactamente {{total}}."
+      "pointsMissing": "Faltan {{amount}} puntos para llegar a {{ total }}.",
+      "pointsOver": "El puntaje supera el total por {{amount}} puntos; debe ser exactamente {{ total }}."
     },
     "save": {
       "errorTitle": "No se pudo guardar",
       "genericError": "No se pudo guardar el cuestionario.",
-      "totalMismatch": "Los puntajes tienen que sumar exactamente {{total}}.",
-      "backendMissing": "Los puntajes suman {{sum}} de {{total}}: faltan {{amount}}.",
-      "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
+      "totalMismatch": "Los puntajes tienen que sumar exactamente {{ total }}.",
+      "backendMissing": "Los puntajes suman {{sum}} de {{ total }}: faltan {{amount}}.",
+      "backendOver": "Los puntajes suman {{sum}} de {{ total }}: sobran {{amount}}.",
       "wizardArcade": "Un cuestionario del mago no se puede componer en modo arcade: el mago se juega por sus propias pantallas. Elegí el modo clásico."
     },
     "mode": {
@@ -2513,7 +2513,49 @@
   },
   "onboarding": {
     "loading": "Cargando…",
-    "entering": "Entrando al portal…"
+    "entering": "Entrando al portal…",
+    "welcomeTitle": "¡Bienvenido!",
+    "welcomeSubtitle": "Un par de pasos antes de arrancar",
+    "stepCount": "Paso {{ current }} de {{ total }}",
+    "highlightsTitle": "A tener en cuenta",
+    "next": "Siguiente",
+    "continue": "Continuar",
+    "providersUnavailable": "Los proveedores no están disponibles ahora. Podés entrar igual.",
+    "finishAndEnter": "Terminar e ingresar",
+    "stepper": {
+      "account": "Tu cuenta",
+      "security": "Seguridad",
+      "repositories": "Repositorios"
+    },
+    "steps": {
+      "account": {
+        "title": "Tu identidad, un solo lugar",
+        "body": "Iniciás sesión una vez y esa cuenta te sigue por toda la plataforma.",
+        "highlights": {
+          "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
+          "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
+          "explore": "Consultá el ranking, el marketplace y tus notificaciones."
+        }
+      },
+      "security": {
+        "title": "Doble verificación",
+        "body": "Cada login pide un código que te llega por email, además de tu contraseña.",
+        "highlights": {
+          "password": "Tu contraseña protege el acceso a la cuenta.",
+          "emailCode": "Cada inicio de sesión también pide un código enviado por email.",
+          "notifications": "Revisá tus notificaciones para seguir las novedades."
+        }
+      },
+      "repositories": {
+        "title": "Vinculá un proveedor",
+        "body": "Vinculá al menos un proveedor para continuar.",
+        "highlights": {
+          "providers": "Podés vincular GitHub o Bitbucket.",
+          "oneIsEnough": "Con uno alcanza para ingresar; el otro podés vincularlo más tarde desde tu perfil.",
+          "invitationEmail": "El email del proveedor debe coincidir con el email de la invitación."
+        }
+      }
+    }
   },
   "shop": {
     "title": "Bazar del Calabozo",

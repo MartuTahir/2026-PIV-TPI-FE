@@ -92,4 +92,54 @@ describe('GithubLinkPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(host.textContent).toContain('Vinculá al menos un proveedor');
   });
+
+  it('shows named, locked progress steps and account highlights with a line icon', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+
+    const stepper = host.querySelector('generic-stepper');
+    const stepButtons = stepper?.querySelectorAll('button');
+    expect(stepper?.textContent).toContain('Tu cuenta');
+    expect(stepper?.textContent).toContain('Seguridad');
+    expect(stepper?.textContent).toContain('Repositorios');
+    expect(stepper?.querySelector('[aria-current="step"]')).not.toBeNull();
+    expect(Array.from(stepButtons ?? []).every(button => button.disabled)).toBe(true);
+    expect(host.textContent).toContain('Paso 1 de 3');
+    expect(host.querySelector('generic-icon')).not.toBeNull();
+    expect(host.textContent).toContain('Resolvé desafíos');
+    expect(host.textContent).toContain('roadmap');
+    expect(host.textContent).toContain('ranking');
+    expect(host.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('shows security highlights on the second tour step', () => {
+    onboardingPending = false;
+    links = [];
+    setup();
+
+    const nextButton = Array.from(host.querySelectorAll('button')).find(
+      item => item.textContent?.trim() === 'Siguiente',
+    );
+    nextButton?.click();
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('Paso 2 de 3');
+    expect(host.textContent).toContain('Doble verificación');
+    expect(host.textContent).toContain('código enviado por email');
+  });
+
+  it('explains both providers and the invitation email in the repository step', () => {
+    onboardingPending = true;
+    links = [];
+    setup();
+    finishTour();
+
+    expect(host.textContent).toContain('Paso 3 de 3');
+    expect(host.textContent).toContain('GitHub');
+    expect(host.textContent).toContain('Bitbucket');
+    expect(host.textContent).toContain('Con uno alcanza para ingresar');
+    expect(host.textContent).toContain('más tarde desde tu perfil');
+    expect(host.textContent).toContain('email de la invitación');
+  });
 });

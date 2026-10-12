@@ -4,46 +4,65 @@
     <p role="status">{{ loadingLabel() }}</p>
   </div>
 } @else {
-  <div class="onboarding-step">
-    <generic-title [level]="1">¡Bienvenido!</generic-title>
-    <p class="subtitle">Un par de pasos antes de arrancar</p>
+  <main class="onboarding-step">
+    <generic-title [level]="1">{{ 'onboarding.welcomeTitle' | t }}</generic-title>
+    <p class="subtitle">{{ 'onboarding.welcomeSubtitle' | t }}</p>
 
-    <div
-      class="progress"
-      role="progressbar"
-      [attr.aria-valuenow]="shownStep() + 1"
-      [attr.aria-valuemax]="progressDots.length"
-    >
-      @for (dot of progressDots; track dot) {
-        <span class="dot" [class.active]="dot <= shownStep()"></span>
-      }
-    </div>
+    <generic-stepper [steps]="progressSteps()" [currentIndex]="shownStep()" />
+    <p class="step-count">
+      {{ 'onboarding.stepCount' | t: { current: shownStep() + 1, total: 3 } }}
+    </p>
 
     @if (phase() === 'tour') {
-      <div class="tour-card">
-        <div class="tour-icon">{{ steps[stepIndex()].icon }}</div>
-        <generic-title [level]="2">{{ steps[stepIndex()].title }}</generic-title>
-        <p>{{ steps[stepIndex()].body }}</p>
-      </div>
+      <section class="step-content" aria-labelledby="tour-step-title">
+        <div class="step-heading">
+          <generic-icon [name]="steps[stepIndex()].icon" aria-hidden="true" />
+          <generic-title id="tour-step-title" [level]="2">
+            {{ steps[stepIndex()].titleKey | t }}
+          </generic-title>
+        </div>
+        <p class="step-body">{{ steps[stepIndex()].bodyKey | t }}</p>
+
+        <generic-callout tone="info" [title]="'onboarding.highlightsTitle' | t">
+          <ul class="step-highlights">
+            @for (highlightKey of steps[stepIndex()].highlightKeys; track highlightKey) {
+              <li>{{ highlightKey | t }}</li>
+            }
+          </ul>
+        </generic-callout>
+      </section>
 
       @if (errorMessage()) {
         <div class="alert alert-danger">{{ errorMessage() }}</div>
       }
 
       <generic-button
-        variant="cyan"
+        variant="primary"
         size="md"
         class="submit"
         [disabled]="loading()"
         (click)="next()"
       >
-        {{ stepIndex() === steps.length - 1 ? 'Continuar' : 'Siguiente' }}
+        {{ (stepIndex() === steps.length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
       </generic-button>
     } @else {
-      <div class="tour-card">
-        <generic-title [level]="2">Vinculá un proveedor</generic-title>
-        <p>Vinculá al menos un proveedor para continuar.</p>
-      </div>
+      <section class="step-content" aria-labelledby="provider-step-title">
+        <div class="step-heading">
+          <generic-icon name="link" aria-hidden="true" />
+          <generic-title id="provider-step-title" [level]="2">
+            {{ 'onboarding.steps.repositories.title' | t }}
+          </generic-title>
+        </div>
+        <p class="step-body">{{ 'onboarding.steps.repositories.body' | t }}</p>
+
+        <generic-callout tone="info" [title]="'onboarding.highlightsTitle' | t">
+          <ul class="step-highlights">
+            <li>{{ 'onboarding.steps.repositories.highlights.providers' | t }}</li>
+            <li>{{ 'onboarding.steps.repositories.highlights.oneIsEnough' | t }}</li>
+            <li>{{ 'onboarding.steps.repositories.highlights.invitationEmail' | t }}</li>
+          </ul>
+        </generic-callout>
+      </section>
 
       <app-linked-providers
         returnTo="onboarding"
@@ -53,17 +72,17 @@
       />
 
       @if (providersUnavailable()) {
-        <p class="subtitle">Los proveedores no están disponibles ahora. Podés entrar igual.</p>
+        <p class="subtitle">{{ 'onboarding.providersUnavailable' | t }}</p>
         <generic-button
-          variant="cyan"
+          variant="primary"
           size="md"
           class="submit"
           [disabled]="loading()"
           (click)="enter()"
         >
-          Terminar e ingresar
+          {{ 'onboarding.finishAndEnter' | t }}
         </generic-button>
       }
     }
-  </div>
+  </main>
 }

@@ -1543,16 +1543,16 @@
       "missingPoints": "Questions {{positions}} are missing their scores.",
       "invalidPoints": "Questions {{positions}} have invalid scores. Use up to 3 whole digits and 2 decimals.",
       "positivePoints": "Questions {{positions}} must have a score greater than 0.",
-      "pointsMissing": "{{amount}} points are missing to reach {{total}}.",
-      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{total}}."
+      "pointsMissing": "{{amount}} points are missing to reach {{ total }}.",
+      "pointsOver": "The score exceeds the total by {{amount}} points; it must be exactly {{ total }}."
     },
     "save": {
       "errorTitle": "Couldn't save",
       "genericError": "The quiz couldn't be saved.",
-      "totalMismatch": "Scores must add up to exactly {{total}}.",
-      "backendMissing": "Scores add up to {{sum}} of {{total}}: {{amount}} are missing.",
+      "totalMismatch": "Scores must add up to exactly {{ total }}.",
+      "backendMissing": "Scores add up to {{sum}} of {{ total }}: {{amount}} are missing.",
       "wizardArcade": "A wizard quiz cannot be composed in arcade mode: the wizard is played on its own screens. Choose the classic mode.",
-      "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over."
+      "backendOver": "Scores add up to {{sum}} of {{ total }}: {{amount}} are over."
     },
     "mode": {
       "navigation": "Navigation",
@@ -2513,7 +2513,49 @@
   },
   "onboarding": {
     "loading": "Loading…",
-    "entering": "Entering the portal…"
+    "entering": "Entering the portal…",
+    "welcomeTitle": "Welcome!",
+    "welcomeSubtitle": "Just a couple of steps before you get started",
+    "stepCount": "Step {{ current }} of {{ total }}",
+    "highlightsTitle": "Keep in mind",
+    "next": "Next",
+    "continue": "Continue",
+    "providersUnavailable": "Providers are unavailable right now. You can still enter.",
+    "finishAndEnter": "Finish and enter",
+    "stepper": {
+      "account": "Your account",
+      "security": "Security",
+      "repositories": "Repositories"
+    },
+    "steps": {
+      "account": {
+        "title": "Your identity, all in one place",
+        "body": "Sign in once and use that account across the platform.",
+        "highlights": {
+          "challenges": "Solve challenges to put what you learn into practice.",
+          "roadmap": "Follow your path and progress on the roadmap.",
+          "explore": "Check the ranking, marketplace, and your notifications."
+        }
+      },
+      "security": {
+        "title": "Two-step verification",
+        "body": "Every login asks for a code sent to your email, in addition to your password.",
+        "highlights": {
+          "password": "Your password protects access to your account.",
+          "emailCode": "Each sign-in also requires a code sent by email.",
+          "notifications": "Check your notifications to keep up with updates."
+        }
+      },
+      "repositories": {
+        "title": "Link a provider",
+        "body": "Link at least one provider to continue.",
+        "highlights": {
+          "providers": "You can link GitHub or Bitbucket.",
+          "oneIsEnough": "One is enough to enter; you can link the other later from your profile.",
+          "invitationEmail": "The provider email must match the invitation email."
+        }
+      }
+    }
   },
   "shop": {
     "title": "Dungeon Bazaar",
