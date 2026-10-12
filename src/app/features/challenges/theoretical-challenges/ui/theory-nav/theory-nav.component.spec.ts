@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -16,7 +17,7 @@ describe('TheoryNavComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     });
   });
 

@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -40,7 +41,11 @@ describe('MyQuizzesPageComponent', () => {
     catalogStub.page.reload.mockClear();
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: ContentCatalogService, useValue: catalogStub }],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ContentCatalogService, useValue: catalogStub },
+      ],
     });
   });
 
@@ -87,8 +92,8 @@ describe('MyQuizzesPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     const emptyState = root.querySelector('generic-empty-state');
     expect(emptyState).toBeTruthy();
-    expect(emptyState?.getAttribute('title')).toBe('Todavía no armaste ningún cuestionario');
-    expect(emptyState?.getAttribute('description')).toBe(
+    expect(emptyState?.textContent).toContain('Todavía no armaste ningún cuestionario');
+    expect(emptyState?.textContent).toContain(
       'Elegí preguntas de tu banco y armá tu primer cuestionario.',
     );
   });

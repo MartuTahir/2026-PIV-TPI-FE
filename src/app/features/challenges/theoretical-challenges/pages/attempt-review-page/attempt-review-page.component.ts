@@ -334,9 +334,7 @@ export class AttemptReviewPageComponent {
       return null;
     }
     this.i18n.lang();
-    return buildAttemptReview(source.view, source.result, (key, params) =>
-      this.i18n.t(key, params),
-    );
+    return buildAttemptReview(source.view, source.result, this.i18n);
   });
 
   /** Where "Volver al intento" goes: the attempt page of the same attempt. */
