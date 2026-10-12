@@ -317,6 +317,16 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
   });
 }
 
+/** Student ids of the given table rows; a row without a text id is left out. */
+export function rowStudentIds(rows: readonly GenericTableRow[]): string[] {
+  return rows.map(row => row['id']).filter((id): id is string => typeof id === 'string');
+}
+
+/** True when both lists hold the same ids in the same order. */
+export function sameIds(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
 /** Words of each cohort status in the course picker. */
 export const COHORT_STATUS_LABELS: Readonly<Record<CohortStatus, string>> = {
   ACTIVE: 'En curso',
