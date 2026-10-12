@@ -69,7 +69,6 @@ describe('ChallengeSidePanelComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challenge', mockChallenge);
     fixture.componentRef.setInput('currentUserId', 'user-1');
-    fixture.componentRef.setInput('canViewHistory', true);
     await fixture.whenStable();
     element = fixture.nativeElement as HTMLElement;
   });
@@ -189,14 +188,24 @@ describe('ChallengeSidePanelComponent', () => {
     expect(retried).toBe(true);
   });
 
-  it('hides history tab and does not allow switching to history when canViewHistory is false', async () => {
-    fixture.componentRef.setInput('canViewHistory', false);
+  it('goes back to details from the history view', async () => {
+    fixture.componentRef.setInput('activeTab', 'history');
     await fixture.whenStable();
 
-    expect(element.textContent).not.toContain('Historial');
-
-    component.setTab('history');
+    const back = Array.from(element.querySelectorAll('button')).find(btn =>
+      btn.textContent?.includes('Volver a los detalles'),
+    );
+    back?.click();
     expect(component.activeTab()).toBe('details');
+  });
+
+  it('refills the open quick edit when the challenge changes', async () => {
+    component.startEdit();
+    await fixture.whenStable();
+    fixture.componentRef.setInput('challenge', { ...mockChallenge, id: 'other', title: 'Otro' });
+    await fixture.whenStable();
+
+    expect(component.title()).toBe('Otro');
   });
 
   it('edits the basic definition inline and emits the update payload', async () => {

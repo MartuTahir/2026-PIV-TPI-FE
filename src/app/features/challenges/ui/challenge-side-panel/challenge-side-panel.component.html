@@ -149,6 +149,9 @@
       </div>
     } @else {
       <div class="history-section">
+        <generic-button variant="ghost" size="sm" (click)="activeTab.set('details')">
+          {{ 'challengeHistory.backToDetails' | t }}
+        </generic-button>
         @if (versionsLoading()) {
           <div class="loading-state">
             <generic-spinner size="lg" [label]="'challengeHistory.loading' | t" />

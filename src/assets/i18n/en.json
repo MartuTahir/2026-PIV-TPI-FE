@@ -624,6 +624,7 @@
     }
   },
   "challengeHistory": {
+    "backToDetails": "Back to details",
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
     "no": "No",

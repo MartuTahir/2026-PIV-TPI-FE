@@ -69,7 +69,6 @@ export class ChallengeSidePanelComponent {
   readonly activeTab = model<'details' | 'history'>('details');
   readonly currentUserId = input<string | null>(null);
   readonly isAdmin = input(false);
-  readonly canViewHistory = input(false);
 
   readonly versions = input<readonly ChallengeVersion[] | undefined>(undefined);
   readonly versionsLoading = input(false);
@@ -77,7 +76,6 @@ export class ChallengeSidePanelComponent {
 
   readonly closed = output<void>();
   readonly retryVersions = output<void>();
-  readonly edit = output<Challenge>();
   readonly publish = output<Challenge>();
   readonly content = output<Challenge>();
   readonly remove = output<Challenge>();
@@ -137,9 +135,10 @@ export class ChallengeSidePanelComponent {
   });
 
   constructor() {
-    // Fill the form whenever edit mode opens, whether from the panel or from the page.
+    // Fill the form whenever edit mode opens or the challenge changes while it is open.
     effect(() => {
-      if (this.editing()) untracked(() => this.fillForm());
+      // Reading the id first keeps it tracked even when edit mode stays open.
+      if (this.challenge().id && this.editing()) untracked(() => this.fillForm());
     });
   }
 
@@ -204,12 +203,6 @@ export class ChallengeSidePanelComponent {
       return;
     }
     this.closed.emit();
-  }
-
-  setTab(tab: string): void {
-    if (tab === 'details' || (tab === 'history' && this.canViewHistory())) {
-      this.activeTab.set(tab);
-    }
   }
 
   canManage(item: Challenge): boolean {

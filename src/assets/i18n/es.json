@@ -624,6 +624,7 @@
     }
   },
   "challengeHistory": {
+    "backToDetails": "Volver a los detalles",
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
     "no": "No",

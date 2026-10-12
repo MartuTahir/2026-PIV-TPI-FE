@@ -267,6 +267,12 @@ export class ChallengeListPageComponent {
     this.material.set('ALL');
   }
 
+  /** Toggles the panel's quick edit, dropping the error of a previous failed save. */
+  setPanelEditing(editing: boolean): void {
+    this.panelEditing.set(editing);
+    this.panelSaveError.set(null);
+  }
+
   private clearSelection(): void {
     this.panelEditing.set(false);
     if (this.selectedChallengeId()) {
@@ -304,8 +310,7 @@ export class ChallengeListPageComponent {
   }
 
   openDrawerDetails(challenge: Challenge): void {
-    this.panelEditing.set(false);
-    this.panelSaveError.set(null);
+    this.setPanelEditing(false);
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
     this.historyTargetId.set(null);
@@ -315,13 +320,14 @@ export class ChallengeListPageComponent {
     if (!this.canViewHistory()) {
       return;
     }
+    this.setPanelEditing(false);
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('history');
     this.historyTargetId.set(challenge.id);
   }
 
   closeDrawer(): void {
-    this.panelEditing.set(false);
+    this.setPanelEditing(false);
     this.selectedChallengeId.set(null);
     this.historyTargetId.set(null);
   }
@@ -329,7 +335,7 @@ export class ChallengeListPageComponent {
   /** Opens the side panel straight in quick-edit mode. */
   openPanelEdit(challenge: Challenge): void {
     this.openDrawerDetails(challenge);
-    this.panelEditing.set(true);
+    this.setPanelEditing(true);
   }
 
   openDetail(challenge: Challenge): void {
