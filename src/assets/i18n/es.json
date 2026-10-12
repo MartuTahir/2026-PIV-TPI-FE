@@ -2334,6 +2334,50 @@
         "openAnswerGrader": "Corrección de respuestas abiertas",
         "platform": "Plataforma",
         "unattributed": "Sin dominio informado"
+      },
+      "summary": {
+        "title": "Resumen del mes",
+        "description": "Cuánto gastó la IA en el mes elegido, cuánto queda del techo mensual y el saldo de los proveedores.",
+        "filters": {
+          "label": "Filtros del resumen",
+          "month": "Mes",
+          "includeNonAi": "Incluir cursos sin IA",
+          "includeNonAiHint": "Suma también el consumo de los cursos que no usan IA."
+        },
+        "month": {
+          "measured": "Datos de {{ month }}",
+          "cost": "Costo del mes",
+          "calls": "Llamadas",
+          "partial": "Mes en curso (parcial)",
+          "closed": "Mes cerrado",
+          "tokensIn": "Tokens de entrada",
+          "tokensOut": "Tokens de salida",
+          "ceiling": "Techo mensual",
+          "projected": "Proyección de cierre",
+          "projectedHint": "Estimación lineal hasta el fin de mes."
+        },
+        "ceiling": {
+          "title": "Uso del techo mensual",
+          "percent": "{{ percent }} del techo",
+          "detail": "{{ cost }} de {{ ceiling }}",
+          "levels": {
+            "ok": "Uso normal",
+            "warning": "Atención: se acerca al techo",
+            "critical": "Crítico: el techo está por agotarse",
+            "unknown": "Sin dato del techo"
+          }
+        },
+        "balance": {
+          "title": "Saldo total de proveedores",
+          "hint": "Suma de los proveedores con uso, según el total aportado que se declaró.",
+          "funded": "Aportado",
+          "consumed": "Consumido",
+          "remaining": "Restante"
+        },
+        "empty": {
+          "title": "Sin consumo en este mes",
+          "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes o incluí los cursos sin IA."
+        }
       }
     },
     "backoffice": {
