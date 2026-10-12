@@ -492,7 +492,7 @@ describe('AccountingPageComponent', () => {
       const { asked } = await open('/accounting');
 
       expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(asked.coins()?.size).toBe(200);
+      expect(asked.coins()?.size).toBe(100);
       expect(asked.lives()?.courseId).toBe(first.courseId);
       expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
       expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);

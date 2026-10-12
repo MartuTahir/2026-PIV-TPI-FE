@@ -45,8 +45,11 @@ import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/w
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-/** Most movements requested per ledger; the list filters and groups them locally. */
-const MOVEMENTS_PAGE_SIZE = 200;
+/**
+ * Most movements requested per ledger, the maximum both history endpoints accept (a larger size
+ * is a 400). The list filters, groups and pages them locally.
+ */
+const MOVEMENTS_PAGE_SIZE = 100;
 
 /** True when the ledger holds more movements than the page received. */
 function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
