@@ -2,7 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeVersion,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
 import { ChallengeSidePanelComponent } from './challenge-side-panel.component';
 
 const mockChallenge: Challenge = {
@@ -189,10 +193,33 @@ describe('ChallengeSidePanelComponent', () => {
     fixture.componentRef.setInput('canViewHistory', false);
     await fixture.whenStable();
 
-    expect(component.tabOptions().some(opt => opt.value === 'history')).toBe(false);
     expect(element.textContent).not.toContain('Historial');
 
     component.setTab('history');
     expect(component.activeTab()).toBe('details');
+  });
+
+  it('edits the basic definition inline and emits the update payload', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    expect(element.querySelector('#quick-edit-form')).not.toBeNull();
+
+    component.title.set('  Nuevo título  ');
+    component.retries.set('3');
+    component.submitEdit();
+    expect(payload?.title).toBe('Nuevo título');
+    expect(payload?.retries).toBe(3);
+  });
+
+  it('blocks the quick edit while a field is invalid', () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    component.title.set('  ');
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.titleError()).not.toBe('');
   });
 });

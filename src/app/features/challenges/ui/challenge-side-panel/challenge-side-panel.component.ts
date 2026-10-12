@@ -3,25 +3,36 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  signal,
+  untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericIconButton,
-  GenericSegmented,
-  GenericSegmentedOption,
+  GenericInput,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTextarea,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import {
+  Challenge,
+  ChallengeDifficulty,
+  ChallengeVersion,
+  UpdateChallengeRequest,
+} from '../../types/challenge-response';
+import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
 
 /**
@@ -33,12 +44,14 @@ import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-a
   standalone: true,
   imports: [
     DatePipe,
-    RouterLink,
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericIconButton,
-    GenericSegmented,
+    GenericInput,
+    GenericSelect,
+    GenericTextarea,
     GenericSpinner,
     TPipe,
   ],
@@ -69,15 +82,108 @@ export class ChallengeSidePanelComponent {
   readonly content = output<Challenge>();
   readonly remove = output<Challenge>();
 
-  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+  /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
+  readonly editing = model(false);
+  readonly saving = input(false);
+  readonly saveError = input<string | null>(null);
+  readonly save = output<UpdateChallengeRequest>();
+
+  readonly title = signal('');
+  readonly description = signal('');
+  readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
+  readonly retries = signal('');
+  readonly approvalThreshold = signal('');
+  readonly deadline = signal('');
+  readonly mandatory = signal(true);
+  private readonly submitted = signal(false);
+
+  readonly maxScore = computed(
+    () => this.challenge().settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+  );
+
+  readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const options: GenericSegmentedOption[] = [
-      { value: 'details', label: this.i18n.t('teacherCatalog.detailsTab') },
-    ];
-    if (this.canViewHistory()) {
-      options.push({ value: 'history', label: this.i18n.t('teacherCatalog.history') });
+    return ['BASIC', 'MEDIUM', 'ADVANCED'].map(value => ({
+      value,
+      label: this.i18n.t('teacherCatalog.difficulties.' + value),
+    }));
+  });
+
+  readonly titleError = computed(() => {
+    if (!this.submitted()) return '';
+    const value = this.title().trim();
+    if (!value) return this.i18n.t('challengeForm.validation.titleRequired');
+    return value.length > 100 ? this.i18n.t('challengeForm.validation.titleTooLong') : '';
+  });
+
+  readonly retriesError = computed(() => {
+    if (!this.submitted()) return '';
+    const value = Number(this.retries().trim());
+    return this.retries().trim() === '' || !Number.isInteger(value) || value < 0
+      ? this.i18n.t('challengeForm.validation.retriesInvalid')
+      : '';
+  });
+
+  readonly thresholdError = computed(() => {
+    if (!this.submitted()) return '';
+    const value = Number(this.approvalThreshold().trim());
+    const maximum = this.maxScore();
+    return this.approvalThreshold().trim() === '' ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > maximum
+      ? this.i18n.t('challengeForm.validation.thresholdInvalid', { maximum })
+      : '';
+  });
+
+  constructor() {
+    // Fill the form whenever edit mode opens, whether from the panel or from the page.
+    effect(() => {
+      if (this.editing()) untracked(() => this.fillForm());
+    });
+  }
+
+  startEdit(): void {
+    this.editing.set(true);
+  }
+
+  private fillForm(): void {
+    const item = this.challenge();
+    this.title.set(item.title);
+    this.description.set(item.description ?? '');
+    this.difficulty.set(item.difficulty);
+    this.retries.set(String(item.retries));
+    this.approvalThreshold.set(String(item.approvalThreshold));
+    this.deadline.set((item.dueDate ?? '').slice(0, 16));
+    this.mandatory.set(item.mandatory);
+    this.submitted.set(false);
+  }
+
+  setDifficulty(value: string): void {
+    if (value === 'BASIC' || value === 'MEDIUM' || value === 'ADVANCED') {
+      this.difficulty.set(value);
     }
-    return options;
+  }
+
+  submitEdit(): void {
+    this.submitted.set(true);
+    if (this.titleError() || this.retriesError() || this.thresholdError()) return;
+    const item = this.challenge();
+    this.save.emit({
+      title: this.title().trim(),
+      description: this.description().trim(),
+      difficulty: this.difficulty(),
+      mandatory: this.mandatory(),
+      retries: Number(this.retries().trim()),
+      approvalThreshold: Number(this.approvalThreshold().trim()),
+      dueDate: this.deadline() || null,
+      settings: item.settings,
+      baseVersion: item.currentVersion,
+    });
+  }
+
+  readonly statusTone = computed(() => {
+    return this.challenge().status === 'PUBLISHED' ? 'success' : 'neutral';
   });
 
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {

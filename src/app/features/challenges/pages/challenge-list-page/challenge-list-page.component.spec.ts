@@ -1,13 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
-
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -118,24 +115,16 @@ describe('ChallengeListPageComponent', () => {
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
   });
 
-  it('uses the kit filter button and updates its expanded state and active count', async () => {
+  it('shows filters inline and offers a reset with the active count', async () => {
     const fixture = TestBed.createComponent(ChallengeListPageComponent);
     await fixture.whenStable();
-    const toggle = fixture.debugElement.query(By.css('.filter-toggle'));
-    expect(toggle.injector.get(GenericButtonStyle, null)).not.toBeNull();
-    const button = toggle.nativeElement as HTMLButtonElement;
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-
-    button.click();
-    await fixture.whenStable();
-    expect(button.getAttribute('aria-expanded')).toBe('true');
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector<HTMLElement>('#catalog-filters')?.hidden).toBe(false);
+    expect(element.querySelector('.reset-filters')).toBeNull();
 
-    element.querySelector<HTMLInputElement>('generic-switch input')!.click();
+    element.querySelector<HTMLInputElement>('generic-checkbox input')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.activeFilters().mandatoryOnly).toBe(true);
-    expect(button.querySelector('generic-badge')?.textContent?.trim()).toBe('1');
+    expect(element.querySelector('.reset-filters')?.textContent).toContain('(1)');
   });
 
   it('opens and closes the side drawer in details mode', () => {
@@ -160,7 +149,7 @@ describe('ChallengeListPageComponent', () => {
   it('queries server pagination and includes archived challenges without inventing totals', () => {
     expect(readFilters()).toEqual({
       page: 0,
-      size: 4,
+      size: 5,
       status: 'ALL',
       type: 'ALL',
       difficulty: 'ALL',
@@ -173,7 +162,12 @@ describe('ChallengeListPageComponent', () => {
     expect(readFilters().status).toBe('ARCHIVED');
     expect(readFilters().page).toBe(0);
     expect(page.paginationInfo().totalElements).toBe(12);
-    expect(page.tabs().every(tab => tab.count === undefined)).toBe(true);
+    expect(page.statusOptions().map(option => option.value)).toEqual([
+      'ALL',
+      'DRAFT',
+      'PUBLISHED',
+      'ARCHIVED',
+    ]);
   });
 
   it('keeps local search on the loaded page without changing the server query', () => {

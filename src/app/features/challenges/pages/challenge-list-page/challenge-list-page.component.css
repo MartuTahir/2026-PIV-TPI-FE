@@ -7,9 +7,6 @@
   display: grid;
   gap: 0.75rem;
   min-width: 0;
-
-  /* Reserve space for the fixed pager, including its wrapped mobile layout. */
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   color: var(--tpi-text);
 }
 
@@ -25,74 +22,27 @@
   gap: 1rem;
 }
 
-.catalog-topbar {
+.filter-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.catalog-topbar generic-tabs {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.filter-bar {
-  display: grid;
-
-  /* max-content keeps the toggle at its natural width instead of squeezing its label out. */
-  grid-template-columns: minmax(0, 1fr) max-content;
-  gap: 0.75rem;
-  align-items: end;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
   width: 100%;
 }
 
-.filter-bar generic-search-field {
+.filter-search {
+  flex: 1 1 100%;
   min-width: 0;
 }
 
-.filter-toggle {
-  min-width: max-content;
+.filter-select {
+  flex: 0 1 11rem;
+  min-width: 9rem;
 }
 
-.filter-panel {
-  display: grid;
-
-  /* Fields share the row with the switch and the reset action, all seated on the control line. */
-  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content max-content;
-  gap: 0.75rem 1rem;
-  align-items: end;
-  padding: 1rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
-}
-
-.filter-panel[hidden] {
-  display: none;
-}
-
-.filter-panel generic-switch {
-  align-self: end;
-}
-
-.filter-panel .reset-filters {
-  justify-self: end;
-}
-
-.results-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-
-.result-count {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  margin: 0;
+.filter-check,
+.reset-filters {
+  align-self: center;
 }
 
 .catalog-layout {
@@ -102,9 +52,11 @@
   width: 100%;
 }
 
+/* Room for a full page of rows, so the pager below never moves up on a short last page. */
 .table-area {
   flex: 1 1 0;
   align-self: flex-start;
+  min-height: calc(5 * 5.3rem + 3.25rem);
   min-width: 0;
   transition: all 0.25s ease-out;
 }
@@ -115,18 +67,19 @@
 }
 
 .side-panel-area {
-  position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 440px;
   width: 440px;
   max-width: 100%;
+  align-self: flex-start;
   height: var(--table-height, auto);
   min-height: 20rem;
   animation: panel-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .side-panel-area > * {
-  position: absolute;
-  inset: 0;
+  flex: 1 1 auto;
 }
 
 @keyframes panel-slide-in {
@@ -141,21 +94,36 @@
   }
 }
 
-.pagination {
-  position: fixed;
+/* Summary left, page numbers centred (same as the backoffice lists). Sticks to the bottom of
+   the viewport so the pager is reachable without scrolling. */
+.pager-row {
+  position: sticky;
   inset-block-end: 0;
-  inset-inline: 4rem 0; /* Keep the footer outside the shell's 64px sidebar. */
-  z-index: 20;
-  display: flex;
-  justify-content: center;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--tpi-border);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-block: 0.75rem;
   background: var(--tpi-bg);
 }
 
-.pagination generic-pagination {
-  min-width: 0;
-  max-width: 100%;
+.pager-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--tpi-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pager-summary b {
+  color: var(--tpi-text);
+}
+
+.pager {
+  grid-column: 2;
+  justify-self: center;
+  display: block;
 }
 
 .loading {
@@ -174,40 +142,19 @@
     height: auto;
     min-height: 0;
   }
-
-  .side-panel-area > * {
-    position: static;
-  }
-}
-
-@media (width <= 80rem) {
-  .filter-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) max-content;
-  }
-}
-
-/* Match the shell breakpoint and keep the pager above its 60px bottom navigation. */
-@media (width <= 820px) {
-  .pagination {
-    inset-block-end: calc(3.75rem + env(safe-area-inset-bottom, 0px));
-    inset-inline-start: 0;
-  }
 }
 
 @media (width <= 40rem) {
-  .filter-panel {
+  .filter-select {
+    flex-basis: 100%;
+  }
+
+  .pager-row {
     grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
   }
 
-  .catalog-topbar {
-    align-items: stretch;
-  }
-
-  .catalog-topbar generic-tabs {
-    overflow-x: auto;
-  }
-
-  .reset-filters {
-    justify-self: end;
+  .pager {
+    grid-column: auto;
   }
 }

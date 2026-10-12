@@ -18,15 +18,14 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
-  GenericIcon,
   GenericPagination,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericSwitch,
-  GenericTabItem,
-  GenericTabs,
+  GenericCheckbox,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -37,7 +36,8 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
-import { Challenge } from '../../types/challenge-response';
+import { Challenge, UpdateChallengeRequest } from '../../types/challenge-response';
+import { challengeErrorMessage } from '../../data-access/challenge-error-message';
 import { ChallengeFilters, DEFAULT_CHALLENGE_FILTERS } from '../../types/challenge-filters';
 import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/teacher-catalog-table.component';
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
@@ -52,17 +52,16 @@ import { ChallengeDeleteModalComponent } from '../../components/challenge-delete
     GenericCallout,
     GenericButton,
     GenericButtonStyle,
-    GenericIcon,
     GenericSkeleton,
     TeacherCatalogTableComponent,
     ChallengeSidePanelComponent,
     ChallengeDeleteModalComponent,
     GenericTitle,
-    GenericTabs,
+    GenericSegmented,
     GenericSearchField,
     GenericSelect,
     GenericPagination,
-    GenericSwitch,
+    GenericCheckbox,
     TPipe,
   ],
   templateUrl: './challenge-list-page.component.html',
@@ -86,9 +85,8 @@ export class ChallengeListPageComponent {
     () => this.permissionsService.can('authorChallenges') || this.isAdmin(),
   );
 
-  readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
+  readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 5 });
   readonly material = signal('ALL');
-  readonly filtersOpen = signal(false);
 
   readonly selectedChallengeId = signal<string | null>(null);
   readonly selectedChallenge = computed(() => {
@@ -97,6 +95,9 @@ export class ChallengeListPageComponent {
     return this.filteredChallenges().find(c => c.id === id) ?? null;
   });
   readonly activeDrawerTab = signal<'details' | 'history'>('details');
+  readonly panelEditing = signal(false);
+  readonly panelSaving = signal(false);
+  readonly panelSaveError = signal<string | null>(null);
   private readonly historyTargetId = signal<string | null>(null);
 
   readonly versionsResource = this.service.getChallengeVersionsResource(
@@ -164,13 +165,13 @@ export class ChallengeListPageComponent {
     });
   }
 
-  readonly tabs = computed<GenericTabItem[]>(() => {
+  readonly statusOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'ALL', label: this.i18n.t('teacherCatalog.all') },
-      { id: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
-      { id: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
-      { id: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
+      { value: 'ALL', label: this.i18n.t('teacherCatalog.all') },
+      { value: 'DRAFT', label: this.i18n.t('teacherCatalog.drafts') },
+      { value: 'PUBLISHED', label: this.i18n.t('teacherCatalog.published') },
+      { value: 'ARCHIVED', label: this.i18n.t('teacherCatalog.archived') },
     ];
   });
 
@@ -260,17 +261,14 @@ export class ChallengeListPageComponent {
     ].filter(Boolean).length;
   });
 
-  toggleFilters(): void {
-    this.filtersOpen.update(open => !open);
-  }
-
   resetFilters(): void {
     this.clearSelection();
-    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 4 });
+    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 5 });
     this.material.set('ALL');
   }
 
   private clearSelection(): void {
+    this.panelEditing.set(false);
     if (this.selectedChallengeId()) {
       this.selectedChallengeId.set(null);
       this.historyTargetId.set(null);
@@ -284,7 +282,30 @@ export class ChallengeListPageComponent {
     }
   }
 
+  /** Saves the side panel's quick edit and refreshes the list with the new version. */
+  saveFromPanel(payload: UpdateChallengeRequest): void {
+    const id = this.selectedChallengeId();
+    if (!id || this.panelSaving()) return;
+    this.panelSaving.set(true);
+    this.panelSaveError.set(null);
+    this.service.updateChallenge(id, payload).subscribe({
+      next: () => {
+        this.panelSaving.set(false);
+        this.panelEditing.set(false);
+        this.itemsResource.reload();
+      },
+      error: (err: unknown) => {
+        this.panelSaving.set(false);
+        this.panelSaveError.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
+        );
+      },
+    });
+  }
+
   openDrawerDetails(challenge: Challenge): void {
+    this.panelEditing.set(false);
+    this.panelSaveError.set(null);
     this.selectedChallengeId.set(challenge.id);
     this.activeDrawerTab.set('details');
     this.historyTargetId.set(null);
@@ -300,8 +321,15 @@ export class ChallengeListPageComponent {
   }
 
   closeDrawer(): void {
+    this.panelEditing.set(false);
     this.selectedChallengeId.set(null);
     this.historyTargetId.set(null);
+  }
+
+  /** Opens the side panel straight in quick-edit mode. */
+  openPanelEdit(challenge: Challenge): void {
+    this.openDrawerDetails(challenge);
+    this.panelEditing.set(true);
   }
 
   openDetail(challenge: Challenge): void {

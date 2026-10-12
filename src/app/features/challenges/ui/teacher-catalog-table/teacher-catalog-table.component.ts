@@ -78,6 +78,10 @@ export class TeacherCatalogTableComponent {
     );
   });
 
+  statusTone(item: Challenge): 'success' | 'neutral' {
+    return item.status === 'PUBLISHED' ? 'success' : 'neutral';
+  }
+
   rowFor(row: GenericTableRow): Challenge {
     return this.rowMap().get(String(row['id']))!;
   }
@@ -92,39 +96,33 @@ export class TeacherCatalogTableComponent {
   }
 
   rowActionsFor(item: Challenge): readonly GenericMenuItem[] {
+    // Look, prepare, publish, consult; the destructive action always goes last.
+    const manage = this.canManage(item);
+    const editable = manage && item.status !== 'ARCHIVED';
     const actions: GenericMenuItem[] = [
       { id: 'details', label: this.i18n.t('teacherCatalog.viewDetails') },
     ];
+    if (editable) {
+      actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
+      if (item.type === 'PRACTICAL' && item.incomplete) {
+        actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
+      }
+    }
+    if (manage && item.status === 'DRAFT') {
+      actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
+    }
+    if (manage && this.canShare(item)) {
+      actions.push({
+        id: item.sharingId ? 'unshare' : 'share',
+        label: this.i18n.t(item.sharingId ? 'teacherCatalog.unshare' : 'teacherCatalog.share'),
+        disabled: this.sharingBusyId() === item.id,
+      });
+    }
     if (this.canViewHistory()) {
       actions.push({ id: 'history', label: this.i18n.t('teacherCatalog.history') });
     }
-
-    if (this.canManage(item)) {
-      if (item.status === 'DRAFT') {
-        actions.push({ id: 'publish', label: this.i18n.t('teacherCatalog.publish') });
-      }
-      if (item.status !== 'ARCHIVED' && item.type === 'PRACTICAL' && item.incomplete) {
-        actions.push({ id: 'content', label: this.i18n.t('teacherCatalog.loadContent') });
-      }
-      if (this.canShare(item)) {
-        if (item.sharingId) {
-          actions.push({
-            id: 'unshare',
-            label: this.i18n.t('teacherCatalog.unshare'),
-            disabled: this.sharingBusyId() === item.id,
-          });
-        } else {
-          actions.push({
-            id: 'share',
-            label: this.i18n.t('teacherCatalog.share'),
-            disabled: this.sharingBusyId() === item.id,
-          });
-        }
-      }
-      if (item.status !== 'ARCHIVED') {
-        actions.push({ id: 'edit', label: this.i18n.t('teacherCatalog.edit') });
-        actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
-      }
+    if (editable) {
+      actions.push({ id: 'remove', label: this.i18n.t('teacherCatalog.remove'), danger: true });
     }
 
     return actions;
@@ -183,12 +181,8 @@ export class TeacherCatalogTableComponent {
     return item.settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore;
   }
 
-  formatDate(value: string | null | undefined): string {
-    return formatChallengeDate(
-      value,
-      this.i18n.t('teacherCatalog.noDueDate'),
-      this.i18n.t('teacherCatalog.unavailableDate'),
-      this.i18n.lang(),
-    );
+  formatDate(value: string): string {
+    const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
+    return formatChallengeDate(value, unavailable, unavailable, this.i18n.lang());
   }
 }

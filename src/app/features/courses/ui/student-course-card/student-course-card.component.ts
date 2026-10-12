@@ -24,14 +24,7 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [
-    GenericBadge,
-    GenericButton,
-    GenericCard,
-    GenericIcon,
-    GenericProgress,
-    TPipe,
-  ],
+  imports: [GenericBadge, GenericButton, GenericCard, GenericIcon, GenericProgress, TPipe],
   template: `
     @if (view() === 'list') {
       <generic-card padding="md" class="card-wrapper">
@@ -95,7 +88,6 @@ import { StudentCourse, StudentProfessor } from '../../data-access/student-cours
                   </span>
                   <span class="hud-val gold-text">{{ formattedCoins() }}</span>
                 </div>
-
 
                 @if (hasXpMetrics()) {
                   <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
