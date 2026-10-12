@@ -13,10 +13,8 @@ import { Router } from '@angular/router';
 import { Observable, finalize } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericCallout,
   GenericButton,
-  GenericButtonStyle,
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
@@ -43,15 +41,16 @@ import { TeacherCatalogTableComponent } from '../../ui/teacher-catalog-table/tea
 import { ChallengeSidePanelComponent } from '../../ui/challenge-side-panel/challenge-side-panel.component';
 import { ChallengeDeleteModalComponent } from '../../components/challenge-delete-modal/challenge-delete-modal.component';
 
+/** Rows per catalog page; the side panel height is sized for it. */
+const CATALOG_PAGE_SIZE = 5;
+
 @Component({
   selector: 'app-challenge-list-page',
   standalone: true,
   imports: [
     GenericEmptyState,
-    GenericBadge,
     GenericCallout,
     GenericButton,
-    GenericButtonStyle,
     GenericSkeleton,
     TeacherCatalogTableComponent,
     ChallengeSidePanelComponent,
@@ -85,7 +84,10 @@ export class ChallengeListPageComponent {
     () => this.permissionsService.can('authorChallenges') || this.isAdmin(),
   );
 
-  readonly activeFilters = signal<ChallengeFilters>({ ...DEFAULT_CHALLENGE_FILTERS, size: 5 });
+  readonly activeFilters = signal<ChallengeFilters>({
+    ...DEFAULT_CHALLENGE_FILTERS,
+    size: CATALOG_PAGE_SIZE,
+  });
   readonly material = signal('ALL');
 
   readonly selectedChallengeId = signal<string | null>(null);
@@ -263,7 +265,7 @@ export class ChallengeListPageComponent {
 
   resetFilters(): void {
     this.clearSelection();
-    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: 5 });
+    this.activeFilters.set({ ...DEFAULT_CHALLENGE_FILTERS, size: CATALOG_PAGE_SIZE });
     this.material.set('ALL');
   }
 

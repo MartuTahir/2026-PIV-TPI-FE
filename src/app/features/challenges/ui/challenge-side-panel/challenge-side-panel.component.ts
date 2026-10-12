@@ -99,6 +99,8 @@ export class ChallengeSidePanelComponent {
   readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   private readonly submitted = signal(false);
+  /** Version the form was filled from, so a reload mid-edit cannot skip the concurrency check. */
+  private baseVersion = 0;
 
   /** Follows the edited score scale, so the threshold is checked against what will be saved. */
   readonly maxScore = computed(() =>
@@ -120,6 +122,13 @@ export class ChallengeSidePanelComponent {
     const value = this.title().trim();
     if (!value) return this.i18n.t('challengeForm.validation.titleRequired');
     return value.length > 100 ? this.i18n.t('challengeForm.validation.titleTooLong') : '';
+  });
+
+  readonly descriptionError = computed(() => {
+    if (!this.submitted()) return '';
+    return this.description().trim().length > 100
+      ? this.i18n.t('challengeForm.validation.descriptionTooLong')
+      : '';
   });
 
   readonly retriesError = computed(() => {
@@ -167,6 +176,7 @@ export class ChallengeSidePanelComponent {
     this.deadline.set((item.dueDate ?? '').slice(0, 16));
     this.mandatory.set(item.mandatory);
     this.settings.set(resolveChallengeSettings(item.settings));
+    this.baseVersion = item.currentVersion;
     this.submitted.set(false);
   }
 
@@ -180,13 +190,13 @@ export class ChallengeSidePanelComponent {
     this.submitted.set(true);
     if (
       this.titleError() ||
+      this.descriptionError() ||
       this.retriesError() ||
       this.thresholdError() ||
       this.settingsForm()?.hasErrors()
     ) {
       return;
     }
-    const item = this.challenge();
     this.save.emit({
       title: this.title().trim(),
       description: this.description().trim(),
@@ -196,7 +206,7 @@ export class ChallengeSidePanelComponent {
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline() || null,
       settings: this.settings(),
-      baseVersion: item.currentVersion,
+      baseVersion: this.baseVersion,
     });
   }
 

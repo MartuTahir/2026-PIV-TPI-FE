@@ -70,6 +70,12 @@
     }
   </div>
 
+  <p class="visually-hidden" aria-live="polite">
+    @if (!itemsResource.isLoading() && !itemsResource.error()) {
+      {{ 'teacherCatalog.results' | t: { count: filteredChallenges().length } }}
+    }
+  </p>
+
   <div [attr.aria-busy]="itemsResource.isLoading()">
     @if (itemsResource.isLoading()) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>

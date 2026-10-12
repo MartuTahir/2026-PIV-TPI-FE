@@ -258,6 +258,30 @@ describe('ChallengeSidePanelComponent', () => {
     expect(payload?.retries).toBe(3);
   });
 
+  it('sends the version the form was filled from, not a newer reloaded one', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    fixture.componentRef.setInput('challenge', {
+      ...mockChallenge,
+      currentVersion: mockChallenge.currentVersion + 1,
+    });
+    await fixture.whenStable();
+    component.submitEdit();
+    expect(payload?.baseVersion).toBe(mockChallenge.currentVersion);
+  });
+
+  it('blocks a description longer than 100 characters', () => {
+    let emitted = false;
+    component.save.subscribe(() => (emitted = true));
+    component.startEdit();
+    component.description.set('x'.repeat(101));
+    component.submitEdit();
+    expect(emitted).toBe(false);
+    expect(component.descriptionError()).not.toBe('');
+  });
+
   it('blocks the quick edit while a field is invalid', () => {
     let emitted = false;
     component.save.subscribe(() => (emitted = true));

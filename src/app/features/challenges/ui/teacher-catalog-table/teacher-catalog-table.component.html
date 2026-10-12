@@ -48,7 +48,8 @@
       @if (dueItem.dueDate) {
         <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
       } @else {
-        <span class="fact-note" [attr.aria-label]="'teacherCatalog.noDueDate' | t">—</span>
+        <span class="fact-note" aria-hidden="true">—</span>
+        <span class="visually-hidden">{{ 'teacherCatalog.noDueDate' | t }}</span>
       }
     </ng-template>
 
