@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of } from 'rxjs';
 
 import {
   GenericButton,
@@ -251,9 +251,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
                 [position]="position"
                 [subsections]="subsectionsFor(section.id)"
                 [canWrite]="canWrite()"
+                [studentView]="isStudent()"
+                [completingSectionId]="completingSectionId()"
+                [completionRefreshVersion]="completionRefreshVersion()"
                 [restrictions]="restrictionSummariesById()"
                 [mutatingId]="mutatingSectionId()"
                 (action)="handleSectionAction($event.section, $event.item)"
+                (completionRequested)="toggleSectionCompletion($event)"
               />
             }
           </div>
@@ -433,7 +437,7 @@ export class CohortGeneralPageComponent {
   readonly cohortId = computed(() => this.cohort()?.id);
   readonly courseBaseId = computed(() => this.cohort()?.courseBaseId);
 
-  /** Restriction summaries are visible only to the teaching staff, never students. */
+  /** Restriction summaries are visible only to the teaching staff. */
   readonly canViewRestrictions = computed(() => {
     const role = this.facade.membership()?.role ?? this.cohort()?.professorRole;
     return role === 'GESTOR' || role === 'PROFESSOR' || role === 'PROFESSOR_READ_ONLY';
@@ -509,6 +513,9 @@ export class CohortGeneralPageComponent {
   readonly sectionCreateError = signal('');
   readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
+  /** A student completion mutation currently in flight. */
+  readonly completingSectionId = signal<string | null>(null);
+  readonly completionRefreshVersion = signal(0);
   readonly deleteSectionTarget = signal<SectionResponse | null>(null);
   readonly isDeletingSection = signal(false);
   readonly sectionDeleteError = signal('');
@@ -572,14 +579,16 @@ export class CohortGeneralPageComponent {
     });
   }
 
-  /** Restriction summaries of every loaded section, keyed by id; empty for roles that cannot see them. */
-  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() =>
-    this.canViewRestrictions()
-      ? Object.fromEntries(
-          this.allSections().map(section => [section.id, this.restrictionSummaries(section)]),
-        )
-      : {},
-  );
+  /** Restriction summaries of every loaded section, keyed by id. */
+  readonly restrictionSummariesById = computed<Record<string, readonly string[]>>(() => {
+    if (this.canViewRestrictions()) {
+      return Object.fromEntries(
+        this.allSections().map(section => [section.id, this.restrictionSummaries(section)]),
+      );
+    }
+
+    return {};
+  });
 
   /** Human-readable summaries shown in the section card without entering configuration. */
   restrictionSummaries(section: SectionResponse): string[] {
@@ -648,6 +657,53 @@ export class CohortGeneralPageComponent {
     if (item.id === 'delete') {
       this.requestSectionDelete(section);
     }
+  }
+
+  /** Persists a student completion toggle, then reloads the entire access tree from the backend. */
+  toggleSectionCompletion(section: SectionResponse): void {
+    if (
+      !this.isStudent() ||
+      section.accessState === 'LOCKED' ||
+      this.completingSectionId() !== null
+    ) {
+      return;
+    }
+
+    this.completingSectionId.set(section.id);
+    this.sectionActionError.set('');
+    const request: Observable<unknown> = section.isCompleted
+      ? this.sectionsService.uncompleteSection(section.id)
+      : this.sectionsService.completeSection(section.id);
+
+    request.pipe(finalize(() => this.completingSectionId.set(null))).subscribe({
+      next: () => {
+        this.sectionStatus.set(
+          section.isCompleted
+            ? `Marcaste “${section.title}” como pendiente.`
+            : `Marcaste “${section.title}” como completada.`,
+        );
+        this.refreshSectionsAfterCompletion();
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.status === 401) {
+          return;
+        }
+        this.sectionActionError.set(
+          error.status === 403 || error.status === 404
+            ? 'El contenido cambió o ya no está disponible. Actualizamos las secciones.'
+            : 'No pudimos actualizar la completitud. Intentá nuevamente.',
+        );
+        if (error.status === 403 || error.status === 404) {
+          this.refreshSectionsAfterCompletion();
+        }
+      },
+    });
+  }
+
+  private refreshSectionsAfterCompletion(): void {
+    this.completionRefreshVersion.update(value => value + 1);
+    this.sectionsService.invalidateListingCache();
+    this.sectionsResource.reload();
   }
 
   openCreateSection(): void {

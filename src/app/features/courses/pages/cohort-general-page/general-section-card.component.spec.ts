@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
@@ -81,6 +81,54 @@ describe('GeneralSectionCardComponent', () => {
 
     expect(host().querySelector('.section-menu-slot')).toBeNull();
     expect(host().querySelector('.content-actions')).toBeNull();
+  });
+
+  it('lets a student mark an available prerequisite as completed', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('completionEligibleSectionIds', new Set([SECTION.id]));
+    fixture.detectChanges();
+
+    const completion = fixture.debugElement.query(By.css('generic-checkbox'));
+    expect(completion.componentInstance as GenericCheckbox).toBeTruthy();
+    expect(text('generic-checkbox')).toContain('Marcar como completada');
+
+    const requested: SectionResponse[] = [];
+    fixture.componentInstance.completionRequested.subscribe(section => requested.push(section));
+    host().querySelector<HTMLInputElement>('generic-checkbox input')?.click();
+
+    expect(requested).toEqual([SECTION]);
+  });
+
+  it('does not show a completion control for an available section without dependents', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+  });
+
+  it('does not show a completion control for a locked student section', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, accessState: 'LOCKED' });
+    fixture.detectChanges();
+
+    expect(host().querySelector('generic-checkbox')).toBeNull();
+    expect(text('.locked-message')).toContain('Contenido bloqueado');
+  });
+
+  it('shows a locked subsection without loading its completion control', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('subsections', [
+      { ...SUBSECTION, accessState: 'LOCKED', isCompleted: false },
+    ]);
+    fixture.componentRef.setInput('restrictions', {
+      [SUBSECTION.id]: ['Bloqueada hasta que el alumno complete Unidad 1.'],
+    });
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(text('.subsection-card')).toContain('Bloqueada');
+    expect(text('.subsection-card')).toContain('complete Unidad 1');
+    expect(host().querySelector('.subsection-card generic-checkbox')).toBeNull();
   });
 
   it('lists a subsection under its parent with its own menu and no third nesting level', () => {

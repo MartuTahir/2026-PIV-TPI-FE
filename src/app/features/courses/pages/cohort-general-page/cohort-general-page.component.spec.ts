@@ -102,6 +102,9 @@ class SectionsServiceStub {
   );
   updateSection = vi.fn((_id: string, _payload: unknown) => of(this.section));
   deleteSection = vi.fn((_id: string) => of(undefined));
+  completeSection = vi.fn((_id: string) => of(this.section));
+  uncompleteSection = vi.fn((_id: string) => of(undefined));
+  invalidateListingCache = vi.fn<() => void>();
   reorderSections = vi.fn((_cohortId: string, _orderedIds: string[]) => of(undefined));
   getAllActiveSections = vi.fn((_cohortId: string) => of([this.section]));
   replaceSectionSettings = vi.fn((_id: string, _revision: number, _payload: unknown) =>
@@ -337,6 +340,56 @@ describe('CohortGeneralPageComponent', () => {
     expect(hostEl).toBeTruthy();
     expect(compiled.querySelector('.section-card')).toBeTruthy();
     expect(compiled.textContent).toContain('Unidad 1');
+  });
+
+  it('persists a student completion and reloads the complete sections tree', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    fixture.componentInstance.toggleSectionCompletion({
+      ...sectionsService.section,
+      accessState: 'AVAILABLE',
+      isCompleted: false,
+    });
+
+    expect(sectionsService.completeSection).toHaveBeenCalledWith(sectionsService.section.id);
+    expect(sectionsService.invalidateListingCache).toHaveBeenCalled();
+    expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
+  });
+
+  it('does not persist completion for a locked section', () => {
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+
+    fixture.componentInstance.toggleSectionCompletion({
+      ...sectionsService.section,
+      accessState: 'LOCKED',
+    });
+
+    expect(sectionsService.completeSection).not.toHaveBeenCalled();
+    expect(sectionsService.uncompleteSection).not.toHaveBeenCalled();
+  });
+
+  it('does not request editorial restrictions for a student', () => {
+    restrictionsService.getRestrictions.mockClear();
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'STUDENT',
+      canRead: true,
+      canWrite: false,
+    });
+    fixture.detectChanges();
+
+    expect(restrictionsService.getRestrictions).not.toHaveBeenCalled();
   });
 
   it('shows the PDFs assigned to a section and requests an inline URL when opened', () => {

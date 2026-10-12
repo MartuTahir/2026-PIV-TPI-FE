@@ -1,5 +1,14 @@
 import { DOCUMENT } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 import { finalize } from 'rxjs';
 
@@ -7,6 +16,7 @@ import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
+import { SectionsService } from '../../data-access/sections.service';
 import { SectionResourceListComponent } from '../../ui/section-resource-list/section-resource-list.component';
 
 /** Smart section-level resource loader used by the cohort overview. */
@@ -42,6 +52,7 @@ import { SectionResourceListComponent } from '../../ui/section-resource-list/sec
 export class SectionResourcesContainerComponent {
   private readonly document = inject(DOCUMENT);
   private readonly contentService = inject(CourseContentService);
+  private readonly sectionsService = inject(SectionsService, { optional: true });
 
   readonly courseCohortId = input.required<string>();
   readonly courseSectionId = input.required<string>();
@@ -55,6 +66,15 @@ export class SectionResourcesContainerComponent {
   });
   readonly openingContentId = signal<string | null>(null);
   readonly fileOpenError = signal('');
+
+  constructor() {
+    effect(() => {
+      const error = this.contentsResource.error();
+      if (error instanceof HttpErrorResponse && (error.status === 403 || error.status === 404)) {
+        this.sectionsService?.invalidateListingCache();
+      }
+    });
+  }
 
   openFile(content: CourseContent): void {
     if (content.type !== 'FILE' || this.openingContentId()) return;

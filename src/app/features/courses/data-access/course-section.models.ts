@@ -8,6 +8,8 @@ export interface CourseSectionItem {
   orderIndex: number;
   isVisible: boolean;
   isActive: boolean;
+  accessState?: 'AVAILABLE' | 'LOCKED';
+  isCompleted?: boolean;
   activeActivityCount: number;
   createdAt?: string;
   updatedAt?: string;
