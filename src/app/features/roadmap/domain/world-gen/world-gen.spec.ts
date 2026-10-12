@@ -12,6 +12,8 @@ import {
   ADVENTURER_NPC_MODEL,
   BIOME_BUILDINGS,
   LIBRARY_ID,
+  NB,
+  faceDoor,
   spaceNpcModel,
 } from './world-gen';
 import { LIBRARIAN, castFor } from '../npc/npc-dialogue';
@@ -417,6 +419,38 @@ describe('world-gen v2 (world per section)', () => {
     for (const p of props) expect(dd(p, market)).toBe(1);
   });
 
+  it('pirate dock on the sand/water boundary next to the market, facing the water', () => {
+    const wP = genSectionWorld(section({ biome: 'pirate' }), 'a1');
+    const market = wP.modules.find(m => m.moduleId.startsWith('__market')) as {
+      q: number;
+      r: number;
+    };
+    const dd = (a: { q: number; r: number }, b: { q: number; r: number }): number =>
+      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) + Math.abs(a.q + a.r - b.q - b.r)) / 2;
+    const waterKeys = new Set(wP.waters.map(w => `${w.q},${w.r}`));
+    const docks = wP.decor.filter(d => d.model.endsWith('/dock.glb'));
+    expect(docks).toHaveLength(1);
+    const dock = docks[0];
+    expect(dd(dock, market)).toBe(1);
+    const step = NB.find(([dq, dr]) => waterKeys.has(`${dock.q + dq},${dock.r + dr}`));
+    expect(step).toBeDefined();
+    expect(dock.ox).toBe(step![0] * 0.8);
+    expect(dock.oz).toBe(step![1] * 0.8);
+    expect(dock.rotY).toBe(
+      faceDoor(dock.q, dock.r, dock.q + step![0], dock.r + step![1]) - Math.PI / 2,
+    );
+  });
+
+  it('pirate red X marks centered on their hex', () => {
+    const wP = genSectionWorld(section({ biome: 'pirate' }), 'a1');
+    const marks = wP.decor.filter(d => d.model.endsWith('/red_x.glb'));
+    expect(marks.length).toBeGreaterThan(0);
+    for (const d of marks) {
+      expect(d.ox).toBe(0);
+      expect(d.oz).toBe(0);
+    }
+  });
+
   it('snow: deterministic white biome, no green, with snow props and bare mountains', () => {
     expect(biomeOf({ biome: 'snow' })).toBe('snow');
     const wN1 = genSectionWorld(section({ biome: 'snow' }), 'a1');
@@ -807,11 +841,47 @@ describe('world-gen v2 (world per section)', () => {
     }
   });
 
+  it('japan: deterministic cherry blossom biome with pagoda, train station, torii gates, and red plum trees', () => {
+    expect(biomeOf({ biome: 'japan' })).toBe('japan');
+    const wJ1 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    const wJ2 = genSectionWorld(section({ biome: 'japan' }), 'a1');
+    expect(wJ1).toEqual(wJ2);
+    expect(wJ1.biome).toBe('japan');
+
+    // Terminus castle is replaced by Japanese train station
+    expect(wJ1.castle.model).toContain('train_station.glb');
+
+    // Challenge towers are pagodas
+    const challengeTowers = wJ1.modules.filter(m => !m.moduleId.startsWith('__'));
+    expect(challengeTowers.every(t => t.model.includes('pagoda.glb'))).toBe(true);
+
+    // Torii gates placed on the path leading to each node
+    const toriiGates = wJ1.decor.filter(d => d.model.includes('torii_gate.glb'));
+    expect(toriiGates.length).toBeGreaterThanOrEqual(1);
+
+    // Japan nature decor includes Red Plum trees and Stone Lanterns
+    expect(wJ1.decor.some(d => d.model.includes('Tree_RedPlum.gltf'))).toBe(true);
+    expect(wJ1.decor.some(d => d.model.includes('StoneLantern.gltf'))).toBe(true);
+
+    // Maestro Panda NPC is present as librarian at spawn
+    const pandaNpc = wJ1.npcs.find(n => n.model.includes('panda.glb'));
+    expect(pandaNpc).toBeDefined();
+    expect(pandaNpc?.role).toBe('librarian');
+
+    // Layout structure is identical to meadow (same seed, same tile coordinates)
+    const wP = genSectionWorld(section(), 'a1');
+    expect(wJ1.modules.map(m => [m.q, m.r])).toEqual(wP.modules.map(m => [m.q, m.r]));
+    expect(wJ1.roads.map(r => [r.q, r.r])).toEqual(wP.roads.map(r => [r.q, r.r]));
+  });
+
   it('isWorldBiome narrows only the known world biomes', () => {
     expect(isWorldBiome('space')).toBe(true);
     expect(isWorldBiome('lava')).toBe(true);
     expect(isWorldBiome('cemetery')).toBe(true);
+    expect(isWorldBiome('cyberpunk')).toBe(true);
+    expect(isWorldBiome('japan')).toBe(true);
     expect(isWorldBiome('Space')).toBe(false);
+    expect(isWorldBiome('Japan')).toBe(false);
     expect(isWorldBiome('moon')).toBe(false);
     expect(isWorldBiome(null)).toBe(false);
   });
