@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 
 import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
+
 /**
  * Presentational forbidden state for the per-course manage pages (catalog
  * manage, publish offer, edit offer). Shown in place of the whole page
@@ -11,15 +13,15 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
  */
 @Component({
   selector: 'app-manage-forbidden-state',
-  imports: [RouterLink, GenericButton, GenericEmptyState],
+  imports: [RouterLink, GenericButton, GenericEmptyState, TPipe],
   template: `
     <section class="manage-forbidden-state">
       <generic-empty-state
-        title="No tenés permisos para gestionar esta vitrina"
-        description="Solo docentes del curso, gestores y administradores pueden gestionar su catálogo."
+        [title]="'marketplace.errors.forbidden.title' | t"
+        [description]="'marketplace.errors.forbidden.description' | t"
       >
         <generic-button action variant="gold" size="sm" routerLink="/marketplace">
-          Volver al Mercado
+          {{ 'marketplace.errors.forbidden.back' | t }}
         </generic-button>
       </generic-empty-state>
     </section>

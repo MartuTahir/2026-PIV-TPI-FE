@@ -95,29 +95,26 @@ const PAGE_SIZE = 6;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
-const TYPE_OPTIONS: GenericSegmentedOption[] = [
-  { value: ALL_TYPES, label: 'Todo' },
-  { value: 'SHIELD', label: 'Escudos' },
-  { value: 'BOOST_XP', label: 'XP' },
-  { value: 'BOOST_COINS', label: 'Monedas' },
-  { value: 'LIFE', label: 'Vidas' },
-];
+const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE'] as const;
 
 /**
  * Message for storefront failures that are not about enrollment (those are
  * rendered by `app-course-enrollment-notice`). Branches on `ApiError.slug`,
  * never on the HTTP status alone.
+ * @param i18n translation port, read in the active language
+ * @param error the failed request
+ * @returns the message for the student
  */
-export function catalogErrorMessage(error: unknown): string {
+export function catalogErrorMessage(i18n: I18nPort, error: unknown): string {
   const slug = error instanceof ApiError ? error.slug : null;
 
   if (slug === 'access-denied') {
-    return 'Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.';
+    return i18n.t('marketplace.catalog.error.accessDenied');
   }
   if (slug === 'service-unavailable') {
-    return 'Mercado no está disponible en este momento. Probá más tarde.';
+    return i18n.t('marketplace.catalog.error.serviceUnavailable');
   }
-  return 'No pudimos abrir la vitrina. Volvé a intentarlo.';
+  return i18n.t('marketplace.catalog.error.generic');
 }
 
 /** UI state scoped to one course: it goes back to `initial` whenever the course changes. */
@@ -203,22 +200,22 @@ export function normalizeCatalogSearch(value: string): string {
       @if (!courseId()) {
         <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
         <generic-empty-state
-          title="Elegí un curso para abrir su vitrina"
-          description="Cada curso tiene su propio mercado. Elegí uno para ver su vitrina."
+          [title]="'marketplace.catalog.chooseCourseTitle' | t"
+          [description]="'marketplace.catalog.chooseCourseBody' | t"
         >
           <generic-button action variant="gold" size="sm" routerLink="/marketplace">
-            Elegir curso
+            {{ 'marketplace.catalog.chooseCourse' | t }}
           </generic-button>
         </generic-empty-state>
       } @else {
         <section class="shop-hero tpi-card tpi-studs" aria-labelledby="shop-hero-title">
           <div class="hero-copy">
-            <h2 id="shop-hero-title">Equipate para tu próxima misión</h2>
-            <p>Explorá las recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.</p>
+            <h2 id="shop-hero-title">{{ 'marketplace.catalog.heroTitle' | t }}</h2>
+            <p>{{ 'marketplace.catalog.heroBody' | t }}</p>
             <generic-search-field
               class="search"
-              label="Buscar recompensas"
-              placeholder="Buscá por nombre o efecto"
+              [label]="'marketplace.catalog.searchLabel' | t"
+              [placeholder]="'marketplace.catalog.searchPlaceholder' | t"
               [(value)]="searchQuery"
             />
           </div>
@@ -229,7 +226,7 @@ export function normalizeCatalogSearch(value: string): string {
 
         @if (catalog.isLoading()) {
           <div class="state" aria-busy="true">
-            <generic-spinner label="Abriendo la vitrina..." />
+            <generic-spinner [label]="'marketplace.catalog.opening' | t" />
           </div>
         } @else if (catalog.error()) {
           @if (catalogEnrollmentNotice(); as notice) {
@@ -241,16 +238,19 @@ export function normalizeCatalogSearch(value: string): string {
               (retry)="catalog.reload()"
             />
           } @else {
-            <generic-empty-state title="No pudimos abrir la vitrina" [description]="errorMessage()">
+            <generic-empty-state
+              [title]="'marketplace.catalog.openFailedTitle' | t"
+              [description]="errorMessage()"
+            >
               <generic-button action variant="ghost" size="sm" (click)="catalog.reload()">
-                Reintentar
+                {{ 'marketplace.catalog.retry' | t }}
               </generic-button>
             </generic-empty-state>
           }
         } @else if (offers().length === 0) {
           <generic-empty-state
-            [title]="'La vitrina de ' + displayName() + ' está vacía.'"
-            description="Cuando tu profesor publique recompensas, vas a verlas acá."
+            [title]="'marketplace.catalog.emptyTitle' | t: { name: displayName() }"
+            [description]="'marketplace.catalog.emptyDescription' | t"
           >
             <generic-item-icon icon kind="chest" [size]="56" />
           </generic-empty-state>
@@ -259,34 +259,39 @@ export function normalizeCatalogSearch(value: string): string {
             <p class="summary" aria-live="polite">
               @if (summary(); as figures) {
                 <b class="num">{{ figures.total }}</b>
-                {{ figures.total === 1 ? 'recompensa' : 'recompensas' }}
+                {{
+                  (figures.total === 1
+                    ? 'marketplace.catalog.rewardOne'
+                    : 'marketplace.catalog.rewardMany'
+                  ) | t
+                }}
                 @if (figures.affordable !== null) {
-                  · te alcanza para
+                  {{ 'marketplace.catalog.affordable' | t }}
                   <b class="num">{{ figures.affordable }}</b>
                 }
               }
             </p>
             <generic-segmented
               class="types"
-              label="Tipo de recompensa"
-              [options]="typeOptions"
+              [label]="'marketplace.catalog.typeLabel' | t"
+              [options]="typeOptions()"
               [(value)]="typeFilter"
             />
             <generic-view-toggle
               class="view-toggle"
-              groupLabel="Vista de las recompensas"
+              [groupLabel]="'marketplace.catalog.viewLabel' | t"
               [(mode)]="view"
             />
           </div>
 
           @if (pageOffers().length === 0) {
-            <generic-empty-state description="Nada coincide con esa búsqueda.">
+            <generic-empty-state [description]="'marketplace.catalog.noMatch' | t">
               <svg class="icon" icon viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.3-4.3" />
               </svg>
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-                Limpiar filtros
+                {{ 'marketplace.catalog.clear' | t }}
               </generic-button>
             </generic-empty-state>
           } @else {
@@ -307,7 +312,7 @@ export function normalizeCatalogSearch(value: string): string {
 
             @if (shownOffers().length > pageSize) {
               <generic-pagination
-                noun="recompensas"
+                [noun]="'marketplace.catalog.noun' | t"
                 [total]="shownOffers().length"
                 [pageSize]="pageSize"
                 [pageSizeOptions]="noPageSizeChoices"
@@ -377,7 +382,10 @@ export class CatalogPageComponent {
   /** Display name of the course in the hub header, or `null` while unknown. */
   readonly courseName = this.context.courseName(() => this.courseId());
 
-  readonly displayName = computed(() => this.courseName() ?? 'este curso');
+  readonly displayName = computed(() => {
+    this.i18n.lang();
+    return this.courseName() ?? this.i18n.t('marketplace.catalog.thisCourse');
+  });
 
   /** Courses archived the course: the vitrina stays visible but nothing can be bought. */
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -387,7 +395,13 @@ export class CatalogPageComponent {
   /** Coins of the student in this course: `undefined` while loading, `null` when unavailable. */
   readonly balance = computed(() => courseBalance(this.accounting, this.courseId()));
 
-  readonly typeOptions = TYPE_OPTIONS;
+  readonly typeOptions = computed((): GenericSegmentedOption[] => {
+    this.i18n.lang();
+    return TYPE_VALUES.map(value => ({
+      value,
+      label: this.i18n.t(`marketplace.catalog.types.${value}`),
+    }));
+  });
   readonly pageSize = PAGE_SIZE;
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
@@ -452,16 +466,25 @@ export class CatalogPageComponent {
       .map(offer => toShopOffer(this.i18n, offer, balance));
   });
 
-  readonly errorMessage = computed(() => catalogErrorMessage(this.catalog.error()));
+  readonly errorMessage = computed(() => {
+    this.i18n.lang();
+    return catalogErrorMessage(this.i18n, this.catalog.error());
+  });
 
   /** Parsed enrollment notice when the catalog query fails due to enrollment checks. */
-  readonly catalogEnrollmentNotice = computed(() => parseEnrollmentError(this.catalog.error()));
+  readonly catalogEnrollmentNotice = computed(() => {
+    this.i18n.lang();
+    return parseEnrollmentError(this.i18n, this.catalog.error());
+  });
 
   /** Captured action error during interactions or purchase flows. */
   readonly actionError = perCourseState<unknown>(this.courseId, null);
 
   /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
-  readonly actionEnrollmentNotice = computed(() => parseEnrollmentError(this.actionError()));
+  readonly actionEnrollmentNotice = computed(() => {
+    this.i18n.lang();
+    return parseEnrollmentError(this.i18n, this.actionError());
+  });
 
   readonly selectedOffer = perCourseState<MarketplaceOffer | null>(this.courseId, null);
   readonly isDetailOpen = perCourseState(this.courseId, false);
@@ -587,7 +610,7 @@ export class CatalogPageComponent {
           this.settlePurchase(offer.id, {
             status: 'failed',
             offerId: offer.id,
-            message: purchaseErrorMessage(error),
+            message: purchaseErrorMessage(this.i18n, error),
             problem: marketProblemOf(error),
           });
         },

@@ -1,3 +1,4 @@
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -52,6 +53,7 @@ import {
     OfferFormComponent,
     ManageForbiddenStateComponent,
     CourseClosedNoticeComponent,
+    TPipe,
   ],
   template: `
     @if (forbidden()) {
@@ -61,42 +63,49 @@ import {
         <app-offer-editor-head
           [courseId]="courseId()"
           [cohortName]="courseName()"
-          title="Publicar oferta"
+          [title]="'marketplace.manage.publishTitle' | t"
           [subtitle]="subtitle()"
           [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="danger" title="No pudimos publicar la oferta">
+          <generic-callout tone="danger" [title]="'marketplace.manage.publishFailedTitle' | t">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="retry()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
         @if (closed()) {
           <app-course-closed-notice audience="professor" />
         } @else if (professorReadOnly()) {
-          <generic-callout tone="info" title="Solo lectura">
-            Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.
+          <generic-callout tone="info" [title]="'marketplace.manage.readOnlyTitle' | t">
+            {{ 'marketplace.manage.readOnlyPublish' | t }}
           </generic-callout>
         } @else if (contextFailed()) {
-          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
-            <p>Sin eso no sabemos si podés publicar ofertas acá.</p>
+          <generic-callout tone="danger" [title]="'marketplace.manage.cohortFailedTitle' | t">
+            <p>{{ 'marketplace.manage.cohortFailedPublish' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="retryContext()">
-              Reintentar
+              {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else if (!canMutate() || templates.isLoading()) {
           <div class="loading-box">
             <generic-spinner
-              [label]="canMutate() ? 'Cargando plantillas...' : 'Cargando la cohorte...'"
+              [label]="
+                (canMutate()
+                  ? 'marketplace.manage.loadingTemplates'
+                  : 'marketplace.manage.loadingCohort'
+                ) | t
+              "
             />
           </div>
         } @else if (templatesError(); as message) {
-          <generic-callout tone="danger" title="No pudimos cargar las plantillas">
+          <generic-callout tone="danger" [title]="'marketplace.manage.templatesFailedTitle' | t">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="templates.reload()">
-              Reintentar
+              {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else {
@@ -141,6 +150,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PublishOfferPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -169,9 +179,12 @@ export class PublishOfferPageComponent {
     this.context.retryCourse(this.courseId());
   }
 
-  readonly subtitle = computed(
-    () => `Sumá una oferta nueva a la vitrina de ${this.courseName() ?? 'la cohorte'}.`,
-  );
+  readonly subtitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.manage.publishSubtitle', {
+      name: this.courseName() ?? this.i18n.t('marketplace.manage.cohortFallback'),
+    });
+  });
 
   /** Set when tpi-market itself rejects the request as `course-closed` (the cohort said open). */
   private readonly closedByServer = signal(false);
@@ -197,7 +210,12 @@ export class PublishOfferPageComponent {
   readonly templatesError = computed(() => {
     const error = this.templates.error();
     if (!error || isMarketForbidden(error)) return undefined;
-    return marketErrorMessage(error, 'No pudimos cargar las plantillas base.');
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.templatesFallback'),
+    );
   });
 
   readonly isSubmitting = signal(false);
@@ -244,7 +262,7 @@ export class PublishOfferPageComponent {
 
   private inCohort(): string {
     const name = this.courseName();
-    return name ? ` de ${name}` : '';
+    return name ? this.i18n.t('marketplace.manage.inCohort', { name }) : '';
   }
 
   /**
@@ -260,15 +278,16 @@ export class PublishOfferPageComponent {
       next: () => {
         this.isSubmitting.set(false);
         this.toast.success(
-          `"${customName}" quedó guardada en la vitrina${this.inCohort()}, sin publicar.`,
+          this.i18n.t('marketplace.manage.savedUnpublished', {
+            name: customName,
+            cohort: this.inCohort(),
+          }),
         );
         this.goBack();
       },
       error: () => {
         this.isSubmitting.set(false);
-        this.toast.error(
-          `Publicamos "${customName}", pero no pudimos pausarla. Pausala desde el catálogo.`,
-        );
+        this.toast.error(this.i18n.t('marketplace.manage.pauseFailed', { name: customName }));
         this.goBack();
       },
     });
@@ -283,7 +302,12 @@ export class PublishOfferPageComponent {
       next: offer => {
         if (this.publishActive) {
           this.isSubmitting.set(false);
-          this.toast.success(`"${offer.customName}" ya está en la vitrina${this.inCohort()}.`);
+          this.toast.success(
+            this.i18n.t('marketplace.manage.published', {
+              name: offer.customName,
+              cohort: this.inCohort(),
+            }),
+          );
           this.goBack();
         } else {
           this.pause(offer);
@@ -295,7 +319,9 @@ export class PublishOfferPageComponent {
         } else if (isMarketForbidden(error)) {
           this.submitForbidden.set(true);
         } else {
-          this.errorDetail.set(marketErrorMessage(error, 'No pudimos publicar la oferta.'));
+          this.errorDetail.set(
+            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.publishFallback')),
+          );
           this.fieldErrors.set(mapApiError(error).fieldErrors);
         }
         this.isSubmitting.set(false);

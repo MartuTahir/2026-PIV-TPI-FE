@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { textOf } from '../../../../testing/dom.testing';
@@ -9,6 +10,7 @@ describe('CourseClosedNoticeComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CourseClosedNoticeComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(CourseClosedNoticeComponent);
   });
