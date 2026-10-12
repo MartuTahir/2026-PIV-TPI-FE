@@ -462,7 +462,7 @@ describe('ChallengeCreatePageComponent', () => {
     const input = root.querySelector('input');
     expect(document.activeElement).toBe(input);
     expect(input?.getAttribute('aria-invalid')).toBe('true');
-    const errorId = input?.getAttribute('aria-describedby');
+    const [errorId] = input?.getAttribute('aria-describedby')?.split(/\s+/) ?? [];
     expect(root.querySelector('#' + errorId)?.textContent).toBe(component.titleError());
     expect(serviceStub.callCount).toBe(0);
   });
