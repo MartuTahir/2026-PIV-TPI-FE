@@ -313,7 +313,7 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: block;
       background: var(--tpi-surface);
       border-bottom: 1px solid var(--tpi-border);
-      padding: 1.25rem 1.5rem 1.25rem;
+      padding: 1.25rem 2rem;
       color: var(--tpi-text);
     }
 
@@ -321,8 +321,9 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
-      max-width: 80rem;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
     }
 
     .top-nav-bar {

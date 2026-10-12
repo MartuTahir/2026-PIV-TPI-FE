@@ -166,12 +166,13 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
 
     .cohort-main-body {
       flex-grow: 1;
-      padding: 1.5rem;
+      padding: 1.5rem 2rem;
     }
 
     .cohort-inner-content {
-      max-width: 80rem;
-      margin: 0 auto;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
