@@ -199,27 +199,11 @@
   .layer {
     transition: none;
   }
-} /* * The desks of the typewriter and the calculator, and the lectern of the open answer: * their own pixel art (see the desk and lectern folders of the mechanics), drawn at the * scene's pixel size, standing on the floor. */
-.desk,
-.lectern {
-  position: absolute;
-  transform: translateX(-50%);
-  background-color: transparent;
-  background-repeat: no-repeat;
-  background-position: center bottom;
-  background-size: 100% 100%;
-  image-rendering: pixelated;
 }
 
-.desk.near,
-.lectern.near {
-  filter: drop-shadow(0 0 0.4cqh var(--walk-neon));
-}
-
-.desk.locked,
-.lectern.locked {
-  filter: grayscale(0.8) brightness(0.7);
-} /* The machine's overlay: the question on top, the pad below, in the dialog box. It gets most of the   scene's height so the pad (the lectern's parchment scales to it) fits without cutting its seal. */
+/* The machine's overlay: the question on top, the pad below, in the dialog box. It gets most of
+ * the scene's height so the pad (the lectern's parchment scales to it) fits without cutting its
+ * seal. */
 .machine-dialog {
   max-height: 88cqh;
 }

@@ -100,6 +100,7 @@ import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
+import { ArcadeDeskComponent } from './arcade-desk.component';
 import {
   ArcadeQuestionSignComponent,
   ArcadeQuestionSignView,
@@ -293,6 +294,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeBridgeComponent,
     ArcadeCarryableComponent,
     ArcadeChoiceDoorComponent,
+    ArcadeDeskComponent,
     ArcadeQuestionSignComponent,
     ArcadeActorComponent,
     ArcadeHudComponent,

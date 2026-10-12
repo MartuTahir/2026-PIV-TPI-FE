@@ -85,6 +85,8 @@
 
 :host(.finish-sign) .finish-detail {
   margin-top: 0.5cqh;
+  font-family: var(--font-retro, monospace);
+  cursor: pointer;
   font-size: 2.4cqh;
   padding: 1cqh 2cqh;
   color: var(--sign-accent-ink);

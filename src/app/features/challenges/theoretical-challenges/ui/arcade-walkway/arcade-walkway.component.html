@@ -238,6 +238,8 @@
         ) {
           <!-- A desk or a lectern after the character: E opens its machine in front of the scene. -->
           <div
+            arcadeDesk
+            [gapLabel]="gapLabel(spot)"
             [class.desk]="spot.kind !== 'lectern'"
             [class.lectern]="spot.kind === 'lectern'"
             [class.typewriter]="spot.kind === 'typewriter'"
@@ -255,11 +257,7 @@
                 ? lecternArt(isAnswered(question.itemVersionId))
                 : deskArt(spot.kind, isAnswered(question.itemVersionId))
             "
-          >
-            @if (gapLabel(spot); as label) {
-              <span class="gap-tag">{{ label }}</span>
-            }
-          </div>
+          ></div>
         } @else {
           <!-- One stretch of the bridge over the drop: deck, its hole, and the pit under it. -->
           <div

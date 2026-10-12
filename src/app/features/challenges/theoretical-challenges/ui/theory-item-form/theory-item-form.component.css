@@ -259,3 +259,10 @@
 .add-code {
   align-self: flex-start;
 }
+
+.order-rank {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--accent-gold);
+  min-width: 1.75rem;
+}
