@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericBadge, GenericCallout } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { NodeDetail, UnlockedNodeDetail } from '../../data-access/roadmap/roadmap.models';
 import { NODE_TYPE_LABEL } from '../labels';
 
@@ -13,7 +14,7 @@ import { NODE_TYPE_LABEL } from '../labels';
 @Component({
   selector: 'app-node-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge, GenericCallout],
+  imports: [GenericBadge, GenericCallout, TPipe],
   styles: `
     .node-detail {
       display: grid;
@@ -35,24 +36,24 @@ import { NODE_TYPE_LABEL } from '../labels';
   template: `
     @if (unlocked(); as d) {
       <dl class="node-detail">
-        <dt>Título</dt>
+        <dt>{{ 'nodeDetail.title' | t }}</dt>
         <dd>{{ d.title }}</dd>
-        <dt>Tipo</dt>
+        <dt>{{ 'nodeDetail.type' | t }}</dt>
         <dd>
           <generic-badge tone="cyan" size="sm">{{ typeLabel(d) }}</generic-badge>
         </dd>
-        <dt>Estado</dt>
+        <dt>{{ 'nodeDetail.status' | t }}</dt>
         <dd>
           <generic-badge [tone]="d.readByMe ? 'green' : 'neutral'" size="sm">
-            {{ d.readByMe ? 'Leído' : 'Pendiente' }}
+            {{ (d.readByMe ? 'nodeDetail.read' : 'nodeDetail.pending') | t }}
           </generic-badge>
         </dd>
-        <dt>Obligatoriedad</dt>
-        <dd>{{ d.isMandatory ? 'Obligatorio' : 'Opcional' }}</dd>
+        <dt>{{ 'nodeDetail.mandatoryness' | t }}</dt>
+        <dd>{{ (d.isMandatory ? 'nodeDetail.mandatory' : 'nodeDetail.optional') | t }}</dd>
       </dl>
     } @else {
-      <generic-callout tone="gold" title="Contenido bloqueado">
-        Este contenido existe, pero está bloqueado.
+      <generic-callout tone="gold" [title]="'nodeDetail.lockedTitle' | t">
+        {{ 'nodeDetail.lockedBody' | t }}
       </generic-callout>
     }
   `,
@@ -65,7 +66,10 @@ export class NodeDetailComponent {
     return detail.status === 'unlocked' ? detail : undefined;
   });
 
+  private readonly i18n = inject(I18nPort);
+
   protected typeLabel(detail: UnlockedNodeDetail): string {
-    return NODE_TYPE_LABEL[detail.type];
+    this.i18n.lang();
+    return this.i18n.t(NODE_TYPE_LABEL[detail.type]);
   }
 }

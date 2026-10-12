@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
@@ -100,15 +101,15 @@ function nodeRadius(type: NodeType): number {
 }
 
 /** Text for a rejected rules save: 403 has its own message, the rest carries the server's. */
-function rulesErrorMessage(err: unknown): string {
+function rulesErrorMessage(i18n: I18nPort, err: unknown): string {
   const status = (err as { status?: unknown } | null)?.status;
-  if (status === 403) return 'No sos profesor de este curso: no podés cambiar sus reglas.';
+  if (status === 403) return i18n.t('courseMap.rulesForbidden');
   if (err instanceof Error && err.message) return err.message;
-  return 'No se pudieron guardar las reglas. Intentá de nuevo.';
+  return i18n.t('courseMap.rulesFailed');
 }
 
-function linesFor(s: string): string[] {
-  const t = s.trim() || '(sin título)';
+function linesFor(s: string, untitled: string): string[] {
+  const t = s.trim() || untitled;
   if (t.length <= 16) return [t];
   const words = t.split(/\s+/);
   const l1: string[] = [];
@@ -135,6 +136,7 @@ function linesFor(s: string): string[] {
     GenericBadge,
     GenericButton,
     GenericEmptyState,
+    TPipe,
   ],
   template: `
     @if (store.roadmap(); as a) {
@@ -145,7 +147,7 @@ function linesFor(s: string): string[] {
           size="sm"
           [routerLink]="['/roadmap/teacher/build', a.courseCohortId]"
         >
-          ← Volver al editor
+          {{ 'courseMap.back' | t }}
         </generic-button>
         <span class="dim-40">|</span>
         <generic-badge tone="neutral" size="sm">🏰 {{ a.name }}</generic-badge>
@@ -155,10 +157,10 @@ function linesFor(s: string): string[] {
         <span class="spacer"></span>
         <app-role-switch />
         <generic-button variant="cyan" size="sm" (click)="openNewSection()">
-          + Unidad
+          {{ 'courseMap.unit' | t }}
         </generic-button>
         <generic-button variant="ghost" size="sm" (click)="toggleAll()">
-          {{ allCollapsed() ? 'Expandir todo' : 'Colapsar todo' }}
+          {{ (allCollapsed() ? 'courseMap.expandAll' : 'courseMap.collapseAll') | t }}
         </generic-button>
       </div>
 
@@ -180,7 +182,7 @@ function linesFor(s: string): string[] {
             [attr.viewBox]="viewBox()"
             class="map-svg"
             role="img"
-            [attr.aria-label]="'Mapa de ' + a.name"
+            [attr.aria-label]="'courseMap.mapOf' | t: { name: a.name }"
           >
             <g
               [attr.transform]="'translate(' + pan().x + ' ' + pan().y + ') scale(' + zoom() + ')'"
@@ -208,7 +210,7 @@ function linesFor(s: string): string[] {
                   [attr.aria-label]="n.label"
                   class="map-node-hit"
                 >
-                  <title>{{ n.label }} · {{ kindLabel[n.kind] }}</title>
+                  <title>{{ n.label }} · {{ kindLabel[n.kind] | t }}</title>
                   <circle
                     [attr.r]="n.r"
                     [attr.fill]="n.color"
@@ -253,11 +255,23 @@ function linesFor(s: string): string[] {
 
           <!-- Zoom and Export controls -->
           <div class="map-zoom">
-            <button (click)="zoom.set(zoom() * 1.2)" class="icon-btn" aria-label="Acercar">
+            <button
+              (click)="zoom.set(zoom() * 1.2)"
+              class="icon-btn"
+              [attr.aria-label]="'courseMap.zoomIn' | t"
+            >
               +
             </button>
-            <button (click)="zoom.set(zoom() / 1.2)" class="icon-btn" aria-label="Alejar">−</button>
-            <generic-button variant="ghost" size="sm" (click)="reset()">Restablecer</generic-button>
+            <button
+              (click)="zoom.set(zoom() / 1.2)"
+              class="icon-btn"
+              [attr.aria-label]="'courseMap.zoomOut' | t"
+            >
+              −
+            </button>
+            <generic-button variant="ghost" size="sm" (click)="reset()">
+              {{ 'courseMap.reset' | t }}
+            </generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportSvg()">SVG</generic-button>
             <generic-button variant="ghost" size="sm" (click)="exportPng()">PNG</generic-button>
           </div>
@@ -268,7 +282,7 @@ function linesFor(s: string): string[] {
           @if (selected(); as s) {
             <div class="side-head">
               <generic-badge tone="neutral" appearance="outline" size="sm">
-                {{ kindLabel[s.kind] }}
+                {{ kindLabel[s.kind] | t }}
               </generic-badge>
               <generic-button variant="ghost" size="sm" (click)="select('')">✕</generic-button>
             </div>
@@ -276,15 +290,15 @@ function linesFor(s: string): string[] {
             <h2 class="side-title title-font">{{ emojiFor(s) }} {{ s.label }}</h2>
             @if (s.kind === 'node' && s.available === false) {
               <generic-badge tone="gold" appearance="outline" size="sm">
-                No disponible
+                {{ 'courseMap.unavailable' | t }}
               </generic-badge>
             }
             <p class="side-text">{{ s.detail }}</p>
 
             @if (s.kind === 'section') {
               <div class="side-box">
-                <p>🎯 {{ countsFor(s.id).nodes }} nodos</p>
-                <p>⭐ {{ countsFor(s.id).done }} visitados</p>
+                <p>{{ 'courseMap.nodesCount' | t: { n: countsFor(s.id).nodes } }}</p>
+                <p>{{ 'courseMap.visitedCount' | t: { n: countsFor(s.id).done } }}</p>
               </div>
             }
 
@@ -294,24 +308,24 @@ function linesFor(s: string): string[] {
 
             <div class="side-actions">
               <generic-button variant="cyan" size="sm" (click)="openEdit()">
-                ✏️ Editar
+                {{ 'courseMap.edit' | t }}
               </generic-button>
               <generic-button variant="magenta" size="sm" (click)="removeSelected()">
-                🗑 Borrar
+                {{ 'courseMap.delete' | t }}
               </generic-button>
 
               @if (s.kind === 'section' || s.kind === 'node') {
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(-1)">
-                  ↑ Subir
+                  {{ 'courseMap.moveUp' | t }}
                 </generic-button>
                 <generic-button variant="ghost" size="sm" (click)="moveSelected(1)">
-                  ↓ Bajar
+                  {{ 'courseMap.moveDown' | t }}
                 </generic-button>
               }
 
               @if (s.kind === 'section') {
                 <generic-button variant="gold" size="sm" class="wide" (click)="openNewNode(s.id)">
-                  + Nodo en esta unidad
+                  {{ 'courseMap.newNodeHere' | t }}
                 </generic-button>
                 <generic-button
                   variant="ghost"
@@ -319,7 +333,9 @@ function linesFor(s: string): string[] {
                   class="wide"
                   (click)="toggleCollapse(s.id)"
                 >
-                  {{ isCollapsed(s.id) ? 'Expandir rama' : 'Colapsar rama' }}
+                  {{
+                    (isCollapsed(s.id) ? 'courseMap.expandBranch' : 'courseMap.collapseBranch') | t
+                  }}
                 </generic-button>
               }
             </div>
@@ -335,11 +351,11 @@ function linesFor(s: string): string[] {
               />
             }
           } @else {
-            <h2 class="side-heading title-font">🗺 Vista de Mapa</h2>
-            <p class="side-text">
-              Selecciona cualquier nodo para ver sus propiedades y gestionarlo en tiempo real.
+            <h2 class="side-heading title-font">{{ 'courseMap.mapView' | t }}</h2>
+            <p class="side-text">{{ 'courseMap.mapHint' | t }}</p>
+            <p class="side-count">
+              {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
             </p>
-            <p class="side-count">{{ nodes().length }} nodos · {{ edges().length }} ramas</p>
 
             <div class="unit-list">
               @for (u of sections(); track u.id) {
@@ -358,7 +374,7 @@ function linesFor(s: string): string[] {
       @if (dlg(); as d) {
         <app-entity-editor-dialog
           [kind]="d.kind"
-          [heading]="d.heading"
+          [heading]="d.heading | t"
           [initialTitle]="d.title"
           [initialDescription]="d.description"
           [initialBiome]="d.biome"
@@ -377,9 +393,9 @@ function linesFor(s: string): string[] {
         />
       }
     } @else {
-      <generic-empty-state title="Asignatura no encontrada">
+      <generic-empty-state [title]="'courseMap.notFound' | t">
         <generic-button action variant="cyan" size="sm" routerLink="/roadmap/teacher">
-          Volver al listado
+          {{ 'courseMap.toList' | t }}
         </generic-button>
       </generic-empty-state>
     }
@@ -568,6 +584,7 @@ function linesFor(s: string): string[] {
 })
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
+  private readonly i18n = inject(I18nPort);
   readonly store = inject(RoadmapStore);
   /** Motor challenge pool (HU-47) read for the node dialog. */
   readonly challengePoolStore = inject(ChallengePoolStore);
@@ -580,7 +597,7 @@ export class CourseMapPageComponent {
   readonly visitedIds = signal<string[]>([]);
   readonly passedIds = signal<string[]>([]);
   readonly dlg = signal<Dlg | null>(null);
-  lines = (s: string): string[] => linesFor(s);
+  lines = (s: string): string[] => linesFor(s, this.i18n.t('courseMap.untitled'));
   private dragging = false;
   private last = { x: 0, y: 0 };
 
@@ -600,6 +617,7 @@ export class CourseMapPageComponent {
   readonly nodes = computed<N[]>(() => {
     const roadmap = this.store.roadmap();
     if (!roadmap) return [];
+    this.i18n.lang();
     const done = new Set(this.visitedIds());
     const passed = new Set(this.passedIds());
     void this.collapsed();
@@ -640,7 +658,7 @@ export class CourseMapPageComponent {
           id: a.id,
           label: a.name,
           kind: 'node',
-          detail: nodeDetail(a),
+          detail: nodeDetail(this.i18n, a),
           color: NODE_COLOR[a.type],
           x: nx,
           y: DY * 2.8,
@@ -775,7 +793,7 @@ export class CourseMapPageComponent {
       () => this.savingRules.set(false),
       err => {
         this.savingRules.set(false);
-        this.rulesError.set(rulesErrorMessage(err));
+        this.rulesError.set(rulesErrorMessage(this.i18n, err));
       },
     );
   }
@@ -789,7 +807,7 @@ export class CourseMapPageComponent {
     this.dlg.set({
       isNew: true,
       kind: 'section',
-      heading: 'Nueva unidad',
+      heading: 'courseMap.newUnit',
       title: '',
       description: '',
       biome: 'meadow',
@@ -803,7 +821,7 @@ export class CourseMapPageComponent {
       isNew: true,
       kind: 'node',
       sectionId,
-      heading: 'Nuevo nodo',
+      heading: 'courseMap.newNode',
       title: '',
       description: '',
       biome: 'meadow',
@@ -823,7 +841,7 @@ export class CourseMapPageComponent {
         isNew: false,
         kind: 'section',
         sectionId: u.id,
-        heading: 'Editar unidad',
+        heading: 'courseMap.editUnit',
         title: u.name,
         description: '',
         biome: toEditorBiome(u.biome),
@@ -838,7 +856,7 @@ export class CourseMapPageComponent {
         kind: 'node',
         sectionId: s.sectionId,
         nodeId: a.id,
-        heading: 'Editar nodo',
+        heading: 'courseMap.editNode',
         title: a.name,
         description: a.description ?? '',
         biome: 'meadow',
@@ -982,8 +1000,8 @@ export class CourseMapPageComponent {
   }
 }
 
-function nodeDetail(a: Activity): string {
-  const parts = [NODE_TYPE_LABEL[a.type]];
+function nodeDetail(i18n: I18nPort, a: Activity): string {
+  const parts = [i18n.t(NODE_TYPE_LABEL[a.type])];
   if (a.description) parts.push(a.description);
   if (a.resourceUrl) parts.push(a.resourceUrl);
   return parts.join(' — ');
