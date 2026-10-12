@@ -372,7 +372,7 @@ describe('ChallengeContentPageComponent', () => {
       { path: 'template/pom.xml', content: '<project />' },
       { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
       {
-        path: 'template/src/test/java/ar/edu/utn/public/SumaParesTest.java',
+        path: 'template/src/test/java/ar/edu/utn/visible/SumaParesTest.java',
         content: 'class SumaParesTest {}',
       },
       {
@@ -393,7 +393,7 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(fixture.componentInstance.mainTab()).toBe('tests');
     expect(fixture.componentInstance.selectedFile()?.path).toBe(
-      'template/src/test/java/ar/edu/utn/public/SumaParesTest.java',
+      'template/src/test/java/ar/edu/utn/visible/SumaParesTest.java',
     );
     expect(nativeText()).toContain('SumaParesTest.java');
   });
@@ -459,7 +459,7 @@ describe('ChallengeContentPageComponent', () => {
 
     const added = fixture.componentInstance
       .draft()
-      .find(file => file.path === 'template/src/test/java/ar/edu/utn/public/suma.java');
+      .find(file => file.path === 'template/src/test/java/ar/edu/utn/visible/suma.java');
     expect(added).toBeDefined();
     expect(added?.content).toContain('class MiTest');
     expect(added?.content).toContain('@Test');
@@ -491,7 +491,9 @@ describe('ChallengeContentPageComponent', () => {
     expect(component.addPreview()).toBe('template/src/main/java/ar/edu/utn/Main.java');
     component.addForm.controls.kind.setValue('test-public');
     component.addForm.controls.name.setValue('PublicTest');
-    expect(component.addPreview()).toBe('template/src/test/java/ar/edu/utn/public/PublicTest.java');
+    expect(component.addPreview()).toBe(
+      'template/src/test/java/ar/edu/utn/visible/PublicTest.java',
+    );
     component.addForm.controls.kind.setValue('test-private');
     component.addForm.controls.name.setValue('HiddenTest');
     expect(component.addPreview()).toBe('template/src/test/java/ar/edu/utn/hidden/HiddenTest.java');
@@ -511,7 +513,7 @@ describe('ChallengeContentPageComponent', () => {
   it('counts hidden tests separately from optional public tests', () => {
     seedReady([
       {
-        path: 'template/src/test/java/ar/edu/utn/public/PublicTest.java',
+        path: 'template/src/test/java/ar/edu/utn/visible/PublicTest.java',
         content: 'class PublicTest {}',
       },
       {
@@ -566,14 +568,14 @@ describe('ChallengeContentPageComponent', () => {
   it('retires a loaded file through deletedPaths on save', () => {
     seedReady([
       { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
-      { path: 'template/src/test/java/ar/edu/utn/public/case-1.java', content: '{}' },
+      { path: 'template/src/test/java/ar/edu/utn/visible/case-1.java', content: '{}' },
     ]);
     serviceStub.syncTemplate.mockReturnValue(
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
     );
     fixture.detectChanges();
 
-    fixture.componentInstance.removeFile('template/src/test/java/ar/edu/utn/public/case-1.java');
+    fixture.componentInstance.removeFile('template/src/test/java/ar/edu/utn/visible/case-1.java');
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
@@ -586,7 +588,7 @@ describe('ChallengeContentPageComponent', () => {
           content: 'class HiddenTest {}',
         },
       ],
-      ['template/src/test/java/ar/edu/utn/public/case-1.java'],
+      ['template/src/test/java/ar/edu/utn/visible/case-1.java'],
     );
   });
 
@@ -698,7 +700,7 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(fixture.componentInstance.modifiedPaths()).toEqual([
       'template/src/main/java/ar/edu/utn/Main.java',
-      'template/src/test/java/ar/edu/utn/public/suma.java',
+      'template/src/test/java/ar/edu/utn/visible/suma.java',
     ]);
   });
 
@@ -717,7 +719,7 @@ describe('ChallengeContentPageComponent', () => {
     const stored = readAuthoringDraft(storage, 'challenge-1');
     expect(stored?.files).toEqual([
       { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
-      { path: 'template/src/test/java/ar/edu/utn/public/suma.java', content: '{}' },
+      { path: 'template/src/test/java/ar/edu/utn/visible/suma.java', content: '{}' },
     ]);
   });
 

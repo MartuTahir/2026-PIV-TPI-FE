@@ -67,7 +67,7 @@ const TEMPLATE_PATHS: Record<TemplateFileKind, string> = {
   readme: 'template/README.md',
   pom: 'template/pom.xml',
   main: 'template/src/main/java/ar/edu/utn/Main.java',
-  'test-public': 'template/src/test/java/ar/edu/utn/public',
+  'test-public': 'template/src/test/java/ar/edu/utn/visible',
   'test-private': 'template/src/test/java/ar/edu/utn/hidden',
 };
 
@@ -266,7 +266,7 @@ const friendlyMissingPiece = (i18n: I18nPort, piece: string): string => {
   if (piece === 'template/README.md') {
     return i18n.t('contentPage.missing.readme');
   }
-  if (piece.includes('/public') || piece.includes('tests/public')) {
+  if (piece.includes('/visible') || piece.includes('tests/public')) {
     return i18n.t('contentPage.missing.publicTestsOptional');
   }
   if (piece.includes('/hidden') || piece.includes('tests/private')) {
