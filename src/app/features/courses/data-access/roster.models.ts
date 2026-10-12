@@ -1,15 +1,44 @@
 import { PaginatedResponse, PaginationMeta } from '../../../core/models';
 
 /**
- * Student row of the official cohort roster.
- * Consultation columns required by the acceptance criteria (CA1) are modeled:
- * Legajo, Nombre y Apellido, and Email Institucional.
+ * Channel a student entered the cohort through, mirroring the backend
+ * `OriginChannel` enum. It records where the alta came from, which is what
+ * keeps the roster traceable across channels.
+ */
+export type RosterOriginChannel = 'MANUAL_PROFESOR' | 'CSV_PROFESOR' | 'AUTO_ENROLLMENT_STUDENT';
+
+/**
+ * Lifecycle status of a student inside the cohort roster, mirroring the
+ * backend `EnrollmentRequestStatus` enum: REQUESTED awaits a professor
+ * decision, APPROVED means listed in the roster but not enrolled yet,
+ * ENROLLED means both, and EXPIRED released the email for a reentry.
+ */
+export type RosterStatus = 'REQUESTED' | 'APPROVED' | 'ENROLLED' | 'EXPIRED';
+
+/**
+ * Student row of the official cohort roster, in the unified structure
+ * served by the API. The institutional email is the only datum the user
+ * provides and the dedup key inside the cohort; the legajo
+ * (`studentNumber`) is system generated and read only.
  */
 export interface RosterStudent {
-  studentNumber: string;
-  firstName: string;
-  lastName: string;
   institutionalEmail: string;
+  /**
+   * Legajo institucional. Null until the system generates it, which is why
+   * the table renders a placeholder instead of assuming a value.
+   */
+  studentNumber?: string | null;
+  /**
+   * Optional first name, only present when the roster was uploaded with names.
+   * The unified padron is keyed by institutional email, so consumers must
+   * tolerate a missing value (e.g. fall back to the email).
+   */
+  firstName?: string | null;
+  /** Optional family name; present together with `firstName`. */
+  lastName?: string | null;
+  /** Channel the student entered the cohort through; null on older rows. */
+  originChannel?: RosterOriginChannel | null;
+  status: RosterStatus;
 }
 
 /**
@@ -27,8 +56,12 @@ export interface CohortRosterPageResponse {
 /**
  * Endpoint that lists one page of the official cohort roster.
  * The `{cohortId}` placeholder is interpolated by the data-access service.
- * Returns `student_number` and `institutional_email` rows, plus the optional
- * `first_name` / `last_name` columns when the roster was uploaded with them.
+ * Returns the unified padron rows: one principal `institutional_email` per
+ * student, along with the system generated `student_number` (legajo), the
+ * `origin_channel` that traces where the alta came from and the `status`
+ * driving the row badges. The `search` query parameter filters rows by
+ * institutional email.
+ * Consumes the unified ENROLLMENT_REQUESTS entity for roster consultation.
  */
 export const COHORT_ROSTER_ENDPOINT = '/course/course-cohorts/{cohortId}/students';
 

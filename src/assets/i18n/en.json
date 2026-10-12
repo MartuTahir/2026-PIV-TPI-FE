@@ -1665,6 +1665,25 @@
     "missing": "{{ xp }} XP left to level {{ next }}",
     "missingOne": "1 XP left to level {{ next }}"
   },
+  "shop": {
+    "title": "Dungeon Bazaar",
+    "closeTitle": "Leave the bazaar",
+    "exit": "EXIT",
+    "moveHint": "WASD / Arrows: Move",
+    "nearCounter": "AT THE COUNTER",
+    "entering": "Entering the Dungeon Bazaar...",
+    "leaving": "Leaving the bazaar...",
+    "waitNote": "The medieval merchant's bazaar awaits you"
+  },
+  "market": {
+    "title": "Market",
+    "open": "OPEN",
+    "pressAction": "Press",
+    "enterShop": "or tap to enter the Market",
+    "openMarket": "or tap to open the Market",
+    "enterCta": "Enter the shop 🏪",
+    "openCta": "Go to the Market 🏪"
+  },
   "myQuiz": {
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -2430,6 +2449,19 @@
           "LIFE_PURCHASE_CREDIT": "Market · Purchase",
           "LIFE_REVERSAL": "Reversal"
         }
+      }
+    },
+    "purchases": {
+      "title": "Purchases in progress",
+      "total": "{{ amount }} coins reserved",
+      "empty": "You have no purchases in progress.",
+      "loading": "Loading your purchases in progress...",
+      "expires": "The reservation expires on {{ when }}",
+      "coins": "{{ amount }} coins",
+      "hint": "These coins cannot be used until the purchase ends or the reservation expires.",
+      "kinds": {
+        "DIRECT_PURCHASE": "Market purchase",
+        "AUCTION_BID": "Auction bid"
       }
     }
   }

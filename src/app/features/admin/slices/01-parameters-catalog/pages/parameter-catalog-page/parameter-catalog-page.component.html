@@ -103,7 +103,7 @@
           [loading]="historyResource.isLoading()"
           [error]="historyError()"
           (closed)="closeHistory()"
-          (retry)="historyResource.reload()"
+          (retry)="reloadHistory()"
         />
       </aside>
     }
