@@ -6,6 +6,10 @@ import es from '../../../assets/i18n/es.json';
 import { I18nParams, LangCode, SUPPORTED_LANGS } from './i18n.models';
 import { I18nPort } from './i18n.port';
 
+// The app registers `es-AR` in `provideI18n()`; specs that format dates with the
+// active locale need the same data, so the fake mirrors it.
+registerLocaleData(localeEsAr, 'es-AR');
+
 /** In-memory `I18nPort` for specs: returns dictionary values or the key. */
 export class FakeI18nPort extends I18nPort {
   private readonly current = signal<LangCode>('es');

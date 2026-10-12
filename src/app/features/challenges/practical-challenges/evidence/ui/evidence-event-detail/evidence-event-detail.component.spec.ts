@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
@@ -5,6 +6,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
 import { ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { EVIDENCE_TIMESTAMP_FORMAT } from '../../evidence-timestamps';
 import { EvidenceEventDetailComponent } from './evidence-event-detail.component';
 
 /** One timeline item, minimal but complete. */
@@ -81,7 +83,9 @@ describe('EvidenceEventDetailComponent', () => {
     const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
     const accessibleName = dialog?.getAttribute('aria-label') ?? '';
     expect(accessibleName).toContain('FILE_CHANGED');
-    expect(accessibleName).toContain('2026-01-01T00:00:00Z');
+    expect(accessibleName).toContain(
+      formatDate('2026-01-01T00:00:00Z', EVIDENCE_TIMESTAMP_FORMAT, 'es-AR'),
+    );
     expect(text()).toContain('Comprobado por el servidor');
   });
 

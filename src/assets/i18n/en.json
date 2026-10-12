@@ -85,7 +85,8 @@
   },
   "evidencePanel": {
     "entry": {
-      "viewEvidence": "View evidence"
+      "viewEvidence": "View evidence",
+      "viewEvidenceFor": "View evidence for {{ label }}"
     },
     "loading": "Loading evidence",
     "retry": "Try again",

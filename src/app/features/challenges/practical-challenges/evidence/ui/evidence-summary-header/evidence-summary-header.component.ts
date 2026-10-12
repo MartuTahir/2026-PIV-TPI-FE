@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { EvidenceFlag, EvidenceSummary } from '../../evidence-panel.models';
+import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { ALL_CONFIDENCE_LABELS, normalizeConfidenceCounts } from '../../evidence-panel.state';
 import { ConfidenceLabelComponent } from '../confidence-label/confidence-label.component';
 import { EvidenceFlagsPanelComponent } from '../evidence-flags-panel/evidence-flags-panel.component';
@@ -57,7 +59,7 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
           <ul class="summary__sessions">
             @for (session of summary().sessions; track session.sessionId) {
               <li>
-                {{ session.sessionId }} · {{ session.state }} · {{ session.startedAt }}
+                {{ session.sessionId }} · {{ session.state }} · {{ timestamp(session.startedAt) }}
                 <generic-badge
                   [tone]="session.chainVerdict === 'OK' ? 'green' : 'red'"
                   appearance="outline"
@@ -197,11 +199,22 @@ const ANCHOR_TONES: Readonly<Record<string, 'green' | 'red' | 'neutral'>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceSummaryHeaderComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The summary to present. */
   readonly summary = input.required<EvidenceSummary>();
 
   /** Emitted when the user clicks a flag, re-emitted for the container. */
   readonly flagClicked = output<EvidenceFlag>();
+
+  /**
+   * One backend instant, formatted for display with the active language locale.
+   * @param value ISO-8601 instant
+   * @returns the formatted instant
+   */
+  timestamp(value: string | null | undefined): string {
+    return formatEvidenceTimestamp(value, this.i18n.locale());
+  }
 
   /** The three labels, always present. */
   readonly labels = ALL_CONFIDENCE_LABELS;
