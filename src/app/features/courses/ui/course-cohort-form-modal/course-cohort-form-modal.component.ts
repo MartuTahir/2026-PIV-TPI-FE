@@ -326,15 +326,15 @@ export interface ProfessorOption {
                 </div>
               </div>
             } @else {
-              <!-- Searchable Dropdown de Curso Base -->
+              <!-- Searchable Dropdown de Materia -->
               <div class="search-box">
-                <label class="field-label" for="course-search-input">Curso Base *</label>
+                <label class="field-label" for="course-search-input">Materia *</label>
                 <div class="search-inner">
                   <input
                     id="course-search-input"
                     class="arcade-search-input"
                     type="text"
-                    placeholder="Escribí para buscar o seleccioná un curso..."
+                    placeholder="Escribí para buscar o seleccioná una materia..."
                     autocomplete="off"
                     [disabled]="submitting()"
                     [value]="courseBaseSearch()"
@@ -344,7 +344,7 @@ export interface ProfessorOption {
                   <button
                     type="button"
                     class="dropdown-arrow"
-                    aria-label="Desplegar opciones de curso base"
+                    aria-label="Desplegar opciones de materia"
                     [disabled]="submitting()"
                     (click)="toggleCourseDropdown()"
                   >
@@ -359,7 +359,7 @@ export interface ProfessorOption {
                 @if (isCourseDropdownOpen()) {
                   <div class="dropdown-menu-list" role="listbox">
                     @if (filteredCourseBases().length === 0) {
-                      <div class="dropdown-empty">No se encontraron cursos coincidentes.</div>
+                      <div class="dropdown-empty">No se encontraron materias coincidentes.</div>
                     } @else {
                       @for (course of filteredCourseBases(); track course.id) {
                         <button
@@ -378,9 +378,9 @@ export interface ProfessorOption {
                 }
               </div>
 
-              <!-- Nombre de la cohorte -->
+              <!-- Nombre del curso -->
               <generic-input
-                label="Nombre de la cohorte (opcional)"
+                label="Nombre del curso (opcional)"
                 [placeholder]="selectedCourseName() || 'Ej. 2026 - Programación 4'"
                 [disabled]="submitting()"
                 [(value)]="displayName"
@@ -415,15 +415,20 @@ export interface ProfessorOption {
                 <div class="field-box">
                   <span class="field-label" id="ai-enabled-label">Uso de IA</span>
                   <generic-switch
-                    label="Usar IA en esta cohorte"
+                    label="Usar IA en este curso"
                     aria-labelledby="ai-enabled-label"
-                    [disabled]="submitting()"
+                    [disabled]="submitting() || !canEnableAi()"
                     [(checked)]="aiEnabled"
                   />
+                  @if (!canEnableAi()) {
+                    <span class="error-msg">
+                      La IA no puede activarse porque la materia no cuenta con calibración aprobada.
+                    </span>
+                  }
                 </div>
 
                 <generic-select
-                  label="Quién puede ver la cohorte"
+                  label="Quién puede ver el curso"
                   [options]="visibilityOptions"
                   [disabled]="submitting()"
                   [value]="selectsReady() ? visibility() : ''"
@@ -1229,14 +1234,14 @@ export class CourseCohortFormModalComponent {
 
   readonly modalTitle = computed(() => {
     if (this.title()) return this.title();
-    if (this.creationMode() === 'CLONE') return 'Clonar Cohorte';
-    return this.initialCohort() ? 'Editar Cohorte' : 'Crear Nueva Cohorte';
+    if (this.creationMode() === 'CLONE') return 'Clonar Curso';
+    return this.initialCohort() ? 'Editar Curso' : 'Crear Nuevo Curso';
   });
 
   readonly cohortNameError = computed(() => {
     if (this.creationMode() !== 'CLONE') return '';
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
-    return this.cohortName().trim() ? '' : 'Tenés que indicar un nombre para la nueva cohorte.';
+    return this.cohortName().trim() ? '' : 'Tenés que indicar un nombre para el nuevo curso.';
   });
 
   readonly steps = computed<GenericStep[]>(() =>
@@ -1246,7 +1251,7 @@ export class CourseCohortFormModalComponent {
           { id: 'schedule', label: '2. Fechas y confirmación' },
         ]
       : [
-          { id: 'basics', label: '1. Curso y Docentes' },
+          { id: 'basics', label: '1. Materia y Docentes' },
           { id: 'schedule', label: '2. Período y Modalidad' },
           { id: 'enrollment', label: '3. Cupos y Confirmación' },
         ],
@@ -1318,6 +1323,26 @@ export class CourseCohortFormModalComponent {
     if (!id) return '';
     const match = this.courseBases().find(c => c.id === id);
     return match ? match.name : id;
+  });
+
+  readonly selectedCourseBase = computed(() => {
+    const id = this.courseBaseId();
+    if (!id) return null;
+    return this.courseBases().find(c => c.id === id) ?? null;
+  });
+
+  readonly canEnableAi = computed(() => {
+    if (this.creationMode() === 'CLONE') {
+      const origin = this.selectedOriginCohort();
+      if (origin?.calibrationStatus && origin.calibrationStatus !== 'APPROVED') {
+        return false;
+      }
+    }
+    const courseBase = this.selectedCourseBase();
+    if (courseBase?.calibrationStatus && courseBase.calibrationStatus !== 'APPROVED') {
+      return false;
+    }
+    return true;
   });
 
   readonly selectedOriginCohort = computed(() => {
@@ -1407,7 +1432,7 @@ export class CourseCohortFormModalComponent {
   readonly originCohortIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
     if (this.creationMode() === 'CLONE' && !this.selectedOriginCohortId()) {
-      return 'Tenés que seleccionar una cohorte de origen para clonar.';
+      return 'Tenés que seleccionar un curso de origen para clonar.';
     }
     return '';
   });
@@ -1415,7 +1440,7 @@ export class CourseCohortFormModalComponent {
   readonly courseBaseIdError = computed(() => {
     if (!this.hasSubmitted() && this.currentStep() === 0) return '';
     if (this.creationMode() === 'NEW' && !this.courseBaseId()) {
-      return 'Tenés que seleccionar un curso base.';
+      return 'Tenés que seleccionar una materia.';
     }
     return '';
   });
@@ -1516,6 +1541,12 @@ export class CourseCohortFormModalComponent {
           this.courseBaseId.set(single.id);
           this.courseBaseSearch.set(single.name);
         }
+      }
+    });
+
+    effect(() => {
+      if (!this.canEnableAi()) {
+        this.aiEnabled.set(false);
       }
     });
   }
