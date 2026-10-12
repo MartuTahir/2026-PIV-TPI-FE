@@ -156,12 +156,14 @@ export const SECTIONS: readonly BackofficeSection[] = [
 /**
  * Screens that hang from a section: where they live (a segment starting with a colon takes any value),
  * the section they belong to and the translation key of the name of the screen, which receives the
- * value of that segment as `name`.
+ * value of that segment as `name`. With `paramLabelPrefix`, the value is a code with a translated
+ * name under that prefix (in camelCase) and the screen receives that name instead of the raw code.
  */
 export const SUB_SCREENS: readonly {
   segments: readonly string[];
   sectionId: string;
   labelKey: string;
+  paramLabelPrefix?: string;
 }[] = [
   {
     segments: ['admin', 'parameters', ':key', 'history'],
@@ -192,6 +194,7 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
     sectionId: 'consumption',
     labelKey: 'admin.backoffice.screens.consumptionDomain',
+    paramLabelPrefix: 'admin.aiConsumption.domains',
   },
   {
     segments: ['admin', 'ai-consumption', 'timeseries'],

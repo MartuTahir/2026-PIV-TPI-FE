@@ -309,10 +309,18 @@ describe('BackofficeShellComponent', () => {
       expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Saldo por proveedor');
     });
 
-    it('names the domain of the AI usage detail', async () => {
-      const { shell } = await openAt('/admin/ai-consumption/domains/rag');
+    it('names the domain of the AI usage detail with its translated name, not its code', async () => {
+      const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
-      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Dominio rag');
+      expect(trail(shell)).toBe(
+        'Backoffice / IA / Consumo de IA / Corrección de respuestas abiertas',
+      );
+    });
+
+    it('shows a domain code it cannot name as it came, instead of an empty crumb', async () => {
+      const { shell } = await openAt('/admin/ai-consumption/domains/unknown_domain');
+
+      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / unknown_domain');
     });
 
     it('goes back to the section when its crumb is clicked', async () => {

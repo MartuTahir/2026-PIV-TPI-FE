@@ -2374,7 +2374,7 @@
         "goldenSetCases": "Golden set cases",
         "consumptionProviders": "Balance per provider",
         "consumptionDomains": "Domains",
-        "consumptionDomain": "Domain {{ name }}",
+        "consumptionDomain": "{{ name }}",
         "consumptionTimeseries": "Trend",
         "consumptionUsers": "Users and courses",
         "course": "Course {{ name }}",

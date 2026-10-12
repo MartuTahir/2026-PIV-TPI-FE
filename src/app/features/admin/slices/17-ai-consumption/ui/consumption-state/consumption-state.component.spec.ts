@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { ConsumptionProblem } from '../../data-access/consumption-error';
@@ -73,7 +75,7 @@ describe('ConsumptionStateComponent', () => {
     expect(element().querySelector('.data')).toBeNull();
   });
 
-  it('announces a 503 with its message, the seconds to wait and a retry', () => {
+  it('announces a 503 with its message and how long to wait', () => {
     host.problem.set({
       ...NO_EXTENSIONS,
       status: 503,
@@ -84,9 +86,44 @@ describe('ConsumptionStateComponent', () => {
 
     const alert = element().querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('El servicio de IA no responde');
-    expect(alert?.textContent).toContain('30');
+    expect(alert?.textContent).toContain('Podés reintentar en 30 segundos');
     expect(element().querySelector('.data')).toBeNull();
+  });
 
+  describe('retry after the time the service asks to wait', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps the retry disabled until retry_after has passed, then enables it', () => {
+      host.problem.set({
+        ...NO_EXTENSIONS,
+        status: 503,
+        code: 'dependency_unavailable',
+        retryAfterSeconds: 30,
+      });
+      fixture.detectChanges();
+      expect(retryButton()?.disabled).toBe(true);
+
+      vi.advanceTimersByTime(29_999);
+      fixture.detectChanges();
+      expect(retryButton()?.disabled).toBe(true);
+
+      vi.advanceTimersByTime(1);
+      fixture.detectChanges();
+      expect(retryButton()?.disabled).toBe(false);
+      expect(element().textContent).not.toContain('Podés reintentar en');
+
+      retryButton()?.click();
+      expect(host.retries).toBe(1);
+    });
+  });
+
+  it('enables the retry at once when the service does not say how long to wait', () => {
+    host.problem.set({ ...NO_EXTENSIONS, status: 503, code: 'dependency_unavailable' });
+    fixture.detectChanges();
+
+    expect(retryButton()?.disabled).toBe(false);
+    expect(element().textContent).not.toContain('Podés reintentar en');
     retryButton()?.click();
     expect(host.retries).toBe(1);
   });

@@ -2374,7 +2374,7 @@
         "goldenSetCases": "Casos del golden set",
         "consumptionProviders": "Saldo por proveedor",
         "consumptionDomains": "Dominios",
-        "consumptionDomain": "Dominio {{ name }}",
+        "consumptionDomain": "{{ name }}",
         "consumptionTimeseries": "Evolución",
         "consumptionUsers": "Usuarios y cursos",
         "course": "Curso {{ name }}",

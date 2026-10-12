@@ -22,6 +22,9 @@ const TABS_ID_PREFIX = 'ai-consumption-tabs';
  * provider balance, domains, timeseries and users) above the routed screen. It follows the
  * Backoffice shell: `GenericTabs` keyed by route, a click navigates, and the routed screen is the
  * panel of the active sub-tab.
+ *
+ * The layout has no heading of its own: every screen opens with its `generic-title`, so whoever
+ * moves by headings lands on the screen's name.
  */
 @Component({
   selector: 'app-ai-consumption-layout',

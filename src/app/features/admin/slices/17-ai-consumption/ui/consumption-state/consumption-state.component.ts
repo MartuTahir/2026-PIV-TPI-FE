@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
@@ -8,6 +16,8 @@ import { ConsumptionProblem, consumptionErrorKey } from '../../data-access/consu
 
 /** First status of a server failure: from here on a retry may work. */
 const FIRST_SERVER_ERROR = 500;
+
+const MS_PER_SECOND = 1000;
 
 /**
  * Loading, error and empty states of an AI consumption screen. When none applies it shows the
@@ -21,8 +31,9 @@ const FIRST_SERVER_ERROR = 500;
  * ```
  *
  * The error offers a retry only when it may work: no answer at all or a server failure (the `503`
- * of the contract). There is no error-state component in the UI kit, so the error reuses
- * `GenericEmptyState`, as `AGENTS.md` asks.
+ * of the contract). When the service says how long to wait (`retry_after`), the retry stays
+ * disabled for that time, so the admin is not offered a request that would fail again. There is no
+ * error-state component in the UI kit, so the error reuses `GenericEmptyState`, as `AGENTS.md` asks.
  */
 @Component({
   selector: 'app-consumption-state',
@@ -41,15 +52,20 @@ const FIRST_SERVER_ERROR = 500;
         >
           @if (canRetry()) {
             <div action class="retry">
-              @if (failure.retryAfterSeconds) {
+              @if (retryLocked()) {
                 <p>
                   {{
                     'admin.aiConsumption.state.retryAfter'
-                      | t: { seconds: failure.retryAfterSeconds }
+                      | t: { seconds: failure.retryAfterSeconds ?? 0 }
                   }}
                 </p>
               }
-              <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="retryLocked()"
+                (click)="retry.emit()"
+              >
                 {{ 'admin.aiConsumption.state.retry' | t }}
               </generic-button>
             </div>
@@ -111,6 +127,20 @@ export class ConsumptionStateComponent {
     const failure = this.problem();
     return failure ? consumptionErrorKey(failure) : '';
   });
+
+  /** True while the time the service asked to wait before a retry has not passed. */
+  protected readonly retryLocked = signal(false);
+
+  constructor() {
+    effect(onCleanup => {
+      const seconds = this.problem()?.retryAfterSeconds ?? 0;
+      this.retryLocked.set(seconds > 0);
+      if (seconds > 0) {
+        const timer = setTimeout(() => this.retryLocked.set(false), seconds * MS_PER_SECOND);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+  }
 
   /** Whether a retry may work: no answer at all, or a server failure. */
   protected readonly canRetry = computed(() => {
