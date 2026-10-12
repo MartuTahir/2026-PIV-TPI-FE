@@ -349,7 +349,7 @@ describe('ChallengeMarketplacePageComponent', () => {
     }
 
     function copyButton(): HTMLElement {
-      return root.querySelector('app-challenge-marketplace-card generic-button')!;
+      return root.querySelector('app-challenge-marketplace-card button[genericbutton]')!;
     }
 
     it('completes a fresh copy and offers the new draft', async () => {
@@ -474,8 +474,7 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.copyState()?.phase).toBe('pending');
     });
 
-    it('opens the draft created by the completed copy', async () => {
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    it('links to the draft created by the completed copy', async () => {
       await respond();
       copyButton().click();
       http
@@ -487,12 +486,9 @@ describe('ChallengeMarketplacePageComponent', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      const open = Array.from(
-        root.querySelectorAll<HTMLButtonElement>('.copy-status generic-button'),
-      ).find(button => button.textContent?.includes('Abrir el borrador'))!;
-      open.click();
-
-      expect(navigate).toHaveBeenCalledWith(['/challenges', 'draft-7']);
+      const open = root.querySelector<HTMLAnchorElement>('.copy-status a[genericbutton]')!;
+      expect(open.textContent).toContain('Abrir el borrador');
+      expect(open.getAttribute('href')).toBe('/challenges/draft-7');
     });
   });
 

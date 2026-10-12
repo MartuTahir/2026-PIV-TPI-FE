@@ -73,9 +73,9 @@
           @case ('completed') {
             <generic-callout tone="success" [title]="'challengeMarketplace.copy.completed' | t">
               {{ 'challengeMarketplace.copy.completedDetail' | t }}
-              <generic-button variant="link" (click)="openDraft(copy.copyChallengeId)">
+              <a genericButton variant="link" [routerLink]="['/challenges', copy.copyChallengeId]">
                 {{ 'challengeMarketplace.copy.openDraft' | t }}
-              </generic-button>
+              </a>
             </generic-callout>
           }
           @case ('failed') {
@@ -169,7 +169,9 @@
                     "
                   />
                 }
-                <generic-button
+                <button
+                  genericButton
+                  type="button"
                   variant="secondary"
                   size="sm"
                   [attr.aria-disabled]="copying || null"
@@ -179,7 +181,7 @@
                   "
                 >
                   {{ 'challengeMarketplace.copy.button' | t }}
-                </generic-button>
+                </button>
               </ng-template>
             </generic-table>
           </div>

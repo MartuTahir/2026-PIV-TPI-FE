@@ -78,7 +78,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
   });
 
   it('shows the copy button with its translated accessible label', () => {
-    const button = root.querySelector('generic-button')!;
+    const button = root.querySelector('button[genericbutton]')!;
     expect(button.textContent).toContain('Copiar');
     expect(button.getAttribute('aria-label')).toBe('Copiar desafío: Recursión básica');
   });
@@ -87,21 +87,20 @@ describe('ChallengeMarketplaceCardComponent', () => {
     let emitted = 0;
     outputToObservable(component.copyRequested).subscribe(() => emitted++);
 
-    root.querySelector<HTMLElement>('generic-button')!.click();
+    root.querySelector<HTMLElement>('button[genericbutton]')!.click();
 
     expect(emitted).toBe(1);
   });
 
   it('keeps the copy button focusable while showing the progress spinner', () => {
-    const host = root.querySelector<HTMLElement>('generic-button')!;
-    const button = host.querySelector<HTMLElement>('button')!;
+    const button = root.querySelector<HTMLElement>('button[genericbutton]')!;
     button.focus();
     fixture.componentRef.setInput('copyPhase', 'requesting');
     fixture.detectChanges();
 
     // The focused button stays in the DOM so keyboard users never lose their place.
     expect(document.activeElement).toBe(button);
-    expect(host.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     const spinner = root.querySelector('generic-spinner')!;
     expect(spinner.querySelector('span')?.getAttribute('aria-label')).toBe('Solicitando la copia…');
   });
@@ -120,7 +119,7 @@ describe('ChallengeMarketplaceCardComponent', () => {
     fixture.componentRef.setInput('copyPhase', 'idle');
     fixture.detectChanges();
 
-    expect(root.querySelector('generic-button')!.getAttribute('aria-disabled')).toBeNull();
+    expect(root.querySelector('button[genericbutton]')!.getAttribute('aria-disabled')).toBeNull();
     expect(root.querySelector('generic-spinner')).toBeNull();
   });
 });

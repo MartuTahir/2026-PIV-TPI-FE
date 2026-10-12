@@ -39,7 +39,9 @@
           "
         />
       }
-      <generic-button
+      <button
+        genericButton
+        type="button"
         variant="secondary"
         size="sm"
         [attr.aria-disabled]="copying() || null"
@@ -47,7 +49,7 @@
         [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
       >
         {{ 'challengeMarketplace.copy.button' | t }}
-      </generic-button>
+      </button>
     </div>
   </article>
 </generic-card>

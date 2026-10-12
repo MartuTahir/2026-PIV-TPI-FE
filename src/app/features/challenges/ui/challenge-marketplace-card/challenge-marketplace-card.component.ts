@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import {
   GenericBadge,
-  GenericButton,
+  GenericButtonStyle,
   GenericCard,
   GenericSpinner,
   GenericTitle,
@@ -20,7 +20,7 @@ import { CopyFlowPhase } from '../../types/challenge-marketplace-copy';
  */
 @Component({
   selector: 'app-challenge-marketplace-card',
-  imports: [TPipe, GenericBadge, GenericButton, GenericCard, GenericSpinner, GenericTitle],
+  imports: [TPipe, GenericBadge, GenericButtonStyle, GenericCard, GenericSpinner, GenericTitle],
   templateUrl: './challenge-marketplace-card.component.html',
   styleUrl: './challenge-marketplace-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

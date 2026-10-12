@@ -12,12 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBreadcrumb,
   GenericBreadcrumbItem,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
@@ -79,6 +80,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     ChallengeMarketplaceCardComponent,
     GenericBreadcrumb,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
@@ -90,6 +92,7 @@ export const MARKETPLACE_COPY_POLL_MS = 1500;
     GenericTableCell,
     GenericTitle,
     GenericViewToggle,
+    RouterLink,
   ],
   templateUrl: './challenge-marketplace-page.component.html',
   styleUrl: './challenge-marketplace-page.component.css',
@@ -409,13 +412,6 @@ export class ChallengeMarketplacePageComponent {
     }
     return 'challengeMarketplace.copy.generic';
   });
-
-  /** Opens the draft the copy created, once it exists. */
-  openDraft(challengeId: string | undefined): void {
-    if (challengeId) {
-      void this.router.navigate(['/challenges', challengeId]);
-    }
-  }
 
   onBreadcrumbClick(item: GenericBreadcrumbItem): void {
     if (item.id === 'catalog') {
