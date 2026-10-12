@@ -23,7 +23,6 @@ import {
   ChannelMessageItemComponent,
   CourseChannelMessage,
 } from '../channel-message-item/channel-message-item.component';
-import { InstitutionalMessageBadgeComponent } from '../institutional-message-badge/institutional-message-badge.component';
 
 /**
  * Presentational view of a direct student-teacher conversation (HU3/4 T07/T08).
@@ -42,16 +41,12 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
     GenericInput,
     GenericSpinner,
     ChannelMessageItemComponent,
-    InstitutionalMessageBadgeComponent,
     TPipe,
   ],
   template: `
     <section class="conversation">
       <header class="conversation__header">
-        <h2 class="conversation__title">{{ 'chat.teacherDirect.conversationTitle' | t }}</h2>
-        @if (institutional()) {
-          <app-institutional-message-badge />
-        }
+        <h2 class="conversation__title">{{ title() }}</h2>
       </header>
 
       @if (isLoading()) {
@@ -72,7 +67,11 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
             />
           } @else {
             @for (message of messages(); track message.id) {
-              <app-channel-message-item [message]="message" [institutional]="institutional()" />
+              <app-channel-message-item
+                [message]="message"
+                [institutional]="institutional()"
+                (appeal)="appeal.emit(message)"
+              />
             }
           }
         </div>
@@ -106,14 +105,21 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
   `,
   styles: `
     :host {
-      display: block;
-      padding: 1.5rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      width: 100%;
+      min-height: 100%;
+      padding: 0.75rem 1rem 1rem;
     }
 
     .conversation {
-      display: grid;
-      gap: 1rem;
-      max-width: 48rem;
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      gap: 0.75rem;
+      width: 100%;
+      min-height: calc(100vh - 8rem);
     }
 
     .conversation__header {
@@ -128,8 +134,10 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
 
     .conversation__feed {
       display: grid;
+      flex: 1 1 auto;
+      align-content: start;
       gap: 0.75rem;
-      max-height: 60vh;
+      min-height: 16rem;
       overflow-y: auto;
       padding: 0.5rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
@@ -147,6 +155,7 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DirectConversationViewComponent {
+  readonly title = input('Chat');
   readonly messages = input.required<readonly CourseChannelMessage[]>();
   readonly institutional = input(false);
   readonly readOnly = input(false);
@@ -156,6 +165,7 @@ export class DirectConversationViewComponent {
   readonly sendError = input<string | null>(null);
 
   readonly send = output<string>();
+  readonly appeal = output<CourseChannelMessage>();
   readonly retry = output<void>();
 
   readonly draft = signal('');

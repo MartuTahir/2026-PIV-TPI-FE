@@ -31,9 +31,7 @@ export const COURSES_ROUTES: Routes = [
     path: ':cohortId/chat',
     canActivate: [courseChatGuard],
     loadComponent: () =>
-      import('../chat/pages/course-people-page/course-people-page.component').then(
-        m => m.CoursePeoplePageComponent,
-      ),
+      import('../chat/pages/chat-desk/chat-desk.component').then(m => m.ChatDeskComponent),
     data: {
       title: 'Chat del curso',
       description: 'Personas del curso con las que se puede abrir una conversación.',
@@ -42,11 +40,12 @@ export const COURSES_ROUTES: Routes = [
   {
     path: ':cohortId',
     component: CohortLayoutPageComponent,
-    canActivate: [cohortMembershipGuard, cohortProfessorGuard],
+    canActivate: [cohortMembershipGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
       {
         path: 'general/sections/:sectionId/settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/section-settings-page/section-settings-page.component').then(
             m => m.SectionSettingsPageComponent,
@@ -62,84 +61,83 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
-        path: 'roster',
+        path: 'participants',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-roster-page/cohort-roster-page.component').then(
-            m => m.CohortRosterPageComponent,
+          import('./pages/cohort-participants-page/cohort-participants-page.component').then(
+            m => m.CohortParticipantsPageComponent,
           ),
         data: {
-          title: 'Padrón de Alumnos',
-          description: 'Gestión y padrón de alumnos matriculados en la cohorte.',
+          title: 'courses.routes.participants.title',
+          description: 'courses.routes.participants.description',
         },
+      },
+      {
+        path: 'roster',
+        redirectTo: 'participants',
+        pathMatch: 'full',
       },
       {
         path: 'import',
-        loadComponent: () =>
-          import('./pages/csv-import-page/csv-import-page.component').then(
-            m => m.CsvImportPageComponent,
-          ),
-        data: {
-          title: 'Importar padrón CSV',
-          description: 'Carga masiva de alumnos matriculados mediante archivo CSV.',
-        },
+        redirectTo: 'participants',
+        pathMatch: 'full',
       },
       {
         path: 'invitations',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-invitations-page/cohort-invitations-page.component').then(
             m => m.CohortInvitationsPageComponent,
           ),
         data: {
-          title: 'Invitaciones',
-          description: 'Estado, reenvío y exportación de las invitaciones de la cohorte.',
+          title: 'courses.routes.invitations.title',
+          description: 'courses.routes.invitations.description',
         },
       },
       {
         path: 'pending-requests',
-        loadComponent: () =>
-          import('./pages/pending-requests-page/pending-requests-page.component').then(
-            m => m.PendingRequestsPageComponent,
-          ),
-        data: {
-          title: 'Solicitudes Pendientes',
-          description: 'Gestión de excepciones e inscripciones de alumnos fuera de padrón.',
-        },
+        redirectTo: 'participants',
+        pathMatch: 'full',
       },
       {
         path: 'attendance',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
         data: {
-          title: 'Asistencias',
-          description: 'Registro y seguimiento de asistencias a clase.',
+          title: 'courses.routes.attendance.title',
+          description: 'courses.routes.attendance.description',
         },
       },
       {
         path: 'grades',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-submodule-page/cohort-submodule-page.component').then(
             m => m.CohortSubmodulePageComponent,
           ),
         data: {
-          title: 'Calificaciones',
-          description: 'Libro de calificaciones y evaluaciones de la cursada.',
+          title: 'courses.routes.grades.title',
+          description: 'courses.routes.grades.description',
         },
       },
       {
         path: 'groups',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-groups-page/cohort-groups-page.component').then(
             m => m.CohortGroupsPageComponent,
           ),
         data: {
-          title: 'Grupos',
-          description: 'Creación de grupos y administración de sus estudiantes.',
+          title: 'courses.routes.groups.title',
+          description: 'courses.routes.groups.description',
         },
       },
       {
         path: 'settings',
+        canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('./pages/cohort-settings-page/cohort-settings-page.component').then(
             m => m.CohortSettingsPageComponent,

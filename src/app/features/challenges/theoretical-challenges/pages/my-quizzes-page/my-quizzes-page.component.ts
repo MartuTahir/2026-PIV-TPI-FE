@@ -6,7 +6,6 @@ import {
   GenericCallout,
   GenericEmptyState,
   GenericSpinner,
-  GenericSubtitle,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -32,7 +31,6 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
     GenericCallout,
     GenericEmptyState,
     GenericSpinner,
-    GenericSubtitle,
     GenericTitle,
     QuizListTableComponent,
     RouterLink,
@@ -41,19 +39,13 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
     <app-theory-nav />
     <section class="quizzes-page">
       <header class="quizzes-header">
-        <div>
-          <generic-title [level]="2">Mis cuestionarios</generic-title>
-          <generic-subtitle>Los contenidos que armaste con preguntas de tu banco.</generic-subtitle>
-        </div>
+        <generic-title [level]="2">Mis cuestionarios</generic-title>
         <div class="header-actions">
           <a
             class="dev-authoring-link"
             [routerLink]="['/challenges/theoretical/authoring', devChallengeId]"
           >
             Armar cuestionario (dev)
-          </a>
-          <a class="dev-attempt-link" [routerLink]="['/challenges/theoretical/attempts', 'dev']">
-            Probar intento alumno (dev)
           </a>
         </div>
       </header>
@@ -62,15 +54,15 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         <generic-spinner label="Buscando tus cuestionarios..." />
       } @else if (page.error()) {
         <generic-callout tone="red" title="No pudimos traer tus cuestionarios">
-          <p>El servicio de desafios teoricos no respondio. Proba de nuevo en unos segundos.</p>
+          <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
           <generic-button variant="ghost" size="sm" (click)="page.reload()">
             Reintentar
           </generic-button>
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state
-          title="Todavia no armaste ningun cuestionario"
-          description="Elegi preguntas de tu banco y arma tu primer cuestionario."
+          title="Todavía no armaste ningún cuestionario"
+          description="Elegí preguntas de tu banco y armá tu primer cuestionario."
         >
           <a action [routerLink]="['/challenges/theoretical/authoring', devChallengeId]">
             <generic-button variant="magenta">Armar cuestionario (dev)</generic-button>
@@ -110,8 +102,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         gap: 1rem;
       }
 
-      .dev-authoring-link,
-      .dev-attempt-link {
+      .dev-authoring-link {
         font-size: 0.875rem;
         color: var(--tpi-primary);
         text-decoration: underline;
@@ -120,8 +111,7 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
         border-radius: 0.375rem;
       }
 
-      .dev-authoring-link:hover,
-      .dev-attempt-link:hover {
+      .dev-authoring-link:hover {
         border-color: var(--tpi-primary);
       }
     `,

@@ -37,6 +37,8 @@ import { randomUUID } from 'node:crypto';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 
+import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DB_PATH = path.join(__dirname, 'db.json');
 const PORT = 8001;
@@ -115,6 +117,23 @@ function issueSession(res, userId) {
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
+
+// Users requests skip the front's case conversion (SKIP_CASE_CONVERSION, like the real
+// camelCase users service), others don't. Accept both: bodies in as snake_case, out as camelCase.
+const toSnake = key => key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+const toCamel = key => key.replace(/_([a-z0-9])/g, (_, letter) => letter.toUpperCase());
+const deepKeys = (value, rename) =>
+  Array.isArray(value)
+    ? value.map(item => deepKeys(item, rename))
+    : value && typeof value === 'object'
+      ? Object.fromEntries(Object.entries(value).map(([k, v]) => [rename(k), deepKeys(v, rename)]))
+      : value;
+app.use((req, res, next) => {
+  if (req.body && typeof req.body === 'object') req.body = deepKeys(req.body, toSnake);
+  const json = res.json.bind(res);
+  res.json = body => json(deepKeys(body, toCamel));
+  next();
+});
 
 // --- Auth: login -> 2FA -> session -------------------------------------
 
@@ -678,6 +697,10 @@ app.patch('/api/users/whitelist/requests/:id', (req, res) => {
 });
 
 await loadDb();
+// --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
+
+registerAiConsumptionMock(app, { requireSession });
+
 app.listen(PORT, () => {
   console.log(`🔐 Dummy users mock server running at http://localhost:${PORT}`);
   console.log('   admin@utn.edu.ar / admin123 · profesor@utn.edu.ar / profesor123');

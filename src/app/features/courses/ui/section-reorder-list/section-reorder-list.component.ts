@@ -20,6 +20,8 @@ import {
 
 import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
+
 import { SectionResponse } from '../../data-access/section.models';
 
 /** Reorder intent emitted when the user moves a section. */
@@ -40,7 +42,7 @@ export interface SectionReorderEvent {
 @Component({
   selector: 'app-section-reorder-list',
   standalone: true,
-  imports: [CdkDropList, CdkDrag, CdkDragHandle, GenericButton, GenericIcon],
+  imports: [CdkDropList, CdkDrag, CdkDragHandle, GenericButton, GenericIcon, TPipe],
   template: `
     <p class="sr-only" role="status" aria-live="assertive">{{ announcement() }}</p>
 
@@ -49,7 +51,7 @@ export interface SectionReorderEvent {
       cdkDropList
       [cdkDropListDisabled]="busy()"
       (cdkDropListDropped)="onDrop($event)"
-      aria-label="Secciones para reordenar"
+      [attr.aria-label]="'courses.reorder.listAria' | t"
     >
       @for (section of sections(); track section.id; let i = $index) {
         <li
@@ -65,7 +67,7 @@ export interface SectionReorderEvent {
             class="drag-handle"
             cdkDragHandle
             [disabled]="busy()"
-            aria-label="Arrastrar para reordenar"
+            [attr.aria-label]="'courses.reorder.dragAria' | t"
           >
             <generic-icon name="scroll" [size]="16" />
           </button>
@@ -78,19 +80,19 @@ export interface SectionReorderEvent {
               variant="ghost"
               size="sm"
               [disabled]="busy() || i === 0"
-              [attr.aria-label]="'Subir ' + section.title"
+              [attr.aria-label]="'courses.reorder.upAria' | t: { title: section.title }"
               (click)="moveUp(i)"
             >
-              ↑ Subir
+              {{ 'courses.reorder.up' | t }}
             </generic-button>
             <generic-button
               variant="ghost"
               size="sm"
               [disabled]="busy() || i === sections().length - 1"
-              [attr.aria-label]="'Bajar ' + section.title"
+              [attr.aria-label]="'courses.reorder.downAria' | t: { title: section.title }"
               (click)="moveDown(i)"
             >
-              ↓ Bajar
+              {{ 'courses.reorder.down' | t }}
             </generic-button>
           </div>
         </li>
@@ -193,6 +195,7 @@ export class SectionReorderListComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
   private lastMovedId: string | null = null;
 
   constructor() {
@@ -214,7 +217,11 @@ export class SectionReorderListComponent {
   }
 
   itemLabel(section: SectionResponse, index: number): string {
-    return `${section.title}, posición ${index + 1} de ${this.sections().length}`;
+    return this.i18n.t('courses.reorder.itemAria', {
+      title: section.title,
+      position: index + 1,
+      total: this.sections().length,
+    });
   }
 
   moveUp(index: number): void {
@@ -238,7 +245,11 @@ export class SectionReorderListComponent {
     const next = [...current];
     moveItemInArray(next, from, to);
 
-    const message = `«${moved.title}» movida a la posición ${to + 1} de ${current.length}`;
+    const message = this.i18n.t('courses.reorder.moved', {
+      title: moved.title,
+      position: to + 1,
+      total: current.length,
+    });
     this.lastMovedId = moved.id;
     this.announcement.set(message);
     this.reorder.emit({ orderedIds: next.map(s => s.id), movedId: moved.id, message });

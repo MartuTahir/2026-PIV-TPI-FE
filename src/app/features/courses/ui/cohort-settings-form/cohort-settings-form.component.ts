@@ -22,10 +22,10 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import {
   CLASSROOM_MAX_LENGTH,
-  COHORT_COLOR_OPTIONS,
   COHORT_MODALITY_OPTIONS,
   COHORT_VISIBILITY_OPTIONS,
   CohortSettings,
+  CourseGeneralLink,
   DEFAULT_INVITATION_LINK_TTL_HOURS,
   DEFAULT_REGISTRATION_ALERT_DAYS,
   DESCRIPTION_MAX_LENGTH,
@@ -38,6 +38,8 @@ import {
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
+import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
+import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-general-links.component';
 
 /**
  * Presentational form to edit the configurable data of a Course Cohort. It only
@@ -46,168 +48,173 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 @Component({
   selector: 'app-cohort-settings-form',
   standalone: true,
-  imports: [GenericButton, GenericInput, GenericSelect, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericInput,
+    GenericSelect,
+    GenericTextarea,
+    CohortColorPickerComponent,
+    CohortGeneralLinksComponent,
+    TPipe,
+  ],
   template: `
     <form class="settings-form" (submit)="submit($event)" novalidate>
       <fieldset class="group">
-        <legend>Identificación</legend>
-
-        <generic-input
-          label="Nombre de la cohorte"
-          [placeholder]="courseBaseName() || 'Nombre de la cohorte'"
-          [error]="displayNameError()"
-          [disabled]="locked()"
-          [(value)]="displayName"
-        />
-        <p class="hint">
-          Si lo dejás vacío se muestra el nombre del curso base{{
-            courseBaseName() ? ' (' + courseBaseName() + ')' : ''
-          }}.
-        </p>
-
-        <generic-textarea
-          label="Descripción"
-          placeholder="Por ejemplo: días y horarios de cursada o aula."
-          [maxLength]="descriptionMaxLength"
-          [showCount]="true"
-          [rows]="4"
-          [disabled]="locked()"
-          [(value)]="description"
-        />
+        <legend>{{ 'courses.settingsForm.identification' | t }}</legend>
 
         <div class="two-columns">
-          <div class="color-row">
-            <generic-select
-              label="Color"
-              [options]="colorOptions()"
+          <div>
+            <generic-input
+              [label]="'courses.settingsForm.displayName' | t"
+              [placeholder]="courseBaseName() || ('courses.settingsForm.displayName' | t)"
+              [error]="displayNameError()"
               [disabled]="locked()"
-              [value]="selectsReady() ? color() : ''"
-              (valueChange)="color.set($event)"
+              [(value)]="displayName"
             />
-            @if (color()) {
-              <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
-            }
+            <p class="hint">
+              {{
+                'courses.settingsForm.displayNameHint'
+                  | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+              }}
+            </p>
           </div>
 
           <generic-select
-            label="Quién puede ver la cohorte"
-            [options]="visibilityOptions"
+            [label]="'courses.settingsForm.visibility' | t"
+            [options]="visibilityOptions()"
             [disabled]="locked()"
             [value]="selectsReady() ? visibility() : ''"
             (valueChange)="onVisibilityChange($event)"
           />
         </div>
 
+        <div class="two-columns">
+          <generic-input
+            [label]="'courses.settingsForm.shortDescription' | t"
+            [placeholder]="'courses.settingsForm.shortDescriptionPlaceholder' | t"
+            [maxlength]="150"
+            [disabled]="locked()"
+            [(value)]="shortDescription"
+          />
+
+          <generic-textarea
+            [label]="'courses.settingsForm.longDescription' | t"
+            [placeholder]="'courses.settingsForm.longDescriptionPlaceholder' | t"
+            [maxLength]="descriptionMaxLength"
+            [showCount]="true"
+            [rows]="3"
+            [disabled]="locked()"
+            [(value)]="longDescription"
+          />
+        </div>
+
+        <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
+
         <generic-input
-          label="Etiquetas / Tags (separados por coma)"
-          placeholder="Ej. programacion, turno-noche, react"
+          [label]="'courses.settingsForm.tags' | t"
+          [placeholder]="'courses.settingsForm.tagsPlaceholder' | t"
           [disabled]="locked()"
           [(value)]="tags"
         />
-        <p class="hint">Etiquetas para clasificar y filtrar la cohorte.</p>
+        <p class="hint">{{ 'courses.settingsForm.tagsHint' | t }}</p>
       </fieldset>
 
       <fieldset class="group">
-        <legend>Integración Git</legend>
+        <legend>{{ 'courses.settingsForm.generalLinks' | t }}</legend>
+        <p class="hint">{{ 'courses.settingsForm.generalLinksHint' | t }}</p>
+        <app-cohort-general-links [disabled]="locked()" [(links)]="generalLinks" />
+      </fieldset>
+
+      <fieldset class="group">
+        <legend>{{ 'courses.settingsForm.git' | t }}</legend>
 
         <generic-input
-          label="Organización de GitHub"
-          placeholder="Ej. utn-frc-piv-2026"
+          [label]="'courses.settingsForm.gitOrg' | t"
+          [placeholder]="'courses.settingsForm.gitOrgPlaceholder' | t"
           [disabled]="locked()"
           [(value)]="gitOrganization"
         />
-        <p class="hint">
-          Organización de GitHub vinculada para los repositorios de desafíos prácticos de la
-          cohorte.
-        </p>
+        <p class="hint">{{ 'courses.settingsForm.gitHint' | t }}</p>
       </fieldset>
 
       <fieldset class="group">
-        <legend>Cursada</legend>
-
-        <generic-select
-          label="Modalidad"
-          [options]="modalityOptions"
-          [disabled]="locked()"
-          [value]="selectsReady() ? modality() : ''"
-          (valueChange)="modality.set($event)"
-        />
+        <legend>{{ 'courses.settingsForm.course' | t }}</legend>
 
         <div class="two-columns">
+          <generic-select
+            [label]="'courses.settingsForm.modality' | t"
+            [options]="modalityOptions()"
+            [disabled]="locked()"
+            [value]="selectsReady() ? modality() : ''"
+            (valueChange)="modality.set($event)"
+          />
           <generic-input
-            label="Fecha de inicio"
+            [label]="'courses.settingsForm.classroom' | t"
+            [placeholder]="'courses.settingsForm.classroomPlaceholder' | t"
+            [error]="classroomError()"
+            [disabled]="locked()"
+            [(value)]="classroom"
+          />
+        </div>
+
+        <div class="four-columns">
+          <generic-input
+            [label]="'courses.settingsForm.startDate' | t"
             type="date"
             [disabled]="locked()"
             [(value)]="startDate"
           />
           <generic-input
-            label="Fecha de fin"
+            [label]="'courses.settingsForm.endDate' | t"
             type="date"
             [error]="datesError()"
             [disabled]="locked()"
             [(value)]="endDate"
           />
-        </div>
-
-        <div class="two-columns">
           <generic-input
-            label="Horario desde"
+            [label]="'courses.settingsForm.startTime' | t"
             type="time"
             [disabled]="locked()"
             [(value)]="startTime"
           />
           <generic-input
-            label="Horario hasta"
+            [label]="'courses.settingsForm.endTime' | t"
             type="time"
             [error]="timesError()"
             [disabled]="locked()"
             [(value)]="endTime"
           />
         </div>
-
-        <generic-input
-          label="Aula / Espacio o enlace de reunión"
-          placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
-          [error]="classroomError()"
-          [disabled]="locked()"
-          [(value)]="classroom"
-        />
       </fieldset>
 
       <fieldset class="group">
-        <legend>Inscripción</legend>
+        <legend>{{ 'courses.settingsForm.enrollment' | t }}</legend>
 
-        <div class="two-columns">
+        <div class="three-columns">
           <generic-input
-            label="Inscripción desde"
+            [label]="'courses.settingsForm.enrollmentStart' | t"
             type="date"
             [disabled]="locked()"
             [(value)]="enrollmentStartDate"
           />
           <generic-input
-            label="Fecha límite de inscripción"
+            [label]="'courses.settingsForm.enrollmentDeadline' | t"
             type="date"
             [error]="enrollmentDatesError()"
             [disabled]="locked()"
             [(value)]="enrollmentDeadline"
           />
+          <generic-input
+            [label]="'courses.settingsForm.maxStudents' | t"
+            type="number"
+            [placeholder]="'courses.settingsForm.maxStudentsPlaceholder' | t"
+            [error]="maxStudentsError()"
+            [disabled]="locked()"
+            [(value)]="maxStudents"
+          />
         </div>
         <p class="hint">
-          Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
-          definís, los alumnos pueden inscribirse mientras la cohorte esté activa.
-        </p>
-
-        <generic-input
-          label="Cupo máximo de alumnos"
-          type="number"
-          placeholder="Sin límite"
-          [error]="maxStudentsError()"
-          [disabled]="locked()"
-          [(value)]="maxStudents"
-        />
-        <p class="hint">
-          Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
-          (hasta {{ maxStudentsLimit }}).
+          {{ 'courses.settingsForm.enrollmentHint' | t: { max: maxStudentsLimit } }}
         </p>
       </fieldset>
 
@@ -257,7 +264,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
         >
           Descartar cambios
         </generic-button>
-        <generic-button type="submit" variant="cyan" [disabled]="locked()">
+        <generic-button type="submit" variant="primary" [disabled]="locked()">
           {{ submitting() ? 'Guardando...' : 'Guardar cambios' }}
         </generic-button>
       </div>
@@ -268,13 +275,13 @@ import { CohortModality } from '../../data-access/course-cohort.models';
   styles: `
     .settings-form {
       display: grid;
-      gap: 1.5rem;
-      max-width: 40rem;
+      gap: 1.15rem;
+      width: 100%;
     }
 
     .group {
       display: grid;
-      gap: 1rem;
+      gap: 0.75rem;
       margin: 0;
       padding: 0;
       border: 0;
@@ -292,7 +299,7 @@ import { CohortModality } from '../../data-access/course-cohort.models';
 
     .hint,
     .status {
-      margin: -0.5rem 0 0;
+      margin: -0.35rem 0 0;
       font-size: 0.8rem;
       color: var(--text-muted);
     }
@@ -301,24 +308,25 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       display: none;
     }
 
-    .color-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 0.75rem;
-    }
-
-    .swatch {
-      width: 2rem;
-      height: 2rem;
-      flex-shrink: 0;
-      border-radius: 50%;
-      border: 1px solid var(--border-subtle);
-    }
-
     .two-columns {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .three-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .four-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 0.85rem;
+      align-items: start;
     }
 
     .actions {
@@ -327,8 +335,19 @@ import { CohortModality } from '../../data-access/course-cohort.models';
       gap: 0.75rem;
     }
 
+    @media (max-width: 48rem) {
+      .four-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .three-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 36rem) {
-      .two-columns {
+      .two-columns,
+      .four-columns {
         grid-template-columns: 1fr;
       }
 
@@ -358,11 +377,27 @@ export class CohortSettingsFormComponent {
   readonly defaultRegistrationAlertDays = DEFAULT_REGISTRATION_ALERT_DAYS;
   readonly minRegistrationAlertDays = MIN_REGISTRATION_ALERT_DAYS;
   readonly maxRegistrationAlertDays = MAX_REGISTRATION_ALERT_DAYS;
-  readonly modalityOptions: GenericSelectOption[] = COHORT_MODALITY_OPTIONS;
-  readonly visibilityOptions: GenericSelectOption[] = COHORT_VISIBILITY_OPTIONS;
+  readonly modalityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_MODALITY_OPTIONS.map(option => ({ ...option, label: this.i18n.t(option.label) }));
+  });
+  readonly visibilityOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return COHORT_VISIBILITY_OPTIONS.map(option => ({
+      ...option,
+      label: this.i18n.t(option.label),
+    }));
+  });
 
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly description = linkedSignal(() => this.settings().description);
+  readonly shortDescription = linkedSignal(() => this.settings().shortDescription ?? '');
+  readonly longDescription = linkedSignal(
+    () => this.settings().longDescription ?? this.settings().description,
+  );
+  readonly generalLinks = linkedSignal<CourseGeneralLink[]>(
+    () => this.settings().generalLinks ?? [],
+  );
   readonly color = linkedSignal(() => this.settings().color);
   readonly visibility = linkedSignal<'PUBLIC' | 'PRIVATE'>(
     () => this.settings().visibility || 'PRIVATE',
@@ -406,49 +441,46 @@ export class CohortSettingsFormComponent {
     }
   }
 
-  readonly colorOptions = computed<GenericSelectOption[]>(() => {
-    const current = this.settings().color;
-    const known = COHORT_COLOR_OPTIONS.some(option => option.value === current);
-    return known || !current
-      ? COHORT_COLOR_OPTIONS
-      : [...COHORT_COLOR_OPTIONS, { value: current, label: `Personalizado (${current})` }];
-  });
-
-  readonly displayNameError = computed(() =>
-    this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
-      ? `Usá como máximo ${DISPLAY_NAME_MAX_LENGTH} caracteres.`
-      : '',
-  );
-
-  readonly datesError = computed(() => {
-    const start = this.startDate();
-    const end = this.endDate();
-    if (!start || !end) return 'Completá la fecha de inicio y la de fin.';
-    return end < start ? 'La fecha de fin no puede ser anterior a la de inicio.' : '';
-  });
-
-  readonly timesError = computed(() => {
-    const start = this.startTime();
-    const end = this.endTime();
-    return start && end && end <= start
-      ? 'El horario de fin tiene que ser posterior al de inicio.'
+  readonly displayNameError = computed(() => {
+    this.i18n.lang();
+    return this.displayName().trim().length > DISPLAY_NAME_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: DISPLAY_NAME_MAX_LENGTH })
       : '';
   });
 
-  readonly classroomError = computed(() =>
-    this.classroom().trim().length > CLASSROOM_MAX_LENGTH
-      ? `Usá como máximo ${CLASSROOM_MAX_LENGTH} caracteres.`
-      : '',
-  );
+  readonly datesError = computed(() => {
+    this.i18n.lang();
+    const start = this.startDate();
+    const end = this.endDate();
+    if (!start || !end) return this.i18n.t('courses.settingsForm.errors.datesRequired');
+    return end < start ? this.i18n.t('courses.settingsForm.errors.endBeforeStart') : '';
+  });
+
+  readonly timesError = computed(() => {
+    this.i18n.lang();
+    const start = this.startTime();
+    const end = this.endTime();
+    return start && end && end <= start
+      ? this.i18n.t('courses.settingsForm.errors.timesOrder')
+      : '';
+  });
+
+  readonly classroomError = computed(() => {
+    this.i18n.lang();
+    return this.classroom().trim().length > CLASSROOM_MAX_LENGTH
+      ? this.i18n.t('courses.settingsForm.errors.maxLength', { max: CLASSROOM_MAX_LENGTH })
+      : '';
+  });
 
   readonly enrollmentDatesError = computed(() => {
+    this.i18n.lang();
     const start = this.enrollmentStartDate();
     const end = this.enrollmentDeadline();
     if (start && end && end < start) {
-      return 'El cierre de la inscripción no puede ser anterior a su apertura.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineBeforeOpen');
     }
     if (end && this.endDate() && end > this.endDate()) {
-      return 'La inscripción tiene que cerrar antes de que termine la cursada.';
+      return this.i18n.t('courses.cohortForm.errors.deadlineAfterEnd');
     }
     return '';
   });
@@ -461,10 +493,11 @@ export class CohortSettingsFormComponent {
   });
 
   readonly maxStudentsError = computed(() => {
+    this.i18n.lang();
     const value = this.parsedMaxStudents();
     if (value === null) return '';
     return Number.isNaN(value) || value < 1 || value > MAX_STUDENTS_LIMIT
-      ? `Ingresá un número entero entre 1 y ${MAX_STUDENTS_LIMIT}.`
+      ? this.i18n.t('courses.settingsForm.errors.maxStudentsRange', { max: MAX_STUDENTS_LIMIT })
       : '';
   });
 
@@ -514,23 +547,41 @@ export class CohortSettingsFormComponent {
   );
 
   /** Settings as currently typed in the form. */
-  private readonly currentSettings = computed<CohortSettings>(() => ({
-    displayName: this.displayName().trim(),
-    description: this.description().trim(),
-    color: this.color(),
-    modality: this.modality() as CohortModality | '',
-    startTime: this.startTime(),
-    endTime: this.endTime(),
-    classroom: this.classroom().trim(),
-    enrollmentStartDate: this.enrollmentStartDate(),
-    enrollmentDeadline: this.enrollmentDeadline(),
-    maxStudents: this.parsedMaxStudents(),
-    tags: this.parsedTags(),
-    visibility: this.visibility(),
-    invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
-    registrationAlertDays: this.parsedRegistrationAlertDays(),
-    gitOrganization: this.gitOrganization().trim(),
-  }));
+  private readonly currentSettings = computed<CohortSettings>(() => {
+    const saved = this.settings();
+    const shortDesc = this.shortDescription().trim();
+    const longDesc = this.longDescription().trim();
+    const rawDesc = this.description().trim();
+
+    let desc = rawDesc;
+    if (
+      shortDesc !== (saved.shortDescription || '') ||
+      longDesc !== (saved.longDescription || '')
+    ) {
+      desc = shortDesc || longDesc || rawDesc;
+    }
+
+    return {
+      displayName: this.displayName().trim(),
+      description: desc,
+      shortDescription: shortDesc,
+      longDescription: longDesc,
+      generalLinks: this.generalLinks(),
+      color: this.color(),
+      modality: this.modality() as CohortModality | '',
+      startTime: this.startTime(),
+      endTime: this.endTime(),
+      classroom: this.classroom().trim(),
+      enrollmentStartDate: this.enrollmentStartDate(),
+      enrollmentDeadline: this.enrollmentDeadline(),
+      maxStudents: this.parsedMaxStudents(),
+      tags: this.parsedTags(),
+      visibility: this.visibility(),
+      invitationLinkTtlHours: this.parsedInvitationLinkTtl(),
+      registrationAlertDays: this.parsedRegistrationAlertDays(),
+      gitOrganization: this.gitOrganization().trim(),
+    };
+  });
 
   /** Fields that differ from the saved configuration, ready to send to the backend. */
   readonly changes = computed<UpdateCohortConfigurationRequest>(() => {
@@ -544,6 +595,12 @@ export class CohortSettingsFormComponent {
         const savedTags = saved.tags || [];
         if (JSON.stringify(currentTags) !== JSON.stringify(savedTags)) {
           settings['tags'] = currentTags.length === 0 ? null : currentTags;
+        }
+      } else if (key === 'generalLinks') {
+        const currentLinks = current.generalLinks || [];
+        const savedLinks = saved.generalLinks || [];
+        if (JSON.stringify(currentLinks) !== JSON.stringify(savedLinks)) {
+          settings['generalLinks'] = currentLinks;
         }
       } else if (key === 'invitationLinkTtlHours' || key === 'registrationAlertDays') {
         // The form shows the product default when the cohort stores none, so
@@ -587,7 +644,7 @@ export class CohortSettingsFormComponent {
       this.invitationLinkTtlError() ||
       this.registrationAlertDaysError()
     ) {
-      this.submitHint.set('Revisá los campos marcados antes de guardar.');
+      this.submitHint.set(this.i18n.t('courses.settingsForm.reviewFields'));
       return;
     }
     if (!this.hasChanges()) {
@@ -602,6 +659,9 @@ export class CohortSettingsFormComponent {
     const saved = this.settings();
     this.displayName.set(saved.displayName);
     this.description.set(saved.description);
+    this.shortDescription.set(saved.shortDescription ?? '');
+    this.longDescription.set(saved.longDescription ?? saved.description);
+    this.generalLinks.set(saved.generalLinks ?? []);
     this.color.set(saved.color);
     this.visibility.set(saved.visibility);
     this.tags.set((saved.tags || []).join(', '));

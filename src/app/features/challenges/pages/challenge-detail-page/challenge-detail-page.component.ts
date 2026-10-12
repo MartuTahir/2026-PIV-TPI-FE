@@ -13,8 +13,6 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { EMPTY, Observable, map, switchMap, tap } from 'rxjs';
-
 import {
   GenericBadge,
   GenericButton,
@@ -25,16 +23,13 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericSwitch,
+  GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
-import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
-import { CoursesService } from '../../../courses/data-access/courses.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { DesafioPublishService } from '../../data-access/desafio-publish.service';
 import {
   ChallengeDifficulty,
   ChallengeStatus,
@@ -45,11 +40,6 @@ import {
   CHALLENGE_SETTINGS_DEFAULTS,
   resolveChallengeSettings,
 } from '../../types/challenge-settings';
-import { PublishDesafioRequest, PublishDesafioResponse } from '../../types/desafio-publish.model';
-import {
-  ChallengePublishMessageComponent,
-  ChallengePublishMessagePayload,
-} from '../../ui/challenge-publish-message/challenge-publish-message.component';
 import { ChallengeFormTabsComponent } from '../../ui/challenge-form-tabs/challenge-form-tabs.component';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
 import {
@@ -68,7 +58,6 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
   standalone: true,
   imports: [
     ChallengeFormTabsComponent,
-    ChallengePublishMessageComponent,
     ChallengeSettingsFormComponent,
     GenericBadge,
     GenericButton,
@@ -79,7 +68,7 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
     GenericInput,
     GenericSelect,
     GenericSpinner,
-    GenericSwitch,
+    GenericCheckbox,
     GenericTextarea,
   ],
   templateUrl: './challenge-detail-page.component.html',
@@ -92,9 +81,6 @@ export class ChallengeDetailPageComponent {
   private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
-  private readonly coursesService = inject(CoursesService);
-  private readonly desafioPublishService = inject(DesafioPublishService);
-  private readonly auth = inject(AuthService);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 
   /** Route input parameter binding */
@@ -131,7 +117,7 @@ export class ChallengeDetailPageComponent {
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
 
   setTab(id: string): void {
-    if (!this.isSubmitting()) this.activeTab.set(id);
+    if (!this.isSubmitting() && !this.publishing()) this.activeTab.set(id);
   }
 
   /** Difficulty dropdown options */
@@ -181,160 +167,52 @@ export class ChallengeDetailPageComponent {
     };
   });
 
-  /* Challenge publication (HU2/5, Tema 11). */
-
-  /** Cohorts owned by the authenticated docente, fed into the cohort select. */
-  private readonly myCohortsResource = this.coursesService.getMyCohortsResource();
-
-  /** Options for the cohort ("comisión") `GenericSelect`. */
-  readonly cohortOptions = computed<GenericSelectOption[]>(() =>
-    (this.myCohortsResource.value()?.content ?? []).map(cohort => ({
-      value: cohort.id,
-      label: cohort.courseBaseName,
-    })),
-  );
-
-  readonly selectedCohortId = signal('');
-  readonly dueDate = signal('');
-  readonly stagedMessage = signal<ChallengePublishMessagePayload | null>(null);
-
   readonly publishing = signal(false);
   readonly publishError = signal<string | null>(null);
-  readonly notifyError = signal<string | null>(null);
   readonly publishSuccessMessage = signal<string | null>(null);
 
-  /**
-   * Payload kept when the status flip succeeded but the notification failed, so
-   * the retry re-notifies instead of publishing an already published challenge.
-   */
-  readonly pendingNotification = signal<{ id: string; request: PublishDesafioRequest } | null>(
-    null,
-  );
-
-  /** Only shown for a still-unpublished challenge, or while a failed notification awaits retry. */
-  readonly showPublishSection = computed(
-    () => this.resolvedChallenge()?.status === 'DRAFT' || this.pendingNotification() !== null,
-  );
+  readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 
   readonly canPublish = computed(
-    () => !!this.selectedCohortId() && !!this.dueDate() && !this.publishing(),
+    () =>
+      this.showPublishSection() &&
+      !!this.challengeId() &&
+      !this.catalogResource.isLoading() &&
+      !this.publishing() &&
+      !this.isSubmitting(),
   );
 
-  /** A retry needs no inputs: it reuses the payload of the challenge it already published. */
-  readonly canTriggerPublish = computed(
-    () => this.pendingNotification() !== null || this.canPublish(),
-  );
-
-  readonly publishButtonLabelKey = computed(() => {
-    if (this.publishing()) {
-      return 'challengeForm.publishing';
-    }
-    return this.pendingNotification()
-      ? 'challengeForm.retryNotification'
-      : 'challengeForm.publishTitle';
-  });
-
-  /**
-   * Publishes the challenge: pages through the chosen cohort's validated,
-   * active enrollments to build the student list, flips the challenge's status
-   * to `PUBLISHED`, and only then fires the notification with whatever message
-   * was staged (or the backend's own fallback). Publishing first keeps a
-   * notification failure from leaving a draft challenge behind.
-   */
+  /** Publishes the saved definition in Motor without notifying students. */
   onPublishChallenge(): void {
-    const pending = this.pendingNotification();
-    if (pending) {
-      this.runPublish(this.notifyStudents(pending.id, pending.request));
-      return;
-    }
-    if (!this.canPublish()) {
-      return;
-    }
-    const challenge = this.resolvedChallenge();
     const id = this.challengeId();
-    const currentUser = this.auth.currentUser();
-    if (!challenge || !id || !currentUser) {
-      this.publishError.set(this.i18n.t('challengeForm.errors.publishContext'));
+    if (!id || !this.canPublish()) {
       return;
     }
 
-    const cohortId = this.selectedCohortId();
-    const dueDateIso = new Date(this.dueDate()).toISOString();
-    const sanitizedText = this.stagedMessage()?.sanitizedText;
-
-    this.runPublish(
-      this.desafioPublishService.getValidatedActiveStudentIds(cohortId).pipe(
-        switchMap(studentUserIds => {
-          if (studentUserIds.length === 0) {
-            this.publishError.set(this.i18n.t('challengeForm.errors.publishRoster'));
-            return EMPTY;
-          }
-          const request: PublishDesafioRequest = {
-            docenteId: currentUser.id,
-            comisionId: cohortId,
-            title: challenge.title,
-            dueDate: dueDateIso,
-            ...(sanitizedText ? { customNotificationText: sanitizedText } : {}),
-            studentUserIds,
-          };
-          return this.service
-            .updateChallengeStatus(id, 'PUBLISHED')
-            .pipe(map(() => ({ id, request })));
-        }),
-        switchMap(({ id: publishedId, request }) => this.notifyStudents(publishedId, request)),
-      ),
-    );
-  }
-
-  /** Runs a publish flow, reporting the failure next to the step that failed. */
-  private runPublish(flow: Observable<PublishDesafioResponse>): void {
     this.publishing.set(true);
     this.publishError.set(null);
-    this.notifyError.set(null);
     this.publishSuccessMessage.set(null);
 
-    flow.subscribe({
-      next: publishResponse => {
-        this.publishing.set(false);
-        this.pendingNotification.set(null);
-        this.publishSuccessMessage.set(
-          this.i18n.t('challengeForm.publishSuccess', { count: publishResponse.notifiedCount }),
+    this.service.updateChallengeStatus(id, 'PUBLISHED').subscribe({
+      next: published => {
+        // Hide the action using the PATCH response, without waiting for a fresh GET.
+        this.catalogResource.value.update(catalog =>
+          catalog
+            ? { ...catalog, status: published.status, currentVersion: published.currentVersion }
+            : catalog,
         );
+        this.publishSuccessMessage.set(this.i18n.t('challengeForm.publishSuccess'));
+        this.publishing.set(false);
         this.versionsResource.reload();
         this.catalogResource.reload();
       },
       error: (err: unknown) => {
         this.publishing.set(false);
-        if (this.pendingNotification()) {
-          this.notifyError.set(
-            challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publishNotify')),
-          );
-          return;
-        }
-        this.publishError.set(this.extractPublishErrorDetail(err));
-      },
-      complete: () => {
-        this.publishing.set(false);
+        this.publishError.set(
+          challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish')),
+        );
       },
     });
-  }
-
-  /**
-   * Notifies the cohort of a challenge that is already published, keeping the
-   * payload on failure so the retry does not publish the challenge twice.
-   */
-  private notifyStudents(
-    id: string,
-    request: PublishDesafioRequest,
-  ): Observable<PublishDesafioResponse> {
-    return this.desafioPublishService
-      .publish(id, request)
-      .pipe(tap({ error: () => this.pendingNotification.set({ id, request }) }));
-  }
-
-  /** Extracts a user-facing message from the interceptor's ApiError. */
-  private extractPublishErrorDetail(err: unknown): string {
-    return challengeErrorMessage(err, this.i18n.t('challengeForm.errors.publish'));
   }
 
   /** Title of the challenge as saved in the backend (does not mutate while editing in the form) */
@@ -430,7 +308,23 @@ export class ChallengeDetailPageComponent {
         this.loadedChallengeId.set(id ?? null);
         this.isFormInitialized.set(true);
         const requestedTab = this.tab();
-        if (requestedTab && isChallengeFormPanel(requestedTab)) this.activeTab.set(requestedTab);
+        if (
+          requestedTab &&
+          isChallengeFormPanel(requestedTab) &&
+          (requestedTab !== 'publish' || this.showPublishSection())
+        ) {
+          this.activeTab.set(requestedTab);
+        }
+      }
+      if (challenge && this.activeTab() === 'publish' && !this.showPublishSection()) {
+        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
+        afterNextRender(
+          () =>
+            this.host.nativeElement
+              .querySelector<HTMLElement>('#challenge-form-tab-basic')
+              ?.focus(),
+          { injector: this.injector },
+        );
       }
     });
   }
@@ -446,7 +340,7 @@ export class ChallengeDetailPageComponent {
    * Submits the updated challenge definition.
    */
   onSubmit(): void {
-    if (!this.resolvedChallenge()) {
+    if (!this.resolvedChallenge() || this.isSubmitting() || this.publishing()) {
       return;
     }
     this.hasSubmitted.set(true);

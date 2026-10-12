@@ -1,13 +1,11 @@
 import { CourseStats } from '../../../core/ui/course-card/course-card.component';
-import { MyCohortSummary } from './course-cohort.models';
+import { readCohortSettings } from './cohort-settings.models';
+import { CurrentUserIdentity, extractTutorsList } from './cohort-tutors.util';
+import { CohortStatus, MyCohortSummary } from './course-cohort.models';
 
 /**
  * View models for the student "Mis Cursos" redesign
  * (`screen-cursos-alumno` mock).
- *
- * Built from `GET /course/course-cohorts/me` (`MyCohortSummary`). The mock's
- * gamified extras (progress, level, lives, pending challenges) have no backend
- * contract yet, so they are not modelled: the cards simply leave them out.
  */
 
 /** Cycle tabs of the student courses screen. */
@@ -16,18 +14,62 @@ export type StudentCourseTab = 'active' | 'history' | 'all';
 /** Ordering of the toolbar. `recent` keeps the source order. */
 export type StudentCourseSort = 'recent' | 'name';
 
+/** Gamification metrics of the student inside the course. Conforms to canonical CourseStats. */
+export interface StudentCourseStats extends CourseStats {
+  readonly level?: number;
+  readonly currentXp?: number;
+  readonly levelXp?: number;
+}
+
+/** Teaching staff member assigned to the cohort. */
+export interface StudentProfessor {
+  readonly id?: string;
+  readonly name: string;
+  readonly email?: string;
+  readonly role?: string;
+  readonly isCurrentUser?: boolean;
+}
+
+/** Visible section summary for the course card. */
+export interface StudentSectionPreview {
+  readonly id: string;
+  readonly title: string;
+  readonly description?: string;
+  readonly activitiesCount?: number;
+}
+
 /** Student course card of the grid and list views. */
 export interface StudentCourse {
   /** Course cohort id; the `:id` of `/roadmap/play/:id`. */
   readonly id: string;
-  /** Display name of the course (the base course name). */
+  /** Display name of the course (the base course name or cohort override). */
   readonly name: string;
+  /** Long or short description of the course. */
+  readonly description?: string;
   /** Cohort period as a readable date range. */
   readonly period: string;
   /** In `En curso` when true, in `Historial` when false. */
   readonly active: boolean;
-  /** XP, coins and lives of the student in the course; absent while unknown. */
-  readonly stats?: CourseStats | null;
+  /** Underlying lifecycle status. */
+  readonly status: CohortStatus;
+  /** Modality identifier (e.g. VIRTUAL, PRESENTIAL, HYBRID). */
+  readonly modality?: string;
+  /** Scheduled start time of the class (e.g. 18:30). */
+  readonly startTime?: string;
+  /** Scheduled end time of the class (e.g. 22:30). */
+  readonly endTime?: string;
+  /** Classroom name, room, or meet link. */
+  readonly classroom?: string;
+  /** Hex color or theme accent for the course card. */
+  readonly color?: string;
+  /** Configured tags of the cohort. */
+  readonly tags?: readonly string[];
+  /** Gamification stats (lives, XP, coins, level). */
+  readonly stats?: StudentCourseStats;
+  /** Teaching staff / professors. */
+  readonly professors?: readonly StudentProfessor[];
+  /** Visible sections and modules of the course. */
+  readonly sections?: readonly StudentSectionPreview[];
 }
 
 function formatDate(value: string): string {
@@ -35,17 +77,99 @@ function formatDate(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('es-AR');
 }
 
+/** Source accounting contract for mapping stats. Level/XP are optional as CourseBalance only guarantees coins and lives. */
+export interface CourseStatsSource {
+  readonly lives: number;
+  readonly maxLives: number;
+  readonly coins: number;
+  readonly xp?: number | null;
+  readonly level?: number;
+  readonly currentXp?: number;
+  readonly levelXp?: number;
+}
+
 /** Maps a cohort of the authenticated student onto the card model. */
 export function toStudentCourse(
   cohort: MyCohortSummary,
-  stats: CourseStats | null = null,
+  accounting?: CourseStatsSource | null,
+  professors?: readonly StudentProfessor[],
+  sections?: readonly StudentSectionPreview[],
+  currentUser?: CurrentUserIdentity | null,
 ): StudentCourse {
+  const parsedSettings = readCohortSettings(cohort.settings);
+  const rawCohort: Record<string, unknown> = cohort;
+  const nameVal = rawCohort['name'];
+  const rawCohortName =
+    typeof nameVal === 'string' && nameVal.trim().length > 0 ? nameVal.trim() : undefined;
+
+  const shortDescVal = rawCohort['shortDescription'] ?? rawCohort['short_description'];
+  const rawShortDesc =
+    typeof shortDescVal === 'string' && shortDescVal.trim().length > 0
+      ? shortDescVal.trim()
+      : undefined;
+
+  const descVal = rawCohort['description'];
+  const rawCohortDesc =
+    typeof descVal === 'string' && descVal.trim().length > 0 ? descVal.trim() : undefined;
+
+  const description =
+    rawShortDesc ??
+    (parsedSettings.description.length > 0 ? parsedSettings.description : rawCohortDesc);
+  const color = parsedSettings.color.length > 0 ? parsedSettings.color : undefined;
+  const modality = parsedSettings.modality.length > 0 ? parsedSettings.modality : undefined;
+  const startTime = parsedSettings.startTime.length > 0 ? parsedSettings.startTime : undefined;
+  const endTime = parsedSettings.endTime.length > 0 ? parsedSettings.endTime : undefined;
+  const classroom = parsedSettings.classroom.length > 0 ? parsedSettings.classroom : undefined;
+  const displayName = parsedSettings.displayName || (rawCohortName ?? cohort.courseBaseName);
+  const tags = parsedSettings.tags.length > 0 ? parsedSettings.tags : undefined;
+
+  const stats: StudentCourseStats | undefined = accounting
+    ? {
+        lives: accounting.lives,
+        maxLives: accounting.maxLives,
+        coins: accounting.coins,
+        xp: accounting.xp ?? null,
+        ...(accounting.level !== undefined ? { level: accounting.level } : {}),
+        ...(accounting.currentXp !== undefined ? { currentXp: accounting.currentXp } : {}),
+        ...(accounting.levelXp !== undefined ? { levelXp: accounting.levelXp } : {}),
+      }
+    : undefined;
+
+  const tutorsList = extractTutorsList(cohort.settings, currentUser);
+  const mappedProfessors: readonly StudentProfessor[] | undefined =
+    professors ??
+    (tutorsList.length > 0
+      ? tutorsList.map(t => ({
+          ...(t.id !== undefined ? { id: t.id } : {}),
+          name: t.name,
+          ...(t.email !== undefined ? { email: t.email } : {}),
+          ...(t.role !== undefined ? { role: t.role } : {}),
+          ...(t.isCurrentUser ? { isCurrentUser: true } : {}),
+        }))
+      : undefined);
+
+  const mappedSections: readonly StudentSectionPreview[] | undefined =
+    sections ??
+    (Array.isArray(cohort.settings?.['sections'])
+      ? (cohort.settings['sections'] as readonly StudentSectionPreview[])
+      : undefined);
+
   return {
     id: cohort.id,
-    name: cohort.courseBaseName,
+    name: displayName,
+    description,
     period: `${formatDate(cohort.startDate)} – ${formatDate(cohort.endDate)}`,
     active: cohort.status === 'ACTIVE',
-    stats: stats ?? undefined,
+    status: cohort.status,
+    color,
+    modality,
+    startTime,
+    endTime,
+    classroom,
+    tags,
+    stats,
+    professors: mappedProfessors,
+    sections: mappedSections,
   };
 }
 

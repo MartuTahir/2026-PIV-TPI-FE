@@ -4,6 +4,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
 import { LoggerService } from '../../../core/logger/logger.service';
+import { CohortContextFacade } from './cohort-context.facade';
 import { CohortMembershipService } from './cohort-membership.service';
 
 /** Route param carrying the Course Cohort identifier. */
@@ -20,6 +21,7 @@ export const ACCESS_DENIED_PATH = '/courses/access-denied';
  */
 export const cohortMembershipGuard: CanActivateFn = route => {
   const membershipService = inject(CohortMembershipService);
+  const cohortFacade = inject(CohortContextFacade);
   const router = inject(Router);
   const logger = inject(LoggerService);
 
@@ -30,7 +32,11 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   }
 
   return membershipService.getMembership(cohortId).pipe(
-    map(() => true),
+    map(membership => {
+      cohortFacade.setMembership(membership);
+      cohortFacade.loadCohort(cohortId);
+      return true;
+    }),
     catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
       if (!(error instanceof HttpErrorResponse) || error.status !== 403) {
         logger.error('Failed to resolve cohort membership', error);

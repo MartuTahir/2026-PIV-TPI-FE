@@ -8,41 +8,37 @@ export type CohortArchiveConflictCode =
   | 'PENDING_BLOCKING_QUIZZES'
   | 'OPEN_CHALLENGE_ATTEMPTS';
 
-const CONFLICT_MESSAGES: Readonly<Record<CohortArchiveConflictCode, string>> = {
-  COHORT_NOT_ACTIVE: 'Solo se puede archivar una cohorte que esté activa.',
-  PENDING_ENROLLMENTS:
-    'Hay solicitudes de matrícula pendientes. Aprobalas o rechazalas antes de archivar.',
-  MISSING_FINAL_ACADEMIC_STATUS:
-    'Hay alumnos sin situación académica final. Cargala para todos antes de archivar.',
-  PENDING_BLOCKING_QUIZZES:
-    'Hay alumnos que todavía no entregaron un cuestionario marcado como bloqueante.',
-  OPEN_CHALLENGE_ATTEMPTS:
-    'Hay desafíos con intentos abiertos o sin calificar en el Motor de Desafíos.',
-};
+const CONFLICT_CODES: readonly CohortArchiveConflictCode[] = [
+  'COHORT_NOT_ACTIVE',
+  'PENDING_ENROLLMENTS',
+  'MISSING_FINAL_ACADEMIC_STATUS',
+  'PENDING_BLOCKING_QUIZZES',
+  'OPEN_CHALLENGE_ATTEMPTS',
+];
 
 function isConflictCode(value: unknown): value is CohortArchiveConflictCode {
-  return typeof value === 'string' && value in CONFLICT_MESSAGES;
+  return typeof value === 'string' && (CONFLICT_CODES as readonly string[]).includes(value);
 }
 
-/** Maps a failed archive request to a message the user can act on. */
-export function archiveErrorMessage(error: HttpErrorResponse): string {
+/** Maps a failed archive request to the i18n key of a message the user can act on. */
+export function archiveErrorKey(error: HttpErrorResponse): string {
   const body: unknown = error.error;
   const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : null;
 
   if (error.status === 409 && isConflictCode(code)) {
-    return CONFLICT_MESSAGES[code];
+    return `courses.archiveErrors.${code}`;
   }
   switch (error.status) {
     case 403:
-      return 'No tenés permiso para archivar esta cohorte.';
+      return 'courses.archiveErrors.forbidden';
     case 404:
-      return 'La cohorte no existe o fue dada de baja.';
+      return 'courses.archiveErrors.notFound';
     case 409:
-      return 'La cohorte todavía no cumple los requisitos para archivarse.';
+      return 'courses.archiveErrors.conflict';
     case 503:
-      return 'El Motor de Desafíos no está disponible y no se puede confirmar que no haya desafíos abiertos. Intentá más tarde.';
+      return 'courses.archiveErrors.unavailable';
     default:
-      return 'No se pudo archivar la cohorte. Intentá nuevamente en unos minutos.';
+      return 'courses.archiveErrors.generic';
   }
 }
 

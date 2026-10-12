@@ -1,0 +1,646 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { Observable, catchError, concatMap, from, map, of, tap, toArray } from 'rxjs';
+
+import {
+  GenericBackLink,
+  GenericButton,
+  GenericCallout,
+  GenericEmptyState,
+  GenericSegmented,
+  GenericSegmentedOption,
+  GenericSkeleton,
+  GenericSubtitle,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TheoryTranslate } from '../../data-access/theory-translate';
+
+import {
+  DraftErrorView,
+  canApproveDraft,
+  canApproveQuestion,
+  describeDraftError,
+  withQuestion,
+} from '../../data-access/draft-review.rules';
+import {
+  DraftQuestion,
+  DraftQuestionReviewStatus,
+  DraftView,
+} from '../../data-access/question-generator.models';
+import { QuestionGeneratorService } from '../../data-access/question-generator.service';
+import {
+  ImportResult,
+  QuestionImportService,
+  importFailureReason,
+  importableQuestions,
+  summarizeImport,
+  toImportedItem,
+} from '../../data-access/question-import';
+import {
+  DraftQuestionAction,
+  DraftQuestionCardComponent,
+} from '../../ui/draft-question-card/draft-question-card.component';
+import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
+
+/** Filter of the question list. */
+export type DraftFilter = 'ALL' | DraftQuestionReviewStatus;
+
+/**
+ * Keeps the questions of a filter.
+ * @param questions the questions of the draft
+ * @param filter the selected filter
+ * @returns the questions to show, in position order
+ */
+export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter): DraftQuestion[] =>
+  questions
+    .filter(question => filter === 'ALL' || question.reviewStatus === filter)
+    .sort((a, b) => a.position - b.position);
+
+/**
+ * Review of a generated draft (HU86) and import of its approved questions into
+ * the bank (HU87). The draft belongs to llm-service: every action goes there,
+ * and the bank of Tema 04 only receives the approved questions when the
+ * professor imports them.
+ */
+@Component({
+  selector: 'app-draft-review-page',
+  imports: [
+    TPipe,
+    DraftQuestionCardComponent,
+    GenericBackLink,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericSegmented,
+    GenericSkeleton,
+    GenericSubtitle,
+    GenericTitle,
+    TheoryNavComponent,
+  ],
+  template: `
+    <app-theory-nav />
+    <main class="review-page">
+      <generic-back-link
+        href="/challenges/theoretical/generator"
+        [label]="'theoretical.draftReview.back' | t"
+      />
+      <header class="header">
+        <generic-title [level]="1">{{ 'theoretical.draftReview.title' | t }}</generic-title>
+        <generic-subtitle>{{ 'theoretical.draftReview.subtitle' | t }}</generic-subtitle>
+      </header>
+
+      <p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
+
+      @if (draftResource.isLoading() && !draft()) {
+        <div aria-busy="true">
+          <generic-skeleton variant="card" />
+          <p class="visually-hidden" role="status">{{ 'theoretical.draftReview.loading' | t }}</p>
+        </div>
+      } @else if (loadError(); as failure) {
+        <generic-empty-state
+          [title]="'theoretical.draftReview.loadErrorTitle' | t"
+          [description]="failure.message"
+        >
+          <generic-button action variant="secondary" (click)="draftResource.reload()">
+            {{ 'theoretical.draftReview.retry' | t }}
+          </generic-button>
+        </generic-empty-state>
+      } @else if (draft(); as current) {
+        <section class="toolbar" aria-labelledby="version-heading">
+          <h2 id="version-heading" class="section-title">
+            {{
+              'theoretical.draftReview.versionHeading'
+                | t
+                  : {
+                      version: current.version,
+                      status: ('theoretical.draftReview.versionStatus.' + current.status | t),
+                    }
+            }}
+          </h2>
+          <p class="counts">
+            {{
+              'theoretical.draftReview.counts'
+                | t
+                  : {
+                      pending: current.counts.pending,
+                      approved: current.counts.approved,
+                      discarded: current.counts.discarded,
+                    }
+            }}
+          </p>
+          <div class="toolbar-actions">
+            @if (current.status === 'IN_REVIEW') {
+              <generic-button
+                variant="ghost"
+                [disabled]="working() || approvablePending().length === 0"
+                (click)="approveAllPending()"
+              >
+                {{ 'theoretical.draftReview.approvePending' | t }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                [disabled]="working() || !draftApprovable()"
+                (click)="approveDraft(false)"
+              >
+                {{ 'theoretical.draftReview.approveSet' | t }}
+              </generic-button>
+            } @else {
+              <generic-button variant="secondary" [disabled]="working()" (click)="openVersion()">
+                {{ 'theoretical.draftReview.openVersion' | t }}
+              </generic-button>
+            }
+          </div>
+          @if (current.status === 'IN_REVIEW' && !draftApprovable()) {
+            <p class="hint">{{ 'theoretical.draftReview.approvalHint' | t }}</p>
+          }
+          @if (current.status === 'APPROVED') {
+            <p class="hint">{{ 'theoretical.draftReview.approvedHint' | t }}</p>
+          }
+        </section>
+
+        @if (actionError(); as failure) {
+          <generic-callout
+            tone="danger"
+            [title]="'theoretical.draftReview.actionError' | t"
+            [live]="true"
+          >
+            <p>{{ failure.message }}</p>
+            @if (failure.conflict === 'retired_sources') {
+              <generic-button
+                action
+                variant="danger"
+                [disabled]="working()"
+                (click)="approveDraft(true)"
+              >
+                {{ 'theoretical.draftReview.approveAnyway' | t }}
+              </generic-button>
+            }
+          </generic-callout>
+        }
+
+        @if (current.status === 'APPROVED') {
+          <section class="import" aria-labelledby="import-heading">
+            <h2 id="import-heading" class="section-title">
+              {{ 'theoretical.draftReview.importTitle' | t }}
+            </h2>
+            <p>
+              {{ 'theoretical.draftReview.importHint' | t: { count: importable().length } }}
+            </p>
+            <div class="toolbar-actions">
+              <generic-button
+                variant="primary"
+                [disabled]="importing() || importable().length === 0"
+                (click)="importApproved()"
+              >
+                {{
+                  (importing()
+                    ? 'theoretical.draftReview.importing'
+                    : 'theoretical.draftReview.importButton'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+            @if (importing()) {
+              <p role="status">
+                {{
+                  'theoretical.draftReview.importProgress'
+                    | t: { current: importedCount(), total: importable().length }
+                }}
+              </p>
+            }
+            @if (importSummary(); as summary) {
+              <generic-callout
+                [tone]="summary.failed.length > 0 ? 'warning' : 'success'"
+                [title]="'theoretical.draftReview.importDone' | t"
+                [live]="true"
+              >
+                <ul class="summary">
+                  <li>
+                    {{ 'theoretical.draftReview.createdCount' | t: { count: summary.created } }}
+                  </li>
+                  <li>
+                    {{ 'theoretical.draftReview.existingCount' | t: { count: summary.existing } }}
+                  </li>
+                  @for (failure of summary.failed; track failure.position) {
+                    <li>
+                      {{
+                        'theoretical.draftReview.importFailure'
+                          | t: { position: failure.position, reason: failure.reason ?? '' }
+                      }}
+                    </li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+          </section>
+        }
+
+        <section class="questions" aria-labelledby="questions-heading">
+          <h2 id="questions-heading" class="section-title">
+            {{ 'theoretical.draftReview.questions' | t }}
+          </h2>
+          <generic-segmented
+            [label]="'theoretical.draftReview.filter' | t"
+            [options]="filterOptions()"
+            [value]="filter()"
+            (valueChange)="setFilter($event)"
+          />
+          @if (shown().length === 0) {
+            <generic-empty-state
+              [title]="'theoretical.draftReview.filterEmpty' | t"
+              [description]="'theoretical.draftReview.filterHint' | t"
+            />
+          } @else {
+            <ul class="question-list">
+              @for (question of shown(); track question.id) {
+                <li>
+                  <app-draft-question-card
+                    [question]="question"
+                    [editable]="current.status === 'IN_REVIEW'"
+                    [busy]="busyIds().has(question.id)"
+                    [highlighted]="highlightedIds().has(question.id)"
+                    (action)="act(question, $event)"
+                  />
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </main>
+  `,
+  styles: [
+    `
+      .review-page {
+        display: grid;
+        gap: 1.5rem;
+        max-width: 60rem;
+      }
+
+      .header,
+      .toolbar,
+      .import,
+      .questions {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      .section-title {
+        margin: 0;
+        font-size: 1.125rem;
+        color: var(--tpi-text);
+      }
+
+      .counts,
+      .hint {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+      }
+
+      .toolbar-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .question-list,
+      .summary {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DraftReviewPageComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly t: TheoryTranslate = (key, params) => {
+    this.i18n.lang();
+    return this.i18n.t(key, params);
+  };
+
+  private readonly generator = inject(QuestionGeneratorService);
+  private readonly importer = inject(QuestionImportService);
+
+  /** The cohort of the request, from the route. */
+  readonly cohortId = input.required<string>();
+  /** The generation request, from the route. */
+  readonly requestId = input.required<string>();
+
+  /** The latest version of the draft (E4). */
+  protected readonly draftResource = this.generator.draftResource(
+    () => this.cohortId(),
+    () => this.requestId(),
+  );
+
+  /** The draft shown: the last one read, updated with each answer of llm-service. */
+  protected readonly draft = linkedSignal<DraftView | undefined>(() =>
+    this.draftResource.hasValue() ? this.draftResource.value() : undefined,
+  );
+
+  protected readonly loadError = computed<DraftErrorView | null>(() =>
+    this.draftResource.error() ? describeDraftError(this.draftResource.error(), this.t) : null,
+  );
+
+  protected readonly filter = signal<DraftFilter>('ALL');
+
+  protected readonly filterOptions = computed<GenericSegmentedOption[]>(() => {
+    const counts = this.draft()?.counts;
+    return [
+      {
+        value: 'ALL',
+        label: this.t('theoretical.draftReview.filters.all'),
+        count: this.draft()?.questions.length ?? 0,
+      },
+      {
+        value: 'PENDING',
+        label: this.t('theoretical.draftReview.filters.pending'),
+        count: counts?.pending ?? 0,
+      },
+      {
+        value: 'APPROVED',
+        label: this.t('theoretical.draftReview.filters.approved'),
+        count: counts?.approved ?? 0,
+      },
+      {
+        value: 'DISCARDED',
+        label: this.t('theoretical.draftReview.filters.discarded'),
+        count: counts?.discarded ?? 0,
+      },
+    ];
+  });
+
+  protected readonly shown = computed(() =>
+    filterQuestions(this.draft()?.questions ?? [], this.filter()),
+  );
+
+  /** Questions with an action in flight. */
+  protected readonly busyIds = signal<ReadonlySet<string>>(new Set());
+
+  /** Questions the professor has to look at after a rejected approval. */
+  protected readonly highlightedIds = signal<ReadonlySet<string>>(new Set());
+
+  /** Whether an action on the whole draft is in flight. */
+  protected readonly working = signal(false);
+
+  protected readonly actionError = signal<DraftErrorView | null>(null);
+
+  /** Result of the last action, for screen readers. */
+  protected readonly announcement = signal('');
+
+  protected readonly draftApprovable = computed(() => {
+    const current = this.draft();
+    return current !== undefined && canApproveDraft(current);
+  });
+
+  protected readonly approvablePending = computed(() =>
+    (this.draft()?.questions ?? []).filter(
+      question => question.reviewStatus === 'PENDING' && canApproveQuestion(question),
+    ),
+  );
+
+  protected readonly importable = computed(() => {
+    const current = this.draft();
+    return current ? importableQuestions(current) : [];
+  });
+
+  protected readonly importing = signal(false);
+  protected readonly importedCount = signal(0);
+  private readonly importResults = signal<ImportResult[] | null>(null);
+  protected readonly importSummary = computed(() => {
+    const results = this.importResults();
+    return results ? summarizeImport(results) : null;
+  });
+
+  protected setFilter(value: string): void {
+    this.filter.set(value as DraftFilter);
+  }
+
+  /** Runs what the professor asked on one question (E5, E6, E7). */
+  protected act(question: DraftQuestion, action: DraftQuestionAction): void {
+    const cohortId = this.cohortId();
+    const requestId = this.requestId();
+    let call: Observable<DraftQuestion>;
+    let done: string;
+    switch (action.kind) {
+      case 'review':
+        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status);
+        done = this.t('theoretical.draftReview.announcements.reviewed', {
+          position: question.position,
+          status: this.t('theoretical.draftReview.status.' + action.status),
+        });
+        break;
+      case 'edit':
+        call = this.generator.editQuestion(cohortId, requestId, question.id, action.edit);
+        done = this.t('theoretical.draftReview.announcements.saved', {
+          position: question.position,
+        });
+        break;
+      case 'regenerate':
+        call = this.generator.regenerateQuestion(cohortId, requestId, question.id);
+        done = this.t('theoretical.draftReview.announcements.regenerated', {
+          position: question.position,
+        });
+        break;
+    }
+    this.setBusy(question.id, true);
+    this.actionError.set(null);
+    call.subscribe({
+      next: updated => {
+        this.setBusy(question.id, false);
+        this.draft.update(current => (current ? withQuestion(current, updated) : current));
+        this.unhighlight(question.id);
+        this.announcement.set(done);
+      },
+      error: (error: unknown) => {
+        this.setBusy(question.id, false);
+        // A regeneration cut by the gateway (504) may still have finished: read the draft again.
+        if (error instanceof HttpErrorResponse && error.status === 504) {
+          this.draftResource.reload();
+        }
+        this.actionError.set(describeDraftError(error, this.t));
+      },
+    });
+  }
+
+  /** Approves every pending question that can be approved, one by one. */
+  protected approveAllPending(): void {
+    const pending = this.approvablePending();
+    if (pending.length === 0) {
+      return;
+    }
+    this.working.set(true);
+    this.actionError.set(null);
+    from(pending)
+      .pipe(
+        concatMap(question =>
+          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, 'APPROVED'),
+        ),
+      )
+      .subscribe({
+        next: updated =>
+          this.draft.update(current => (current ? withQuestion(current, updated) : current)),
+        error: (error: unknown) => {
+          this.working.set(false);
+          this.actionError.set(describeDraftError(error, this.t));
+        },
+        complete: () => {
+          this.working.set(false);
+          this.announcement.set(
+            this.t('theoretical.draftReview.announcements.approvedCount', {
+              count: pending.length,
+            }),
+          );
+        },
+      });
+  }
+
+  /**
+   * Approves the whole set (E8).
+   * @param acknowledgeRetiredSources whether the professor accepts questions from retired material
+   */
+  protected approveDraft(acknowledgeRetiredSources: boolean): void {
+    this.working.set(true);
+    this.actionError.set(null);
+    this.generator
+      .approveDraft(
+        this.cohortId(),
+        this.requestId(),
+        acknowledgeRetiredSources ? { acknowledgeRetiredSources: true } : {},
+      )
+      .subscribe({
+        next: approved => {
+          this.working.set(false);
+          this.draft.set(approved);
+          this.highlightedIds.set(new Set());
+          this.announcement.set(this.t('theoretical.draftReview.announcements.approvedSet'));
+        },
+        error: (error: unknown) => {
+          this.working.set(false);
+          const failure = describeDraftError(error, this.t);
+          this.actionError.set(failure);
+          this.highlightedIds.set(new Set(failure.questionIds));
+        },
+      });
+  }
+
+  /** Opens a new version in review from the approved one (E9). */
+  protected openVersion(): void {
+    this.working.set(true);
+    this.actionError.set(null);
+    this.generator.openDraftVersion(this.cohortId(), this.requestId()).subscribe({
+      next: opened => {
+        this.working.set(false);
+        this.draft.set(opened);
+        this.importResults.set(null);
+        this.announcement.set(
+          this.t('theoretical.draftReview.announcements.version', { version: opened.version }),
+        );
+      },
+      error: (error: unknown) => {
+        this.working.set(false);
+        const failure = describeDraftError(error, this.t);
+        // version_in_review_exists: there is already one, so load it.
+        if (failure.conflict === 'version_in_review_exists') {
+          this.draftResource.reload();
+          this.announcement.set(failure.message);
+          return;
+        }
+        this.actionError.set(failure);
+      },
+    });
+  }
+
+  /** Imports the approved questions into the bank, one by one (HU87). */
+  protected importApproved(): void {
+    const questions = this.importable();
+    const generationRequestId = this.requestId();
+    if (questions.length === 0 || this.importing()) {
+      return;
+    }
+    this.importing.set(true);
+    this.importedCount.set(0);
+    this.importResults.set(null);
+    from(questions)
+      .pipe(
+        concatMap(question => {
+          const request = toImportedItem(question, generationRequestId);
+          const result: Observable<ImportResult> = request
+            ? this.importer.importItem(request).pipe(
+                map(({ created }): ImportResult => ({
+                  position: question.position,
+                  outcome: created ? 'created' : 'existing',
+                })),
+                catchError((error: unknown) =>
+                  of<ImportResult>({
+                    position: question.position,
+                    outcome: 'failed',
+                    reason: importFailureReason(error, this.t),
+                  }),
+                ),
+              )
+            : of<ImportResult>({
+                position: question.position,
+                outcome: 'unsupported',
+                reason: this.t('theoretical.draftReview.importErrors.unsupported'),
+              });
+          return result.pipe(tap(() => this.importedCount.update(count => count + 1)));
+        }),
+        toArray(),
+      )
+      .subscribe(results => {
+        this.importing.set(false);
+        this.importResults.set(results);
+        const summary = summarizeImport(results);
+        this.announcement.set(
+          this.t('theoretical.draftReview.announcements.imported', {
+            created: summary.created,
+            existing: summary.existing,
+            failed: summary.failed.length,
+          }),
+        );
+      });
+  }
+
+  private setBusy(questionId: string, busy: boolean): void {
+    this.busyIds.update(current => {
+      const next = new Set(current);
+      if (busy) {
+        next.add(questionId);
+      } else {
+        next.delete(questionId);
+      }
+      return next;
+    });
+  }
+
+  private unhighlight(questionId: string): void {
+    this.highlightedIds.update(current => {
+      const next = new Set(current);
+      next.delete(questionId);
+      return next;
+    });
+  }
+}

@@ -11,7 +11,7 @@ import { QuizBankItemComponent } from './quiz-bank-item.component';
     <ul>
       <li
         app-quiz-bank-item
-        statement="¿Qué es un signal?"
+        [statement]="statement()"
         typeLabel="Opción múltiple"
         modalityLabel="Teórico"
         [added]="added()"
@@ -23,6 +23,7 @@ import { QuizBankItemComponent } from './quiz-bank-item.component';
   `,
 })
 class HostComponent {
+  readonly statement = signal('¿Qué es un signal?');
   readonly added = signal(false);
   adds = 0;
 }
@@ -42,6 +43,13 @@ describe('QuizBankItemComponent', () => {
     expect(host.querySelector('h3')?.textContent).toContain('¿Qué es un signal?');
     expect(host.textContent).toContain('Opción múltiple');
     expect(host.querySelector('.projected')).not.toBeNull();
+  });
+
+  it('titles the question with its text, leaving the code for the preview', () => {
+    fixture.componentInstance.statement.set('¿Qué imprime?\n\n```java\nprint(1);\n```');
+    fixture.detectChanges();
+
+    expect(host.querySelector('h3')?.textContent?.trim()).toBe('¿Qué imprime?');
   });
 
   it('emits add until the question is already part of the quiz', () => {

@@ -1,13 +1,32 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCoursesComponent } from './student-courses.component';
 
 const COURSES: readonly StudentCourse[] = [
-  { id: 'c-1', name: 'Metodología de Sistemas II', period: '1/3/2026 – 30/6/2026', active: true },
-  { id: 'c-2', name: 'Programación IV', period: '1/3/2026 – 30/6/2026', active: true },
-  { id: 'c-3', name: 'Legislación', period: '1/3/2025 – 30/6/2025', active: false },
+  {
+    id: 'c-1',
+    name: 'Metodología de Sistemas II',
+    period: '1/3/2026 – 30/6/2026',
+    active: true,
+    status: 'ACTIVE',
+  },
+  {
+    id: 'c-2',
+    name: 'Programación IV',
+    period: '1/3/2026 – 30/6/2026',
+    active: true,
+    status: 'ACTIVE',
+  },
+  {
+    id: 'c-3',
+    name: 'Legislación',
+    period: '1/3/2025 – 30/6/2025',
+    active: false,
+    status: 'ARCHIVED',
+  },
 ];
 
 describe('StudentCoursesComponent', () => {
@@ -23,8 +42,8 @@ describe('StudentCoursesComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideRouter([])],
       imports: [StudentCoursesComponent],
-      providers: [provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCoursesComponent);
     fixture.componentRef.setInput('courses', COURSES);
@@ -35,7 +54,7 @@ describe('StudentCoursesComponent', () => {
   it('renders the header with the active tab subtitle', () => {
     expect(element().textContent).toContain('Mis Cursos');
     expect(element().textContent).toContain('activas en curso');
-    expect(element().textContent).toContain('Ir a Desafíos');
+    expect(element().textContent).not.toContain('Ir a Desafíos');
   });
 
   it('shows only the active courses by default', () => {
@@ -100,5 +119,15 @@ describe('StudentCoursesComponent', () => {
     fixture.detectChanges();
 
     expect(visibleCount()).toBe(2);
+  });
+
+  it('emits homeClicked when breadcrumb home is clicked', () => {
+    let clicked = false;
+    fixture.componentInstance.homeClicked.subscribe(() => {
+      clicked = true;
+    });
+
+    fixture.componentInstance.goHome();
+    expect(clicked).toBe(true);
   });
 });

@@ -180,9 +180,11 @@ export function toSectionPaginatedResponse(
  * conveyed by color alone (icon + text label + screen-reader label).
  */
 export interface VisibilityConfig {
+  /** i18n key of the visible label. */
   label: string;
   tone: 'green' | 'neutral';
   icon: 'check' | 'lock';
+  /** i18n key of the screen-reader label. */
   ariaLabel: string;
 }
 
@@ -192,15 +194,15 @@ export interface VisibilityConfig {
 export function visibilityConfig(isVisible: boolean): VisibilityConfig {
   return isVisible
     ? {
-        label: 'Visible',
+        label: 'courses.visibility.visible',
         tone: 'green',
         icon: 'check',
-        ariaLabel: 'Visibilidad: visible para los estudiantes',
+        ariaLabel: 'courses.visibility.visibleAria',
       }
     : {
-        label: 'Oculta',
+        label: 'courses.visibility.hidden',
         tone: 'neutral',
         icon: 'lock',
-        ariaLabel: 'Visibilidad: oculta para los estudiantes',
+        ariaLabel: 'courses.visibility.hiddenAria',
       };
 }

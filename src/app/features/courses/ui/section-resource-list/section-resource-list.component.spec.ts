@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
 import { SectionResourceListComponent } from './section-resource-list.component';
 
@@ -22,6 +23,7 @@ describe('SectionResourceListComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: [provideSpanishI18n()],
       imports: [SectionResourceListComponent],
     }).compileComponents();
     fixture = TestBed.createComponent(SectionResourceListComponent);

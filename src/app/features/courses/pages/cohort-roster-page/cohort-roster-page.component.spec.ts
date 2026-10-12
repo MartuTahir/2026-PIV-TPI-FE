@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 import { BLOB_SAVER } from '../../data-access/blob-saver';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -105,6 +106,7 @@ describe('CohortRosterPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortRosterPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: RosterFacade, useValue: facade },
         { provide: CohortContextFacade, useValue: cohortFacade },

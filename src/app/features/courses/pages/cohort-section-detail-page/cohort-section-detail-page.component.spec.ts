@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
@@ -70,6 +71,7 @@ describe('CohortSectionDetailPageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CohortSectionDetailPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: SectionsService, useValue: service },
         { provide: CohortContextFacade, useValue: new FacadeStub() },
@@ -113,7 +115,19 @@ describe('CohortSectionDetailPageComponent', () => {
     };
 
     component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
+  });
+
+  it('navigates to roadmap when openInRoadmap is called', () => {
+    const router = TestBed.inject(Router);
+    let navigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    component.openInRoadmap();
+    expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
   });
 
   it('toggles subsection disclosure state', () => {
