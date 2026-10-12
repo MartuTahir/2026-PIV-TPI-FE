@@ -102,10 +102,8 @@ describe('validateParameterValue', () => {
     expect(validateParameterValue('PAR-09', {})).toContain('no puede estar vacía');
   });
 
-  it('rejects a level curve with more than 200 levels (PAR-09)', () => {
-    expect(validateParameterValue('PAR-09', validLevelMap(201))).toContain(
-      'como máximo 200 niveles',
-    );
+  it('rejects a level curve with more than 10 levels (PAR-09)', () => {
+    expect(validateParameterValue('PAR-09', validLevelMap(11))).toContain('como máximo 10 niveles');
   });
 
   it('rejects a level curve when XP is not strictly increasing (PAR-09)', () => {
