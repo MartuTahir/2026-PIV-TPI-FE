@@ -491,7 +491,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Tus cambios todavía no están guardados');
+      expect(question()?.textContent).toContain('Hay cambios sin guardar');
     });
 
     it('should open the other parameter once the admin agrees to discard', async () => {
@@ -553,7 +553,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       expect(modal()?.parameter().key).toBe('PAR-01');
-      expect(question()?.textContent).toContain('Tus cambios todavía no están guardados');
+      expect(question()?.textContent).toContain('Hay cambios sin guardar');
 
       answer('Salir sin guardar');
 

@@ -329,10 +329,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
             }
 
             @if (showPendingNotice()) {
-              <generic-callout tone="info" title="Falta guardar el cambio">
-                <p>
-                  Escribí el motivo de la modificación y seleccioná «Guardar cambio» para aplicarla.
-                </p>
+              <generic-callout tone="info" title="Cambio sin guardar">
+                <p>Indicá el motivo y presioná “Guardar cambio” para aplicarlo.</p>
               </generic-callout>
             }
           </div>
@@ -352,9 +350,9 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         @if (dialog(); as pending) {
           @if (pending.kind === 'low-xp') {
             <app-parameter-confirm-dialog
-              title="¿Seguro de estos puntos?"
-              confirmLabel="Sí, guardar así"
-              cancelLabel="Revisar el número"
+              title="XP menor que otras dificultades"
+              confirmLabel="Confirmar y guardar"
+              cancelLabel="Revisar el valor"
               (confirmed)="acceptLowXp()"
               (cancelled)="dismissDialog()"
             >
@@ -362,14 +360,13 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 <p>{{ line }}</p>
               }
               <p>
-                Esta dificultad otorga menos experiencia que los niveles base predeterminados.
-                Verificá si el valor ingresado es correcto antes de continuar. ¿Querés guardarla de
-                todos modos?
+                Una dificultad nueva suele otorgar más XP que las existentes. ¿Confirmás que el
+                valor es correcto?
               </p>
             </app-parameter-confirm-dialog>
           } @else {
             <app-parameter-confirm-dialog
-              title="Tus cambios todavía no están guardados"
+              title="Hay cambios sin guardar"
               confirmLabel="Salir sin guardar"
               cancelLabel="Seguir editando"
               confirmVariant="danger"
@@ -989,15 +986,15 @@ export class ParameterEditModalComponent {
     const amount = (xp: number): string => `${this.prefixLabel()}${xp} ${this.unitLabel()}`.trim();
     return pending.items.map(item => {
       const bases = item.lowerThan.map(base => `“${name(base.key)}” (${amount(base.xp)})`);
-      return `“${name(item.key)}” da ${amount(item.xp)}, menos que ${joinNames(bases)}.`;
+      return `“${name(item.key)}” otorga ${amount(item.xp)}, menos que ${joinNames(bases)}.`;
     });
   });
 
   /** What closing the panel would lose, and what the admin still has to do to keep it. */
   readonly discardMessage = computed(() =>
     this.isReasonValid()
-      ? 'Modificaste valores que todavía no los guardaste. Si salís ahora, se perderán. Para conservarlos, seleccioná «Seguir editando» y luego «Guardar cambio».'
-      : 'Modificaste valores que todavía no los guardaste. Si salís ahora, se perderán. Para conservarlos, seleccioná «Seguir editando», escribí el motivo y luego «Guardar cambio».',
+      ? 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario y presioná “Guardar cambio”.'
+      : 'Si salís ahora, se perderán los cambios. Para guardarlos, volvé al formulario, indicá el motivo y presioná “Guardar cambio”.',
   );
 
   submit(event: SubmitEvent): void {
