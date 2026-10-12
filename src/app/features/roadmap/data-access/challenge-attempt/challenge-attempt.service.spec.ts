@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -35,6 +36,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     clearLocalSession = vi.fn();
     TestBed.configureTestingModule({
       providers: [
+        provideSpanishI18n(),
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         HttpGenericService,

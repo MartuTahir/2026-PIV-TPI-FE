@@ -802,6 +802,33 @@
         "forbidden": "No tenés permisos de edición en este curso.",
         "invalid": "El criterio, el valor o el ícono no son válidos. Revisalos y volvé a intentar.",
         "generic": "Algo falló al crear la insignia. Intentá nuevamente en unos segundos."
+      },
+      "bar": "CATÁLOGO DE INSIGNIAS",
+      "total": "{{ n }} en total",
+      "back": "◀ Volver al editor",
+      "newTitle": "Nueva insignia",
+      "name": "Nombre",
+      "icon": "Ícono",
+      "iconPending": "pendiente",
+      "type": "Tipo",
+      "typeCross": "Transversal",
+      "typePerNode": "Por nodo",
+      "criterion": "Criterio",
+      "pickCriterion": "Elegir criterio…",
+      "value": "Valor",
+      "node": "Nodo",
+      "pickNode": "Elegir nodo…",
+      "creating": "creando…",
+      "create": "crear",
+      "cancel": "cancelar",
+      "new": "＋ Nueva insignia",
+      "loading": "Cargando...",
+      "pendingIcon": "ícono pendiente",
+      "typePerNodeLabel": "por nodo",
+      "typeCrossLabel": "transversal",
+      "origin": {
+        "SYSTEM": "Sistema",
+        "TEACHER": "Profesor"
       }
     },
     "mine": {
@@ -6405,5 +6432,20 @@
     "remove": "Eliminar",
     "emptyTitle": "Aún no hay asignaturas",
     "emptyBody": "Crea la primera arriba 👆"
+  },
+  "attemptGate": {
+    "prerequisite_pending": "Te falta completar un nodo previo",
+    "content_not_read": "Te falta leer el material obligatorio de la unidad",
+    "no_lives": "No tenés vidas disponibles",
+    "course_archived": "El curso está archivado",
+    "not_enrolled": "No estás inscripto en este curso",
+    "group_restricted": "Tu comisión todavía no puede entrar a este desafío",
+    "unknown": "No disponible por ahora",
+    "openFailed": "⚠️ No se pudo abrir el intento. Intentá nuevamente.",
+    "blocked": "🔒 {{ reason }}"
+  },
+  "avatarEditor": {
+    "toMap": "Al mapa",
+    "title": "Tu personaje"
   }
 }

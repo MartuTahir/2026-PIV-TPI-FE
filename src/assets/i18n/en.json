@@ -802,6 +802,33 @@
         "forbidden": "You do not have edit permissions in this course.",
         "invalid": "The criterion, value or icon is not valid. Check them and try again.",
         "generic": "Something went wrong while creating the badge. Try again in a few seconds."
+      },
+      "bar": "BADGE CATALOG",
+      "total": "{{ n }} in total",
+      "back": "◀ Back to the editor",
+      "newTitle": "New badge",
+      "name": "Name",
+      "icon": "Icon",
+      "iconPending": "pending",
+      "type": "Type",
+      "typeCross": "Cross-cutting",
+      "typePerNode": "Per node",
+      "criterion": "Criterion",
+      "pickCriterion": "Pick a criterion…",
+      "value": "Value",
+      "node": "Node",
+      "pickNode": "Pick a node…",
+      "creating": "creating…",
+      "create": "create",
+      "cancel": "cancel",
+      "new": "＋ New badge",
+      "loading": "Loading...",
+      "pendingIcon": "icon pending",
+      "typePerNodeLabel": "per node",
+      "typeCrossLabel": "cross-cutting",
+      "origin": {
+        "SYSTEM": "System",
+        "TEACHER": "Teacher"
       }
     },
     "mine": {
@@ -6405,5 +6432,20 @@
     "remove": "Delete",
     "emptyTitle": "There are no subjects yet",
     "emptyBody": "Create the first one above 👆"
+  },
+  "attemptGate": {
+    "prerequisite_pending": "You still need to complete a previous node",
+    "content_not_read": "You still need to read the mandatory material of the unit",
+    "no_lives": "You have no lives left",
+    "course_archived": "The course is archived",
+    "not_enrolled": "You are not enrolled in this course",
+    "group_restricted": "Your group cannot enter this challenge yet",
+    "unknown": "Not available for now",
+    "openFailed": "⚠️ The attempt could not be opened. Try again.",
+    "blocked": "🔒 {{ reason }}"
+  },
+  "avatarEditor": {
+    "toMap": "To the map",
+    "title": "Your character"
   }
 }

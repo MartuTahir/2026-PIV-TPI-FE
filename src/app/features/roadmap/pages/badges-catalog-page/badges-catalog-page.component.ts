@@ -7,7 +7,7 @@ import { distinctUntilChanged, skip } from 'rxjs';
 
 import { GenericBadge, GenericButton, GenericCallout, GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -26,7 +26,6 @@ import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import type { BadgeIcon } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
-import { BADGE_ORIGIN_LABEL } from '../../ui/labels';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
 
 const DUPLICATE_NAME_KEY = 'badges.catalog.errors.duplicateName';
@@ -63,13 +62,15 @@ function createErrorKey(err: unknown): string {
   template: `
     <div class="catalog-bar">
       <div class="catalog-title-row">
-        <h2 class="rm-bar-title title-font">CATÁLOGO DE INSIGNIAS</h2>
+        <h2 class="rm-bar-title title-font">{{ 'badges.catalog.bar' | t }}</h2>
         @if (!loadError() && !loading()) {
-          <span class="catalog-count ui-font">{{ badges().length }} en total</span>
+          <span class="catalog-count ui-font">
+            {{ 'badges.catalog.total' | t: { n: badges().length } }}
+          </span>
         }
       </div>
       <generic-button variant="ghost" size="sm" routerLink="/roadmap/teacher">
-        ◀ Volver al editor
+        {{ 'badges.catalog.back' | t }}
       </generic-button>
     </div>
 
@@ -77,7 +78,7 @@ function createErrorKey(err: unknown): string {
       @if (showForm()) {
         <form class="catalog-form" (submit)="create($event)">
           <div class="catalog-form-body">
-            <h3 class="catalog-form-title ui-font">Nueva insignia</h3>
+            <h3 class="catalog-form-title ui-font">{{ 'badges.catalog.newTitle' | t }}</h3>
 
             @if (errorKey(); as key) {
               <generic-callout
@@ -90,7 +91,7 @@ function createErrorKey(err: unknown): string {
             }
 
             <label class="field field-md">
-              <span class="field-label ui-font">Nombre</span>
+              <span class="field-label ui-font">{{ 'badges.catalog.name' | t }}</span>
               <input
                 #nameInput
                 class="field-input"
@@ -104,7 +105,9 @@ function createErrorKey(err: unknown): string {
             </label>
 
             <div>
-              <span class="field-label field-label-block ui-font">Ícono</span>
+              <span class="field-label field-label-block ui-font">
+                {{ 'badges.catalog.icon' | t }}
+              </span>
               <div class="icon-options">
                 @for (code of genericIcons; track code) {
                   <button
@@ -122,7 +125,7 @@ function createErrorKey(err: unknown): string {
                     />
                     @if (genericIcon(code).needsRework) {
                       <generic-badge class="icon-option-flag" tone="gold" size="sm">
-                        pendiente
+                        {{ 'badges.catalog.iconPending' | t }}
                       </generic-badge>
                     }
                   </button>
@@ -131,29 +134,31 @@ function createErrorKey(err: unknown): string {
             </div>
 
             <label class="field field-sm">
-              <span class="field-label ui-font">Tipo</span>
+              <span class="field-label ui-font">{{ 'badges.catalog.type' | t }}</span>
               <select
                 class="field-input"
                 name="tipo"
                 [ngModel]="type()"
                 (ngModelChange)="changeType($event)"
               >
-                <option value="CROSS_CUTTING">Transversal</option>
-                <option value="PER_NODE">Por nodo</option>
+                <option value="CROSS_CUTTING">{{ 'badges.catalog.typeCross' | t }}</option>
+                <option value="PER_NODE">{{ 'badges.catalog.typePerNode' | t }}</option>
               </select>
             </label>
 
             @if (type() === 'CROSS_CUTTING') {
               <div class="field-row">
                 <label class="field field-wide">
-                  <span class="field-label ui-font">Criterio</span>
+                  <span class="field-label ui-font">{{ 'badges.catalog.criterion' | t }}</span>
                   <select
                     class="field-input"
                     name="criterio"
                     [ngModel]="criterion()"
                     (ngModelChange)="changeCriterion($event)"
                   >
-                    <option [ngValue]="null" disabled>Elegir criterio…</option>
+                    <option [ngValue]="null" disabled>
+                      {{ 'badges.catalog.pickCriterion' | t }}
+                    </option>
                     @for (c of criteria; track c) {
                       <option [value]="c">{{ criterionLabel(c) }}</option>
                     }
@@ -162,7 +167,7 @@ function createErrorKey(err: unknown): string {
 
                 @if (needsValue()) {
                   <label class="field">
-                    <span class="field-label ui-font">Valor</span>
+                    <span class="field-label ui-font">{{ 'badges.catalog.value' | t }}</span>
                     <input
                       class="field-input field-input-number tabular"
                       type="number"
@@ -178,14 +183,14 @@ function createErrorKey(err: unknown): string {
 
             @if (showNode()) {
               <label class="field field-md">
-                <span class="field-label ui-font">Nodo</span>
+                <span class="field-label ui-font">{{ 'badges.catalog.node' | t }}</span>
                 <select
                   class="field-input"
                   name="nodo"
                   [ngModel]="nodeId()"
                   (ngModelChange)="nodeId.set($event)"
                 >
-                  <option [ngValue]="null" disabled>Elegir nodo…</option>
+                  <option [ngValue]="null" disabled>{{ 'badges.catalog.pickNode' | t }}</option>
                   @for (u of store.sections(); track u.id) {
                     <optgroup [label]="u.name">
                       @for (a of u.activities; track a.id) {
@@ -204,23 +209,23 @@ function createErrorKey(err: unknown): string {
                 type="submit"
                 [disabled]="!formValid() || saving()"
               >
-                {{ saving() ? 'creando…' : 'crear' }}
+                {{ (saving() ? 'badges.catalog.creating' : 'badges.catalog.create') | t }}
               </generic-button>
               <generic-button variant="ghost" size="sm" type="button" (click)="cancelForm()">
-                cancelar
+                {{ 'badges.catalog.cancel' | t }}
               </generic-button>
             </div>
           </div>
         </form>
       } @else {
         <generic-button variant="cyan" size="md" class="new-badge" (click)="showForm.set(true)">
-          ＋ Nueva insignia
+          {{ 'badges.catalog.new' | t }}
         </generic-button>
       }
     }
 
     @if (loading()) {
-      <p class="dim">Cargando...</p>
+      <p class="dim">{{ 'badges.catalog.loading' | t }}</p>
     } @else if (loadError()) {
       <generic-empty-state
         [title]="'badges.catalog.loadErrorTitle' | t"
@@ -250,10 +255,12 @@ function createErrorKey(err: unknown): string {
                   {{ typeLabel(i) }}
                 </generic-badge>
                 <generic-badge tone="neutral" appearance="outline" size="sm">
-                  {{ originLabel[i.origin] }}
+                  {{ 'badges.catalog.origin.' + i.origin | t }}
                 </generic-badge>
                 @if (i.pendingIcon) {
-                  <generic-badge tone="gold" size="sm">ícono pendiente</generic-badge>
+                  <generic-badge tone="gold" size="sm">
+                    {{ 'badges.catalog.pendingIcon' | t }}
+                  </generic-badge>
                 }
               </div>
             </div>
@@ -419,7 +426,7 @@ function createErrorKey(err: unknown): string {
   `,
 })
 export class BadgesCatalogPageComponent {
-  protected readonly originLabel = BADGE_ORIGIN_LABEL;
+  private readonly i18n = inject(I18nPort);
   protected readonly roles = inject(RoadmapRoleService);
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
@@ -580,7 +587,8 @@ export class BadgesCatalogPageComponent {
   }
 
   protected criterionLabel(c: BadgeCriterion): string {
-    return CRITERION_LABEL[c];
+    this.i18n.lang();
+    return this.i18n.t(`badges.criteria.${c}`);
   }
 
   protected icon(i: BadgeCatalog): BadgeIcon | GenericIcon {
@@ -596,6 +604,9 @@ export class BadgesCatalogPageComponent {
   }
 
   protected typeLabel(i: BadgeCatalog): string {
-    return i.type === 'PER_NODE' ? 'por nodo' : 'transversal';
+    this.i18n.lang();
+    return this.i18n.t(
+      i.type === 'PER_NODE' ? 'badges.catalog.typePerNodeLabel' : 'badges.catalog.typeCrossLabel',
+    );
   }
 }
