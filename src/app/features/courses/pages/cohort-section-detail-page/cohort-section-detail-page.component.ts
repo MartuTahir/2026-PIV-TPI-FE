@@ -5,6 +5,8 @@ import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
+  GenericBreadcrumb,
+  GenericBreadcrumbItem,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
@@ -41,6 +43,7 @@ import {
   standalone: true,
   imports: [
     GenericBadge,
+    GenericBreadcrumb,
     GenericButton,
     GenericCallout,
     GenericDisclosure,
@@ -52,6 +55,13 @@ import {
   ],
   template: `
     <section class="detail-page">
+      <generic-breadcrumb
+        [items]="breadcrumbItems()"
+        [showHome]="true"
+        (homeClick)="goToCourses()"
+        (itemClick)="navigateBreadcrumb($event)"
+      />
+
       <nav class="detail-top-nav" aria-label="Navegación de secciones">
         <generic-button variant="ghost" size="sm" (click)="goBack()">
           ← Volver a General
@@ -399,10 +409,28 @@ export class CohortSectionDetailPageComponent {
     this.resource.reload();
   }
 
+  readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
+    const sec = this.section();
+    return [
+      { id: 'general', label: 'General', icon: 'folder' },
+      { id: 'section', label: sec?.title ?? 'Sección', icon: 'scroll' },
+    ];
+  });
+
+  navigateBreadcrumb(item: GenericBreadcrumbItem): void {
+    if (item.id === 'general') {
+      this.goBack();
+    }
+  }
+
+  goToCourses(): void {
+    void this.router.navigate(['/courses']);
+  }
+
   goBack(): void {
     const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
     if (cohortId) {
-      void this.router.navigate(['/courses', cohortId, 'sections']);
+      void this.router.navigate(['/courses', cohortId, 'general']);
     } else {
       void this.router.navigate(['/courses']);
     }

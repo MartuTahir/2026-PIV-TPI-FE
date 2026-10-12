@@ -498,7 +498,17 @@ export class SectionSettingsPageComponent {
   }
 
   navigateBreadcrumb(item: GenericBreadcrumbItem): void {
-    if (item.id === 'general') this.goBack();
+    const cohortId = this.facade.cohort()?.id ?? this.section()?.courseCohortId;
+    if (item.id === 'general') {
+      this.goBack();
+    } else if (item.id === 'section') {
+      const sectionId = this.sectionId();
+      if (cohortId && sectionId) {
+        void this.router.navigate(['/courses', cohortId, 'sections', sectionId]);
+      } else {
+        this.goBack();
+      }
+    }
   }
 
   openRestrictions(): void {

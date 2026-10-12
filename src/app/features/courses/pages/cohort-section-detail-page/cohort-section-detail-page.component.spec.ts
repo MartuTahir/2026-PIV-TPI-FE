@@ -113,7 +113,7 @@ describe('CohortSectionDetailPageComponent', () => {
     };
 
     component.goBack();
-    expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
+    expect(navigated).toEqual(['/courses', 'cohort-1', 'general']);
   });
 
   it('navigates to roadmap when openInRoadmap is called', () => {
