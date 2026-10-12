@@ -2018,6 +2018,7 @@ export class World3dService {
     this.layout = layout;
     this.callbacks = callbacks;
     this.isDestroyed = false;
+    this.resetJapanState();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
     this.reducedMotion = prefersReducedMotion();
@@ -3793,6 +3794,20 @@ export class World3dService {
     owned.forEach(m => m.dispose());
   }
 
+  /**
+   * Back to "outside the store, no Japan scenery": the skyline and the apartment of a previous
+   * world must not leak into the next one, and a build still in flight finds `inStore` off.
+   */
+  private resetJapanState(): void {
+    this.disposeGroup(this.japanCityGroup);
+    this.japanCityGroup = null;
+    this.disposeGroup(this.japanApartmentGroup);
+    this.japanApartmentGroup = null;
+    this.apartmentBuildPromise = null;
+    this.inStore = false;
+    this.lastNearMarketId = null;
+  }
+
   /** Brings a Japan kit model to the hexagon pack's scale (on top of the layout's own `s`). */
   private normalizeJapanProp(g: THREE.Group, model: string): void {
     const fit = japanFitOf(model);
@@ -3892,6 +3907,8 @@ export class World3dService {
           await this.apartmentBuildPromise;
         } catch (err) {
           this.logger.error('Failed to build the Japan apartment', err);
+          // Back to outside; the next entry into a market tries again (the in-flight promise is
+          // cleared), so a failing asset is not re-requested on every frame while the player stays
           if (this.inStore === inStore) this.inStore = previous;
           return;
         }
@@ -5082,11 +5099,7 @@ export class World3dService {
     this.arcadeBg?.dispose();
     this.arcadeBg = null;
     this.environmentGroup = null;
-    this.disposeGroup(this.japanCityGroup);
-    this.japanCityGroup = null;
-    this.disposeGroup(this.japanApartmentGroup);
-    this.japanApartmentGroup = null;
-    this.apartmentBuildPromise = null;
+    this.resetJapanState();
     this.assets.dispose();
     this.renderer?.dispose();
     this.renderer = null;
