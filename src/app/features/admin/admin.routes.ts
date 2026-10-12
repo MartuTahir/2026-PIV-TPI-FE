@@ -120,48 +120,6 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: () =>
-          import('./slices/17-ai-consumption/pages/ai-consumption-layout/ai-consumption-layout.component').then(
-            m => m.AiConsumptionLayoutComponent,
-          ),
-        children: [
-          {
-            path: '',
-            loadComponent: loadPlaceholder,
-            data: { sectionTitle: 'Resumen del consumo de IA' },
-          },
-          {
-            path: 'providers',
-            loadComponent: loadPlaceholder,
-            data: { sectionTitle: 'Saldo por proveedor' },
-          },
-          {
-            path: 'domains/:domain',
-            loadComponent: () =>
-              import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
-                m => m.DomainDetailPageComponent,
-              ),
-            data: { sectionTitle: 'Detalle del dominio' },
-          },
-          {
-            path: 'domains',
-            loadComponent: () =>
-              import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
-                m => m.DomainsRankingPageComponent,
-              ),
-            data: { sectionTitle: 'Consumo por dominio' },
-          },
-          {
-            path: 'timeseries',
-            loadComponent: loadPlaceholder,
-            data: { sectionTitle: 'Evolución del consumo' },
-          },
-          {
-            path: 'users',
-            loadComponent: loadPlaceholder,
-            data: { sectionTitle: 'Consumo por usuario y curso' },
-          },
-        ],
         loadComponent: loadPlaceholder,
         data: { sectionTitle: 'Resumen' },
       },
@@ -174,13 +132,19 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/domains/:domain',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/domain-detail-page/domain-detail-page.component').then(
+            m => m.DomainDetailPageComponent,
+          ),
         data: { sectionTitle: 'Detalle del dominio' },
       },
       {
         path: 'ai-consumption/domains',
         canMatch: [permissionGuard('editGlobalConfig')],
-        loadComponent: loadPlaceholder,
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/domains-ranking-page/domains-ranking-page.component').then(
+            m => m.DomainsRankingPageComponent,
+          ),
         data: { sectionTitle: 'Dominios' },
       },
       {
