@@ -77,7 +77,8 @@
   </p>
 
   <div [attr.aria-busy]="itemsResource.isLoading()">
-    @if (itemsResource.isLoading()) {
+    <!-- Only before the first value: a reload keeps the table and an open quick edit mounted. -->
+    @if (itemsResource.isLoading() && !itemsResource.hasValue()) {
       <p role="status">{{ 'teacherCatalog.loading' | t }}</p>
       <div class="loading" aria-hidden="true">
         @for (placeholder of [0, 1, 2, 3]; track placeholder) {

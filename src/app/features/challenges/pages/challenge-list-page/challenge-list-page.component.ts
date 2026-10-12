@@ -300,13 +300,15 @@ export class ChallengeListPageComponent {
     this.panelSaving.set(true);
     this.panelSaveError.set(null);
     this.service.updateChallenge(id, payload).subscribe({
+      // Another challenge may be open by the time the PUT returns: leave its panel alone.
       next: () => {
         this.panelSaving.set(false);
-        this.panelEditing.set(false);
+        if (this.selectedChallengeId() === id) this.panelEditing.set(false);
         this.itemsResource.reload();
       },
       error: (err: unknown) => {
         this.panelSaving.set(false);
+        if (this.selectedChallengeId() !== id) return;
         this.panelSaveError.set(
           challengeErrorMessage(err, this.i18n.t('challengeForm.errors.update')),
         );

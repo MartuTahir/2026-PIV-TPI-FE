@@ -141,6 +141,7 @@
 
 .footer-main {
   display: flex;
+  margin-left: auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;

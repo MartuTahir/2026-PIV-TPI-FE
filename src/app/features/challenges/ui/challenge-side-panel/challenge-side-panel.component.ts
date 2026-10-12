@@ -36,6 +36,7 @@ import {
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import {
+  CHALLENGE_DESCRIPTION_MAX,
   canManageChallenge,
   challengeStatusTone,
   formatChallengeDate,
@@ -95,6 +96,7 @@ export class ChallengeSidePanelComponent {
   readonly saveError = input<string | null>(null);
   readonly save = output<UpdateChallengeRequest>();
 
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly title = signal('');
   readonly description = signal('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
@@ -132,7 +134,7 @@ export class ChallengeSidePanelComponent {
 
   readonly descriptionError = computed(() => {
     if (!this.submitted()) return '';
-    return this.description().trim().length > 100
+    return this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
       ? this.i18n.t('challengeForm.validation.descriptionTooLong')
       : '';
   });
@@ -221,7 +223,8 @@ export class ChallengeSidePanelComponent {
   });
 
   onEscape(event: Event): void {
-    if (event.defaultPrevented) {
+    // Closing mid-edit would drop unsaved changes; Cancel is the way out of edit mode.
+    if (event.defaultPrevented || this.editing()) {
       return;
     }
     const target = event.target instanceof Element ? event.target : null;

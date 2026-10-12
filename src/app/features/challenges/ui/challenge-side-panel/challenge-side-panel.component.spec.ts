@@ -120,6 +120,24 @@ describe('ChallengeSidePanelComponent', () => {
     expect(closed).toBe(true);
   });
 
+  it('offers the full page to users who cannot manage the challenge', async () => {
+    fixture.componentRef.setInput('currentUserId', 'someone-else');
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Abrir completo');
+    expect(element.textContent).not.toContain('Editar');
+  });
+
+  it('does not close on Escape while the quick edit is open', () => {
+    let closed = false;
+    component.closed.subscribe(() => (closed = true));
+    component.startEdit();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(closed).toBe(false);
+  });
+
   it('does not emit close event on Escape key if target is an input element', () => {
     let closed = false;
     component.closed.subscribe(() => {
@@ -295,11 +313,11 @@ describe('ChallengeSidePanelComponent', () => {
     expect(payload?.baseVersion).toBe(mockChallenge.currentVersion);
   });
 
-  it('blocks a description longer than 100 characters', () => {
+  it('blocks a description longer than 500 characters', () => {
     let emitted = false;
     component.save.subscribe(() => (emitted = true));
     component.startEdit();
-    component.description.set('x'.repeat(101));
+    component.description.set('x'.repeat(501));
     component.submitEdit();
     expect(emitted).toBe(false);
     expect(component.descriptionError()).not.toBe('');

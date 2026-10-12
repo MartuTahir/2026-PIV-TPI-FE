@@ -261,6 +261,20 @@ describe('ChallengeListPageComponent', () => {
       expect(updateChallenge).toHaveBeenCalledTimes(1);
     });
 
+    it('leaves another opened challenge alone when an earlier save returns', () => {
+      const pending = new Subject<unknown>();
+      updateChallenge.mockReturnValue(pending);
+      page.saveFromPanel(payload);
+
+      const other = { ...createdChallenge, id: 'challenge-2' };
+      page.openPanelEdit(other);
+      pending.error(new HttpErrorResponse({ status: 500 }));
+
+      expect(page.panelEditing()).toBe(true);
+      expect(page.panelSaving()).toBe(false);
+      expect(page.panelSaveError()).toBeNull();
+    });
+
     it('clears a previous save error when edit mode closes or reopens', () => {
       updateChallenge.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
       page.saveFromPanel(payload);

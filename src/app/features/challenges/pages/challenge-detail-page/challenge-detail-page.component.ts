@@ -48,7 +48,7 @@ import {
   isChallengeSettingsSection,
 } from '../../types/challenge-form-sections';
 import { challengeErrorMessage } from '../../data-access/challenge-error-message';
-import { toDateTimeLocal } from '../../utils/challenge-authoring.util';
+import { CHALLENGE_DESCRIPTION_MAX, toDateTimeLocal } from '../../utils/challenge-authoring.util';
 
 /**
  * Challenge detail and edition page.
@@ -95,6 +95,7 @@ export class ChallengeDetailPageComponent {
 
   /** Form field signals */
   readonly title = signal<string>('');
+  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly mandatory = signal<boolean>(true);
@@ -247,7 +248,7 @@ export class ChallengeDetailPageComponent {
       return '';
     }
     const val = this.description().trim();
-    if (val.length > 100) {
+    if (val.length > CHALLENGE_DESCRIPTION_MAX) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return '';
