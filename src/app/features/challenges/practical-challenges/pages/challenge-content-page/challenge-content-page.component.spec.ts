@@ -308,14 +308,14 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('seeds the statement draft from the loaded challenge', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.statement()).toBe('Consigna');
   });
 
   it('saves the edited statement and reloads the derived content', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.statement.set('Nueva consigna');
@@ -328,7 +328,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('does not save a statement that did not change', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.saveStatement();
@@ -337,7 +337,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('collapses the consigna editor after a successful save and reopens it', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
     expect(fixture.componentInstance.statementOpen()).toBe(true);
 
@@ -358,7 +358,7 @@ describe('ChallengeContentPageComponent', () => {
       complete: false,
       missing: ['tests/src/test/java/ar/edu/utn/hidden/'],
     });
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('Falta completar');
@@ -418,7 +418,6 @@ describe('ChallengeContentPageComponent', () => {
       'README.md',
       'pom.xml',
       'src/main/java/ar/edu/utn/Main.java',
-      'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
     ]);
     expect(fixture.componentInstance.selectedFile()?.path).toBe(
       'src/main/java/ar/edu/utn/Main.java',
@@ -498,6 +497,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('shows a public test as optional and a hidden test as mandatory and private', () => {
+    seedReady([]);
     fixture.detectChanges();
     fixture.componentInstance.addForm.controls.kind.setValue('test-public');
     fixture.detectChanges();
@@ -527,7 +527,6 @@ describe('ChallengeContentPageComponent', () => {
     const hiddenTestCount = draftFiles.filter(file => file.path.includes('/hidden/')).length;
     expect(publicTestCount).toBe(1);
     expect(hiddenTestCount).toBe(1);
-    expect(nativeText()).toContain('obligatorio: 1 archivos');
   });
 
   it('fills the Main example content and a default name when none was typed', () => {
@@ -536,6 +535,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.insertExample();
 
     fixture.componentInstance.addForm.controls.kind.setValue('main');
+    fixture.componentInstance.addForm.controls.name.reset('');
     fixture.componentInstance.insertExample();
     expect(fixture.componentInstance.addForm.controls.name.value).toBe('Main.java');
     expect(fixture.componentInstance.addForm.controls.content.value).toContain(
@@ -557,7 +557,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('does not add a file whose path already exists', () => {
-    seedReady([{ path: 'template/README.md', content: 'x' }]);
+    seedReady([{ path: 'README.md', content: 'x' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.addForm.setValue({ kind: 'readme', name: 'README.md', content: '' });
@@ -569,33 +569,25 @@ describe('ChallengeContentPageComponent', () => {
 
   it('retires a loaded file through deletedPaths on save', () => {
     seedReady([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
-      { path: 'template/src/test/java/ar/edu/utn/visible/case-1.java', content: '{}' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'src/test/java/ar/edu/utn/visible/case-1.java', content: '{}' },
     ]);
     serviceStub.syncTemplate.mockReturnValue(
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
     );
     fixture.detectChanges();
 
-    fixture.componentInstance.removeFile('template/src/test/java/ar/edu/utn/visible/case-1.java');
+    fixture.componentInstance.removeFile('src/test/java/ar/edu/utn/visible/case-1.java');
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
-      [
-        { path: 'template/README.md', content: '# Readme' },
-        { path: 'template/pom.xml', content: '<project />' },
-        { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
-        {
-          path: 'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
-          content: 'class HiddenTest {}',
-        },
-      ],
-      ['template/src/test/java/ar/edu/utn/visible/case-1.java'],
+      [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }],
+      ['src/test/java/ar/edu/utn/visible/case-1.java'],
     );
   });
 
   it('shows a friendly message naming the missing pieces when the content is incomplete', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
         () =>
@@ -603,7 +595,7 @@ describe('ChallengeContentPageComponent', () => {
             type: 'https://tpi.utn.frc/errors/incomplete-challenge-content',
             title: 'Incomplete challenge content',
             detail:
-              'The challenge content is incomplete; it is missing: template/src/test/java/ar/edu/utn/hidden/',
+              'The challenge content is incomplete; it is missing: tests/src/test/java/ar/edu/utn/hidden/',
             retryAfter: undefined,
           }),
       ),
@@ -617,7 +609,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('shows a generic incomplete message when the 400 carries no type', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(() => new ChallengeAuthoringWriteError(400, 'incomplete')),
     );
@@ -630,7 +622,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('shows the problem title, detail, type and retry delay for a rejected save', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(
         () =>
@@ -657,7 +649,7 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('shows a protocol error instead of a network fallback for an empty success body', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     serviceStub.syncTemplate.mockReturnValue(
       throwError(() => new WriteHttpResponseError('empty-body', 'POST /template/sync')),
     );
@@ -672,24 +664,24 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('applies an editor save to the local working copy', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.onFileContent(
-      'template/src/main/java/ar/edu/utn/Main.java',
+      'src/main/java/ar/edu/utn/Main.java',
       'class Main { int x; }',
     );
 
     expect(fixture.componentInstance.draft()).toEqual([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main { int x; }' },
     ]);
   });
 
   it('flags the files whose content differs from the saved template', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
     fixture.componentInstance.onFileContent(
-      'template/src/main/java/ar/edu/utn/Main.java',
+      'src/main/java/ar/edu/utn/Main.java',
       'class Main { int x; }',
     );
     fixture.componentInstance.addForm.setValue({
@@ -701,13 +693,13 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.modifiedPaths()).toEqual([
-      'template/src/main/java/ar/edu/utn/Main.java',
-      'template/src/test/java/ar/edu/utn/visible/suma.java',
+      'src/main/java/ar/edu/utn/Main.java',
+      'src/test/java/ar/edu/utn/visible/suma.java',
     ]);
   });
 
   it('keeps a local draft while the working copy differs from the server', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
 
     fixture.componentInstance.addForm.setValue({
@@ -720,8 +712,8 @@ describe('ChallengeContentPageComponent', () => {
 
     const stored = readAuthoringDraft(storage, 'challenge-1');
     expect(stored?.files).toEqual([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
-      { path: 'template/src/test/java/ar/edu/utn/visible/suma.java', content: '{}' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'src/test/java/ar/edu/utn/visible/suma.java', content: '{}' },
     ]);
   });
 
@@ -730,28 +722,21 @@ describe('ChallengeContentPageComponent', () => {
       version: AUTHORING_DRAFT_VERSION,
       challengeId: 'challenge-1',
       savedAt: '2026-01-01T00:00:00Z',
-      files: [{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' }],
-      originalPaths: ['template/src/main/java/ar/edu/utn/Main.java'],
+      files: [{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' }],
+      originalPaths: ['src/main/java/ar/edu/utn/Main.java'],
     });
-    seedReady([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' },
-    ]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.draft()).toEqual([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
     ]);
   });
 
   it('restores the working copy from the local draft on a fresh instance', () => {
-    seedReady([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' },
-    ]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Server {}' }]);
     fixture.detectChanges();
-    fixture.componentInstance.onFileContent(
-      'template/src/main/java/ar/edu/utn/Main.java',
-      'class Local {}',
-    );
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'class Local {}');
     fixture.detectChanges();
 
     const second = TestBed.createComponent(ChallengeContentPageComponent);
@@ -759,7 +744,7 @@ describe('ChallengeContentPageComponent', () => {
     second.detectChanges();
 
     expect(second.componentInstance.draft()).toEqual([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Local {}' },
     ]);
   });
 

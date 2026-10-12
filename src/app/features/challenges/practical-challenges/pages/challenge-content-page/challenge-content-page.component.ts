@@ -1436,7 +1436,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
       const files = [...(local?.files ?? serverFiles)];
       this.draft.set(files);
       this.originalPaths.set(new Set(local?.originalPaths ?? serverFiles.map(file => file.path)));
-      const first = files[0];
+      const first = files.find(file => file.path === TEMPLATE_PATHS.main) ?? files[0];
       if (first) {
         this.mainTab.set(isTestPath(first.path) ? 'tests' : 'code');
         this.selectedFilePath.set(first.path);
