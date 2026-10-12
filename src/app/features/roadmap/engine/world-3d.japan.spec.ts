@@ -1,0 +1,118 @@
+import { TestBed } from '@angular/core/testing';
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { LoggerService } from '../../../core/logger/logger.service';
+import { AssetCacheService } from './asset-cache.service';
+import { AvatarModularService } from './avatar-modular.service';
+import { World3dService } from './world-3d.service';
+
+interface JapanInternals {
+  biome: string;
+  scene: THREE.Scene;
+  inStore: boolean;
+  lastNearMarketId: string | null;
+  japanCityGroup: THREE.Group | null;
+  japanApartmentGroup: THREE.Group | null;
+  addDistantCities(cx: number, cz: number, islandR: number): Promise<void>;
+  resetJapanState(): void;
+}
+
+function setup(load: () => Promise<THREE.Group>) {
+  const logger = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
+  TestBed.configureTestingModule({
+    providers: [
+      World3dService,
+      { provide: AssetCacheService, useValue: { load } },
+      { provide: AvatarModularService, useValue: {} },
+      { provide: LoggerService, useValue: logger },
+    ],
+  });
+  const world = TestBed.inject(World3dService);
+  const internals = world as unknown as JapanInternals;
+  internals.biome = 'japan';
+  return { world, internals, logger };
+}
+
+describe('World3dService Japan scenery', () => {
+  it('shares one tinted material per source and frees only what it cloned', async () => {
+    const shared = new THREE.MeshStandardMaterial({ color: 0x808080 });
+    const second = new THREE.MeshStandardMaterial({ color: 0x404040 });
+    const geometry = new THREE.BoxGeometry();
+    const geometryDispose = vi.spyOn(geometry, 'dispose');
+    const sharedDispose = vi.spyOn(shared, 'dispose');
+    const city = (): Promise<THREE.Group> => {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(geometry, shared));
+      // A mesh with a material array must not break the build
+      g.add(new THREE.Mesh(geometry, [shared, second]));
+      return Promise.resolve(g);
+    };
+    const { internals } = setup(city);
+
+    await internals.addDistantCities(0, 0, 10);
+
+    const group = internals.japanCityGroup as THREE.Group;
+    expect(group).not.toBeNull();
+    const used = new Set<THREE.Material>();
+    group.traverse(o => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) used.add(m);
+    });
+    // 24 clusters, two source materials: two tinted copies in total, neither of them the source
+    expect(used.size).toBe(2);
+    expect(used.has(shared)).toBe(false);
+    expect(shared.color.getHex()).toBe(0x808080);
+
+    const tintedDispose = [...used].map(m => vi.spyOn(m, 'dispose'));
+    internals.resetJapanState();
+
+    tintedDispose.forEach(spy => expect(spy).toHaveBeenCalledTimes(1));
+    // Geometry and the original material belong to the asset cache
+    expect(geometryDispose).not.toHaveBeenCalled();
+    expect(sharedDispose).not.toHaveBeenCalled();
+    expect(internals.japanCityGroup).toBeNull();
+  });
+
+  it('keeps the world alive and logs when the skyline model fails to load', async () => {
+    const { internals, logger } = setup(() => Promise.reject(new Error('404')));
+
+    await expect(internals.addDistantCities(0, 0, 10)).resolves.toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(internals.japanCityGroup).toBeNull();
+  });
+
+  it('goes back outside when the apartment fails and tries again on the next entry', async () => {
+    let calls = 0;
+    const load = (): Promise<THREE.Group> => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error('boom')) : Promise.resolve(new THREE.Group());
+    };
+    const { world, internals, logger } = setup(load);
+
+    await expect(world.setInStore(true)).resolves.toBeUndefined();
+    expect(internals.inStore).toBe(false);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(internals.japanApartmentGroup).toBeNull();
+
+    await world.setInStore(true);
+    expect(internals.inStore).toBe(true);
+    expect(internals.japanApartmentGroup).not.toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  it('forgets the store, the market and the scenery of the previous world', async () => {
+    const { world, internals } = setup(() => Promise.resolve(new THREE.Group()));
+    await world.setInStore(true);
+    internals.lastNearMarketId = 'm1';
+    expect(internals.japanApartmentGroup).not.toBeNull();
+
+    internals.resetJapanState();
+
+    expect(internals.inStore).toBe(false);
+    expect(internals.lastNearMarketId).toBeNull();
+    expect(internals.japanApartmentGroup).toBeNull();
+    expect(internals.japanCityGroup).toBeNull();
+  });
+});
