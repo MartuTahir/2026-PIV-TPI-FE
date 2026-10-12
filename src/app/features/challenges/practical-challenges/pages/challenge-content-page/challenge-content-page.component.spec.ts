@@ -356,7 +356,7 @@ describe('ChallengeContentPageComponent', () => {
     serviceStub.contentStatus.hasValue = (): boolean => true;
     serviceStub.contentStatus.value = (): unknown => ({
       complete: false,
-      missing: ['template/src/test/java/ar/edu/utn/hidden/'],
+      missing: ['tests/src/test/java/ar/edu/utn/hidden/'],
     });
     seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
@@ -368,15 +368,15 @@ describe('ChallengeContentPageComponent', () => {
 
   it('shows the files as tabs grouped by code and tests', () => {
     seedReady([
-      { path: 'template/README.md', content: '# Readme' },
-      { path: 'template/pom.xml', content: '<project />' },
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'README.md', content: '# Readme' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
       {
-        path: 'template/src/test/java/ar/edu/utn/visible/SumaParesTest.java',
+        path: 'src/test/java/ar/edu/utn/visible/SumaParesTest.java',
         content: 'class SumaParesTest {}',
       },
       {
-        path: 'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
         content: 'class HiddenTest {}',
       },
     ]);
@@ -384,7 +384,7 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(fixture.componentInstance.mainTab()).toBe('code');
     expect(fixture.componentInstance.selectedFile()?.path).toBe(
-      'template/src/main/java/ar/edu/utn/Main.java',
+      'src/main/java/ar/edu/utn/Main.java',
     );
     expect(nativeText()).toContain('Main.java');
 
@@ -393,19 +393,19 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(fixture.componentInstance.mainTab()).toBe('tests');
     expect(fixture.componentInstance.selectedFile()?.path).toBe(
-      'template/src/test/java/ar/edu/utn/visible/SumaParesTest.java',
+      'src/test/java/ar/edu/utn/visible/SumaParesTest.java',
     );
     expect(nativeText()).toContain('SumaParesTest.java');
   });
 
   it('keeps the consigna out of the code tabs and of the saved payload', () => {
     seedReady([
-      { path: 'template/consigna.md', content: '# Consigna' },
-      { path: 'template/README.md', content: '# Readme' },
-      { path: 'template/pom.xml', content: '<project />' },
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'consigna.md', content: '# Consigna' },
+      { path: 'README.md', content: '# Readme' },
+      { path: 'pom.xml', content: '<project />' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
       {
-        path: 'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
         content: 'class HiddenTest {}',
       },
     ]);
@@ -415,24 +415,24 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.codeFiles().map(file => file.path)).toEqual([
-      'template/README.md',
-      'template/pom.xml',
-      'template/src/main/java/ar/edu/utn/Main.java',
-      'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+      'README.md',
+      'pom.xml',
+      'src/main/java/ar/edu/utn/Main.java',
+      'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
     ]);
     expect(fixture.componentInstance.selectedFile()?.path).toBe(
-      'template/src/main/java/ar/edu/utn/Main.java',
+      'src/main/java/ar/edu/utn/Main.java',
     );
 
     fixture.componentInstance.saveContent();
 
     expect(serviceStub.syncTemplate).toHaveBeenCalledWith(
       [
-        { path: 'template/README.md', content: '# Readme' },
-        { path: 'template/pom.xml', content: '<project />' },
-        { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        { path: 'README.md', content: '# Readme' },
+        { path: 'pom.xml', content: '<project />' },
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
         {
-          path: 'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+          path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
           content: 'class HiddenTest {}',
         },
       ],
@@ -441,11 +441,11 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('seeds the working copy from the loaded content', () => {
-    seedReady([{ path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
 
     expect(fixture.componentInstance.draft()).toEqual([
-      { path: 'template/src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
     ]);
   });
 
@@ -459,7 +459,7 @@ describe('ChallengeContentPageComponent', () => {
 
     const added = fixture.componentInstance
       .draft()
-      .find(file => file.path === 'template/src/test/java/ar/edu/utn/visible/suma.java');
+      .find(file => file.path === 'src/test/java/ar/edu/utn/visible/suma.java');
     expect(added).toBeDefined();
     expect(added?.content).toContain('class MiTest');
     expect(added?.content).toContain('@Test');
@@ -475,7 +475,7 @@ describe('ChallengeContentPageComponent', () => {
 
     const added = fixture.componentInstance
       .draft()
-      .find(file => file.path === 'template/src/test/java/ar/edu/utn/hidden/secreta.java');
+      .find(file => file.path === 'tests/src/test/java/ar/edu/utn/hidden/secreta.java');
     expect(added).toBeDefined();
     expect(added?.content).toContain('class MiTest');
   });
@@ -484,19 +484,17 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
 
-    expect(component.addPreview()).toBe('template/README.md');
+    expect(component.addPreview()).toBe('README.md');
     component.addForm.controls.kind.setValue('pom');
-    expect(component.addPreview()).toBe('template/pom.xml');
+    expect(component.addPreview()).toBe('pom.xml');
     component.addForm.controls.kind.setValue('main');
-    expect(component.addPreview()).toBe('template/src/main/java/ar/edu/utn/Main.java');
+    expect(component.addPreview()).toBe('src/main/java/ar/edu/utn/Main.java');
     component.addForm.controls.kind.setValue('test-public');
     component.addForm.controls.name.setValue('PublicTest');
-    expect(component.addPreview()).toBe(
-      'template/src/test/java/ar/edu/utn/visible/PublicTest.java',
-    );
+    expect(component.addPreview()).toBe('src/test/java/ar/edu/utn/visible/PublicTest.java');
     component.addForm.controls.kind.setValue('test-private');
     component.addForm.controls.name.setValue('HiddenTest');
-    expect(component.addPreview()).toBe('template/src/test/java/ar/edu/utn/hidden/HiddenTest.java');
+    expect(component.addPreview()).toBe('tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java');
   });
 
   it('shows a public test as optional and a hidden test as mandatory and private', () => {
@@ -513,11 +511,11 @@ describe('ChallengeContentPageComponent', () => {
   it('counts hidden tests separately from optional public tests', () => {
     seedReady([
       {
-        path: 'template/src/test/java/ar/edu/utn/visible/PublicTest.java',
+        path: 'src/test/java/ar/edu/utn/visible/PublicTest.java',
         content: 'class PublicTest {}',
       },
       {
-        path: 'template/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
+        path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java',
         content: 'class HiddenTest {}',
       },
     ]);

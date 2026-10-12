@@ -64,11 +64,11 @@ type TemplateFileKind = 'readme' | 'pom' | 'main' | 'test-public' | 'test-privat
  * Repository directory of each kind of template file.
  */
 const TEMPLATE_PATHS: Record<TemplateFileKind, string> = {
-  readme: 'template/README.md',
-  pom: 'template/pom.xml',
-  main: 'template/src/main/java/ar/edu/utn/Main.java',
-  'test-public': 'template/src/test/java/ar/edu/utn/visible',
-  'test-private': 'template/src/test/java/ar/edu/utn/hidden',
+  readme: 'README.md',
+  pom: 'pom.xml',
+  main: 'src/main/java/ar/edu/utn/Main.java',
+  'test-public': 'src/test/java/ar/edu/utn/visible',
+  'test-private': 'tests/src/test/java/ar/edu/utn/hidden',
 };
 
 /**
@@ -217,21 +217,22 @@ const buildExampleContent = (kind: TemplateFileKind): string => {
 /**
  * Tests tree inside the editor root, used to split code from tests in the tabs.
  */
-const TESTS_DIRECTORY = 'template/src/test/java/ar/edu/utn';
+const TESTS_DIRECTORY = 'src/test/java/ar/edu/utn';
 
 /**
  * Tells whether a template path lives under the tests tree.
  * @param path the repository relative path of a template file
  * @returns whether the file is a test source
  */
-const isTestPath = (path: string): boolean => path.startsWith(`${TESTS_DIRECTORY}/`);
+const isTestPath = (path: string): boolean =>
+  path.startsWith(`${TESTS_DIRECTORY}/`) || path.startsWith('tests/src/test/java/ar/edu/utn/');
 
 /**
  * Repository path of the statement file. It is authored in its own editor and
  * derived by the backend, so it never appears as an authorable code file or is
  * sent back on a content save.
  */
-const STATEMENT_FILE_PATH = 'template/consigna.md';
+const STATEMENT_FILE_PATH = 'consigna.md';
 
 /**
  * Tells whether a template path is the statement file.
@@ -257,13 +258,13 @@ const friendlyMissingPiece = (i18n: I18nPort, piece: string): string => {
   if (piece.includes('consigna')) {
     return i18n.t('contentPage.missing.statement');
   }
-  if (piece === 'template/src/main/java/ar/edu/utn/') {
+  if (piece === 'src/main/java/ar/edu/utn/Main.java') {
     return i18n.t('contentPage.missing.main');
   }
-  if (piece === 'template/pom.xml') {
+  if (piece === 'pom.xml') {
     return i18n.t('contentPage.missing.pom');
   }
-  if (piece === 'template/README.md') {
+  if (piece === 'README.md') {
     return i18n.t('contentPage.missing.readme');
   }
   if (piece.includes('/visible') || piece.includes('tests/public')) {
