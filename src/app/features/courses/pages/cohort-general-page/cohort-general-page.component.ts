@@ -137,7 +137,7 @@ function professorAssignmentErrorMessage(error: HttpErrorResponse): string {
         </p>
       </div>
 
-      <app-external-groups-panel [courseId]="courseBaseId() ?? ''" [canConfigure]="canWrite()" />
+      <app-external-groups-panel [courseId]="cohortId() ?? ''" [canConfigure]="canWrite()" />
 
       @if (assignmentError()) {
         <generic-callout tone="red" title="No se pudo asignar el profesor">

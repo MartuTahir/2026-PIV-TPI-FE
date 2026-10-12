@@ -88,7 +88,10 @@ describe('AdminSupportPageComponent', () => {
 
     fixture.componentInstance.openSupport();
 
-    expect(service.openSupportConversation).toHaveBeenCalledWith('u-1', 'verificar incidente');
+    expect(service.openSupportConversation).toHaveBeenCalledWith(
+      service.directoryValue()[0],
+      'verificar incidente',
+    );
     expect(router.navigate).toHaveBeenCalledWith(['/chat', 'conv-1']);
   });
 

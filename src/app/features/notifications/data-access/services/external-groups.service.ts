@@ -17,7 +17,7 @@ const GROUPS_REQUEST_OPTIONS = {
 
 /**
  * Course external groups (Telegram / Discord) and the Telegram bot bind code.
- * Paths live under `/api/notifications/courses/{courseId}`.
+ * Paths live under `/api/notifications/courses/{courseId}/external-groups`.
  */
 @Injectable({ providedIn: 'root' })
 export class ExternalGroupsService {
@@ -49,7 +49,7 @@ export class ExternalGroupsService {
   /** Asks the backend for a fresh Telegram bind code. */
   createBindCode(courseId: string): Observable<TelegramBindCodeResponse> {
     return this.http.post<TelegramBindCodeResponse, Record<string, never>>(
-      `/notifications/courses/${encodeURIComponent(courseId)}/telegram/bind-code`,
+      `/notifications/courses/${encodeURIComponent(courseId)}/external-groups/telegram/bind-code`,
       {},
       GROUPS_REQUEST_OPTIONS,
     );

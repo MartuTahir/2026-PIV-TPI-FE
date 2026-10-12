@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { User } from '../../../auth/data-access/auth.models';
 import {
   CourseBaseResponse,
@@ -160,6 +161,7 @@ describe('CourseListPageComponent', () => {
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: ExternalGroupsService, useValue: quietGroups() },
       ],
     }).compileComponents();
 
@@ -701,3 +703,16 @@ describe('CourseListPageComponent', () => {
     });
   });
 });
+
+function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
+  const value = signal(undefined);
+  return {
+    watch: () =>
+      ({
+        value,
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): undefined => undefined,
+      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
+  };
+}

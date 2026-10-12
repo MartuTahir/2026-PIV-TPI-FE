@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { StudentCourse } from '../../data-access/student-courses.models';
 import { StudentCourseCardComponent } from './student-course-card.component';
 
@@ -20,6 +22,7 @@ describe('StudentCourseCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [StudentCourseCardComponent],
+      providers: [{ provide: ExternalGroupsService, useValue: quietGroups() }],
     }).compileComponents();
     fixture = TestBed.createComponent(StudentCourseCardComponent);
     fixture.componentRef.setInput('course', course);
@@ -65,3 +68,16 @@ describe('StudentCourseCardComponent', () => {
     expect(opened).toEqual(['cohort-1']);
   });
 });
+
+function quietGroups(): Pick<ExternalGroupsService, 'watch'> {
+  const value = signal(undefined);
+  return {
+    watch: () =>
+      ({
+        value,
+        isLoading: (): boolean => false,
+        error: (): undefined => undefined,
+        reload: (): undefined => undefined,
+      }) as unknown as ReturnType<ExternalGroupsService['watch']>,
+  };
+}

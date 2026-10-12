@@ -4,6 +4,7 @@ import { GenericButton, GenericCard, ViewMode } from '@2026-p4-fe/ui';
 
 import { CourseCardComponent } from '../../../../core/ui/course-card/course-card.component';
 import { StudentCourse } from '../../data-access/student-courses.models';
+import { ExternalGroupsPanelComponent } from '../../../notifications/ui/external-groups-panel/external-groups-panel.component';
 
 /**
  * Student course card of "Mis Cursos".
@@ -11,13 +12,13 @@ import { StudentCourse } from '../../data-access/student-courses.models';
  * Presentational: renders the grid card (`Tarjeta`) or the compact row
  * (`Filas`) from the mock. Emits the picked course cohort id; navigation
  * stays in the container. The `enterLabel` carries the appearance wording
- * (`Continuar cursada` sobrio / `Entrar al Mundo` arcade). The button is the
- * only interactive element in both layouts.
+ * (`Continuar cursada` sobrio / `Entrar al Mundo` arcade). Join links for
+ * Telegram and Discord appear under the card when that cohort has a group.
  */
 @Component({
   selector: 'app-student-course-card',
   standalone: true,
-  imports: [GenericButton, GenericCard, CourseCardComponent],
+  imports: [GenericButton, GenericCard, CourseCardComponent, ExternalGroupsPanelComponent],
   template: `
     @if (view() === 'list') {
       <generic-card padding="none">
@@ -47,6 +48,11 @@ import { StudentCourse } from '../../data-access/student-courses.models';
               Chat
             </generic-button>
           </div>
+          <app-external-groups-panel
+            class="row-groups"
+            [courseId]="course().id"
+            [canConfigure]="false"
+          />
         </article>
       </generic-card>
     } @else {
@@ -56,6 +62,11 @@ import { StudentCourse } from '../../data-access/student-courses.models';
         [chat]="true"
         (opened)="opened.emit($event)"
         (chatOpened)="chatOpened.emit($event)"
+      />
+      <app-external-groups-panel
+        class="grid-groups"
+        [courseId]="course().id"
+        [canConfigure]="false"
       />
     }
   `,
@@ -78,6 +89,15 @@ import { StudentCourse } from '../../data-access/student-courses.models';
       align-items: center;
       gap: 1rem;
       border-left: var(--border-width) solid var(--tpi-primary);
+    }
+
+    .row-groups {
+      grid-column: 1 / -1;
+    }
+
+    .grid-groups {
+      display: block;
+      margin-top: 0.5rem;
     }
 
     .row-name {

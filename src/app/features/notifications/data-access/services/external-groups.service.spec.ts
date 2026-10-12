@@ -94,7 +94,9 @@ describe('ExternalGroupsService', () => {
       discord_invite_url: null,
       discord_webhook_url: 'https://discord.com/api/webhooks/1',
     });
-    expect(httpStub.postEndpoint).toBe('/notifications/courses/course-1/telegram/bind-code');
+    expect(httpStub.postEndpoint).toBe(
+      '/notifications/courses/course-1/external-groups/telegram/bind-code',
+    );
     expect(httpStub.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(saved?.telegram_join_url).toBe('https://t.me/piv');
     expect(code?.deep_link).toBe('https://t.me/bot?start=BIND-1');

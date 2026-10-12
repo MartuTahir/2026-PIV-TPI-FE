@@ -272,7 +272,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
           (saved)="save($event)"
         />
         <app-external-groups-panel
-          [courseId]="current.courseBaseId"
+          [courseId]="current.id"
           [canConfigure]="readOnlyReason() === ''"
         />
       }
