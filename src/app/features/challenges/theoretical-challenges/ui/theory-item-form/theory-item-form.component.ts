@@ -861,6 +861,42 @@ export class TheoryItemFormComponent {
   readonly mwText = linkedSignal(() => this.seed().mwText);
   readonly mwGaps = linkedSignal(() => this.seed().mwGaps);
 
+  /** Whether any authored value differs from the saved item; merely opening it creates no version. */
+  readonly dirty = computed(() => {
+    const current: FormSeed = {
+      statement: this.statement(),
+      code: this.hasCode() ? { language: this.codeLanguage(), source: this.codeSource() } : null,
+      penalty: this.penalty(),
+      mcOptions: this.mcOptions(),
+      mcMode: this.mcMode(),
+      mcCorrectIndex: this.mcCorrectIndex(),
+      mcCorrectSet: this.mcCorrectSet(),
+      mcWeights: this.mcWeights(),
+      tfCorrectValue: this.tfCorrectValue(),
+      matchingLeft: this.matchingLeft(),
+      matchingRight: this.matchingRight(),
+      matchingPairs: this.matchingPairs(),
+      orderingItems: this.orderingItems(),
+      saAnswers: this.saAnswers(),
+      numExpectedValue: this.numExpectedValue(),
+      numTolerance: this.numTolerance(),
+      openInstructions: this.openInstructions(),
+      openRubric: this.openRubric(),
+      clozeText: this.clozeText(),
+      clozeBlanks: this.clozeBlanks(),
+      calcVariables: this.calcVariables(),
+      calcFormula: this.calcFormula(),
+      calcTolerance: this.calcTolerance(),
+      calcDistractors: this.calcDistractors(),
+      mwText: this.mwText(),
+      mwGaps: this.mwGaps(),
+    };
+    const seed = this.seed();
+    return (Object.keys(current) as (keyof FormSeed)[]).some(
+      key => JSON.stringify(current[key]) !== JSON.stringify(seed[key]),
+    );
+  });
+
   /**
    * What is still missing or wrong for the question to be sent, one message
    * per problem and naming the field (e.g. "La opción 3 está vacía."). It

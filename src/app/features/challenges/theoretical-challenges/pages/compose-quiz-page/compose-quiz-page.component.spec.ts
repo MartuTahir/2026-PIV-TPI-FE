@@ -712,6 +712,59 @@ describe('ComposeQuizPageComponent', () => {
     }
   });
 
+  it('PR475: saves a bank edit after closing its editor', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    const form = page.formOf(page.selected()[0].key)!;
+    form.statement.set('Edited and collapsed question');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ statement: 'Edited and collapsed question' }),
+    );
+  });
+
+  it('PR475: opening a bank question without editing creates no version', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(compose).toHaveBeenCalled();
+  });
+
+  it('PR475: retrying composition does not version an item already saved', () => {
+    start();
+    page.addItem(firstQuestion);
+    page.setPoints(0, '100');
+    page.toggleEditor(page.selected()[0]);
+    fixture.detectChanges();
+    page.formOf(page.selected()[0].key)!.statement.set('Edited question');
+    updateItem.mockReturnValue(
+      of({ ...firstDetail, statement: 'Edited question', itemVersionId: 99 }),
+    );
+    compose.mockReturnValueOnce(throwError(() => new Error('Offline')));
+    page.save();
+    fixture.detectChanges();
+    page.save();
+    expect(updateItem).toHaveBeenCalledTimes(1);
+    expect(compose).toHaveBeenLastCalledWith(
+      challengeId,
+      [{ itemVersionId: 99, order: 1, points: 100 }],
+      100,
+      'CLASSIC',
+      'FREE',
+      'WALKWAY',
+    );
+  });
+
   it('toggles inline editor for bank questions without leaving the page and updates on save', () => {
     start();
     page.addItem(firstQuestion);

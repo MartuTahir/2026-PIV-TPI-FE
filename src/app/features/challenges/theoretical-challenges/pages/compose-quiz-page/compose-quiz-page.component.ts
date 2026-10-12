@@ -997,6 +997,7 @@ export class ComposeQuizPageComponent {
       if (selection.kind === 'draft') {
         return [{ kind: 'create', key: selection.key, request: form.buildRequest() }];
       }
+      if (!form.dirty()) return [];
       return [
         {
           kind: 'update',

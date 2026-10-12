@@ -238,17 +238,17 @@
                       </generic-disclosure>
                     }
                   }
-                } @else if (isExpanded(selection.key)) {
-                  <div class="draft-editor">
+                } @else {
+                  <div class="draft-editor" [hidden]="!isExpanded(selection.key)">
                     @if (previewIsLoading(selection.item.itemVersionId)) {
                       <generic-spinner [label]="'myQuiz.preview.loading' | t" />
                     } @else if (previewHasError(selection.item.itemVersionId)) {
                       <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-                    } @else {
+                    } @else if (previewOf(selection.item.itemVersionId); as item) {
                       <app-theory-item-form
                         [key]="selection.key"
                         [type]="selection.item.type"
-                        [item]="previewOf(selection.item.itemVersionId) ?? null"
+                        [item]="item"
                         [fieldErrors]="draftErrors()[selection.key] ?? {}"
                       />
                       <div class="editor-actions">
@@ -262,27 +262,28 @@
                       </div>
                     }
                   </div>
-                } @else {
-                  <generic-disclosure
-                    class="arrow-only"
-                    [title]="'myQuiz.preview.title' | t"
-                    [open]="isPreviewOpen(selection.item.itemVersionId)"
-                    (openChange)="onPreviewChange(selection.item, $event)"
-                  >
-                    @if (previewIsLoading(selection.item.itemVersionId)) {
-                      <generic-spinner [label]="'myQuiz.preview.loading' | t" />
-                    } @else if (previewHasError(selection.item.itemVersionId)) {
-                      <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
-                    } @else if (previewOf(selection.item.itemVersionId); as preview) {
-                      <app-theory-question-view
-                        [statement]="preview.statement"
-                        [type]="preview.type"
-                        [payload]="preview.payload"
-                        [points]="previewPoints(selection)"
-                        [gradeScale]="gradeScale()"
-                      />
-                    }
-                  </generic-disclosure>
+                  @if (!isExpanded(selection.key)) {
+                    <generic-disclosure
+                      class="arrow-only"
+                      [title]="'myQuiz.preview.title' | t"
+                      [open]="isPreviewOpen(selection.item.itemVersionId)"
+                      (openChange)="onPreviewChange(selection.item, $event)"
+                    >
+                      @if (previewIsLoading(selection.item.itemVersionId)) {
+                        <generic-spinner [label]="'myQuiz.preview.loading' | t" />
+                      } @else if (previewHasError(selection.item.itemVersionId)) {
+                        <generic-callout tone="danger" [title]="'myQuiz.preview.error' | t" />
+                      } @else if (previewOf(selection.item.itemVersionId); as preview) {
+                        <app-theory-question-view
+                          [statement]="preview.statement"
+                          [type]="preview.type"
+                          [payload]="preview.payload"
+                          [points]="previewPoints(selection)"
+                          [gradeScale]="gradeScale()"
+                        />
+                      }
+                    </generic-disclosure>
+                  }
                 }
               </li>
             }
