@@ -273,6 +273,56 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
 
+  describe('fixed layout with a scrolling form', () => {
+    for (const [mode, itemId] of [
+      ['new', undefined],
+      ['edit', '7'],
+    ] as const) {
+      it(`scrolls only the form fields and keeps the actions outside them (${mode})`, () => {
+        render(itemId);
+        const body = query<HTMLElement>('form.editor-form .editor-body');
+
+        expect(body.querySelector('generic-select')).not.toBeNull();
+        expect(body.querySelector('app-theory-item-form')).not.toBeNull();
+        expect(body.querySelector('.form-actions-footer')).toBeNull();
+        expect(query('form.editor-form > .form-actions-footer')).not.toBeNull();
+        expect(host().querySelector('.editor-body .editor-header')).toBeNull();
+      });
+
+      it(`puts the type and the statement on the left and the answer on the right (${mode})`, () => {
+        render(itemId);
+        const itemForm = query<HTMLElement>('app-theory-item-form');
+        const lead = query<HTMLElement>('.item-form-lead', itemForm);
+        const answer = query<HTMLElement>('.item-form-answer', itemForm);
+
+        expect(itemForm.classList.contains('columns')).toBe(true);
+        expect(lead.querySelector('generic-select[label="Tipo de pregunta"]')).not.toBeNull();
+        expect(lead.querySelector('generic-textarea')).not.toBeNull();
+        expect(answer.querySelector('.options-list')).not.toBeNull();
+      });
+    }
+  });
+
+  describe('no redundant text', () => {
+    it('titles a new question plainly and lets the type selector speak for itself', () => {
+      render();
+
+      expect(query('.page-title').textContent?.trim()).toBe('Nueva pregunta');
+      expect(pageText()).not.toContain('autocorregibles');
+      expect(pageText().match(/tipo de pregunta/gi)?.length).toBe(1);
+      expect(buttonsWithText('Crear pregunta')).toHaveLength(1);
+    });
+
+    it('names the version an edit will create instead of explaining it', () => {
+      render('7');
+
+      expect(query('.page-title').textContent?.trim()).toBe('Editar pregunta');
+      expect(pageText()).not.toContain('HU10');
+      expect(pageText()).not.toContain('inmutable');
+      expect(buttonsWithText('Guardar como v2')).toHaveLength(1);
+    });
+  });
+
   describe('editing creates a new version (CA2)', () => {
     it('loads the question into the editor and locks its type', () => {
       render('7');
@@ -281,7 +331,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(form().statement()).toBe('What does HTTP stand for?');
       expect(form().mcOptions()).toEqual(['HyperText Transfer Protocol', 'High Transfer Protocol']);
       expect(query<HTMLSelectElement>('generic-select select').disabled).toBe(true);
-      expect(pageText()).toContain('Versión activa: v1');
+      expect(pageText()).toContain('v1 de 1');
     });
 
     it('sends the edit with PUT and shows the new version number', () => {
@@ -306,8 +356,7 @@ describe('QuestionEditorPageComponent', () => {
         criterion: { correctIndex: 0 },
       });
       expect(createItem).not.toHaveBeenCalled();
-      expect(pageText()).toContain('Versión activa: v2');
-      expect(pageText()).toContain('Total histórico: 2 versiones');
+      expect(pageText()).toContain('v2 de 2');
       expect(pageText()).toContain('Nueva versión creada: v2');
     });
 
@@ -495,7 +544,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(query('.field-error-banner').textContent?.trim()).toBe(
         'La opción correcta seleccionada no es válida',
       );
-      expect(pageText()).toContain('Versión activa: v1');
+      expect(pageText()).toContain('v1 de 1');
     });
 
     it('clears the previous errors when saving again', () => {
@@ -539,7 +588,7 @@ describe('QuestionEditorPageComponent', () => {
         'Una opción cambió a la vez su texto y si es correcta',
       );
       expect(page.fieldErrors()).toEqual({});
-      expect(pageText()).toContain('Versión activa: v1');
+      expect(pageText()).toContain('v1 de 1');
     });
 
     it('shows the immediate content 409 of an edit as a general message', () => {

@@ -383,4 +383,52 @@ describe('TheoryItemFormComponent', () => {
       expect(el.textContent).toContain('Agregar variable');
     });
   });
+
+  describe('two columns (question editor)', () => {
+    const renderColumns = (type: TheoryItemType, columns: boolean): HTMLElement => {
+      const fixture = TestBed.createComponent(TheoryItemFormComponent);
+      fixture.componentRef.setInput('type', type);
+      fixture.componentRef.setInput('columns', columns);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('keeps the statement apart from the answer of the question type', () => {
+      const el = renderColumns('MULTIPLE_CHOICE', true);
+
+      expect(el.classList.contains('columns')).toBe(true);
+      expect(el.querySelector('.item-form-lead generic-textarea')).not.toBeNull();
+      expect(el.querySelector('.item-form-lead .options-list')).toBeNull();
+      expect(el.querySelector('.item-form-answer .options-list')).not.toBeNull();
+    });
+
+    it('puts the variables of a calculated question with its answer', () => {
+      const el = renderColumns('CALCULATED_SIMPLE', true);
+
+      const answer = el.querySelector('.item-form-answer')?.textContent;
+      expect(answer).toContain('Variables');
+      expect(answer).toContain('Fórmula');
+    });
+
+    it('stays in one column unless asked, as the quiz composition uses it', () => {
+      const el = renderColumns('MULTIPLE_CHOICE', false);
+
+      expect(el.classList.contains('columns')).toBe(false);
+    });
+
+    it('drops the explanations that only repeat what the fields show', () => {
+      expect(renderColumns('MATCHING', true).textContent).not.toContain('Ingrese los conceptos');
+      expect(renderColumns('MATCHING', true).textContent).not.toContain('Asocie cada concepto');
+      expect(renderColumns('SHORT_ANSWER', true).textContent).not.toContain(
+        'Ingrese las variantes',
+      );
+      expect(renderColumns('ORDERING', true).textContent).not.toContain('Ingrese los elementos');
+    });
+
+    it('keeps the explanations that teach a rule', () => {
+      expect(renderColumns('MISSING_WORD', true).textContent).toContain('___');
+      expect(renderColumns('NUMERIC', true).textContent).toContain('tolerancia');
+      expect(renderColumns('ORDERING', true).textContent).toContain('desordenados');
+    });
+  });
 });

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+
 import {
   GenericBadge,
   GenericButton,
@@ -617,6 +618,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   templateUrl: './theory-item-form.component.html',
   styleUrl: './theory-item-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.columns]': 'columns()' },
 })
 export class TheoryItemFormComponent {
   /** Type of the question being authored. */
@@ -630,6 +632,12 @@ export class TheoryItemFormComponent {
 
   /** Tells this form apart when a page renders several, e.g. one per new question. */
   readonly key = input<string>('');
+
+  /**
+   * Lays the statement and the answer side by side, so a whole question fits the question
+   * editor without scrolling. Content marked `formLead` goes above the statement.
+   */
+  readonly columns = input(false);
 
   private readonly seed = computed(() => seedFrom(this.item()));
 
