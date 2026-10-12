@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  viewChild,
   input,
   signal,
 } from '@angular/core';
@@ -16,7 +17,9 @@ import { I18nPort } from '../../../../core/i18n';
 import { ChatChannelStateService } from '../../data-access/chat-channel-state.service';
 import { ChatStompService } from '../../data-access/chat-stomp.service';
 import { ChatService } from '../../data-access/chat.service';
+import { ChatPeopleDirectory, courseAccent } from '../../data-access/chat-people-directory';
 import { CourseChannelMessage } from '../../ui/channel-message-item/channel-message-item.component';
+import { ChatAppealDockComponent } from '../../ui/chat-appeal-dock/chat-appeal-dock.component';
 import { DirectConversationViewComponent } from '../../ui/direct-conversation-view/direct-conversation-view.component';
 
 /** Private broker queue where the backend reports send failures (`<status> <CODE>`). */
@@ -33,7 +36,7 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
 @Component({
   selector: 'app-direct-conversation-page',
   standalone: true,
-  imports: [DirectConversationViewComponent],
+  imports: [DirectConversationViewComponent, ChatAppealDockComponent],
   template: `
     <app-direct-conversation-view
       [messages]="messages()"
@@ -45,7 +48,9 @@ const CHANNEL_ERROR_DESTINATION = '/user/queue/errors';
       [sendError]="sendError()"
       (send)="send($event)"
       (retry)="reload()"
+      (appeal)="appeals.open($event.id)"
     />
+    <app-chat-appeal-dock #appeals />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -55,6 +60,8 @@ export class DirectConversationPageComponent {
   private readonly channelState = inject(ChatChannelStateService);
   private readonly stomp = inject(ChatStompService);
   private readonly i18n = inject(I18nPort);
+  private readonly people = inject(ChatPeopleDirectory);
+  private readonly appealDock = viewChild(ChatAppealDockComponent);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -95,7 +102,14 @@ export class DirectConversationPageComponent {
       text: message.text,
       from: message.from,
       authorRole: this.roleFor(message.authorId),
+      authorName: this.people.nameOf(message.authorId),
+      courseAccent:
+        this.roleFor(message.authorId) === 'PROFESSOR'
+          ? courseAccent(this.accessResource.value()?.courseId ?? this.conversationId() ?? '')
+          : null,
       status: message.status,
+      displayMessage: message.displayMessage,
+      appealPending: this.appealDock()?.isPending(message.id || message.clientMessageId) ?? false,
     })),
   );
 

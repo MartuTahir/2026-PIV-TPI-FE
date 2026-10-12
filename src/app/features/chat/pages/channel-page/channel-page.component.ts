@@ -434,7 +434,8 @@ export class ChannelPageComponent {
     return list.map(m => {
       let displayText = m.text;
       if (m.status === 'BLOCKED') {
-        displayText = m.displayMessage ?? this.i18n.t('chat.channel.blockedNotice');
+        displayText =
+          'Tu mensaje no fue enviado porque incumple las normas. Si creés que fue un error, solicitá una apelación.';
       } else if (m.status === 'SENDING') {
         displayText = `${m.text} (${this.i18n.t('chat.channel.statusSending')})`;
       }

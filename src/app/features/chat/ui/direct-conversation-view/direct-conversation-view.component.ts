@@ -72,7 +72,11 @@ import { InstitutionalMessageBadgeComponent } from '../institutional-message-bad
             />
           } @else {
             @for (message of messages(); track message.id) {
-              <app-channel-message-item [message]="message" [institutional]="institutional()" />
+              <app-channel-message-item
+                [message]="message"
+                [institutional]="institutional()"
+                (appeal)="appeal.emit(message)"
+              />
             }
           }
         </div>
@@ -156,6 +160,7 @@ export class DirectConversationViewComponent {
   readonly sendError = input<string | null>(null);
 
   readonly send = output<string>();
+  readonly appeal = output<CourseChannelMessage>();
   readonly retry = output<void>();
 
   readonly draft = signal('');

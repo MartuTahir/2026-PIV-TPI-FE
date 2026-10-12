@@ -77,7 +77,7 @@ import {
             />
           } @else {
             @for (message of messages(); track message.id) {
-              <app-channel-message-item [message]="message" />
+              <app-channel-message-item [message]="message" (appeal)="appeal.emit(message)" />
             }
           }
         </div>
@@ -163,6 +163,7 @@ export class CourseChannelViewComponent {
 
   readonly send = output<string>();
   readonly retry = output<void>();
+  readonly appeal = output<CourseChannelMessage>();
 
   readonly draft = signal('');
 
