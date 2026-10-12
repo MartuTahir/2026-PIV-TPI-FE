@@ -4,6 +4,7 @@ import {
   NodeCreationWizardComponent,
   type NodeWizardResult,
 } from './node-creation-wizard.component';
+import es from '../../../../../assets/i18n/es.json';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
@@ -125,7 +126,7 @@ describe('NodeCreationWizardComponent (node assistant in steps)', () => {
     expect(component.challengeOptions().map(option => option.value)).toEqual([
       '22222222-2222-2222-2222-222222222222',
     ]);
-    expect(component.challengeError()).toBe('El desafío del Motor es obligatorio.');
+    expect(component.challengeError()).toBe(es.challengePool.required);
   });
 
   it('shows the title of the chosen challenge in the review, not its id', async () => {

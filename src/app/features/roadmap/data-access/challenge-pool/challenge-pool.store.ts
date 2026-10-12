@@ -59,7 +59,7 @@ export class ChallengePoolStore {
         // The selector must never offer a challenge of the other modality, even if the backend
         // ignores the `type` filter.
         parse: raw =>
-          backendChallengePoolToItems(raw as ApiResponse<BackendChallengePoolItem[]>).filter(
+          backendChallengePoolToItems(raw as ApiResponse<BackendChallengePoolItem[]> | null).filter(
             item => item.type === type,
           ),
       },

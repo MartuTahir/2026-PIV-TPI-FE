@@ -28,10 +28,11 @@ export function toChallengeDifficulty(raw: string | null | undefined): Difficult
  * selector never offers something it cannot save.
  */
 export function backendChallengePoolToItems(
-  response: ApiResponse<BackendChallengePoolItem[]>,
+  response: ApiResponse<BackendChallengePoolItem[]> | null,
 ): ChallengePoolItem[] {
   const items: ChallengePoolItem[] = [];
-  for (const dto of response.data ?? []) {
+  // A 204 or an empty body reaches here as null: it is an empty catalog, not an error.
+  for (const dto of response?.data ?? []) {
     const type = toChallengePoolType(dto.type);
     if (!dto.challengeId || !type) continue;
     items.push({

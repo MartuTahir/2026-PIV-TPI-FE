@@ -1,10 +1,11 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import type { BackendChallengePoolItem } from './backend-challenge-pool.dto';
 import type { ChallengePoolType } from './challenge-pool.models';
@@ -51,7 +52,8 @@ describe('ChallengePoolStore', () => {
     courseCohortId.set('c-1');
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
+        // The real interceptor, so the specs read the snake_case wire like production does.
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         ChallengePoolStore,
         { provide: RoadmapStore, useValue: { roadmap, courseCohortId } },
@@ -79,6 +81,48 @@ describe('ChallengePoolStore', () => {
     expect(catalog.PRACTICAL.status).toBe('ready');
     expect(catalog.PRACTICAL.challenges.map(c => c.challengeId)).toEqual(['p-1']);
     expect(catalog.THEORETICAL.status).toBe('empty');
+  });
+
+  it('reads the snake_case wire of tpi-roadmap through the case converter', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush({
+      data: [
+        {
+          challenge_id: 'p-1',
+          type: 'PRACTICAL',
+          title: 'Práctica',
+          difficulty: 'BASIC',
+          author_id: 'a-1',
+        },
+      ],
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+
+    expect(store().catalog().PRACTICAL.challenges).toEqual([
+      {
+        challengeId: 'p-1',
+        type: 'PRACTICAL',
+        title: 'Práctica',
+        difficulty: 'BASIC',
+        authorId: 'a-1',
+      },
+    ]);
+  });
+
+  it('treats an empty body as an empty catalog instead of failing', async () => {
+    roadmap.set({});
+    store();
+    await settle();
+    http.expectOne(poolUrl('c-1', 'PRACTICAL')).flush(null);
+    answer('c-1', 'THEORETICAL', []);
+    await settle();
+
+    expect(store().catalog().PRACTICAL.status).toBe('empty');
   });
 
   it('drops challenges of the other modality when the backend ignores the filter', async () => {
