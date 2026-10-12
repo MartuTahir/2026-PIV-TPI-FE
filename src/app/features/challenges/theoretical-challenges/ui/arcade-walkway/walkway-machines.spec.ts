@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { CalculatorPadComponent } from '../arcade-mechanics/calculator-pad/calculator-pad.component';
@@ -47,7 +47,7 @@ const questions: StudentQuestion[] = [
 ];
 
 beforeEach(() => {
-  TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+  TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
 });
 
 describe('walkway machines (typewriter and calculator)', () => {
@@ -215,7 +215,7 @@ describe('walkway machines (typewriter and calculator)', () => {
       }
 
       const deliver = Array.from(tools.querySelectorAll('button')).find(button =>
-        button.textContent?.includes('theoretical.arcade.walkway.deliver'),
+        button.textContent?.includes('Entregar'),
       );
       deliver!.click();
       fixture.detectChanges();

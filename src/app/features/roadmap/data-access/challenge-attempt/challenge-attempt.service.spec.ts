@@ -127,10 +127,12 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   it('keeps the session and opens the attempt when the gate returns not-authenticated', () => {
     service.open(command);
 
-    httpTesting.expectOne(gateUrl).flush(
-      { type: '/errors/not-authenticated', title: 'Not Authenticated', status: 401 },
-      { status: 401, statusText: 'Unauthorized' },
-    );
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: '/errors/not-authenticated', title: 'Not Authenticated', status: 401 },
+        { status: 401, statusText: 'Unauthorized' },
+      );
 
     expect(clearLocalSession).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();

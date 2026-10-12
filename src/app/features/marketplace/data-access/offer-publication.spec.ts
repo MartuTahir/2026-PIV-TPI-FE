@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import {
   formatPublicationExpiry,
   isPublicationExpired,
@@ -7,6 +8,8 @@ import {
 } from './offer-publication';
 
 const NOW = new Date(Date.UTC(2026, 9, 4, 12, 0, 0));
+
+const i18n = spanishI18n();
 
 describe('parseMarketDateTime', () => {
   it('reads a LocalDateTime without offset as UTC (tpi-market runs in UTC)', () => {
@@ -79,22 +82,25 @@ describe('publicationState', () => {
 
 describe('publicationStatusView', () => {
   it('gives a Spanish label and a tone for each state', () => {
-    expect(publicationStatusView({ active: true }, NOW)).toEqual({
+    expect(publicationStatusView(i18n, { active: true }, NOW)).toEqual({
       state: 'ACTIVE',
       label: 'Activa',
       tone: 'green',
     });
-    expect(publicationStatusView({ active: false }, NOW).label).toBe('Inactiva');
+    expect(publicationStatusView(i18n, { active: false }, NOW).label).toBe('Inactiva');
     expect(
-      publicationStatusView({ active: true, publicationExpiresAt: '2026-10-01T00:00:00' }, NOW)
-        .label,
+      publicationStatusView(
+        i18n,
+        { active: true, publicationExpiresAt: '2026-10-01T00:00:00' },
+        NOW,
+      ).label,
     ).toBe('Vencida');
   });
 
   it('uses the state already resolved by the container', () => {
-    expect(publicationStatusView({ active: true, publicationState: 'EXPIRED' }, NOW).label).toBe(
-      'Vencida',
-    );
+    expect(
+      publicationStatusView(i18n, { active: true, publicationState: 'EXPIRED' }, NOW).label,
+    ).toBe('Vencida');
   });
 });
 
@@ -110,11 +116,11 @@ describe('formatPublicationExpiry', () => {
     }).format(new Date(Date.UTC(2026, 9, 11, 12, 30)));
 
     // Midday UTC keeps the same calendar day in any American or European zone.
-    expect(formatPublicationExpiry('2026-10-11T12:30:00')).toBe(expected);
+    expect(formatPublicationExpiry('es-AR', '2026-10-11T12:30:00')).toBe(expected);
     expect(expected).toContain('11/10/2026');
   });
 
   it('is empty when there is no deadline', () => {
-    expect(formatPublicationExpiry(undefined)).toBe('');
+    expect(formatPublicationExpiry('es-AR', undefined)).toBe('');
   });
 });

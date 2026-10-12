@@ -99,7 +99,7 @@ export class SalesOffersTableComponent {
       offer:
         offer.offerName === null
           ? this.i18n.t('salesSummary.offers.unnamed', { id: offer.offerId })
-          : offerDisplayName(offer.offerName),
+          : offerDisplayName(this.i18n, offer.offerName),
       unitsSold: format.format(offer.unitsSold),
       coinsSpent: format.format(offer.coinsSpent),
     }));

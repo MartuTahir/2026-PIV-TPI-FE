@@ -1,120 +1,156 @@
+import { I18nPort } from '../../../core/i18n';
 import {
-  ChallengeApplicability,
-  ConsumptionRule,
   OfferItemType,
   StorefrontOffer,
   StorefrontOfferConfiguration,
 } from './offer-detail.models';
 
-/** One labelled line of an offer effect, written in plain Spanish for students. */
+/** One labelled line of an offer effect, written in plain language for students. */
 export interface OfferEffectLine {
   readonly label: string;
   readonly value: string;
 }
 
-const ITEM_TYPE_LABELS: Record<OfferItemType, string> = {
-  SHIELD: 'Escudo',
-  BOOST_XP: 'Potenciador de XP',
-  BOOST_COINS: 'Potenciador de monedas',
-  LIFE: 'Vida extra',
-};
+const KEY = 'marketplace.effect';
 
-const APPLICABILITY_TEXTS: Record<ChallengeApplicability, string> = {
-  ALL: 'Sirve para todos los desafíos',
-  THEORETICAL_ONLY: 'Sirve solo en cuestionarios teóricos',
-  PRACTICAL_ONLY: 'Sirve solo en ejercicios prácticos de programación',
-  NO_EXAMS: 'Sirve en ejercicios teóricos y prácticos, pero no en exámenes',
-};
+const numberFormat = (i18n: I18nPort): Intl.NumberFormat => new Intl.NumberFormat(i18n.locale());
 
-const CONSUMPTION_TEXTS: Record<ConsumptionRule, string> = {
-  ALWAYS_CONSUME: 'Se gasta en cada intento, apruebes o no',
-  CONSUME_ON_PASS_ONLY: 'Solo se gasta si aprobás',
-};
-
-const numberFormat = new Intl.NumberFormat('es-AR');
-
-/** Human name of an item type. */
-export function describeItemType(itemType: OfferItemType): string {
-  return ITEM_TYPE_LABELS[itemType];
+/**
+ * Human name of an item type.
+ * @param i18n translation port, read in the active language
+ * @param itemType the item type
+ * @returns its name
+ */
+export function describeItemType(i18n: I18nPort, itemType: OfferItemType): string {
+  return i18n.t(`${KEY}.itemType.${itemType}`);
 }
 
-/** Price written in coins, e.g. "1.500 monedas". */
-export function describePrice(coinPrice: number): string {
-  return `${numberFormat.format(coinPrice)} ${coinPrice === 1 ? 'moneda' : 'monedas'}`;
+/**
+ * Price written in coins, e.g. "1.500 monedas".
+ * @param i18n translation port, read in the active language
+ * @param coinPrice the price
+ * @returns the price with its unit
+ */
+export function describePrice(i18n: I18nPort, coinPrice: number): string {
+  return i18n.t(`${KEY}.${coinPrice === 1 ? 'priceOne' : 'priceMany'}`, {
+    amount: numberFormat(i18n).format(coinPrice),
+  });
 }
 
-/** Plain-language lines that explain every effect parameter of the offer (US-98 CA1). */
-export function describeOfferEffect(offer: StorefrontOffer): readonly OfferEffectLine[] {
+/**
+ * Plain-language lines that explain every effect parameter of the offer (US-98 CA1).
+ * @param i18n translation port, read in the active language
+ * @param offer the storefront offer
+ * @returns one line per parameter the offer has
+ */
+export function describeOfferEffect(
+  i18n: I18nPort,
+  offer: StorefrontOffer,
+): readonly OfferEffectLine[] {
   const config = offer.configuration;
   switch (offer.itemType) {
     case 'SHIELD':
-      return describeShield(config);
+      return describeShield(i18n, config);
     case 'BOOST_XP':
-      return describeBoost(config, 'la XP');
+      return describeBoost(i18n, config, 'targetXp');
     case 'BOOST_COINS':
-      return describeBoost(config, 'las monedas');
+      return describeBoost(i18n, config, 'targetCoins');
     case 'LIFE':
-      return describeLife(config);
+      return describeLife(i18n, config);
   }
 }
 
-/** Availability text: remaining units when the stock is limited. */
-export function describeStock(offer: StorefrontOffer): string {
+/**
+ * Availability text: remaining units when the stock is limited.
+ * @param i18n translation port, read in the active language
+ * @param offer the storefront offer
+ * @returns the availability sentence
+ */
+export function describeStock(i18n: I18nPort, offer: StorefrontOffer): string {
   if (!offer.limitedStock || offer.availableStock == null) {
-    return 'Sin límite de unidades';
+    return i18n.t(`${KEY}.stockUnlimited`);
   }
-  const remaining = `${offer.availableStock === 1 ? 'Queda' : 'Quedan'} ${offer.availableStock}`;
-  return offer.totalStock == null ? remaining : `${remaining} de ${offer.totalStock}`;
+  const remaining = i18n.t(
+    `${KEY}.${offer.availableStock === 1 ? 'remainingOne' : 'remainingMany'}`,
+    {
+      n: offer.availableStock,
+    },
+  );
+  return offer.totalStock == null
+    ? remaining
+    : i18n.t(`${KEY}.remainingOf`, { remaining, total: offer.totalStock });
 }
 
-function describeShield(config: StorefrontOfferConfiguration): OfferEffectLine[] {
+function describeShield(i18n: I18nPort, config: StorefrontOfferConfiguration): OfferEffectLine[] {
   const lines: OfferEffectLine[] = [];
   if (config.charges != null) {
     lines.push({
-      label: 'Protecciones',
-      value: `${config.charges} ${config.charges === 1 ? 'protección' : 'protecciones'}`,
+      label: i18n.t(`${KEY}.protections`),
+      value: i18n.t(`${KEY}.${config.charges === 1 ? 'protectionOne' : 'protectionMany'}`, {
+        n: config.charges,
+      }),
     });
   }
   if (config.applicableChallenges != null) {
-    lines.push({ label: 'Dónde sirve', value: APPLICABILITY_TEXTS[config.applicableChallenges] });
+    lines.push({
+      label: i18n.t(`${KEY}.whereItWorks`),
+      value: i18n.t(`${KEY}.applicability.${config.applicableChallenges}`),
+    });
   }
   return lines;
 }
 
-function describeBoost(config: StorefrontOfferConfiguration, target: string): OfferEffectLine[] {
+function describeBoost(
+  i18n: I18nPort,
+  config: StorefrontOfferConfiguration,
+  target: 'targetXp' | 'targetCoins',
+): OfferEffectLine[] {
   const lines: OfferEffectLine[] = [];
   if (config.multiplier != null) {
     lines.push({
-      label: 'Efecto',
-      value: `Multiplica por ${numberFormat.format(config.multiplier)} ${target} que ganás`,
+      label: i18n.t(`${KEY}.effect`),
+      value: i18n.t(`${KEY}.multiplies`, {
+        factor: numberFormat(i18n).format(config.multiplier),
+        target: i18n.t(`${KEY}.${target}`),
+      }),
     });
   }
   if (config.boostMode === 'TTL' && config.durationMinutes != null) {
-    const unit = config.durationMinutes === 1 ? 'minuto' : 'minutos';
     lines.push({
-      label: 'Cuándo aplica',
-      value: `Durante ${config.durationMinutes} ${unit} desde que lo activás`,
+      label: i18n.t(`${KEY}.whenApplies`),
+      value: i18n.t(`${KEY}.${config.durationMinutes === 1 ? 'duringOne' : 'duringMany'}`, {
+        n: config.durationMinutes,
+      }),
     });
   }
   if (config.boostMode === 'PER_EXAM' && config.attempts != null) {
     lines.push({
-      label: 'Cuándo aplica',
+      label: i18n.t(`${KEY}.whenApplies`),
       value:
         config.attempts === 1
-          ? 'En tu próximo intento de examen'
-          : `En tus próximos ${config.attempts} intentos de examen`,
+          ? i18n.t(`${KEY}.nextExam`)
+          : i18n.t(`${KEY}.nextExams`, { n: config.attempts }),
     });
   }
   if (config.consumptionRule != null) {
-    lines.push({ label: 'Consumo', value: CONSUMPTION_TEXTS[config.consumptionRule] });
+    lines.push({
+      label: i18n.t(`${KEY}.consumptionLabel`),
+      value: i18n.t(`${KEY}.consumption.${config.consumptionRule}`),
+    });
   }
   return lines;
 }
 
-function describeLife(config: StorefrontOfferConfiguration): OfferEffectLine[] {
+function describeLife(i18n: I18nPort, config: StorefrontOfferConfiguration): OfferEffectLine[] {
   if (config.livesGranted == null) {
     return [];
   }
-  const lives = config.livesGranted === 1 ? 'vida extra' : 'vidas extra';
-  return [{ label: 'Vidas', value: `Te da ${config.livesGranted} ${lives}` }];
+  return [
+    {
+      label: i18n.t(`${KEY}.lives`),
+      value: i18n.t(`${KEY}.${config.livesGranted === 1 ? 'livesOne' : 'livesMany'}`, {
+        n: config.livesGranted,
+      }),
+    },
+  ];
 }

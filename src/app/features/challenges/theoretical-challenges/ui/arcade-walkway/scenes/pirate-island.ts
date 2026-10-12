@@ -2,9 +2,7 @@ import { ART, SceneArt } from '../scene-types';
 
 /** The scene of the PIRATE_ISLAND world (see its CREDITS.md in `pirate-island/`). */
 export const PIRATE_ISLAND_SCENE: SceneArt = {
-  label: 'Isla pirata',
-  description:
-    'Una isla con palmeras y un barco amarrado; la tripulación pirata hace las preguntas.',
+  key: 'PIRATE_ISLAND',
   backdrop: '#ddc6a1',
   layers: [
     { image: `${ART}/pirate-island/background/layer-1.png`, depth: 0.05 },
