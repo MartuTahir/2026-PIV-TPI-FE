@@ -110,7 +110,8 @@ const PIRATE_PROPS = pirateModels(
   'red_x',
   'gold_bag',
   'coins',
-  'bird',
+  // No 'bird': the kit model is a flying pose, grounded it reads as crashed;
+  // the sky flock already covers birds.
   'wood',
   'gem_blue',
 );
@@ -761,13 +762,21 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
                   `${G}/decoration/nature/rock_single_A.gltf`,
                   `${G}/decoration/nature/rock_single_B.gltf`,
                 ];
-  const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => ({
-    ...t,
-    model: decorModels[i % decorModels.length],
-    ox: (rand() - 0.5) * 0.5,
-    oz: (rand() - 0.5) * 0.5,
-    rotY: rand() * Math.PI * 2,
-  }));
+  const decor: Placed[] = free.slice(0, Math.min(40, Math.floor(free.length / 3))).map((t, i) => {
+    const model = decorModels[i % decorModels.length];
+    // Same rand() consumption as before (layout must not move): jitter first,
+    // then pin the red X marks to the hex center.
+    const ox = (rand() - 0.5) * 0.5;
+    const oz = (rand() - 0.5) * 0.5;
+    const centered = model.endsWith('/red_x.glb');
+    return {
+      ...t,
+      model,
+      ox: centered ? 0 : ox,
+      oz: centered ? 0 : oz,
+      rotY: rand() * Math.PI * 2,
+    };
+  });
 
   const boundTiles = Math.max(...[...tiles.values(), ...roads].map(t => dist(t.q, t.r)), 3);
   const clouds: Cloud[] = Array.from({ length: 5 }, (_, i) => ({
@@ -938,6 +947,29 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
         s: 0.9 + rand() * 0.3,
       });
     });
+  }
+  // Pirate only: a pier on the sand/water boundary next to the market, long
+  // axis toward the water. Width matches one hex face (see PIRATE_SCALE).
+  if (pirate) {
+    const waterKeys = new Set(waters.map(w => key(w.q, w.r)));
+    const dockSpot = free.find(
+      t =>
+        dist(t.q - mkSpot.q, t.r - mkSpot.r) === 1 &&
+        !decor.some(d => d.q === t.q && d.r === t.r) &&
+        NB.some(([dq, dr]) => waterKeys.has(key(t.q + dq, t.r + dr))),
+    );
+    if (dockSpot) {
+      const [dq, dr] = NB.find(([aq, ar]) => waterKeys.has(key(dockSpot.q + aq, dockSpot.r + ar)))!;
+      const wq = dockSpot.q + dq;
+      const wr = dockSpot.r + dr;
+      decor.push({
+        ...dockSpot,
+        model: `${PIRATE_DIR}/dock.glb`,
+        ox: dq * 0.8,
+        oz: dr * 0.8,
+        rotY: faceDoor(dockSpot.q, dockSpot.r, wq, wr) - Math.PI / 2,
+      });
+    }
   }
 
   // Talking characters. Every biome: the librarian waits at the door of the Biblioteca, a building
