@@ -1,11 +1,11 @@
 import { HttpResourceRequest } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 
 import {
-  BANK_PAGE_SIZE,
+  BANK_LIST_PAGE_SIZE,
   BANK_SEARCH_MAX_LENGTH,
   BankPage,
   BankSort,
@@ -101,7 +101,7 @@ export class TheoryBankService {
     bankPageRequest({
       type: this.typeFilter(),
       page: this.pageIndex(),
-      size: BANK_PAGE_SIZE,
+      size: BANK_LIST_PAGE_SIZE,
       q: this.searchText(),
       sort: this.sortOrder(),
     }),
@@ -145,6 +145,23 @@ export class TheoryBankService {
   }
 
   /**
+   * Resets filters and page to default (page 0, no filter, no search, newest first).
+   */
+  resetFilters(): void {
+    this.typeFilter.set(undefined);
+    this.pageIndex.set(0);
+    this.searchText.set('');
+    this.sortOrder.set(undefined);
+  }
+
+  /**
+   * Reloads the current bank page from the server.
+   */
+  reload(): void {
+    this.items.reload?.();
+  }
+
+  /**
    * Fetches an individual question by its itemId.
    * @param itemId the ID of the item
    * @returns observable with the question details
@@ -159,7 +176,9 @@ export class TheoryBankService {
    * @returns observable with the created question
    */
   createItem(request: TheoryItemRequest): Observable<TheoryItem> {
-    return this.httpService.post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request);
+    return this.httpService
+      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request)
+      .pipe(tap(() => this.reload()));
   }
 
   /**
@@ -169,10 +188,9 @@ export class TheoryBankService {
    * @returns observable with the updated question
    */
   updateItem(itemId: number, request: TheoryItemRequest): Observable<TheoryItem> {
-    return this.httpService.put<TheoryItem>(
-      `${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`,
-      request,
-    );
+    return this.httpService
+      .put<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`, request)
+      .pipe(tap(() => this.reload()));
   }
 
   /**
@@ -181,6 +199,8 @@ export class TheoryBankService {
    * @returns observable that completes upon deletion
    */
   deleteItem(itemId: number): Observable<void> {
-    return this.httpService.delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`);
+    return this.httpService
+      .delete<void>(`${THEORETICAL_CHALLENGE_API_PATH}/items/${itemId}`)
+      .pipe(tap(() => this.reload()));
   }
 }

@@ -24,8 +24,22 @@ function routeAt(path: string): Route {
 }
 
 describe('COURSES_ROUTES', () => {
-  it('resolves membership before the professor layout guard on the cohort route', () => {
-    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard, cohortProfessorGuard]);
+  it('resolves membership on the cohort route and guards professor subroutes', () => {
+    expect(routeAt(':cohortId').canActivate).toEqual([cohortMembershipGuard]);
+    const children = routeAt(':cohortId').children ?? [];
+    for (const subroute of [
+      'roster',
+      'import',
+      'invitations',
+      'pending-requests',
+      'attendance',
+      'grades',
+      'groups',
+      'settings',
+    ]) {
+      const child = children.find(c => c.path === subroute);
+      expect(child?.canActivate).toEqual([cohortProfessorGuard]);
+    }
   });
 
   it('nests every cohort section under the guarded cohort route', () => {

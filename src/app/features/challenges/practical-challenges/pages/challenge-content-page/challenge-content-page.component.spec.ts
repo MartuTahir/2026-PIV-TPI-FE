@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
@@ -17,6 +18,8 @@ import {
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import { TeachingOptionsService } from '../../data-access/teaching-options.service';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 describe('ChallengeContentPageComponent', () => {
   const DEFAULT_HAND_OFF_TYPE = ChallengeType.AlgorithmsWithAutomaticTests;
@@ -52,6 +55,17 @@ describe('ChallengeContentPageComponent', () => {
 
   let fixture: ComponentFixture<ChallengeContentPageComponent>;
   let storage: MemoryDraftStorage;
+  const teachingStub = {
+    enabled: signal(false),
+    loading: signal(false),
+    error: signal<unknown>(undefined),
+    options: signal({
+      courses: [{ value: 'course-1', label: 'Programming' }],
+      cohorts: [{ value: 'cohort-1', courseId: 'course-1', label: 'Programming — 2026' }],
+    }),
+    load: vi.fn(),
+    reload: vi.fn(),
+  };
 
   const nativeText = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -81,11 +95,16 @@ describe('ChallengeContentPageComponent', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    teachingStub.enabled.set(false);
+    teachingStub.error.set(undefined);
     storage = new MemoryDraftStorage();
     serviceStub.challenge = { ...resourceStub };
     serviceStub.templateFiles = { ...resourceStub };
     serviceStub.contentStatus = { ...resourceStub };
-    serviceStub.ensureFromMotor.mockImplementation(() => of(readyChallenge));
+    serviceStub.ensureFromMotor.mockImplementation(
+      (_id: string, _course: string, _type: ChallengeType, cohort?: string) =>
+        of({ ...readyChallenge, courseCohortId: cohort }),
+    );
     serviceStub.updateStatement.mockImplementation(() => of(readyChallenge));
     serviceStub.syncTemplate.mockImplementation(() =>
       of({ commitSha: 'sha-1', branch: 'main', timestamp: '2026-01-01T00:00:00Z' }),
@@ -95,6 +114,8 @@ describe('ChallengeContentPageComponent', () => {
       providers: [
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
+        { provide: TeachingOptionsService, useValue: teachingStub },
+        provideSpanishI18n(),
         provideRouter([]),
       ],
     });
@@ -112,6 +133,63 @@ describe('ChallengeContentPageComponent', () => {
       undefined,
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('prefills the only teaching assignment but does not prepare it before confirmation', () => {
+    teachingStub.enabled.set(true);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.destination()).toEqual({
+      courseId: 'course-1',
+      cohortId: 'cohort-1',
+    });
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
+    expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
+  });
+
+  it('rejects an untrusted route destination instead of preparing it', () => {
+    teachingStub.enabled.set(true);
+    setChallenge('challenge-1', 'other-course', 'cohort-1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.invalidDestinationContext()).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
+  it('does not select a challenge returned with a different stored cohort', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      of({ ...readyChallenge, courseCohortId: 'other-cohort' }),
+    );
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+    expect(serviceStub.select).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.ensureError()).toContain('otra comisión');
+  });
+
+  it('preserves the cohort when retrying a failed preparation', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+    );
+    setChallenge('challenge-1', 'course-1', 'cohort-1');
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.retryEnsure();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      'cohort-1',
+    );
   });
 
   it('imports the Motor challenge with the route cohort when the entry carries one', () => {

@@ -41,7 +41,7 @@ class ChallengesServiceStub {
 describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
   let fixture: ComponentFixture<ChallengeCreatePageComponent>;
-  const navigate = vi.fn<(commands: string[]) => Promise<boolean>>().mockResolvedValue(true);
+  const navigate = vi.fn<Router['navigate']>().mockResolvedValue(true);
   let serviceStub: ChallengesServiceStub;
 
   beforeEach(async () => {
@@ -77,6 +77,23 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.mandatory()).toBe(true);
     expect(component.retries()).toBe('2');
     expect(component.approvalThreshold()).toBe('70');
+  });
+
+  it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
+    component.title.set('Programming');
+    fixture.detectChanges();
+    component.onSubmit();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges',
+      'practical',
+      'authoring',
+      'challenge-123',
+    ]);
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
   });
 
   it('has a tab per settings group and preserves values across tabs when advanced mode is on', async () => {

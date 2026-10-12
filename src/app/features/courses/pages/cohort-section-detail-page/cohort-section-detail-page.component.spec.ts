@@ -116,6 +116,18 @@ describe('CohortSectionDetailPageComponent', () => {
     expect(navigated).toEqual(['/courses', 'cohort-1', 'sections']);
   });
 
+  it('navigates to roadmap when openInRoadmap is called', () => {
+    const router = TestBed.inject(Router);
+    let navigated: unknown[] = [];
+    router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
+      navigated = [...commands];
+      return Promise.resolve(true);
+    };
+
+    component.openInRoadmap();
+    expect(navigated).toEqual(['/roadmap/play', 'cohort-1', 'sec-1']);
+  });
+
   it('toggles subsection disclosure state', () => {
     expect(component.isSubsectionOpen('subsection-1')).toBe(true);
 
