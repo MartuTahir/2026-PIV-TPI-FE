@@ -51,7 +51,7 @@ describe('TeacherCatalogTableComponent', () => {
       'Obligatorio',
       'Borrador',
       '70 / 100',
-      'Sin vencimiento',
+      '—',
       'Predeterminado',
     ]) {
       expect(text).toContain(label);
@@ -89,10 +89,10 @@ describe('TeacherCatalogTableComponent', () => {
     const items = component.rowActionsFor(draft);
     expect(items.map(i => i.id)).toEqual([
       'details',
-      'history',
-      'publish',
-      'content',
       'edit',
+      'content',
+      'publish',
+      'history',
       'remove',
     ]);
 
@@ -125,7 +125,7 @@ describe('TeacherCatalogTableComponent', () => {
     expect(element.textContent).toContain('7 / 10');
     expect(element.textContent).toContain('0×');
     expect(element.querySelector('time[datetime="2026-10-20T18:30:00"]')?.textContent).toContain(
-      '20/10/2026',
+      '20/10/2026, 18:30',
     );
   });
 

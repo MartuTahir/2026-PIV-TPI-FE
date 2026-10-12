@@ -483,8 +483,8 @@
     "pageHint": "Search, material and requirement filters apply to the loaded page. Type, difficulty and status are queried on the server.",
     "results": "{{ count }} results on this page",
     "noun": "challenges",
-    "showing": "Showing",
-    "of": "of",
+    "rangeSummary": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
+    "openFull": "Open full page",
     "pagination": "Pagination for",
     "previous": "Previous page",
     "next": "Next page",
@@ -626,6 +626,7 @@
     }
   },
   "challengeHistory": {
+    "backToDetails": "Back to details",
     "noChanges": "No changed fields reported.",
     "yes": "Yes",
     "no": "No",

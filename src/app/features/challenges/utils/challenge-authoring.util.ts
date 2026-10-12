@@ -1,5 +1,8 @@
 import { Challenge } from '../types/challenge-response';
 
+/** Longest description the backend accepts, shared by the create, detail and quick edit forms. */
+export const CHALLENGE_DESCRIPTION_MAX = 500;
+
 /**
  * Determines whether the user can manage (edit, publish, content, remove) a challenge.
  * An administrator can manage all challenges; authors can manage their own challenges.
@@ -31,5 +34,20 @@ export function formatChallengeDate(
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
   }).format(date);
+}
+
+/** Badge tone for a challenge status, shared by the catalog table and side panel. */
+export function challengeStatusTone(status: Challenge['status']): 'success' | 'neutral' {
+  return status === 'PUBLISHED' ? 'success' : 'neutral';
+}
+
+/**
+ * Cuts an ISO date down to the `YYYY-MM-DDTHH:mm` a `datetime-local` input expects.
+ * Any zone suffix or seconds are dropped as-is, so a `Z`/offset value shows that zone's time;
+ * convert to local once the backend contract fixes whether due dates carry a zone.
+ */
+export function toDateTimeLocal(value: string | null | undefined): string {
+  return (value ?? '').slice(0, 16);
 }

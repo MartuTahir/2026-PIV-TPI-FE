@@ -483,8 +483,8 @@
     "pageHint": "Búsqueda, material y carácter se filtran sobre la página cargada. Tipo, dificultad y estado se consultan en el servidor.",
     "results": "{{ count }} resultados en esta página",
     "noun": "desafíos",
-    "showing": "Mostrando",
-    "of": "de",
+    "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
+    "openFull": "Abrir completo",
     "pagination": "Paginación de",
     "previous": "Página anterior",
     "next": "Página siguiente",
@@ -626,6 +626,7 @@
     }
   },
   "challengeHistory": {
+    "backToDetails": "Volver a los detalles",
     "noChanges": "Sin campos modificados informados.",
     "yes": "Sí",
     "no": "No",
