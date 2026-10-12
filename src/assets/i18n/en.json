@@ -4684,5 +4684,88 @@
     "retryAfter": " Retry-After: {{ value }}.",
     "emptyBody": "Could not {{ action }}: the server responded without the expected content.",
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
+  },
+  "practicalUi": {
+    "attemptStatus": {
+      "STARTED": "In progress",
+      "SUBMITTED": "Submitted"
+    },
+    "evaluationStatus": {
+      "PARTIAL_PENDING": "Evaluating your submission...",
+      "COMPLETED": "Evaluation completed",
+      "NO_COMPILE": "The submission does not compile",
+      "ERROR": "The submission could not be evaluated"
+    },
+    "evaluationVerdict": {
+      "PASSED": "Passed",
+      "NOT_PASSED": "Not passed"
+    },
+    "diffKind": {
+      "added": "New",
+      "removed": "Removed",
+      "modified": "Modified"
+    },
+    "tutor": {
+      "ariaLabel": "AI tutor assistance",
+      "title": "AI assistance",
+      "subtitle": "Ask for guidance without getting the final solution.",
+      "hide": "Hide",
+      "name": "AI tutor",
+      "thinkingAria": "The tutor is thinking of an answer",
+      "thinking": "The tutor is thinking",
+      "limitTitle": "Question limit reached",
+      "limitBody": "You reached the available question limit. You can keep solving and submit the challenge normally.",
+      "errorTitle": "The question could not be sent",
+      "questionLabel": "Your question",
+      "placeholder": "Write a specific question about your solution…",
+      "sending": "Sending…",
+      "send": "Send",
+      "hintSubmitted": "The submitted attempt stays available in read-only mode.",
+      "hintLimit": "The tutor limit was reached for this attempt.",
+      "hintSending": "The tutor is processing your question…",
+      "hintDefault": "You can also send with Ctrl + Enter."
+    },
+    "resolution": {
+      "title": "Solution workspace",
+      "discard": "Discard changes",
+      "reset": "Restore originals",
+      "saving": "Saving…",
+      "save": "Save",
+      "submitting": "Submitting…",
+      "submit": "Submit",
+      "unsavedDot": "Has unsaved changes",
+      "loadingEditor": "Preparing the editor…",
+      "empty": "The project has no files yet. Once the workspace is initialized, you will be able to solve the challenge here.",
+      "confirmTitle": "Submit the attempt?",
+      "confirmSubtitle": "This action cannot be undone: you will not be able to save again after submitting.",
+      "confirmBody": "The current content of all the workspace files will be submitted.",
+      "cancel": "Cancel",
+      "confirm": "Confirm submission",
+      "statusReadOnly": "Attempt submitted: the workspace is read-only.",
+      "statusUnsaved": "You have unsaved changes. Use Save or Ctrl+S before submitting.",
+      "statusSaved": "Everything saved."
+    },
+    "evaluation": {
+      "grade": "Grade: {{ grade }}",
+      "unavailableTitle": "We could not get the result",
+      "unavailableBody": "The evaluation is not available yet. Try again in a few minutes.",
+      "resultTitle": "Submission result",
+      "noCompile": "Your submission has compilation errors.",
+      "error": "We could not complete the evaluation. It is pending review.",
+      "passed": "Your submission passed the challenge's automated tests.",
+      "notPassed": "Your submission did not pass the challenge's automated tests."
+    },
+    "draftConflict": {
+      "title": "You have unsaved changes",
+      "subtitle": "We found a local draft that differs from the last saved version.",
+      "lead": "If you continue with the draft, you will keep editing from your local changes. If you discard it, the editor goes back to the last saved version. The saved version is not modified until you save.",
+      "discard": "Discard draft",
+      "keep": "Keep draft"
+    },
+    "diff": {
+      "emptyTitle": "No differences",
+      "emptyDescription": "The local draft matches the last saved version.",
+      "loading": "Preparing the comparison…"
+    }
   }
 }

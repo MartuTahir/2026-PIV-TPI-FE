@@ -4684,5 +4684,88 @@
     "retryAfter": " Retry-After: {{ value }}.",
     "emptyBody": "No se pudo {{ action }}: el servidor respondió sin el contenido esperado.",
     "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
+  },
+  "practicalUi": {
+    "attemptStatus": {
+      "STARTED": "En curso",
+      "SUBMITTED": "Entregado"
+    },
+    "evaluationStatus": {
+      "PARTIAL_PENDING": "Evaluando tu entrega...",
+      "COMPLETED": "Evaluación completada",
+      "NO_COMPILE": "La entrega no compila",
+      "ERROR": "No se pudo evaluar la entrega"
+    },
+    "evaluationVerdict": {
+      "PASSED": "Aprobado",
+      "NOT_PASSED": "No aprobado"
+    },
+    "diffKind": {
+      "added": "Nuevo",
+      "removed": "Quitado",
+      "modified": "Modificado"
+    },
+    "tutor": {
+      "ariaLabel": "Asistencia del tutor de IA",
+      "title": "Asistencia de IA",
+      "subtitle": "Pedí orientación sin recibir la solución final.",
+      "hide": "Ocultar",
+      "name": "Tutor IA",
+      "thinkingAria": "El tutor está pensando una respuesta",
+      "thinking": "El tutor está pensando",
+      "limitTitle": "Límite de consultas alcanzado",
+      "limitBody": "Alcanzaste el límite de consultas disponible. Podés continuar resolviendo y entregar el desafío normalmente.",
+      "errorTitle": "No se pudo enviar la consulta",
+      "questionLabel": "Tu consulta",
+      "placeholder": "Escribí una duda concreta sobre tu resolución…",
+      "sending": "Enviando…",
+      "send": "Enviar",
+      "hintSubmitted": "El intento entregado queda disponible en modo lectura.",
+      "hintLimit": "El límite del tutor fue alcanzado para este intento.",
+      "hintSending": "El tutor está procesando tu consulta…",
+      "hintDefault": "También podés enviar con Ctrl + Enter."
+    },
+    "resolution": {
+      "title": "Espacio de resolución",
+      "discard": "Descartar cambios",
+      "reset": "Restablecer originales",
+      "saving": "Guardando…",
+      "save": "Guardar",
+      "submitting": "Entregando…",
+      "submit": "Entregar",
+      "unsavedDot": "Con cambios sin guardar",
+      "loadingEditor": "Preparando el editor…",
+      "empty": "El proyecto aún no tiene archivos. Cuando el workspace se inicialice, vas a poder resolver el desafío acá.",
+      "confirmTitle": "¿Entregar el intento?",
+      "confirmSubtitle": "Esta acción es irreversible: no vas a poder volver a guardar después de entregar.",
+      "confirmBody": "Se va a entregar el contenido actual de todos los archivos del workspace.",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar entrega",
+      "statusReadOnly": "Intento entregado: el espacio está en solo lectura.",
+      "statusUnsaved": "Tenés cambios sin guardar. Usá Guardar o Ctrl+S antes de entregar.",
+      "statusSaved": "Todo guardado."
+    },
+    "evaluation": {
+      "grade": "Nota: {{ grade }}",
+      "unavailableTitle": "No pudimos obtener el resultado",
+      "unavailableBody": "La evaluación todavía no está disponible. Volvé a intentarlo en unos minutos.",
+      "resultTitle": "Resultado de la entrega",
+      "noCompile": "Tu entrega tiene errores de compilación.",
+      "error": "No pudimos completar la evaluación. Quedó pendiente de revisión.",
+      "passed": "Tu entrega pasó las pruebas automáticas del desafío.",
+      "notPassed": "Tu entrega no pasó las pruebas automáticas del desafío."
+    },
+    "draftConflict": {
+      "title": "Tenés cambios sin guardar",
+      "subtitle": "Encontramos un borrador local que difiere de la última versión guardada.",
+      "lead": "Si continuás con el borrador, vas a seguir editando desde tus cambios locales. Si lo descartás, el editor vuelve a la última versión guardada. La versión guardada no se modifica hasta que guardes.",
+      "discard": "Descartar borrador",
+      "keep": "Conservar borrador"
+    },
+    "diff": {
+      "emptyTitle": "Sin diferencias",
+      "emptyDescription": "El borrador local coincide con la última versión guardada.",
+      "loading": "Preparando el comparador…"
+    }
   }
 }

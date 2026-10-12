@@ -1,9 +1,9 @@
+import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
+  AttemptStatus,
   CORRECTION_REASON_LABELS,
   ChallengeType,
   CorrectionReason,
-  EVALUATION_STATUS_LABELS,
-  EVALUATION_VERDICT_LABELS,
   EvaluationStatus,
   EvaluationVerdict,
   PRACTICAL_MODALITY_LABELS,
@@ -57,12 +57,16 @@ describe('Practical challenge models', () => {
     ]);
   });
 
-  it('has an end-user label for every evaluation status and verdict', () => {
+  it('has an end-user label for every attempt status, evaluation status and verdict', () => {
+    const i18n = spanishI18n();
+    for (const status of Object.values(AttemptStatus)) {
+      expect(i18n.has(`practicalUi.attemptStatus.${status}`)).toBe(true);
+    }
     for (const status of Object.values(EvaluationStatus)) {
-      expect(EVALUATION_STATUS_LABELS[status]).toBeTruthy();
+      expect(i18n.has(`practicalUi.evaluationStatus.${status}`)).toBe(true);
     }
     for (const verdict of Object.values(EvaluationVerdict)) {
-      expect(EVALUATION_VERDICT_LABELS[verdict]).toBeTruthy();
+      expect(i18n.has(`practicalUi.evaluationVerdict.${verdict}`)).toBe(true);
     }
   });
 
