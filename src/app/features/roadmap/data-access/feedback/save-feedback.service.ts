@@ -22,11 +22,11 @@ export class SaveFeedbackService {
   readonly items = this._items.asReadonly();
   private seq = 0;
 
-  ok(message = 'Guardado ✓'): void {
+  ok(message: string): void {
     this.emit('ok', message);
   }
 
-  error(message = 'Error al guardar'): void {
+  error(message: string): void {
     this.emit('error', message);
   }
 

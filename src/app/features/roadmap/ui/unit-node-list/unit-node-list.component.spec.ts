@@ -2,12 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { NodeBlockReason } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { NODE_BLOCK_REASON_LABEL } from '../labels';
 import { UnitNodeListComponent } from './unit-node-list.component';
 
 describe('UnitNodeListComponent', () => {
+  const reasonText = (reason: NodeBlockReason): string =>
+    spanishI18n().t(NODE_BLOCK_REASON_LABEL[reason]);
+
   const read: UnitNodeEntry = {
     id: 'n-1',
     type: 'theory',
@@ -33,7 +37,7 @@ describe('UnitNodeListComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [UnitNodeListComponent],
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
   });
 
@@ -137,7 +141,7 @@ describe('UnitNodeListComponent', () => {
 
     expect(el.textContent).toContain('Contenido 1 · bloqueado');
     expect(el.textContent).toContain('Bloqueado');
-    expect(el.textContent).toContain(NODE_BLOCK_REASON_LABEL.prerequisite_pending);
+    expect(el.textContent).toContain(reasonText('prerequisite_pending'));
     expect(el.querySelector('a')).toBeNull();
   });
 
@@ -153,7 +157,7 @@ describe('UnitNodeListComponent', () => {
     it(`shows the text of the ${reason} reason on a locked node`, () => {
       const el = render([locked('n-3', reason, 'theoretical-challenge')]);
 
-      expect(el.textContent).toContain(`Motivo: ${NODE_BLOCK_REASON_LABEL[reason]}`);
+      expect(el.textContent).toContain(`Motivo: ${reasonText(reason)}`);
     });
   }
 
@@ -214,7 +218,7 @@ describe('UnitNodeListComponent', () => {
       const items = render([read, locked('n-3', 'no_lives')]).querySelectorAll('ul > li');
 
       expect(items[1].textContent).toContain('Contenido 1 · bloqueado');
-      expect(items[1].textContent).toContain(`Motivo: ${NODE_BLOCK_REASON_LABEL.no_lives}`);
+      expect(items[1].textContent).toContain(`Motivo: ${reasonText('no_lives')}`);
       expect(items[1].textContent).toContain('Bloqueado');
       expect(items[0].textContent).not.toContain('Motivo');
     });

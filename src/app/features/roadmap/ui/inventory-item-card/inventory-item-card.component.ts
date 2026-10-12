@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import { GenericBadge } from '@2026-p4-fe/ui';
 
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   inventoryStatusLabel,
   isKnownInventoryStatus,
@@ -22,7 +23,7 @@ const STATUS_TONE = {
 @Component({
   selector: 'app-inventory-item-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericBadge],
+  imports: [GenericBadge, TPipe],
   template: `
     <div class="head">
       <h3 class="name title-font">{{ item().itemName }}</h3>
@@ -35,19 +36,19 @@ const STATUS_TONE = {
 
     <dl class="meta">
       <div class="meta-row">
-        <dt class="ui-font">Estado</dt>
+        <dt class="ui-font">{{ 'inventoryRm.state' | t }}</dt>
         <dd class="ui-font">{{ statusLabel() }}</dd>
       </div>
       <div class="meta-row">
-        <dt class="ui-font">Tipo</dt>
+        <dt class="ui-font">{{ 'inventoryRm.type' | t }}</dt>
         <dd class="ui-font">{{ item().itemType }}</dd>
       </div>
       <div class="meta-row">
-        <dt class="ui-font">Aplica a</dt>
+        <dt class="ui-font">{{ 'inventoryRm.appliesTo' | t }}</dt>
         <dd class="ui-font">{{ item().applicableChallengeScope }}</dd>
       </div>
       <div class="meta-row">
-        <dt class="ui-font">Usos</dt>
+        <dt class="ui-font">{{ 'inventoryRm.uses' | t }}</dt>
         <dd class="ui-font tabular">{{ item().remainingUses }} / {{ item().maxCharges }}</dd>
       </div>
     </dl>
@@ -99,7 +100,14 @@ const STATUS_TONE = {
 export class InventoryItemCardComponent {
   readonly item = input.required<InventoryItemView>();
 
-  protected readonly statusLabel = computed(() => inventoryStatusLabel(this.item().status));
+  private readonly i18n = inject(I18nPort);
+
+  protected readonly statusLabel = computed(() => {
+    this.i18n.lang();
+    const status = this.item().status;
+    const label = inventoryStatusLabel(status);
+    return isKnownInventoryStatus(status) ? this.i18n.t(label) : label;
+  });
 
   /** Unknown statuses fall back to `neutral` instead of guessing a colour. */
   protected readonly tone = computed(() => {

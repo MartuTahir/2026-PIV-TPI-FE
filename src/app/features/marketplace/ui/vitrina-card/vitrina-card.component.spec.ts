@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { RouterLink, provideRouter } from '@angular/router';
@@ -43,7 +44,7 @@ describe('VitrinaCardComponent', () => {
     vi.setSystemTime(new Date(2026, 4, 1));
     await TestBed.configureTestingModule({
       imports: [VitrinaCardComponent],
-      providers: [provideRouter([])],
+      providers: [provideSpanishI18n(), provideRouter([])],
     }).compileComponents();
     fixture = TestBed.createComponent(VitrinaCardComponent);
   });

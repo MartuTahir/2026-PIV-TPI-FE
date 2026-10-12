@@ -1,3 +1,4 @@
+import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { TimeoutError } from 'rxjs';
@@ -10,9 +11,9 @@ import {
   problemTypeSlug,
 } from '../../../core/models/problem-details.model';
 
-import { ENROLLMENT_NOTICE_MESSAGES } from './enrollment-notice.models';
+import { ENROLLMENT_NOTICE_KEYS } from './enrollment-notice.models';
 import {
-  PURCHASE_ERROR_MESSAGES,
+  PURCHASE_ERROR_KEYS,
   purchaseErrorMessage,
   purchaseFailureDetails,
   shouldReuseIdempotencyKey,
@@ -41,107 +42,117 @@ function httpError(status: number): HttpErrorResponse {
   return new HttpErrorResponse({ status, statusText: 'Error' });
 }
 
+const i18n = spanishI18n();
+
 describe('purchaseErrorMessage', () => {
   it('reports a connection problem when the request never reached the server (status 0)', () => {
-    expect(purchaseErrorMessage(httpError(0))).toBe(PURCHASE_ERROR_MESSAGES.CONNECTION);
+    expect(purchaseErrorMessage(i18n, httpError(0))).toBe(i18n.t(PURCHASE_ERROR_KEYS.CONNECTION));
   });
 
   it('reports a connection problem when tpi-market did not answer in time', () => {
-    expect(purchaseErrorMessage(new TimeoutError())).toBe(PURCHASE_ERROR_MESSAGES.CONNECTION);
+    expect(purchaseErrorMessage(i18n, new TimeoutError())).toBe(
+      i18n.t(PURCHASE_ERROR_KEYS.CONNECTION),
+    );
   });
 
   it('reports a connection problem for a server error without problem details', () => {
-    expect(purchaseErrorMessage(httpError(502))).toBe(PURCHASE_ERROR_MESSAGES.CONNECTION);
+    expect(purchaseErrorMessage(i18n, httpError(502))).toBe(i18n.t(PURCHASE_ERROR_KEYS.CONNECTION));
   });
 
   it('reports a connection problem when Mercado is unavailable or fails unexpectedly', () => {
-    expect(purchaseErrorMessage(apiError('service-unavailable', 503))).toBe(
-      PURCHASE_ERROR_MESSAGES.CONNECTION,
+    expect(purchaseErrorMessage(i18n, apiError('service-unavailable', 503))).toBe(
+      i18n.t(PURCHASE_ERROR_KEYS.CONNECTION),
     );
-    expect(purchaseErrorMessage(apiError('unexpected-error', 500))).toBe(
-      PURCHASE_ERROR_MESSAGES.CONNECTION,
+    expect(purchaseErrorMessage(i18n, apiError('unexpected-error', 500))).toBe(
+      i18n.t(PURCHASE_ERROR_KEYS.CONNECTION),
     );
   });
 
   it('reuses the enrollment notice copy when the student is not enrolled', () => {
-    expect(purchaseErrorMessage(apiError('student-not-enrolled', 403))).toBe(
-      ENROLLMENT_NOTICE_MESSAGES.NOT_ENROLLED_DESCRIPTION,
+    expect(purchaseErrorMessage(i18n, apiError('student-not-enrolled', 403))).toBe(
+      i18n.t(ENROLLMENT_NOTICE_KEYS.NOT_ENROLLED_DESCRIPTION),
     );
   });
 
   it('reuses the enrollment notice copy when the enrollment could not be verified', () => {
-    expect(purchaseErrorMessage(apiError('course-service-unavailable', 503))).toBe(
-      ENROLLMENT_NOTICE_MESSAGES.UNAVAILABLE_DESCRIPTION,
+    expect(purchaseErrorMessage(i18n, apiError('course-service-unavailable', 503))).toBe(
+      i18n.t(ENROLLMENT_NOTICE_KEYS.UNAVAILABLE_DESCRIPTION),
     );
   });
 
   it('does not mistake a role-based access-denied 403 for a missing enrollment', () => {
-    expect(purchaseErrorMessage(apiError('access-denied', 403))).toBe(
-      PURCHASE_ERROR_MESSAGES.ROLE_NOT_ALLOWED,
+    expect(purchaseErrorMessage(i18n, apiError('access-denied', 403))).toBe(
+      i18n.t(PURCHASE_ERROR_KEYS.ROLE_NOT_ALLOWED),
     );
   });
 
   it('explains that the offer is gone without echoing the backend detail and its ids', () => {
     const error = apiError('catalog-offer-not-found', 404, NOT_FOUND_DETAIL);
 
-    expect(purchaseErrorMessage(error)).toBe(PURCHASE_ERROR_MESSAGES.OFFER_GONE);
-    expect(purchaseErrorMessage(error)).not.toContain("'7'");
+    expect(purchaseErrorMessage(i18n, error)).toBe(i18n.t(PURCHASE_ERROR_KEYS.OFFER_GONE));
+    expect(purchaseErrorMessage(i18n, error)).not.toContain("'7'");
   });
 
   it('explains that the offer is no longer published without echoing the backend detail', () => {
-    const message = purchaseErrorMessage(apiError('catalog-offer-inactive', 409, INACTIVE_DETAIL));
+    const message = purchaseErrorMessage(
+      i18n,
+      apiError('catalog-offer-inactive', 409, INACTIVE_DETAIL),
+    );
 
-    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OFFER_INACTIVE);
+    expect(message).toBe(i18n.t(PURCHASE_ERROR_KEYS.OFFER_INACTIVE));
     expect(message).not.toContain("'7'");
   });
 
   it('explains that the offer ran out of stock without echoing the backend detail', () => {
     const message = purchaseErrorMessage(
+      i18n,
       apiError('catalog-offer-out-of-stock', 409, OUT_OF_STOCK_DETAIL),
     );
 
-    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OUT_OF_STOCK);
+    expect(message).toBe(i18n.t(PURCHASE_ERROR_KEYS.OUT_OF_STOCK));
     expect(message).not.toContain("'7'");
   });
 
   it('explains that the course is over without echoing the backend detail', () => {
     const message = purchaseErrorMessage(
+      i18n,
       apiError('course-closed', 403, "El curso 'course-1' está cerrado: no admite compras."),
     );
 
-    expect(message).toBe(PURCHASE_ERROR_MESSAGES.COURSE_CLOSED);
+    expect(message).toBe(i18n.t(PURCHASE_ERROR_KEYS.COURSE_CLOSED));
     expect(message).not.toContain('course-1');
   });
 
   it('explains that the offer expired when tpi-market answers catalog-offer-expired', () => {
     const message = purchaseErrorMessage(
+      i18n,
       apiError('catalog-offer-expired', 409, 'La oferta ha expirado.'),
     );
 
-    expect(message).toBe(PURCHASE_ERROR_MESSAGES.OFFER_EXPIRED);
+    expect(message).toBe(i18n.t(PURCHASE_ERROR_KEYS.OFFER_EXPIRED));
   });
 
   it('explains an idempotency key conflict with its own specific message', () => {
-    expect(purchaseErrorMessage(apiError('idempotency-key-conflict', 409, 'Clave usada.'))).toBe(
-      PURCHASE_ERROR_MESSAGES.IDEMPOTENCY_CONFLICT,
-    );
+    expect(
+      purchaseErrorMessage(i18n, apiError('idempotency-key-conflict', 409, 'Clave usada.')),
+    ).toBe(i18n.t(PURCHASE_ERROR_KEYS.IDEMPOTENCY_CONFLICT));
   });
 
   it('uses the generic message for validation errors', () => {
-    expect(purchaseErrorMessage(apiError('validation-error', 400, 'Campos inválidos.'))).toBe(
-      PURCHASE_ERROR_MESSAGES.GENERIC,
+    expect(purchaseErrorMessage(i18n, apiError('validation-error', 400, 'Campos inválidos.'))).toBe(
+      i18n.t(PURCHASE_ERROR_KEYS.GENERIC),
     );
   });
 
   it('never branches on the HTTP status alone', () => {
-    expect(purchaseErrorMessage(httpError(403))).toBe(PURCHASE_ERROR_MESSAGES.GENERIC);
-    expect(purchaseErrorMessage(httpError(404))).toBe(PURCHASE_ERROR_MESSAGES.GENERIC);
-    expect(purchaseErrorMessage(httpError(409))).toBe(PURCHASE_ERROR_MESSAGES.GENERIC);
+    expect(purchaseErrorMessage(i18n, httpError(403))).toBe(i18n.t(PURCHASE_ERROR_KEYS.GENERIC));
+    expect(purchaseErrorMessage(i18n, httpError(404))).toBe(i18n.t(PURCHASE_ERROR_KEYS.GENERIC));
+    expect(purchaseErrorMessage(i18n, httpError(409))).toBe(i18n.t(PURCHASE_ERROR_KEYS.GENERIC));
   });
 
   it('uses the generic message for non-HTTP errors', () => {
-    expect(purchaseErrorMessage(new Error('boom'))).toBe(PURCHASE_ERROR_MESSAGES.GENERIC);
-    expect(purchaseErrorMessage(undefined)).toBe(PURCHASE_ERROR_MESSAGES.GENERIC);
+    expect(purchaseErrorMessage(i18n, new Error('boom'))).toBe(i18n.t(PURCHASE_ERROR_KEYS.GENERIC));
+    expect(purchaseErrorMessage(i18n, undefined)).toBe(i18n.t(PURCHASE_ERROR_KEYS.GENERIC));
   });
 });
 

@@ -10,21 +10,21 @@ export interface InventoryErrorCopy {
   readonly retryable: boolean;
 }
 
-/** Title and body of each failure kind, shared by every screen that reads the inventory. */
+/** Dictionary keys of the title and body of each failure kind, shared by every screen that reads the inventory. */
 export const INVENTORY_ERROR_COPY: Record<InventoryErrorKind, InventoryErrorCopy> = {
   'not-enrolled': {
-    title: 'No estás inscripto en este curso',
-    body: 'Por eso no hay inventario para mostrar. Si creés que es un error, avisale al profesor del curso.',
+    title: 'inventoryRm.error.notEnrolledTitle',
+    body: 'inventoryRm.error.notEnrolledBody',
     retryable: false,
   },
   unavailable: {
-    title: 'Inventario no disponible',
-    body: 'El servicio de inventario no está respondiendo en este momento. Probá de nuevo en unos minutos.',
+    title: 'inventoryRm.error.unavailableTitle',
+    body: 'inventoryRm.error.unavailableBody',
     retryable: true,
   },
   unknown: {
-    title: 'No se pudo cargar el inventario',
-    body: 'Volvé a intentar. Si el problema sigue, recargá la página.',
+    title: 'inventoryRm.error.unknownTitle',
+    body: 'inventoryRm.error.unknownBody',
     retryable: true,
   },
 };

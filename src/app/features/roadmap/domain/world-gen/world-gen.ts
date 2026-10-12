@@ -1298,12 +1298,11 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
           library[0],
           library[1],
           {
-            name: 'Maestro Panda',
+            name: 'npc.name.panda',
             kind: 'adventurer',
             file: '',
             emoji: '🐼',
-            greeting:
-              '¡Konnichiwa! Te doy la bienvenida a la aldea. Cruza los arcos Torii y visita las pagodas.',
+            greeting: 'npc.greeting.panda',
           },
           'librarian',
           LIBRARY_ID,

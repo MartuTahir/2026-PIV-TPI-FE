@@ -301,7 +301,7 @@ describe('QuestionEditorPageComponent', () => {
         const answer = query<HTMLElement>('.item-form-answer', itemForm);
 
         expect(itemForm.classList.contains('columns')).toBe(true);
-        expect(lead.querySelector('generic-select[label="Tipo de pregunta"]')).not.toBeNull();
+        expect(lead.querySelector('generic-select')).not.toBeNull();
         expect(lead.querySelector('generic-textarea')).not.toBeNull();
         expect(answer.querySelector('.options-list')).not.toBeNull();
       });
@@ -988,7 +988,10 @@ describe('QuestionEditorPageComponent', () => {
     it('offers the open answer among the question types', () => {
       const page = render();
 
-      expect(page.typeOptions).toContainEqual({ value: 'OPEN_ANSWER', label: 'Respuesta abierta' });
+      expect(page.typeOptions()).toContainEqual({
+        value: 'OPEN_ANSWER',
+        label: 'Respuesta abierta',
+      });
     });
 
     it('creates an open answer with its instructions and rubric', () => {
@@ -1119,11 +1122,11 @@ describe('QuestionEditorPageComponent', () => {
 
     it('offers SHORT_ANSWER and NUMERIC in typeOptions', () => {
       const page = render();
-      expect(page.typeOptions).toContainEqual({
+      expect(page.typeOptions()).toContainEqual({
         value: 'SHORT_ANSWER',
         label: 'Respuesta corta',
       });
-      expect(page.typeOptions).toContainEqual({
+      expect(page.typeOptions()).toContainEqual({
         value: 'NUMERIC',
         label: 'Numérica',
       });
@@ -1251,7 +1254,7 @@ describe('QuestionEditorPageComponent', () => {
 
     it('offers MISSING_WORD in typeOptions', () => {
       const page = render();
-      expect(page.typeOptions).toContainEqual({
+      expect(page.typeOptions()).toContainEqual({
         value: 'MISSING_WORD',
         label: 'Palabra faltante',
       });

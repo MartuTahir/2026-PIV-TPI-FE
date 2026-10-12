@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { InventoryDataPort } from '../../data-access/inventory/inventory-data.port';
 import {
@@ -29,22 +30,31 @@ import { InventoryHudComponent } from '../../ui/inventory-hud/inventory-hud.comp
 @Component({
   selector: 'app-my-inventory-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, GenericButton, GenericCallout, GenericSpinner, InventoryHudComponent],
+  imports: [
+    RouterLink,
+    GenericButton,
+    GenericCallout,
+    GenericSpinner,
+    InventoryHudComponent,
+    TPipe,
+  ],
   template: `
     <div class="bar">
-      <h2 class="bar-title title-font">INVENTARIO</h2>
+      <h2 class="bar-title title-font">{{ 'inventoryRm.page' | t }}</h2>
       <generic-button variant="ghost" size="sm" routerLink="/roadmap/student">
-        ◀ Volver
+        {{ 'inventoryRm.back' | t }}
       </generic-button>
     </div>
 
     @if (loading()) {
-      <generic-spinner label="Cargando inventario..." />
+      <generic-spinner [label]="'inventoryRm.loading' | t" />
     } @else if (errorCopy(); as copy) {
-      <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
-        <p>{{ copy.body }}</p>
+      <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title | t">
+        <p>{{ copy.body | t }}</p>
         @if (copy.retryable) {
-          <generic-button variant="ghost" size="sm" (click)="load()">Reintentar</generic-button>
+          <generic-button variant="ghost" size="sm" (click)="load()">
+            {{ 'inventoryRm.pageRetry' | t }}
+          </generic-button>
         }
       </generic-callout>
     } @else if (view(); as v) {

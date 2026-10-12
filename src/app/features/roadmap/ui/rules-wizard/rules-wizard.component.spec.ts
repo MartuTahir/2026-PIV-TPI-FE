@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { RulesWizardComponent, type RulesWizardResult } from './rules-wizard.component';
@@ -37,6 +38,7 @@ describe('RulesWizardComponent (unlock rules assistant in steps)', () => {
   ): Promise<ComponentFixture<RulesWizardComponent>> {
     await TestBed.configureTestingModule({
       imports: [RulesWizardComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(RulesWizardComponent);
     fixture.componentRef.setInput('sections', UNITS);
@@ -145,6 +147,7 @@ describe('RulesWizardComponent (unlock rules assistant in steps)', () => {
     ];
     await TestBed.configureTestingModule({
       imports: [RulesWizardComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
     const fixture = TestBed.createComponent(RulesWizardComponent);
     fixture.componentRef.setInput('sections', units);

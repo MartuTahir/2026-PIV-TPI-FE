@@ -1,10 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   ChallengeType,
-  DIFFICULTY_LABELS,
   Difficulty,
-  PRACTICAL_MODALITY_LABELS,
   PROGRAMMING_LANGUAGE_LABELS,
   ProgrammingLanguage,
 } from '../../data-access/practical-challenges.models';
@@ -17,29 +16,30 @@ import {
  */
 @Component({
   selector: 'app-attempt-context-panel',
+  imports: [TPipe],
   template: `
     <section class="context-panel">
-      <h2 class="context-panel__title">Consigna</h2>
+      <h2 class="context-panel__title">{{ 'practicalLabels.contextTitle' | t }}</h2>
       <p class="context-panel__statement">{{ statement() }}</p>
 
       <dl class="context-panel__meta">
         <div class="context-panel__item">
-          <dt>Modalidad</dt>
+          <dt>{{ 'practicalLabels.modalityTerm' | t }}</dt>
           <dd>{{ modalityLabel() }}</dd>
         </div>
         <div class="context-panel__item">
-          <dt>Lenguaje</dt>
+          <dt>{{ 'practicalLabels.languageTerm' | t }}</dt>
           <dd>{{ languageLabel() }}</dd>
         </div>
         @if (difficulty(); as challengeDifficulty) {
           <div class="context-panel__item">
-            <dt>Dificultad</dt>
+            <dt>{{ 'practicalLabels.difficultyTerm' | t }}</dt>
             <dd>{{ difficultyLabel(challengeDifficulty) }}</dd>
           </div>
         }
       </dl>
 
-      <h3 class="context-panel__subtitle">Recursos habilitados</h3>
+      <h3 class="context-panel__subtitle">{{ 'practicalLabels.resources' | t }}</h3>
       @if (hasResources()) {
         <ul class="context-panel__resources">
           @for (resource of resources(); track resource) {
@@ -47,7 +47,7 @@ import {
           }
         </ul>
       } @else {
-        <p class="context-panel__empty">No hay recursos adicionales para mostrar.</p>
+        <p class="context-panel__empty">{{ 'practicalLabels.noResources' | t }}</p>
       }
     </section>
   `,
@@ -111,6 +111,8 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptContextPanelComponent {
+  private readonly i18n = inject(I18nPort);
+
   /**
    * Statement of the challenge being solved.
    */
@@ -141,9 +143,11 @@ export class AttemptContextPanelComponent {
   /**
    * Human-readable label for the modality.
    */
-  readonly modalityLabel = computed(
-    () => PRACTICAL_MODALITY_LABELS[this.modality()] ?? this.modality(),
-  );
+  readonly modalityLabel = computed(() => {
+    this.i18n.lang();
+    const key = `practicalLabels.modality.${this.modality()}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : this.modality();
+  });
 
   /**
    * Human-readable label for the language.
@@ -163,6 +167,8 @@ export class AttemptContextPanelComponent {
    * @returns the localized label
    */
   difficultyLabel(difficulty: Difficulty): string {
-    return DIFFICULTY_LABELS[difficulty] ?? difficulty;
+    this.i18n.lang();
+    const key = `practicalLabels.difficulty.${difficulty}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : difficulty;
   }
 }

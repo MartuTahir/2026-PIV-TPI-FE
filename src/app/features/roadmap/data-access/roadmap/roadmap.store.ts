@@ -21,6 +21,7 @@ import { COURSE_SEED_ID, DEMO_STUDENT_ID } from '../mocks/seed';
 import { SaveFeedbackService } from '../feedback/save-feedback.service';
 import { SyncChannelService } from './sync-channel.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort } from '../../../../core/i18n';
 
 /**
  * Graph state shared between the editor (PROFESOR) and the map (ALUMNO): when adding
@@ -54,37 +55,36 @@ function statusOf(err: unknown): number | undefined {
  * What to tell the teacher when the sync with Courses fails (HU-37, T-37.2). Only the status is
  * read, for the same reason as `isNotFound`. Nothing was changed in any of these cases.
  */
-function syncFailure(err: unknown): SectionSyncState {
+function syncFailure(i18n: I18nPort, err: unknown): SectionSyncState {
   switch (statusOf(err)) {
     case 409:
       return {
         status: 'error',
-        message: 'La materia está archivada: sus unidades ya no se sincronizan con Materias.',
+        message: i18n.t('roadmapStore.syncArchived'),
         retryable: false,
       };
     case 404:
       return {
         status: 'error',
-        message:
-          'No hay nada para sincronizar: la sincronización con Materias no está habilitada, o la materia todavía no tiene unidades en Materias.',
+        message: i18n.t('roadmapStore.syncNothing'),
         retryable: false,
       };
     case 403:
       return {
         status: 'error',
-        message: 'Solo el profesor a cargo de la materia puede sincronizar sus unidades.',
+        message: i18n.t('roadmapStore.syncForbidden'),
         retryable: false,
       };
     case 503:
       return {
         status: 'error',
-        message: 'Materias no responde, así que las unidades quedaron como estaban.',
+        message: i18n.t('roadmapStore.syncDown'),
         retryable: true,
       };
     default:
       return {
         status: 'error',
-        message: 'No se pudieron sincronizar las unidades con Materias.',
+        message: i18n.t('roadmapStore.syncFailed'),
         retryable: true,
       };
   }
@@ -124,6 +124,7 @@ function isContentLinkFailure(err: unknown): boolean {
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private readonly port = inject(RoadmapDataPort);
+  private readonly i18n = inject(I18nPort);
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
   private readonly auth = inject(AuthService);
@@ -238,7 +239,7 @@ export class RoadmapStore {
           onOk(progress);
         },
         error: () => {
-          this.feedback.error('No se pudo guardar el progreso. Intentá nuevamente.');
+          this.feedback.error(this.i18n.t('roadmapStore.progressFailed'));
           onError();
         },
       });
@@ -248,10 +249,11 @@ export class RoadmapStore {
     this.port.markContentRead(this.studentId, this.courseCohortId(), nodeId).subscribe({
       next: () => {
         this._progressTick.update(n => n + 1);
-        this.feedback.ok('Lectura registrada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.readingOk'));
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo registrar la lectura')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.readingFailed'))),
     });
   }
 
@@ -290,11 +292,11 @@ export class RoadmapStore {
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
-        this.feedback.ok('Unidades sincronizadas con Materias ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
-        this._sectionSync.set(syncFailure(err));
+        this._sectionSync.set(syncFailure(this.i18n, err));
       },
     });
   }
@@ -365,10 +367,10 @@ export class RoadmapStore {
     this.port.initFromTemplate(this.courseCohortId()).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Roadmap creado desde la plantilla ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.templateOk'));
       },
       error: err =>
-        this.feedback.error(this.message(err, 'No se pudo crear el roadmap desde la plantilla')),
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.templateFailed'))),
     });
   }
 
@@ -381,10 +383,11 @@ export class RoadmapStore {
     this.port.addSection(this.courseCohortId(), dto).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Unidad agregada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.sectionAdded'));
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo agregar la unidad')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionAddFailed'))),
     });
   }
 
@@ -392,10 +395,11 @@ export class RoadmapStore {
     this.port.updateSection(this.courseCohortId(), sectionId, dto).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Unidad guardada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.sectionSaved'));
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo guardar la unidad')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionSaveFailed'))),
     });
   }
 
@@ -403,9 +407,10 @@ export class RoadmapStore {
     this.port.removeSection(this.courseCohortId(), sectionId).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Unidad eliminada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.sectionRemoved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo eliminar la unidad')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionRemoveFailed'))),
     });
   }
 
@@ -413,9 +418,10 @@ export class RoadmapStore {
     this.port.moveSection(this.courseCohortId(), sectionId, direction).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Orden guardado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo reordenar la unidad')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.sectionMoveFailed'))),
     });
   }
 
@@ -427,20 +433,18 @@ export class RoadmapStore {
     this.port.addActivity(this.courseCohortId(), sectionId, dto).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Contenido agregado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
         onOk();
       },
       error: err => {
         if (isContentLinkFailure(err)) {
           // The node exists: show it and close the form, so saving again does not duplicate it.
           this.reload();
-          this.feedback.error(
-            'El nodo se creó, pero no se pudo vincular el material. Editalo para elegirlo de nuevo.',
-          );
+          this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnCreate'));
           onOk();
           return;
         }
-        this.feedback.error(this.message(err, 'No se pudo agregar el contenido'));
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
       },
     });
   }
@@ -454,17 +458,17 @@ export class RoadmapStore {
     this.port.updateActivity(this.courseCohortId(), sectionId, activityId, dto).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Contenido guardado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
         onOk();
       },
       error: err => {
         if (isContentLinkFailure(err)) {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
-          this.feedback.error('El nodo se guardó, pero no se pudo cambiar su material.');
+          this.feedback.error(this.i18n.t('roadmapStore.linkFailedOnEdit'));
           return;
         }
-        this.feedback.error(this.message(err, 'No se pudo guardar el contenido'));
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
       },
     });
   }
@@ -473,9 +477,10 @@ export class RoadmapStore {
     this.port.removeActivity(this.courseCohortId(), sectionId, activityId).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Contenido eliminado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo eliminar el contenido')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed'))),
     });
   }
 
@@ -483,9 +488,10 @@ export class RoadmapStore {
     this.port.moveActivity(this.courseCohortId(), sectionId, activityId, direction).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Orden guardado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.orderSaved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo reordenar el contenido')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeMoveFailed'))),
     });
   }
 
@@ -504,10 +510,11 @@ export class RoadmapStore {
     this.port.moveNode(this.courseCohortId(), sectionId, activityId, x, y).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Posición guardada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.positionSaved'));
         onOk();
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo guardar la posición')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.positionFailed'))),
     });
   }
 
@@ -515,9 +522,10 @@ export class RoadmapStore {
     this.port.addConnection(this.courseCohortId(), nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Conexión creada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.connectionAdded'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo crear la conexión')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionAddFailed'))),
     });
   }
 
@@ -525,9 +533,10 @@ export class RoadmapStore {
     this.port.removeConnection(this.courseCohortId(), connectionId).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Conexión eliminada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.connectionRemoved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo eliminar la conexión')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.connectionRemoveFailed'))),
     });
   }
 
@@ -545,11 +554,11 @@ export class RoadmapStore {
     this.port.updateRules(this.courseCohortId(), nodeId, mode, prerequisiteNodeIds).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Reglas guardadas ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.rulesSaved'));
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, 'No se pudieron guardar las reglas'));
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
         onError(err);
       },
     });
@@ -567,11 +576,11 @@ export class RoadmapStore {
     this.port.updateAvailability(this.courseCohortId(), nodeId, available).subscribe({
       next: () => {
         this.reload();
-        this.feedback.ok('Disponibilidad guardada ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.availabilitySaved'));
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, 'No se pudo guardar la disponibilidad'));
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.availabilityFailed')));
         onError(err);
       },
     });
@@ -599,7 +608,7 @@ export class RoadmapStore {
             this._courses.set([]);
             return;
           }
-          this.feedback.error(this.message(err, 'No se pudieron cargar los cursos'));
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.coursesFailed')));
         },
       });
   }
@@ -618,10 +627,11 @@ export class RoadmapStore {
     this.port.createCourse(name).subscribe({
       next: course => {
         this.loadCourses();
-        this.feedback.ok('Curso creado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.courseAdded'));
         onOk(course);
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo crear el curso')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.courseAddFailed'))),
     });
   }
 
@@ -630,9 +640,10 @@ export class RoadmapStore {
     this.port.removeCourse(courseCohortId).subscribe({
       next: () => {
         this.loadCourses();
-        this.feedback.ok('Curso eliminado ✓');
+        this.feedback.ok(this.i18n.t('roadmapStore.courseRemoved'));
       },
-      error: err => this.feedback.error(this.message(err, 'No se pudo eliminar el curso')),
+      error: err =>
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.courseRemoveFailed'))),
     });
   }
 

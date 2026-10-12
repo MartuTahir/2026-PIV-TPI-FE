@@ -91,7 +91,7 @@ export interface EditorResult {
 })
 export class EntityEditorDialogComponent {
   readonly kind = input<EditorKind>('section');
-  readonly heading = input('Editar');
+  readonly heading = input('');
   readonly initialTitle = input('');
   readonly initialDescription = input('');
   readonly initialColor = input('#6366f1');
@@ -143,23 +143,27 @@ export class EntityEditorDialogComponent {
    * is no longer listed by Courses, an entry for it so opening the dialog does not unlink it.
    */
   readonly materialOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
     const options: GenericSelectOption[] = [
-      { value: NO_MATERIAL, label: 'Sin material' },
+      { value: NO_MATERIAL, label: this.i18n.t('entityEditor.noMaterial') },
       ...this.materials().materials.map(m => ({ value: m.contentId, label: m.title })),
     ];
     const current = this.contentId();
     if (current !== NO_MATERIAL && !options.some(option => option.value === current)) {
-      options.push({ value: current, label: 'Material no disponible en Materias' });
+      options.push({ value: current, label: this.i18n.t('entityEditor.materialMissing') });
     }
     return options;
   });
 
   /** Explains where the options come from, or why there are none. */
-  readonly materialHint = computed(() =>
-    this.materials().materials.length > 0
-      ? 'Archivos de la sección de esta unidad en Materias.'
-      : 'Esta unidad no tiene archivos en Materias. Cargalos en su sección para poder vincularlos.',
-  );
+  readonly materialHint = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.materials().materials.length > 0
+        ? 'entityEditor.materialHintFiles'
+        : 'entityEditor.materialHintNone',
+    );
+  });
 
   /** Modality of the Motor catalog the current node type reads (HU-47). */
   readonly challengePoolType = computed<ChallengePoolType | undefined>(() =>

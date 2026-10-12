@@ -249,7 +249,7 @@ describe('PlayComponent', () => {
 
     callbacks.onNearNpc(keeper);
     fixture.detectChanges();
-    expect(el.querySelector('.npc-prompt')?.textContent).toContain(keeper.character.name);
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Zorg');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
@@ -277,7 +277,7 @@ describe('PlayComponent', () => {
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
     // The annex panel (like a chest's) shows, with a way back to the character
     const back = [...el.querySelectorAll<HTMLElement>('.hud-linkbtn')].find(b =>
-      b.textContent?.includes(`Volver con ${keeper.character.name}`),
+      b.textContent?.includes('Volver con Zorg'),
     );
     expect(back).toBeDefined();
 

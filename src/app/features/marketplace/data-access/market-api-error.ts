@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { I18nPort } from '../../../core/i18n';
 import { ApiError } from '../../../core/models/problem-details.model';
 
 /** One field-level error of a tpi-market problem+json response. */
@@ -107,18 +108,22 @@ export function isCourseClosedError(error: unknown): boolean {
  * Message to show for a tpi-market error: its `detail` when there is one;
  * otherwise the HTTP status, or a connection message for status 0 (no
  * response); otherwise `defaultMessage`. A non-HTTP error's own `message` is
- * never shown: it is technical and in English, and the screens are in Spanish.
+ * never shown: it is technical and in English, and the screens are translated.
+ * @param i18n translation port, read in the active language
+ * @param error the caught error
+ * @param defaultMessage what to show when the error says nothing
+ * @returns the message to show
  */
-export function marketErrorMessage(error: unknown, defaultMessage: string): string {
+export function marketErrorMessage(i18n: I18nPort, error: unknown, defaultMessage: string): string {
   const problem = marketProblemOf(error);
   if (problem?.detail) {
     return problem.detail;
   }
   if (problem?.status === 0) {
-    return 'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.';
+    return i18n.t('marketplace.errors.market.connect');
   }
   if (problem?.status !== undefined) {
-    return `La solicitud falló (estado ${problem.status}).`;
+    return i18n.t('marketplace.errors.market.status', { status: problem.status });
   }
   return defaultMessage;
 }

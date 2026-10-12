@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -50,6 +51,7 @@ describe('MyCoursesPageComponent (courses in nodes)', () => {
     await TestBed.configureTestingModule({
       imports: [MyCoursesPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: CoursesService, useFactory: fakeCoursesService, deps: [RoadmapDataPort] },
@@ -112,6 +114,7 @@ describe('MyCoursesPageComponent (loading states)', () => {
     await TestBed.configureTestingModule({
       imports: [MyCoursesPageComponent],
       providers: [
+        provideSpanishI18n(),
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
         { provide: CoursesService, useValue: { getMyCohorts } },

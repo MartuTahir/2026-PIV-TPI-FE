@@ -9,6 +9,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { TPipe } from '../../../../../core/i18n';
 import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { QuizListTableComponent } from '../../ui/quiz-list-table/quiz-list-table.component';
 import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
@@ -34,12 +35,13 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
     GenericTitle,
     QuizListTableComponent,
     RouterLink,
+    TPipe,
   ],
   template: `
     <app-theory-nav />
     <section class="quizzes-page">
       <header class="quizzes-header">
-        <generic-title [level]="2">Mis cuestionarios</generic-title>
+        <generic-title [level]="2">{{ 'myQuizzes.title' | t }}</generic-title>
         <div class="header-actions">
           <a
             class="dev-authoring-link"
@@ -51,18 +53,18 @@ export const DEV_CHALLENGE_ID = '00000000-0000-0000-0000-000000000001';
       </header>
 
       @if (page.isLoading()) {
-        <generic-spinner label="Buscando tus cuestionarios..." />
+        <generic-spinner [label]="'myQuizzes.searching' | t" />
       } @else if (page.error()) {
-        <generic-callout tone="red" title="No pudimos traer tus cuestionarios">
-          <p>El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.</p>
+        <generic-callout tone="red" [title]="'myQuizzes.loadFailedTitle' | t">
+          <p>{{ 'myQuizzes.loadFailedBody' | t }}</p>
           <generic-button variant="ghost" size="sm" (click)="page.reload()">
-            Reintentar
+            {{ 'myQuizzes.retry' | t }}
           </generic-button>
         </generic-callout>
       } @else if (totalItems() === 0) {
         <generic-empty-state
-          title="Todavía no armaste ningún cuestionario"
-          description="Elegí preguntas de tu banco y armá tu primer cuestionario."
+          [title]="'myQuizzes.emptyTitle' | t"
+          [description]="'myQuizzes.emptyDescription' | t"
         >
           <a action [routerLink]="['/challenges/theoretical/authoring', devChallengeId]">
             <generic-button variant="magenta">Armar cuestionario (dev)</generic-button>

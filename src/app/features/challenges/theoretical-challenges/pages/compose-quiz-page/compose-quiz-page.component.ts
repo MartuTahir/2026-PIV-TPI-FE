@@ -1046,7 +1046,7 @@ export class ComposeQuizPageComponent {
             this.showDraftError(error);
             return;
           }
-          const parsed = parseBackendError(error);
+          const parsed = parseBackendError(this.i18n, error);
           this.submitError.set(
             this.totalMismatchMessage(error) ??
               this.wizardArcadeMessage(error) ??
@@ -1159,7 +1159,7 @@ export class ComposeQuizPageComponent {
   }
 
   private totalMismatchMessage(error: unknown): string | null {
-    const { fieldErrors } = parseBackendError(error);
+    const { fieldErrors } = parseBackendError(this.i18n, error);
     if (fieldErrors['points'] !== TOTAL_MISMATCH_KEY) return null;
     const sum = fieldErrors['sum'];
     if (sum === undefined)
@@ -1214,7 +1214,7 @@ export class ComposeQuizPageComponent {
   }
 
   private showDraftError({ draftKey, error }: DraftSaveError): void {
-    const parsed = parseBackendError(error);
+    const parsed = parseBackendError(this.i18n, error);
     const position = this.selected().findIndex(selection => selection.key === draftKey) + 1;
     this.draftErrors.set({ [draftKey]: parsed.fieldErrors });
     this.expandedDrafts.update(open => new Set([...open, draftKey]));
