@@ -455,6 +455,7 @@
     "remove": "Delete",
     "loadContent": "Add content",
     "create": "Create challenge",
+    "marketplace": "Marketplace",
     "theoreticalBank": "Theoretical challenges",
     "loading": "Loading challenges…",
     "errorTitle": "Could not load challenges",
