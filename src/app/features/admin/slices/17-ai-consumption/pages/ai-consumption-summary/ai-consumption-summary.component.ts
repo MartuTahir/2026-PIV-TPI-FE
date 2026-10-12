@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericSelect, GenericSelectOption, GenericSwitch, GenericTitle } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
@@ -40,8 +40,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     FundsBalanceComponent,
+    GenericCheckbox,
     GenericSelect,
-    GenericSwitch,
     GenericTitle,
     MonthMetricsComponent,
     TPipe,
@@ -63,9 +63,9 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
           [options]="monthOptions()"
           [(value)]="selectedMonth"
         />
-        <generic-switch
+        <generic-checkbox
           [label]="'admin.aiConsumption.summary.filters.includeNonAi' | t"
-          [hint]="'admin.aiConsumption.summary.filters.includeNonAiHint' | t"
+          [description]="'admin.aiConsumption.summary.filters.includeNonAiHint' | t"
           [(checked)]="includeNonAi"
         />
       </div>
@@ -135,7 +135,7 @@ export class AiConsumptionSummaryComponent {
   /** Whether courses without AI are counted. */
   protected readonly includeNonAi = signal(false);
 
-  /** Filters of the request, from the month and the switch. */
+  /** Filters of the request, from the month and the checkbox. */
   private readonly filters = computed(() =>
     filtersForMonth(this.selectedMonth(), this.includeNonAi(), this.now),
   );

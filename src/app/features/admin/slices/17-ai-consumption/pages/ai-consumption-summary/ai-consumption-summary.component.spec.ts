@@ -10,7 +10,7 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericCheckbox, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -87,8 +87,8 @@ describe('AiConsumptionSummaryComponent', () => {
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const select = (): GenericSelect =>
     fixture.debugElement.query(By.directive(GenericSelect)).componentInstance as GenericSelect;
-  const includeSwitch = (): GenericSwitch =>
-    fixture.debugElement.query(By.directive(GenericSwitch)).componentInstance as GenericSwitch;
+  const includeCheckbox = (): GenericCheckbox =>
+    fixture.debugElement.query(By.directive(GenericCheckbox)).componentInstance as GenericCheckbox;
   const busy = (): string | null =>
     element().querySelector('section.summary')?.getAttribute('aria-busy') ?? null;
 
@@ -233,14 +233,29 @@ describe('AiConsumptionSummaryComponent', () => {
     request.flush(wireSummary());
   });
 
-  it('counts the courses without AI when the admin asks for them', async () => {
+  it('offers the courses without AI as a checkbox, unchecked until the admin asks for them', async () => {
+    // GIVEN
+    // WHEN
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    // THEN it is a checkbox, as the design asks, and not a switch
+    expect(includeCheckbox().label()).toBe('Incluir cursos sin IA');
+    expect(includeCheckbox().description()).not.toBe('');
+    expect(includeCheckbox().checked()).toBe(false);
+    expect(element().querySelector('generic-checkbox input[type="checkbox"]')).not.toBeNull();
+    expect(element().querySelector('generic-switch')).toBeNull();
+  });
+
+  it('counts the courses without AI when the admin checks the box', async () => {
     // GIVEN the current month already on screen
     open();
     expectSummary().flush(wireSummary());
     await settle();
 
-    // WHEN the admin turns the switch on
-    includeSwitch().checked.set(true);
+    // WHEN the admin checks the box
+    element().querySelector<HTMLInputElement>('generic-checkbox input[type="checkbox"]')?.click();
     TestBed.tick();
 
     // THEN
