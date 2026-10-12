@@ -115,6 +115,48 @@ export const ADMIN_ROUTES: Routes = [
           ),
         data: { sectionTitle: 'Corridas del golden set' },
       },
+      // 17-ai-consumption (ADMIN-only; T07 llm-service under /api/llm/admin/**): one tab of the AI
+      // group, its screens as children of a layout with sub-tabs. Each owner swaps their placeholder.
+      {
+        path: 'llm/consumption',
+        canMatch: [permissionGuard('editGlobalConfig')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-consumption-layout/ai-consumption-layout.component').then(
+            m => m.AiConsumptionLayoutComponent,
+          ),
+        children: [
+          {
+            path: '',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Resumen del consumo de IA' },
+          },
+          {
+            path: 'providers',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Saldo por proveedor' },
+          },
+          {
+            path: 'domains/:domain',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Detalle del dominio' },
+          },
+          {
+            path: 'domains',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Consumo por dominio' },
+          },
+          {
+            path: 'timeseries',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Evolución del consumo' },
+          },
+          {
+            path: 'users',
+            loadComponent: loadPlaceholder,
+            data: { sectionTitle: 'Consumo por usuario y curso' },
+          },
+        ],
+      },
       // 06-ingestion-monitor (ADMIN-only, as /backoffice/reports/health and /ingestion)
       {
         path: 'ingestion',

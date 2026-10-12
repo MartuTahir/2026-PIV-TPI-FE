@@ -106,6 +106,6 @@ Un link, un formulario o un `GET` no activan la variante, a propósito: el heade
 
 Reiniciá el dev server. Ojo: `/api/users` está declarada dos veces en `proxy.conf.json` y vale la última.
 
-**Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports` y `/api/backoffice` al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
+**Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports`, `/api/backoffice` y `/api/llm` (consumo de IA, Tema 07) al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
 
 **Cómo saber que funcionó:** la respuesta trae `X-Tpi-Served-By: <instancia>`, la tuya cuando el nombre coincide.

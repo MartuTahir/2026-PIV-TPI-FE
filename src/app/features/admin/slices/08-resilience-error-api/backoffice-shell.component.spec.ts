@@ -135,6 +135,24 @@ describe('BackofficeShellComponent', () => {
       expect(selected.map(tabName)).toEqual(['Calibración']);
     });
 
+    it('shows AI usage as the last tab of the AI group, after Calibración', async () => {
+      const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
+
+      expect(tabButtons(host).map(tabName)).toEqual([
+        'Proveedores LLM',
+        'Modelos LLM',
+        'Calibración',
+        'Consumo de IA',
+      ]);
+    });
+
+    it('keeps the AI usage tab selected on every one of its screens', async () => {
+      const { host } = await renderAt('/admin/llm/consumption/domains/rag', [allowing('all')]);
+
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Consumo de IA']);
+    });
+
     it('shows a GESTOR only the account sections they manage, nothing ADMIN only', async () => {
       // GIVEN: the real permission rules, with a session whose only role is GESTOR
       const { host } = await renderAt('/admin/users', [
@@ -277,6 +295,24 @@ describe('BackofficeShellComponent', () => {
       const { shell } = await openAt('/admin/llm/golden-set/runs');
 
       expect(trail(shell)).toBe('Backoffice / IA / Calibración / Corridas de calibración');
+    });
+
+    it('names the AI usage tab on its summary', async () => {
+      const { shell } = await openAt('/admin/llm/consumption');
+
+      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA');
+    });
+
+    it('adds the AI usage screen that hangs from the tab', async () => {
+      const { shell } = await openAt('/admin/llm/consumption/providers');
+
+      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Saldo por proveedor');
+    });
+
+    it('names the domain of the AI usage detail', async () => {
+      const { shell } = await openAt('/admin/llm/consumption/domains/rag');
+
+      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Dominio rag');
     });
 
     it('goes back to the section when its crumb is clicked', async () => {
