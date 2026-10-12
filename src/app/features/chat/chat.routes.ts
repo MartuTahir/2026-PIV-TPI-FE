@@ -21,30 +21,30 @@ export const CHAT_ROUTES: Routes = [
     path: '',
     component: ChatDeskComponent,
     children: [
-  { path: '', component: ChannelListPageComponent },
-  {
-    path: 'appeals',
-    component: ProfessorAppealsInboxComponent,
-    canActivate: [professorAppealGuard],
-  },
-  {
-    path: 'courses/:courseId/appeals',
-    component: ProfessorAppealsInboxComponent,
-    canActivate: [professorAppealGuard],
-  },
-  { path: 'courses/:courseId', component: CourseChannelPageComponent },
-  {
-    path: 'teacher',
-    component: TeacherDirectPageComponent,
-    canActivate: [teacherDirectGuard],
-  },
-  {
-    path: 'support',
-    component: AdminSupportPageComponent,
-    canActivate: [adminSupportGuard],
-  },
-  { path: 'direct/:conversationId', component: DirectConversationPageComponent },
-  { path: ':channelId', component: DirectConversationPageComponent },
+      { path: '', component: ChannelListPageComponent },
+      {
+        path: 'appeals',
+        component: ProfessorAppealsInboxComponent,
+        canActivate: [professorAppealGuard],
+      },
+      {
+        path: 'courses/:courseId/appeals',
+        component: ProfessorAppealsInboxComponent,
+        canActivate: [professorAppealGuard],
+      },
+      { path: 'courses/:courseId', component: CourseChannelPageComponent },
+      {
+        path: 'teacher',
+        component: TeacherDirectPageComponent,
+        canActivate: [teacherDirectGuard],
+      },
+      {
+        path: 'support',
+        component: AdminSupportPageComponent,
+        canActivate: [adminSupportGuard],
+      },
+      { path: 'direct/:conversationId', component: DirectConversationPageComponent },
+      { path: ':channelId', component: DirectConversationPageComponent },
     ],
   },
 ];
