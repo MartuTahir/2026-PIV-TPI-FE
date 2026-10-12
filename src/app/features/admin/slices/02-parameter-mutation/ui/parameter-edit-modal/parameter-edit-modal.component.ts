@@ -45,7 +45,10 @@ import { ParameterConfirmDialogComponent } from '../parameter-confirm-dialog/par
 /** Parameters whose set of options the admin can grow with the + button. */
 const ADDABLE_OPTION_KEYS: ReadonlySet<string> = new Set(['PAR-01', 'PAR-02', 'PAR-09']);
 
-/** Longest reason the backend keeps. */
+/**
+ * Longest reason the panel accepts. It is a limit of this form only: the backend asks for at
+ * least `REASON_MIN_LENGTH` characters and stores the reason as `TEXT`, with no maximum.
+ */
 const REASON_MAX_LENGTH = 500;
 
 /** Values of the form: the reason is its only text field, so it is the only signal form. */
