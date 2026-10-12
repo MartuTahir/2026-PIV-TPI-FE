@@ -189,13 +189,13 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.callCount).toBe(0);
   });
 
-  it('validates description max length of 100 characters', () => {
+  it('validates description max length of 500 characters', () => {
     component.title.set('Algoritmos');
     component.description.set('B'.repeat(501));
     component.onSubmit();
 
     expect(component.descriptionError()).toBe(
-      'La descripción no puede superar los 100 caracteres.',
+      'La descripción no puede superar los 500 caracteres.',
     );
     expect(serviceStub.callCount).toBe(0);
   });
