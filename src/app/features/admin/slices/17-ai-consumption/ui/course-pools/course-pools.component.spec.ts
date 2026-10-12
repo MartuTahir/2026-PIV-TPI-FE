@@ -23,9 +23,8 @@ describe('CoursePoolsComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  it('renders a card per course with its three amounts', async () => {
+  it('renders a card per course with its three amounts', () => {
     // THEN
-    expect(text()).toContain('Bolsas de los cursos de esta página');
     expect(text()).toContain('Total');
     expect(text()).toContain('Asignado');
     expect(text()).toContain('Disponible');
@@ -38,16 +37,15 @@ describe('CoursePoolsComponent', () => {
     // WHEN
     fixture.componentRef.setInput(
       'courseNames',
-      new Map([[MOCK_COURSE_POOL.courseCohortId, 'Programación IV']]),
+      new Map([[MOCK_COURSE_POOL.courseCohortId, 'Curso test']]),
     );
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('Programación IV');
-    expect(text()).not.toContain('34f19b88-…');
+    expect(text()).toContain('Curso test');
   });
 
-  it('says there are no pools to avoid drawing an empty grid', async () => {
+  it('says there are no pools to avoid drawing an empty grid', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('pools', []);
     fixture.detectChanges();

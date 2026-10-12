@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -59,15 +60,13 @@ describe('AiConsumptionUsersPageComponent', () => {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
-    usersResourceSpy = vi.fn(
-      (): FakeResource => ({
-        value: () => valueSignal(),
-        error: () => errorSignal(),
-        isLoading: () => loadingSignal(),
-        hasValue: () => true,
-        reload: () => reloaded++,
-      }),
-    );
+    usersResourceSpy = vi.fn((): FakeResource => ({
+      value: () => valueSignal(),
+      error: () => errorSignal(),
+      isLoading: () => loadingSignal(),
+      hasValue: () => true,
+      reload: () => reloaded++,
+    }));
     await TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
@@ -75,7 +74,8 @@ describe('AiConsumptionUsersPageComponent', () => {
         {
           provide: AdminUsersService,
           useValue: {
-            listUsers: () => of([{ id: MOCK_STUDENT.userId, firstNames: 'María', lastNames: 'García' }]),
+            listUsers: () =>
+              of([{ id: MOCK_STUDENT.userId, firstNames: 'Maria', lastNames: 'Garcia' }]),
           },
         },
         {
@@ -84,8 +84,7 @@ describe('AiConsumptionUsersPageComponent', () => {
         },
         { provide: ToastService, useValue: { success: toast } },
       ],
-    })
-      .compileComponents();
+    }).compileComponents();
     fixture = TestBed.createComponent(AiConsumptionUsersPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -105,10 +104,10 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
 
     // THEN
-    expect(component['role']()).toBe('STUDENT');
-    expect(component['query']().role).toBe('STUDENT');
-    expect(component['query']().size).toBe(50);
-    expect(component['query']().includeNonAi).toBe(false);
+    expect(component.role()).toBe('STUDENT');
+    expect(component.query().role).toBe('STUDENT');
+    expect(component.query().size).toBe(50);
+    expect(component.query().includeNonAi).toBe(false);
     expect(usersResourceSpy).toHaveBeenCalledTimes(1);
     expect(text()).toContain('Usuarios y total del curso');
     expect(text()).toContain('Alumnos');
@@ -120,52 +119,54 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
 
     // THEN
-    const query = component['query']();
-    expect(query).not.toHaveProperty('from');
-    expect(query).not.toHaveProperty('to');
+    const query = component.query();
+    expect('from' in query).toBe(false);
+    expect('to' in query).toBe(false);
     expect(query.page).toBe(0);
   });
 
   it('only filters by a complete and valid course UUID, and clears otherwise', async () => {
     // GIVEN / WHEN
     await render(answer());
-    component['onCourseChange']('abc');
+    component.onCourseChange('abc');
 
     // THEN
-    expect(component['courseCohortId']()).toBeNull();
-    expect(component['courseError']()).not.toBe('');
+    expect(component.courseCohortId()).toBeNull();
+    expect(component.courseError()).not.toBe('');
 
     // AND WHEN: a full UUID is typed
-    component['onCourseChange'](COURSE_UUID);
-    expect(component['courseCohortId']()).toBe(COURSE_UUID);
-    expect(component['courseError']()).toBe('');
+    component.onCourseChange(COURSE_UUID);
+    expect(component.courseCohortId()).toBe(COURSE_UUID);
+    expect(component.courseError()).toBe('');
 
     // AND WHEN: cleared
-    component['clearCourse']();
-    expect(component['courseCohortId']()).toBeNull();
-    expect(component['courseId']()).toBe('');
+    component.clearCourse();
+    expect(component.courseCohortId()).toBeNull();
+    expect(component.courseId()).toBe('');
   });
 
   it('switching tab keeps the course and returns to page one', async () => {
     // GIVEN
     await render(answer());
-    component['courseCohortId'].set(COURSE_UUID);
-    component['page'].set(2);
+    component.courseCohortId.set(COURSE_UUID);
+    component.page.set(2);
 
     // WHEN
-    component['selectRole']('PROFESSOR');
+    component.selectRole('PROFESSOR');
 
     // THEN
-    expect(component['role']()).toBe('PROFESSOR');
-    expect(component['page']()).toBe(0);
-    expect(component['courseCohortId']()).toBe(COURSE_UUID);
+    expect(component.role()).toBe('PROFESSOR');
+    expect(component.page()).toBe(0);
+    expect(component.courseCohortId()).toBe(COURSE_UUID);
   });
 
   it('shows the professor fields as "No aplica" through the table', async () => {
     // GIVEN / WHEN
-    valueSignal = signal<UsersConsumption | undefined>(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }));
+    valueSignal = signal<UsersConsumption | undefined>(
+      answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }),
+    );
     await render(answer({ role: 'PROFESSOR', items: [MOCK_PROFESSOR] }));
-    component['role'].set('PROFESSOR');
+    component.role.set('PROFESSOR');
     fixture.detectChanges();
 
     // THEN
@@ -175,11 +176,11 @@ describe('AiConsumptionUsersPageComponent', () => {
   it('treats an audited-away answer as an error, never as an empty page', async () => {
     // GIVEN / WHEN
     await render(answer());
-    errorSignal.set({ status: 403, body: { error: 'forbidden' } });
+    errorSignal.set(new HttpErrorResponse({ status: 403, error: { error: 'forbidden' } }));
 
     // THEN
-    expect(component['isEmpty']()).toBe(false);
-    expect(component['problem']()).not.toBeNull();
+    expect(component.isEmpty()).toBe(false);
+    expect(component.problem()).not.toBeNull();
   });
 
   it('considers a page without rows empty, and an error is not empty', async () => {
@@ -187,17 +188,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer({ items: [] }));
 
     // THEN
-    expect(component['isEmpty']()).toBe(true);
+    expect(component.isEmpty()).toBe(true);
 
     // AND WHEN: an error replaces the answer
     errorSignal.set(new Error('boom'));
-    expect(component['isEmpty']()).toBe(false);
+    expect(component.isEmpty()).toBe(false);
   });
 
   it('reloads the resource from the shared retry', async () => {
     // GIVEN / WHEN
     await render(answer());
-    component['result']['reload']();
+    component.reload();
 
     // THEN
     expect(reloaded).toBe(1);
@@ -210,7 +211,7 @@ describe('AiConsumptionUsersPageComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    expect(text()).toContain('Cargando el consumo de IA');
+    expect(component.loading()).toBe(true);
   });
 
   it('counts the pager bounds of a page of two rows', async () => {
@@ -218,70 +219,81 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
 
     // THEN
-    expect(component['rangeFrom']()).toBe(1);
-    expect(component['rangeTo']()).toBe(2);
+    expect(component.rangeFrom()).toBe(1);
+    expect(component.rangeTo()).toBe(2);
   });
 
   it('opens the budget drawer over the first course of the page', async () => {
     // GIVEN / WHEN
     await render(answer());
-    component['openBudget']();
+    component.openBudget();
 
     // THEN
-    expect(component['budgetOpen']()).toBe(true);
-    expect(component['budgetCourse']()).toBe(COURSE_UUID);
+    expect(component.budgetOpen()).toBe(true);
+    expect(component.budgetCourse()).toBe(COURSE_UUID);
   });
 
   it('sends the payload, replaces the pool and announces the success', async () => {
     // GIVEN / WHEN
     await render(answer());
-    component['budgetCourse'].set(COURSE_UUID);
-    component['saveBudget']({ totalUsd: '60.0000', reason: 'Reasigno' });
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '60.0000', reason: 'Reasigno' });
 
     // THEN
-    expect(setBudget).toHaveBeenCalledWith(COURSE_UUID, { totalUsd: '60.0000', reason: 'Reasigno' });
-    expect(component['pools']()[0].totalUsd).toBe('60.0000');
-    expect(component['budgetOpen']()).toBe(false);
+    expect(setBudget).toHaveBeenCalledWith(COURSE_UUID, {
+      totalUsd: '60.0000',
+      reason: 'Reasigno',
+    });
+    expect(component.pools()[0].totalUsd).toBe('60.0000');
+    expect(component.budgetOpen()).toBe(false);
     expect(toast).toHaveBeenCalled();
   });
 
   it('shows the minimum accepted amount when the service refuses the total', async () => {
     // GIVEN
     setBudget.mockReturnValue(
-      throwError(() => ({ status: 422, body: { error: 'invalid_amount', minimumUsd: '20.0000' } })),
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { error: 'invalid_amount', minimumUsd: '20.0000' },
+          }),
+      ),
     );
 
     // WHEN
     await render(answer());
-    component['budgetCourse'].set(COURSE_UUID);
-    component['saveBudget']({ totalUsd: '10.0000', reason: 'poco' });
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '10.0000', reason: 'poco' });
 
     // THEN
-    expect(component['budgetMinimum']()).toBe('20.0000');
-    expect(component['budgetSending']()).toBe(false);
-    expect(component['budgetError']()).toBe('');
+    expect(component.budgetMinimum()).toBe('20.0000');
+    expect(component.budgetSending()).toBe(false);
+    expect(component.budgetError()).toBe('');
   });
 
   it('shows a generic failure for a forbidden or unavailable answer', async () => {
     // GIVEN
-    setBudget.mockReturnValue(throwError(() => ({ status: 403, body: { error: 'forbidden' } })));
+    setBudget.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { error: 'forbidden' } })),
+    );
 
     // WHEN
     await render(answer());
-    component['budgetCourse'].set(COURSE_UUID);
-    component['saveBudget']({ totalUsd: '10.0000', reason: 'poco' });
+    component.budgetCourse.set(COURSE_UUID);
+    component.saveBudget({ totalUsd: '10.0000', reason: 'poco' });
 
     // THEN
-    expect(component['budgetError']()).toBe('No se pudo fijar el total del curso.');
-    expect(component['budgetMinimum']()).toBeNull();
-    expect(component['budgetSending']()).toBe(false);
+    expect(component.budgetError()).toBe('No se pudo fijar el total del curso.');
+    expect(component.budgetMinimum()).toBeNull();
+    expect(component.budgetSending()).toBe(false);
   });
 
   it('does nothing when there is no course yet to set', async () => {
     // GIVEN / WHEN
     await render(answer());
-    component['budgetCourse'].set('');
-    component['saveBudget']({ totalUsd: '10.0000', reason: 'nada' });
+    component.budgetCourse.set('');
+    component.saveBudget({ totalUsd: '10.0000', reason: 'nada' });
 
     // THEN
     expect(setBudget).not.toHaveBeenCalled();
@@ -292,8 +304,8 @@ describe('AiConsumptionUsersPageComponent', () => {
     await render(answer());
 
     // THEN
-    const names = component['directoryNames']();
-    expect(names.get(MOCK_STUDENT.userId)).toBe('María García');
+    const names = component.directoryNames();
+    expect(names.get(MOCK_STUDENT.userId)).toBe('Maria Garcia');
   });
 });
 
@@ -310,22 +322,22 @@ describe('isUuid', () => {
 
 describe('directoryNameMap', () => {
   const USERS = [
-    { id: 'a', firstNames: 'María', lastNames: 'García' },
-    { id: 'b', firstNames: 'Juan', lastNames: 'Pérez' },
+    { id: 'a', firstNames: 'Maria', lastNames: 'Garcia' },
+    { id: 'b', firstNames: 'Juan', lastNames: 'Perez' },
   ];
 
   it('keeps only the users of the page and joins their names', () => {
     // WHEN
-    const map = directoryNameMap(USERS, ['b'], 'es');
+    const map = directoryNameMap(USERS, ['b']);
 
     // THEN
     expect(map.size).toBe(1);
-    expect(map.get('b')).toBe('Juan Pérez');
+    expect(map.get('b')).toBe('Juan Perez');
     expect(map.get('a')).toBeUndefined();
   });
 
   it('returns an empty map when there is no directory answer', () => {
     // WHEN / THEN
-    expect(directoryNameMap([], ['a'], 'es').size).toBe(0);
+    expect(directoryNameMap([], ['a']).size).toBe(0);
   });
 });

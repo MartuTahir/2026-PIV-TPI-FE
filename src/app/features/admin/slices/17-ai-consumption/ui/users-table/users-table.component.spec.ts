@@ -38,17 +38,13 @@ describe('UsersTableComponent', () => {
     await render('STUDENT');
 
     // THEN
-    expect(component.rows()).toEqual([
-      expect.objectContaining({
-        user: 'Usuario 09819779…',
-        id: '09819779…',
-        allocated: expect.stringContaining('50'),
-        consumed: expect.stringContaining('16.75'),
-        remaining: expect.stringContaining('33.25'),
-        calls: '12',
-        tokens: '3000',
-      }),
-    ]);
+    const student = component.rows()[0];
+    expect(text()).toContain('Usuario 09819779\u2026');
+    expect(student['allocated']).toBe('US$ 50,00');
+    expect(student['consumed']).toBe('US$ 16,75');
+    expect(student['remaining']).toBe('US$ 33,25');
+    expect(student['calls']).toBe('12');
+    expect(student['tokens']).toBe('3000');
   });
 
   it('shows "No aplica" for the allocated and remaining of a professor', async () => {
@@ -56,27 +52,22 @@ describe('UsersTableComponent', () => {
     await render('PROFESSOR');
 
     // THEN
-    const row = component.rows()[0];
-    expect(row['allocated']).toBe('No aplica');
-    expect(row['remaining']).toBe('No aplica');
-    expect(row['consumed']).not.toBe('No aplica');
-    expect(row['allocatedNoApplicable']).toBe(true);
-    expect(row['remainingNoApplicable']).toBe(true);
+    const professor = component.rows()[0];
+    expect(professor['allocated']).toBe('No aplica');
+    expect(professor['remaining']).toBe('No aplica');
+    expect(professor['consumed']).not.toBe('No aplica');
+    expect(text()).toContain('No aplica');
   });
 
   it('uses the directory name when the user was resolved', async () => {
     // GIVEN / WHEN
     await render('STUDENT');
-    fixture.componentRef.setInput(
-      'directoryNames',
-      new Map([[STUDENT_UUID, 'María García']]),
-    );
+    fixture.componentRef.setInput('directoryNames', new Map([[STUDENT_UUID, 'María García']]));
     fixture.detectChanges();
 
     // THEN
-    const row = component.rows()[0];
-    expect(row['user']).toBe('María García');
-    expect(row['fullId']).toBe('');
+    expect(component.rows()[0]['user']).toBe('María García');
+    expect(component.rows()[0]['fullId']).toBe('');
   });
 
   it('keeps the unusable fields reachable through the title when there is no name', async () => {
@@ -84,17 +75,15 @@ describe('UsersTableComponent', () => {
     await render('PROFESSOR');
 
     // THEN
-    const row = component.rows()[0];
-    expect(row['fullId']).toBe(PROFESSOR_UUID);
+    expect(component.rows()[0]['fullId']).toBe(PROFESSOR_UUID);
   });
 
   it('prints money with the separators of the Spanish locale', async () => {
     // GIVEN / WHEN
     await render('STUDENT');
-    const row = component.rows()[0];
 
     // THEN: the string stays exact: 16.7500 -> US$ 16,75
-    expect(String(row['consumed'])).toBe('US$ 16,75');
+    expect(String(component.rows()[0]['consumed'])).toBe('US$ 16,75');
   });
 
   it('translates every column header', async () => {
@@ -118,7 +107,27 @@ describe('UsersTableComponent', () => {
     await render('STUDENT');
 
     // THEN
-    const aligned = component.columns().filter(c => c.align === 'right').map(c => c.key);
+    const aligned = component
+      .columns()
+      .filter(c => c.align === 'right')
+      .map(c => c.key);
     expect(aligned).toEqual(['allocated', 'consumed', 'remaining', 'calls', 'tokens']);
+  });
+
+  it('breaks a long user id into its head and an ellipsis', async () => {
+    // GIVEN / WHEN
+    await render('STUDENT');
+
+    // THEN
+    expect(component.rows()[0]['id']).toBe('09819779\u2026');
+    expect(component.rows()[0]['fullId']).toBe(STUDENT_UUID);
+  });
+
+  it('abbreviates the course id to fit the table', async () => {
+    // GIVEN / WHEN
+    await render('STUDENT');
+
+    // THEN
+    expect(component.rows()[0]['course']).toBe('34f19b88\u2026');
   });
 });

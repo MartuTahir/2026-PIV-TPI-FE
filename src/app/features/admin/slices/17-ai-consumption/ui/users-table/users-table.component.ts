@@ -1,11 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericTable, GenericTableCell, GenericTableColumn, GenericTableRow } from '@2026-p4-fe/ui';
+import {
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { formatUsd } from '../../data-access/decimal-usd';
-import { abbreviateUuid, isNotApplicableAmount } from '../../data-access/ai-consumption-users-format';
+import {
+  abbreviateUuid,
+  isNotApplicableAmount,
+} from '../../data-access/ai-consumption-users-format';
 import { ConsumptionRole, UserConsumption } from '../../data-access/ai-consumption.models';
 
 /** Longest head of a user id the table shows before abbreviating it. */
@@ -91,14 +99,14 @@ export class UsersTableComponent {
   readonly directoryNames = input<ReadonlyMap<string, string>>(new Map());
 
   /** Rows the generic table renders, with the phrases already translated. */
-  protected readonly rows = computed<GenericTableRow[]>(() => {
+  readonly rows = computed<GenericTableRow[]>(() => {
     const lang = this.i18n.lang();
     const isProfessor = this.role() === 'PROFESSOR';
     return this.users().map(user => ({
       user: this.userLabel(user.userId),
       fullId: this.directoryNames().has(user.userId) ? '' : user.userId,
       id: abbreviateUuid(user.userId, UUID_VISIBLE),
-      course: user.courseCohortId,
+      course: abbreviateUuid(user.courseCohortId, UUID_VISIBLE),
       allocated: this.moneyCell(user.allocatedUsd, isProfessor, lang),
       allocatedNoApplicable: isProfessor && isNotApplicableAmount(user.allocatedUsd),
       consumed: this.moneyCell(user.consumedUsd, false, lang),
@@ -110,7 +118,7 @@ export class UsersTableComponent {
   });
 
   /** Each column with its translated header; amount columns align right. */
-  protected readonly columns = computed<GenericTableColumn[]>(() => {
+  readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
       { key: 'user', header: this.t('user') },
@@ -126,11 +134,12 @@ export class UsersTableComponent {
   /** Label of a user: the directory name, or an abbreviated id with the full one accessible. */
   private userLabel(userId: string): string {
     const name = this.directoryNames().get(userId);
-    return name
-      ? name
-      : this.i18n.t('admin.aiConsumption.users.userNameless', {
-          id: abbreviateUuid(userId, UUID_VISIBLE),
-        });
+    return (
+      name ??
+      this.i18n.t('admin.aiConsumption.users.userNameless', {
+        id: abbreviateUuid(userId, UUID_VISIBLE),
+      })
+    );
   }
 
   /** Amount to print, honoring the "not applicable" sentinel of a professor. */
@@ -141,7 +150,9 @@ export class UsersTableComponent {
   }
 
   /** Header of a column of the users table. */
-  private t(column: 'user' | 'allocated' | 'consumed' | 'remaining' | 'calls' | 'tokens' | 'course'): string {
+  private t(
+    column: 'user' | 'allocated' | 'consumed' | 'remaining' | 'calls' | 'tokens' | 'course',
+  ): string {
     return this.i18n.t(`${COLUMN_KEYS}.${column}`);
   }
 }

@@ -26,6 +26,7 @@ import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pa
 import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
+import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 
 const BACKOFFICE_SHELL_ROUTE: Route | undefined = ADMIN_ROUTES.find(
@@ -56,13 +57,12 @@ const REAL_ROUTE_PATHS = [
 
 const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [
   ['llm/golden-set/cases', 'Casos del golden set'],
-  // 17-ai-consumption: each owner moves their line to REAL_ROUTE_PATHS when the screen lands.
+  // 17-ai-consumption: each owner moves their line to SLICE_SCREENS when the screen lands.
   ['ai-consumption', 'Resumen'],
   ['ai-consumption/providers', 'Saldo por proveedor'],
   ['ai-consumption/domains/:domain', 'Detalle del dominio'],
   ['ai-consumption/domains', 'Dominios'],
   ['ai-consumption/timeseries', 'Evolución del costo'],
-  ['ai-consumption/users', 'Usuarios y cursos'],
 ];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
@@ -147,6 +147,7 @@ describe('ADMIN_ROUTES', () => {
     ['reports/builder', ReportBuilderPageComponent],
     ['reports/teacher', TeacherPanelPageComponent],
     ['reports/teacher/:courseId', TeacherPanelPageComponent],
+    ['ai-consumption/users', AiConsumptionUsersPageComponent],
   ];
 
   for (const [path, screen] of SLICE_SCREENS) {

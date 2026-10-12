@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 
 import { GenericCard } from '@2026-p4-fe/ui';
 
@@ -18,7 +18,9 @@ import { CoursePool } from '../../data-access/ai-consumption.models';
   imports: [GenericCard, TPipe],
   template: `
     <section class="pools" aria-labelledby="pools-title">
-      <h3 id="pools-title" class="pools-title">{{ 'admin.aiConsumption.users.pools.title' | t }}</h3>
+      <h3 id="pools-title" class="pools-title">
+        {{ 'admin.aiConsumption.users.pools.title' | t }}
+      </h3>
       @if (pools().length === 0) {
         <p class="pools-empty">{{ 'admin.aiConsumption.users.emptyDescription' | t }}</p>
       } @else {

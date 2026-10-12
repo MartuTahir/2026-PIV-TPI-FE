@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import {
@@ -25,6 +19,7 @@ import {
   ConsumptionRole,
   CourseBudget,
   CoursePool,
+  UsersConsumption,
   UsersQuery,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
@@ -56,6 +51,8 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
     GenericButton,
+    GenericInput,
+    GenericPagination,
     GenericTabs,
     GenericTitle,
     SetCourseBudgetDrawerComponent,
@@ -63,7 +60,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     UsersTableComponent,
   ],
   template: `
-    <generic-title level="2">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
+    <generic-title [level]="2">{{ 'admin.aiConsumption.users.title' | t }}</generic-title>
     <p class="lede">{{ 'admin.aiConsumption.users.subtitle' | t }}</p>
 
     <div class="toolbar">
@@ -95,12 +92,12 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     <app-estimated-amounts-note />
 
     <app-consumption-state
-      [loading]="result.isLoading()"
+      [loading]="loading()"
       [problem]="problem()"
       [empty]="isEmpty()"
       [emptyTitleKey]="'admin.aiConsumption.users.emptyTitle'"
       [emptyDescriptionKey]="'admin.aiConsumption.users.emptyDescription'"
-      (retry)="result.reload()"
+      (retry)="reload()"
     >
       @if (result(); as data) {
         <app-users-table
@@ -197,19 +194,19 @@ export class AiConsumptionUsersPageComponent {
   private readonly toasts = inject(ToastService);
 
   /** Role of the tab on display; the query always sends it. */
-  protected readonly role = signal<ConsumptionRole>('STUDENT');
+  readonly role = signal<ConsumptionRole>('STUDENT');
 
   /** Course the admin typed, kept as-is for the field. */
-  protected readonly courseId = signal('');
+  readonly courseId = signal('');
 
   /** Course a complete and valid UUID carries to the query. */
-  protected readonly courseCohortId = signal<string | null>(null);
+  readonly courseCohortId = signal<string | null>(null);
 
   /** Zero-based page of the current tab. */
-  protected readonly page = signal(0);
+  readonly page = signal(0);
 
   /** The current page of the users, always sent with a valid role and size. */
-  protected readonly query = computed<UsersQuery>(() => ({
+  readonly query = computed<UsersQuery>(() => ({
     role: this.role(),
     courseCohortId: this.courseCohortId() ?? undefined,
     includeNonAi: false,
@@ -217,17 +214,25 @@ export class AiConsumptionUsersPageComponent {
     size: PAGE_SIZE,
   }));
 
-  readonly result = this.service.usersResource(() => this.query());
+  private readonly usersResource = this.service.usersResource(() => this.query());
+
+  /** Value of the current page; undefined while nothing answered (the state component waits). */
+  readonly result = computed<UsersConsumption | undefined>(() =>
+    this.usersResource.hasValue() ? this.usersResource.value() : undefined,
+  );
+
+  /** Whether the current page is still loading. */
+  readonly loading = computed(() => this.usersResource.isLoading());
 
   /** Pools of the current page, with the local update the budget drawer made. */
-  protected readonly pools = computed<CoursePool[]>(() => {
-    const value = this.result.value();
+  readonly pools = computed<CoursePool[]>(() => {
+    const value: UsersConsumption | undefined = this.result();
     if (!value) {
       return [];
     }
     const updated = this.poolsOverlay();
-    return value.coursePools.map(
-      pool => (updated.has(pool.courseCohortId) ? (updated.get(pool.courseCohortId) as CoursePool) : pool),
+    return value.coursePools.map(pool =>
+      updated.has(pool.courseCohortId) ? updated.get(pool.courseCohortId)! : pool,
     );
   });
 
@@ -235,44 +240,40 @@ export class AiConsumptionUsersPageComponent {
   private readonly poolsOverlay = signal<ReadonlyMap<string, CoursePool>>(new Map());
 
   /** The failure of the last request, read for the shared state component. */
-  protected readonly problem = computed<ConsumptionProblem | null>(() => {
-    const error = this.result.error();
+  readonly problem = computed<ConsumptionProblem | null>(() => {
+    const error = this.usersResource.error();
     return error ? toConsumptionProblem(error) : null;
   });
 
   /** Whether the answer has no rows at all: the shared component shows its empty state. */
-  protected readonly isEmpty = computed(() => {
-    if (!this.result.hasValue()) {
+  readonly isEmpty = computed(() => {
+    if (this.usersResource.error()) {
       return false;
     }
-    const value = this.result.value();
+    const value = this.result();
     return value === undefined || value.items.length === 0;
   });
 
   /** Names the directory resolved for the rows, by user id. */
-  protected readonly directoryNames = computed(() => {
-    const value = this.result.value();
-    return directoryNameMap(
-      this.usersByName() ?? [],
-      value?.items.map(user => user.userId) ?? [],
-      this.i18n.lang(),
-    );
+  readonly directoryNames = computed(() => {
+    const value: UsersConsumption | undefined = this.result();
+    const ids = value?.items?.map(user => user.userId) ?? [];
+    return directoryNameMap(this.usersByName() ?? [], ids);
   });
 
   /** Users the directory lists once; shared by every page of the screen. */
   private readonly usersByName = toSignal(this.adminUsers.listUsers(), { initialValue: [] });
 
   /** First row of the page for the pager summary. */
-  protected readonly rangeFrom = computed(() =>
-    this.result.hasValue() ? this.page() * PAGE_SIZE + 1 : 0,
-  );
+  readonly rangeFrom = computed(() => (this.result() ? this.page() * PAGE_SIZE + 1 : 0));
 
   /** Last row of the page for the pager summary. */
-  protected readonly rangeTo = computed(() => {
-    if (!this.result.hasValue()) {
+  readonly rangeTo = computed(() => {
+    const value = this.result();
+    if (!value) {
       return 0;
     }
-    const total = this.result.value()?.page.totalElements ?? 0;
+    const total = value.page.totalElements ?? 0;
     return Math.min((this.page() + 1) * PAGE_SIZE, total);
   });
 
@@ -287,33 +288,30 @@ export class AiConsumptionUsersPageComponent {
   protected readonly pageSize = PAGE_SIZE;
   protected readonly roleTabsPrefix = ROLE_TABS_PREFIX;
 
-  protected readonly courseError = computed(() => {
+  readonly courseError = computed(() => {
     const id = this.courseId();
-    return id && !isUuid(id)
-      ? this.i18n.t('admin.aiConsumption.users.courseFilter.invalid')
-      : '';
+    return id && !isUuid(id) ? this.i18n.t('admin.aiConsumption.users.courseFilter.invalid') : '';
   });
 
-  protected readonly budgetOpen = signal(false);
-  protected readonly budgetSending = signal(false);
-  protected readonly budgetError = signal('');
-  protected readonly budgetMinimum = signal<string | null>(null);
-  protected readonly budgetCourse = signal('');
+  readonly budgetOpen = signal(false);
+  readonly budgetSending = signal(false);
+  readonly budgetError = signal('');
+  readonly budgetMinimum = signal<string | null>(null);
+  readonly budgetCourse = signal('');
 
   /**
    * Opens the drawer over the first course of the current page.
    */
-  protected openBudget(): void {
-    const data = this.result.value();
-    const course =
-      data?.coursePools[0]?.courseCohortId ?? data?.items[0]?.courseCohortId ?? '';
+  openBudget(): void {
+    const data = this.result();
+    const course = data?.coursePools[0]?.courseCohortId ?? data?.items[0]?.courseCohortId ?? '';
     this.budgetCourse.set(course);
     this.budgetMinimum.set(null);
     this.budgetError.set('');
     this.budgetOpen.set(true);
   }
 
-  protected closeBudget(): void {
+  closeBudget(): void {
     this.budgetOpen.set(false);
     this.budgetError.set('');
   }
@@ -326,7 +324,7 @@ export class AiConsumptionUsersPageComponent {
    *
    * @param payload total and reason, as the drawer validated them.
    */
-  protected saveBudget(payload: { totalUsd: string; reason: string }): void {
+  saveBudget(payload: { totalUsd: string; reason: string }): void {
     const course = this.budgetCourse();
     if (!course) {
       return;
@@ -338,7 +336,6 @@ export class AiConsumptionUsersPageComponent {
     this.service.setCourseBudget(course, body).subscribe({
       next: updated => {
         this.budgetSending.set(false);
-        this.budgetKeys.reset();
         this.applyBudget(updated);
         this.budgetOpen.set(false);
         this.toasts.success(this.i18n.t('admin.aiConsumption.users.saved'));
@@ -373,7 +370,7 @@ export class AiConsumptionUsersPageComponent {
     this.poolsOverlay.set(next);
   }
 
-  protected selectRole(role: string): void {
+  selectRole(role: string): void {
     const next: ConsumptionRole = role === 'PROFESSOR' ? 'PROFESSOR' : 'STUDENT';
     this.role.set(next);
     this.page.set(0);
@@ -384,21 +381,26 @@ export class AiConsumptionUsersPageComponent {
    *
    * @param value course the admin typed.
    */
-  protected onCourseChange(value: string): void {
+  onCourseChange(value: string): void {
     this.courseId.set(value);
     const trimmed = value.trim();
     this.courseCohortId.set(isUuid(trimmed) ? trimmed : null);
     this.page.set(0);
   }
 
-  protected clearCourse(): void {
+  clearCourse(): void {
     this.courseId.set('');
     this.courseCohortId.set(null);
     this.page.set(0);
   }
 
-  protected setPage(page: number): void {
+  setPage(page: number): void {
     this.page.set(page);
+  }
+
+  /** Reads the current page again; the shared state component offers this after a failure. */
+  reload(): void {
+    this.usersResource.reload();
   }
 }
 
@@ -418,30 +420,18 @@ export function isUuid(value: string): boolean {
  *
  * @param users users the directory listed.
  * @param ids the ids present in the current page.
- * @param lang active language, to join names the way the locale expects.
  * @returns a map from user id to a display name, keeping only the ids of the page.
  */
 export function directoryNameMap(
-  users: ReadonlyArray<{ id: string; firstNames: string; lastNames: string }>,
+  users: readonly { id: string; firstNames: string; lastNames: string }[],
   ids: readonly string[],
-  lang: string,
 ): Map<string, string> {
   const wanted = new Set(ids);
   const map = new Map<string, string>();
   for (const user of users) {
     if (wanted.has(user.id)) {
-      map.set(user.id, userOf(user, lang));
+      map.set(user.id, `${user.firstNames} ${user.lastNames}`.trim());
     }
   }
   return map;
-}
-
-/** Full name of a user, in the order the locale reads it. */
-function userOf(
-  user: { id: string; firstNames: string; lastNames: string },
-  lang: string,
-): string {
-  const { firstNames, lastNames } = user;
-  const name = lang === 'en' ? `${firstNames} ${lastNames}` : `${firstNames} ${lastNames}`;
-  return name.trim();
 }

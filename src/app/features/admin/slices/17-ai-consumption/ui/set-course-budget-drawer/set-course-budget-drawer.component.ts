@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericDrawer, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import { isValidUsdAmount } from '../../data-access/decimal-usd';
@@ -11,7 +20,7 @@ import { CourseBudgetRequest } from '../../data-access/ai-consumption.models';
 export const REASON_MAX_LENGTH = 500;
 
 /** Message shown when the amount is not the shape the service accepts. */
-export const INVALID_AMOUNT_MESSAGE = 'U$S corriendo: usá un número positivo con hasta 4 decimales.';
+export const INVALID_AMOUNT_MESSAGE = 'El monto debe ser un numero positivo con hasta 4 decimales.';
 
 /** Message shown when the reason is blank. */
 export const REASON_REQUIRED_MESSAGE = 'Contanos el motivo del cambio.';
@@ -28,7 +37,14 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
 @Component({
   selector: 'app-set-course-budget-drawer',
   standalone: true,
-  imports: [GenericButton, GenericDrawer, GenericInput, GenericTextarea, TPipe],
+  imports: [
+    GenericButton,
+    GenericDrawer,
+    GenericInput,
+    GenericTextarea,
+    OverlayFocusDirective,
+    TPipe,
+  ],
   template: `
     <generic-drawer
       [open]="open()"
@@ -79,11 +95,20 @@ export const MINIMUM_USD_KEY = 'admin.aiConsumption.users.budget.minimumUsd';
       </form>
 
       <div footer>
-        <generic-button type="button" variant="ghost" [disabled]="sending()" (click)="closed.emit()">
+        <generic-button
+          type="button"
+          variant="ghost"
+          [disabled]="sending()"
+          (click)="closed.emit()"
+        >
           {{ 'admin.aiConsumption.users.budget.cancel' | t }}
         </generic-button>
         <generic-button type="button" variant="primary" [disabled]="sending()" (click)="submit()">
-          {{ sending() ? ('admin.aiConsumption.users.budget.sending' | t) : ('admin.aiConsumption.users.budget.save' | t) }}
+          {{
+            sending()
+              ? ('admin.aiConsumption.users.budget.sending' | t)
+              : ('admin.aiConsumption.users.budget.save' | t)
+          }}
         </generic-button>
       </div>
     </generic-drawer>
@@ -147,10 +172,10 @@ export class SetCourseBudgetDrawerComponent {
   /** Maximum length of the reason, bound to the textarea. */
   protected readonly reasonMaxLength = REASON_MAX_LENGTH;
 
-  protected readonly amount = signal('');
-  protected readonly reason = signal('');
+  readonly amount = signal('');
+  readonly reason = signal('');
 
-  protected readonly amountError = computed(() => {
+  readonly amountError = computed(() => {
     const min = this.minimumUsd();
     const value = this.amount();
     if (value && !isValidUsdAmount(value)) {
@@ -166,7 +191,7 @@ export class SetCourseBudgetDrawerComponent {
   /** Short label of the course, so the drawer does not repeat the whole UUID. */
   protected readonly courseLabel = computed(() => {
     const id = this.courseId();
-    return id.length <= 12 ? id : `${id.slice(0, 12)}…`;
+    return id.length <= 12 ? id : `${id.slice(0, 12)}\u2026`;
   });
 
   /**

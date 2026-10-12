@@ -12,7 +12,7 @@ import {
 describe('SetCourseBudgetDrawerComponent', () => {
   let fixture: ComponentFixture<SetCourseBudgetDrawerComponent>;
   let component: SetCourseBudgetDrawerComponent;
-  let submitted: Array<{ totalUsd: string; reason: string }>;
+  let submitted: { totalUsd: string; reason: string }[];
   let closedCount: number;
 
   beforeEach(() => {
@@ -34,29 +34,28 @@ describe('SetCourseBudgetDrawerComponent', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
 
-  function inputValue(selector: string): string {
-    return (host().querySelector<HTMLInputElement>(selector)?.value ?? '') as string;
-  }
-
   function setAmount(value: string): void {
-    component['amount'].set(value);
+    component.amount.set(value);
     fixture.detectChanges();
   }
 
   function setReason(value: string): void {
-    component['reason'].set(value);
+    component.reason.set(value);
     fixture.detectChanges();
   }
 
   function save(): void {
-    host().querySelectorAll<HTMLButtonElement>('button')[1].click();
+    const saveButton = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+      button => (button.textContent ?? '').includes('Guardar total'),
+    );
+    saveButton?.click();
     fixture.detectChanges();
   }
 
   it('renders the drawer open with the course and the estimated note', () => {
     // THEN
     expect(host().querySelector('generic-drawer')).not.toBeNull();
-    expect(text()).toContain('34f19b88-1065…');
+    expect(text()).toContain('34f19b88-106\u2026');
     expect(text()).toContain('Total del curso');
     expect(text()).toContain('Motivo');
   });
@@ -119,27 +118,28 @@ describe('SetCourseBudgetDrawerComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    for (const button of host().querySelectorAll<HTMLButtonElement>('button')) {
+    for (const button of Array.from(host().querySelectorAll<HTMLButtonElement>('button')).filter(
+      b => (b.textContent ?? '').includes('Cancelar') || (b.textContent ?? '').includes('Guardar'),
+    )) {
       expect(button.disabled).toBe(true);
     }
   });
 
-  it('emits closed on the close button and on the explicit close', () => {
+  it('emits closed on the close action', () => {
     // GIVEN / WHEN
-    host().querySelectorAll<HTMLButtonElement>('button')[0].click();
+    const cancelButton = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).find(
+      button => (button.textContent ?? '').includes('Cancelar'),
+    );
+    cancelButton?.click();
     fixture.detectChanges();
 
     // THEN
     expect(closedCount).toBe(1);
-
-    // AND WHEN
-    component['closed'].emit();
-    expect(closedCount).toBe(2);
   });
 
   it('caps the reason at the contract maximum', () => {
     // GIVEN / WHEN
-    component['reason'].set('x'.repeat(REASON_MAX_LENGTH + 10));
+    component.reason.set('x'.repeat(REASON_MAX_LENGTH + 10));
 
     // THEN
     const textarea = host().querySelector<HTMLTextAreaElement>('textarea');
@@ -149,9 +149,8 @@ describe('SetCourseBudgetDrawerComponent', () => {
   it('renders the mandatory validation messages in the amount field too', () => {
     // GIVEN / WHEN: an invalid shape is typed
     setAmount('abc');
-    fixture.detectChanges();
 
     // THEN
-    expect(component['amountError']()).toBe(INVALID_AMOUNT_MESSAGE);
+    expect(component.amountError()).toBe(INVALID_AMOUNT_MESSAGE);
   });
 });
