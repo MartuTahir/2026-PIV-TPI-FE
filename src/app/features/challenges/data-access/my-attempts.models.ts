@@ -43,7 +43,6 @@ export interface MyAttemptsQuery {
 }
 
 export function myAttemptState(attempt: MyAttempt): string {
-  if (attempt.detail.closureReason === 'TIMEOUT') return 'expired';
   return trackingState({
     ...attempt.detail,
     challengeId: attempt.challengeId,

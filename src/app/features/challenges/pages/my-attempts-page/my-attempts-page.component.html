@@ -55,6 +55,15 @@
           {{ 'myAttempts.retry' | t }}
         </generic-button>
       </generic-empty-state>
+    } @else if (outOfRange()) {
+      <generic-empty-state
+        [title]="'myAttempts.outOfRangeTitle' | t"
+        [description]="'myAttempts.outOfRangeBody' | t"
+      >
+        <generic-button action variant="secondary" (click)="setPage(0)">
+          {{ 'myAttempts.firstPage' | t }}
+        </generic-button>
+      </generic-empty-state>
     } @else if (rows().length === 0) {
       <generic-empty-state
         [title]="(filtered() ? 'myAttempts.filteredTitle' : 'myAttempts.emptyTitle') | t"
@@ -165,7 +174,7 @@
       </ul>
     }
   </div>
-  @if (!resource.isLoading() && !resource.error() && total() > 0) {
+  @if (!resource.isLoading() && !resource.error() && !outOfRange() && total() > 0) {
     <div class="pagination">
       <generic-pagination
         [page]="query().page"

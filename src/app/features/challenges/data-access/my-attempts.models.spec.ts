@@ -45,12 +45,28 @@ describe('own attempt actions and status', () => {
     ).toBeNull();
   });
 
+  it('uses the engine closure reasons consistently with tracking', () => {
+    for (const [closureReason, expected] of [
+      ['EXPIRED', 'expired'],
+      ['CANCELLED', 'cancelled'],
+      ['ABANDONED', 'abandoned'],
+      ['UNKNOWN_REASON', 'failed'],
+    ]) {
+      expect(
+        myAttemptState({
+          ...ownAttempt,
+          detail: { ...ownAttempt.detail, status: 'FAILED', closureReason },
+        }),
+      ).toBe(expected);
+    }
+  });
+
   it('distinguishes successful and expired attempts without relying on colors', () => {
     expect(myAttemptState(ownAttempt)).toBe('passed');
     expect(
       myAttemptState({
         ...ownAttempt,
-        detail: { ...ownAttempt.detail, status: 'FAILED', closureReason: 'TIMEOUT' },
+        detail: { ...ownAttempt.detail, status: 'FAILED', closureReason: 'EXPIRED' },
       }),
     ).toBe('expired');
   });

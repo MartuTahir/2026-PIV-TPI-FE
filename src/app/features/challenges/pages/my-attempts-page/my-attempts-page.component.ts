@@ -112,6 +112,7 @@ export class MyAttemptsPageComponent {
     this.resource.hasValue() ? this.resource.value() : undefined,
   );
   readonly total = computed(() => this.snapshot()?.pagination.totalItems ?? 0);
+  readonly outOfRange = computed(() => this.total() > 0 && this.snapshot()?.data.length === 0);
   readonly statusOptions = computed(() => {
     this.i18n.lang();
     return [
@@ -187,6 +188,9 @@ export class MyAttemptsPageComponent {
   readonly announcement = computed(() => {
     if (this.resource.isLoading()) return this.i18n.t('myAttempts.loading');
     if (this.resource.error()) return this.i18n.t('myAttempts.errorTitle');
+    if (this.outOfRange()) {
+      return this.i18n.t('myAttempts.outOfRangeAnnouncement', { total: this.total() });
+    }
     const from = this.total() ? this.query().page * this.query().size + 1 : 0;
     const to = Math.min((this.query().page + 1) * this.query().size, this.total());
     return this.i18n.t('myAttempts.range', { from, to, total: this.total() });

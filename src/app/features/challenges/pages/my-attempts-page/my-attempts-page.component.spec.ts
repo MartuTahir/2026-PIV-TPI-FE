@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -57,10 +57,12 @@ describe('MyAttemptsPageComponent', () => {
   const cohorts = { value: signal(undefined), hasValue: (): boolean => false };
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  const params = new BehaviorSubject(convertToParamMap({}));
   const storage = { getItem: vi.fn(() => null), setItem: vi.fn() };
   afterEach(() => vi.unstubAllGlobals());
 
   beforeEach(() => {
+    params.next(convertToParamMap({}));
     storage.setItem.mockClear();
     vi.stubGlobal('localStorage', storage);
     value.set(data);
@@ -82,8 +84,8 @@ describe('MyAttemptsPageComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { queryParamMap: convertToParamMap({}) },
-            queryParamMap: of(convertToParamMap({})),
+            snapshot: { queryParamMap: params.value },
+            queryParamMap: params.asObservable(),
           },
         },
       ],
@@ -125,6 +127,42 @@ describe('MyAttemptsPageComponent', () => {
     value.set({ ...data, data: [], pagination: { ...data.pagination, totalItems: 0 } });
     fixture.detectChanges();
     expect(root().textContent).toContain('myAttempts.emptyTitle');
+  });
+
+  it('recovers from an out-of-range page without claiming the history is empty or clearing filters', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    params.next(convertToParamMap({ page: '5', search: 'Arrays', type: 'THEORETICAL' }));
+    value.set({ ...data, data: [], pagination: { ...data.pagination, page: 5 } });
+    for (const mode of ['list', 'cards'] as const) {
+      fixture.componentInstance.setMode(mode);
+      fixture.detectChanges();
+      expect(root().textContent).toContain('myAttempts.outOfRangeTitle');
+      expect(root().textContent).toContain('myAttempts.outOfRangeAnnouncement');
+      expect(root().textContent).not.toContain('myAttempts.emptyTitle');
+      expect(root().textContent).not.toContain('myAttempts.filteredTitle');
+      expect(root().textContent).not.toContain('myAttempts.range');
+      expect(root().querySelector('generic-pagination')).toBeNull();
+    }
+    root().querySelector<HTMLButtonElement>('generic-empty-state button')?.click();
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({
+        queryParams: { page: null },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('still shows no filter matches when the matching total is zero', () => {
+    params.next(convertToParamMap({ search: 'Missing challenge' }));
+    value.set({
+      ...data,
+      data: [],
+      pagination: { ...data.pagination, totalItems: 0, totalPages: 0 },
+    });
+    fixture.detectChanges();
+    expect(root().textContent).toContain('myAttempts.filteredTitle');
+    expect(root().textContent).not.toContain('myAttempts.outOfRangeTitle');
   });
 
   it('resets pagination when a filter changes', () => {
