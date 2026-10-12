@@ -899,5 +899,80 @@ describe('CohortParticipantsPageComponent', () => {
       expect(component.statusModalError()).toContain('Error al dar de baja');
       expect(component.statusModalParticipant()).not.toBeNull();
     });
+
+    it('deduplicates participants sharing the same userId or email and maintains single row', () => {
+      participantsService.mockData.set({
+        content: [
+          {
+            id: 'p-active',
+            userId: 'u-dup-1',
+            firstName: 'Ana',
+            lastName: 'Gomez',
+            email: 'ana@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'ACTIVE',
+            groups: [{ id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' }],
+          },
+          {
+            id: 'p-withdrawn',
+            userId: 'u-dup-1',
+            firstName: 'Ana',
+            lastName: 'Gomez',
+            email: 'ana@utn.edu.ar',
+            role: 'STUDENT',
+            status: 'WITHDRAWN',
+            groups: [],
+          },
+        ],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 2,
+        totalElements: 2,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      const combined = component.combinedParticipants();
+      expect(combined.length).toBe(1);
+      expect(combined[0].userId).toBe('u-dup-1');
+      // When inactive record exists, it consolidates as inactive
+      expect(combined[0].status).toBe('WITHDRAWN');
+    });
+
+    it('clears and prevents groups for non-student roles', () => {
+      const professor: CohortParticipant = {
+        id: 'prof-1',
+        userId: 'u-prof-1',
+        firstName: 'Carlos',
+        lastName: 'Docente',
+        email: 'carlos@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        groups: [{ id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' }],
+      };
+
+      participantsService.mockData.set({
+        content: [professor],
+        page: 0,
+        size: 10,
+        pageSize: 10,
+        total: 1,
+        totalElements: 1,
+        totalPages: 1,
+      });
+      fixture.detectChanges();
+
+      // Combined list strips groups from non-students
+      expect(component.combinedParticipants()[0].groups).toEqual([]);
+
+      // Calling onToggleParticipantGroup has no effect on non-students
+      component.onToggleParticipantGroup({
+        participant: component.combinedParticipants()[0],
+        group: { id: 'g-1', courseCohortId: 'c1', name: 'Grupo A' },
+        selected: true,
+      });
+      expect(component.combinedParticipants()[0].groups).toEqual([]);
+    });
   });
 });

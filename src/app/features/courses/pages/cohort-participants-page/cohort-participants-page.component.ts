@@ -29,6 +29,7 @@ import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   CohortParticipant,
   CohortParticipantRole,
+  getParticipantLastConnection,
   isParticipantInactive,
 } from '../../data-access/cohort-participant.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
@@ -382,9 +383,39 @@ export class CohortParticipantsPageComponent {
     const groupOverrides = this.localGroupOverrides();
     const statusOverrides = this.localStatusOverrides();
 
-    return raw.map(p => {
+    // Deduplicate by unique user identity (userId || email || id) to prevent duplicate rows
+    const dedupMap = new Map<string, CohortParticipant>();
+    for (const p of raw) {
+      const key = (p.userId || p.email || p.id || '').trim().toLowerCase();
+      if (!key) {
+        dedupMap.set(p.id, p);
+        continue;
+      }
+      const existing = dedupMap.get(key);
+      if (!existing) {
+        dedupMap.set(key, p);
+      } else {
+        const existingInactive = isParticipantInactive(existing.status);
+        const pInactive = isParticipantInactive(p.status);
+        if (pInactive && !existingInactive) {
+          dedupMap.set(key, p);
+        } else if (!pInactive && existingInactive) {
+          // Keep existing inactive record
+        } else {
+          dedupMap.set(key, {
+            ...existing,
+            ...p,
+            groups: p.groups?.length ? p.groups : existing.groups,
+          });
+        }
+      }
+    }
+    const dedupedList = Array.from(dedupMap.values());
+
+    return dedupedList.map(p => {
       const overrideRole =
         roleOverrides.get(p.id) ?? (p.userId ? roleOverrides.get(p.userId) : undefined);
+      const effectiveRole = overrideRole ?? p.role;
       const overrideGroups =
         groupOverrides.get(p.id) ?? (p.userId ? groupOverrides.get(p.userId) : undefined);
       const overrideStatus =
@@ -403,12 +434,17 @@ export class CohortParticipantsPageComponent {
         ];
       }
 
+      // Only students can have groups
+      if (effectiveRole !== 'STUDENT') {
+        groups = [];
+      }
+
       return {
         ...p,
-        role: overrideRole ?? p.role,
+        role: effectiveRole,
         groups: groups ?? [],
-        groupName: groups && groups.length > 0 ? groups[0].name : p.groupName,
-        groupId: groups && groups.length > 0 ? groups[0].id : p.groupId,
+        groupName: groups && groups.length > 0 ? groups[0].name : null,
+        groupId: groups && groups.length > 0 ? groups[0].id : null,
         status: overrideStatus ?? p.status,
       };
     });
@@ -508,20 +544,20 @@ export class CohortParticipantsPageComponent {
     // 4. Sort by last connection datetime if requested
     if (sort === 'NEWEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
-        const timeA = a.lastConnectionDatetime ? new Date(a.lastConnectionDatetime).getTime() : -1;
-        const timeB = b.lastConnectionDatetime ? new Date(b.lastConnectionDatetime).getTime() : -1;
+        const dateA = getParticipantLastConnection(a);
+        const dateB = getParticipantLastConnection(b);
+        const timeA = dateA ? new Date(dateA).getTime() : -1;
+        const timeB = dateB ? new Date(dateB).getTime() : -1;
         return timeB - timeA;
       });
     }
 
     if (sort === 'OLDEST_CONNECTION') {
       return [...filtered].sort((a, b) => {
-        const timeA = a.lastConnectionDatetime
-          ? new Date(a.lastConnectionDatetime).getTime()
-          : Number.MAX_SAFE_INTEGER;
-        const timeB = b.lastConnectionDatetime
-          ? new Date(b.lastConnectionDatetime).getTime()
-          : Number.MAX_SAFE_INTEGER;
+        const dateA = getParticipantLastConnection(a);
+        const dateB = getParticipantLastConnection(b);
+        const timeA = dateA ? new Date(dateA).getTime() : Number.MAX_SAFE_INTEGER;
+        const timeB = dateB ? new Date(dateB).getTime() : Number.MAX_SAFE_INTEGER;
         return timeA - timeB;
       });
     }
@@ -736,6 +772,15 @@ export class CohortParticipantsPageComponent {
       next: () => {
         this.isSubmittingStatus.set(false);
         this.closeStatusModal();
+        // Clear optimistic override so the real status from the backend takes effect upon reload
+        this.localStatusOverrides.update(map => {
+          const next = new Map(map);
+          next.delete(targetKey);
+          if (userKey) {
+            next.delete(userKey);
+          }
+          return next;
+        });
         this.participantsResource.reload();
         this.toast.show('Participante dado de baja correctamente.', { tone: 'green' });
       },
@@ -810,6 +855,17 @@ export class CohortParticipantsPageComponent {
       return next;
     });
 
+    if (newRole !== 'STUDENT') {
+      this.localGroupOverrides.update(map => {
+        const next = new Map(map);
+        next.delete(targetKey);
+        if (userKey) {
+          next.delete(userKey);
+        }
+        return next;
+      });
+    }
+
     this.participantsService
       .changeParticipantRole(cohortId, participant.id, { newRole })
       .subscribe({
@@ -839,7 +895,7 @@ export class CohortParticipantsPageComponent {
   }): void {
     const { participant, group, selected } = event;
     const cohortId = this.effectiveCohortId();
-    if (!participant || !cohortId) {
+    if (!participant || !cohortId || participant.role !== 'STUDENT') {
       return;
     }
 

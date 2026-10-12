@@ -21,7 +21,7 @@
   <!-- Selector de Vistas Segmentadas -->
   <div class="view-tabs" role="tablist" aria-label="Vistas de participantes y solicitudes">
     <generic-button
-      [variant]="activeViewTab() === 'participants' ? 'cyan' : 'ghost'"
+      [variant]="activeViewTab() === 'participants' ? 'primary' : 'ghost'"
       size="sm"
       role="tab"
       [attr.aria-selected]="activeViewTab() === 'participants'"
@@ -31,7 +31,7 @@
       Participantes ({{ totalElements() }})
     </generic-button>
     <generic-button
-      [variant]="activeViewTab() === 'requests' ? 'magenta' : 'ghost'"
+      [variant]="activeViewTab() === 'requests' ? 'secondary' : 'ghost'"
       size="sm"
       role="tab"
       [attr.aria-selected]="activeViewTab() === 'requests'"
@@ -91,7 +91,7 @@
           <!-- Botón Ordenar por con menú desplegable -->
           <div class="filter-dropdown-container">
             <generic-button
-              [variant]="sortBy() !== 'DEFAULT' ? 'cyan' : 'ghost'"
+              [variant]="sortBy() !== 'DEFAULT' ? 'primary' : 'ghost'"
               size="sm"
               (click)="toggleSortMenu()"
               [attr.aria-expanded]="isSortMenuOpen()"
@@ -495,6 +495,7 @@
         [currentUserId]="currentUserId()"
         [currentUserRole]="currentUserRole()"
         [page]="page()"
+        [pageSize]="pageSize()"
         [totalPages]="totalPages()"
         [total]="totalElements()"
         [canEdit]="canWrite()"
