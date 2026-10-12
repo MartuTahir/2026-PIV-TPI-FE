@@ -211,12 +211,6 @@ describe('ChallengeListPageComponent', () => {
     expect(page.filteredChallenges()).toEqual([createdChallenge]);
   });
 
-  it('routes publication and editing to the existing detail, not a mock mutation', () => {
-    page.openDetail(createdChallenge);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', createdChallenge.id]);
-    expect(createdChallenge.status).toBe('DRAFT');
-  });
-
   describe('panel quick edit', () => {
     const payload: UpdateChallengeRequest = {
       title: 'Nuevo',

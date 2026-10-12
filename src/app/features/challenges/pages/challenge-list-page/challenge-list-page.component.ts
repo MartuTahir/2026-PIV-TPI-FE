@@ -338,10 +338,6 @@ export class ChallengeListPageComponent {
     this.setPanelEditing(true);
   }
 
-  openDetail(challenge: Challenge): void {
-    void this.router.navigate(['/challenges', challenge.id]);
-  }
-
   /** Publishing lives in its own panel of the edition page. */
   openPublish(challenge: Challenge): void {
     void this.router.navigate(['/challenges', challenge.id], { queryParams: { tab: 'publish' } });
