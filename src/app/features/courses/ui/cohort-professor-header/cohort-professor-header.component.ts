@@ -259,7 +259,9 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
                   <div class="hud-item xp-item" [title]="'courses.studentCard.xpTitle' | t">
                     <span class="hud-label">
                       <generic-icon name="star" [size]="14" />
-                      <span>{{ 'courses.studentCard.level' | t: { level: stats.level ?? '' } }}</span>
+                      <span>
+                        {{ 'courses.studentCard.level' | t: { level: stats.level ?? '' } }}
+                      </span>
                     </span>
                     <div class="xp-bar-wrap">
                       <div
