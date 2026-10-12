@@ -1,3 +1,4 @@
+import { I18nPort } from '../../../../core/i18n';
 import { responseField } from '../ui/theory-question-answer/theory-question-answer.models';
 import {
   CalculatedStudentPayload,
@@ -22,7 +23,7 @@ import {
   StudentContent,
   StudentQuestion,
 } from './student-attempt.models';
-import { THEORY_ITEM_TYPES, TheoryItemType } from './theory-bank.models';
+import { theoryItemTypeLabel } from './theory-bank.models';
 
 /** Translates a key of the i18n dictionary; the page hands it over, so this file stays pure. */
 export type ReviewTranslate = (key: string, params?: Record<string, string | number>) => string;
@@ -195,14 +196,15 @@ const variablesOf = (question: StudentQuestion): ReviewQuestion['variables'] =>
  * never what the right answer was.
  * @param view   the student view of the attempt
  * @param result the result of the attempt
- * @param t      the translator
+ * @param i18n   the translation port, read in the active language
  * @returns the review, one row per question in the order the student saw them
  */
 export const buildAttemptReview = (
   view: StudentContent,
   result: AttemptResult,
-  t: ReviewTranslate,
+  i18n: I18nPort,
 ): AttemptReview => {
+  const t: ReviewTranslate = (key, params) => i18n.t(key, params);
   const scale = gradeScaleOf(result.gradeScale ?? view.gradeScale);
   const items = new Map(result.items.map(item => [item.itemVersionId, item]));
   const answers = new Map(
@@ -221,9 +223,7 @@ export const buildAttemptReview = (
       itemVersionId: question.itemVersionId,
       statement: question.statement,
       type: question.type,
-      typeLabel: THEORY_ITEM_TYPES.includes(question.type as TheoryItemType)
-        ? t(`theoryBank.type.${question.type}`)
-        : question.type,
+      typeLabel: theoryItemTypeLabel(i18n, question.type),
       variables: variablesOf(question),
       answered: lines.length > 0,
       lines,
