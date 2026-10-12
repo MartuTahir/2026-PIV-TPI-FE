@@ -37,9 +37,8 @@ export type RunCommandErrorCode =
   | 'extra-arg-not-allowed';
 
 export interface RunCommandError {
+  /** The page translates it (`attemptLaunch.commandError.<code>`); it never echoes the rejected value. */
   readonly code: RunCommandErrorCode;
-  /** A sentence for the page; it never repeats the rejected value. */
-  readonly message: string;
 }
 
 export interface RunCommand {
@@ -53,19 +52,6 @@ export interface RunCommand {
 export type RunCommandResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: RunCommandError };
-
-const MESSAGES: Readonly<Record<RunCommandErrorCode, string>> = {
-  'invalid-pairing-code':
-    'El código de vinculación no es válido: son dos grupos de cuatro caracteres, como 7KQX-M2XP.',
-  'image-not-pinned':
-    'La imagen de la app tiene que estar fijada por digest (<repositorio>@sha256:<64 hex>) o ser el id de una imagen local (sha256:<64 hex>).',
-  'invalid-image-reference':
-    'La referencia de la imagen de la app tiene caracteres o una forma que un comando docker no puede llevar.',
-  'invalid-volume-name':
-    'El nombre del volumen de datos tiene que empezar con una letra o un dígito y usar solo letras, dígitos, "_", "." y "-" (64 como máximo).',
-  'extra-arg-not-allowed':
-    'Solo se pueden agregar --add-host=<host>:<dirección> y --pull=always|missing|never al comando.',
-};
 
 /** Same alphabet as the backend's codes: no `0`, `1`, `I`, `O`. */
 const PAIRING_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
@@ -87,7 +73,7 @@ const APP_CONTAINER_HARDENING: readonly (readonly string[])[] = [
 
 const fail = (code: RunCommandErrorCode): RunCommandResult<never> => ({
   ok: false,
-  error: { code, message: MESSAGES[code] },
+  error: { code },
 });
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/;

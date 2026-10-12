@@ -4505,5 +4505,117 @@
       "and": " and ",
       "body": "The roster was processed with {{ details }}. Check the details below."
     }
+  },
+  "attemptLaunch": {
+    "title": "Solve the practical challenge",
+    "notOpenTitle": "The attempt could not be opened",
+    "notOpenBody": "Go back to the challenge and open it again.",
+    "lead": "Practical challenges are solved in the assessment app, which runs in Docker on your computer. From here you generate the command that opens it and see your session status and the deadline.",
+    "statusTitle": "App status",
+    "lastSignal": "Last signal received: {{ time }}",
+    "deadline": "Deadline: {{ date }} — time left:",
+    "requestFailedTitle": "The code could not be requested",
+    "requestAnother": "Request another code",
+    "generate": "Generate the command to open the app",
+    "submitHint": "To submit, use the \"Submit\" button in the assessment app.",
+    "commandTitle": "Open the app with Docker",
+    "terminalLabel": "Terminal",
+    "commandErrorTitle": "The command could not be built",
+    "contactTeacher": "Ask your teacher.",
+    "pullIntro": "1. Download the app (it can take several minutes, only the first time):",
+    "runIntro": "Open the app with your code (the command expires along with the code):",
+    "runIntroNumbered": "2. Open the app with your code (the command expires along with the code):",
+    "imageMissingTitle": "The app is not published yet",
+    "imageMissingBody": "There is no assessment app image available yet. Use the code below once the app is installed, or ask your teacher.",
+    "codeTitle": "Your code",
+    "codeExpiredTitle": "The code expired",
+    "codeExpiredBody": "Request another code. If the app is already open, type it in its window.",
+    "codeValidity": "It works only once and expires in",
+    "codeValidityHint": ". If the app is already open, type it in \"Type the pairing code\".",
+    "troubleTitle": "If the terminal shows an error",
+    "diagnosticsIntro": "To check that Docker and WSL are ready you can run:",
+    "requirementsTitle": "Your computer's requirements",
+    "requirementOs": "Windows 10 (21H2 or later) or 11.",
+    "requirementDocker": "Docker Desktop installed, with the WSL 2 backend, and running.",
+    "requirementWsl": "WSL updated with WSLg: \"wsl --version\" must show a WSLg version.",
+    "requirementResources": "At least 8 GB of memory and 15 GB of free disk space.",
+    "requirementsNote": "Having a suitable computer is each student's responsibility.",
+    "recordTitle": "What is recorded while you solve",
+    "recordBody": "The app records the activity inside the assessment environment: files, terminal, Git versions and conversations with the AI tutor. It does not record the rest of your computer. Records are kept for five years and are seen by your course teachers. The app shows you the full text and asks you to accept it before you start.",
+    "steps": {
+      "pull": "Download the app with the first command (only the first time)",
+      "run": "Paste the second command in the same terminal and press Enter",
+      "consent": "In the app window, read and accept the consent",
+      "code": "If the code expired, request another one here and type it in the app"
+    },
+    "shells": {
+      "cmd": "Command Prompt (cmd)"
+    },
+    "status": {
+      "expired": "The attempt closed because the deadline passed.",
+      "submitted": "The attempt was submitted from the app.",
+      "revoked": "The app session was closed. Request a new code to link it again.",
+      "ended": "The app session ended. Request a new code to continue.",
+      "none": "You have not linked the app to this attempt yet.",
+      "online": "The app is linked and connected.",
+      "offline": "The app is linked but offline. The deadline keeps running.",
+      "unknown": "The app is linked. It is not known yet whether it is connected."
+    },
+    "failure": {
+      "generic": "The code could not be requested. Check your connection and try again.",
+      "accessDenied": "We could not find this attempt among yours. Go back to the challenge and open it again.",
+      "attemptNotActive": "This attempt is no longer in progress: it was submitted or its deadline passed.",
+      "environmentNotEligible": "This challenge's project is not enabled for the assessment environment yet: it has to be regenerated. Tell your teacher.",
+      "assessmentDisabled": "The assessment environment is not enabled right now. Try again later.",
+      "assessmentNotConfigured": "The assessment environment is not available yet. Try again in a few minutes.",
+      "pairingCodeConflict": "The code could not be generated. Request another one.",
+      "rateLimited": "You requested too many codes in a row. Wait a moment and request another.",
+      "rateLimitedWait": "You requested too many codes in a row. Wait {{ wait }} and request another.",
+      "oneSecond": "1 second",
+      "seconds": "{{ count }} seconds",
+      "oneMinute": "1 minute",
+      "minutes": "{{ count }} minutes"
+    },
+    "commandError": {
+      "invalid-pairing-code": "The pairing code is not valid: it is two groups of four characters, like 7KQX-M2XP.",
+      "image-not-pinned": "The app image must be pinned by digest (<repository>@sha256:<64 hex>) or be the id of a local image (sha256:<64 hex>).",
+      "invalid-image-reference": "The app image reference has characters or a shape that a docker command cannot carry.",
+      "invalid-volume-name": "The data volume name must start with a letter or a digit and use only letters, digits, \"_\", \".\" and \"-\" (64 at most).",
+      "extra-arg-not-allowed": "Only --add-host=<host>:<address> and --pull=always|missing|never can be added to the command."
+    },
+    "troubles": {
+      "notRecognized": {
+        "symptom": "'docker' is not recognized as a command (\"is not recognized\")",
+        "remedy": "Docker Desktop is not installed or the terminal was opened before installing it. Install it (with the WSL 2 backend), open it once, open a new terminal and paste the command again."
+      },
+      "daemon": {
+        "symptom": "\"error during connect\" or \"Cannot connect to the Docker daemon\"",
+        "remedy": "Docker Desktop is not running. Open it, wait until it says it is ready and paste the command again."
+      },
+      "nameInUse": {
+        "symptom": "\"Conflict. The container name \"/{{ name }}\" is already in use\"",
+        "remedy": "The app is already open on this computer: use its window or close it. If you see no window, run \"docker stop {{ name }}\", wait for it to finish and paste the command again."
+      },
+      "noDisplay": {
+        "symptom": "\"TPI Assessment cannot start: no display.\"",
+        "remedy": "The app cannot reach the Windows display (WSLg). In PowerShell run \"wsl --update\" and then \"wsl --shutdown\", restart Docker Desktop and paste the command again. If it still fails, update your graphics driver: some old drivers break the WSL display."
+      },
+      "sandbox": {
+        "symptom": "\"TPI Assessment cannot start: no browser sandbox.\" or \"could not switch to its unprivileged user.\"",
+        "remedy": "The command is incomplete. Copy it again with the Copy button and paste it unchanged."
+      },
+      "extraArguments": {
+        "symptom": "\"unexpected arguments after the image name.\"",
+        "remedy": "Something was added after the command. Copy it again and run it unchanged."
+      },
+      "pullDenied": {
+        "symptom": "\"manifest unknown\", \"pull access denied\" or \"denied\"",
+        "remedy": "The image could not be downloaded. Reload this page; if it keeps happening, tell your teacher."
+      },
+      "invalidCode": {
+        "symptom": "The app says the code is not valid",
+        "remedy": "The code expires after 5 minutes and works only once. Request another code here and type it in the app's field: there is no need to run the command again."
+      }
+    }
   }
 }
