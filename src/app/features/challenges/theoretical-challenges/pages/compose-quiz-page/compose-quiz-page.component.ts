@@ -435,7 +435,7 @@ export class ComposeQuizPageComponent {
       !this.isItemComplete(selection) ? [index + 1] : [],
     );
     return incomplete.length
-      ? this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(incomplete) })
+      ? this.i18n.t('myQuiz.inline.incomplete', { positions: joinPositions(this.i18n, incomplete) })
       : null;
   });
 

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, MockInstance, vi } from 'vitest';
 
 import { TheoryItem, TheoryItemRequest } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryItemFormComponent } from '../../ui/theory-item-form/theory-item-form.component';
 
 import { QuestionEditorPageComponent } from './question-editor-page.component';
@@ -117,7 +118,11 @@ describe('QuestionEditorPageComponent', () => {
     deleteItem.mockReset().mockReturnValue(of(undefined));
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: TheoryBankService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: TheoryBankService, useValue: serviceStub },
+      ],
     });
     navigateSpy = vi
       .spyOn(TestBed.inject(Router), 'navigate')
