@@ -429,3 +429,26 @@
   align-items: center;
   justify-content: space-between;
 }
+
+/* Code under the statement: monospace, and the indentation the professor typed is kept. */
+.code-toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.code-toolbar generic-select {
+  flex: 0 1 12rem;
+}
+
+.code-source ::ng-deep textarea {
+  font-family: var(--font-mono, ui-monospace, 'Cascadia Code', Consolas, monospace);
+  font-size: 0.875rem;
+  white-space: pre;
+  tab-size: 4;
+}
+
+.add-code {
+  align-self: flex-start;
+}

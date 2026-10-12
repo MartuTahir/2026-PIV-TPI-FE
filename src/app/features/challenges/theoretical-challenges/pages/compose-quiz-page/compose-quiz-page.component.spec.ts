@@ -324,6 +324,15 @@ describe('ComposeQuizPageComponent', () => {
     expect(preview?.textContent).not.toContain('Cómo verá esta pregunta el estudiante');
   });
 
+  it('summarizes a chosen question with code by its text alone', () => {
+    start();
+    page.addItem({ ...firstQuestion, statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' });
+    fixture.detectChanges();
+
+    expect(page.navigatorItems()[0].statement).toBe('¿Qué imprime?');
+    expect(element.querySelector('#question-card-0 h3')?.textContent?.trim()).toBe('¿Qué imprime?');
+  });
+
   it('creates an inline question in the bank before composing the quiz', () => {
     start();
     page.pendingDraftType.set('TRUE_FALSE');

@@ -13,6 +13,10 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../statement-view/statement-view.component';
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { THEORY_ITEM_TYPE_LABELS, TheoryItemType } from '../../data-access/theory-bank.models';
 import {
@@ -60,11 +64,13 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
+    StatementTextPipe,
+    StatementViewComponent,
   ],
   template: `
     <generic-card padding="md">
       <header class="question-header">
-        <p class="question-statement">{{ statement() }}</p>
+        <app-statement-view class="question-statement" [statement]="statement()" />
         <div class="question-meta">
           <generic-badge tone="cyan" appearance="outline" size="sm">
             {{ typeLabel() }}
@@ -82,7 +88,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
           <!-- The statement names the radio group; the header already shows it. -->
           <generic-multiple-choice
             class="named-choice"
-            [question]="statement()"
+            [question]="statement() | statementText"
             [options]="multipleChoiceOptions()"
             [disabled]="true"
           />
@@ -216,7 +222,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
           <generic-multiple-choice
             class="named-choice"
-            [question]="statement()"
+            [question]="statement() | statementText"
             [options]="calculatedOptions()"
             [disabled]="true"
           />

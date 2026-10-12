@@ -100,6 +100,7 @@ import {
   parseBackendError,
 } from '../../data-access/theory-bank.models';
 import { ChallengeWorldService } from '../../data-access/roadmap-world';
+import { statementText } from '../../data-access/statement-code';
 import { TheoryBankService, bankPageRequest } from '../../data-access/theory-bank.service';
 import {
   MECHANIC_HINTS,
@@ -122,6 +123,7 @@ import {
 import { QuizNavigatorComponent } from '../../ui/quiz-navigator/quiz-navigator.component';
 import { QuizNavigatorItem } from '../../ui/quiz-navigator/quiz-navigator.models';
 import { QuizScoreSummaryComponent } from '../../ui/quiz-score-summary/quiz-score-summary.component';
+import { StatementTextPipe } from '../../ui/statement-view/statement-view.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import {
   EDITABLE_THEORY_ITEM_TYPES,
@@ -218,6 +220,7 @@ const pointsProblem = (raw: string): PointsProblem => {
     QuizPointsStepComponent,
     QuizReviewStepComponent,
     QuizScoreSummaryComponent,
+    StatementTextPipe,
     TheoryQuestionViewComponent,
     TheoryItemFormComponent,
   ],
@@ -392,7 +395,7 @@ export class ComposeQuizPageComponent {
     this.selected().map((selection, index) => {
       const statement =
         this.draftStatement(selection.key) ||
-        (selection.kind === 'draft' ? '' : selection.item.statement);
+        (selection.kind === 'draft' ? '' : statementText(selection.item.statement));
       const isComplete = this.isItemComplete(selection);
       const type = selection.kind === 'draft' ? selection.type : selection.item.type;
       return {

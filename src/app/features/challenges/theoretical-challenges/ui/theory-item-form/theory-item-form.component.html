@@ -70,6 +70,35 @@
       />
     </fieldset>
   }
+
+  <!-- Code the student reads to answer: it travels inside the statement, never run. -->
+  @if (hasCode()) {
+    <fieldset class="form-section statement-code">
+      <legend class="section-legend">Código</legend>
+      <div class="code-toolbar">
+        <generic-select
+          label="Lenguaje"
+          [options]="codeLanguageOptions"
+          [value]="codeLanguage()"
+          (valueChange)="codeLanguage.set($event)"
+        />
+        <generic-button variant="ghost" size="sm" [destructive]="true" (click)="removeCode()">
+          Quitar código
+        </generic-button>
+      </div>
+      <generic-textarea
+        class="code-source"
+        placeholder="Pegá el código que el alumno tiene que leer"
+        [rows]="6"
+        [value]="codeSource()"
+        (valueChange)="codeSource.set($event)"
+      />
+    </fieldset>
+  } @else {
+    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
+      + Agregar código
+    </generic-button>
+  }
 </div>
 
 <div class="item-form-answer">

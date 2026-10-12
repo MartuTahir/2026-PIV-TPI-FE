@@ -125,6 +125,23 @@ describe('TheoryQuestionViewComponent', () => {
     });
   });
 
+  describe('code the student reads to answer', () => {
+    it('shows the code of the statement as a code block, never as a raw fence', () => {
+      const fixture = TestBed.createComponent(TheoryQuestionViewComponent);
+      fixture.componentRef.setInput('statement', '¿Qué imprime?\n\n```java\nprint(6);\n```');
+      fixture.componentRef.setInput('type', 'MULTIPLE_CHOICE');
+      fixture.componentRef.setInput('payload', { options: ['6', '3'] });
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(el.querySelector('.question-header generic-code-block')).not.toBeNull();
+      expect(el.textContent).not.toContain('```');
+      expect(el.querySelector('generic-multiple-choice .question')?.textContent?.trim()).toBe(
+        '¿Qué imprime?',
+      );
+    });
+  });
+
   describe('statement shown once', () => {
     const render = (type: string, payload: unknown): HTMLElement => {
       const fixture = TestBed.createComponent(TheoryQuestionViewComponent);

@@ -63,6 +63,20 @@ describe('AttemptResultComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
+  it('shows the code of a question as a code block in the detail, never as a raw fence', () => {
+    fixture = TestBed.createComponent(AttemptResultComponent);
+    fixture.componentRef.setInput('result', GRADED);
+    fixture.componentRef.setInput('questions', [
+      question(10, '¿Qué imprime?\n\n```java\nprint(6);\n```'),
+      ...QUESTIONS.slice(1),
+    ]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.result-list generic-code-block')).not.toBeNull();
+    expect(host.textContent).not.toContain('```');
+  });
+
   describe('without the detail (HU74)', () => {
     const renderWithoutDetail = (value: AttemptResult): HTMLElement => {
       fixture = TestBed.createComponent(AttemptResultComponent);

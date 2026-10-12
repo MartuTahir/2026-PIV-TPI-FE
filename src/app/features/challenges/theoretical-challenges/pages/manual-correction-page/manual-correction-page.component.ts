@@ -24,6 +24,10 @@ import {
   GenericTextarea,
   GenericTitle,
 } from '@2026-p4-fe/ui';
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../../ui/statement-view/statement-view.component';
 
 import {
   formatCents,
@@ -128,6 +132,8 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
 @Component({
   selector: 'app-manual-correction-page',
   imports: [
+    StatementTextPipe,
+    StatementViewComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -210,7 +216,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                 <article class="answer-card" [attr.data-correction]="item.correctionId">
                   <header class="answer-header">
                     <div class="answer-header-main">
-                      <h3>{{ item.statement }}</h3>
+                      <h3>{{ item.statement | statementText }}</h3>
                       @if (item.dueSoon) {
                         <generic-badge tone="gold" appearance="soft" size="sm">
                           Vence pronto
@@ -233,6 +239,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
                       }
                     </div>
                   </header>
+                  <app-statement-view [statement]="item.statement" [showText]="false" />
 
                   @if (item.instructions) {
                     <p class="instructions">
@@ -295,7 +302,7 @@ export const gradeError = (typed: string, item: PendingCorrection): string | nul
         <generic-drawer
           [open]="true"
           title="Historial auditado de corrección"
-          [subtitle]="selectedItem.statement"
+          [subtitle]="selectedItem.statement | statementText"
           size="lg"
           (closed)="closeHistory()"
         >

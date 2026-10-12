@@ -14,6 +14,7 @@ import {
   AttemptResultStatus,
   StudentQuestion,
 } from '../../data-access/student-attempt.models';
+import { StatementViewComponent } from '../statement-view/statement-view.component';
 
 /** How a graded question went, told with text and an icon, never by color alone. */
 export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
@@ -142,7 +143,7 @@ export const toResultRows = (
  */
 @Component({
   selector: 'app-attempt-result',
-  imports: [GenericCallout, GenericCard],
+  imports: [StatementViewComponent, GenericCallout, GenericCard],
   template: `
     @if (notice(); as current) {
       <generic-callout [tone]="current.tone" [title]="current.title">
@@ -174,7 +175,11 @@ export const toResultRows = (
               <li class="result-row" [class]="'outcome-' + row.outcome">
                 <span class="outcome-icon" aria-hidden="true">{{ row.icon }}</span>
                 <div class="result-body">
-                  <p class="statement">{{ row.position }}. {{ row.statement }}</p>
+                  <app-statement-view
+                    class="statement"
+                    [prefix]="row.position + '. '"
+                    [statement]="row.statement"
+                  />
                   <p class="outcome-label">{{ row.outcomeLabel }}</p>
                 </div>
                 <span class="points">{{ row.pointsLabel }} pts</span>

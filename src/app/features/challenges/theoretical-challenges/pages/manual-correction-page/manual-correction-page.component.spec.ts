@@ -136,6 +136,16 @@ describe('ManualCorrectionPageComponent', () => {
     expect(text(fixture)).toContain('2 respuestas en 2 cuestionarios');
   });
 
+  it('shows the professor the code the question asked about, to grade the answer', () => {
+    pendingValue.set([answer({ statement: '¿Qué imprime?\n\n```java\nprint(6);\n```' })]);
+
+    const fixture = render();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('[data-correction]');
+
+    expect(card?.querySelector('generic-code-block')).not.toBeNull();
+    expect(card?.textContent).not.toContain('```');
+  });
+
   it('HU56: never shows who wrote the answer, even if the response carried it', () => {
     const leaked = {
       ...answer(),

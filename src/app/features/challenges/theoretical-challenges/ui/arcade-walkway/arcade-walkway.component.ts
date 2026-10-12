@@ -18,6 +18,10 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
 import { TPipe } from '../../../../../core/i18n';
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../statement-view/statement-view.component';
 import { RoadmapWorld } from '../../data-access/roadmap-world';
 import { StudentQuestion } from '../../data-access/student-attempt.models';
 import { QuestionOutcome } from './question-outcome';
@@ -260,6 +264,8 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
 @Component({
   selector: 'app-arcade-walkway',
   imports: [
+    StatementTextPipe,
+    StatementViewComponent,
     CdkTrapFocus,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,

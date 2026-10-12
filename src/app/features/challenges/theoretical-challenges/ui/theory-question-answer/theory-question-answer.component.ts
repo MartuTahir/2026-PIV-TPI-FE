@@ -16,6 +16,11 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import {
+  StatementTextPipe,
+  StatementViewComponent,
+} from '../statement-view/statement-view.component';
+
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import {
   ClozeBlankPayload,
@@ -80,11 +85,17 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
     GenericRadioGroup,
     GenericSelect,
     GenericTextarea,
+    StatementTextPipe,
+    StatementViewComponent,
   ],
   template: `
     <generic-card padding="md">
       <header class="question-header">
-        <p class="question-statement">{{ index() }}. {{ statement() }}</p>
+        <app-statement-view
+          class="question-statement"
+          [prefix]="index() + '. '"
+          [statement]="statement()"
+        />
         <div class="question-meta">
           <generic-badge tone="cyan" appearance="outline" size="sm">
             {{ typeLabel() }}
@@ -129,7 +140,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
               <!-- The statement names the radio group; the card header already shows it. -->
               <generic-multiple-choice
                 class="named-choice"
-                [question]="statement()"
+                [question]="statement() | statementText"
                 [options]="choiceOptions()"
                 [disabled]="disabled()"
                 [value]="selectedChoice()"

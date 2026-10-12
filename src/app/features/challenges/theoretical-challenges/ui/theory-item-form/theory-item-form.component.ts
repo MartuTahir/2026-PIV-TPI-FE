@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
 
 import {
+  STATEMENT_CODE_LANGUAGES,
+  StatementCode,
+  joinStatement,
+  splitStatement,
+} from '../../data-access/statement-code';
+import {
   GenericBadge,
   GenericButton,
   GenericCheckbox,
@@ -400,7 +406,9 @@ const MODE_PENALTY_LABELS: Readonly<Record<MultipleChoiceScoringMode, string>> =
 
 /** Values the form starts from: blank for a new question, the item's own for an edit. */
 interface FormSeed {
+  /** The text of the statement, without its code block. */
   statement: string;
+  code: StatementCode | null;
   penalty: boolean;
   mcOptions: string[];
   mcMode: MultipleChoiceScoringMode;
@@ -434,6 +442,7 @@ export interface MissingWordGapDraft {
 
 const BLANK_SEED: FormSeed = {
   statement: '',
+  code: null,
   penalty: false,
   mcOptions: ['', ''],
   mcMode: 'SINGLE',
@@ -471,7 +480,8 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   if (!item) {
     return BLANK_SEED;
   }
-  const seed: FormSeed = { ...BLANK_SEED, statement: item.statement };
+  const { text, code } = splitStatement(item.statement);
+  const seed: FormSeed = { ...BLANK_SEED, statement: text, code };
   const scoring = (item.criterion as { scoring?: QuestionScoring } | null)?.scoring;
   seed.penalty = scoring?.floor === PENALTY_FLOOR;
   switch (item.type) {
@@ -642,6 +652,26 @@ export class TheoryItemFormComponent {
   private readonly seed = computed(() => seedFrom(this.item()));
 
   readonly statement = linkedSignal(() => this.seed().statement);
+
+  /** Whether the statement closes with code the student reads to answer. */
+  readonly hasCode = linkedSignal(() => this.seed().code !== null);
+
+  readonly codeLanguage = linkedSignal(() => this.seed().code?.language ?? 'java');
+
+  readonly codeSource = linkedSignal(() => this.seed().code?.source ?? '');
+
+  readonly codeLanguageOptions: GenericSelectOption[] = [...STATEMENT_CODE_LANGUAGES];
+
+  /** Opens the code field under the statement. */
+  addCode(): void {
+    this.hasCode.set(true);
+  }
+
+  /** Takes the code out of the statement. */
+  removeCode(): void {
+    this.hasCode.set(false);
+    this.codeSource.set('');
+  }
 
   /** Whether a wrong answer takes away what the question is worth (-100 % floor). */
   readonly penalty = linkedSignal(() => this.seed().penalty);
@@ -1560,7 +1590,10 @@ export class TheoryItemFormComponent {
     }
 
     return {
-      statement: this.statement().trim(),
+      statement: joinStatement(
+        this.statement(),
+        this.hasCode() ? { language: this.codeLanguage(), source: this.codeSource() } : null,
+      ),
       type,
       payload,
       ...(criterion === undefined ? {} : { criterion }),

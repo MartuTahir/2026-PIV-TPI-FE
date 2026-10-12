@@ -128,7 +128,10 @@
                       @if (selection.kind === 'draft') {
                         {{ draftStatement(selection.key) || ('myQuiz.inline.untitled' | t) }}
                       } @else {
-                        {{ draftStatement(selection.key) || selection.item.statement }}
+                        {{
+                          draftStatement(selection.key) ||
+                            (selection.item.statement | statementText)
+                        }}
                       }
                     </h3>
                     <div class="question-meta">
