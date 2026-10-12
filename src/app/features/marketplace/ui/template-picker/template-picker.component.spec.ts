@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { TemplateCard, TemplatePickerComponent } from './template-picker.component';
@@ -31,6 +32,7 @@ describe('TemplatePickerComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [TemplatePickerComponent],
+      providers: [provideSpanishI18n(), provideSpanishI18n()],
     }).compileComponents();
     fixture = TestBed.createComponent(TemplatePickerComponent);
     fixture.componentRef.setInput('cards', CARDS);
