@@ -58,13 +58,13 @@ export interface BackendInventory {
 export type BackendEquipSummaryItem = Omit<BackendInventoryItem, 'createdDatetime'>;
 
 /**
- * Lives, balance and items of a student, as Roadmap reads them (`EquipSummaryResponse`).
- * It stays in camelCase on the wire until Roadmap accepts snake_case.
+ * Lives and items of a student, as Roadmap reads them (`EquipSummaryResponse`). It stays in
+ * camelCase on the wire until Roadmap accepts snake_case. The response also carries the
+ * balance, which the screen reads from `/me` instead.
  */
 export interface BackendEquipSummary {
   currentLives: number;
   reservedLives: number;
-  availableBalance: number;
   /** Every item instance of the account, in any state. */
   items: BackendEquipSummaryItem[];
 }

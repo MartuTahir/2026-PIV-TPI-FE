@@ -2336,11 +2336,11 @@
       },
       "NO_EXAMS": {
         "label": "No exams",
-        "description": "In any challenge that is not an exam"
+        "description": "Not used in any challenge yet"
       },
-      "UNSPECIFIED": {
-        "label": "No scope",
-        "description": "Accounting does not report which challenges it applies to"
+      "OTHER": {
+        "label": "Other scope",
+        "description": "Accounting reports a scope this screen does not know yet"
       }
     },
     "itemStatus": {
