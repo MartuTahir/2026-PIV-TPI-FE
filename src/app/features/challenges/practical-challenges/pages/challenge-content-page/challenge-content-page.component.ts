@@ -1103,7 +1103,7 @@ export class ChallengeContentPageComponent implements OnDestroy {
   /**
    * Live value of the add form, so the path preview stays reactive.
    */
-  private readonly addValue = toSignal(this.addForm.valueChanges, {
+  protected readonly addValue = toSignal(this.addForm.valueChanges, {
     initialValue: this.addForm.getRawValue(),
   });
 
