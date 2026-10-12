@@ -35,7 +35,8 @@
           [options]="options().onTimeLimit"
           [value]="settings().onTimeLimit ?? ''"
           (valueChange)="setTimeLimitAction($any($event))"
-          [disabled]="disabled() || settings().timeLimitMinutes === null"
+          [disabled]="isTimeLimitDisabled()"
+          [class.control-disabled]="isTimeLimitDisabled()"
         />
         <generic-input
           type="text"
@@ -63,7 +64,8 @@
           [value]="numberValue('latePenaltyPercent')"
           (valueChange)="setInteger('latePenaltyPercent', $event)"
           [error]="latePenaltyError()"
-          [disabled]="disabled() || settings().latePolicy !== 'ACCEPT_WITH_PENALTY'"
+          [disabled]="isLatePenaltyDisabled()"
+          [class.control-disabled]="isLatePenaltyDisabled()"
         />
       </div>
     </div>
@@ -182,7 +184,8 @@
           [value]="effectsDraft()"
           (valueChange)="setEffects($event)"
           [error]="errorFor('allowedItemEffects')"
-          [disabled]="disabled() || !settings().itemsAllowed"
+          [disabled]="isItemsDisabled()"
+          [class.control-disabled]="isItemsDisabled()"
         />
         <generic-input
           type="text"
@@ -191,7 +194,8 @@
           [value]="numberValue('maxItemsPerAttempt')"
           (valueChange)="setInteger('maxItemsPerAttempt', $event)"
           [error]="errorFor('maxItemsPerAttempt')"
-          [disabled]="disabled() || !settings().itemsAllowed"
+          [disabled]="isItemsDisabled()"
+          [class.control-disabled]="isItemsDisabled()"
         />
       </div>
     </div>
@@ -221,14 +225,6 @@
           [disabled]="disabled()"
         />
       </div>
-
-      <generic-input
-        type="text"
-        [label]="'challengeSettings.lives.llmComplexity' | t"
-        [value]="llmValue()"
-        (valueChange)="setLlmComplexity($event)"
-        [disabled]="disabled() || !settings().llmAllowed"
-      />
     </div>
   </ng-template>
 

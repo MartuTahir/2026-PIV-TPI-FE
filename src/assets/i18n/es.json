@@ -1,4 +1,22 @@
 {
+  "teachingDestination": {
+    "title": "Destino de la plantilla",
+    "loading": "Cargando cursos y comisiones…",
+    "failed": "No se pudieron cargar tus comisiones",
+    "failedHint": "Volvé a intentar antes de preparar la plantilla.",
+    "empty": "No tenés comisiones disponibles",
+    "emptyHint": "Necesitás una comisión con permisos de edición. Consultá al responsable del curso.",
+    "course": "Curso (requerido)",
+    "cohort": "Comisión (requerida)",
+    "chooseCourse": "Elegí un curso",
+    "chooseCohort": "Elegí una comisión",
+    "preview": "Se preparará en: {{ destination }}",
+    "invalidContext": "El destino del enlace no está entre tus comisiones. Elegí un destino válido.",
+    "manual": "La selección por lista no está disponible para tu rol. Ingresá los identificadores del destino.",
+    "conflict": "Este desafío ya estaba preparado en otra comisión. No se cambió su destino. Revisá el desafío existente.",
+    "change": "Cambiar destino",
+    "retry": "Reintentar"
+  },
   "challengeForm": {
     "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
@@ -82,6 +100,18 @@
       "confirm": "Eliminar desafío",
       "deleting": "Eliminando...",
       "error": "No se pudo eliminar el desafío"
+    },
+    "advancedSettings": {
+      "switchLabel": "Configuración avanzada",
+      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
+      "standardSummaryTitle": "Configuración estándar aplicada",
+      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
+      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
+      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
+      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "resetModalTitle": "¿Volver a la configuración estándar?",
+      "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
+      "resetModalConfirm": "Restablecer a estándar"
     }
   },
   "evidencePanel": {
@@ -390,6 +420,9 @@
     "createdAt": "Creado",
     "closeDetails": "Cerrar detalles",
     "details": "Más información",
+    "detailsTab": "Detalles",
+    "sidePanelSection": "Sección del panel",
+    "sidePanelAria": "Detalles del desafío",
     "viewDetails": "Ver detalle",
     "detailsNamed": "Ver información de {{ title }}",
     "openChallenge": "Abrir desafío",
@@ -665,11 +698,29 @@
       "cards": "Tarjetas",
       "list": "Lista"
     },
+    "copy": {
+      "button": "Copiar",
+      "ariaLabel": "Copiar desafío",
+      "requesting": "Solicitando la copia…",
+      "requestingDetail": "Estamos reservando tu copia independiente.",
+      "pending": "Copia en curso…",
+      "pendingDetail": "El contenido se está duplicando. Esta página avisa cuando termine.",
+      "completed": "Copia creada",
+      "completedDetail": "Ya tenés una copia independiente como borrador.",
+      "openDraft": "Abrir el borrador",
+      "failed": "No se pudo copiar",
+      "forbidden": "Solo los profesores pueden copiar desafíos del marketplace.",
+      "notFound": "El desafío ya no está disponible en el marketplace.",
+      "conflict": "No se pudo completar la copia con estos datos. Probá de nuevo.",
+      "unavailable": "El servicio de contenido no está disponible. Probá de nuevo en unos minutos.",
+      "generic": "Ocurrió un error al copiar el desafío. Probá de nuevo."
+    },
     "columns": {
       "challenge": "Desafío",
       "author": "Autor",
       "sharedAt": "Publicado",
-      "version": "Versión"
+      "version": "Versión",
+      "actions": "Acciones"
     },
     "difficulties": {
       "BASIC": "Básico",
@@ -853,8 +904,7 @@
       "title": "Vidas y variantes",
       "lifeAtStakePolicy": "Vida en juego en intentos normales",
       "recoveryAllowed": "Sirve como desafío de recuperación",
-      "llmAllowed": "Admite variante LLM",
-      "llmComplexity": "Complejidad LLM (PAR-02)"
+      "llmAllowed": "Admite variante LLM"
     },
     "visibility": {
       "title": "Visibilidad",
@@ -2391,11 +2441,11 @@
       },
       "NO_EXAMS": {
         "label": "Sin exámenes",
-        "description": "En cualquier desafío que no sea un examen"
+        "description": "Todavía no se usan en ningún desafío"
       },
-      "UNSPECIFIED": {
-        "label": "Sin alcance",
-        "description": "Accounting no informa en qué desafíos aplica"
+      "OTHER": {
+        "label": "Otro alcance",
+        "description": "Accounting informa un alcance que esta pantalla todavía no conoce"
       }
     },
     "itemStatus": {
@@ -2522,5 +2572,20 @@
         "AUCTION_BID": "Oferta en una subasta"
       }
     }
+  },
+  "challengePool": {
+    "label": "Desafío del Motor",
+    "placeholder": "Elegí el desafío…",
+    "loading": "Cargando los desafíos del Motor",
+    "errorTitle": "No se pudieron cargar los desafíos",
+    "errorKeep": "El Motor no respondió. El desafío vinculado no se modifica hasta que se carguen.",
+    "errorRetry": "El Motor no respondió. Volvé a intentar para poder elegir un desafío.",
+    "retry": "Reintentar",
+    "emptyTitle": "Sin desafíos disponibles",
+    "emptyBody": "El catálogo del Motor no tiene desafíos de este tipo. Creá uno en el Motor y volvé a buscar.",
+    "reload": "Volver a buscar",
+    "currentMissing": "Desafío actual (no está en el catálogo)",
+    "required": "El desafío del Motor es obligatorio.",
+    "blocked": "Elegí un desafío del Motor para continuar."
   }
 }

@@ -543,7 +543,6 @@ export class CohortGeneralPageComponent {
   readonly orderedSections = signal<SectionResponse[]>([]);
   readonly isReordering = signal(false);
   readonly reorderError = signal('');
-
   constructor() {
     effect(() => {
       this.cohortId();

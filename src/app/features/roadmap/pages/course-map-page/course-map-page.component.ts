@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type {
   Activity,
   IconKey,
@@ -368,7 +369,9 @@ function linesFor(s: string): string[] {
           [initialIconKey]="d.iconKey"
           [initialContentId]="d.contentId"
           [materials]="store.materialChoicesOf(d.sectionId ?? '')"
+          [challengePool]="challengePoolStore.catalog()"
           (retryMaterials)="store.loadMaterials()"
+          (retryChallengePool)="challengePoolStore.reload()"
           (cancelled)="dlg.set(null)"
           (saveResult)="onSave($event)"
         />
@@ -566,6 +569,8 @@ function linesFor(s: string): string[] {
 export class CourseMapPageComponent {
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   readonly store = inject(RoadmapStore);
+  /** Motor challenge pool (HU-47) read for the node dialog. */
+  readonly challengePoolStore = inject(ChallengePoolStore);
   private readonly visits = inject(VisitService);
   readonly sections = this.store.sections;
   readonly zoom = signal(1);

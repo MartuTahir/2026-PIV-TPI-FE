@@ -41,12 +41,15 @@ class ChallengesServiceStub {
 describe('ChallengeCreatePageComponent', () => {
   let component: ChallengeCreatePageComponent;
   let fixture: ComponentFixture<ChallengeCreatePageComponent>;
-  const navigate = vi.fn<(commands: string[]) => Promise<boolean>>().mockResolvedValue(true);
+  const navigate = vi.fn<Router['navigate']>().mockResolvedValue(true);
   let serviceStub: ChallengesServiceStub;
 
   beforeEach(async () => {
     serviceStub = new ChallengesServiceStub();
     navigate.mockClear();
+    vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
+      // No-op for tests: jsdom does not implement window.scrollTo
+    });
 
     await TestBed.configureTestingModule({
       imports: [ChallengeCreatePageComponent],
@@ -62,11 +65,13 @@ describe('ChallengeCreatePageComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('initializes on basic information with defaults and no overlay', () => {
+  it('initializes on basic information with defaults and standard mode (no tabs)', () => {
     expect(component.activeTab()).toBe('basic');
+    expect(component.isAdvancedMode()).toBe(false);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-modal, generic-drawer'),
     ).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]').length).toBe(0);
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
     expect(component.mandatory()).toBe(true);
@@ -74,17 +79,36 @@ describe('ChallengeCreatePageComponent', () => {
     expect(component.approvalThreshold()).toBe('70');
   });
 
-  it('has a tab per settings group and preserves values across tabs', async () => {
+  it('keeps destination selection out of Motor creation and navigates with metadata only', () => {
+    component.title.set('Programming');
+    fixture.detectChanges();
+    component.onSubmit();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-teaching-destination-picker'),
+    ).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([
+      '/challenges',
+      'practical',
+      'authoring',
+      'challenge-123',
+    ]);
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseId');
+    expect(Object.keys(serviceStub.lastPayload ?? {})).not.toContain('courseCohortId');
+  });
+
+  it('has a tab per settings group and preserves values across tabs when advanced mode is on', async () => {
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(8);
-    expect(root.querySelector<HTMLElement>('[data-form-view="details"]')?.hidden).toBe(true);
+    component.toggleAdvancedMode(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(7);
     expect(root.querySelector('generic-disclosure')).toBeNull();
     component.title.set('Algoritmos');
-    component.setTab('details');
-    await fixture.whenStable();
     component.description.set('A description');
     component.deadline.set('2030-01-01T12:00');
     component.setTab('rewards');
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(root.querySelector<HTMLElement>('[data-settings-section="rewards"]')?.hidden).toBe(
       false,
@@ -92,6 +116,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector<HTMLElement>('[data-settings-section="items"]')?.hidden).toBe(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, coins: 250 });
     component.setTab('basic');
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(component.title()).toBe('Algoritmos');
     expect(component.description()).toBe('A description');
@@ -101,12 +126,22 @@ describe('ChallengeCreatePageComponent', () => {
     expect(serviceStub.lastPayload?.settings?.coins).toBe(250);
   });
 
-  it('opens the details tab and focuses an invalid description', async () => {
+  it('elevates scroll to show sections when toggling advanced mode on', async () => {
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((): void => {
+      // Spy on scroll behavior in jsdom
+    });
+    component.toggleAdvancedMode(true);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(scrollToSpy).toHaveBeenCalled();
+  });
+
+  it('switches to basic tab and focuses an invalid description', async () => {
     component.title.set('Algoritmos');
     component.description.set('B'.repeat(101));
+    component.setTab('rewards');
     component.onSubmit();
     await fixture.whenStable();
-    expect(component.activeTab()).toBe('details');
+    expect(component.activeTab()).toBe('basic');
     const field = (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>(
       'textarea',
     );
@@ -206,7 +241,9 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('blocks the submit when the engine would reject a setting', async () => {
     component.title.set('Algoritmos');
+    component.toggleAdvancedMode(true);
     component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, timeLimitMinutes: 99999 });
+    fixture.detectChanges();
     await fixture.whenStable();
 
     component.onSubmit();
@@ -291,5 +328,47 @@ describe('ChallengeCreatePageComponent', () => {
 
     expect(inputElement.value).toBe('70');
     expect(component.approvalThreshold()).toBe('70');
+  });
+
+  it('prompts confirmation when turning off advanced mode with modified settings', () => {
+    const switchChecked = (): boolean => component.isAdvancedMode() && !component.showResetModal();
+
+    component.toggleAdvancedMode(true);
+    expect(switchChecked()).toBe(true);
+    component.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS, maxScore: 500 });
+    expect(component.hasCustomSettings()).toBe(true);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+    expect(component.isAdvancedMode()).toBe(true);
+    expect(switchChecked()).toBe(false);
+
+    component.cancelResetModal();
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(true);
+    expect(switchChecked()).toBe(true);
+    expect(component.settings().maxScore).toBe(500);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(true);
+    expect(switchChecked()).toBe(false);
+
+    component.confirmResetToStandard();
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(switchChecked()).toBe(false);
+    expect(component.settings().maxScore).toBe(100);
+  });
+
+  it('turns off advanced mode without modal when settings were not modified', () => {
+    const switchChecked = (): boolean => component.isAdvancedMode() && !component.showResetModal();
+
+    component.toggleAdvancedMode(true);
+    expect(component.hasCustomSettings()).toBe(false);
+
+    component.toggleAdvancedMode(false);
+    expect(component.showResetModal()).toBe(false);
+    expect(component.isAdvancedMode()).toBe(false);
+    expect(switchChecked()).toBe(false);
   });
 });

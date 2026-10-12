@@ -45,8 +45,6 @@ export interface ChallengeSettings {
   lifeAtStakePolicy: ChallengeLifeAtStakePolicy;
   recoveryAllowed: boolean;
   llmAllowed: boolean;
-  /** PAR-02 complexity; only with llmAllowed. */
-  llmComplexity: string | null;
   visibleBeforeOpen: boolean;
   resultsVisibility: ChallengeResultsVisibility;
 }
@@ -76,7 +74,6 @@ export const CHALLENGE_SETTINGS_DEFAULTS: ChallengeSettings = {
   lifeAtStakePolicy: 'LAST_ATTEMPT',
   recoveryAllowed: true,
   llmAllowed: true,
-  llmComplexity: null,
   visibleBeforeOpen: true,
   resultsVisibility: 'ON_CORRECTION',
 };

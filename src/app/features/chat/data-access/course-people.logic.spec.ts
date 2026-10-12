@@ -71,6 +71,25 @@ describe('course people', () => {
     ).toEqual(['bruno', 'sofia']);
   });
 
+  it('does not expose pending cohort memberships in the chat roster', () => {
+    expect(
+      rosterPerson({ userId: 'pending', role: 'STUDENT', status: 'PENDING', firstName: 'Pending' }),
+    ).toBeNull();
+    expect(
+      rosterPerson({
+        userId: 'student',
+        role: 'STUDENT',
+        status: 'VALIDATED',
+        firstName: 'Student',
+      }),
+    ).toEqual({
+      userId: 'student',
+      name: 'Student',
+      legajo: null,
+      role: 'STUDENT',
+    });
+  });
+
   it('lets an admin search anyone and opens that room without a course', () => {
     const people = visibleAdminPeople(
       [

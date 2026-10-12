@@ -5,11 +5,13 @@
       {{ 'challengeForm.backToList' | t }}
     </generic-button>
   </header>
-  <app-challenge-form-tabs
-    [activeId]="activeTab()"
-    [disabled]="submitting()"
-    (activeIdChange)="setTab($event)"
-  />
+  @if (isAdvancedMode()) {
+    <app-challenge-form-tabs
+      [activeId]="activeTab()"
+      [disabled]="submitting()"
+      (activeIdChange)="setTab($event)"
+    />
+  }
   <form class="create-challenge-form" (submit)="$event.preventDefault(); onSubmit()" novalidate>
     @if (errorMessage()) {
       <generic-callout tone="danger" [title]="'challengeForm.createError' | t" role="alert">
@@ -19,10 +21,10 @@
     <section
       class="form-section"
       data-form-view="basic"
-      [hidden]="activeTab() !== 'basic'"
-      role="tabpanel"
+      [hidden]="isAdvancedMode() && activeTab() !== 'basic'"
+      [attr.role]="isAdvancedMode() ? 'tabpanel' : null"
       id="challenge-form-panel-basic"
-      aria-labelledby="challenge-form-tab-basic"
+      [attr.aria-labelledby]="isAdvancedMode() ? 'challenge-form-tab-basic' : null"
     >
       <generic-input
         [label]="'challengeForm.fields.title' | t"
@@ -34,7 +36,18 @@
         [error]="titleError()"
         [disabled]="submitting()"
       />
-      <div class="form-row">
+      <generic-textarea
+        [label]="'challengeForm.fields.description' | t"
+        [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
+        [(value)]="description"
+        [error]="descriptionError()"
+        [disabled]="submitting()"
+        [rows]="3"
+        [maxLength]="100"
+        [showCount]="true"
+      />
+
+      <div class="form-grid">
         <generic-select
           [label]="'challengeForm.fields.type' | t"
           [required]="true"
@@ -51,8 +64,7 @@
           [error]="difficultyError()"
           [disabled]="submitting()"
         />
-      </div>
-      <div class="form-row">
+
         <generic-input
           type="text"
           inputmode="numeric"
@@ -73,55 +85,65 @@
           [error]="approvalThresholdError()"
           [disabled]="submitting()"
         />
-      </div>
-      <generic-switch
-        [label]="'challengeForm.fields.mandatory' | t"
-        [hint]="'challengeForm.fields.mandatoryHint' | t"
-        [checked]="mandatory()"
-        (checkedChange)="mandatory.set($event)"
-        [disabled]="submitting()"
-      />
-    </section>
-    <section
-      class="form-section"
-      data-form-view="details"
-      [hidden]="activeTab() !== 'details'"
-      role="tabpanel"
-      id="challenge-form-panel-details"
-      aria-labelledby="challenge-form-tab-details"
-    >
-      <div class="form-section">
-        <generic-textarea
-          [label]="'challengeForm.fields.description' | t"
-          [placeholder]="'challengeForm.fields.descriptionPlaceholder' | t"
-          [(value)]="description"
-          [error]="descriptionError()"
-          [disabled]="submitting()"
-          [rows]="3"
-          [maxLength]="100"
-          [showCount]="true"
-        />
+
         <generic-input
           type="datetime-local"
           [label]="'challengeForm.fields.deadline' | t"
           [(value)]="deadline"
           [disabled]="submitting()"
         />
+        <div class="mandatory-switch-cell">
+          <generic-switch
+            [label]="'challengeForm.fields.mandatory' | t"
+            [hint]="'challengeForm.fields.mandatoryHint' | t"
+            [checked]="mandatory()"
+            (checkedChange)="mandatory.set($event)"
+            [disabled]="submitting()"
+          />
+        </div>
+      </div>
+
+      <div class="advanced-toggle-block">
+        <generic-switch
+          [label]="'challengeForm.advancedSettings.switchLabel' | t"
+          [hint]="'challengeForm.advancedSettings.switchHint' | t"
+          [checked]="isAdvancedMode() && !showResetModal()"
+          (checkedChange)="toggleAdvancedMode($event)"
+          [disabled]="submitting()"
+        />
+
+        @if (!isAdvancedMode()) {
+          <generic-callout
+            tone="neutral"
+            [title]="'challengeForm.advancedSettings.standardSummaryTitle' | t"
+          >
+            <ul class="standard-summary-list">
+              <li>{{ 'challengeForm.advancedSettings.summaryGrading' | t }}</li>
+              <li>{{ 'challengeForm.advancedSettings.summaryWindow' | t }}</li>
+              <li>{{ 'challengeForm.advancedSettings.summaryLlm' | t }}</li>
+              <li>{{ 'challengeForm.advancedSettings.summaryResults' | t }}</li>
+            </ul>
+          </generic-callout>
+        }
       </div>
     </section>
-    <section
-      class="form-section"
-      [hidden]="!settingsTab()"
-      role="tabpanel"
-      [id]="settingsTab() ? 'challenge-form-panel-' + activeTab() : 'challenge-form-panel-settings'"
-      [attr.aria-labelledby]="settingsTab() ? 'challenge-form-tab-' + activeTab() : null"
-    >
-      <app-challenge-settings-form
-        [(settings)]="settings"
-        [disabled]="submitting()"
-        [activeSection]="activeTab()"
-      />
-    </section>
+    @if (isAdvancedMode()) {
+      <section
+        class="form-section"
+        [hidden]="!settingsTab()"
+        role="tabpanel"
+        [id]="
+          settingsTab() ? 'challenge-form-panel-' + activeTab() : 'challenge-form-panel-settings'
+        "
+        [attr.aria-labelledby]="settingsTab() ? 'challenge-form-tab-' + activeTab() : null"
+      >
+        <app-challenge-settings-form
+          [(settings)]="settings"
+          [disabled]="submitting()"
+          [activeSection]="activeTab()"
+        />
+      </section>
+    }
   </form>
   <footer class="page-actions">
     <generic-button variant="ghost" [disabled]="submitting()" (click)="onCancel()">
@@ -131,4 +153,23 @@
       {{ (submitting() ? 'challengeForm.creating' : 'teacherCatalog.create') | t }}
     </generic-button>
   </footer>
+
+  @if (showResetModal()) {
+    <generic-modal
+      size="sm"
+      [open]="showResetModal()"
+      [title]="'challengeForm.advancedSettings.resetModalTitle' | t"
+      (closed)="cancelResetModal()"
+    >
+      <p>{{ 'challengeForm.advancedSettings.resetModalMessage' | t }}</p>
+      <div footer class="modal-actions">
+        <generic-button variant="ghost" (click)="cancelResetModal()">
+          {{ 'challengeForm.cancel' | t }}
+        </generic-button>
+        <generic-button variant="danger" (click)="confirmResetToStandard()">
+          {{ 'challengeForm.advancedSettings.resetModalConfirm' | t }}
+        </generic-button>
+      </div>
+    </generic-modal>
+  }
 </section>

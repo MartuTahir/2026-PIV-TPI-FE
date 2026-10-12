@@ -6,7 +6,11 @@ import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { User } from '../../auth/data-access/auth.models';
 import { BackendAccountState, BackendInventory } from './accounting-http/backend-accounting.dto';
-import { CourseAccountingRef, CourseAccountingService } from './course-accounting.service';
+import {
+  CourseAccountingRef,
+  CourseAccountingService,
+  EquipSummaryRef,
+} from './course-accounting.service';
 import { BackendCourseEnrollment } from './course-http/course-enrollments-api.service';
 
 const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'student' };
@@ -177,6 +181,38 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.xpUnavailable).toBe(true);
     });
 
+    it('never mixes the new course with the previous course data while switching', async () => {
+      await enrolled([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]);
+      const picked = signal('c-1');
+      const course = TestBed.runInInjectionContext(() =>
+        service().courseAccounting(() => picked()),
+      );
+      await settle();
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      http.expectOne(XP_URL).flush(XP);
+      await settle();
+      expect(course.value()?.courseName).toBe('MSI');
+
+      picked.set('c-2');
+      await settle();
+      // Roadmap answers first; Accounting is still loading the new course.
+      http
+        .expectOne('/api/roadmap/courses/c-2/students/s-1/progress')
+        .flush({ data: { studentId: 's-1', courseId: 'c-2', xpTotal: 10 }, success: true });
+      await settle();
+
+      expect(course.value()).toBeUndefined();
+
+      http
+        .expectOne('/api/accounting/courses/c-2/accounts/me')
+        .flush({ ...ACCOUNT, availableBalance: 5 });
+      http.expectOne('/api/accounting/courses/c-2/accounts/me/items').flush({ items: [] });
+      await settle();
+      expect(course.value()?.courseName).toBe('Java');
+      expect(course.value()?.coins).toBe(5);
+    });
+
     it('asks nothing for a course the student is not enrolled in', async () => {
       await enrolled([enrollment('c-1', 'MSI')]);
       const course = openCourse('other');
@@ -209,16 +245,19 @@ describe('CourseAccountingService', () => {
   describe('equipSummary', () => {
     const SUMMARY_URL = '/api/accounting/courses/c-1/accounts/s-1/equip-summary';
 
-    it('asks equip-summary with the own id and keeps the equipped and reserved items', async () => {
-      currentUser.set(STUDENT);
-      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => 'c-1'));
+    const openSummary = async (courseId: string | undefined): Promise<EquipSummaryRef> => {
+      await enrolled([enrollment('c-1', 'MSI')]);
+      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => courseId));
       await settle();
-      http.expectOne(ENROLLMENTS_URL).flush([]);
+      return summary;
+    };
+
+    it('asks equip-summary with the own id and keeps the equipped and reserved items', async () => {
+      const summary = await openSummary('c-1');
 
       http.expectOne(SUMMARY_URL).flush({
         currentLives: 3,
         reservedLives: 1,
-        availableBalance: 70,
         items: [
           { ...INVENTORY.items[0], status: 'EQUIPPED' },
           { ...INVENTORY.items[0], itemInstanceId: 'i-2', status: 'RESERVED' },
@@ -234,13 +273,31 @@ describe('CourseAccountingService', () => {
     });
 
     it('asks nothing while no course is picked', async () => {
-      currentUser.set(STUDENT);
-      const summary = TestBed.runInInjectionContext(() => service().equipSummary(() => undefined));
-      await settle();
-      http.expectOne(ENROLLMENTS_URL).flush([]);
+      const summary = await openSummary(undefined);
 
       http.expectNone(r => r.url.includes('equip-summary'));
       expect(summary.value()).toBeUndefined();
+    });
+
+    it('asks nothing for a course the student is not enrolled in', async () => {
+      const summary = await openSummary('c-9');
+
+      http.expectNone(r => r.url.includes('equip-summary'));
+      expect(summary.value()).toBeUndefined();
+    });
+
+    it('exposes the failure and asks again on reload', async () => {
+      const summary = await openSummary('c-1');
+      http.expectOne(SUMMARY_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      await settle();
+      expect(summary.error()).toBeInstanceOf(HttpErrorResponse);
+
+      summary.reload();
+      await settle();
+      http.expectOne(SUMMARY_URL).flush({ currentLives: 3, reservedLives: 0, items: [] });
+      await settle();
+      expect(summary.error()).toBeUndefined();
+      expect(summary.value()?.currentLives).toBe(3);
     });
   });
 

@@ -5,7 +5,6 @@
  */
 export const CHALLENGE_FORM_SECTIONS = [
   { id: 'basic', labelKey: 'challengeForm.basicInformation' },
-  { id: 'details', labelKey: 'challengeForm.optionalDetails' },
 ] as const;
 
 /** Settings panels; each id matches one group of the settings form. */

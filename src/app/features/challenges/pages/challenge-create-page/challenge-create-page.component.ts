@@ -13,16 +13,18 @@ import { Router } from '@angular/router';
 
 import {
   GenericButton,
-  GenericTitle,
   GenericCallout,
   GenericInput,
+  GenericModal,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 import { ChallengesService } from '../../data-access/challenges.service';
 import { ChallengeSettings, CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
@@ -50,6 +52,8 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
     GenericTitle,
     TPipe,
     GenericCallout,
+    GenericModal,
+    OverlayFocusDirective,
   ],
   templateUrl: './challenge-create-page.component.html',
   styleUrl: './challenge-create-page.component.css',
@@ -65,6 +69,8 @@ export class ChallengeCreatePageComponent {
 
   readonly activeTab = signal<string>(CHALLENGE_FORM_SECTIONS[0].id);
   readonly settingsTab = computed(() => isChallengeSettingsSection(this.activeTab()));
+  readonly isAdvancedMode = signal(false);
+  readonly showResetModal = signal(false);
 
   /** Form field signals */
   readonly title = signal('');
@@ -251,14 +257,112 @@ export class ChallengeCreatePageComponent {
     ) {
       return false;
     }
-    if (this.settingsForm()?.hasErrors()) {
+    if (this.isAdvancedMode() && this.settingsForm()?.hasErrors()) {
       return false;
     }
     return true;
   });
 
   setTab(id: string): void {
-    if (!this.submitting()) this.activeTab.set(id);
+    if (!this.submitting()) {
+      if (isChallengeSettingsSection(id)) {
+        this.isAdvancedMode.set(true);
+      }
+      this.activeTab.set(id);
+    }
+  }
+
+  /**
+   * Toggles advanced configuration mode.
+   * If custom changes exist and user turns it off, asks for confirmation.
+   */
+  toggleAdvancedMode(checked: boolean): void {
+    if (this.submitting()) {
+      return;
+    }
+    if (checked) {
+      this.isAdvancedMode.set(true);
+      this.scrollToSections();
+    } else {
+      if (this.hasCustomSettings()) {
+        this.showResetModal.set(true);
+      } else {
+        this.isAdvancedMode.set(false);
+        this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
+      }
+    }
+  }
+
+  /**
+   * Smoothly scrolls to the top of the form/page so the user can immediately
+   * see the tabs and newly revealed advanced configuration sections.
+   */
+  private scrollToSections(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const scroll = (): void => {
+      const prefersReducedMotion =
+        window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+      const behavior: ScrollBehavior = prefersReducedMotion ? 'auto' : 'smooth';
+
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior });
+      }
+
+      if (typeof this.host.nativeElement?.scrollIntoView === 'function') {
+        this.host.nativeElement.scrollIntoView({
+          behavior,
+          block: 'start',
+        });
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(scroll);
+    } else {
+      scroll();
+    }
+  }
+
+  /**
+   * Confirms discarding custom settings and resets to engine defaults.
+   */
+  confirmResetToStandard(): void {
+    this.settings.set({ ...CHALLENGE_SETTINGS_DEFAULTS });
+    this.isAdvancedMode.set(false);
+    this.activeTab.set(CHALLENGE_FORM_SECTIONS[0].id);
+    this.showResetModal.set(false);
+  }
+
+  /**
+   * Cancels the reset modal and preserves advanced mode.
+   */
+  cancelResetModal(): void {
+    this.showResetModal.set(false);
+  }
+
+  /**
+   * Checks whether settings have differed from engine defaults.
+   */
+  hasCustomSettings(): boolean {
+    const current = this.settings();
+    const defaults = CHALLENGE_SETTINGS_DEFAULTS;
+    return (Object.keys(defaults) as (keyof ChallengeSettings)[]).some(key => {
+      const curVal = current[key];
+      const defVal = defaults[key];
+      if (Array.isArray(curVal) && Array.isArray(defVal)) {
+        return !this.areEffectsEqual(curVal, defVal);
+      }
+      return curVal !== defVal;
+    });
+  }
+
+  private areEffectsEqual(a: readonly string[], b: readonly string[]): boolean {
+    if (a.length !== b.length) return false;
+    const setA = new Set(a);
+    return b.every(item => setA.has(item));
   }
 
   /**
@@ -277,6 +381,9 @@ export class ChallengeCreatePageComponent {
             field?.closest('[data-settings-section]')?.getAttribute('data-settings-section') ??
             field?.closest('[data-form-view]')?.getAttribute('data-form-view');
           if (!section) return;
+          if (isChallengeSettingsSection(section)) {
+            this.isAdvancedMode.set(true);
+          }
           this.activeTab.set(section);
           afterNextRender(
             () => {
@@ -299,7 +406,7 @@ export class ChallengeCreatePageComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline() || null,
-      settings: this.settings(),
+      settings: this.isAdvancedMode() ? this.settings() : { ...CHALLENGE_SETTINGS_DEFAULTS },
     };
 
     this.submitting.set(true);
@@ -335,6 +442,8 @@ export class ChallengeCreatePageComponent {
   private resetForm(): void {
     this.hasSubmitted.set(false);
     this.activeTab.set('basic');
+    this.isAdvancedMode.set(false);
+    this.showResetModal.set(false);
     this.errorMessage.set('');
     this.title.set('');
     this.description.set('');

@@ -57,6 +57,36 @@
       }
     </div>
 
+    <div class="copy-status" role="status" aria-live="polite" aria-atomic="true">
+      @if (copyState(); as copy) {
+        @switch (copy.phase) {
+          @case ('requesting') {
+            <generic-callout tone="info" [title]="'challengeMarketplace.copy.requesting' | t">
+              {{ 'challengeMarketplace.copy.requestingDetail' | t }}
+            </generic-callout>
+          }
+          @case ('pending') {
+            <generic-callout tone="info" [title]="'challengeMarketplace.copy.pending' | t">
+              {{ 'challengeMarketplace.copy.pendingDetail' | t }}
+            </generic-callout>
+          }
+          @case ('completed') {
+            <generic-callout tone="success" [title]="'challengeMarketplace.copy.completed' | t">
+              {{ 'challengeMarketplace.copy.completedDetail' | t }}
+              <a genericButton variant="link" [routerLink]="['/challenges', copy.copyChallengeId]">
+                {{ 'challengeMarketplace.copy.openDraft' | t }}
+              </a>
+            </generic-callout>
+          }
+          @case ('failed') {
+            <generic-callout tone="danger" [title]="'challengeMarketplace.copy.failed' | t">
+              {{ copyErrorKey() | t }}
+            </generic-callout>
+          }
+        }
+      }
+    </div>
+
     @if (resource.isLoading() && !snapshot()) {
       <div
         class="loading"
@@ -88,6 +118,8 @@
                   [difficultyLabel]="difficultyLabel(item.difficulty)"
                   [sharedAtText]="sharedAtText(item.sharedAt)"
                   [headingLevel]="2"
+                  [copyPhase]="phaseFor(item.id)"
+                  (copyRequested)="copyChallenge(item)"
                   (previewRequested)="openPreview($event)"
                 />
               </li>
@@ -125,6 +157,32 @@
               </ng-template>
               <ng-template genericTableCell="actions" let-value>
                 @let item = itemFor(value);
+                @let copying =
+                  phaseFor(item.id) === 'requesting' || phaseFor(item.id) === 'pending';
+                @if (copying) {
+                  <generic-spinner
+                    size="sm"
+                    [label]="
+                      (phaseFor(item.id) === 'pending'
+                        ? 'challengeMarketplace.copy.pending'
+                        : 'challengeMarketplace.copy.requesting'
+                      ) | t
+                    "
+                  />
+                }
+                <button
+                  genericButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  [attr.aria-disabled]="copying || null"
+                  (click)="copyChallenge(item)"
+                  [attr.aria-label]="
+                    ('challengeMarketplace.copy.ariaLabel' | t) + ': ' + item.title
+                  "
+                >
+                  {{ 'challengeMarketplace.copy.button' | t }}
+                </button>
                 <generic-button
                   variant="ghost"
                   size="sm"
