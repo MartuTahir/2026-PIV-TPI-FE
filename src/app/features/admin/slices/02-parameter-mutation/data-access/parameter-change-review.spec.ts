@@ -112,4 +112,45 @@ describe('hasUnsavedChanges', () => {
   it('treats a cleared number as a change', () => {
     expect(hasUnsavedChanges(3, undefined, '')).toBe(true);
   });
+
+  it('compares a level curve saved as a list by its items, not by reference', () => {
+    const curve = [0, 250, 600];
+
+    expect(hasUnsavedChanges(curve, [0, 250, 600], '')).toBe(false);
+    expect(hasUnsavedChanges(curve, [0, 300, 600], '')).toBe(true);
+    expect(hasUnsavedChanges(curve, [0, 250], '')).toBe(true);
+    expect(hasUnsavedChanges(curve, [0, 600, 250], '')).toBe(true);
+  });
+
+  it('compares a list of level objects by their content', () => {
+    const curve = [
+      { level: 1, xp: 0 },
+      { level: 2, xp: 250 },
+    ];
+
+    expect(
+      hasUnsavedChanges(
+        curve,
+        [
+          { level: 1, xp: 0 },
+          { level: 2, xp: 250 },
+        ],
+        '',
+      ),
+    ).toBe(false);
+    expect(
+      hasUnsavedChanges(
+        curve,
+        [
+          { level: 1, xp: 0 },
+          { level: 2, xp: 300 },
+        ],
+        '',
+      ),
+    ).toBe(true);
+  });
+
+  it('never treats a list and an object as the same value', () => {
+    expect(hasUnsavedChanges([0, 250], { 0: 0, 1: 250 }, '')).toBe(true);
+  });
 });
