@@ -414,7 +414,11 @@
   @if (interactive() && !busy() && sign(); as station) {
     <!-- The question stays in sight while the player uses its doors or its bridge. -->
     <div class="question-sign" aria-live="polite">
-      <p class="sign-statement">{{ station.index + 1 }}. {{ station.question.statement }}</p>
+      <app-arcade-statement
+        class="sign-statement"
+        [number]="station.index + 1"
+        [statement]="station.question.statement"
+      />
       @if (station.mechanic === 'DOORS') {
         <ul class="sign-choices">
           @for (spot of station.spots; track $index; let k = $index) {
@@ -540,7 +544,11 @@
     >
       <img class="dialog-portrait" [src]="character(machine.index).portrait" alt="" />
       <div class="dialog-body">
-        <p class="machine-statement">{{ machine.index + 1 }}. {{ machine.question.statement }}</p>
+        <app-arcade-statement
+          class="machine-statement"
+          [number]="machine.index + 1"
+          [statement]="machine.question.statement"
+        />
         @if (machine.gap !== null) {
           <p class="machine-statement">Hueco {{ machine.gap + 1 }}</p>
         }

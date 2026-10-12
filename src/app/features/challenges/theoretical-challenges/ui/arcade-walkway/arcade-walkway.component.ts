@@ -43,6 +43,7 @@ import { ParchmentPadComponent } from '../arcade-mechanics/parchment-pad/parchme
 import { TypewriterPadComponent } from '../arcade-mechanics/typewriter-pad/typewriter-pad.component';
 import { SentCheckComponent } from '../sent-check/sent-check.component';
 import { SceneArt, SceneCharacter, sceneArt, SceneProps, SpriteSheet } from './arcade-scenes';
+import { ArcadeStatementComponent } from './arcade-statement.component';
 import {
   blankAnswerText,
   blankCountOf,
@@ -266,6 +267,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     TypewriterPadComponent,
     ParchmentPadComponent,
     SentCheckComponent,
+    ArcadeStatementComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
