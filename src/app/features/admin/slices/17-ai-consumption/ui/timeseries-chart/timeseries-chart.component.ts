@@ -55,7 +55,8 @@ let nextChartId = 0;
       @if (note()) {
         <p class="note">{{ note() }}</p>
       }
-      <ul class="bars" [attr.aria-labelledby]="labelledBy() || null">
+      <!-- role="list": Safari/VoiceOver drops the list semantics of a list without bullets. -->
+      <ul class="bars" role="list" [attr.aria-labelledby]="labelledBy() || null">
         @for (bar of bars(); track bar.key) {
           @let isOpen = openKeys().has(bar.key);
           <li class="bar-row" [class.is-incomplete]="bar.isIncomplete" [class.is-open]="isOpen">

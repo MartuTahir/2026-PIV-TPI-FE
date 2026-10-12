@@ -73,6 +73,12 @@ describe('decimal-usd', () => {
       expect(formatUsd('16', 'es-AR', 4)).toBe('US$ 16,0000');
     });
 
+    it('rounds to whole dollars with no decimal separator when asked for zero decimals', () => {
+      expect(formatUsd('2.4999', 'es-AR', 0)).toBe('US$ 2');
+      expect(formatUsd('2.5000', 'es-AR', 0)).toBe('US$ 3');
+      expect(formatUsd('999.5', 'es-AR', 0)).toBe('US$ 1.000');
+    });
+
     it('drops the sign of an amount that rounds to zero', () => {
       expect(formatUsd('-0.001', 'es-AR', 2)).toBe('US$ 0,00');
       expect(formatUsd('-0.0000', 'en')).toBe('US$ 0.00');
@@ -90,9 +96,12 @@ describe('decimal-usd', () => {
       expect(sumUsd(['98765432109876.1234', '0.0001'])).toBe('98765432109876.1235');
     });
 
-    it('is zero for no amounts and counts one it cannot read as zero', () => {
+    it('is zero for no amounts', () => {
       expect(sumUsd([])).toBe('0.0000');
-      expect(sumUsd(['1.5000', 'n/a'])).toBe('1.5000');
+    });
+
+    it('is null when an amount cannot be read, instead of a total that skipped it', () => {
+      expect(sumUsd(['1.5000', 'n/a'])).toBeNull();
     });
   });
 
@@ -112,12 +121,29 @@ describe('decimal-usd', () => {
     it('is null without a count', () => {
       expect(averageUsd('5.0000', 0)).toBeNull();
     });
+
+    it('is null for a count that is not a positive whole number, instead of throwing', () => {
+      expect(averageUsd('5.0000', Number.NaN)).toBeNull();
+      expect(averageUsd('5.0000', -2)).toBeNull();
+      expect(averageUsd('5.0000', 1.5)).toBeNull();
+    });
   });
 
   describe('percentChange', () => {
     it('compares against the previous amount', () => {
       expect(percentChange('5.0000', '4.0000')).toBe(25);
       expect(percentChange('3.0000', '4.0000')).toBe(-25);
+    });
+
+    it('measures against the size of a negative previous amount, so going up is a rise', () => {
+      expect(percentChange('-1.0000', '-2.0000')).toBe(50);
+      expect(percentChange('1.0000', '-2.0000')).toBe(150);
+      expect(percentChange('-3.0000', '-2.0000')).toBe(-50);
+    });
+
+    it('keeps the change exact on amounts too large for the precision of a number', () => {
+      expect(percentChange('2000000000000.0000', '1000000000000.0000')).toBe(100);
+      expect(percentChange('98765432109876.1234', '98765432109876.1234')).toBe(0);
     });
 
     it('is null when there is nothing to compare against', () => {

@@ -73,11 +73,20 @@ export function formatUsd(amount: DecimalUsd, locale: string, fractionDigits?: n
  * Adds exact amounts without turning them into a `number`, so the total of many periods keeps every
  * cent the service sent.
  *
- * @param amounts amounts as the service sends them; one that cannot be read counts as zero.
- * @returns the total with `USD_SCALE` decimals, e.g. `"5.0000"`.
+ * @param amounts amounts as the service sends them.
+ * @returns the total with `USD_SCALE` decimals, e.g. `"5.0000"`, or null when an amount cannot be
+ *   read: a total that skipped it would be shown as exact while it is not.
  */
-export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd {
-  return fromUnits(amounts.reduce((total, amount) => total + (toUnits(amount) ?? 0n), 0n));
+export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd | null {
+  let total = 0n;
+  for (const amount of amounts) {
+    const units = toUnits(amount);
+    if (units === null) {
+      return null;
+    }
+    total += units;
+  }
+  return fromUnits(total);
 }
 
 /**
@@ -87,11 +96,13 @@ export function sumUsd(amounts: readonly DecimalUsd[]): DecimalUsd {
  *
  * @param total amount to share out.
  * @param count how many parts.
- * @returns the average, or null when the count is zero or the amount cannot be read.
+ * @returns the average, or null when the count is not a positive whole number (zero, negative,
+ *   `NaN`) or the amount cannot be read.
  */
 export function averageUsd(total: DecimalUsd, count: number): DecimalUsd | null {
   const units = toUnits(total);
-  if (units === null || count <= 0) {
+  // `BigInt` throws on NaN or a fraction, so only a positive whole count gets that far.
+  if (units === null || !Number.isInteger(count) || count <= 0) {
     return null;
   }
   const divisor = BigInt(count);
@@ -106,7 +117,9 @@ export function averageUsd(total: DecimalUsd, count: number): DecimalUsd | null 
  *
  * @param current amount now.
  * @param previous amount it is compared with.
- * @returns the change (`25` is +25 %), or null when the previous amount is zero or unreadable.
+ * @returns the change (`25` is +25 %), or null when the previous amount is zero or unreadable. It
+ *   is measured against the size of the previous amount, so going up from a negative one (a refund)
+ *   is a rise, not a fall.
  */
 export function percentChange(current: DecimalUsd, previous: DecimalUsd): number | null {
   const now = toUnits(current);
@@ -114,7 +127,8 @@ export function percentChange(current: DecimalUsd, previous: DecimalUsd): number
   if (now === null || before === null || before === 0n) {
     return null;
   }
-  return (Number(now - before) / Number(before)) * 100;
+  const base = before < 0n ? -before : before;
+  return (Number(now - before) / Number(base)) * 100;
 }
 
 /**

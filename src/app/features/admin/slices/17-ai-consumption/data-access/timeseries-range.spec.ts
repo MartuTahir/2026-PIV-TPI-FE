@@ -135,6 +135,12 @@ describe('previousRange', () => {
     });
   });
 
+  it('is null when the same days before would break the 12-month limit of the server', () => {
+    // 366 days ending on a 29th of February fit in 12 months; the same days before, ending on
+    // 28 February 2023, start on 28 February 2022 and go one day over.
+    expect(previousRange('2023-03-01', '2024-02-29')).toBeNull();
+  });
+
   it('is null for an invalid range or one that would start before 2000', () => {
     expect(previousRange('2026-10-02', '2026-10-01')).toBeNull();
     expect(previousRange('2000-01-01', '2000-01-10')).toBeNull();

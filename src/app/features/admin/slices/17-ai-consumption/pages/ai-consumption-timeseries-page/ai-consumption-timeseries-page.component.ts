@@ -13,6 +13,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
+  GenericButton,
   GenericPagination,
   GenericSegmentedOption,
   GenericSelectOption,
@@ -80,14 +81,20 @@ export const PERIODS_PER_PAGE = 8;
 /** Decimals of the amounts in the chart and the summary: cents, so the column lines up. */
 const SHORT_USD_DIGITS = 2;
 
-/** Names of the filters in the URL, so a view can be reloaded, bookmarked or shared. */
+/**
+ * Names of the filters in the URL, so a view can be reloaded, bookmarked or shared. They are the
+ * names of the contract (`include_non_ai`), as the other screens of the slice read them.
+ */
 const QUERY_KEYS = {
   granularity: 'granularity',
   domain: 'domain',
   from: 'from',
   to: 'to',
-  includeNonAi: 'includeNonAi',
+  includeNonAi: 'include_non_ai',
 } as const;
+
+/** What a figure that cannot be computed shows (the cost per call of a range without calls). */
+const NO_VALUE = '—';
 
 function isGranularity(value: string): value is Granularity {
   return (GRANULARITIES as readonly string[]).includes(value);
@@ -150,6 +157,7 @@ function incompleteReason(
   imports: [
     ConsumptionStateComponent,
     EstimatedAmountsNoteComponent,
+    GenericButton,
     GenericPagination,
     GenericSpinner,
     GenericTitle,
@@ -172,11 +180,6 @@ export class AiConsumptionTimeseriesPageComponent {
   private readonly chartHeading = viewChild<string, ElementRef<HTMLElement>>('chartHeading', {
     read: ElementRef,
   });
-
-  private readonly initialRange = defaultRange(new Date());
-
-  /** Today on the admin's calendar: a period that starts after it has not come yet. */
-  private readonly today = localToday(new Date());
 
   /** Filters in the URL, read again on every navigation that changes them. */
   private readonly params = toSignal(this.route.queryParamMap, {
@@ -202,12 +205,13 @@ export class AiConsumptionTimeseriesPageComponent {
 
   readonly from = linkedSignal<string | null, string>({
     source: () => this.params().get(QUERY_KEYS.from),
-    computation: value => value ?? this.initialRange.from,
+    // An empty parameter (`?from=`) also falls back to the default range, read when it is needed.
+    computation: value => (value === null || value === '' ? defaultRange(new Date()).from : value),
   });
 
   readonly to = linkedSignal<string | null, string>({
     source: () => this.params().get(QUERY_KEYS.to),
-    computation: value => value ?? this.initialRange.to,
+    computation: value => (value === null || value === '' ? defaultRange(new Date()).to : value),
   });
 
   readonly includeNonAi = linkedSignal<string | null, boolean>({
@@ -319,6 +323,15 @@ export class AiConsumptionTimeseriesPageComponent {
     computation: ({ response, keep }, previous) => response ?? (keep ? previous?.value : undefined),
   });
 
+  /**
+   * Today on the admin's calendar, read again with every answer: a period that starts after it has
+   * not come yet. A screen left open past midnight updates it with the next answer.
+   */
+  private readonly today = computed(() => {
+    this.shown();
+    return localToday(new Date());
+  });
+
   /** New filters are loading over the answer still on screen. */
   readonly isRefreshing = computed(() => this.timeseries.isLoading() && !!this.shown());
 
@@ -373,17 +386,32 @@ export class AiConsumptionTimeseriesPageComponent {
     return this.i18n.t(`admin.aiConsumption.timeseries.chartCaption.${granularity}`);
   });
 
-  /** Zero-based page of the chart; back to the first one whenever the filters change. */
-  readonly page = linkedSignal<TimeseriesQuery | undefined, number>({
-    source: () => this.query(),
+  /**
+   * Zero-based page of the chart. It goes back to the first one when the answer of new filters
+   * arrives, not when they are picked: the previous answer stays on its page (and with its open
+   * details) while the new one loads.
+   */
+  readonly page = linkedSignal<ConsumptionTimeseries | undefined, number>({
+    source: () => this.shown(),
     computation: () => 0,
+  });
+
+  /** Periods on screen ("Períodos 9 a 12 de 12"), read with the chart heading; `''` with one page. */
+  readonly pageRange = computed(() => {
+    const total = this.points().length;
+    if (total <= PERIODS_PER_PAGE) {
+      return '';
+    }
+    const pages = Math.ceil(total / PERIODS_PER_PAGE);
+    const first = Math.min(this.page(), pages - 1) * PERIODS_PER_PAGE + 1;
+    const last = Math.min(total, first + PERIODS_PER_PAGE - 1);
+    return this.i18n.t('admin.aiConsumption.timeseries.pageAnnouncement', { first, last, total });
   });
 
   /**
    * Text of the live region: what each new answer brings once it arrives (the spinner only says it
-   * is updating), and the range of periods on screen after a page change. A live region only speaks
-   * when its text changes; each answer replaces the page text, so going back to the same page after
-   * new filters says it again.
+   * is updating). A page change is not announced here: the focus moves to the chart heading, which
+   * already reads the periods on screen.
    */
   readonly announcement = linkedSignal<ConsumptionTimeseries | undefined, string>({
     source: () => this.response(),
@@ -409,11 +437,15 @@ export class AiConsumptionTimeseriesPageComponent {
     const response = this.shown();
     return (
       !!response &&
-      response.points.some(p => incompleteReason(p, response, this.today) === 'clipped')
+      response.points.some(p => incompleteReason(p, response, this.today()) === 'clipped')
     );
   });
 
+  /** Total cost of the range, or `null` when an amount of the answer cannot be read. */
   readonly totalCost = computed(() => sumUsd(this.points().map(point => point.costUsd)));
+
+  /** The request of the previous range failed: the comparison says so and can be asked again. */
+  readonly comparisonFailed = computed(() => this.previousTimeseries.status() === 'error');
 
   /** Totals of the range: cost (with the comparison), calls, cost per call and tokens. */
   readonly summaryItems = computed<TimeseriesSummaryItem[]>(() => {
@@ -423,13 +455,14 @@ export class AiConsumptionTimeseriesPageComponent {
     const calls = points.reduce((total, point) => total + point.calls, 0);
     const tokensIn = points.reduce((total, point) => total + point.tokensIn, 0);
     const tokensOut = points.reduce((total, point) => total + point.tokensOut, 0);
-    const average = averageUsd(this.totalCost(), calls);
+    const total = this.totalCost();
+    const average = total === null ? null : averageUsd(total, calls);
     const t = (key: string, params?: I18nParams): string => this.summaryText(key, params);
     return [
       {
         key: 'cost',
         label: t('cost'),
-        value: formatUsd(this.totalCost(), locale, SHORT_USD_DIGITS),
+        value: total === null ? NO_VALUE : formatUsd(total, locale, SHORT_USD_DIGITS),
         hint: this.comparisonHint(),
       },
       {
@@ -441,7 +474,7 @@ export class AiConsumptionTimeseriesPageComponent {
       {
         key: 'average',
         label: t('average'),
-        value: average ? formatUsd(average, locale, USD_SCALE) : '—',
+        value: average ? formatUsd(average, locale, USD_SCALE) : NO_VALUE,
         hint: t('averageHint'),
       },
       {
@@ -470,7 +503,7 @@ export class AiConsumptionTimeseriesPageComponent {
     const term = (key: string): string =>
       this.i18n.t(`admin.aiConsumption.timeseries.detail.${key}`);
     return this.pageOf(response.points).map(point => {
-      const reason = incompleteReason(point, response, this.today);
+      const reason = incompleteReason(point, response, this.today());
       const label = periodLabel(point, response.granularity, locale);
       const average = averageUsd(point.costUsd, point.calls);
       return {
@@ -488,7 +521,7 @@ export class AiConsumptionTimeseriesPageComponent {
           { term: term('calls'), value: count.format(point.calls) },
           {
             term: term('average'),
-            value: average ? formatUsd(average, locale, USD_SCALE) : '—',
+            value: average ? formatUsd(average, locale, USD_SCALE) : NO_VALUE,
           },
           { term: term('tokensIn'), value: count.format(point.tokensIn) },
           { term: term('tokensOut'), value: count.format(point.tokensOut) },
@@ -548,25 +581,35 @@ export class AiConsumptionTimeseriesPageComponent {
     this.includeNonAi.set(value);
   }
 
+  /** Asks again what failed: the series, and the comparison too when it failed as well. */
   retry(): void {
     this.timeseries.reload();
+    this.retryComparison();
+  }
+
+  /** Asks the previous range again after it failed; the totals on screen stay. */
+  retryComparison(): void {
+    if (this.comparisonFailed()) {
+      this.previousTimeseries.reload();
+    }
   }
 
   /**
    * Shows another page and moves the focus to the heading of the chart, so a keyboard or screen
-   * reader user lands on the new periods instead of on the pager.
+   * reader user lands on the new periods instead of on the pager. The heading reads the periods on
+   * screen, so nothing else announces the change (one message, not two).
    *
    * @param page Zero-based page.
    */
   goToPage(page: number): void {
     this.page.set(page);
-    const total = this.points().length;
-    const first = page * PERIODS_PER_PAGE + 1;
-    const last = Math.min(total, first + PERIODS_PER_PAGE - 1);
-    this.announcement.set(
-      this.i18n.t('admin.aiConsumption.timeseries.pageAnnouncement', { first, last, total }),
-    );
-    this.chartHeading()?.nativeElement.focus();
+    // The heading role lives inside `generic-title`, not on its host.
+    const host = this.chartHeading()?.nativeElement;
+    const heading = host?.querySelector<HTMLElement>('[role="heading"]') ?? host;
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
   }
 
   /**
@@ -580,14 +623,11 @@ export class AiConsumptionTimeseriesPageComponent {
     if (hasNoConsumption(response.points)) {
       return this.i18n.t(`${key}Empty`);
     }
+    const total = sumUsd(response.points.map(point => point.costUsd));
     return this.i18n.t(key, {
       caption: this.i18n.t(`admin.aiConsumption.timeseries.chartCaption.${response.granularity}`),
       count: response.points.length,
-      total: formatUsd(
-        sumUsd(response.points.map(point => point.costUsd)),
-        this.locale(),
-        SHORT_USD_DIGITS,
-      ),
+      total: total === null ? NO_VALUE : formatUsd(total, this.locale(), SHORT_USD_DIGITS),
     });
   }
 
@@ -615,6 +655,9 @@ export class AiConsumptionTimeseriesPageComponent {
     if (this.previousTimeseries.isLoading() || (!compared && this.timeseries.isLoading())) {
       return t('comparing');
     }
+    if (this.comparisonFailed()) {
+      return t('comparisonFailed');
+    }
     const previousAnswer = this.previousTimeseries.hasValue()
       ? this.previousTimeseries.value()
       : undefined;
@@ -624,7 +667,8 @@ export class AiConsumptionTimeseriesPageComponent {
     const locale = this.locale();
     const range = `${formatUtcDate(compared.from, locale)}–${formatUtcDate(compared.to, locale)}`;
     const previous = sumUsd(previousAnswer.points.map(point => point.costUsd));
-    const change = percentChange(this.totalCost(), previous);
+    const total = this.totalCost();
+    const change = previous === null || total === null ? null : percentChange(total, previous);
     if (change === null) {
       return t('noPreviousCost', { range });
     }

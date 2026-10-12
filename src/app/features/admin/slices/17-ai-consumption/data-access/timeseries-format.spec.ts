@@ -44,6 +44,10 @@ describe('formatUtcDate', () => {
     expect(formatUtcDate('2026-01-01', 'es-AR')).toBe('01/01/2026');
   });
 
+  it('shows a day that does not exist as it came, instead of moving it to the next month', () => {
+    expect(formatUtcDate('2026-02-30', 'es-AR')).toBe('2026-02-30');
+  });
+
   it('shows an unexpected text as it came', () => {
     expect(formatUtcDate('pronto', 'es-AR')).toBe('pronto');
   });

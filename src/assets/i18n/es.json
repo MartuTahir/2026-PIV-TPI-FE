@@ -2680,6 +2680,8 @@
           "change": "{{ percent }} % frente a {{ range }}",
           "noPreviousCost": "Sin consumo en {{ range }} para comparar",
           "comparing": "Comparando con el período anterior…",
+          "comparisonFailed": "No se pudo cargar el período anterior para comparar.",
+          "retryComparison": "Reintentar la comparación",
           "noComparison": "Sin comparación con el período anterior"
         },
         "chartCaption": {

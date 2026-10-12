@@ -277,6 +277,50 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   });
 
   describe('comparison with the previous range', () => {
+    const retryComparisonButton = (): HTMLButtonElement | undefined =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.retry-comparison button')).find(
+        button => button.textContent?.includes('Reintentar la comparación'),
+      );
+
+    /** Answers the series, then fails the request of the previous range. */
+    async function failComparison(): Promise<void> {
+      await settle();
+      lastRequest().flush(WEEK_BODY);
+      await settle();
+      previousPending().forEach(request =>
+        request.flush(
+          { status: 503, error: 'dependency_unavailable' },
+          { status: 503, statusText: 'Error' },
+        ),
+      );
+      await fixture!.whenStable();
+      fixture!.detectChanges();
+    }
+
+    it('says the comparison failed instead of "Sin comparación", and offers to retry it', async () => {
+      await failComparison();
+
+      expect(summaryText()).toContain('No se pudo cargar el período anterior para comparar.');
+      expect(summaryText()).not.toContain('Sin comparación');
+      expect(summaryText()).toContain('US$ 5,00');
+      expect(retryComparisonButton()).toBeDefined();
+    });
+
+    it('asks only the previous range again when the admin retries the comparison', async () => {
+      await failComparison();
+
+      retryComparisonButton()!.click();
+      await settle();
+      expect(pending()).toHaveLength(0);
+      const [previous] = previousPending();
+      previous.flush(PREVIOUS_BODY);
+      await fixture!.whenStable();
+      fixture!.detectChanges();
+
+      expect(summaryText()).toContain('+25 % frente a 20/05/2026–31/07/2026');
+      expect(retryComparisonButton()).toBeUndefined();
+    });
+
     it('keeps the last comparison while new filters load, instead of "Sin comparación"', async () => {
       await respond(WEEK_BODY);
 
@@ -386,6 +430,55 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(upcoming).not.toContain('Cerrado');
   });
 
+  describe('edges of an incomplete period', () => {
+    const labels = (): (string | undefined)[] =>
+      Array.from(host().querySelectorAll('app-timeseries-chart .bar-label')).map(label =>
+        label.textContent?.trim(),
+      );
+    const closedWeek = WEEK_BODY.points[0];
+
+    it('takes a closed period that starts today as current, not as upcoming', async () => {
+      await respond({
+        ...WEEK_BODY,
+        granularity: 'day',
+        period: { from: '2026-10-12', to: '2026-10-12' },
+        points: [{ ...closedWeek, period_start: '2026-10-12', period_end: '2026-10-12' }],
+      });
+
+      expect(labels()).toEqual(['12/10']);
+    });
+
+    it('marks as clipped a period that only ends after the range', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-28', to: '2026-10-01' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09 (recortado)']);
+    });
+
+    it('marks as clipped a period that only starts before the range', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-30', to: '2026-10-04' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09 (recortado)']);
+    });
+
+    it('leaves unmarked a period that matches the range exactly', async () => {
+      await respond({
+        ...WEEK_BODY,
+        period: { from: '2026-09-28', to: '2026-10-04' },
+        points: [closedWeek],
+      });
+
+      expect(labels()).toEqual(['28/09']);
+    });
+  });
+
   it('tells that amounts are estimated and how, the UTC dates and the domain shown', async () => {
     await respond(WEEK_BODY);
 
@@ -488,14 +581,19 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(pagers[0].textContent).toContain('períodos');
     });
 
-    it('moves to the next page from the pager, focuses the chart heading and says the range', async () => {
+    it('moves to the next page from the pager and focuses the chart heading, which says the range', async () => {
       await respond(TWELVE_WEEKS_BODY);
+      const before = announcement();
 
       nextPage();
 
       expect(chartLabels()).toEqual(['14/09', '21/09', '28/09', '05/10']);
-      expect(document.activeElement?.id).toBe('h-chart');
-      expect(announcement()).toBe('Períodos 9 a 12 de 12');
+      const focused = document.activeElement;
+      expect(focused?.getAttribute('role')).toBe('heading');
+      expect(focused?.closest('#h-chart')).not.toBeNull();
+      expect(focused?.textContent).toContain('Períodos 9 a 12 de 12');
+      // Only the heading tells the change: the live region does not say it a second time.
+      expect(announcement()).toBe(before);
     });
 
     it('keeps the length of a drawn bar from page to page, measured against the whole range', async () => {
@@ -539,20 +637,21 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       expect(chartLabels()[0]).toBe('20/07');
     });
 
-    it('says the range again after the filters sent it back to the first page', async () => {
+    it('keeps the page and its open detail while new filters load, until their answer arrives', async () => {
       await respond(TWELVE_WEEKS_BODY);
       nextPage();
-      expect(announcement()).toBe('Períodos 9 a 12 de 12');
+      openDetail(0);
 
       pickDomain('tutor');
       await settle();
+      expect(page().page()).toBe(1);
+      expect(chartLabels()[0]).toBe('14/09');
+      expect(host().querySelector('app-timeseries-chart .bar-detail')).not.toBeNull();
+
       lastRequest().flush({ ...TWELVE_WEEKS_BODY, domain: 'tutor' });
       await afterResponse();
-      // The new answer replaces the page text, so the same page text later is spoken again.
-      expect(announcement()).toContain('Resultados actualizados');
-
-      nextPage();
-      expect(announcement()).toBe('Períodos 9 a 12 de 12');
+      expect(page().page()).toBe(0);
+      expect(chartLabels()[0]).toBe('20/07');
     });
 
     it('shows no pager when every period fits in one page', async () => {
@@ -595,7 +694,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
     expect(page().includeNonAi()).toBe(true);
     expect(lastRequest().request.params.get('include_non_ai')).toBe('true');
-    expect(router.url).toContain('includeNonAi=true');
+    expect(router.url).toContain('include_non_ai=true');
   });
 
   it('sends the dates the admin types', async () => {
@@ -627,7 +726,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
     it('opens with the filters of the URL', async () => {
       await create(
-        '/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30&includeNonAi=true',
+        '/?granularity=month&domain=rag&from=2026-01-01&to=2026-06-30&include_non_ai=true',
       );
       await settle();
 
@@ -642,6 +741,15 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
       request.flush({ ...WEEK_BODY, granularity: 'month', domain: 'rag' });
       await afterResponse();
       http.verify();
+    });
+
+    it('opens with the default range when the dates in the URL are empty', async () => {
+      await create('/?from=&to=');
+      await settle();
+
+      const params = lastRequest().request.params;
+      expect(params.get('from')).toBe('2026-08-01');
+      expect(params.get('to')).toBe('2026-10-12');
     });
 
     it('ignores a granularity or domain in the URL that does not exist', async () => {

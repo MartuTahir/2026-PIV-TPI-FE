@@ -1,9 +1,8 @@
 import { Granularity, TimeseriesPoint } from './ai-consumption.models';
 import { DecimalUsd } from './decimal-usd';
-import { utcDateOf } from './timeseries-range';
+import { parseIsoDate, utcDateOf } from './timeseries-range';
 
 const ZERO_USD = /^-?0+(?:\.0+)?$/;
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** Whether a decimal amount is zero, read from its text. */
 export function isZeroUsd(amount: DecimalUsd): boolean {
@@ -59,9 +58,10 @@ function formatUtcParts(date: Date, locale: string, shape: DateShape): string {
     .join('');
 }
 
+/** A `yyyy-MM-dd` date at 00:00 UTC, or `null` when it is not a real day (2026-02-30). */
 function utcDate(iso: string): Date | null {
-  const match = ISO_DATE.exec(iso);
-  return match ? utcDateOf(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+  const date = parseIsoDate(iso);
+  return date ? utcDateOf(date.year, date.month - 1, date.day) : null;
 }
 
 /**

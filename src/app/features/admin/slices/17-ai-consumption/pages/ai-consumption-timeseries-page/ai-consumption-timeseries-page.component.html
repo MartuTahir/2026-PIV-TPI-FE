@@ -54,20 +54,26 @@
           />
         }
         <div class="data" [class.is-stale]="isRefreshing()">
-          <app-timeseries-summary
-            [items]="summaryItems()"
-            [label]="'admin.aiConsumption.timeseries.summary.label' | t"
-          />
+          <div class="block">
+            <app-timeseries-summary
+              [items]="summaryItems()"
+              [label]="'admin.aiConsumption.timeseries.summary.label' | t"
+            />
+            @if (comparisonFailed()) {
+              <generic-button class="retry-comparison" variant="link" (click)="retryComparison()">
+                {{ 'admin.aiConsumption.timeseries.summary.retryComparison' | t }}
+              </generic-button>
+            }
+          </div>
 
           <section class="block" aria-labelledby="h-chart">
-            <generic-title
-              #chartHeading
-              id="h-chart"
-              class="block-heading"
-              tabindex="-1"
-              [level]="3"
-            >
+            <!-- The focus lands on the heading after a page change; its hidden part says which
+                 periods are on screen, so that move is the only announcement. -->
+            <generic-title #chartHeading id="h-chart" class="block-heading" [level]="3">
               {{ chartCaption() }}
+              @if (pageRange()) {
+                <span class="tpi-sr-only">. {{ pageRange() }}</span>
+              }
             </generic-title>
             <app-timeseries-chart
               labelledBy="h-chart"

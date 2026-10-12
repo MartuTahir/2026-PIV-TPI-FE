@@ -13,8 +13,11 @@ export type RangeProblem = 'missing' | 'invalidDate' | 'yearOutOfRange' | 'fromA
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** Milliseconds in a day: UTC days have no daylight saving shifts, so they all last this long. */
+const MS_PER_DAY = 86_400_000;
+
 /** Calendar date without time zone, so nothing shifts with the browser offset. */
-interface CivilDate {
+export interface CivilDate {
   readonly year: number;
   readonly month: number;
   readonly day: number;
@@ -26,7 +29,7 @@ interface CivilDate {
  * @param value Text typed in a date field.
  * @returns The date, or `null` when it is not a real ISO date.
  */
-function parseIsoDate(value: IsoDate): CivilDate | null {
+export function parseIsoDate(value: IsoDate): CivilDate | null {
   const match = ISO_DATE.exec(value);
   if (!match) {
     return null;
@@ -169,7 +172,7 @@ export function previousRange(from: IsoDate, to: IsoDate): { from: IsoDate; to: 
   const days = Math.round(
     (utcDateOf(end.year, end.month - 1, end.day).getTime() -
       utcDateOf(start.year, start.month - 1, start.day).getTime()) /
-      86_400_000,
+      MS_PER_DAY,
   );
   const previousEnd = plusDays(start, -1);
   const previous = { from: toIso(plusDays(previousEnd, -days)), to: toIso(previousEnd) };

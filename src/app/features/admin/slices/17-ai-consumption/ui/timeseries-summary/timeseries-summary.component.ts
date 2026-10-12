@@ -22,7 +22,8 @@ export interface TimeseriesSummaryItem {
   standalone: true,
   imports: [GenericStat],
   template: `
-    <ul class="summary" [attr.aria-label]="label()">
+    <!-- role="list": Safari/VoiceOver drops the list semantics of a list without bullets. -->
+    <ul class="summary" role="list" [attr.aria-label]="label()">
       @for (item of items(); track item.key) {
         <li class="item">
           <generic-stat [label]="item.label" [value]="item.value" [hint]="item.hint" />
