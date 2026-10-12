@@ -1,25 +1,6 @@
 <div class="participants-page">
-  <header class="page-header">
-    <div class="title-group">
-      <h1 class="page-title">
-        {{
-          activeViewTab() === 'participants'
-            ? 'Participantes de la Cohorte'
-            : 'Solicitudes de Inscripción'
-        }}
-      </h1>
-      <p class="page-subtitle">
-        {{
-          activeViewTab() === 'participants'
-            ? 'Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e importa o exporta padrones.'
-            : 'Gestiona las solicitudes de inscripción de alumnos fuera de padrón que requieren decisión docente.'
-        }}
-      </p>
-    </div>
-  </header>
-
   <!-- Selector de Vistas Segmentadas -->
-  <div class="view-tabs" role="tablist" aria-label="Vistas de participantes y solicitudes">
+  <div class="view-tabs" role="tablist" aria-label="Vistas de participantes e invitaciones">
     <generic-button
       [variant]="activeViewTab() === 'participants' ? 'primary' : 'ghost'"
       size="sm"
@@ -31,23 +12,27 @@
       Participantes ({{ totalElements() }})
     </generic-button>
     <generic-button
-      [variant]="activeViewTab() === 'requests' ? 'secondary' : 'ghost'"
+      [variant]="activeViewTab() === 'invitations' ? 'secondary' : 'ghost'"
       size="sm"
       role="tab"
-      [attr.aria-selected]="activeViewTab() === 'requests'"
-      (click)="selectViewTab('requests')"
+      [attr.aria-selected]="activeViewTab() === 'invitations'"
+      (click)="selectViewTab('invitations')"
     >
-      <generic-icon name="clock" [size]="14" label="Solicitudes" />
-      Solicitudes
-      @if (pendingRequestsCount() > 0) {
-        <generic-badge tone="magenta" appearance="solid" size="sm">
-          {{ pendingRequestsCount() }}
-        </generic-badge>
-      }
+      <generic-icon name="bell" [size]="14" label="Invitaciones" />
+      Invitaciones
     </generic-button>
   </div>
 
   @if (activeViewTab() === 'participants') {
+    <header class="page-header">
+      <div class="title-group">
+        <h1 class="page-title">Participantes de la Cohorte</h1>
+        <p class="page-subtitle">
+          Consulta la nómina unificada de alumnos y equipo docente, filtra por rol o grupo, e
+          importa o exporta padrones.
+        </p>
+      </div>
+    </header>
     <section class="toolbar-section" aria-label="Búsqueda y filtros">
       <div class="toolbar-primary-row">
         <div class="search-box">
@@ -590,110 +575,8 @@
     }
   }
 
-  @if (activeViewTab() === 'requests') {
-    <section class="requests-section" aria-label="Gestión de solicitudes de inscripción">
-      <div class="status-filter" role="group" aria-label="Filtrar solicitudes por estado">
-        @for (option of statusOptions; track option.value) {
-          <generic-button
-            [variant]="enrollmentStatusFilter() === option.value ? 'magenta' : 'ghost'"
-            size="sm"
-            (click)="changeEnrollmentStatus(option.value)"
-          >
-            {{ option.label }}
-          </generic-button>
-        }
-      </div>
-
-      @if (decisionSuccessMessage()) {
-        <generic-callout tone="green" title="Decisión registrada">
-          <p>{{ decisionSuccessMessage() }}</p>
-        </generic-callout>
-      }
-
-      @if (isEnrollmentsLoading()) {
-        <div class="state-container" aria-busy="true" aria-label="Cargando solicitudes">
-          <generic-spinner label="Cargando solicitudes..." />
-        </div>
-      } @else if (enrollmentsLoadError()) {
-        <generic-callout tone="red" title="No se pudieron cargar las solicitudes">
-          <p>Revisá que el backend esté activo e intentá de nuevo.</p>
-          <div class="retry-action">
-            <generic-button variant="ghost" size="sm" (click)="reloadEnrollments()">
-              Reintentar
-            </generic-button>
-          </div>
-        </generic-callout>
-      } @else if (enrollmentRequests().length === 0) {
-        <generic-empty-state
-          [title]="
-            enrollmentStatusFilter() === 'PENDING'
-              ? 'Sin solicitudes pendientes'
-              : 'Sin solicitudes registradas'
-          "
-          [description]="
-            enrollmentStatusFilter() === 'PENDING'
-              ? 'No hay alumnos esperando aprobación por excepción en esta cohorte.'
-              : 'No se encontraron solicitudes con el filtro seleccionado.'
-          "
-        />
-      } @else {
-        <div class="requests-list">
-          @for (request of enrollmentRequests(); track request.id) {
-            <generic-card tone="gold" padding="md">
-              <div class="request-row">
-                <div class="request-info">
-                  <div class="request-title-row">
-                    <span class="student-id">
-                      {{
-                        request.studentNumber
-                          ? 'Legajo ' + request.studentNumber
-                          : 'Sin legajo declarado'
-                      }}
-                    </span>
-                    <generic-badge
-                      [tone]="enrollmentBadgeTone(request.status)"
-                      appearance="outline"
-                      size="sm"
-                    >
-                      {{ enrollmentStatusLabel(request.status) }}
-                    </generic-badge>
-                  </div>
-                  <span class="request-meta">
-                    Solicitado el {{ request.createdAt | date: 'short' }} · ID de alumno:
-                    {{ request.studentId }}
-                  </span>
-                  @if (request.decisionReason) {
-                    <span class="decision-reason">
-                      <strong>Motivo:</strong>
-                      {{ request.decisionReason }}
-                    </span>
-                  }
-                </div>
-
-                @if (canWrite() && request.status === 'PENDING') {
-                  <div class="request-actions">
-                    <generic-button
-                      variant="magenta"
-                      size="sm"
-                      (click)="openDecision(request, 'reject')"
-                    >
-                      Rechazar
-                    </generic-button>
-                    <generic-button
-                      variant="green"
-                      size="sm"
-                      (click)="openDecision(request, 'approve')"
-                    >
-                      Aprobar
-                    </generic-button>
-                  </div>
-                }
-              </div>
-            </generic-card>
-          }
-        </div>
-      }
-    </section>
+  @if (activeViewTab() === 'invitations') {
+    <app-cohort-invitations-page [cohortId]="effectiveCohortId()" />
   }
 
   <!-- Modal de Carga de Padrón (CSV + Manual) -->
@@ -712,17 +595,6 @@
       [open]="isSummaryOpen()"
       (openChange)="isSummaryOpen.set($event)"
       (closed)="closeSummary()"
-    />
-  }
-
-  <!-- Modal de Decisión sobre Matrícula -->
-  @if (activeDecisionRequest(); as request) {
-    <app-enrollment-decision-modal
-      [mode]="decisionMode()!"
-      [submitting]="isSubmittingDecision()"
-      [requestError]="decisionRequestError()"
-      (confirmed)="confirmDecision(request, $event)"
-      (cancelled)="closeDecision()"
     />
   }
 </div>
