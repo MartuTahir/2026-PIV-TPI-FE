@@ -55,12 +55,15 @@
       "threshold": "Passing score (0 to {{ maximum }})",
       "mandatory": "Required challenge",
       "mandatoryHint": "Students must complete it to advance.",
-      "deadline": "Submission deadline"
+      "deadline": "Submission deadline",
+      "deadlineDate": "Deadline date",
+      "deadlineTime": "Deadline time",
+      "deadlineTimeHint": "Optional · defaults to 23:59"
     },
     "validation": {
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
-      "descriptionTooLong": "The description cannot exceed 100 characters.",
+      "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
       "retriesRequired": "Enter the number of retries.",
@@ -89,11 +92,11 @@
     "advancedSettings": {
       "switchLabel": "Advanced configuration",
       "switchHint": "Customize submission windows, grading policies, items, lives, and AI permissions.",
-      "standardSummaryTitle": "Standard configuration applied",
-      "summaryGrading": "Grading out of 100 points without retry penalties.",
-      "summaryWindow": "No time limit or late submission penalty.",
-      "summaryLlm": "AI assistant (LLM) enabled.",
-      "summaryResults": "Results visible immediately upon correction.",
+      "standardSummaryTitle": "Standard:",
+      "summaryGrading": "100 pts",
+      "summaryWindow": "no time limit",
+      "summaryLlm": "AI enabled",
+      "summaryResults": "instant results",
       "resetModalTitle": "Switch back to standard configuration?",
       "resetModalMessage": "Custom options will be discarded and course defaults will be applied.",
       "resetModalConfirm": "Reset to standard"

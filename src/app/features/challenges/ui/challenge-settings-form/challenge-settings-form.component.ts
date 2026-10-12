@@ -14,7 +14,7 @@ import {
   GenericInput,
   GenericSelect,
   GenericSelectOption,
-  GenericSwitch,
+  GenericCheckbox,
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
@@ -119,7 +119,14 @@ export function fromLocalInputValue(value: string): string | null {
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [NgTemplateOutlet, TPipe, GenericDisclosure, GenericInput, GenericSelect, GenericSwitch],
+  imports: [
+    NgTemplateOutlet,
+    TPipe,
+    GenericDisclosure,
+    GenericInput,
+    GenericSelect,
+    GenericCheckbox,
+  ],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

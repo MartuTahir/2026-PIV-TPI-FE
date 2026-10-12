@@ -23,7 +23,7 @@ import {
   GenericSelect,
   GenericSelectOption,
   GenericSpinner,
-  GenericSwitch,
+  GenericCheckbox,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -68,7 +68,7 @@ import { challengeErrorMessage } from '../../data-access/challenge-error-message
     GenericInput,
     GenericSelect,
     GenericSpinner,
-    GenericSwitch,
+    GenericCheckbox,
     GenericTextarea,
   ],
   templateUrl: './challenge-detail-page.component.html',
