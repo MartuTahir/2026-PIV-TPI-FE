@@ -63,10 +63,15 @@ export class ChallengeMarketplacePreviewComponent {
   /** The configuration is secondary to the student-visible questions but starts expanded. */
   readonly settingsOpen = signal(true);
 
-  /** Localizes a question type known to the shared question editor. */
+  /**
+   * Localizes a question type known to the shared question editor. The label
+   * lives in the myQuiz dictionary, which another slice owns: when it drops a
+   * key, the preview degrades to the unavailable text instead of a raw key.
+   */
   questionType(type: string): string {
-    return QUESTION_TYPES.has(type)
-      ? this.i18n.t(`myQuiz.types.${type}`)
+    const key = `myQuiz.types.${type}`;
+    return QUESTION_TYPES.has(type) && this.i18n.has(key)
+      ? this.i18n.t(key)
       : this.i18n.t('challengeMarketplace.preview.unknownQuestionType');
   }
 

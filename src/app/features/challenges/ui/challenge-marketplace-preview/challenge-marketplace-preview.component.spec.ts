@@ -106,7 +106,12 @@ describe('ChallengeMarketplacePreviewComponent', () => {
 
   it('formats points by the active locale and degrades unknown enum values safely', () => {
     expect(fixture.componentInstance.formatPoints(10.5)).toBe('10,5');
-    expect(fixture.componentInstance.questionType('SINGLE_CHOICE')).toBe('Opción única');
+    expect(fixture.componentInstance.questionType('MULTIPLE_CHOICE')).toBe('Opción múltiple');
+    // SINGLE_CHOICE is a known engine type whose myQuiz label was removed:
+    // the preview degrades instead of rendering the raw key.
+    expect(fixture.componentInstance.questionType('SINGLE_CHOICE')).toBe(
+      'Tipo de pregunta no disponible',
+    );
     expect(fixture.componentInstance.previewEnum('correction', 'UNEXPECTED')).toBe('No disponible');
     expect(fixture.componentInstance.questionType('UNRECOGNIZED_TYPE')).toBe(
       'Tipo de pregunta no disponible',
