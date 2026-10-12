@@ -5537,5 +5537,191 @@
     "nextLetter": "Next letter",
     "cancel": "Cancel",
     "create": "Create challenge and add {{ count }} questions to the quiz"
+  },
+  "avatarPanel": {
+    "class": {
+      "Knight": "Knight",
+      "Barbarian": "Barbarian",
+      "Mage": "Mage",
+      "Ranger": "Ranger",
+      "Rogue": "Rogue",
+      "Skeleton_Warrior": "Skeleton Warrior",
+      "Skeleton_Mage": "Skeleton Mage",
+      "Skeleton_Rogue": "Skeleton Rogue",
+      "Skeleton_Minion": "Skeleton Minion",
+      "Mannequin": "Mannequin"
+    },
+    "archetype": "Archetype {{ letter }} ({{ class }})",
+    "head": "Head {{ letter }} ({{ class }})",
+    "torso": "Upper Body {{ letter }} ({{ class }})",
+    "pants": "Pants {{ letter }} ({{ class }})",
+    "shoes": "Shoes {{ letter }} ({{ class }})",
+    "opt": {
+      "PANTS_OPTIONS": {
+        "Rogue_Hooded": "Hooded Pants"
+      },
+      "HAIR_OPTIONS": {
+        "default": "👤 Original / Default",
+        "mage": "🧙 Mage (Long)",
+        "ranger": "🏹 Ranger (Wavy)",
+        "knight": "🛡️ Knight (Short)",
+        "rogue": "🗡️ Rogue (Messy)",
+        "none": "🚫 None (Shaved)"
+      },
+      "BEARD_OPTIONS": {
+        "none": "🚫 None",
+        "long": "🧔 Long beard",
+        "short": "🧔 Short beard",
+        "mask": "🥷 Face mask"
+      },
+      "SHOES_OPTIONS": {
+        "sneakers": "Urban Sneakers"
+      },
+      "BACK_OPTIONS": {
+        "none": "🚫 None",
+        "cape": "🧣 Cape",
+        "backpack": "🎒 Backpack",
+        "keyboard_back": "⌨️ Gamer Keyboard",
+        "giant_usb": "💾 Giant USB",
+        "guitar": "🎸 Guitar",
+        "shield_badge_gltf": "🛡️ Emblem Shield",
+        "shield_badge_color_gltf": "🛡️ Emblem Shield (Color)",
+        "shield_round_gltf": "🛡️ Round Shield",
+        "shield_round_barbarian_gltf": "🛡️ Barbarian Shield",
+        "shield_round_color_gltf": "🛡️ Round Shield (Color)",
+        "shield_spikes_gltf": "🛡️ Spiked Shield",
+        "shield_spikes_color_gltf": "🛡️ Spiked Shield (Color)",
+        "shield_square_gltf": "🛡️ Square Shield",
+        "shield_square_color_gltf": "🛡️ Square Shield (Color)",
+        "Skeleton_Shield_Large_A_gltf": "🛡️ Large Shield A",
+        "Skeleton_Shield_Large_B_gltf": "🛡️ Large Shield B",
+        "Skeleton_Shield_Small_A_gltf": "🛡️ Small Shield A",
+        "Skeleton_Shield_Small_B_gltf": "🛡️ Small Shield B"
+      },
+      "HEAD_ITEM_OPTIONS": {
+        "none": "🚫 None",
+        "headphones": "🎧 Gamer Headphones",
+        "propeller_hat": "🚁 Propeller Cap",
+        "saiyan_scouter": "👁️ Saiyan Scouter",
+        "gamer_glasses": "👓 Gamer Glasses",
+        "bear_hat": "🐻 Bear Hat",
+        "helmet": "🪖 Helmet",
+        "skel_helmet": "🪖 Skeleton Helmet",
+        "skel_mage_hat": "🧙 Skeleton Hat",
+        "skel_hood": "🥷 Skeleton Hood",
+        "star_orbit": "⭐ Little Stars",
+        "flower_antennae": "🌸 Flower Antennae"
+      },
+      "PET_OPTIONS": {
+        "none": "🚫 None",
+        "drone": "🛸 Drone",
+        "owl": "🦉 Owl",
+        "bat": "🦇 Bat",
+        "ghost": "👻 Ghost",
+        "chicken": "🐔 Chicken",
+        "dog": "🐶 Puppy",
+        "dragonfly": "🪰 Dragonfly",
+        "frog": "🐸 Frog",
+        "salamander": "🦎 Salamander"
+      },
+      "HAND_BASE": {
+        "none": "🚫 None",
+        "mouse_gamer": "🖱️ Gamer Mouse",
+        "rubber_duck": "🦆 Rubber Duck",
+        "mate_argentino": "🧉 Mate",
+        "energy_can": "⚡ Red Bull",
+        "pokeball": "🔴 Pokéball",
+        "keyboard_gamer": "⌨️ Gamer Keyboard"
+      },
+      "HAND_WEAPONS": {
+        "sword_1handed_gltf": "🗡️ Sword 1H",
+        "sword_2handed_gltf": "⚔️ Sword 2H",
+        "axe_1handed_gltf": "🪓 Axe 1H",
+        "axe_2handed_gltf": "🪓 Axe 2H",
+        "dagger_gltf": "🗡️ Dagger",
+        "staff_gltf": "🪄 Staff",
+        "wand_gltf": "✨ Wand",
+        "bow_withString_gltf": "🏹 Bow",
+        "crossbow_1handed_gltf": "🎯 Crossbow",
+        "Skeleton_Blade_gltf": "🗡️ Skeleton Blade",
+        "Skeleton_Axe_gltf": "🪓 Skeleton Axe",
+        "Skeleton_Staff_gltf": "🪄 Skeleton Staff",
+        "Skeleton_Crossbow_gltf": "🎯 Skeleton Crossbow",
+        "mug_full_gltf": "🍺 Full Mug",
+        "mug_empty_gltf": "🍺 Empty Mug",
+        "smokebomb_gltf": "💨 Smoke Bomb",
+        "puzzlecube_complete_gltf": "🧩 Rubik Cube"
+      },
+      "WITH_HOOD": {
+        "Rogue_Hooded": "Hooded Torso"
+      }
+    },
+    "color": {
+      "original": "Original",
+      "black": "Black",
+      "brown": "Brown",
+      "blond": "Blond",
+      "redhead": "Redhead",
+      "gray": "Gray",
+      "white": "White",
+      "red": "Red",
+      "blue": "Blue",
+      "green": "Green",
+      "yellow": "Yellow",
+      "purple": "Purple",
+      "orange": "Orange"
+    },
+    "star": {
+      "yellow": "Yellow",
+      "blue": "Blue",
+      "green": "Green",
+      "red": "Red"
+    },
+    "guitar": {
+      "A": "Pink",
+      "B": "Blue"
+    },
+    "chicken": {
+      "A": "White",
+      "B": "Brown"
+    },
+    "custom": "Custom",
+    "group": {
+      "head": "Head",
+      "body": "Body",
+      "gear": "Gear"
+    },
+    "row": {
+      "headStyle": "Head",
+      "hairStyle": "Hair",
+      "beardStyle": "Face cosmetic",
+      "headItem": "Head accessory",
+      "characterClass": "Archetype",
+      "topStyle": "Upper body",
+      "pantsStyle": "Pants",
+      "shoesStyle": "Shoes",
+      "backItem": "Back",
+      "rightHandItem": "Right hand",
+      "leftHandItem": "Left hand",
+      "pet": "Pet"
+    },
+    "extra": {
+      "hairColor": "Hair color",
+      "beardColor": "Face color",
+      "starOrbitColor": "Star color",
+      "shoesColor": "Shoe color",
+      "backpackColor": "Backpack color",
+      "guitarColor": "Guitar color",
+      "chickenVariant": "Chicken color"
+    },
+    "previewAria": "3D preview",
+    "previewTitle": "Preview of your character",
+    "saveNote": "It saves by itself when you change something. Your character appears like this on the islands and challenges.",
+    "controls": "Customization",
+    "zone": "Character zone",
+    "previous": "{{ label }}: previous",
+    "next": "{{ label }}: next",
+    "randomize": "Surprise me",
+    "reset": "Reset"
   }
 }

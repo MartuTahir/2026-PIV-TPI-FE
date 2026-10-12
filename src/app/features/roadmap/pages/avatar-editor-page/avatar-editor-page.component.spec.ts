@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { Router, UrlTree, provideRouter } from '@angular/router';
@@ -23,7 +24,10 @@ describe('AvatarEditorPage (3D)', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [AvatarEditorPageComponent],
-      providers: [provideRouter([{ path: 'roadmap/student', component: RoutedStubComponent }])],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([{ path: 'roadmap/student', component: RoutedStubComponent }]),
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AvatarEditorPageComponent);
     fixture.detectChanges();
