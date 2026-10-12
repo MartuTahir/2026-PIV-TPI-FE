@@ -82,6 +82,21 @@ describe('AccountingService', () => {
     expect(service.userAccounting.error()).toBeUndefined();
   });
 
+  it('stays idle when the signed in user is not a student', async () => {
+    currentUser.set({
+      id: 'p-1',
+      email: 'p@b.c',
+      firstName: 'Prof',
+      lastName: 'Docente',
+      role: 'teacher',
+    });
+    const getMyEnrollments = vi.fn(() => of([enrollment('c-1', 'MSI')]));
+    const service = await load(getMyEnrollments);
+
+    expect(getMyEnrollments).not.toHaveBeenCalled();
+    expect(service.userAccounting.value()).toBeUndefined();
+  });
+
   it('reads the balance of every enrolled course', async () => {
     const service = await load(() => of([enrollment('c-1', 'MSI')]));
 

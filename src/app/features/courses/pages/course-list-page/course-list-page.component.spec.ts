@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { User } from '../../../auth/data-access/auth.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   CourseBaseResponse,
   CreateCourseBaseRequest,
@@ -21,6 +22,28 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseListPageComponent } from './course-list-page.component';
+
+class AccountingServiceStub {
+  readonly userAccounting = {
+    value: signal({
+      userId: 'user-student-1',
+      name: 'Ana A.',
+      level: 2,
+      courses: [
+        {
+          courseId: 'cohort-201',
+          courseName: 'Legislación',
+          coins: 100,
+          lives: 5,
+          maxLives: 5,
+        },
+      ],
+    }),
+    isLoading: signal(false),
+    error: signal(undefined),
+    reload: (): boolean => true,
+  };
+}
 
 class AuthServiceStub {
   readonly currentUser = signal<User | null>({
@@ -138,7 +161,7 @@ class CoursesServiceStub {
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal(200),
-      reload: () => true,
+      reload: (): boolean => true,
     } as unknown as HttpResourceRef<CourseCohortPageResponse | undefined>;
   }
 }
@@ -149,17 +172,20 @@ describe('CourseListPageComponent', () => {
   let compiled: HTMLElement;
   let coursesService: CoursesServiceStub;
   let authService: AuthServiceStub;
+  let accountingService: AccountingServiceStub;
   let router: Router;
 
   beforeEach(async () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
+    accountingService = new AccountingServiceStub();
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
       providers: [
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
         { provide: AuthService, useValue: authService },
+        { provide: AccountingService, useValue: accountingService },
       ],
     }).compileComponents();
 
@@ -323,7 +349,7 @@ describe('CourseListPageComponent', () => {
       expect(facade.pageSize()).toBe(100);
     });
 
-    it('opens the course world with the cohort id', () => {
+    it('opens the course cohort detail with the cohort id', () => {
       let navigated: unknown[] = [];
       router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
         navigated = [...commands];
@@ -332,7 +358,7 @@ describe('CourseListPageComponent', () => {
 
       studentEl.querySelector<HTMLElement>('app-student-course-card generic-button')!.click();
 
-      expect(navigated).toEqual(['/roadmap/play', 'cohort-201']);
+      expect(navigated).toEqual(['/courses', 'cohort-201']);
     });
 
     it('shows the spinner while the cohorts load', () => {

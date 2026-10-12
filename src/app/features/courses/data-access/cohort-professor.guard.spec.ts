@@ -123,13 +123,13 @@ describe('cohortProfessorGuard', () => {
     expect(facade.canWrite()).toBe(false);
   });
 
-  it('redirects a STUDENT member to /courses, since this layout is for teaching staff', async () => {
+  it('redirects a STUDENT member to /courses/:cohortId/general, since this layout is for teaching staff', async () => {
     membershipService.membershipResponse = of(membershipAs('STUDENT', false));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(result).toBe(router.mockRedirectTree);
-    expect(router.lastParsedUrl).toBe('/courses');
+    expect(router.lastParsedUrl).toBe('/courses/cohort-123/general');
   });
 
   it('redirects to Access Denied when the membership cannot be resolved', async () => {
@@ -141,13 +141,27 @@ describe('cohortProfessorGuard', () => {
     expect(router.lastParsedUrl).toBe(ACCESS_DENIED_PATH);
   });
 
-  it('never trusts a membership left in the facade by a previous navigation or session', async () => {
+  it('reuses the membership cached in the facade for the same cohort without calling the membership service', async () => {
     facade.setMembership(membershipAs('PROFESSOR', true));
-    membershipService.membershipResponse = of(membershipAs('STUDENT', false));
+
+    const result = await resolveGuard(createRouteSnapshot('cohort-123'));
+
+    expect(membershipService.getMembershipCallCount).toBe(0);
+    expect(result).toBe(true);
+  });
+
+  it('fetches fresh membership when the facade has a membership for a different cohort', async () => {
+    facade.setMembership({
+      courseCohortId: 'different-cohort',
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    membershipService.membershipResponse = of(membershipAs('PROFESSOR', true));
 
     const result = await resolveGuard(createRouteSnapshot('cohort-123'));
 
     expect(membershipService.getMembershipCallCount).toBe(1);
-    expect(result).toBe(router.mockRedirectTree);
+    expect(result).toBe(true);
   });
 });

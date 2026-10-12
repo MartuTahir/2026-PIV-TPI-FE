@@ -1,12 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  Injector,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
@@ -21,8 +14,9 @@ import {
   GenericTabs,
 } from '@2026-p4-fe/ui';
 
-import { CourseStatsService } from '../../../accounting/data-access/course-stats.service';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { CourseBalance } from '../../../accounting/data-access/accounting.models';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CourseBaseResponse, CreateCourseBaseRequest } from '../../data-access/course-base.models';
 import {
   CloneCourseCohortRequest,
@@ -97,6 +91,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (chatOpened)="openCourseChat($event)"
+            (homeClicked)="onHomeClicked()"
           />
         }
       </section>
@@ -207,6 +202,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
               @for (cohort of cohorts(); track cohort.id) {
                 <app-cohort-card
                   [cohort]="cohort"
+                  [currentUser]="currentUser()"
                   (viewCohort)="onViewCohort($event)"
                   (manageCohort)="onManageCohort($event)"
                   (cloneCohort)="onCloneCohort($event)"
@@ -355,8 +351,9 @@ export class CourseListPageComponent {
   private readonly service = inject(CoursesService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
+  readonly currentUser = this.auth.currentUser;
   private readonly appearance = inject(AppearanceService);
-  private readonly injector = inject(Injector);
+  private readonly accounting = inject(AccountingService);
 
   /**
    * Students see the redesigned variant; every other role keeps the
@@ -367,14 +364,28 @@ export class CourseListPageComponent {
   );
 
   /**
-   * Courses of the student variant: the cohorts of the authenticated user,
-   * from the same `/me` response the facade already loads. The gamified
-   * extras (progress, level, lives, pending) have no contract yet.
+   * Courses of the student variant: active and archived cohorts of the authenticated user,
+   * enriched with accounting / gamification stats.
    */
   readonly studentCourses = computed(() => {
-    // Read lazily: the accounting only loads for students, who are the only ones that get here.
-    const stats = this.injector.get(CourseStatsService).statsByCourse();
-    return this.facade.cohorts().map(c => toStudentCourse(c, stats.get(c.id) ?? null));
+    if (!this.isStudentView()) {
+      return [];
+    }
+    const cohorts = this.facade.cohorts();
+    const accountingData = this.accounting.userAccounting.value();
+    const courseAccountingMap = new Map<string, CourseBalance>();
+    accountingData?.courses.forEach(c => {
+      courseAccountingMap.set(c.courseId, c);
+    });
+
+    const currentUser = this.auth.currentUser();
+
+    return cohorts
+      .filter(cohort => cohort.status === 'ACTIVE' || cohort.status === 'ARCHIVED')
+      .map(cohort => {
+        const acc = courseAccountingMap.get(cohort.id);
+        return toStudentCourse(cohort, acc, undefined, undefined, currentUser);
+      });
   });
 
   /** Appearance wording of the card action (mock formal/gamer labels). */
@@ -451,14 +462,19 @@ export class CourseListPageComponent {
     this.facade.reload();
   }
 
-  /** Student card action: opens the course worlds hub, whose `:id` is the cohort id. */
+  /** Student card action: opens the course overview page for the cohort. */
   openStudentCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    void this.router.navigate(['/courses', cohortId]);
   }
 
   /** Opens the people of this course the student can talk to. */
   openCourseChat(cohortId: string): void {
     void this.router.navigate(['/courses', cohortId, 'chat']);
+  }
+
+  /** Navigates home/dashboard from student breadcrumb. */
+  onHomeClicked(): void {
+    void this.router.navigate(['/dashboard']);
   }
 
   /** Navigates to the cohort detail overview page. */
