@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -39,6 +40,7 @@ class CoursesServiceStub {
     vi.fn<
       (id: string, payload: UpdateCohortConfigurationRequest) => Observable<CourseCohortDetail>
     >();
+  deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
 }
 
 describe('CohortSettingsPageComponent', () => {
@@ -46,6 +48,7 @@ describe('CohortSettingsPageComponent', () => {
   let component: CohortSettingsPageComponent;
   let facade: CohortContextFacade;
   let service: CoursesServiceStub;
+  let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let requestedCohortId = '';
   let requestedAiEnabled: boolean | undefined;
@@ -106,12 +109,16 @@ describe('CohortSettingsPageComponent', () => {
       imports: [CohortSettingsPageComponent],
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
       ],
     }).compileComponents();
+
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     facade = TestBed.inject(CohortContextFacade);
     facade.setCohort(cohort);
@@ -593,13 +600,38 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.cohortName()).toBe('Comisión 1');
   });
 
+  it('deactivates the cohort and navigates back to courses list', () => {
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+    fixture.detectChanges();
+
+    expect(service.deactivateCourseCohort).toHaveBeenCalledWith('cohort-1');
+    expect(cohortList.reload).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+    expect(component.isDeleteModalOpen()).toBe(false);
+  });
+
+  it('displays error when deactivating cohort fails', () => {
+    service.deactivateCourseCohort.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 })),
+    );
+    component.isDeleteModalOpen.set(true);
+    component.confirmDeactivateDraft();
+    fixture.detectChanges();
+
+    expect(component.deleteError()).toContain('No se pudo dar de baja el curso.');
+    expect(component.isDeleting()).toBe(false);
+  });
+
   it('does nothing when there is no active cohort', () => {
     facade.setCohort(null);
 
     component.save({ settings: { displayName: 'Otra' } });
     component.archiveCohort();
+    component.confirmDeactivateDraft();
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
     expect(service.archiveCourseCohort).not.toHaveBeenCalled();
+    expect(service.deactivateCourseCohort).not.toHaveBeenCalled();
   });
 });

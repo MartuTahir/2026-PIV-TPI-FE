@@ -102,6 +102,25 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
   }
 }
 
+function deleteCohortErrorMessage(error: HttpErrorResponse): string {
+  const body: unknown = error.error;
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'message' in body &&
+    typeof body.message === 'string'
+  ) {
+    return body.message;
+  }
+  if (error.status === 403) {
+    return 'No tenés permisos para dar de baja este curso.';
+  }
+  if (error.status === 409) {
+    return 'No se puede dar de baja el curso en su estado actual.';
+  }
+  return 'No se pudo dar de baja el curso. Intentá nuevamente en unos minutos.';
+}
+
 /** Settings container for lifecycle operations on the current Course Cohort. */
 @Component({
   selector: 'app-cohort-settings-page',
@@ -208,7 +227,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
       }
 
       @if (deleteError()) {
-        <generic-callout tone="red" title="No se pudo dar de baja el borrador">
+        <generic-callout tone="red" title="No se pudo dar de baja el curso">
           <p>{{ deleteError() }}</p>
         </generic-callout>
       }
@@ -248,14 +267,14 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
                   Clonar este curso
                 </generic-button>
 
-                @if (isDraft() && facade.canWrite()) {
+                @if (cohort()?.status !== 'ARCHIVED' && facade.canWrite()) {
                   <generic-button
                     variant="danger"
                     size="sm"
                     [disabled]="isDeleting()"
                     (click)="openDeleteModal()"
                   >
-                    Dar de baja borrador
+                    Dar de baja este curso
                   </generic-button>
                 }
               </div>
@@ -378,16 +397,16 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
         </div>
       </generic-modal>
 
-      <!-- Modal de Confirmación para Dar de Baja Borrador -->
+      <!-- Modal de Confirmación para Dar de Baja Curso -->
       <generic-modal
         [(open)]="isDeleteModalOpen"
-        title="Dar de baja borrador"
-        subtitle="Esta acción eliminará el borrador del curso y no se puede deshacer."
+        title="Dar de baja curso"
+        subtitle="Esta acción desactivará el curso y no estará disponible para cursar."
         size="sm"
         [dismissable]="!isDeleting()"
       >
         <p class="modal-message">
-          ¿Confirmás que querés dar de baja el borrador de
+          ¿Confirmás que querés dar de baja el curso
           <strong>{{ cohortName() }}</strong>
           ?
         </p>
@@ -400,7 +419,7 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
             [disabled]="isDeleting()"
             (click)="confirmDeactivateDraft()"
           >
-            {{ isDeleting() ? 'Eliminando...' : 'Dar de baja' }}
+            {{ isDeleting() ? 'Dando de baja...' : 'Dar de baja curso' }}
           </generic-button>
         </div>
       </generic-modal>
@@ -427,9 +446,9 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
     .settings-page {
       display: grid;
-      gap: 1.5rem;
-      max-width: 80rem;
-      margin: 0 auto;
+      gap: 1.25rem;
+      width: 100%;
+      max-width: 100%;
     }
 
     h2,
@@ -458,16 +477,22 @@ function configurationErrorMessage(error: HttpErrorResponse): string {
 
     .settings-content-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 350px;
       gap: 1.5rem;
       align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .settings-content-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .settings-form-column {
       background: var(--tpi-surface);
       border: 1px solid var(--tpi-border);
       border-radius: 12px;
-      padding: 1.5rem;
+      padding: 1.25rem 1.5rem;
     }
 
     .settings-side-column {
@@ -826,7 +851,7 @@ export class CohortSettingsPageComponent {
   }
 
   openDeleteModal(): void {
-    if (!this.isDraft() || !this.facade.canWrite()) return;
+    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
     this.deleteError.set('');
     this.isDeleteModalOpen.set(true);
   }
@@ -839,7 +864,7 @@ export class CohortSettingsPageComponent {
 
   confirmDeactivateDraft(): void {
     const current = this.cohort();
-    if (!current || !this.isDraft() || !this.facade.canWrite()) return;
+    if (!current || current.status === 'ARCHIVED' || !this.facade.canWrite()) return;
     this.isDeleting.set(true);
     this.deleteError.set('');
     this.service
@@ -852,9 +877,7 @@ export class CohortSettingsPageComponent {
           void this.router.navigate(['/courses']);
         },
         error: (error: HttpErrorResponse) => {
-          this.deleteError.set(
-            activationErrorMessage(error) || 'No se pudo dar de baja el borrador.',
-          );
+          this.deleteError.set(deleteCohortErrorMessage(error));
         },
       });
   }

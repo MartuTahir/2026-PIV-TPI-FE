@@ -62,39 +62,21 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       <fieldset class="group">
         <legend>Identificación</legend>
 
-        <generic-input
-          label="Nombre del curso"
-          [placeholder]="courseBaseName() || 'Nombre del curso'"
-          [error]="displayNameError()"
-          [disabled]="locked()"
-          [(value)]="displayName"
-        />
-        <p class="hint">
-          Si lo dejás vacío se muestra el nombre de la materia{{
-            courseBaseName() ? ' (' + courseBaseName() + ')' : ''
-          }}.
-        </p>
-
-        <generic-input
-          label="Descripción corta"
-          placeholder="Breve resumen de la materia / curso (se ve en las tarjetas)"
-          [maxlength]="150"
-          [disabled]="locked()"
-          [(value)]="shortDescription"
-        />
-
-        <generic-textarea
-          label="Descripción larga"
-          placeholder="Detalles de cursada, requisitos, contenidos o modalidad (se ve en el encabezado)."
-          [maxLength]="descriptionMaxLength"
-          [showCount]="true"
-          [rows]="4"
-          [disabled]="locked()"
-          [(value)]="longDescription"
-        />
-
         <div class="two-columns">
-          <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
+          <div>
+            <generic-input
+              label="Nombre del curso"
+              [placeholder]="courseBaseName() || 'Nombre del curso'"
+              [error]="displayNameError()"
+              [disabled]="locked()"
+              [(value)]="displayName"
+            />
+            <p class="hint">
+              Si lo dejás vacío se muestra el nombre de la materia{{
+                courseBaseName() ? ' (' + courseBaseName() + ')' : ''
+              }}.
+            </p>
+          </div>
 
           <generic-select
             label="Quién puede ver el curso"
@@ -104,6 +86,28 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             (valueChange)="onVisibilityChange($event)"
           />
         </div>
+
+        <div class="two-columns">
+          <generic-input
+            label="Descripción corta"
+            placeholder="Breve resumen de la materia / curso (se ve en las tarjetas)"
+            [maxlength]="150"
+            [disabled]="locked()"
+            [(value)]="shortDescription"
+          />
+
+          <generic-textarea
+            label="Descripción larga"
+            placeholder="Detalles de cursada, requisitos, contenidos o modalidad (se ve en el encabezado)."
+            [maxLength]="descriptionMaxLength"
+            [showCount]="true"
+            [rows]="3"
+            [disabled]="locked()"
+            [(value)]="longDescription"
+          />
+        </div>
+
+        <app-cohort-color-picker [disabled]="locked()" [(color)]="color" />
 
         <generic-input
           label="Etiquetas / Tags (separados por coma)"
@@ -140,15 +144,24 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       <fieldset class="group">
         <legend>Cursada</legend>
 
-        <generic-select
-          label="Modalidad"
-          [options]="modalityOptions"
-          [disabled]="locked()"
-          [value]="selectsReady() ? modality() : ''"
-          (valueChange)="modality.set($event)"
-        />
-
         <div class="two-columns">
+          <generic-select
+            label="Modalidad"
+            [options]="modalityOptions"
+            [disabled]="locked()"
+            [value]="selectsReady() ? modality() : ''"
+            (valueChange)="modality.set($event)"
+          />
+          <generic-input
+            label="Aula / Espacio o enlace de reunión"
+            placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
+            [error]="classroomError()"
+            [disabled]="locked()"
+            [(value)]="classroom"
+          />
+        </div>
+
+        <div class="four-columns">
           <generic-input
             label="Fecha de inicio"
             type="date"
@@ -162,9 +175,6 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             [disabled]="locked()"
             [(value)]="endDate"
           />
-        </div>
-
-        <div class="two-columns">
           <generic-input
             label="Horario desde"
             type="time"
@@ -179,20 +189,12 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             [(value)]="endTime"
           />
         </div>
-
-        <generic-input
-          label="Aula / Espacio o enlace de reunión"
-          placeholder="Ej. Aula 304 / https://meet.google.com/xyz"
-          [error]="classroomError()"
-          [disabled]="locked()"
-          [(value)]="classroom"
-        />
       </fieldset>
 
       <fieldset class="group">
         <legend>Inscripción</legend>
 
-        <div class="two-columns">
+        <div class="three-columns">
           <generic-input
             label="Inscripción desde"
             type="date"
@@ -206,23 +208,19 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
             [disabled]="locked()"
             [(value)]="enrollmentDeadline"
           />
+          <generic-input
+            label="Cupo máximo de alumnos"
+            type="number"
+            placeholder="Sin límite"
+            [error]="maxStudentsError()"
+            [disabled]="locked()"
+            [(value)]="maxStudents"
+          />
         </div>
         <p class="hint">
           Fuera de este período no se aceptan inscripciones con el código de invitación. Si no lo
-          definís, los alumnos pueden inscribirse mientras el curso esté activo.
-        </p>
-
-        <generic-input
-          label="Cupo máximo de alumnos"
-          type="number"
-          placeholder="Sin límite"
-          [error]="maxStudentsError()"
-          [disabled]="locked()"
-          [(value)]="maxStudents"
-        />
-        <p class="hint">
-          Cuenta los alumnos inscriptos y las solicitudes pendientes. Dejalo vacío para no limitar
-          (hasta {{ maxStudentsLimit }}).
+          definís, los alumnos pueden inscribirse mientras el curso esté activo (hasta
+          {{ maxStudentsLimit }}).
         </p>
       </fieldset>
 
@@ -283,13 +281,13 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
   styles: `
     .settings-form {
       display: grid;
-      gap: 1.5rem;
-      max-width: 40rem;
+      gap: 1.15rem;
+      width: 100%;
     }
 
     .group {
       display: grid;
-      gap: 1rem;
+      gap: 0.75rem;
       margin: 0;
       padding: 0;
       border: 0;
@@ -307,7 +305,7 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
 
     .hint,
     .status {
-      margin: -0.5rem 0 0;
+      margin: -0.35rem 0 0;
       font-size: 0.8rem;
       color: var(--text-muted);
     }
@@ -319,7 +317,21 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
     .two-columns {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .three-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 0.85rem;
+      align-items: start;
+    }
+
+    .four-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 0.85rem;
       align-items: start;
     }
 
@@ -329,8 +341,19 @@ import { CohortGeneralLinksComponent } from '../cohort-general-links/cohort-gene
       gap: 0.75rem;
     }
 
+    @media (max-width: 48rem) {
+      .four-columns {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .three-columns {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 36rem) {
-      .two-columns {
+      .two-columns,
+      .four-columns {
         grid-template-columns: 1fr;
       }
 
