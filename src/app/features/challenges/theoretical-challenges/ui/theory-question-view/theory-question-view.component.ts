@@ -79,7 +79,9 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
 
       @switch (type()) {
         @case ('MULTIPLE_CHOICE') {
+          <!-- The statement names the radio group; the header already shows it. -->
           <generic-multiple-choice
+            class="named-choice"
             [question]="statement()"
             [options]="multipleChoiceOptions()"
             [disabled]="true"
@@ -213,6 +215,7 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
 
         @if (type() === 'CALCULATED_MULTIPLE_CHOICE') {
           <generic-multiple-choice
+            class="named-choice"
             [question]="statement()"
             [options]="calculatedOptions()"
             [disabled]="true"
@@ -241,6 +244,16 @@ const CLOZE_TRUE_FALSE_OPTIONS: GenericSelectOption[] = [
       .question-statement {
         margin: 0;
         font-weight: 600;
+      }
+
+      /* The statement only names the group for assistive technology: the header shows it. */
+      .named-choice ::ng-deep .question {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
 
       .question-meta {
