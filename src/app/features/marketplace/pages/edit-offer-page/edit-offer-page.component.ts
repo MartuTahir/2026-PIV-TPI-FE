@@ -1,3 +1,4 @@
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -54,6 +55,7 @@ import {
     OfferFormComponent,
     ManageForbiddenStateComponent,
     CourseClosedNoticeComponent,
+    TPipe,
   ],
   template: `
     @if (forbidden()) {
@@ -63,48 +65,55 @@ import {
         <app-offer-editor-head
           [courseId]="courseId()"
           [cohortName]="courseName()"
-          title="Editar oferta"
+          [title]="'marketplace.manage.editTitle' | t"
           [subtitle]="subtitle()"
           [disabled]="isSubmitting()"
         />
 
         @if (errorDetail(); as message) {
-          <generic-callout tone="danger" title="No pudimos guardar los cambios">
+          <generic-callout tone="danger" [title]="'marketplace.manage.editFailedTitle' | t">
             <p>{{ message }}</p>
-            <generic-button variant="ghost" size="sm" (click)="retry()">Reintentar</generic-button>
+            <generic-button variant="ghost" size="sm" (click)="retry()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
           </generic-callout>
         }
 
         @if (closed()) {
           <app-course-closed-notice audience="professor" />
         } @else if (professorReadOnly()) {
-          <generic-callout tone="info" title="Solo lectura">
-            Sos profesor de solo lectura de esta cohorte: solo el titular puede editar ofertas.
+          <generic-callout tone="info" [title]="'marketplace.manage.readOnlyTitle' | t">
+            {{ 'marketplace.manage.readOnlyEdit' | t }}
           </generic-callout>
         } @else if (contextFailed()) {
-          <generic-callout tone="danger" title="No pudimos cargar la cohorte">
-            <p>Sin eso no sabemos si podés editar ofertas acá.</p>
+          <generic-callout tone="danger" [title]="'marketplace.manage.cohortFailedTitle' | t">
+            <p>{{ 'marketplace.manage.cohortFailedEdit' | t }}</p>
             <generic-button variant="ghost" size="sm" (click)="retryContext()">
-              Reintentar
+              {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else if (catalog.isLoading() || !canMutate()) {
           <div class="loading-box">
             <generic-spinner
-              [label]="canMutate() ? 'Cargando oferta...' : 'Cargando la cohorte...'"
+              [label]="
+                (canMutate()
+                  ? 'marketplace.manage.loadingOffer'
+                  : 'marketplace.manage.loadingCohort'
+                ) | t
+              "
             />
           </div>
         } @else if (loadError(); as message) {
-          <generic-callout tone="danger" title="No pudimos cargar la oferta">
+          <generic-callout tone="danger" [title]="'marketplace.manage.offerLoadFailedTitle' | t">
             <p>{{ message }}</p>
             <generic-button variant="ghost" size="sm" (click)="catalog.reload()">
-              Reintentar
+              {{ 'marketplace.manage.retry' | t }}
             </generic-button>
           </generic-callout>
         } @else if (!offer()) {
           <generic-empty-state
-            title="No encontramos la oferta"
-            description="No hay ninguna oferta con id {{ offerId() }} en el catálogo del curso."
+            [title]="'marketplace.manage.offerNotFoundTitle' | t"
+            [description]="'marketplace.manage.offerNotFoundDescription' | t: { id: offerId() }"
           />
         } @else {
           <app-offer-form
@@ -147,6 +156,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EditOfferPageComponent {
+  private readonly i18n = inject(I18nPort);
   private readonly manageService = inject(CatalogManageService);
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
@@ -177,9 +187,12 @@ export class EditOfferPageComponent {
     this.context.retryCourse(this.courseId());
   }
 
-  readonly subtitle = computed(
-    () => `Los cambios se ven en la tienda de ${this.courseName() ?? 'la cohorte'} apenas guardás.`,
-  );
+  readonly subtitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.manage.editSubtitle', {
+      name: this.courseName() ?? this.i18n.t('marketplace.manage.cohortFallback'),
+    });
+  });
 
   /** Set when tpi-market itself rejects the request as `course-closed` (the cohort said open). */
   private readonly closedByServer = signal(false);
@@ -211,7 +224,12 @@ export class EditOfferPageComponent {
   readonly loadError = computed(() => {
     const error = this.catalog.error();
     if (!error || isMarketForbidden(error)) return undefined;
-    return marketErrorMessage(error, 'No pudimos cargar el catálogo del curso.');
+    this.i18n.lang();
+    return marketErrorMessage(
+      this.i18n,
+      error,
+      this.i18n.t('marketplace.manage.loadCatalogFallback'),
+    );
   });
 
   constructor() {
@@ -258,7 +276,7 @@ export class EditOfferPageComponent {
     this.manageService.update(this.courseId(), Number(this.offerId()), payload).subscribe({
       next: updated => {
         this.isSubmitting.set(false);
-        this.toast.success(`Guardaste los cambios de "${updated.customName}".`);
+        this.toast.success(this.i18n.t('marketplace.manage.saved', { name: updated.customName }));
         this.goBack();
       },
       error: (error: unknown) => {
@@ -267,7 +285,9 @@ export class EditOfferPageComponent {
         } else if (isMarketForbidden(error)) {
           this.submitForbidden.set(true);
         } else {
-          this.errorDetail.set(marketErrorMessage(error, 'No pudimos guardar los cambios.'));
+          this.errorDetail.set(
+            marketErrorMessage(this.i18n, error, this.i18n.t('marketplace.manage.saveFallback')),
+          );
           this.fieldErrors.set(mapApiError(error).fieldErrors);
         }
         this.isSubmitting.set(false);

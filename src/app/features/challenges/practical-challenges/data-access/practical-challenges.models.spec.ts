@@ -1,12 +1,10 @@
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   AttemptStatus,
-  CORRECTION_REASON_LABELS,
   ChallengeType,
   CorrectionReason,
   EvaluationStatus,
   EvaluationVerdict,
-  PRACTICAL_MODALITY_LABELS,
   SUPPORTED_PRACTICAL_MODALITIES,
   isSupportedModality,
 } from './practical-challenges.models';
@@ -26,7 +24,7 @@ describe('Practical challenge models', () => {
 
   it('has an end-user label for every modality', () => {
     for (const modality of Object.values(ChallengeType)) {
-      expect(PRACTICAL_MODALITY_LABELS[modality]).toBeTruthy();
+      expect(spanishI18n().has(`practicalLabels.modality.${modality}`)).toBe(true);
     }
   });
 
@@ -79,7 +77,7 @@ describe('Practical challenge models', () => {
       'RETRY_EXHAUSTED',
     ]);
     for (const reason of Object.values(CorrectionReason)) {
-      expect(CORRECTION_REASON_LABELS[reason]).toBeTruthy();
+      expect(spanishI18n().has(`practicalLabels.correctionReason.${reason}`)).toBe(true);
     }
   });
 });

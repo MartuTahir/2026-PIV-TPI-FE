@@ -1,12 +1,19 @@
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach } from 'vitest';
 
 import { ContentSummary } from '../../data-access/content-catalog.models';
 
 import { QuizListTableComponent, toQuizRows } from './quiz-list-table.component';
 
+const i18n = spanishI18n();
+
 describe('QuizListTableComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+  });
+
   const summary = (overrides: Partial<ContentSummary> = {}): ContentSummary => ({
     contentId: 'content-1',
     totalPoints: 100,
@@ -18,28 +25,28 @@ describe('QuizListTableComponent', () => {
 
   describe('toQuizRows (HU71)', () => {
     it('shows the total and the scale of a content on 10', () => {
-      const [row] = toQuizRows([summary({ gradeScale: 10 })]);
+      const [row] = toQuizRows(i18n, [summary({ gradeScale: 10 })]);
 
       expect(row.totalPoints).toBe('10,00');
       expect(row.gradeScale).toBe('0 a 10');
     });
 
     it('shows the total and the scale of a content on 100', () => {
-      const [row] = toQuizRows([summary({ gradeScale: 100 })]);
+      const [row] = toQuizRows(i18n, [summary({ gradeScale: 100 })]);
 
       expect(row.totalPoints).toBe('100,00');
       expect(row.gradeScale).toBe('0 a 100');
     });
 
     it('reads a content without a scale as one on 100 (CA3)', () => {
-      const [row] = toQuizRows([summary()]);
+      const [row] = toQuizRows(i18n, [summary()]);
 
       expect(row.totalPoints).toBe('100,00');
       expect(row.gradeScale).toBe('0 a 100');
     });
 
     it('keeps the content id and the rest of the columns', () => {
-      const [row] = toQuizRows([summary({ correction: 'DEFERRED', itemCount: 7 })]);
+      const [row] = toQuizRows(i18n, [summary({ correction: 'DEFERRED', itemCount: 7 })]);
 
       expect(row.contentId).toBe('content-1');
       expect(row.correction).toBe('Diferida');
@@ -49,7 +56,7 @@ describe('QuizListTableComponent', () => {
 
   describe('mode column (H7)', () => {
     it('shows Arcade for an arcade content and Clásico for a classic one', () => {
-      const rows = toQuizRows([
+      const rows = toQuizRows(i18n, [
         summary({ contentId: 'a', presentationMode: 'ARCADE' }),
         summary({ contentId: 'c', presentationMode: 'CLASSIC' }),
       ]);
@@ -58,7 +65,7 @@ describe('QuizListTableComponent', () => {
     });
 
     it('reads a content without a mode as classic', () => {
-      const [row] = toQuizRows([summary()]);
+      const [row] = toQuizRows(i18n, [summary()]);
 
       expect(row.mode).toBe('Clásico');
     });

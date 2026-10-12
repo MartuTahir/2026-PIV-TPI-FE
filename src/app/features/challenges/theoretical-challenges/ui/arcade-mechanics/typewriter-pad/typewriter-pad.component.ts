@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { MECHANICS_ART, MachineSkin } from '../machine-skin';
 import { MechanicSound } from '../mechanic-sound';
 
@@ -132,6 +132,8 @@ function prefersReducedMotion(): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TypewriterPadComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** The answer saved before, shown on the sheet when the pad reopens. */
   readonly value = input<string | null>(null);
 
@@ -303,7 +305,9 @@ export class TypewriterPadComponent {
    */
   private submit(): void {
     const text = this.typedText();
-    this.saved.set('Respuesta guardada: ' + (text || '(vacía)'));
+    this.saved.set(
+      this.i18n.t('typewriter.saved', { text: text || this.i18n.t('typewriter.empty') }),
+    );
     this.sound.bell();
     this.sound.carriageReturn();
     if (!this.reducedMotion()) {

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import { ParchmentPadComponent } from './parchment-pad.component';
 
@@ -43,7 +43,7 @@ describe('ParchmentPadComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ParchmentPadComponent],
-      providers: [provideFakeI18n()],
+      providers: [provideSpanishI18n()],
     });
   });
 

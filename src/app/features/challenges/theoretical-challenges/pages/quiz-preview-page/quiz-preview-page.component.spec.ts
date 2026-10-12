@@ -1,3 +1,4 @@
+import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -43,7 +44,11 @@ describe('QuizPreviewPageComponent', () => {
     viewFn.mockClear();
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: TeacherContentViewService, useValue: serviceStub }],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: TeacherContentViewService, useValue: serviceStub },
+      ],
     });
   });
 

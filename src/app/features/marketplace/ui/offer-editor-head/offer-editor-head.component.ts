@@ -1,6 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+
+import { I18nPort } from '../../../../core/i18n';
 
 /**
  * Head of the offer editor pages: a back link to the cohort's catalog, the page
@@ -100,6 +102,8 @@ import { RouterLink } from '@angular/router';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferEditorHeadComponent {
+  private readonly i18n = inject(I18nPort);
+
   readonly courseId = input.required<string>();
   /** Display name of the cohort, or null while it is unknown. */
   readonly cohortName = input<string | null>(null);
@@ -108,5 +112,8 @@ export class OfferEditorHeadComponent {
   /** A request is in flight: the link stays as text so the page cannot be left mid-way. */
   readonly disabled = input(false);
 
-  protected readonly backLabel = computed(() => this.cohortName() ?? 'Catálogo');
+  protected readonly backLabel = computed(() => {
+    this.i18n.lang();
+    return this.cohortName() ?? this.i18n.t('marketplace.manage.heading');
+  });
 }

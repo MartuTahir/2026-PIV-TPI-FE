@@ -1905,6 +1905,321 @@
       },
       "perExamAttemptsOne": "Por examen ({{ n }} intento)",
       "perExamAttemptsMany": "Por examen ({{ n }} intentos)"
+    },
+    "errors": {
+      "purchase": {
+        "CONNECTION": "No pudimos conectar con el mercado. Probá de nuevo en unos segundos.",
+        "GENERIC": "No pudimos procesar la compra.",
+        "ROLE_NOT_ALLOWED": "Tu rol no puede comprar en la vitrina de alumnos.",
+        "OFFER_GONE": "Esta oferta ya no está disponible.",
+        "OFFER_INACTIVE": "Esta oferta ya no está publicada.",
+        "OUT_OF_STOCK": "Se agotó el stock de esta oferta.",
+        "COURSE_CLOSED": "La cursada terminó: ya no se pueden hacer compras en este curso.",
+        "OFFER_EXPIRED": "Esta oferta ya venció.",
+        "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora."
+      },
+      "enrollment": {
+        "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
+        "NOT_ENROLLED_DESCRIPTION": "El mercado está reservado exclusivamente para estudiantes matriculados en este curso. No es posible realizar compras ni consultar ofertas sin cursar la materia.",
+        "NOT_ENROLLED_COURSE": "No estás cursando la materia \"{{ course }}\". El mercado de este curso está reservado únicamente para sus alumnos matriculados.",
+        "UNAVAILABLE_TITLE": "No se pudo verificar tu matrícula",
+        "UNAVAILABLE_DESCRIPTION": "El servicio de Cursos no respondió a tiempo. No se realizó ningún cargo ni reserva. Por favor, intentá nuevamente en unos momentos.",
+        "RETRY": "Reintentar verificación"
+      },
+      "market": {
+        "connect": "No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.",
+        "status": "La solicitud falló (estado {{ status }})."
+      },
+      "closedNotice": {
+        "title": "Curso cerrado",
+        "student": "La cursada terminó. Podés seguir viendo la vitrina y tus compras anteriores, pero ya no se pueden hacer compras nuevas.",
+        "professor": "La cursada terminó. El catálogo y las ventas quedan en solo lectura: no se pueden publicar ni editar ofertas."
+      },
+      "forbidden": {
+        "title": "No tenés permisos para gestionar esta vitrina",
+        "description": "Solo docentes del curso, gestores y administradores pueden gestionar su catálogo.",
+        "back": "Volver al Mercado"
+      }
+    },
+    "catalog": {
+      "types": {
+        "ALL": "Todo",
+        "SHIELD": "Escudos",
+        "BOOST_XP": "XP",
+        "BOOST_COINS": "Monedas",
+        "LIFE": "Vidas"
+      },
+      "error": {
+        "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
+        "serviceUnavailable": "Mercado no está disponible en este momento. Probá más tarde.",
+        "generic": "No pudimos abrir la vitrina. Volvé a intentarlo."
+      },
+      "thisCourse": "este curso",
+      "chooseCourseTitle": "Elegí un curso para abrir su vitrina",
+      "chooseCourseBody": "Cada curso tiene su propio mercado. Elegí uno para ver su vitrina.",
+      "chooseCourse": "Elegir curso",
+      "heroTitle": "Equipate para tu próxima misión",
+      "heroBody": "Explorá las recompensas, compará sus efectos y elegí cómo potenciar tu recorrido.",
+      "searchLabel": "Buscar recompensas",
+      "searchPlaceholder": "Buscá por nombre o efecto",
+      "opening": "Abriendo la vitrina...",
+      "openFailedTitle": "No pudimos abrir la vitrina",
+      "retry": "Reintentar",
+      "emptyTitle": "La vitrina de {{ name }} está vacía.",
+      "emptyDescription": "Cuando tu profesor publique recompensas, vas a verlas acá.",
+      "rewardOne": "recompensa",
+      "rewardMany": "recompensas",
+      "affordable": "· te alcanza para",
+      "typeLabel": "Tipo de recompensa",
+      "viewLabel": "Vista de las recompensas",
+      "noMatch": "Nada coincide con esa búsqueda.",
+      "clear": "Limpiar filtros",
+      "noun": "recompensas"
+    },
+    "manage": {
+      "category": {
+        "all": "Todas",
+        "SHIELD": "Escudos",
+        "BOOST_XP": "Potenciadores de XP",
+        "BOOST_COINS": "Potenciadores de monedas",
+        "LIFE": "Vidas extra"
+      },
+      "status": {
+        "ALL": "Todas",
+        "ACTIVE": "Activas",
+        "INACTIVE": "Pausadas",
+        "EXPIRED": "Vencidas"
+      },
+      "subtitle": "Escudos, potenciadores y vidas que tus alumnos pueden comprar con sus monedas.",
+      "readOnlySubtitle": "Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.",
+      "closedSubtitle": "Estás viendo la vitrina de una cursada terminada, en solo lectura.",
+      "heading": "Catálogo",
+      "backToShowcases": "Vitrinas",
+      "publish": "Publicar oferta",
+      "loadingOffers": "Cargando ofertas...",
+      "loadFailedTitle": "No pudimos cargar el catálogo",
+      "retry": "Reintentar",
+      "emptyTitle": "Esta vitrina está vacía.",
+      "emptyDescription": "Tus alumnos todavía no tienen nada para comprar.",
+      "publishFirst": "Publicar la primera oferta",
+      "statOffers": "Ofertas",
+      "statActive": "Activas",
+      "statSold": "Unidades vendidas",
+      "statCoins": "Monedas gastadas",
+      "searchPlaceholder": "Buscá por nombre o efecto",
+      "statusLabel": "Estado de la oferta",
+      "viewLabel": "Vista de las ofertas",
+      "noMatch": "Ninguna oferta coincide con esos filtros.",
+      "clear": "Limpiar filtros",
+      "noun": "ofertas",
+      "countOne": "1 oferta",
+      "countMany": "{{ count }} ofertas",
+      "loadCatalogFallback": "No pudimos cargar el catálogo del curso.",
+      "toggleFallback": "No pudimos actualizar la oferta.",
+      "backInStore": "\"{{ name }}\" vuelve a estar en la tienda.",
+      "removedFromStore": "\"{{ name }}\" se sacó de la tienda. Los que ya la compraron la conservan.",
+      "cohortFallback": "la cohorte",
+      "publishTitle": "Publicar oferta",
+      "publishSubtitle": "Sumá una oferta nueva a la vitrina de {{ name }}.",
+      "publishFailedTitle": "No pudimos publicar la oferta",
+      "readOnlyTitle": "Solo lectura",
+      "readOnlyPublish": "Sos profesor de solo lectura de esta cohorte: solo el titular puede publicar ofertas.",
+      "cohortFailedTitle": "No pudimos cargar la cohorte",
+      "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
+      "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
+      "loadingTemplates": "Cargando plantillas...",
+      "loadingCohort": "Cargando la cohorte...",
+      "templatesFailedTitle": "No pudimos cargar las plantillas",
+      "templatesFallback": "No pudimos cargar las plantillas base.",
+      "publishFallback": "No pudimos publicar la oferta.",
+      "inCohort": " de {{ name }}",
+      "savedUnpublished": "\"{{ name }}\" quedó guardada en la vitrina{{ cohort }}, sin publicar.",
+      "pauseFailed": "Publicamos \"{{ name }}\", pero no pudimos pausarla. Pausala desde el catálogo.",
+      "published": "\"{{ name }}\" ya está en la vitrina{{ cohort }}.",
+      "editTitle": "Editar oferta",
+      "editSubtitle": "Los cambios se ven en la tienda de {{ name }} apenas guardás.",
+      "editFailedTitle": "No pudimos guardar los cambios",
+      "readOnlyEdit": "Sos profesor de solo lectura de esta cohorte: solo el titular puede editar ofertas.",
+      "loadingOffer": "Cargando oferta...",
+      "offerLoadFailedTitle": "No pudimos cargar la oferta",
+      "offerNotFoundTitle": "No encontramos la oferta",
+      "offerNotFoundDescription": "No hay ninguna oferta con id {{ id }} en el catálogo del curso.",
+      "saveFallback": "No pudimos guardar los cambios.",
+      "saved": "Guardaste los cambios de \"{{ name }}\"."
+    },
+    "misc": {
+      "list": {
+        "defaultHeading": "Vitrinas",
+        "defaultSubtitle": "Lo que cada cohorte puede comprar con sus monedas. Elegí una para publicar o editar ofertas.",
+        "studentHeading": "Economía",
+        "studentSubtitle": "Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.",
+        "market": "Mercado",
+        "scopeActive": "Activas",
+        "scopeAll": "Todas",
+        "scopeLabel": "Qué cohortes mostrar",
+        "viewCohorts": "Vista de las cohortes",
+        "viewCourses": "Vista de los cursos",
+        "nounCourses": "cursos",
+        "nounCohorts": "cohortes",
+        "loadingAria": "Cargando tus {{ noun }}",
+        "loadFailedTitle": "No pudimos cargar tus {{ noun }}",
+        "loadFailedDescription": "Revisá tu conexión e intentá de nuevo.",
+        "retry": "Reintentar",
+        "noCoursesTitle": "No tenés cursos activos",
+        "noCoursesDescription": "Cuando estés inscripto en un curso, vas a poder entrar a su mercado desde acá.",
+        "toMyClasses": "Ir a mis clases",
+        "noActiveTitle": "No tenés cohortes activas",
+        "noActiveDescription": "Las cohortes en borrador o archivadas siguen disponibles en la lista completa.",
+        "seeAll": "Ver todas las cohortes",
+        "noCohortsTitle": "No tenés cohortes asociadas",
+        "noCohortsDescription": "Todavía no tenés ninguna cohorte para gestionar.",
+        "toMyCourses": "Ir a mis cursos",
+        "regionEnter": "Cursos para entrar al mercado",
+        "regionManage": "Cohortes disponibles para gestionar",
+        "paginationAria": "Paginación de {{ noun }}",
+        "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
+        "previousAria": "Página anterior",
+        "previous": "Anterior",
+        "nextAria": "Página siguiente",
+        "next": "Siguiente",
+        "statusCourseOne": "{{ total }} curso",
+        "statusCourseMany": "{{ total }} cursos"
+      },
+      "vitrina": {
+        "status": {
+          "ACTIVE": "Activa",
+          "DRAFT": "Borrador",
+          "ARCHIVED": "Archivada"
+        },
+        "readOnly": "Solo lectura",
+        "activeOfferOne": "oferta activa",
+        "activeOfferMany": "ofertas activas",
+        "pausedOne": "pausada o vencida",
+        "pausedMany": "pausadas o vencidas",
+        "noOffers": "Todavía no publicaste ofertas",
+        "summaryUnavailable": "Resumen no disponible",
+        "progressAria": "Avance de la cursada",
+        "build": "Armar vitrina",
+        "manage": "Gestionar vitrina",
+        "view": "Ver vitrina",
+        "courseFinished": "Cursada terminada",
+        "startsOn": "Arranca el {{ date }}",
+        "role": {
+          "GESTOR": "Gestor",
+          "PROFESSOR": "Profesor",
+          "PROFESSOR_READ_ONLY": "Profesor · lectura"
+        },
+        "timeline": {
+          "finished": "Finalizada",
+          "startsTomorrow": "Empieza mañana",
+          "startsIn": "Empieza en {{ days }} días",
+          "endsToday": "En curso · termina hoy",
+          "oneDayLeft": "En curso · falta 1 día",
+          "daysLeft": "En curso · faltan {{ days }} días"
+        },
+        "updated": {
+          "today": "Actualizada hoy",
+          "yesterday": "Actualizada ayer",
+          "daysAgo": "Actualizada hace {{ days }} días",
+          "on": "Actualizada el {{ date }}"
+        },
+        "block": {
+          "ARCHIVED": "Archivado",
+          "READ_ONLY": "Solo lectura"
+        },
+        "shop": {
+          "affordable": "Te alcanza para",
+          "affordableOf": "de {{ total }}",
+          "cheapest": "La más barata cuesta",
+          "publishedOne": "recompensa publicada",
+          "publishedMany": "recompensas publicadas",
+          "empty": "Sin recompensas publicadas",
+          "unavailable": "Recompensas no disponibles",
+          "balanceUnavailable": "Saldo no disponible",
+          "enter": "Entrar al mercado",
+          "see": "Ver mercado",
+          "ofCourse": "de {{ name }}",
+          "coinOne": "moneda",
+          "coinMany": "monedas"
+        }
+      },
+      "header": {
+        "market": "Mercado",
+        "subtitle": "Lo que compres acá se usa solo en este curso.",
+        "walletTitle": "Ver movimientos en el Banco",
+        "sectionsAria": "Secciones del mercado del curso",
+        "course": "Curso",
+        "coinOne": "moneda",
+        "coinMany": "monedas",
+        "section": {
+          "showcase": "Vitrina",
+          "auctions": "Subastas",
+          "goals": "Metas colaborativas",
+          "inventory": "Mi inventario"
+        }
+      },
+      "comingSoon": {
+        "auctionsTitle": "No hay subastas abiertas en este curso.",
+        "auctionsDescription": "Cuando tu profesor abra una, vas a poder ofertar tus monedas acá.",
+        "goalsTitle": "Todavía no hay metas colaborativas.",
+        "goalsDescription": "Son objetivos que la cohorte completa en equipo, juntando monedas entre todos.",
+        "defaultTitle": "Próximamente en este curso",
+        "defaultDescription": "Esta sección del mercado todavía no está disponible."
+      },
+      "inventory": {
+        "unavailableTitle": "Inventario no disponible",
+        "unavailableDescription": "Esta sección es exclusiva para alumnos inscriptos en el curso.",
+        "toShowcase": "Ir a la vitrina",
+        "loading": "Cargando tu inventario...",
+        "loadFailedTitle": "No pudimos cargar tu inventario",
+        "loadFailedDescription": "Volvé a intentarlo en unos segundos.",
+        "retry": "Reintentar",
+        "emptyTitle": "Todavía no tenés ítems en este curso",
+        "emptyDescription": "Lo que compres en la vitrina del curso aparece acá.",
+        "listAria": "Ítems de tu inventario en este curso",
+        "boughtOn": "· comprado el {{ date }}",
+        "type": {
+          "SHIELD": "Escudo",
+          "BOOST_XP": "Potenciador de XP",
+          "BOOST_COINS": "Potenciador de monedas",
+          "LIFE": "Vida extra",
+          "LOOT_CHEST": "Cofre"
+        },
+        "status": {
+          "AVAILABLE": "Disponible",
+          "EQUIPPED": "Equipado",
+          "RESERVED": "Reservado",
+          "CONSUMED": "Consumido"
+        }
+      },
+      "offerPage": {
+        "unavailableTitle": "Oferta no disponible",
+        "unavailableDescription": "Esta oferta no existe o ya no se encuentra disponible.",
+        "backToShowcase": "Volver a la vitrina",
+        "noAccessTitle": "Sin acceso",
+        "noAccess": "No tenés acceso a esta oferta.",
+        "errorTitle": "Error",
+        "loadFailed": "No pudimos cargar la oferta.",
+        "retry": "Reintentar",
+        "loading": "Cargando la oferta…"
+      },
+      "statusToggle": {
+        "confirmTitle": "¿Desactivar esta oferta?",
+        "expired": "Vencida",
+        "active": "Activa",
+        "inactive": "Inactiva",
+        "deactivate": "Desactivar",
+        "activate": "Activar",
+        "deactivating": "Desactivando la oferta…",
+        "activating": "Activando la oferta…",
+        "expiredHint": "Publicá una oferta nueva para volver a venderla.",
+        "confirmBody": "«{{ name }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma configuración.",
+        "cancel": "Cancelar",
+        "confirm": "Sí, desactivar"
+      },
+      "templatePicker": {
+        "aria": "Tipo de ítem"
+      }
     }
   },
   "chat": {
@@ -6447,5 +6762,441 @@
   "avatarEditor": {
     "toMap": "Al mapa",
     "title": "Tu personaje"
+  },
+  "theoryBank": {
+    "errors": {
+      "item": {
+        "statement": {
+          "required": "El enunciado no puede estar vacío"
+        },
+        "type": {
+          "required": "El tipo de pregunta es obligatorio",
+          "deferred": "Este tipo de pregunta está diferido y todavía no se puede usar"
+        },
+        "payload": {
+          "required": "La configuración del contenido es obligatoria",
+          "inconsistent": "El contenido no corresponde al tipo de pregunta",
+          "multiple_choice": {
+            "options_min_size": "Debe ingresar al menos 2 opciones",
+            "options_must_be_text": "Todas las opciones deben ser texto",
+            "options_duplicated": "Hay opciones repetidas"
+          },
+          "true_false": {
+            "must_be_object": "La configuración de verdadero o falso no es válida"
+          },
+          "matching": {
+            "elements_must_be_text": "Todos los elementos deben ser texto",
+            "left_required": "Debe ingresar al menos un elemento a la izquierda",
+            "right_required": "Debe ingresar al menos un elemento a la derecha",
+            "duplicate_left_elements": "Existen elementos duplicados en la columna izquierda",
+            "duplicate_right_elements": "Existen elementos duplicados en la columna derecha"
+          },
+          "ordering": {
+            "items_min_size": "Debe ingresar al menos 2 elementos para ordenar",
+            "items_must_be_text": "Todos los elementos deben ser texto",
+            "items_duplicated": "Hay elementos repetidos"
+          },
+          "open_answer": {
+            "instructions_required": "Falta la consigna"
+          },
+          "short_answer": {
+            "must_be_object": "La configuración de respuesta corta no es válida"
+          },
+          "numeric": {
+            "must_be_object": "La configuración numérica no es válida"
+          },
+          "missing_word": {
+            "interaction_invalid": "El tipo de interacción no es válido",
+            "text_required": "El texto con marcadores de hueco es obligatorio",
+            "gaps_min_size": "Debe configurar al menos un hueco",
+            "gaps_marker_mismatch": "La cantidad de marcadores ___ no coincide con los huecos configurados",
+            "options_min_size": "Cada hueco debe tener al menos 2 opciones"
+          },
+          "drag_and_drop_image": {
+            "image_url_required": "Falta la imagen de fondo",
+            "image_url_invalid": "La dirección de la imagen no es válida"
+          },
+          "colliding_keys": "El contenido trae el mismo dato dos veces",
+          "option_ids": {
+            "must_be_text": "Los identificadores de las opciones tienen que ser texto",
+            "size_mismatch": "Tiene que haber un identificador por opción",
+            "blank": "Hay una opción sin identificador",
+            "too_long": "Un identificador de opción es demasiado largo",
+            "duplicated": "Hay identificadores de opción repetidos"
+          },
+          "cloze": {
+            "text_required": "El texto con los huecos no puede estar vacío",
+            "blanks_mismatch": "Tiene que haber una configuración por cada ___ del texto"
+          },
+          "calculated": {
+            "must_be_object": "La configuración de la pregunta calculada no es válida",
+            "formula_must_be_in_criterion": "La fórmula va en el criterio de corrección, no en el contenido",
+            "variables_required": "Tiene que declarar al menos una variable",
+            "too_many_variables": "Puede tener como máximo 10 variables",
+            "variable_duplicated": "Hay dos variables con el mismo nombre",
+            "variable_must_be_object": "Cada variable tiene que tener nombre, mínimo, máximo y tipo",
+            "variable_name_invalid": "El nombre de la variable no es válido: letras, números o guion bajo, sin empezar por número",
+            "variable_name_reserved": "Ese nombre está reservado para la fórmula (por ejemplo pi, e o sqrt)",
+            "variable_type_required": "Elegí si la variable es entera o decimal",
+            "variable_type_invalid": "El tipo de la variable no es válido",
+            "variable_range_invalid": "El mínimo tiene que ser un número menor que el máximo",
+            "variable_range_too_large": "Los límites de la variable son demasiado grandes (hasta 1.000.000.000)",
+            "variable_range_not_integer": "Una variable entera necesita límites enteros",
+            "variable_range_too_precise": "Una variable decimal admite hasta 2 decimales en sus límites",
+            "unused_variable_declared": "Hay variables declaradas que la fórmula no usa"
+          },
+          "calculated_simple": {
+            "single_variable_only": "La calculada simple tiene que tener exactamente una variable"
+          }
+        },
+        "criterion": {
+          "required": "El criterio de corrección es obligatorio",
+          "multiple_choice": {
+            "correct_index_required": "Debe marcar la opción correcta",
+            "correct_index_out_of_range": "La opción correcta seleccionada no es válida",
+            "scoring_mode_invalid": "El modo de corrección no es válido",
+            "weights_must_be_array": "Los pesos de las opciones no son válidos",
+            "weights_count_mismatch": "Tiene que haber un peso por opción",
+            "weights_out_of_range": "Cada peso tiene que ser un número entero entre -100 y 100 %",
+            "positive_weights_must_sum_100": "Las opciones correctas tienen que sumar 100 %",
+            "correct_indexes_required": "Marcá al menos una opción correcta",
+            "correct_indexes_out_of_range": "Una opción marcada como correcta no existe o está repetida"
+          },
+          "scoring": {
+            "must_be_object": "La configuración de corrección no es válida",
+            "floor_invalid": "La penalización tiene que ser 0 o -100 %"
+          },
+          "true_false": {
+            "correct_value_required": "Debe elegir si la afirmación es verdadera o falsa"
+          },
+          "matching": {
+            "pairs_required": "Debe definir los pares de correspondencia",
+            "duplicate_left": "Un elemento izquierdo no puede asociarse a dos derechos",
+            "unknown_left_element": "El par contiene un elemento izquierdo que no existe",
+            "unknown_right_element": "El par contiene un elemento derecho que no existe",
+            "unpaired_left_element": "Todos los elementos izquierdos deben estar emparejados"
+          },
+          "ordering": {
+            "order_required": "Debe definir el orden correcto",
+            "unknown_element": "El orden contiene un elemento que no existe",
+            "duplicate_element": "El orden repite un elemento",
+            "missing_element": "Al orden le falta un elemento"
+          },
+          "open_answer": {
+            "must_be_object": "La rúbrica no es válida",
+            "rubric_must_be_text": "La rúbrica tiene que ser texto"
+          },
+          "short_answer": {
+            "answers_min_size": "Debe ingresar al menos una respuesta válida",
+            "answers_must_be_text": "Todas las respuestas deben ser texto",
+            "answers_must_not_be_blank": "Las respuestas no pueden estar en blanco"
+          },
+          "numeric": {
+            "expected_value_required": "Debe ingresar un valor numérico esperado",
+            "tolerance_required": "Debe ingresar un margen de tolerancia",
+            "tolerance_negative": "La tolerancia no puede ser negativa"
+          },
+          "missing_word": {
+            "gaps_count_mismatch": "Los criterios de corrección no coinciden con los huecos",
+            "correct_index_out_of_range": "La opción correcta de un hueco está fuera de rango"
+          },
+          "colliding_keys": "El criterio de corrección trae el mismo dato dos veces",
+          "cloze": {
+            "blanks_required": "Tiene que haber al menos un hueco",
+            "unsupported_subtype": "El tipo de un hueco no es válido",
+            "total_points_required": "Falta el puntaje total",
+            "points_required": "Cada hueco necesita sus puntos",
+            "points_must_be_positive": "Los puntos de cada hueco tienen que ser mayores que 0",
+            "points_sum_mismatch": "Los puntos de los huecos tienen que sumar el total"
+          },
+          "calculated": {
+            "must_be_object": "El criterio de la pregunta calculada no es válido",
+            "formula_required": "Falta la fórmula",
+            "formula_too_long": "La fórmula es demasiado larga (hasta 500 caracteres)",
+            "formula_invalid": "La fórmula no es válida: revisá los operadores y los paréntesis",
+            "undeclared_variable_in_formula": "La fórmula usa una variable que no está declarada",
+            "formula_not_finite_in_range": "La fórmula no da un número válido con algunos valores de las variables (por ejemplo, divide por cero)",
+            "tolerance_required": "Falta la tolerancia",
+            "tolerance_negative": "La tolerancia no puede ser negativa",
+            "tolerance_positive_required": "Con resultados decimales, la tolerancia tiene que ser mayor que 0"
+          },
+          "calculated_simple": {
+            "formula_not_linear": "La calculada simple tiene que ser lineal, de la forma a * x + b"
+          },
+          "calculated_multiple_choice": {
+            "distractor_count_invalid": "La cantidad de distractores tiene que ser un entero de 2 a 5",
+            "distractors_not_distinct": "No se pueden armar distractores distintos entre sí y del correcto: cambiá los rangos o la fórmula"
+          }
+        },
+        "edit": {
+          "option_id_reused": "Una opción cambió a la vez su texto y si es correcta: ya es otra opción. Creá una pregunta nueva",
+          "teacher_review_in_immediate_content": "La pregunta está en un contenido de corrección inmediata y no puede pasar a corregirla un profesor"
+        }
+      },
+      "content": {
+        "wizard": {
+          "multiple_choice_only": "La pregunta está en un cuestionario del mago y tiene que seguir siendo de opción múltiple",
+          "min_options": "La pregunta está en un cuestionario del mago y necesita al menos 4 opciones",
+          "single_correct": "La pregunta está en un cuestionario del mago: tiene que tener una sola opción correcta, sin puntaje parcial",
+          "penalty_not_allowed": "La pregunta está en un cuestionario del mago: una respuesta incorrecta no puede restar puntos",
+          "attempts_in_progress": "Hay alumnos que ya respondieron esta pregunta en un cuestionario del mago que todavía no terminaron: no se puede cambiar cómo se corrige hasta que terminen. Podés corregir los textos, o recomponer el desafío para usar la pregunta arreglada"
+        }
+      }
+    },
+    "type": {
+      "MULTIPLE_CHOICE": "Opción múltiple",
+      "TRUE_FALSE": "Verdadero o falso",
+      "MATCHING": "Emparejamiento",
+      "ORDERING": "Ordenamiento",
+      "SHORT_ANSWER": "Respuesta corta",
+      "NUMERIC": "Numérica",
+      "MISSING_WORD": "Palabra faltante",
+      "RANDOM_MATCHING": "Emparejamiento aleatorio",
+      "OPEN_ANSWER": "Respuesta abierta",
+      "CLOZE": "Respuestas anidadas (Cloze)",
+      "CALCULATED": "Calculada",
+      "CALCULATED_SIMPLE": "Calculada simple",
+      "CALCULATED_MULTIPLE_CHOICE": "Calculada de opción múltiple"
+    },
+    "unexpected": "Ocurrió un error inesperado al procesar la solicitud",
+    "serverValidation": "Error de validación en el servidor"
+  },
+  "theoryBankUi": {
+    "title": "Banco de preguntas",
+    "countOne": "{{ n }} pregunta",
+    "countMany": "{{ n }} preguntas",
+    "generate": "Generar con IA",
+    "newQuestion": "Nueva pregunta",
+    "createdNumbered": "Pregunta #{{ id }} creada",
+    "created": "Pregunta creada",
+    "close": "Cerrar",
+    "searchLabel": "Buscar por enunciado",
+    "searchPlaceholder": "Ej.: encapsulamiento",
+    "search": "Buscar",
+    "clear": "Limpiar",
+    "typeLabel": "Tipo de pregunta",
+    "sortLabel": "Ordenar por",
+    "searching": "Buscando tus preguntas...",
+    "loadFailedTitle": "No pudimos traer el banco",
+    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "clearSearch": "Limpiar búsqueda",
+    "refreshFailedTitle": "No pudimos actualizar las preguntas",
+    "refreshFailedBody": "El servicio no respondió al filtrar. Probá de nuevo en unos segundos.",
+    "pagerLabel": "Paginación del banco",
+    "allTypes": "Todos los tipos",
+    "emptySearch": "Ninguna pregunta coincide con «{{ search }}»",
+    "emptyType": "No tenés preguntas de tipo {{ type }}",
+    "emptyBank": "Todavía no cargaste ninguna pregunta",
+    "emptyTryOther": "Probá con otras palabras o con otro tipo de pregunta.",
+    "emptyStart": "Cuando cargues una pregunta, va a aparecer acá con su número de versión.",
+    "sort": {
+      "newest": "Más nuevas primero",
+      "oldest": "Más antiguas primero",
+      "recentlyEdited": "Editadas más recientemente",
+      "leastRecentlyEdited": "Editadas hace más tiempo",
+      "statementAsc": "Enunciado de la A a la Z",
+      "statementDesc": "Enunciado de la Z a la A",
+      "mostVersions": "Con más versiones primero"
+    },
+    "table": {
+      "unused": "Sin usar",
+      "usedOne": "Usada en {{ n }} cuestionario",
+      "usedMany": "Usada en {{ n }} cuestionarios",
+      "version": "v{{ number }} de {{ total }}",
+      "empty": "No hay preguntas en esta página.",
+      "statement": "Enunciado",
+      "type": "Tipo",
+      "versionHeader": "Versión",
+      "usage": "Uso",
+      "lastEdit": "Última edición"
+    },
+    "pager": {
+      "defaultLabel": "Paginación",
+      "previous": "‹ Anterior",
+      "next": "Siguiente ›",
+      "status": "Página {{ page }} de {{ total }}"
+    },
+    "editor": {
+      "backToBank": "Volver al banco de preguntas",
+      "editTitle": "Editar pregunta",
+      "newTitle": "Nueva pregunta",
+      "version": "v{{ number }} de {{ total }}",
+      "discard": "Dar de baja",
+      "loading": "Cargando datos de la pregunta...",
+      "attention": "Atención",
+      "success": "Éxito",
+      "typeLabel": "Tipo de pregunta",
+      "cancel": "Cancelar",
+      "saving": "Guardando...",
+      "saveAs": "Guardar como v{{ number }}",
+      "create": "Crear pregunta",
+      "confirmTitle": "Confirmar Baja de Pregunta",
+      "identifier": "Identificador #{{ id }}",
+      "warningStrong": "Atención:",
+      "warningBefore": "Esta acción dará de",
+      "warningLogical": "baja lógica",
+      "warningAfter": "la pregunta del banco pedagógico.",
+      "detail": "La pregunta ya no estará disponible para nuevos cuestionarios, pero se preservarán intactas todas las versiones anteriores y entregas de alumnos asociadas.",
+      "discarding": "Dando de baja...",
+      "confirm": "Confirmar Baja",
+      "notFound": "La pregunta no existe o no es tuya.",
+      "loadFailed": "No se pudo cargar la pregunta",
+      "updated": "Pregunta actualizada exitosamente. Nueva versión creada: v{{ number }}.",
+      "discardFailed": "No se pudo dar de baja la pregunta"
+    }
+  },
+  "theoryQuestion": {
+    "true": "Verdadero",
+    "false": "Falso",
+    "points": "{{ points }} pts",
+    "unsupportedTitle": "Tipo de pregunta sin respuesta en este front",
+    "unsupportedBody": "Todavía no se puede responder una pregunta de tipo {{ type }} desde acá.",
+    "answerShort": "Tu respuesta",
+    "answerOpen": "Escribí tu respuesta",
+    "answerNumeric": "Tu respuesta numérica",
+    "choose": "Elegí",
+    "number": "Número",
+    "choosePair": "Elegí el par",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "gap": "Hueco {{ n }}",
+    "gapUnavailable": "Hueco no disponible en este front",
+    "viewShort": "Respuesta corta",
+    "viewNumeric": "Respuesta numérica",
+    "viewOpen": "Respuesta abierta"
+  },
+  "attemptResult": {
+    "outcome": {
+      "pending": "Pendiente de corrección",
+      "correct": "Correcta",
+      "partial": "Parcialmente correcta",
+      "incorrect": "Incorrecta",
+      "penalized": "Incorrecta, con penalización"
+    },
+    "notice": {
+      "DEADLINE_PASSED": {
+        "title": "Pendiente de corrección",
+        "message": "Venció el plazo. Si todavía no entregaste, entregá ahora: se toman las respuestas que guardaste antes del plazo."
+      },
+      "UNDER_REVIEW": {
+        "title": "En corrección por el profesor",
+        "message": "Este desafío tiene preguntas que corrige un profesor. Vas a ver tu nota cuando lo haga."
+      },
+      "NO_ANSWERS": {
+        "title": "Entregado sin respuestas",
+        "message": "El intento se cerró sin ninguna respuesta guardada, así que no hay nada para corregir."
+      },
+      "CORRECTION_EXPIRED": {
+        "title": "Venció el plazo de corrección",
+        "message": "El profesor no corrigió este desafío a tiempo, así que el intento se cerró sin nota."
+      }
+    },
+    "question": "Pregunta",
+    "result": "Resultado",
+    "partialCorrection": "Corrección parcial",
+    "yourGrade": "Tu nota:",
+    "correctOne": "{{ correct }} de {{ total }} pregunta correcta",
+    "correctMany": "{{ correct }} de {{ total }} preguntas correctas",
+    "detail": "Detalle por pregunta",
+    "points": "{{ points }} pts"
+  },
+  "quizList": {
+    "correction": {
+      "IMMEDIATE": "Inmediata",
+      "DEFERRED": "Diferida"
+    },
+    "mode": {
+      "CLASSIC": "Clásico",
+      "ARCADE": "Arcade"
+    },
+    "empty": "Todavía no armaste ningún cuestionario.",
+    "columnMode": "Modo",
+    "columnCorrection": "Corrección",
+    "columnPoints": "Puntaje",
+    "columnScale": "Escala",
+    "columnQuestions": "Preguntas",
+    "columnCreated": "Creado"
+  },
+  "myQuizzes": {
+    "title": "Mis cuestionarios",
+    "searching": "Buscando tus cuestionarios...",
+    "loadFailedTitle": "No pudimos traer tus cuestionarios",
+    "loadFailedBody": "El servicio de desafíos teóricos no respondió. Probá de nuevo en unos segundos.",
+    "retry": "Reintentar",
+    "emptyTitle": "Todavía no armaste ningún cuestionario",
+    "emptyDescription": "Elegí preguntas de tu banco y armá tu primer cuestionario."
+  },
+  "presentationMode": {
+    "legend": "Modo de juego",
+    "classicLocked": "Un cuestionario clásico no puede pasar a arcade.",
+    "classicLabel": "Clásico",
+    "classicDescription": "Todas las preguntas en una sola página, como hasta ahora.",
+    "arcadeLabel": "Arcade",
+    "arcadeDescription": "Una pasarela 2D: la mascota del alumno camina y los personajes le hacen las preguntas.",
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
+  },
+  "typewriter": {
+    "saved": "Respuesta guardada: {{ text }}",
+    "empty": "(vacía)"
+  },
+  "practicalLabels": {
+    "correctionReason": {
+      "STUDENT_NO_COMPILE": "Tu código no compila.",
+      "ENVIRONMENT_COMPILE_ERROR": "Las pruebas del desafío no compilan por un problema del entorno.",
+      "STUDENT_JVM_EXIT": "Tu código terminó la máquina virtual antes de correr las pruebas.",
+      "ENVIRONMENT_UNEXPECTED_EXIT": "El entorno de ejecución terminó de forma inesperada.",
+      "RETRY_EXHAUSTED": "El entorno no devolvió resultados a tiempo. Quedó pendiente de revisión."
+    },
+    "modality": {
+      "ALGORITHMS_WITH_AUTOMATIC_TESTS": "Algoritmo con pruebas automáticas",
+      "REFACTORING": "Refactorización",
+      "TIMED_HACKATHON": "Hackathon con límite de tiempo",
+      "ARCHITECTURE_AND_MICROSERVICES_MODELING": "Modelado de arquitectura o microservicios",
+      "CODE_COMPLETION": "Completado de bloques de código",
+      "BUG_HUNTING": "Encontrá el bug",
+      "VIRTUAL_PEER_CODE_REVIEW": "Simulación de code review"
+    },
+    "difficulty": {
+      "BASIC": "Básica",
+      "MEDIUM": "Media",
+      "ADVANCED": "Avanzada"
+    },
+    "contextTitle": "Consigna",
+    "modalityTerm": "Modalidad",
+    "languageTerm": "Lenguaje",
+    "difficultyTerm": "Dificultad",
+    "resources": "Recursos habilitados",
+    "noResources": "No hay recursos adicionales para mostrar."
+  },
+  "theoryNav": {
+    "aria": "Desafíos teóricos",
+    "quizzes": "Mis cuestionarios",
+    "bank": "Banco de preguntas",
+    "generate": "Generar con IA",
+    "corrections": "Corrección pendiente"
+  },
+  "desktopOnly": {
+    "title": "Requiere una computadora",
+    "line1": "Los desafíos prácticos se resuelven en un espacio de trabajo de escritorio.",
+    "line2": "Abrí este intento desde una computadora para continuar."
+  },
+  "templateEditor": {
+    "noFile": "Sin archivo seleccionado",
+    "filesAria": "Archivos del template",
+    "modified": "Modificado",
+    "remove": "Retirar",
+    "loading": "Preparando el editor…",
+    "empty": "Agregá un archivo para empezar a editarlo."
+  },
+  "solvePage": {
+    "title": "Resolver desafío",
+    "placeholder": "Escribí tu código acá…"
+  },
+  "pads": {
+    "hintTyping": "Escribí directo · Enter entrega · Escape vuelve",
+    "hintParchment": "Ctrl + Enter sella la respuesta · Escape vuelve",
+    "sealBlank": "Escribí algo antes de sellar",
+    "sealed": "Respuesta sellada"
   }
 }

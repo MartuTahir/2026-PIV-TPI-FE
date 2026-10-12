@@ -1,7 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericModal, GenericSpinner } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
  * Status and activate/deactivate action for one offer in the professor catalog
@@ -43,7 +52,14 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 @Component({
   selector: 'app-offer-status-toggle',
   standalone: true,
-  imports: [OverlayFocusDirective, GenericBadge, GenericButton, GenericModal, GenericSpinner],
+  imports: [
+    OverlayFocusDirective,
+    GenericBadge,
+    GenericButton,
+    GenericModal,
+    GenericSpinner,
+    TPipe,
+  ],
   template: `
     <div class="offer-status">
       <generic-badge [tone]="statusTone()" appearance="outline" size="sm">
@@ -51,7 +67,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
       </generic-badge>
 
       @if (expired()) {
-        <span class="expired-hint">Publicá una oferta nueva para volver a venderla.</span>
+        <span class="expired-hint">{{ 'marketplace.misc.statusToggle.expiredHint' | t }}</span>
       } @else {
         <generic-button
           [variant]="active() ? 'ghost' : 'green'"
@@ -78,18 +94,16 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
       }
     </span>
 
-    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle" size="sm">
+    <generic-modal [(open)]="isConfirmOpen" [title]="confirmTitle()" size="sm">
       <p>
-        «{{ offerName() }}» va a dejar de verse en la vitrina de tus alumnos y no se va a poder
-        comprar. No se borra nada: podés volver a activarla cuando quieras, con la misma
-        configuración.
+        {{ 'marketplace.misc.statusToggle.confirmBody' | t: { name: offerName() } }}
       </p>
       <div footer class="confirm-actions">
         <generic-button variant="ghost" size="sm" (click)="cancelDeactivation()">
-          Cancelar
+          {{ 'marketplace.misc.statusToggle.cancel' | t }}
         </generic-button>
         <generic-button variant="magenta" size="sm" (click)="confirmDeactivation()">
-          Sí, desactivar
+          {{ 'marketplace.misc.statusToggle.confirm' | t }}
         </generic-button>
       </div>
     </generic-modal>
@@ -139,6 +153,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferStatusToggleComponent {
+  private readonly i18n = inject(I18nPort);
+
   /** Current publication status of the offer. */
   readonly active = input.required<boolean>();
 
@@ -164,23 +180,37 @@ export class OfferStatusToggleComponent {
    * Bound with `[title]` instead of a static `title` attribute: a static attribute also stays
    * on the `<generic-modal>` host element and the browser shows it as a native tooltip.
    */
-  protected readonly confirmTitle = '¿Desactivar esta oferta?';
+  protected readonly confirmTitle = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('marketplace.misc.statusToggle.confirmTitle');
+  });
 
   protected readonly isConfirmOpen = signal(false);
 
   protected readonly isDisabled = computed(
     () => this.processing() || this.disabled() || this.expired(),
   );
-  protected readonly statusLabel = computed(() =>
-    this.expired() ? 'Vencida' : this.active() ? 'Activa' : 'Inactiva',
-  );
+  protected readonly statusLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      `marketplace.misc.statusToggle.${this.expired() ? 'expired' : this.active() ? 'active' : 'inactive'}`,
+    );
+  });
   protected readonly statusTone = computed(() =>
     this.expired() ? 'gold' : this.active() ? 'green' : 'neutral',
   );
-  protected readonly actionLabel = computed(() => (this.active() ? 'Desactivar' : 'Activar'));
-  protected readonly processingLabel = computed(() =>
-    this.active() ? 'Desactivando la oferta…' : 'Activando la oferta…',
-  );
+  protected readonly actionLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      `marketplace.misc.statusToggle.${this.active() ? 'deactivate' : 'activate'}`,
+    );
+  });
+  protected readonly processingLabel = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      `marketplace.misc.statusToggle.${this.active() ? 'deactivating' : 'activating'}`,
+    );
+  });
 
   protected onActionClick(): void {
     // Defensive guard: ignore any click that still reaches the host while disabled.
