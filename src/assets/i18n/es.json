@@ -37,12 +37,15 @@
       "threshold": "Puntaje de aprobación (0 a {{ maximum }})",
       "mandatory": "Desafío obligatorio",
       "mandatoryHint": "Los alumnos deben completarlo para avanzar.",
-      "deadline": "Fecha límite de entrega"
+      "deadline": "Fecha límite de entrega",
+      "deadlineDate": "Fecha límite",
+      "deadlineTime": "Hora límite",
+      "deadlineTimeHint": "Opcional · por defecto 23:59"
     },
     "validation": {
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
-      "descriptionTooLong": "La descripción no puede superar los 100 caracteres.",
+      "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
       "retriesRequired": "Los reintentos son obligatorios.",
@@ -70,12 +73,11 @@
     },
     "advancedSettings": {
       "switchLabel": "Configuración avanzada",
-      "switchHint": "Personalizá ventanas de entrega, políticas de calificación, ítems, vidas y permisos de IA.",
-      "standardSummaryTitle": "Configuración estándar aplicada",
-      "summaryGrading": "Calificación sobre 100 puntos sin penalización por reintentos.",
-      "summaryWindow": "Sin límite de tiempo ni penalización por entrega tardía.",
-      "summaryLlm": "Asistencia de IA (LLM) habilitada.",
-      "summaryResults": "Resultados visibles inmediatamente tras la corrección.",
+      "standardSummaryTitle": "Estándar:",
+      "summaryGrading": "100 pts",
+      "summaryWindow": "sin límite de tiempo",
+      "summaryLlm": "IA habilitada",
+      "summaryResults": "resultados inmediatos",
       "resetModalTitle": "¿Volver a la configuración estándar?",
       "resetModalMessage": "Se descartarán las opciones personalizadas y se aplicarán los valores predeterminados de la cátedra.",
       "resetModalConfirm": "Restablecer a estándar"
