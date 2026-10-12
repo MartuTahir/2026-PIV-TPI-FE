@@ -1,7 +1,7 @@
 @if (missing()) {
-  <generic-empty-state title="Mundo no encontrado">
+  <generic-empty-state [title]="'hexWorld.notFound' | t">
     <generic-button action variant="cyan" size="sm" routerLink="/roadmap/student">
-      ← Volver a Mis clases
+      {{ 'hexWorld.backToClasses' | t }}
     </generic-button>
   </generic-empty-state>
 } @else {
@@ -18,19 +18,19 @@
         variant="green"
         size="sm"
         routerLink="/roadmap/student"
-        title="Volver a Mis clases"
+        [title]="'hexWorld.backTitle' | t"
       >
-        ← Mis clases
+        {{ 'hexWorld.myClasses' | t }}
       </generic-button>
       @if (aid()) {
         <generic-button variant="ghost" size="sm" [routerLink]="['/roadmap/play', aid()]">
-          Mundos
+          {{ 'hexWorld.worlds' | t }}
         </generic-button>
       }
       <strong class="hex-name">{{ biomeEmoji() }} {{ title() }}</strong>
       <span class="hex-pill hex-pill-green">⭐ {{ visitedIds().length }}/{{ total() }}</span>
       @if (readingProgressLabel(); as label) {
-        <span class="hex-pill hex-pill-violet" title="Avance de lectura obligatoria de la unidad">
+        <span class="hex-pill hex-pill-violet" [title]="'hexWorld.readingTitle' | t">
           📖 {{ label }}
         </span>
       }
@@ -40,13 +40,13 @@
         size="sm"
         [attr.aria-expanded]="contentsOpen()"
         (click)="contentsOpen.set(!contentsOpen())"
-        title="Mostrar u ocultar la lista de nodos de la unidad"
+        [title]="'hexWorld.listToggleTitle' | t"
       >
-        📋 Ver en lista
+        {{ 'hexWorld.list' | t }}
       </generic-button>
       <span class="spacer"></span>
       @if (avatarName()) {
-        <span class="hex-pill hex-pill-violet" title="Tu personaje del editor de avatar">
+        <span class="hex-pill hex-pill-violet" [title]="'hexWorld.avatarTitle' | t">
           🧍 {{ avatarName() }}
         </span>
       }
@@ -54,21 +54,25 @@
         variant="cyan"
         size="sm"
         (click)="toggleView()"
-        title="Cambiar cámara (V): Tercera → Primera → Libre"
+        [title]="'hexWorld.cameraTitle' | t"
       >
-        🎥 {{ view() === 'third' ? '3ª' : view() === 'first' ? '1ª' : 'Libre' }}
+        🎥
+        {{
+          (view() === 'third'
+            ? 'hexWorld.camThird'
+            : view() === 'first'
+              ? 'hexWorld.camFirst'
+              : 'hexWorld.camFree'
+          ) | t
+        }}
       </generic-button>
       <generic-button
         size="sm"
         [variant]="theme.effects() ? 'green' : 'gold'"
-        [title]="
-          theme.effects()
-            ? 'Desactivar efectos visuales (clima, volcanes, fauna) [X]'
-            : 'Activar efectos visuales (clima, volcanes, fauna) [X]'
-        "
+        [title]="theme.effects() ? ('hexWorld.fxOffTitle' | t) : ('hexWorld.fxOnTitle' | t)"
         (click)="toggleEffects()"
       >
-        ✨ {{ theme.effects() ? 'FX: ON' : 'FX: OFF' }}
+        ✨ {{ (theme.effects() ? 'hexWorld.fxOn' : 'hexWorld.fxOff') | t }}
       </generic-button>
       <!-- T-40.3: the inventory is a panel, not part of the bar, so it never covers the world.
            Only a real student session sees it: for any other role the endpoint answers 403 and
@@ -81,11 +85,11 @@
           [attr.aria-expanded]="inventoryOpen()"
           [attr.aria-controls]="'inventory-panel'"
           (click)="inventoryOpen.set(!inventoryOpen())"
-          title="Mostrar u ocultar tu inventario"
+          [title]="'hexWorld.inventoryToggleTitle' | t"
         >
-          🎒 Inventario
+          {{ 'hexWorld.inventory' | t }}
           @if (inventoryView()?.stale) {
-            <span class="inventory-stale-mark">· desactualizado</span>
+            <span class="inventory-stale-mark">{{ 'hexWorld.stale' | t }}</span>
           }
         </generic-button>
       }
@@ -96,10 +100,10 @@
         #inventoryPanel
         id="inventory-panel"
         class="hud-panel hud-panel-inventory"
-        aria-label="Tu inventario"
+        [attr.aria-label]="'hexWorld.inventoryAria' | t"
       >
         @if (inventory.isLoading()) {
-          <generic-spinner size="sm" label="Cargando inventario" />
+          <generic-spinner size="sm" [label]="'hexWorld.inventoryLoading' | t" />
         } @else if (inventoryError(); as copy) {
           <generic-callout [tone]="copy.retryable ? 'danger' : 'gold'" [title]="copy.title">
             <p>{{ copy.body }}</p>
@@ -111,7 +115,7 @@
               class="hud-btn"
               (click)="inventory.reload()"
             >
-              Reintentar
+              {{ 'hexWorld.retry' | t }}
             </generic-button>
           }
         } @else if (inventoryView(); as view) {
@@ -119,36 +123,38 @@
         }
       </aside>
     }
-    <p class="hex-hint ui-font">{{ hint() }} · arrastrar cámara · rueda zoom</p>
+    <p class="hex-hint ui-font">{{ 'hexWorld.hintLine' | t: { hint: hint() } }}</p>
 
     <!-- HU-05/HU-14: every node of this unit with its status and, if locked, why; each visible
          one takes the character to it: a content to its chest (node detail and reading), a
          challenge to its tower and, on the moon, either one to the character that has it. -->
     @if (contentsOpen()) {
-      <aside class="hud-panel hud-panel-contents" aria-label="Nodos de la unidad">
-        <h2 class="hud-title title-font">Nodos de la unidad</h2>
+      <aside class="hud-panel hud-panel-contents" [attr.aria-label]="'hexWorld.contents' | t">
+        <h2 class="hud-title title-font">{{ 'hexWorld.contents' | t }}</h2>
         @if (unitContent.isLoading()) {
-          <generic-spinner size="sm" label="Cargando contenidos de la unidad" />
+          <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
         } @else if (unitContent.error()) {
-          <generic-callout tone="red" title="No se pudieron cargar los contenidos">
-            Intentá de nuevo en unos segundos.
+          <generic-callout tone="red" [title]="'hexWorld.contentsErrorTitle' | t">
+            {{ 'hexWorld.tryAgainSoon' | t }}
           </generic-callout>
           <generic-button variant="cyan" size="sm" class="hud-btn" (click)="unitContent.reload()">
-            Reintentar
+            {{ 'hexWorld.retry' | t }}
           </generic-button>
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
-            <generic-callout tone="gold" title="Esta unidad está bloqueada">
-              Sus contenidos existen, pero vas a poder verlos cuando se desbloquee.
+            <generic-callout tone="gold" [title]="'hexWorld.lockedTitle' | t">
+              {{ 'hexWorld.lockedBody' | t }}
             </generic-callout>
           } @else if (readingSummary().available > 0) {
             <p class="hud-text">
-              Leíste {{ readingSummary().read }} de {{ readingSummary().available }}. Tocá uno para
-              ir hasta él en el mapa.
+              {{
+                'hexWorld.readSummary'
+                  | t: { read: readingSummary().read, available: readingSummary().available }
+              }}
             </p>
           }
           @if (unitEntries().length === 0) {
-            <p class="hud-text">Esta unidad todavía no tiene nodos.</p>
+            <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
           } @else {
             <app-unit-node-list
               [nodes]="unitEntries()"
@@ -166,7 +172,7 @@
     @if (dialogue(); as talk) {
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
-        [speaker]="talk.character.name"
+        [speaker]="talk.character.name | t"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
@@ -175,20 +181,25 @@
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
           <p class="hud-icon hud-icon-bounce">🏆</p>
-          <h2 class="hud-title title-font">¡Unidad completada!</h2>
-          <p class="hud-text">{{ title() }} · {{ visitedIds().length }}/{{ total() }} cofres</p>
+          <h2 class="hud-title title-font">{{ 'hexWorld.completed' | t }}</h2>
+          <p class="hud-text">
+            {{
+              'hexWorld.chests'
+                | t: { title: title(), visited: visitedIds().length, total: total() }
+            }}
+          </p>
           <generic-button
             variant="cyan"
             size="sm"
             class="hud-btn hud-btn-lg"
             routerLink="/roadmap/student"
           >
-            ← MIS CLASES
+            {{ 'hexWorld.backClassesCaps' | t }}
           </generic-button>
         } @else {
           <p class="hud-icon">🔒</p>
-          <h2 class="hud-title title-font">El castillo aguarda…</h2>
-          <p class="hud-text">Completa torres y cofres. Sigue el camino 👣</p>
+          <h2 class="hud-title title-font">{{ 'hexWorld.castleWaits' | t }}</h2>
+          <p class="hud-text">{{ 'hexWorld.castleHint' | t }}</p>
         }
       </aside>
     } @else if (reading()) {
@@ -206,7 +217,7 @@
           />
         } @else if (materialOpenFailed()) {
           <p class="hud-wrong ui-font" role="alert">
-            No pudimos abrir el material, intentá de nuevo
+            {{ 'hexWorld.materialFailed' | t }}
           </p>
         }
         <generic-button
@@ -215,7 +226,7 @@
           class="hud-btn hud-btn-lg"
           (click)="finishReading()"
         >
-          Finalizar ✅
+          {{ 'hexWorld.finish' | t }}
         </generic-button>
       </aside>
     } @else if (challenge()) {
@@ -223,7 +234,9 @@
         <p class="hud-icon">
           <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
         </p>
-        <h2 class="hud-title title-font">Desafío: {{ challenge()!.title }}</h2>
+        <h2 class="hud-title title-font">
+          {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
+        </h2>
         @if (question(); as q) {
           <p class="hud-question">{{ q.text }}</p>
           <div class="hud-options">
@@ -234,10 +247,12 @@
             }
           </div>
           @if (wrongMsg()) {
-            <p class="hud-wrong ui-font">{{ wrongMsg() }} ¡Inténtalo de nuevo! 💪</p>
+            <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
           }
         }
-        <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">seguir explorando</button>
+        <button (click)="challenge.set(null)" class="hud-linkbtn ui-font">
+          {{ 'hexWorld.keepExploring' | t }}
+        </button>
       </aside>
     } @else if (shownAnnex(); as annex) {
       <aside class="hud-panel" aria-live="polite">
@@ -247,9 +262,9 @@
              the unlock rule. A locked one only says it exists: no title and no reading. -->
           <!-- A reload keeps the value: the detail stays (and so does the focus) while the material URL is renewed. -->
           @if (nodeDetail.isLoading() && !nodeDetail.hasValue()) {
-            <generic-spinner size="sm" label="Cargando contenido" />
+            <generic-spinner size="sm" [label]="'hexWorld.contentLoading' | t" />
           } @else if (nodeDetail.error()) {
-            <generic-callout tone="red" title="No se pudo cargar el contenido">
+            <generic-callout tone="red" [title]="'hexWorld.contentErrorTitle' | t">
               {{ nodeDetailErrorMessage() }}
             </generic-callout>
           } @else if (currentNodeDetail()) {
@@ -266,27 +281,27 @@
                 class="hud-btn"
                 (click)="startReading(annex)"
               >
-                {{ d.readByMe ? 'Releer 🔁' : 'Leer 📖' }}
+                {{ (d.readByMe ? 'hexWorld.reread' : 'hexWorld.read') | t }}
               </generic-button>
             }
           }
         } @else {
           <h2 class="hud-title title-font">{{ annex.title }}</h2>
           @if (isVisited(annex.attachmentId)) {
-            <p class="hud-ok">✅ Ya leído</p>
+            <p class="hud-ok">{{ 'hexWorld.alreadyRead' | t }}</p>
             <generic-button variant="gold" size="sm" class="hud-btn" (click)="startReading(annex)">
-              Releer 🔁
+              {{ 'hexWorld.reread' | t }}
             </generic-button>
           } @else {
             <generic-button variant="cyan" size="sm" class="hud-btn" (click)="startReading(annex)">
-              Leer 📖
+              {{ 'hexWorld.read' | t }}
             </generic-button>
           }
         }
         @if (handedAnnex(); as handed) {
           <!-- Space: a character handed this annex; reading it brings the student back to them -->
           <button type="button" class="hud-linkbtn ui-font" (click)="backToTalk()">
-            ← Volver con {{ handed.from.character.name }}
+            {{ 'hexWorld.backTo' | t: { name: handed.from.character.name | t } }}
           </button>
         }
       </aside>
@@ -308,35 +323,39 @@
               class="hud-btn"
               (click)="openChallenge(nearTower()!)"
             >
-              Desafío ⚔️
+              {{ 'hexWorld.challengeBtn' | t }}
             </generic-button>
           } @else {
             <generic-button class="hud-btn" size="sm" [disabled]="true">
-              🔒 Desafío ⚔️
+              {{ 'hexWorld.challengeLockedBtn' | t }}
             </generic-button>
             @if (towerHint(); as hint) {
               <p class="hud-hint">{{ hint }}</p>
               <button type="button" class="hud-linkbtn ui-font" (click)="showHolder()">
-                ¿Dónde está? 👀
+                {{ 'hexWorld.whereIs' | t }}
               </button>
             } @else {
               <p class="hud-hint">
-                📦 Lee los cofres {{ attachmentsRead(nearTower()!.moduleId).done }}/{{
-                  attachmentsRead(nearTower()!.moduleId).total
+                {{
+                  'hexWorld.readChests'
+                    | t
+                      : {
+                          done: attachmentsRead(nearTower()!.moduleId).done,
+                          total: attachmentsRead(nearTower()!.moduleId).total,
+                        }
                 }}
-                primero
               </p>
             }
           }
         } @else {
-          <p class="hud-ok">Torre superada ✅</p>
+          <p class="hud-ok">{{ 'hexWorld.towerPassed' | t }}</p>
           <generic-button
             variant="gold"
             size="sm"
             class="hud-btn"
             (click)="openChallenge(nearTower()!, true)"
           >
-            Repetir 🔁
+            {{ 'hexWorld.repeat' | t }}
           </generic-button>
         }
       </aside>
@@ -344,11 +363,13 @@
       <aside class="npc-prompt" aria-live="polite">
         <span class="npc-prompt-icon" aria-hidden="true">{{ npc.character.emoji }}</span>
         <p class="npc-prompt-text">
-          Pulsa
+          {{ 'hexWorld.promptPress' | t }}
           <kbd class="npc-prompt-key">E</kbd>
-          para hablar con {{ npc.character.name }}
+          {{ 'hexWorld.promptTalkTo' | t: { name: npc.character.name | t } }}
         </p>
-        <generic-button variant="cyan" size="sm" (click)="openTalk()">Hablar 💬</generic-button>
+        <generic-button variant="cyan" size="sm" (click)="openTalk()">
+          {{ 'hexWorld.talk' | t }}
+        </generic-button>
       </aside>
     } @else if (nearMarket()) {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
@@ -360,16 +381,18 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <generic-spinner size="lg" label="Cargando mundo hexagonal" />
-        <p class="hex-loading ui-font">Cargando mundo hexagonal… {{ pct() }}%</p>
+        <generic-spinner size="lg" [label]="'hexWorld.worldLoading' | t" />
+        <p class="hex-loading ui-font">{{ 'hexWorld.worldLoadingPct' | t: { pct: pct() } }}</p>
       </div>
     }
     @if (error()) {
       <div class="hex-overlay hex-overlay-error">
-        <generic-callout tone="red" title="No se pudo cargar el mundo">
+        <generic-callout tone="red" [title]="'hexWorld.worldErrorTitle' | t">
           {{ error() }}
         </generic-callout>
-        <generic-button variant="cyan" size="sm" (click)="reload()">Reintentar</generic-button>
+        <generic-button variant="cyan" size="sm" (click)="reload()">
+          {{ 'hexWorld.retry' | t }}
+        </generic-button>
       </div>
     }
   </div>
