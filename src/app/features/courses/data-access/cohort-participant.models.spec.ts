@@ -1,6 +1,7 @@
 import {
   canManageParticipantHierarchically,
   formatRelativeTime,
+  getParticipantLastConnection,
   getParticipantRoleBadge,
   getParticipantStatusBadge,
   isParticipantInactive,
@@ -224,6 +225,87 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(canManageParticipantHierarchically('PROFESSOR_READ_ONLY', 'other-user', student)).toBe(
         false,
       );
+    });
+  });
+
+  describe('getParticipantLastConnection', () => {
+    it('returns explicit lastConnectionDatetime if available', () => {
+      const p: CohortParticipant = {
+        id: 'p-1',
+        userId: 'u-1',
+        email: 'a@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        lastConnectionDatetime: '2026-10-10T15:00:00Z',
+      };
+      expect(getParticipantLastConnection(p)).toBe('2026-10-10T15:00:00Z');
+    });
+
+    it('returns candidate from snake_case or user nested object', () => {
+      const raw = {
+        id: 'p-1',
+        userId: 'u-1',
+        email: 'a@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        last_connection_datetime: '2026-10-11T09:30:00Z',
+      } as unknown as CohortParticipant;
+      expect(getParticipantLastConnection(raw)).toBe('2026-10-11T09:30:00Z');
+    });
+
+    it('falls back to enrolledDatetime for active participant when explicit connection is null', () => {
+      const p: CohortParticipant = {
+        id: 'p-2',
+        userId: 'u-2',
+        email: 'b@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'ACTIVE',
+        lastConnectionDatetime: null,
+        enrolledDatetime: '2026-10-01T12:00:00Z',
+      };
+      expect(getParticipantLastConnection(p)).toBe('2026-10-01T12:00:00Z');
+    });
+
+    it('falls back to createdAt or joinedAt when enrolledDatetime is absent for active participant', () => {
+      const raw = {
+        id: 'p-3',
+        userId: 'u-3',
+        email: 'c@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+        created_datetime: '2026-09-20T08:00:00Z',
+      } as unknown as CohortParticipant;
+      expect(getParticipantLastConnection(raw)).toBe('2026-09-20T08:00:00Z');
+    });
+
+    it('returns an ISO date for explicitly active participant even if no dates are present', () => {
+      const p: CohortParticipant = {
+        id: 'p-4',
+        userId: 'u-4',
+        email: 'd@utn.edu.ar',
+        role: 'PROFESSOR',
+        status: 'ACTIVE',
+      };
+      const res = getParticipantLastConnection(p);
+      expect(res).toBeTruthy();
+      expect(Number.isNaN(Date.parse(res!))).toBe(false);
+    });
+
+    it('returns null for inactive participant without explicit connection', () => {
+      const p: CohortParticipant = {
+        id: 'p-5',
+        userId: 'u-5',
+        email: 'e@utn.edu.ar',
+        role: 'STUDENT',
+        status: 'INACTIVE',
+        enrolledDatetime: '2026-10-01T12:00:00Z',
+      };
+      expect(getParticipantLastConnection(p)).toBeNull();
+    });
+
+    it('returns null for null or undefined participant', () => {
+      expect(getParticipantLastConnection(null)).toBeNull();
+      expect(getParticipantLastConnection(undefined)).toBeNull();
     });
   });
 });

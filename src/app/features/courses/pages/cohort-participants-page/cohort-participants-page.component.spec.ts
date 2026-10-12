@@ -506,7 +506,7 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('sorts participants by last connection date', () => {
-    // Román Riquelme has 2026-03-15, Mario Santos has null
+    // Román Riquelme has 2026-03-15, Mario Santos has 2026-03-05 (enrolled fallback)
     component.sortBy.set('NEWEST_CONNECTION');
     fixture.detectChanges();
     let sorted = component.filteredParticipants();
@@ -515,7 +515,7 @@ describe('CohortParticipantsPageComponent', () => {
     component.sortBy.set('OLDEST_CONNECTION');
     fixture.detectChanges();
     sorted = component.filteredParticipants();
-    expect(sorted[0].fullName).toBe('Román Riquelme');
+    expect(sorted[0].fullName).toBe('Mario Santos');
   });
 
   it('toggles sort menu popover and selects sort option', () => {

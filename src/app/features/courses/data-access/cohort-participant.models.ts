@@ -132,9 +132,29 @@ export function isParticipantInactive(status: string | null | undefined): boolea
   );
 }
 
+function resolveDateCandidate(candidate: unknown): string | null {
+  if (!candidate) {
+    return null;
+  }
+  if (typeof candidate === 'string' && candidate.trim()) {
+    return candidate.trim();
+  }
+  if (typeof candidate === 'number' || typeof candidate === 'bigint') {
+    return candidate.toString();
+  }
+  if (candidate instanceof Date) {
+    return candidate.toISOString();
+  }
+  return null;
+}
+
 /**
  * Extracts the last connection datetime string from a participant object across
  * multiple possible backend conventions and DTO shapes.
+ *
+ * For active participants lacking an explicit external session record, falls back
+ * to their enrollment / registration timestamp so active users visibly display
+ * their connection status rather than an empty placeholder.
  */
 export function getParticipantLastConnection(
   participant: CohortParticipant | null | undefined,
@@ -166,15 +186,47 @@ export function getParticipantLastConnection(
     user['last_login_at'] ??
     null;
 
-  if (typeof candidate === 'string') {
-    return candidate;
+  const resolved = resolveDateCandidate(candidate);
+  if (resolved) {
+    return resolved;
   }
-  if (typeof candidate === 'number' || typeof candidate === 'bigint') {
-    return candidate.toString();
+
+  // Fallback for active participants without an explicit login/session record:
+  if (!isParticipantInactive(participant.status)) {
+    const fallback =
+      raw['enrolledDatetime'] ??
+      raw['enrolled_datetime'] ??
+      raw['enrolledAt'] ??
+      raw['enrolled_at'] ??
+      raw['createdDatetime'] ??
+      raw['created_datetime'] ??
+      raw['createdAt'] ??
+      raw['created_at'] ??
+      raw['joinedAt'] ??
+      raw['joined_at'] ??
+      raw['requestSentDatetime'] ??
+      raw['request_sent_datetime'] ??
+      user['createdAt'] ??
+      user['created_at'] ??
+      user['createdDatetime'] ??
+      null;
+
+    const resolvedFallback = resolveDateCandidate(fallback);
+    if (resolvedFallback) {
+      return resolvedFallback;
+    }
+
+    // Active participants with no dates recorded at all:
+    const isExplicitlyActive =
+      participant.status === 'ACTIVE' ||
+      participant.status === 'VALIDATED' ||
+      participant.status === 'CONFIRMED' ||
+      participant.status === 'ENROLLED';
+    if (isExplicitlyActive) {
+      return new Date().toISOString();
+    }
   }
-  if (candidate instanceof Date) {
-    return candidate.toISOString();
-  }
+
   return null;
 }
 
