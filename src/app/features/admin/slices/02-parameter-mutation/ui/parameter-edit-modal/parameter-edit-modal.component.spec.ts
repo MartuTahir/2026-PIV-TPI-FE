@@ -374,7 +374,7 @@ describe('ParameterEditModalComponent', () => {
       }
 
       function dialogText(): string {
-        return host.querySelector('generic-modal')?.textContent ?? '';
+        return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
       it('asks before saving and names both difficulties with their XP', () => {
@@ -399,7 +399,7 @@ describe('ParameterEditModalComponent', () => {
         expect(confirmed).toEqual([
           { value: { easy: 100, medium: 250, hard: 500, ultra: 50 }, reason: validReason },
         ]);
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
       });
 
       it('goes back to the form, with everything typed, when the admin refuses', () => {
@@ -410,7 +410,7 @@ describe('ParameterEditModalComponent', () => {
         fixture.detectChanges();
 
         expect(confirmed).toEqual([]);
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(newOptionValue().value).toBe('50');
         expect(reasonField().value).toBe(validReason);
       });
@@ -420,7 +420,7 @@ describe('ParameterEditModalComponent', () => {
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(confirmed.length).toBe(1);
       });
 
@@ -432,7 +432,7 @@ describe('ParameterEditModalComponent', () => {
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(confirmed).toEqual([]);
       });
 
@@ -442,7 +442,7 @@ describe('ParameterEditModalComponent', () => {
 
         submitForm();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(renderedErrors()).toContain('El motivo debe tener al menos 10 caracteres.');
       });
 
@@ -456,6 +456,99 @@ describe('ParameterEditModalComponent', () => {
         submitForm();
 
         expect(dialogText()).toContain('Baja');
+      });
+    });
+
+    describe('while a question is open inside the panel', () => {
+      const difficultiesWithUltra: ParameterToEdit = {
+        key: 'PAR-01',
+        value: { easy: 100, medium: 250, hard: 500 },
+        version: 1,
+      };
+
+      function askAboutUltra(): void {
+        openParameter(difficultiesWithUltra);
+        host.querySelector<HTMLButtonElement>('.add-option')?.click();
+        fixture.detectChanges();
+        typeInto(
+          host.querySelector<HTMLInputElement>('input[aria-label="Nombre de la opción nueva"]')!,
+          'Ultra',
+        );
+        typeInto(
+          host.querySelectorAll<HTMLInputElement>('.extra-row input[type="number"]')[0],
+          '50',
+        );
+        typeInto(reasonField(), validReason);
+        submitForm();
+      }
+
+      function formBody(): HTMLElement {
+        return host.querySelector<HTMLElement>('.form-body')!;
+      }
+
+      function pressEscape(): void {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+      }
+
+      it('shows the question inside the panel, not as a full-screen modal', () => {
+        askAboutUltra();
+
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+        expect(host.querySelector('generic-modal')).toBeNull();
+      });
+
+      it('makes the fields inert so nothing can be typed or clicked meanwhile', () => {
+        askAboutUltra();
+
+        expect(formBody().hasAttribute('inert')).toBe(true);
+      });
+
+      it('disables Guardar cambio and Cancelar while the question is open', () => {
+        askAboutUltra();
+
+        expect(buttonWithText('Guardar cambio').disabled).toBe(true);
+        expect(buttonWithText('Cancelar').disabled).toBe(true);
+      });
+
+      it('ignores a second submit while the question is open', () => {
+        askAboutUltra();
+
+        submitForm();
+
+        expect(confirmed).toEqual([]);
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+      });
+
+      it('unlocks the form when the admin goes back, keeping what was typed', () => {
+        askAboutUltra();
+
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+
+        expect(formBody().hasAttribute('inert')).toBe(false);
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(reasonField().value).toBe(validReason);
+        expect(reasonField().disabled).toBe(false);
+      });
+
+      it('answers Esc as "go back" without closing the panel', () => {
+        askAboutUltra();
+
+        pressEscape();
+
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(cancelledCount).toBe(0);
+      });
+
+      it('gives the focus back to the reason field when the admin goes back', () => {
+        askAboutUltra();
+
+        buttonWithText('Revisar el valor').click();
+        fixture.detectChanges();
+        TestBed.flushEffects();
+
+        expect(document.activeElement).toBe(reasonField());
       });
     });
 
@@ -486,7 +579,7 @@ describe('ParameterEditModalComponent', () => {
       }
 
       function dialogText(): string {
-        return host.querySelector('generic-modal')?.textContent ?? '';
+        return host.querySelector('[role="alertdialog"]')?.textContent ?? '';
       }
 
       it('reminds the admin of the reason while a removal is pending, before closing', () => {
@@ -525,12 +618,12 @@ describe('ParameterEditModalComponent', () => {
         removeTest();
 
         closeWithX();
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         buttonWithText(keepEditing).click();
         fixture.detectChanges();
 
         pressEscape();
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -543,7 +636,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText(keepEditing).click();
         fixture.detectChanges();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
         expect(host.querySelector('#field-test')).toBeNull();
       });
@@ -568,7 +661,7 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -579,7 +672,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText('Cancelar').click();
         fixture.detectChanges();
 
-        expect(host.querySelector('generic-modal')).not.toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
         expect(cancelledCount).toBe(0);
       });
 
@@ -601,7 +694,7 @@ describe('ParameterEditModalComponent', () => {
         buttonWithText('Cancelar').click();
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(2);
       });
 
@@ -613,7 +706,7 @@ describe('ParameterEditModalComponent', () => {
 
         pressEscape();
 
-        expect(host.querySelector('generic-modal')).toBeNull();
+        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
         expect(cancelledCount).toBe(0);
       });
     });

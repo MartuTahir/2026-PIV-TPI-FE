@@ -1,7 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
+  inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -111,7 +115,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           size="sm"
           type="button"
           aria-label="Cerrar panel de edición"
-          [disabled]="submitting()"
+          [disabled]="isLocked()"
           (click)="requestClose()"
         >
           <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -121,7 +125,8 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
       </header>
 
       <form class="form" (submit)="submit($event)" novalidate>
-        <div class="form-body">
+        <!-- While a question is open, the fields are inert: the admin answers it first. -->
+        <div class="form-body" [attr.inert]="dialog() ? '' : null">
           @if (requestError()) {
             <generic-callout tone="danger" title="No se pudo modificar el parámetro">
               <p>{{ requestError() }}</p>
@@ -150,7 +155,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                 <select
                   id="par15-select"
                   class="field-select"
-                  [disabled]="submitting()"
+                  [disabled]="isLocked()"
                   [value]="stringScalarValue()"
                   (change)="onSelectChange($event)"
                 >
@@ -173,7 +178,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                           size="sm"
                           type="button"
                           [attr.aria-label]="'Quitar ' + field.label"
-                          [disabled]="submitting() || isDeleteDisabled(field.key)"
+                          [disabled]="isLocked() || isDeleteDisabled(field.key)"
                           (click)="removeExistingField(field.key)"
                         >
                           <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -191,7 +196,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                         type="number"
                         class="field-input"
                         [value]="field.value ?? ''"
-                        [disabled]="submitting()"
+                        [disabled]="isLocked()"
                         (input)="onObjectPropertyChange(field.key, $event)"
                       />
                       @if (unitLabel()) {
@@ -222,7 +227,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                           placeholder="Nombre, ej. Muy fácil"
                           maxlength="40"
                           [value]="row.name"
-                          [disabled]="submitting()"
+                          [disabled]="isLocked()"
                           (input)="onExtraName(row.id, $event)"
                         />
                       </div>
@@ -236,7 +241,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                         class="field-input"
                         [attr.aria-label]="'Valor de ' + (row.label || 'la opción nueva')"
                         [value]="row.value ?? ''"
-                        [disabled]="submitting()"
+                        [disabled]="isLocked()"
                         (input)="onExtraValue(row.id, $event)"
                       />
                       @if (unitLabel()) {
@@ -248,7 +253,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                       size="sm"
                       type="button"
                       [attr.aria-label]="'Quitar ' + (row.label || 'la opción nueva')"
-                      [disabled]="submitting() || (isLevelCurve() && isDeleteLevelsDisabled())"
+                      [disabled]="isLocked() || (isLevelCurve() && isDeleteLevelsDisabled())"
                       (click)="removeOption(row.id)"
                     >
                       <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -263,7 +268,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   size="sm"
                   type="button"
                   class="add-option"
-                  [disabled]="submitting()"
+                  [disabled]="isLocked()"
                   (click)="addOption()"
                 >
                   <svg class="tpi-icon tpi-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
@@ -283,7 +288,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                     class="field-input"
                     aria-label="Nuevo valor numérico"
                     [value]="numericScalarValue()"
-                    [disabled]="submitting()"
+                    [disabled]="isLocked()"
                     (input)="onNumericChange($event)"
                     placeholder="Ingrese el nuevo valor numérico"
                   />
@@ -299,7 +304,7 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
                   class="field-input text-field"
                   aria-label="Nuevo valor de texto"
                   [value]="stringScalarValue()"
-                  [disabled]="submitting()"
+                  [disabled]="isLocked()"
                   (input)="onStringChange($event)"
                 />
               </div>
@@ -331,11 +336,41 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
           />
         </div>
 
+        @if (dialog(); as pending) {
+          @if (pending.kind === 'low-xp') {
+            <app-parameter-confirm-dialog
+              title="XP menor que la dificultad más baja"
+              confirmLabel="Sí, aplicar el cambio"
+              cancelLabel="Revisar el valor"
+              (confirmed)="acceptLowXp()"
+              (cancelled)="dismissDialog()"
+            >
+              @for (line of lowXpLines(); track line) {
+                <p>{{ line }}</p>
+              }
+              <p>
+                Es poco habitual y suele ser un error de carga. ¿Querés aplicar el cambio igual?
+              </p>
+            </app-parameter-confirm-dialog>
+          } @else {
+            <app-parameter-confirm-dialog
+              title="Hay cambios sin guardar"
+              confirmLabel="Descartar cambios"
+              cancelLabel="Seguir editando"
+              confirmVariant="danger"
+              (confirmed)="discardChanges()"
+              (cancelled)="dismissDialog()"
+            >
+              <p>{{ discardMessage() }}</p>
+            </app-parameter-confirm-dialog>
+          }
+        }
+
         <div class="actions">
           <generic-button
             type="button"
             variant="ghost"
-            [disabled]="submitting()"
+            [disabled]="isLocked()"
             (click)="requestClose()"
           >
             Cancelar
@@ -346,34 +381,6 @@ const PAR_15_OPTIONS: readonly { value: string; label: string }[] = [
         </div>
       </form>
     </div>
-
-    @if (dialog(); as pending) {
-      @if (pending.kind === 'low-xp') {
-        <app-parameter-confirm-dialog
-          title="XP menor que la dificultad más baja"
-          confirmLabel="Sí, aplicar el cambio"
-          cancelLabel="Revisar el valor"
-          (confirmed)="acceptLowXp()"
-          (cancelled)="dismissDialog()"
-        >
-          @for (line of lowXpLines(); track line) {
-            <p>{{ line }}</p>
-          }
-          <p>Es poco habitual y suele ser un error de carga. ¿Querés aplicar el cambio igual?</p>
-        </app-parameter-confirm-dialog>
-      } @else {
-        <app-parameter-confirm-dialog
-          title="Hay cambios sin guardar"
-          confirmLabel="Descartar cambios"
-          cancelLabel="Seguir editando"
-          confirmVariant="danger"
-          (confirmed)="discardChanges()"
-          (cancelled)="dismissDialog()"
-        >
-          <p>{{ discardMessage() }}</p>
-        </app-parameter-confirm-dialog>
-      }
-    }
   `,
   styles: `
     :host {
@@ -624,6 +631,9 @@ export class ParameterEditModalComponent {
   /** Emits when the admin cancels or dismisses the modal. */
   readonly cancelled = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
   // The form state is linked to the parameter: when the container reuses this
   // instance for another parameter, the value is preloaded again and the
   // reason and submit attempt start over instead of leaking from the last one.
@@ -643,7 +653,7 @@ export class ParameterEditModalComponent {
    * textarea (required mark, length limit and disabled state), so the template does not repeat them.
    */
   readonly reasonForm = form(this.reasonModel, path => {
-    disabled(path.reason, () => this.submitting());
+    disabled(path.reason, () => this.isLocked());
     requiredText(path.reason);
     validate(path.reason, ({ value }) => {
       const length = value().trim().length;
@@ -889,8 +899,11 @@ export class ParameterEditModalComponent {
   readonly reasonHint = `Mínimo ${REASON_MIN_LENGTH} caracteres.`;
 
   /** Saving unlocks once the reason is long enough; the value is checked on submit. */
+  /** Fields and buttons are locked while saving or while a question is open in the panel. */
+  readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
+
   readonly canSubmit = computed(() => {
-    if (this.submitting()) return false;
+    if (this.isLocked()) return false;
     if (!this.isReasonValid()) return false;
     if (this.isLevelCurve() && this.totalLevelsCount() < MIN_LEVEL_CURVE_COUNT) {
       return false;
@@ -913,7 +926,9 @@ export class ParameterEditModalComponent {
   });
 
   /** Whether the reason is written and long enough, which is what unlocks Guardar cambio. */
-  private readonly isReasonValid = computed(() => this.reasonForm.reason().valid());
+  // Read from the text, not from the field's validity: a locked field is always valid, so the
+  // answer would change as soon as a question opens.
+  private readonly isReasonValid = computed(() => this.reason().trim().length >= REASON_MIN_LENGTH);
 
   /** The admin changed the value, whether by editing, adding or removing an option. */
   private readonly hasValueChanged = computed(() =>
@@ -956,7 +971,7 @@ export class ParameterEditModalComponent {
   submit(event: SubmitEvent): void {
     event.preventDefault();
     // Enter can submit again before the disabled button reaches the DOM.
-    if (this.submitting()) return;
+    if (this.isLocked()) return;
     this.hasSubmitted.set(true);
     if (this.valueError() || this.extrasError() || this.reasonError()) return;
 
@@ -975,7 +990,7 @@ export class ParameterEditModalComponent {
 
   /** Closes the panel, or asks first when that would lose changes that were not saved. */
   requestClose(): void {
-    if (this.submitting() || this.dialog()) return;
+    if (this.isLocked()) return;
     if (this.hasUnsavedWork()) {
       this.dialog.set({ kind: 'discard' });
       return;
@@ -995,12 +1010,21 @@ export class ParameterEditModalComponent {
     this.cancelled.emit();
   }
 
-  /** Back to editing: the form keeps everything the admin did. */
+  /** Back to editing: the form keeps everything the admin did, and the focus goes to the reason. */
   dismissDialog(): void {
     this.dialog.set(null);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLTextAreaElement>('textarea')?.focus(),
+      { injector: this.injector },
+    );
   }
 
+  /** Esc answers the open question as "go back", and only closes the panel when none is open. */
   protected onEscape(): void {
+    if (this.dialog()) {
+      this.dismissDialog();
+      return;
+    }
     this.requestClose();
   }
 
