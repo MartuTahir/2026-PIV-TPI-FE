@@ -38,7 +38,8 @@ export const BASE_DIFFICULTIES: ReadonlyMap<string, readonly string[]> = new Map
 ]);
 
 export const MIN_LEVEL_CURVE_COUNT = 10;
-export const MAX_LEVEL_CURVE_COUNT = 200;
+/** PRD: the curve of the 10 predefined levels (Tabla 4), at most 10 levels per course (RF-NIV-04). */
+export const MAX_LEVEL_CURVE_COUNT = 10;
 export const MAX_LEVEL_XP = 1_000_000;
 
 export const MAX_DIFFICULTIES = 10;
