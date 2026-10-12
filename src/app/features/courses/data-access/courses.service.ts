@@ -290,6 +290,10 @@ export class CoursesService {
                 professorRole: match.professorRole,
                 invitationCode: match.invitationCode,
                 settings: match.settings,
+                shortDescription: match.shortDescription ?? match.courseBaseShortDescription,
+                longDescription: match.longDescription ?? match.courseBaseLongDescription,
+                courseBaseShortDescription: match.courseBaseShortDescription,
+                courseBaseLongDescription: match.courseBaseLongDescription,
               } satisfies CourseCohortDetail;
             }),
           );

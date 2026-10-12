@@ -180,8 +180,9 @@ export function readCohortSettings(
   const description = text('description');
   const shortDescription = text('shortDescription') || description;
   const longDescription = text('longDescription') || description;
+  const displayName = text('displayName') || text('name') || text('display_name');
   return {
-    displayName: text('displayName'),
+    displayName,
     description,
     shortDescription,
     longDescription,

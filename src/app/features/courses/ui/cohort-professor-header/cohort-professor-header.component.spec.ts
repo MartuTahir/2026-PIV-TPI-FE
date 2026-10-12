@@ -67,7 +67,7 @@ describe('CohortProfessorHeaderComponent', () => {
     expect(backEmitted).toBe(true);
   });
 
-  it('shows the configured display name, the course base name and the color mark', () => {
+  it('shows the configured display name and the color mark', () => {
     fixture.componentRef.setInput('cohort', {
       ...mockCohort,
       settings: { displayName: 'Comisión 1 - Mañana', color: '#3A86FF' },
@@ -76,9 +76,6 @@ describe('CohortProfessorHeaderComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.course-title')?.textContent).toContain('Comisión 1 - Mañana');
-    expect(compiled.querySelector('.course-base-name')?.textContent).toContain(
-      mockCohort.courseBaseName,
-    );
     expect(compiled.querySelector<HTMLElement>('.color-mark')?.style.background).toBeTruthy();
   });
 

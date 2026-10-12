@@ -114,9 +114,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
               ></span>
             }
             <h1 class="course-title">{{ displayName() }}</h1>
-            @if (displayName() !== cohort().courseBaseName) {
-              <span class="course-base-name">Materia: {{ cohort().courseBaseName }}</span>
-            }
             <div class="badges-row" role="group" aria-label="Estados y permisos del curso">
               <generic-badge
                 [tone]="statusInfo().tone"
@@ -382,11 +379,6 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
       height: 0.875rem;
       border-radius: 50%;
       flex-shrink: 0;
-    }
-
-    .course-base-name {
-      font-size: 0.875rem;
-      color: var(--tpi-text-secondary);
     }
 
     .badges-row {
@@ -714,13 +706,19 @@ export class CohortProfessorHeaderComponent {
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly longDescription = computed<string>(() => {
-    return (
-      this.cohort().longDescription ??
-      this.settings().longDescription ??
-      this.cohort().courseBaseLongDescription ??
-      this.settings().description ??
-      ''
-    );
+    const fromSettings = this.settings().longDescription.trim();
+    if (fromSettings) return fromSettings;
+    const fromCohort = this.cohort().longDescription?.trim();
+    if (fromCohort) return fromCohort;
+    const fromSettingsDesc = this.settings().description.trim();
+    if (fromSettingsDesc) return fromSettingsDesc;
+    const fromBaseLong = this.cohort().courseBaseLongDescription?.trim();
+    if (fromBaseLong) return fromBaseLong;
+    const fromBaseShort = this.cohort().courseBaseShortDescription?.trim();
+    if (fromBaseShort) return fromBaseShort;
+    const fromCohortShort = this.cohort().shortDescription?.trim();
+    if (fromCohortShort) return fromCohortShort;
+    return '';
   });
 
   readonly statusInfo = computed<StatusConfig>(() => {
