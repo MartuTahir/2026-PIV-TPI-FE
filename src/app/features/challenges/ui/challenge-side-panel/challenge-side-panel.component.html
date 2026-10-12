@@ -94,6 +94,7 @@
           (checkedChange)="mandatory.set($event)"
           [disabled]="saving()"
         />
+        <app-challenge-settings-form [(settings)]="settings" [disabled]="saving()" />
         <div class="edit-actions">
           <generic-button
             variant="secondary"

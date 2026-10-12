@@ -10,6 +10,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -32,7 +33,8 @@ import {
   ChallengeVersion,
   UpdateChallengeRequest,
 } from '../../types/challenge-response';
-import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
+import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
+import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-authoring.util';
 
 /**
@@ -47,6 +49,7 @@ import { canManageChallenge, formatChallengeDate } from '../../utils/challenge-a
     GenericBadge,
     GenericButton,
     GenericCallout,
+    ChallengeSettingsFormComponent,
     GenericCheckbox,
     GenericIconButton,
     GenericInput,
@@ -93,10 +96,15 @@ export class ChallengeSidePanelComponent {
   readonly approvalThreshold = signal('');
   readonly deadline = signal('');
   readonly mandatory = signal(true);
+  readonly settings = signal<ChallengeSettings>(resolveChallengeSettings(undefined));
+  private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
   private readonly submitted = signal(false);
 
-  readonly maxScore = computed(
-    () => this.challenge().settings?.maxScore ?? CHALLENGE_SETTINGS_DEFAULTS.maxScore,
+  /** Follows the edited score scale, so the threshold is checked against what will be saved. */
+  readonly maxScore = computed(() =>
+    this.editing()
+      ? this.settings().maxScore
+      : resolveChallengeSettings(this.challenge().settings).maxScore,
   );
 
   readonly difficultyOptions = computed<GenericSelectOption[]>(() => {
@@ -158,6 +166,7 @@ export class ChallengeSidePanelComponent {
     this.approvalThreshold.set(String(item.approvalThreshold));
     this.deadline.set((item.dueDate ?? '').slice(0, 16));
     this.mandatory.set(item.mandatory);
+    this.settings.set(resolveChallengeSettings(item.settings));
     this.submitted.set(false);
   }
 
@@ -169,7 +178,14 @@ export class ChallengeSidePanelComponent {
 
   submitEdit(): void {
     this.submitted.set(true);
-    if (this.titleError() || this.retriesError() || this.thresholdError()) return;
+    if (
+      this.titleError() ||
+      this.retriesError() ||
+      this.thresholdError() ||
+      this.settingsForm()?.hasErrors()
+    ) {
+      return;
+    }
     const item = this.challenge();
     this.save.emit({
       title: this.title().trim(),
@@ -179,7 +195,7 @@ export class ChallengeSidePanelComponent {
       retries: Number(this.retries().trim()),
       approvalThreshold: Number(this.approvalThreshold().trim()),
       dueDate: this.deadline() || null,
-      settings: item.settings,
+      settings: this.settings(),
       baseVersion: item.currentVersion,
     });
   }

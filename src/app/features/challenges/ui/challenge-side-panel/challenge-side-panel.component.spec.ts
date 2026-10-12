@@ -208,6 +208,32 @@ describe('ChallengeSidePanelComponent', () => {
     expect(component.title()).toBe('Otro');
   });
 
+  it('edits the settings in the quick edit and sends them with the payload', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+    expect(element.querySelector('#quick-edit-form app-challenge-settings-form')).not.toBeNull();
+
+    component.settings.update(current => ({ ...current, maxScore: 50, cooldownMinutes: 15 }));
+    component.approvalThreshold.set('40');
+    component.submitEdit();
+    expect(payload?.settings?.maxScore).toBe(50);
+    expect(payload?.settings?.cooldownMinutes).toBe(15);
+  });
+
+  it('blocks the quick edit while a setting is invalid', async () => {
+    let payload: UpdateChallengeRequest | undefined;
+    component.save.subscribe(value => (payload = value));
+    component.startEdit();
+    await fixture.whenStable();
+
+    component.settings.update(current => ({ ...current, maxScore: 5000 }));
+    await fixture.whenStable();
+    component.submitEdit();
+    expect(payload).toBeUndefined();
+  });
+
   it('keeps unsaved edits when the same challenge is reloaded', async () => {
     component.startEdit();
     await fixture.whenStable();
