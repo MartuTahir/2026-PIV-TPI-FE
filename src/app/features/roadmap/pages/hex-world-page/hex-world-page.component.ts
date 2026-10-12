@@ -1,5 +1,6 @@
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
@@ -50,8 +51,7 @@ import { World3dService } from '../../engine/world-3d.service';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
 
@@ -102,6 +102,7 @@ import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from
 
 @Component({
   selector: 'app-hex-world-page',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: true,
   imports: [
     RouterLink,
@@ -137,11 +138,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
-  private challengesService = inject(ChallengesService);
+  private challengeAttempts = inject(ChallengeAttemptService);
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly document = inject(DOCUMENT);
-  protected readonly openingAttempt = signal(false);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly aid = signal('');
@@ -905,57 +905,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       (activity.type === 'practical-challenge' || activity.type === 'theoretical-challenge') &&
       activity.challengeId
     ) {
-      this.startChallengeAttempt(t, activity.type, activity.challengeId);
+      // Real challenge: the unified service pre-checks the gate and opens the Motor attempt in
+      // this same tab. Towers without a real challengeId keep the local quiz below.
+      this.challengeAttempts.open({
+        courseId: this.aid(),
+        nodeId: t.moduleId,
+        challengeId: activity.challengeId,
+        nodeType: activity.type,
+      });
       return;
     }
     this.challenge.set(t);
     this.wrongMsg.set('');
     this.question.set(genQuestion(`${this.aid()}:${t.moduleId}`));
-  }
-
-  /**
-   * Real challenge (practical/theoretical): opens the Motor de Desafíos attempt in a new
-   * route instead of the local quiz. Towers without a real challengeId keep the local mock
-   * above (⚠️ real approval otherwise reaches this island later via the backend's progress).
-   */
-  private startChallengeAttempt(
-    t: ModulePlaced,
-    type: 'practical-challenge' | 'theoretical-challenge',
-    challengeId: string,
-  ): void {
-    if (this.openingAttempt()) return;
-    const studentId = this.auth.currentUser()?.id;
-    if (!studentId) {
-      this.showToast('⚠️ No se pudo identificar la sesión del alumno.');
-      return;
-    }
-    this.openingAttempt.set(true);
-    this.challengesService
-      .startAttempt(challengeId, {
-        courseId: this.aid(),
-        nodeId: t.moduleId,
-        attemptType: 'NORMAL',
-      })
-      .subscribe({
-        next: attempt => {
-          this.openingAttempt.set(false);
-          if (type === 'theoretical-challenge') {
-            void this.router.navigate(['/challenges/theoretical/attempts', attempt.attemptId]);
-          } else {
-            void this.router.navigate(['/challenges/practical/attempts', attempt.attemptId], {
-              queryParams: { desafioId: attempt.challengeId, alumnoId: studentId },
-            });
-          }
-        },
-        error: (err: unknown) => {
-          this.openingAttempt.set(false);
-          // Business refusals (cooldown, exhausted retries, unassigned course) already
-          // reach the student through the global error toast with their own message.
-          if (!(err instanceof ApiError)) {
-            this.showToast('⚠️ No se pudo abrir el intento. Intentá nuevamente.');
-          }
-        },
-      });
   }
 
   answer(n: number): void {
