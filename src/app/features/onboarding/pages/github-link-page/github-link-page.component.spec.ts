@@ -141,7 +141,7 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain('GitHub');
     expect(host.textContent).toContain('Bitbucket');
     expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.oneIsEnough'));
-    expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.oneIsEnough'));
+    expect(host.textContent).toContain(t('onboarding.steps.repositories.highlights.providers'));
     expect(host.textContent).toContain(
       t('onboarding.steps.repositories.highlights.invitationEmail'),
     );

@@ -8,7 +8,9 @@
     <generic-title [level]="1">{{ 'onboarding.welcomeTitle' | t }}</generic-title>
     <p class="subtitle">{{ 'onboarding.welcomeSubtitle' | t }}</p>
 
-    <generic-stepper [steps]="progressSteps()" [currentIndex]="shownStep()" />
+    <div aria-hidden="true">
+      <generic-stepper [steps]="progressSteps()" [currentIndex]="shownStep()" />
+    </div>
     <p class="step-count">
       {{ 'onboarding.stepCount' | t: { current: shownStep() + 1, total: progressSteps().length } }}
     </p>
@@ -56,10 +58,10 @@
 }
 
 <ng-template #stepContent let-step>
-  <section class="step-content" [attr.aria-labelledby]="'step-title-' + step.id">
+  <section class="step-content" [attr.aria-label]="step.titleKey | t">
     <div class="step-heading">
-      <generic-icon [name]="step.icon" aria-hidden="true" />
-      <generic-title [id]="'step-title-' + step.id" [level]="2">
+      <generic-icon [name]="step.icon" [size]="24" aria-hidden="true" />
+      <generic-title [level]="2">
         {{ step.titleKey | t }}
       </generic-title>
     </div>
