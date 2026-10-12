@@ -135,22 +135,41 @@ describe('BackofficeShellComponent', () => {
       expect(selected.map(tabName)).toEqual(['Calibración']);
     });
 
-    it('shows AI usage as the last tab of the AI group, after Calibración', async () => {
+    it('shows the AI usage screens as the tabs of their own group, with no nested row', async () => {
+      const { host } = await renderAt('/admin/ai-consumption', [allowing('all')]);
+
+      expect(tabButtons(host).map(tabName)).toEqual([
+        'Resumen',
+        'Saldo por proveedor',
+        'Dominios',
+        'Evolución del costo',
+        'Usuarios y cursos',
+      ]);
+      expect(host.querySelectorAll('generic-tabs').length).toBe(1);
+    });
+
+    it('keeps the AI group tabs as they were, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
         'Proveedores LLM',
         'Modelos LLM',
         'Calibración',
-        'Consumo de IA',
       ]);
     });
 
-    it('keeps the AI usage tab selected on every one of its screens', async () => {
+    it('keeps Dominios selected on the detail of a domain', async () => {
       const { host } = await renderAt('/admin/ai-consumption/domains/rag', [allowing('all')]);
 
       const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
-      expect(selected.map(tabName)).toEqual(['Consumo de IA']);
+      expect(selected.map(tabName)).toEqual(['Dominios']);
+    });
+
+    it('selects the summary only on its own route, not on the screens below it', async () => {
+      const { host } = await renderAt('/admin/ai-consumption/providers', [allowing('all')]);
+
+      const selected = tabButtons(host).filter(tab => tab.getAttribute('aria-selected') === 'true');
+      expect(selected.map(tabName)).toEqual(['Saldo por proveedor']);
     });
 
     it('shows a GESTOR only the account sections they manage, nothing ADMIN only', async () => {
@@ -297,22 +316,24 @@ describe('BackofficeShellComponent', () => {
       expect(trail(shell)).toBe('Backoffice / IA / Calibración / Corridas de calibración');
     });
 
-    it('names the AI usage tab on its summary', async () => {
+    it('names the AI usage group and the screen on its summary', async () => {
       const { shell } = await openAt('/admin/ai-consumption');
 
-      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA');
+      expect(trail(shell)).toBe('Backoffice / Consumo de IA / Resumen');
     });
 
-    it('adds the AI usage screen that hangs from the tab', async () => {
-      const { shell } = await openAt('/admin/ai-consumption/providers');
+    it('names the domain of the AI usage detail under Dominios, with its translated name', async () => {
+      const { shell } = await openAt('/admin/ai-consumption/domains/open_answer_grader');
 
-      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Saldo por proveedor');
+      expect(trail(shell)).toBe(
+        'Backoffice / Consumo de IA / Dominios / Corrección de respuestas abiertas',
+      );
     });
 
-    it('names the domain of the AI usage detail', async () => {
-      const { shell } = await openAt('/admin/ai-consumption/domains/rag');
+    it('shows a domain code it cannot name as it came, instead of an empty crumb', async () => {
+      const { shell } = await openAt('/admin/ai-consumption/domains/unknown_domain');
 
-      expect(trail(shell)).toBe('Backoffice / IA / Consumo de IA / Dominio rag');
+      expect(trail(shell)).toBe('Backoffice / Consumo de IA / Dominios / unknown_domain');
     });
 
     it('goes back to the section when its crumb is clicked', async () => {

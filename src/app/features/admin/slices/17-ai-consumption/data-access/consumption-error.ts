@@ -103,6 +103,54 @@ export function consumptionErrorKey(problem: ConsumptionProblem): string {
   }
 }
 
+/** What a screen writes for a failure: a title, a message and the values the message names. */
+export interface ConsumptionErrorText {
+  /** Translation key of the title: a denied access reads differently from a load that failed. */
+  titleKey: string;
+  /** Translation key of the message. */
+  messageKey: string;
+  /** Values of the message, already formatted (`minimum`, `available`, `parameter`). */
+  params: Record<string, string>;
+}
+
+/**
+ * Title and message of a failure, naming what the service reported: the lowest amount accepted,
+ * the amount still available or the parameter it refused, so the admin knows what to change.
+ *
+ * @param problem failure as `toConsumptionProblem` reads it.
+ * @param formatAmount writes an amount for the admin (`formatUsd` with the active locale).
+ * @returns the keys and values to translate.
+ */
+export function describeConsumptionError(
+  problem: ConsumptionProblem,
+  formatAmount: (amount: DecimalUsd) => string,
+): ConsumptionErrorText {
+  const denied = problem.status === STATUS_UNAUTHENTICATED || problem.status === STATUS_FORBIDDEN;
+  const titleKey = `admin.aiConsumption.state.${denied ? 'deniedTitle' : 'errorTitle'}`;
+  if (problem.code === 'invalid_amount' && problem.minimumUsd) {
+    return {
+      titleKey,
+      messageKey: `${ERRORS}.invalidAmountMinimum`,
+      params: { minimum: formatAmount(problem.minimumUsd) },
+    };
+  }
+  if (problem.code === 'budget_exceeded' && problem.availableUsd) {
+    return {
+      titleKey,
+      messageKey: `${ERRORS}.budgetExceededAvailable`,
+      params: { available: formatAmount(problem.availableUsd) },
+    };
+  }
+  if (problem.code === 'invalid_parameter' && problem.parameter) {
+    return {
+      titleKey,
+      messageKey: `${ERRORS}.invalidParameterNamed`,
+      params: { parameter: problem.parameter },
+    };
+  }
+  return { titleKey, messageKey: consumptionErrorKey(problem), params: {} };
+}
+
 /**
  * Status and body of a thrown value.
  *

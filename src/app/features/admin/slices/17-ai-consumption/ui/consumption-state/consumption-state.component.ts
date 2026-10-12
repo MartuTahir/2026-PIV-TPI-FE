@@ -1,13 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
-import { ConsumptionProblem, consumptionErrorKey } from '../../data-access/consumption-error';
+import {
+  ConsumptionErrorText,
+  ConsumptionProblem,
+  describeConsumptionError,
+} from '../../data-access/consumption-error';
+import { formatUsd } from '../../data-access/decimal-usd';
 
 /** First status of a server failure: from here on a retry may work. */
 const FIRST_SERVER_ERROR = 500;
+
+const MS_PER_SECOND = 1000;
 
 /**
  * Loading, error and empty states of an AI consumption screen. When none applies it shows the
@@ -17,12 +33,18 @@ const FIRST_SERVER_ERROR = 500;
  * <app-consumption-state [loading]="summary.isLoading()" [problem]="problem()" [empty]="isEmpty()"
  *   emptyTitleKey="..." emptyDescriptionKey="..." (retry)="summary.reload()">
  *   ...the data...
+ *   <a stateAction routerLink="/admin/ai-consumption/domains">Volver a Dominios</a>
  * </app-consumption-state>
  * ```
  *
+ * The error names what the service reported (the lowest amount accepted, the amount available or
+ * the refused parameter) and titles a denied access apart from a load that failed. Content marked
+ * `stateAction` is the way out the screen offers next to the retry (back to a list, clear filters).
+ *
  * The error offers a retry only when it may work: no answer at all or a server failure (the `503`
- * of the contract). There is no error-state component in the UI kit, so the error reuses
- * `GenericEmptyState`, as `AGENTS.md` asks.
+ * of the contract). When the service says how long to wait (`retry_after`), the retry stays
+ * disabled for that time, so the admin is not offered a request that would fail again. There is no
+ * error-state component in the UI kit, so the error reuses `GenericEmptyState`, as `AGENTS.md` asks.
  */
 @Component({
   selector: 'app-consumption-state',
@@ -36,24 +58,30 @@ const FIRST_SERVER_ERROR = 500;
     } @else if (problem(); as failure) {
       <div class="state" role="alert">
         <generic-empty-state
-          [title]="'admin.aiConsumption.state.errorTitle' | t"
-          [description]="errorKey() | t"
+          [title]="errorText().titleKey | t"
+          [description]="errorText().messageKey | t: errorText().params"
         >
-          @if (canRetry()) {
-            <div action class="retry">
-              @if (failure.retryAfterSeconds) {
+          <div action class="actions">
+            @if (canRetry()) {
+              @if (retryLocked()) {
                 <p>
                   {{
                     'admin.aiConsumption.state.retryAfter'
-                      | t: { seconds: failure.retryAfterSeconds }
+                      | t: { seconds: failure.retryAfterSeconds ?? 0 }
                   }}
                 </p>
               }
-              <generic-button variant="secondary" size="sm" (click)="retry.emit()">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="retryLocked()"
+                (click)="retry.emit()"
+              >
                 {{ 'admin.aiConsumption.state.retry' | t }}
               </generic-button>
-            </div>
-          }
+            }
+            <ng-content select="[stateAction]" />
+          </div>
         </generic-empty-state>
       </div>
     } @else if (empty()) {
@@ -74,13 +102,13 @@ const FIRST_SERVER_ERROR = 500;
     .state {
       padding-block: 1.5rem;
     }
-    .retry {
+    .actions {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 0.5rem;
     }
-    .retry p {
+    .actions p {
       margin: 0;
       color: var(--tpi-text-secondary);
     }
@@ -106,11 +134,30 @@ export class ConsumptionStateComponent {
   /** The admin asked to retry the failed request. */
   readonly retry = output<void>();
 
-  /** Translation key of the message of the current failure. */
-  protected readonly errorKey = computed(() => {
+  private readonly i18n = inject(I18nPort);
+
+  /** Title, message and named values of the current failure. */
+  protected readonly errorText = computed<ConsumptionErrorText>(() => {
     const failure = this.problem();
-    return failure ? consumptionErrorKey(failure) : '';
+    const locale = this.i18n.locale();
+    return failure
+      ? describeConsumptionError(failure, amount => formatUsd(amount, locale))
+      : { titleKey: '', messageKey: '', params: {} };
   });
+
+  /** True while the time the service asked to wait before a retry has not passed. */
+  protected readonly retryLocked = signal(false);
+
+  constructor() {
+    effect(onCleanup => {
+      const seconds = this.problem()?.retryAfterSeconds ?? 0;
+      this.retryLocked.set(seconds > 0);
+      if (seconds > 0) {
+        const timer = setTimeout(() => this.retryLocked.set(false), seconds * MS_PER_SECOND);
+        onCleanup(() => clearTimeout(timer));
+      }
+    });
+  }
 
   /** Whether a retry may work: no answer at all, or a server failure. */
   protected readonly canRetry = computed(() => {
