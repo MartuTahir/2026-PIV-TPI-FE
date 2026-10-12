@@ -7,6 +7,7 @@ import {
   model,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -18,42 +19,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import {
+  ROSCO_ALPHABET,
   RoscoGeneratedQuestion,
   RoscoLetterMode,
   calculateRoscoNodePosition,
 } from '../../data-access/rosco.models';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
-/** Alphabet letters supported in El Rosco (27 Spanish letters). */
-export const ROSCO_ALPHABET: readonly string[] = [
-  'A',
-  'B',
-  'C',
-  'D',
-  'E',
-  'F',
-  'G',
-  'H',
-  'I',
-  'J',
-  'K',
-  'L',
-  'M',
-  'N',
-  'Ñ',
-  'O',
-  'P',
-  'Q',
-  'R',
-  'S',
-  'T',
-  'U',
-  'V',
-  'W',
-  'X',
-  'Y',
-  'Z',
-] as const;
+export { ROSCO_ALPHABET } from '../../data-access/rosco.models';
 
 export interface RoscoLetterDraft {
   readonly letter: string;
@@ -99,7 +72,7 @@ const DEMO_SEED: readonly (readonly [
   [
     'D',
     'STARTS_WITH',
-    'Principio de inversión de control para desacoplar componentes: Inyección de...',
+    'Principio que entrega a un componente los objetos que necesita en lugar de crearlos dentro de él.',
     'Dependencias',
   ],
   [
@@ -219,7 +192,7 @@ const DEMO_SEED: readonly (readonly [
   [
     'W',
     'STARTS_WITH',
-    'Protocolo bidireccional full-dúplex en tiempo real sobre una única conexión TCP: Web...',
+    'Protocolo bidireccional en tiempo real que mantiene una única conexión TCP abierta entre cliente y servidor.',
     'WebSocket, WebSockets',
   ],
   [
@@ -329,13 +302,20 @@ export class RoscoCreatorComponent {
   readonly questionsConfirmed = output<readonly RoscoGeneratedQuestion[]>();
 
   constructor() {
+    let wasOpen = false;
+    let initialSignature: string | undefined;
     effect(() => {
       const isOpen = this.open();
-      const questions = this.initialQuestions();
-      if (!isOpen && questions.length === 0) {
-        return;
+      if (isOpen && !wasOpen) {
+        untracked(() => {
+          const questions = this.initialQuestions();
+          const signature = JSON.stringify(questions);
+          // Reopening the same quiz preserves typing; opening another one loads its own data.
+          if (signature !== initialSignature) this.loadInitialQuestions(questions);
+          initialSignature = signature;
+        });
       }
-      this.loadInitialQuestions(questions);
+      wasOpen = isOpen;
     });
   }
 

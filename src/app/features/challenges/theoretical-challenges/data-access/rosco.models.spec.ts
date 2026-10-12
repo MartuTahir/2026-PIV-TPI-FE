@@ -11,11 +11,13 @@ import {
 
 describe('rosco models and utilities (HU75)', () => {
   describe('DEFAULT_ROSCO_LETTERS', () => {
-    it('contains all 26 Spanish/English alphabet letters enabled by default', () => {
-      expect(DEFAULT_ROSCO_LETTERS.length).toBe(26);
+    it('PR475: contains 27 blank Spanish letters including Ñ', () => {
+      expect(DEFAULT_ROSCO_LETTERS.length).toBe(27);
       expect(DEFAULT_ROSCO_LETTERS[0].letter).toBe('A');
-      expect(DEFAULT_ROSCO_LETTERS[25].letter).toBe('Z');
+      expect(DEFAULT_ROSCO_LETTERS[26].letter).toBe('Z');
       expect(DEFAULT_ROSCO_LETTERS.every(l => l.enabled)).toBe(true);
+      expect(DEFAULT_ROSCO_LETTERS[14].letter).toBe('Ñ');
+      expect(DEFAULT_ROSCO_LETTERS.every(l => l.clue === '' && l.word === '')).toBe(true);
     });
   });
 

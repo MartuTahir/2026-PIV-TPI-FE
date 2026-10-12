@@ -4,9 +4,10 @@ import { DEFAULT_ROSCO_LETTERS, RoscoAnswerState } from '../../data-access/rosco
 import { computeRoscoNodes } from './rosco-wheel.component';
 
 describe('RoscoWheelComponent helpers (HU75)', () => {
-  it('computes 26 nodes with trigonometric positions and pending status', () => {
+  it('computes 27 Spanish alphabet nodes with trigonometric positions and pending status (PR475)', () => {
     const nodes = computeRoscoNodes(DEFAULT_ROSCO_LETTERS, {}, 0, false, false);
-    expect(nodes.length).toBe(26);
+    expect(nodes.length).toBe(27);
+    expect(nodes[14].letter).toBe('Ñ');
     expect(nodes[0].letter).toBe('A');
     expect(nodes[0].isCurrent).toBe(true);
     expect(nodes[0].status).toBe('PENDING');

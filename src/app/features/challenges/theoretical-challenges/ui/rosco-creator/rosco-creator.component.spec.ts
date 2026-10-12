@@ -13,6 +13,29 @@ import {
 } from './rosco-creator.component';
 
 describe('RoscoCreatorComponent helpers (HU75)', () => {
+  it('PR475: keeps typing and selection when the parent recreates initial questions', () => {
+    const fixture = TestBed.createComponent(RoscoCreatorComponent);
+    const questions: RoscoGeneratedQuestion[] = [
+      { letter: 'B', mode: 'STARTS_WITH', statement: 'A loop', answers: ['Bucle'] },
+    ];
+    fixture.componentRef.setInput('initialQuestions', questions);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.selectLetter('B');
+    component.updateStatement('My unsaved clue');
+    fixture.componentRef.setInput('initialQuestions', [...questions]);
+    fixture.detectChanges();
+    expect(component.drafts()['B'].statement).toBe('My unsaved clue');
+    expect(component.selectedLetter()).toBe('B');
+    component.open.set(false);
+    fixture.detectChanges();
+    expect(component.drafts()['B'].statement).toBe('My unsaved clue');
+    component.open.set(true);
+    fixture.detectChanges();
+    expect(component.drafts()['B'].statement).toBe('My unsaved clue');
+  });
+
   it('builds 27 initial drafts for each alphabet letter', () => {
     const drafts = buildInitialRoscoDrafts(ROSCO_ALPHABET);
     expect(Object.keys(drafts).length).toBe(27);

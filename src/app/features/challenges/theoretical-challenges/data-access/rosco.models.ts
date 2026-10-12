@@ -50,182 +50,45 @@ export interface RoscoGeneratedQuestion {
   readonly timeLimitSeconds?: number;
 }
 
-/**
- * Default list of 26 letters with architectural and programming definitions.
- */
-const ROSCO_SEED: readonly (readonly [
-  letter: string,
-  mode: RoscoLetterMode,
-  clue: string,
-  word: string,
-])[] = [
-  [
-    'A',
-    'STARTS_WITH',
-    'Conjunto finito y ordenado de instrucciones estructuradas para resolver un problema.',
-    'ALGORITMO',
-  ],
-  [
-    'B',
-    'STARTS_WITH',
-    'Patrón que define un intermediario especializado entre clientes frontend y microservicios backend.',
-    'BFF',
-  ],
-  [
-    'C',
-    'STARTS_WITH',
-    'Mecanismo en el patrón Saga donde cada microservicio reacciona autónomamente a eventos sin un coordinador central.',
-    'COREOGRAFIA',
-  ],
-  [
-    'D',
-    'STARTS_WITH',
-    'Patrón que aísla la persistencia asignando una base de datos exclusiva para cada microservicio.',
-    'DATABASE, BASE DE DATOS',
-  ],
-  [
-    'E',
-    'STARTS_WITH',
-    'Servidor de registro y descubrimiento dinámico de microservicios en Spring Cloud.',
-    'EUREKA, SPRING EUREKA',
-  ],
-  [
-    'F',
-    'STARTS_WITH',
-    'Herramienta de versionado y migraciones evolutivas de base de datos ejecutada por Spring Boot al arrancar.',
-    'FLYWAY',
-  ],
-  [
-    'G',
-    'STARTS_WITH',
-    'Punto de entrada único que gestiona autenticación, enrutamiento inverso y propagación de identidad.',
-    'GATEWAY, API GATEWAY',
-  ],
-  [
-    'H',
-    'STARTS_WITH',
-    'Protocolo de red sin estado sobre el cual se montan los recursos, cabeceras y métodos RESTful.',
-    'HTTP',
-  ],
-  [
-    'I',
-    'STARTS_WITH',
-    'Propiedad de una operación HTTP por la cual ejecutarla múltiples veces produce el mismo resultado que una sola vez.',
-    'IDEMPOTENCIA',
-  ],
-  [
-    'J',
-    'STARTS_WITH',
-    'Formato ligero de serialización de texto estructurado utilizado en DTOs y payloads de la plataforma.',
-    'JSON',
-  ],
-  [
-    'K',
-    'STARTS_WITH',
-    'Plataforma distribuida de mensajería y streaming de eventos utilizada para desacoplar servicios.',
-    'KAFKA, APACHE KAFKA',
-  ],
-  [
-    'L',
-    'STARTS_WITH',
-    'Modelos de inteligencia artificial generativa responsables del tutor interactivo y evaluación semántica.',
-    'LLM',
-  ],
-  [
-    'M',
-    'STARTS_WITH',
-    'Estilo arquitectónico que estructura una aplicación como un conjunto de servicios autónomos.',
-    'MICROSERVICIOS, MICROSERVICIO',
-  ],
-  [
-    'N',
-    'STARTS_WITH',
-    'Categoría de motores de bases de datos no relacionales de alta escalabilidad horizontal.',
-    'NOSQL',
-  ],
-  [
-    'O',
-    'STARTS_WITH',
-    'Patrón transaccional que persiste eventos en una tabla de base de datos antes de publicarlos asíncronamente.',
-    'OUTBOX',
-  ],
-  [
-    'P',
-    'STARTS_WITH',
-    'Motor de base de datos relacional open-source seleccionado para la persistencia del servicio.',
-    'POSTGRESQL, POSTGRES',
-  ],
-  [
-    'Q',
-    'CONTAINS',
-    'Contiene Q: Patrón arquitectónico que segrega los modelos de lectura de los modelos de escritura.',
-    'CQRS',
-  ],
-  [
-    'R',
-    'STARTS_WITH',
-    'Estilo de arquitectura de software para sistemas hipermedia distribuidos basado en recursos y URIs canónicas.',
-    'REST',
-  ],
-  [
-    'S',
-    'STARTS_WITH',
-    'Patrón de diseño para transacciones distribuidas en microservicios basado en secuencias compensatorias.',
-    'SAGA',
-  ],
-  [
-    'T',
-    'STARTS_WITH',
-    'Biblioteca de Java que levanta instancias efímeras de contenedores Docker en tests de integración.',
-    'TESTCONTAINERS, TESTCONTAINER',
-  ],
-  [
-    'U',
-    'STARTS_WITH',
-    'Identificador único universal de 128 bits ampliamente utilizado para claves primarias.',
-    'UUID',
-  ],
-  [
-    'V',
-    'STARTS_WITH',
-    'Regla del banco del Grupo 04: toda edición a una pregunta genera inmutablemente una nueva...',
-    'VERSION',
-  ],
-  [
-    'W',
-    'STARTS_WITH',
-    'Formato de representación de datos que viaja a través de la red (Wire Protocol), formalizado en snake_case.',
-    'WIRE',
-  ],
-  [
-    'X',
-    'CONTAINS',
-    'Contiene X: Proxy inverso de alto rendimiento y servidor web utilizado en el borde de la plataforma.',
-    'NGINX',
-  ],
-  [
-    'Y',
-    'STARTS_WITH',
-    'Formato de serialización legible por humanos utilizado en configuraciones de Docker Compose.',
-    'YAML',
-  ],
-  [
-    'Z',
-    'STARTS_WITH',
-    'Modo de ejecución moderno en Angular 22 que prescinde de Zone.js para una reactividad pura mediante Signals.',
-    'ZONELESS',
-  ],
-];
+/** Alphabet letters supported in El Rosco (27 Spanish letters). */
+export const ROSCO_ALPHABET: readonly string[] = [
+  'A',
+  'B',
+  'C',
+  'D',
+  'E',
+  'F',
+  'G',
+  'H',
+  'I',
+  'J',
+  'K',
+  'L',
+  'M',
+  'N',
+  'Ñ',
+  'O',
+  'P',
+  'Q',
+  'R',
+  'S',
+  'T',
+  'U',
+  'V',
+  'W',
+  'X',
+  'Y',
+  'Z',
+] as const;
 
-export const DEFAULT_ROSCO_LETTERS: readonly RoscoLetterItem[] = ROSCO_SEED.map(
-  ([letter, mode, clue, word]) => ({
-    letter,
-    enabled: true,
-    mode,
-    clue,
-    word,
-  }),
-);
+/** Blank production defaults; clues and answer keys must come from the authored quiz. */
+export const DEFAULT_ROSCO_LETTERS: readonly RoscoLetterItem[] = ROSCO_ALPHABET.map(letter => ({
+  letter,
+  enabled: true,
+  mode: 'STARTS_WITH',
+  clue: '',
+  word: '',
+}));
 
 /**
  * Calculates 2D trigonometric coordinates for placing letter nodes on a circular wheel.
